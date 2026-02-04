@@ -1,5 +1,60 @@
 # GMU DAEN Capstone Project - GitHub Repository Structure
 
+---
+
+## ⚠️ Important: Development Workflow
+
+**All development work must be done on the `dev` branch.**
+
+### Branch Structure
+- **`main`** - Production-ready code only. **Do NOT push directly to main.**
+- **`dev`** - Active development branch. **All feature branches should be created from and merged into `dev`.**
+
+### How to Contribute
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/GMU-DAEN-Program/202610-001-Team-Watchtower.git
+   cd 202610-001-Team-Watchtower
+   ```
+
+2. **Switch to the dev branch:**
+   ```bash
+   git checkout dev
+   git pull origin dev
+   ```
+
+3. **Create your feature branch from dev:**
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+
+4. **Make your changes, commit, and push:**
+   ```bash
+   git add .
+   git commit -m "Descriptive commit message"
+   git push origin feature/your-feature-name
+   ```
+
+5. **Create a Pull Request (PR) to merge into `dev` branch** (NOT main)
+
+6. **After PR review and approval**, your changes will be merged into `dev`
+
+7. **Periodically**, stable code from `dev` will be merged into `main` by the team lead
+
+### ❌ Do NOT:
+- Push directly to `main` branch
+- Create PRs targeting `main` (unless it's a release)
+- Work directly on `dev` without creating a feature branch
+
+### ✅ Do:
+- Always branch from `dev`
+- Keep your feature branches small and focused
+- Pull latest `dev` changes frequently to avoid conflicts
+- Write meaningful commit messages
+
+---
+
 ## Overview
 
 This repository provides a standardized directory structure for **George Mason University (GMU) College of Engineering and Computing (CEC) Data Analytics Engineering (DAEN) Program Capstone Projects**. This structure has been designed to accommodate the typical requirements of DAEN capstone projects, which are generally Python-based, include graphical user interfaces (GUIs), utilize Docker containerization, and require comprehensive testing and documentation.
