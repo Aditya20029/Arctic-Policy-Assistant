@@ -1,0 +1,12 @@
+{
+  "benchmark_version": "1.0.0",
+  "timestamp": null,
+  "summary": {
+    "total_scenarios": 8,
+    "passed": 0,
+    "failed": 8,
+    "pass_rate": "0.0%"
+  },
+  "results": [],
+  "note": "Run evaluation/benchmark.py to populate this file."
+}
