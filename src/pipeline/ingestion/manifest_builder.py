@@ -11,7 +11,10 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 from urllib.parse import urlparse
 
-from docx import Document
+try:
+    from docx import Document
+except ImportError:
+    Document = None  # lazy: only needed for .docx manifest building
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +102,8 @@ class ManifestBuilder:
 
     def _parse_docx(self, docx_path: Path) -> List[Dict[str, Any]]:
         """Extract URLs and surrounding context from a single .docx file."""
+        if Document is None:
+            raise ImportError("python-docx is required for .docx manifest building: pip install python-docx")
         doc = Document(str(docx_path))
         entries: List[Dict[str, Any]] = []
         current_section = ""

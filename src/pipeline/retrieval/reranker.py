@@ -53,30 +53,35 @@ class CrossEncoderReranker:
 
         Returns:
             List of (PolicyStatement, cross_encoder_score) sorted descending.
+            Falls back to original ranking on any model/runtime failure.
         """
         if not candidates:
             return []
 
-        self.calls += 1
+        try:
+            self.calls += 1
 
-        # Build (query, document_text) pairs for cross-encoder
-        pairs = []
-        for stmt, _ in candidates:
-            doc_text = self._statement_to_text(stmt)
-            pairs.append([query, doc_text])
+            # Build (query, document_text) pairs for cross-encoder
+            pairs = []
+            for stmt, _ in candidates:
+                doc_text = self._statement_to_text(stmt)
+                pairs.append([query, doc_text])
 
-        # Score all pairs
-        scores = self.model.predict(pairs, show_progress_bar=False)
-        self.total_pairs_scored += len(pairs)
+            # Score all pairs
+            scores = self.model.predict(pairs, show_progress_bar=False)
+            self.total_pairs_scored += len(pairs)
 
-        # Zip back with statements and sort by cross-encoder score
-        reranked = [
-            (stmt, float(score))
-            for (stmt, _), score in zip(candidates, scores)
-        ]
-        reranked.sort(key=lambda x: x[1], reverse=True)
+            # Zip back with statements and sort by cross-encoder score
+            reranked = [
+                (stmt, float(score))
+                for (stmt, _), score in zip(candidates, scores)
+            ]
+            reranked.sort(key=lambda x: x[1], reverse=True)
 
-        return reranked[:top_k]
+            return reranked[:top_k]
+        except Exception as e:
+            logger.warning("Reranker failed, falling back to original ranking: %s", e)
+            return candidates[:top_k]
 
     @staticmethod
     def _statement_to_text(stmt) -> str:
