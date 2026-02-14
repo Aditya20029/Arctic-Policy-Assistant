@@ -50,7 +50,8 @@ class OpenAIClient(BaseLLMClient):
 
     @retry_with_backoff(max_retries=3, base_delay=1.0, exceptions=(Exception,))
     def complete(self, system, user, temperature=0.1, max_tokens=4096):
-        response = self.client.chat.completions.create(
+        # Use JSON mode when system prompt requests JSON output
+        kwargs = dict(
             model=self.model,
             temperature=temperature,
             max_tokens=max_tokens,
@@ -59,6 +60,9 @@ class OpenAIClient(BaseLLMClient):
                 {"role": "user", "content": user},
             ],
         )
+        if "json" in system.lower():
+            kwargs["response_format"] = {"type": "json_object"}
+        response = self.client.chat.completions.create(**kwargs)
         text = response.choices[0].message.content
         usage = {
             "input_tokens": response.usage.prompt_tokens,
@@ -513,10 +517,11 @@ class GenerationEngine:
 
     def run_scenario(self, scenario_prompt: str,
                      evidence_pack: EvidencePack = None,
-                     countries: list = None) -> ScenarioRunResult:
+                     countries: list = None,
+                     prefetched_facts: list = None) -> ScenarioRunResult:
         """
         Full scenario evaluation pipeline:
-          1. Extract structured facts from scenario text
+          1. Extract structured facts from scenario text (or use prefetched)
           2. Format evidence context from matched policies
           3. Evaluate each fact against each policy (per country)
           4. Coordinate: ensure all requested countries have evaluations
@@ -537,10 +542,14 @@ class GenerationEngine:
         run_id = str(uuid.uuid4())
         latencies = {}
 
-        # Step 1: Extract scenario facts
-        t0 = time.time()
-        facts = self._extract_facts(scenario_prompt)
-        latencies["fact_extraction"] = round(time.time() - t0, 3)
+        # Step 1: Use prefetched facts (from upstream pipeline) or extract new
+        if prefetched_facts:
+            facts = prefetched_facts
+            latencies["fact_extraction"] = 0.0
+        else:
+            t0 = time.time()
+            facts = self._extract_facts(scenario_prompt)
+            latencies["fact_extraction"] = round(time.time() - t0, 3)
 
         # Step 2: Format evidence context + detect if KB has matches
         evidence_context, has_kb_evidence = self._format_evidence(evidence_pack)
@@ -583,7 +592,7 @@ class GenerationEngine:
 
         try:
             text, usage = self.fact_client.complete(
-                system="You are a scenario analysis expert. Return only valid JSON.",
+                system="You are a scenario analysis expert. Return only valid JSON. Wrap your response in a JSON object with a \"facts\" key containing the array.",
                 user=prompt,
                 temperature=0.0,
                 max_tokens=1024,
@@ -592,6 +601,9 @@ class GenerationEngine:
             self.run_costs["fact_extraction"]["output_tokens"] += usage.get("output_tokens", 0)
 
             data = self._parse_json(text)
+            # Unwrap {"facts": [...]} if present
+            if isinstance(data, dict):
+                data = data.get("facts", data.get("results", [data]))
             if not isinstance(data, list):
                 data = [data]
 
@@ -637,9 +649,9 @@ class GenerationEngine:
                 web_lines = ["SUPPLEMENTAL WEB CONTEXT (non-authoritative):"]
                 for ctx in evidence_pack.web_context[:5]:
                     if isinstance(ctx, dict):
-                        web_lines.append(f"  - {ctx.get('title', 'Untitled')}: {ctx.get('snippet', '')[:150]}")
+                        web_lines.append(f"  - {ctx.get('title', 'Untitled')}: {ctx.get('snippet', '')[:500]}")
                     elif hasattr(ctx, 'title'):
-                        web_lines.append(f"  - {ctx.title}: {ctx.snippet[:150] if ctx.snippet else ''}")
+                        web_lines.append(f"  - {ctx.title}: {ctx.snippet[:500] if ctx.snippet else ''}")
                 web_text = "\n".join(web_lines)
             return web_text, False
 
@@ -661,7 +673,7 @@ class GenerationEngine:
                 f"  Source: {source} | Country/Jurisdiction: {country}\n"
                 + (f"  URL: {source_url}\n" if source_url else "")
                 + (f"  Rule: {header.strip()}\n" if header.strip() else "")
-                + f"  Text: {text[:600]}"
+                + f"  Text: {text[:1500]}"
             )
 
         # Add web context if available — clearly marked supplemental
@@ -669,9 +681,9 @@ class GenerationEngine:
             lines.append("\nSUPPLEMENTAL WEB CONTEXT (non-authoritative — use to corroborate KB evidence, not as primary source):")
             for ctx in evidence_pack.web_context[:5]:
                 if isinstance(ctx, dict):
-                    lines.append(f"  - {ctx.get('title', 'Untitled')}: {ctx.get('snippet', '')[:300]}")
+                    lines.append(f"  - {ctx.get('title', 'Untitled')}: {ctx.get('snippet', '')[:500]}")
                 elif hasattr(ctx, 'title'):
-                    lines.append(f"  - {ctx.title}: {ctx.snippet[:300] if ctx.snippet else ''}")
+                    lines.append(f"  - {ctx.title}: {ctx.snippet[:500] if ctx.snippet else ''}")
 
         return "\n".join(lines), True
 
@@ -701,10 +713,10 @@ class GenerationEngine:
 
         try:
             text, usage = self.eval_client.complete(
-                system="You are an Arctic policy evaluation expert. Return only valid JSON arrays.",
+                system="You are an Arctic policy evaluation expert. Return only valid JSON. Wrap your response in a JSON object with an \"evaluations\" key containing the array.",
                 user=prompt,
                 temperature=0.1,
-                max_tokens=2048,
+                max_tokens=4096,
             )
             self.run_costs["evaluation"]["input_tokens"] += usage.get("input_tokens", 0)
             self.run_costs["evaluation"]["output_tokens"] += usage.get("output_tokens", 0)
@@ -731,6 +743,9 @@ class GenerationEngine:
             data = self._parse_json(text)
 
             if data is not None:
+                # Unwrap {"evaluations": [...]} from json_object mode
+                if isinstance(data, dict):
+                    data = data.get("evaluations", data.get("results", [data]))
                 if not isinstance(data, list):
                     data = [data]
 

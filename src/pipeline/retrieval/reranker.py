@@ -80,23 +80,37 @@ class CrossEncoderReranker:
 
     @staticmethod
     def _statement_to_text(stmt) -> str:
-        """Convert PolicyStatement to text for cross-encoder input."""
-        parts = []
+        """Convert PolicyStatement to text for cross-encoder input.
+        
+        Prioritizes evidence_quote (richest content) then action text,
+        with country/department prefix for context.
+        """
+        prefix = ""
         if stmt.country:
-            parts.append(stmt.country)
+            prefix += stmt.country
         if stmt.department:
-            parts.append(f"({stmt.department})")
-        if stmt.subject:
-            parts.append(stmt.subject)
-        if stmt.modality:
-            parts.append(stmt.modality)
-        if stmt.action:
-            parts.append(stmt.action)
-        if stmt.conditions and stmt.conditions != "none":
-            parts.append(f"[{stmt.conditions}]")
-        if stmt.evidence_quote:
-            parts.append(f'"{stmt.evidence_quote}"')
-        return " ".join(parts)
+            prefix += f" ({stmt.department})"
+        if prefix:
+            prefix += ": "
+        
+        # Use the richest text available — evidence_quote first
+        if stmt.evidence_quote and len(stmt.evidence_quote) > 50:
+            body = stmt.evidence_quote[:800]
+        elif stmt.action:
+            body = stmt.action[:600]
+            if stmt.conditions and stmt.conditions != "none":
+                body += f" [{stmt.conditions}]"
+        else:
+            parts = []
+            if stmt.subject:
+                parts.append(stmt.subject)
+            if stmt.modality:
+                parts.append(stmt.modality)
+            if stmt.action:
+                parts.append(stmt.action)
+            body = " ".join(parts)
+        
+        return prefix + body
 
     def status(self) -> dict:
         return {

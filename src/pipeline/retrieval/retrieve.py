@@ -58,14 +58,8 @@ class RetrievalEngine:
         top_k = top_k or self.max_results
         self.stats["total_searches"] += 1
         
-        # Step 0: Query expansion — generate additional retrieval queries
-        expanded_queries = self._expand_query(query)
-        
-        # Step 1: Vector search (semantic) — original + expanded queries
+        # Step 1: Vector search (semantic)
         vector_results = self._vector_search(query, top_k * 2, countries)
-        for eq in expanded_queries:
-            extra = self._vector_search(eq, top_k, countries)
-            vector_results.extend(extra)
         # Deduplicate by statement_id, keep highest score
         seen = {}
         for stmt, score in vector_results:
@@ -246,53 +240,42 @@ class RetrievalEngine:
         results = sorted(scored.values(), key=lambda x: x[1], reverse=True)
         return results
     
-    def _fuse_scores(self, vector_results, keyword_results):
+    def _fuse_scores(self, vector_results, keyword_results, k=60):
         """
-        Combine vector and keyword scores:
-          final_score = vector_weight * vector_score + keyword_weight * keyword_score
+        Reciprocal Rank Fusion (RRF) — combines ranked lists robustly.
         
-        Normalize each set of scores to [0, 1] range before fusion.
+        RRF score = sum over lists of: weight / (k + rank_in_list)
+        
+        k=60 is the standard constant from the original RRF paper (Cormack et al. 2009).
+        Unlike linear weighted fusion, RRF is not sensitive to score distribution outliers.
         """
-        # Collect all statement IDs
         all_stmts = {}  # statement_id → PolicyStatement
-        vector_scores = {}  # statement_id → score
-        keyword_scores = {}  # statement_id → score
         
-        for stmt, score in vector_results:
+        # Build ranked lists (sorted by score descending)
+        vector_sorted = sorted(vector_results, key=lambda x: x[1], reverse=True)
+        keyword_sorted = sorted(keyword_results, key=lambda x: x[1], reverse=True)
+        
+        # Assign ranks (1-indexed)
+        vector_ranks = {}
+        for rank, (stmt, score) in enumerate(vector_sorted, 1):
             all_stmts[stmt.statement_id] = stmt
-            vector_scores[stmt.statement_id] = score
+            vector_ranks[stmt.statement_id] = rank
         
-        for stmt, score in keyword_results:
+        keyword_ranks = {}
+        for rank, (stmt, score) in enumerate(keyword_sorted, 1):
             all_stmts[stmt.statement_id] = stmt
-            keyword_scores[stmt.statement_id] = score
+            keyword_ranks[stmt.statement_id] = rank
         
-        # Normalize vector scores to [0, 1]
-        if vector_scores:
-            v_max = max(vector_scores.values())
-            v_min = min(vector_scores.values())
-            v_range = v_max - v_min if v_max != v_min else 1.0
-            vector_norm = {sid: (s - v_min) / v_range for sid, s in vector_scores.items()}
-        else:
-            vector_norm = {}
-        
-        # Normalize keyword scores (already in [0, 1] range but normalize anyway)
-        if keyword_scores:
-            k_max = max(keyword_scores.values())
-            k_min = min(keyword_scores.values())
-            k_range = k_max - k_min if k_max != k_min else 1.0
-            keyword_norm = {sid: (s - k_min) / k_range for sid, s in keyword_scores.items()}
-        else:
-            keyword_norm = {}
-        
-        # Fuse
+        # RRF fusion
         fused = []
         for sid, stmt in all_stmts.items():
-            v_score = vector_norm.get(sid, 0.0)
-            k_score = keyword_norm.get(sid, 0.0)
-            final = self.vector_weight * v_score + self.keyword_weight * k_score
-            fused.append((stmt, final))
+            rrf_score = 0.0
+            if sid in vector_ranks:
+                rrf_score += self.vector_weight / (k + vector_ranks[sid])
+            if sid in keyword_ranks:
+                rrf_score += self.keyword_weight / (k + keyword_ranks[sid])
+            fused.append((stmt, rrf_score))
         
-        # Sort by fused score descending
         fused.sort(key=lambda x: x[1], reverse=True)
         return fused
     
