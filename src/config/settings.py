@@ -1,184 +1,339 @@
 """
-Configuration — 14 config blocks + cost estimator
-Centralizes all engine settings with environment variable overrides.
+Configuration — All pipeline config as dataclasses.
+Master class PipelineConfig contains all sub-configs.
+Includes pricing table, cost estimator, and env-override classmethod.
 """
 
 import os
 from dataclasses import dataclass, field
-from typing import Dict, Any, Optional
+from typing import Dict, List, Any, Optional
 
 
-def _env(key: str, default: str = "") -> str:
-    return os.getenv(key, default)
+# ─── Exception ────────────────────────────────────────────────────────
+
+class StubInProductionError(Exception):
+    """Raised when a stub/mock is called in production mode."""
+    pass
 
 
-def _env_int(key: str, default: int = 0) -> int:
-    return int(os.getenv(key, str(default)))
+# ─── Pricing Table (input_per_1M, output_per_1M) ─────────────────────
 
-
-def _env_float(key: str, default: float = 0.0) -> float:
-    return float(os.getenv(key, str(default)))
-
-
-def _env_bool(key: str, default: bool = False) -> bool:
-    return os.getenv(key, str(default)).lower() in ("true", "1", "yes")
-
-
-# ── 1. General ────────────────────────────────────────────────────────
-@dataclass
-class GeneralConfig:
-    project_name: str = "ARCTIC Policy Analysis Engine"
-    version: str = "5.0.0"
-    debug: bool = _env_bool("DEBUG", False)
-    log_level: str = _env("LOG_LEVEL", "INFO")
-
-
-# ── 2. API ────────────────────────────────────────────────────────────
-@dataclass
-class APIConfig:
-    host: str = _env("API_HOST", "0.0.0.0")
-    port: int = _env_int("API_PORT", 8000)
-    workers: int = _env_int("API_WORKERS", 4)
-    cors_origins: str = _env("CORS_ORIGINS", "*")
-
-
-# ── 3. OpenAI ─────────────────────────────────────────────────────────
-@dataclass
-class OpenAIConfig:
-    api_key: str = _env("OPENAI_API_KEY")
-    embedding_model: str = _env("EMBEDDING_MODEL", "text-embedding-3-small")
-    evaluation_model: str = _env("EVALUATION_MODEL", "gpt-4o")
-    extraction_model: str = _env("EXTRACTION_MODEL", "claude-3-haiku-20240307")
-    max_tokens: int = _env_int("MAX_TOKENS", 4096)
-    temperature: float = _env_float("TEMPERATURE", 0.1)
-
-
-# ── 4. Ingestion ──────────────────────────────────────────────────────
-@dataclass
-class IngestionConfig:
-    raw_data_dir: str = _env("RAW_DATA_DIR", "data/raw")
-    max_file_size_mb: int = _env_int("MAX_FILE_SIZE_MB", 100)
-    ocr_enabled: bool = _env_bool("OCR_ENABLED", True)
-    supported_formats: str = ".pdf,.docx,.txt,.md,.html,.csv,.json,.xlsx"
-
-
-# ── 5. Validation ─────────────────────────────────────────────────────
-@dataclass
-class ValidationConfig:
-    check_magic_bytes: bool = True
-    check_encoding: bool = True
-    check_dedup: bool = True
-    max_file_size_bytes: int = 100 * 1024 * 1024
-
-
-# ── 6. Indexing ────────────────────────────────────────────────────────
-@dataclass
-class IndexingConfig:
-    index_dir: str = _env("INDEX_DIR", "data/indexes")
-    faiss_index_file: str = "faiss.index"
-    metadata_db_file: str = "metadata.db"
-    embedding_dimension: int = 1536
-    chunk_size: int = _env_int("CHUNK_SIZE", 512)
-    chunk_overlap: int = _env_int("CHUNK_OVERLAP", 64)
-
-
-# ── 7. Retrieval ──────────────────────────────────────────────────────
-@dataclass
-class RetrievalConfig:
-    vector_weight: float = _env_float("VECTOR_WEIGHT", 0.70)
-    keyword_weight: float = _env_float("KEYWORD_WEIGHT", 0.30)
-    top_k: int = _env_int("TOP_K", 10)
-
-
-# ── 8. Analysis ───────────────────────────────────────────────────────
-@dataclass
-class AnalysisConfig:
-    risk_weights: Dict[str, float] = field(default_factory=lambda: {
-        "regulatory": 0.20,
-        "operational": 0.15,
-        "financial": 0.15,
-        "reputational": 0.10,
-        "legal": 0.15,
-        "security": 0.10,
-        "compliance": 0.10,
-        "strategic": 0.05,
-    })
-
-
-# ── 9. Generation ─────────────────────────────────────────────────────
-@dataclass
-class GenerationConfig:
-    max_retries: int = _env_int("GPT_MAX_RETRIES", 3)
-    output_dir: str = _env("OUTPUT_DIR", "data/outputs")
-
-
-# ── 10. Export ─────────────────────────────────────────────────────────
-@dataclass
-class ExportConfig:
-    formats: str = "json,csv,parquet,markdown"
-    output_dir: str = _env("EXPORT_DIR", "data/outputs")
-
-
-# ── 11. Audit ──────────────────────────────────────────────────────────
-@dataclass
-class AuditConfig:
-    enabled: bool = _env_bool("AUDIT_ENABLED", True)
-    log_dir: str = _env("AUDIT_LOG_DIR", "logs")
-
-
-# ── 12. Analytics ──────────────────────────────────────────────────────
-@dataclass
-class AnalyticsConfig:
-    warehouse_path: str = _env("WAREHOUSE_PATH", "data/indexes/warehouse.db")
-    enabled: bool = _env_bool("ANALYTICS_ENABLED", True)
-
-
-# ── 13. Live Context ──────────────────────────────────────────────────
-@dataclass
-class LiveContextConfig:
-    web_search_enabled: bool = _env_bool("WEB_SEARCH_ENABLED", True)
-
-
-# ── 14. Dashboard ─────────────────────────────────────────────────────
-@dataclass
-class DashboardConfig:
-    static_dir: str = "src/gui"
-    demo_mode: bool = _env_bool("DEMO_MODE", False)
-
-
-# ── Master Config ─────────────────────────────────────────────────────
-@dataclass
-class Settings:
-    general: GeneralConfig = field(default_factory=GeneralConfig)
-    api: APIConfig = field(default_factory=APIConfig)
-    openai: OpenAIConfig = field(default_factory=OpenAIConfig)
-    ingestion: IngestionConfig = field(default_factory=IngestionConfig)
-    validation: ValidationConfig = field(default_factory=ValidationConfig)
-    indexing: IndexingConfig = field(default_factory=IndexingConfig)
-    retrieval: RetrievalConfig = field(default_factory=RetrievalConfig)
-    analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
-    generation: GenerationConfig = field(default_factory=GenerationConfig)
-    export: ExportConfig = field(default_factory=ExportConfig)
-    audit: AuditConfig = field(default_factory=AuditConfig)
-    analytics: AnalyticsConfig = field(default_factory=AnalyticsConfig)
-    live_context: LiveContextConfig = field(default_factory=LiveContextConfig)
-    dashboard: DashboardConfig = field(default_factory=DashboardConfig)
-
-
-# ── Cost Estimator ────────────────────────────────────────────────────
-COST_PER_1K_TOKENS = {
-    "gpt-4o": {"input": 0.005, "output": 0.015},
-    "gpt-4o-mini": {"input": 0.00015, "output": 0.0006},
-    "text-embedding-3-small": {"input": 0.00002, "output": 0.0},
-    "claude-3-haiku-20240307": {"input": 0.00025, "output": 0.00125},
+PRICING = {
+    "gpt-4o-mini": (0.15, 0.60),
+    "gpt-4o": (2.50, 10.00),
+    "claude-haiku-4-5-20251001": (0.80, 4.00),
+    "claude-sonnet-4-5-20250929": (3.00, 15.00),
+    "text-embedding-3-small": (0.02, 0.0),
 }
 
 
-def estimate_cost(model: str, input_tokens: int, output_tokens: int = 0) -> float:
-    """Estimate API cost in USD."""
-    rates = COST_PER_1K_TOKENS.get(model, {"input": 0.0, "output": 0.0})
-    return (input_tokens / 1000) * rates["input"] + (output_tokens / 1000) * rates["output"]
+# ─── 1. IngestionConfig ──────────────────────────────────────────────
+
+@dataclass
+class IngestionConfig:
+    supported_formats: List[str] = field(default_factory=lambda: [
+        ".pdf", ".html", ".docx", ".txt", ".json", ".csv", ".xml",
+    ])
+    chunk_size: int = 1500
+    chunk_overlap: int = 200
+    max_file_size_mb: int = 50
 
 
-# Singleton
-settings = Settings()
+# ─── 2. ExtractionConfig ─────────────────────────────────────────────
+
+@dataclass
+class ExtractionConfig:
+    llm_provider: str = "openai"
+    llm_model: str = "gpt-4o-mini"
+    max_tokens: int = 2048
+    temperature: float = 0.0
+    use_rule_based_prefilter: bool = True
+    extraction_fields: List[str] = field(default_factory=lambda: [
+        "subject", "modality", "action", "conditions", "exceptions",
+        "jurisdiction_scope", "evidence_quote", "page_section_link",
+        "confidence_score",
+    ])
+    jurisdiction_scopes: List[str] = field(default_factory=lambda: [
+        "EEZ", "international_waters", "airspace",
+        "territorial_sea", "continental_shelf",
+    ])
+
+
+# ─── 3. IndexingConfig ───────────────────────────────────────────────
+
+@dataclass
+class IndexingConfig:
+    embedding_model: str = "text-embedding-3-small"
+    embedder_type: str = "openai"
+    vector_store_type: str = "faiss"
+    dimension: int = 1536
+    index_path: str = "data/indexes/faiss.index"
+    metadata_db_path: str = "data/indexes/metadata.db"
+    batch_size: int = 100
+
+
+# ─── 4. RetrievalConfig ──────────────────────────────────────────────
+
+@dataclass
+class RetrievalConfig:
+    vector_weight: float = 0.7
+    keyword_weight: float = 0.3
+    max_results: int = 15
+    score_threshold: float = 0.1
+    enable_reranker: bool = True
+
+
+# ─── 4b. RerankerConfig ────────────────────────────────────────────
+
+@dataclass
+class RerankerConfig:
+    enabled: bool = True
+    model_name: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+
+# ─── 5. GenerationConfig ─────────────────────────────────────────────
+
+@dataclass
+class GenerationConfig:
+    llm_provider: str = "openai"
+    llm_model: str = "gpt-4o"
+    max_tokens: int = 4096
+    temperature: float = 0.1
+    max_json_retries: int = 3
+    strict_citation_check: bool = True
+    fact_extraction_provider: str = "openai"
+    fact_extraction_model: str = "gpt-4o-mini"
+
+
+# ─── 6. LiveContextConfig ────────────────────────────────────────────
+
+@dataclass
+class LiveContextConfig:
+    web_search_enabled: bool = True
+    search_provider: str = "openai"
+    search_model: str = "gpt-4o"
+    query_generation_model: str = "gpt-4o-mini"
+    max_web_results: int = 5
+    max_queries_per_scenario: int = 2
+    treat_as_authoritative: bool = False
+    relevance_threshold: float = 0.5
+    search_domains_whitelist: List[str] = field(default_factory=lambda: [
+        "defense.gov", "state.gov", "dhs.gov", "arctic-council.org",
+        "nato.int", "un.org", "reuters.com", "apnews.com",
+    ])
+
+
+# ─── 7. OutputConfig ─────────────────────────────────────────────────
+
+@dataclass
+class OutputConfig:
+    output_dir: str = "data/outputs"
+    formats: List[str] = field(default_factory=lambda: [
+        "json", "csv", "markdown",
+    ])
+
+
+# ─── 8. AnalysisConfig ───────────────────────────────────────────────
+
+@dataclass
+class AnalysisConfig:
+    enable_conflict_detection: bool = True
+    conflict_severity_threshold: float = 0.3
+    max_conflict_pairs: int = 100
+    cascade_depth: int = 3
+    enable_precedent_matching: bool = True
+    precedent_relevance_threshold: float = 0.2
+    max_precedents_per_scenario: int = 5
+    pattern_extraction_model: str = "gpt-4o-mini"
+    use_precedent_prefilter: bool = True
+
+
+# ─── 9. BulkIngestionConfig ──────────────────────────────────────────
+
+@dataclass
+class BulkIngestionConfig:
+    batch_size: int = 50
+    checkpoint_path: str = "data/indexes/bulk_checkpoint.json"
+    resume_on_restart: bool = True
+    extract_precedents: bool = True
+    max_retries_per_file: int = 2
+
+
+# ─── 10. MetadataStoreConfig ─────────────────────────────────────────
+
+@dataclass
+class MetadataStoreConfig:
+    db_path: str = "data/indexes/metadata.db"
+    enable_corrections: bool = True
+    max_correction_history: int = 50
+
+
+# ─── 11. ObservabilityConfig ─────────────────────────────────────────
+
+@dataclass
+class ObservabilityConfig:
+    log_level: str = "INFO"
+    audit_db_path: str = "data/indexes/audit.db"
+    enable_cost_tracking: bool = True
+    warehouse_db_path: str = "data/indexes/warehouse.db"
+
+
+# ─── 12. RegionProfileConfig ─────────────────────────────────────────
+
+@dataclass
+class RegionProfileConfig:
+    arctic_8: List[str] = field(default_factory=lambda: [
+        "US", "RU", "CA", "NO", "DK", "FI", "SE", "IS",
+    ])
+
+
+# ─── Master: PipelineConfig ──────────────────────────────────────────
+
+@dataclass
+class PipelineConfig:
+    ingestion: IngestionConfig = field(default_factory=IngestionConfig)
+    extraction: ExtractionConfig = field(default_factory=ExtractionConfig)
+    indexing: IndexingConfig = field(default_factory=IndexingConfig)
+    retrieval: RetrievalConfig = field(default_factory=RetrievalConfig)
+    generation: GenerationConfig = field(default_factory=GenerationConfig)
+    live_context: LiveContextConfig = field(default_factory=LiveContextConfig)
+    output: OutputConfig = field(default_factory=OutputConfig)
+    analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
+    bulk_ingestion: BulkIngestionConfig = field(default_factory=BulkIngestionConfig)
+    metadata_store: MetadataStoreConfig = field(default_factory=MetadataStoreConfig)
+    observability: ObservabilityConfig = field(default_factory=ObservabilityConfig)
+    reranker: RerankerConfig = field(default_factory=RerankerConfig)
+    region: RegionProfileConfig = field(default_factory=RegionProfileConfig)
+    production: bool = False
+
+    # ── from_env ──────────────────────────────────────────────────────
+
+    @classmethod
+    def from_env(cls) -> "PipelineConfig":
+        """
+        Load config with overrides from environment variables.
+        Loads .env file via python-dotenv if present.
+        """
+        try:
+            from dotenv import load_dotenv
+            load_dotenv()
+        except ImportError:
+            pass
+
+        cfg = cls()
+
+        # Extraction overrides
+        if os.getenv("EXTRACTION_MODEL"):
+            cfg.extraction.llm_model = os.environ["EXTRACTION_MODEL"]
+        if os.getenv("EXTRACTION_PROVIDER"):
+            cfg.extraction.llm_provider = os.environ["EXTRACTION_PROVIDER"]
+
+        # Evaluation / generation overrides
+        if os.getenv("EVALUATION_MODEL"):
+            cfg.generation.llm_model = os.environ["EVALUATION_MODEL"]
+        if os.getenv("EVALUATION_PROVIDER"):
+            cfg.generation.llm_provider = os.environ["EVALUATION_PROVIDER"]
+
+        # Embedding overrides
+        if os.getenv("EMBEDDING_MODEL"):
+            cfg.indexing.embedding_model = os.environ["EMBEDDING_MODEL"]
+        if os.getenv("EMBEDDER_TYPE"):
+            cfg.indexing.embedder_type = os.environ["EMBEDDER_TYPE"]
+        if os.getenv("VECTOR_STORE"):
+            cfg.indexing.vector_store_type = os.environ["VECTOR_STORE"]
+
+        # Reranker overrides
+        if os.getenv("RERANKER_MODEL"):
+            cfg.reranker.model_name = os.environ["RERANKER_MODEL"]
+        if os.getenv("RERANKER_ENABLED"):
+            cfg.reranker.enabled = os.environ["RERANKER_ENABLED"].lower() in ("1", "true", "yes")
+
+        return cfg
+
+    # ── estimate_monthly_cost ─────────────────────────────────────────
+
+    def estimate_monthly_cost(
+        self, num_docs: int = 50, scenarios_per_day: int = 10
+    ) -> Dict[str, Any]:
+        """
+        Estimate monthly API cost based on usage assumptions.
+
+        Assumptions per document: ~4000 input tokens extraction, ~1000 output.
+        Assumptions per scenario: ~3000 input tokens eval, ~2000 output,
+                                  ~1000 input tokens fact extraction, ~500 output,
+                                  ~500 tokens embedding.
+        """
+        days = 30
+
+        def _cost(model: str, input_tok: int, output_tok: int) -> float:
+            inp_rate, out_rate = PRICING.get(model, (0.0, 0.0))
+            return (input_tok / 1_000_000) * inp_rate + (output_tok / 1_000_000) * out_rate
+
+        # Extraction cost (once per doc)
+        extraction_cost = num_docs * _cost(
+            self.extraction.llm_model, 4000, 1000
+        )
+
+        # Embedding cost (once per doc, ~10 chunks × 500 tokens)
+        embedding_cost = num_docs * _cost(
+            self.indexing.embedding_model, 5000, 0
+        )
+
+        # Evaluation cost (per scenario per day)
+        total_scenarios = scenarios_per_day * days
+        evaluation_cost = total_scenarios * _cost(
+            self.generation.llm_model, 3000, 2000
+        )
+
+        # Fact extraction cost
+        fact_cost = total_scenarios * _cost(
+            self.generation.fact_extraction_model, 1000, 500
+        )
+
+        # Web search cost (if enabled)
+        web_cost = 0.0
+        if self.live_context.web_search_enabled:
+            web_cost = total_scenarios * self.live_context.max_queries_per_scenario * _cost(
+                self.live_context.search_model, 500, 500
+            )
+
+        total = extraction_cost + embedding_cost + evaluation_cost + fact_cost + web_cost
+
+        return {
+            "extraction": round(extraction_cost, 4),
+            "embedding": round(embedding_cost, 4),
+            "evaluation": round(evaluation_cost, 4),
+            "fact_extraction": round(fact_cost, 4),
+            "web_search": round(web_cost, 4),
+            "total_estimated": round(total, 4),
+            "assumptions": {
+                "num_docs": num_docs,
+                "scenarios_per_day": scenarios_per_day,
+                "days": days,
+            },
+        }
+
+    # ── Preset classmethods ───────────────────────────────────────────
+
+    @classmethod
+    def budget_config(cls) -> "PipelineConfig":
+        """Production defaults — cost-optimized."""
+        cfg = cls(production=True)
+        cfg.extraction.llm_model = "gpt-4o-mini"
+        cfg.generation.llm_model = "gpt-4o"
+        cfg.generation.fact_extraction_model = "gpt-4o-mini"
+        cfg.live_context.search_model = "gpt-4o"
+        cfg.live_context.query_generation_model = "gpt-4o-mini"
+        return cfg
+
+    @classmethod
+    def premium_config(cls) -> "PipelineConfig":
+        """Uses Claude Sonnet for everything."""
+        cfg = cls(production=True)
+        cfg.extraction.llm_provider = "anthropic"
+        cfg.extraction.llm_model = "claude-sonnet-4-5-20250929"
+        cfg.generation.llm_provider = "anthropic"
+        cfg.generation.llm_model = "claude-sonnet-4-5-20250929"
+        cfg.generation.fact_extraction_model = "claude-sonnet-4-5-20250929"
+        cfg.analysis.pattern_extraction_model = "claude-sonnet-4-5-20250929"
+        return cfg
