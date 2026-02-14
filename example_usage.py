@@ -1,39 +1,71 @@
+#!/usr/bin/env python3
 """
-Example Usage — Python API Demo Script
-Demonstrates how to use the ARCTIC pipeline programmatically.
+Arctic Policy Intelligence Engine — Example Usage
+
+Demonstrates: engine creation, KB building, scenario evaluation, export.
+Works without API keys (uses stub mode).
 """
 
-from src.pipeline.arctic_pipeline import ArcticPipeline
-from src.config.settings import settings, estimate_cost
+import sys
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+
+from pipeline.arctic_pipeline import ArcticPolicyEngine
+from config.settings import PipelineConfig
 
 
 def main():
-    # ── Initialize pipeline ───────────────────────────────────────────
-    pipeline = ArcticPipeline(config={
-        "openai_api_key": settings.openai.api_key,
-        "embedding_model": settings.openai.embedding_model,
-        "evaluation_model": settings.openai.evaluation_model,
-    })
-    pipeline.initialize()
-
-    # ── Run a sample query ────────────────────────────────────────────
-    query = "What are the GDPR requirements for cross-border data transfers?"
+    # Create engine (uses stubs when no API key)
+    config = PipelineConfig()
+    config.metadata_store.db_path = ":memory:"
+    config.observability.audit_db_path = ":memory:"
+    config.observability.warehouse_db_path = ":memory:"
+    config.indexing.embedder_type = "stub"
+    config.indexing.vector_store_type = "stub"
+    config.extraction.llm_provider = "none"
+    config.generation.llm_provider = "none"
+    config.generation.fact_extraction_provider = "none"
+    
+    engine = ArcticPolicyEngine(config)
+    print(f"Engine status: {engine.status()['engine']}")
+    print(f"  Extraction: {engine.status()['extraction_model']}")
+    print(f"  Evaluation: {engine.status()['evaluation_model']}")
+    print()
+    
+    # Run a scenario
+    print("Running scenario...")
+    result = engine.run_scenario(
+        "Russia deploys military icebreaker fleet to Northern Sea Route "
+        "and restricts foreign vessel transit without prior notification",
+        countries=["United States", "Russia", "Norway"],
+        enable_web_search=False,
+    )
+    
+    # Print results
+    report = result.compliance_report
     print(f"\n{'='*60}")
-    print(f"Query: {query}")
+    print(f"RISK LEVEL: {report.risk_level.upper()} ({report.risk_score:.1f}/100)")
+    print(f"Violations: {report.total_violations}")
+    print(f"Supports:   {report.total_supports}")
+    print(f"Conflicts:  {len(result.policy_conflicts)}")
+    print(f"Precedents: {len(result.precedents_matched)}")
     print(f"{'='*60}\n")
-
-    result = pipeline.run(query)
-
-    print(f"Status:  {result.get('status')}")
-    print(f"Layers:  {result.get('layers_executed')}")
-
-    # ── Cost estimate ─────────────────────────────────────────────────
-    est = estimate_cost("gpt-4o", input_tokens=2000, output_tokens=500)
-    print(f"\nEstimated cost for GPT-4o call: ${est:.4f}")
-
-    # ── Health check ──────────────────────────────────────────────────
-    health = pipeline.health_check()
-    print(f"\nPipeline health: {health}")
+    
+    print("Executive Summary:")
+    print(f"  {report.executive_summary}\n")
+    
+    if report.recommendations:
+        print("Recommendations:")
+        for rec in report.recommendations:
+            print(f"  • {rec}")
+        print()
+    
+    # Stage latencies
+    print("Pipeline Latencies:")
+    for stage, duration in result.stage_latencies.items():
+        print(f"  {stage}: {duration:.3f}s")
+    
+    print(f"\nDone. Run ID: {result.run_id}")
 
 
 if __name__ == "__main__":
