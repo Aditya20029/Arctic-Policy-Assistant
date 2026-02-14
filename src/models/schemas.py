@@ -210,6 +210,8 @@ class PolicyEvaluationResult:
     country: str = ""
     step_number: int = 1
     confidence: float = 0.0
+    us_stance: str = ""
+    aligned_with: List[str] = field(default_factory=list)
     violation_types: List[str] = field(default_factory=list)
     citations: List[str] = field(default_factory=list)
     cross_border_impacts: List[str] = field(default_factory=list)

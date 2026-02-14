@@ -521,6 +521,64 @@ function renderResult(result){
   html += '<div class="gauge-label" style="color:'+riskColor(riskScore)+'">'+rl.toUpperCase()+'</div>';
   html += '</div></div>';
 
+  // ── US Alliance Map ─────────────────────────────
+  const supporters = evals.filter(e=>e.us_stance==='supports_us');
+  const opponents = evals.filter(e=>e.us_stance==='opposes_us');
+  const neutrals = evals.filter(e=>e.us_stance==='neutral');
+  const usEval = evals.find(e=>e.us_stance==='self'||e.country==='United States');
+
+  html += '<div class="section-label" style="margin-top:16px">US Alliance Map</div>';
+  html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px">';
+
+  // US Self
+  if(usEval){
+    const usBg = usEval.evaluation==='violation'?'rgba(239,68,68,0.15)':'rgba(34,197,94,0.15)';
+    const usColor = usEval.evaluation==='violation'?'var(--critical)':'var(--low)';
+    html += '<div style="grid-column:1/-1;background:'+usBg+';border:1px solid '+usColor+';border-radius:8px;padding:12px">';
+    html += '<div style="font-weight:600;color:'+usColor+';font-size:13px">\u{1F1FA}\u{1F1F8} United States — '+(usEval.evaluation||'').toUpperCase()+'</div>';
+    html += '<div style="font-size:11px;color:var(--muted);margin-top:4px">'+escHtml((usEval.rationale||'').substring(0,200))+'</div>';
+    if(usEval.department) html += '<div style="font-size:10px;color:var(--dim);margin-top:4px">Lead: '+escHtml(usEval.department)+'</div>';
+    html += '</div>';
+  }
+
+  // Supporters
+  html += '<div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:8px;padding:12px">';
+  html += '<div style="font-weight:600;color:var(--low);font-size:12px;margin-bottom:8px">SUPPORT US ('+supporters.length+')</div>';
+  if(supporters.length===0) html += '<div style="font-size:11px;color:var(--dim)">No countries identified as supporters</div>';
+  supporters.forEach(e=>{
+    html += '<div style="padding:4px 0;border-bottom:1px solid var(--border)">';
+    html += '<div style="font-size:12px;font-weight:500">'+escHtml(e.country)+'</div>';
+    html += '<div style="font-size:10px;color:var(--muted)">'+escHtml((e.rationale||'').substring(0,100))+'</div>';
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Opponents
+  html += '<div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:12px">';
+  html += '<div style="font-weight:600;color:var(--critical);font-size:12px;margin-bottom:8px">OPPOSE US ('+opponents.length+')</div>';
+  if(opponents.length===0) html += '<div style="font-size:11px;color:var(--dim)">No countries identified as opponents</div>';
+  opponents.forEach(e=>{
+    html += '<div style="padding:4px 0;border-bottom:1px solid var(--border)">';
+    html += '<div style="font-size:12px;font-weight:500">'+escHtml(e.country)+'</div>';
+    html += '<div style="font-size:10px;color:var(--muted)">'+escHtml((e.rationale||'').substring(0,100))+'</div>';
+    if(e.aligned_with&&e.aligned_with.length) html += '<div style="font-size:10px;color:var(--high);margin-top:2px">Aligned with: '+e.aligned_with.join(', ')+'</div>';
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Neutral
+  html += '<div style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:12px">';
+  html += '<div style="font-weight:600;color:var(--medium);font-size:12px;margin-bottom:8px">NEUTRAL ('+neutrals.length+')</div>';
+  if(neutrals.length===0) html += '<div style="font-size:11px;color:var(--dim)">No neutral countries</div>';
+  neutrals.forEach(e=>{
+    html += '<div style="padding:4px 0;border-bottom:1px solid var(--border)">';
+    html += '<div style="font-size:12px;font-weight:500">'+escHtml(e.country)+'</div>';
+    html += '<div style="font-size:10px;color:var(--muted)">'+escHtml((e.rationale||'').substring(0,100))+'</div>';
+    html += '</div>';
+  });
+  html += '</div>';
+  html += '</div>';
+
   // Dimension bars
   dims.forEach(d=>{
     const c = riskColor(d.score);
@@ -698,7 +756,14 @@ function evalCardHTML(e){
     });
     refs += '</div>';
   }
-  return '<div class="eval-card '+ev+'" data-eval="'+ev+'"><div class="top-row">'+flag+'<span class="country-name">'+(e.country||'')+'</span><span class="dept">'+(e.department||'')+'</span><span class="eval-badge '+ev+'">'+ev+'</span><span class="confidence">'+conf+'</span></div><div class="rationale">'+(e.rationale||'')+'</div><div>'+tags+'</div>'+refs+'</div>';
+  let stanceBadge = '';
+  if(e.us_stance==='supports_us') stanceBadge='<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(34,197,94,0.2);color:var(--low);font-weight:600">SUPPORTS US</span>';
+  else if(e.us_stance==='opposes_us') stanceBadge='<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(239,68,68,0.2);color:var(--critical);font-weight:600">OPPOSES US</span>';
+  else if(e.us_stance==='neutral') stanceBadge='<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(251,191,36,0.2);color:var(--medium);font-weight:600">NEUTRAL</span>';
+  else if(e.us_stance==='self') stanceBadge='<span style="font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(96,165,250,0.2);color:var(--accent);font-weight:600">US SELF</span>';
+  let alignedInfo = '';
+  if(e.aligned_with&&e.aligned_with.length) alignedInfo='<div style="font-size:10px;color:var(--high);margin-top:4px">Aligned with: '+e.aligned_with.join(', ')+'</div>';
+  return '<div class="eval-card '+ev+'" data-eval="'+ev+'"><div class="top-row">'+flag+'<span class="country-name">'+(e.country||'')+'</span><span class="dept">'+(e.department||'')+'</span>'+stanceBadge+'<span class="eval-badge '+ev+'">'+ev+'</span><span class="confidence">'+conf+'</span></div><div class="rationale">'+(e.rationale||'')+'</div>'+alignedInfo+'<div>'+tags+'</div>'+refs+'</div>';
 }
 function extractDomain(url){try{return new URL(url).hostname.replace('www.','')}catch(e){return ''}}
 function escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}

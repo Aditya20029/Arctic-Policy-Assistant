@@ -359,7 +359,9 @@ Return a JSON array. Example:
 Return ONLY valid JSON."""
 
 
-EVALUATION_PROMPT_WITH_KB = """You are an Arctic policy analysis expert.
+EVALUATION_PROMPT_WITH_KB = """You are an Arctic policy analysis expert advising the United States government.
+
+The USER is a US policy decision-maker considering a specific action in the Arctic.
 
 SCENARIO STEP {step_number}:
 Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
@@ -368,21 +370,27 @@ COUNTRIES TO ANALYZE: {countries}
 
 {evidence_context}
 
-INSTRUCTIONS:
-1. You MUST evaluate this scenario step against EACH matched policy from the knowledge base above.
-2. You MUST also provide an evaluation for EACH country listed in COUNTRIES TO ANALYZE, even if no specific policy was matched for that country. Use your general Arctic policy knowledge for unmatched countries.
-3. When a matched policy exists, your evaluation MUST reference that policy's statement_id, country, and evidence quote.
-4. When using general knowledge (no matched policy), set statement_id to "general-<country_code>" and cite the relevant international framework.
-5. For each evaluation: Does this step VIOLATE, SUPPORT, or is it UNCERTAIN with respect to that country's policies?
-6. SELF-VIOLATIONS: A country CAN violate its OWN international treaty obligations, environmental commitments, or agreed-upon frameworks. The acting country is NOT automatically "support". Evaluate whether the acting country's action breaches treaties it has signed (UNCLOS, Arctic Council agreements, environmental treaties, arms control agreements, bilateral accords). If so, mark it as "violation" with the appropriate violation_types.
-7. Include: NSAR objective, ownership/authority, target audience, department, country.
-8. Confidence (0.0-1.0) and rationale with citations (source → page → quote).
-9. Include violation_types where applicable: sovereignty_violation, treaty_breach, regulatory_non_compliance, environmental_non_compliance, military_overstep, maritime_jurisdiction_dispute.
+US-CENTRIC ANALYSIS INSTRUCTIONS:
+1. Frame EVERY evaluation from the US perspective: "If the US takes this action, how does [country] respond?"
+2. For the United States evaluation: assess whether this action complies with or violates US own treaty obligations, NSAR objectives, and international commitments.
+3. For EACH other country: determine whether that country's policies SUPPORT or OPPOSE this US action.
+4. You MUST include a "us_stance" field for each country:
+   - "supports_us" = this country's policies align with or permit the US action
+   - "opposes_us" = this country's policies conflict with or would protest the US action
+   - "neutral" = ambiguous or no direct stance
+5. For countries that oppose the US, include "aligned_with" — which other countries share their opposing position.
+6. When a matched policy exists, reference that policy's statement_id, country, and evidence quote.
+7. When using general knowledge, set statement_id to "general-<country_code>".
+8. Include: NSAR objective, ownership/authority (US department responsible), target audience, department, country.
+9. Confidence (0.0-1.0) and rationale with citations (source → page → quote).
+10. Include violation_types where applicable: sovereignty_violation, treaty_breach, regulatory_non_compliance, environmental_non_compliance, military_overstep, maritime_jurisdiction_dispute.
 
 Return JSON array:
 [{{"statement_id": "...", "step_number": {step_number}, "evaluation": "violation|support|uncertain",
    "confidence": 0.9, "rationale": "...", "nsar_objective": "...", "target_audience": "...",
    "ownership_authority": "...", "department": "...", "country": "...",
+   "us_stance": "supports_us|opposes_us|neutral",
+   "aligned_with": ["countries that share this stance"],
    "violation_types": ["..."],
    "citations": ["source → page → quote"],
    "cross_border_impacts": ["..."],
@@ -390,12 +398,16 @@ Return JSON array:
 
 CRITICAL RULES:
 - You MUST produce at least one evaluation per country in COUNTRIES TO ANALYZE.
-- The acting country CAN be in violation of its own obligations. Do NOT default to "support" just because a country is the actor.
-- However, actions taken UNDER a bilateral agreement, with proper authorization, or in compliance with NATO/treaty obligations SHOULD be evaluated as "support" with high confidence. Do NOT flag compliant actions as violations.
+- The US CAN be in violation of its own treaty obligations. Do NOT default to "support" for the US.
+- For the US evaluation, set us_stance to "self" (it IS the US).
+- For NATO allies (Norway, Denmark, Iceland, Canada), consider whether NATO obligations create alignment with the US action.
+- Russia and other non-NATO nations should be evaluated independently.
 - Every evaluation MUST include at least one citation.
 - Return ONLY valid JSON."""
 
-EVALUATION_PROMPT_NO_KB = """You are an Arctic policy analysis expert.
+EVALUATION_PROMPT_NO_KB = """You are an Arctic policy analysis expert advising the United States government.
+
+The USER is a US policy decision-maker considering a specific action in the Arctic.
 
 SCENARIO STEP {step_number}:
 Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
@@ -403,30 +415,32 @@ Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
 COUNTRIES TO ANALYZE: {countries}
 
 No specific policies were matched from the knowledge base for this scenario.
-You MUST still evaluate this scenario step against the known policy frameworks of EACH country listed above using your knowledge of:
+You MUST still evaluate using your knowledge of:
 - National Arctic strategies and policy documents
 - UNCLOS and international maritime law (especially Articles 56, 76, 87, 234)
 - Arctic Council agreements and declarations
 - Bilateral treaties between Arctic nations
-- Military posture and defense agreements
+- NATO obligations and defense agreements
 - Environmental protection treaties (Arctic Environmental Protection Strategy, Polar Code)
-- Arms control and weapons testing agreements
 
 {web_context}
 
-For EACH country in COUNTRIES TO ANALYZE, produce an evaluation:
-1. Does this step VIOLATE, SUPPORT, or is it UNCERTAIN with respect to that country's Arctic policies?
-2. SELF-VIOLATIONS: A country CAN violate its OWN international treaty obligations. The acting country is NOT automatically "support". Check whether the actor's action breaches treaties it has signed, environmental commitments, or multilateral agreements. For example, a country conducting weapons testing may violate its own environmental treaty obligations or arms control agreements.
-3. NSAR objective, ownership/authority, target audience
-4. Department and country
-5. Confidence (0.0-1.0) and rationale citing the specific policy framework or treaty
-6. Include violation_types where applicable: sovereignty_violation, treaty_breach, regulatory_non_compliance, environmental_non_compliance, military_overstep, maritime_jurisdiction_dispute.
-7. Consider how non-involved countries are AFFECTED: even if a country is not the direct actor, evaluate how the action impacts their Arctic policy positions, sovereignty claims, or treaty rights.
+US-CENTRIC ANALYSIS — For EACH country in COUNTRIES TO ANALYZE:
+1. Frame from US perspective: "If the US takes this action, how does [country] respond?"
+2. For the US: Does this action comply with or violate US own treaty obligations and NSAR objectives?
+3. For each other country: Does their policy SUPPORT or OPPOSE this US action?
+4. Include "us_stance": supports_us, opposes_us, or neutral.
+5. For countries that oppose: include "aligned_with" — which other countries share their opposing view.
+6. NSAR objective, ownership/authority (US department responsible), target audience, department, country.
+7. Confidence (0.0-1.0) and rationale citing the specific policy framework or treaty.
+8. Include violation_types where applicable.
 
 Return JSON array:
 [{{"statement_id": "general-<country_code>", "step_number": {step_number}, "evaluation": "violation|support|uncertain",
    "confidence": 0.9, "rationale": "...", "nsar_objective": "...", "target_audience": "...",
    "ownership_authority": "...", "department": "...", "country": "...",
+   "us_stance": "supports_us|opposes_us|neutral",
+   "aligned_with": ["countries that share this stance"],
    "violation_types": ["..."],
    "citations": ["framework → section → relevant clause"],
    "cross_border_impacts": ["..."],
@@ -434,9 +448,10 @@ Return JSON array:
 
 CRITICAL RULES:
 - You MUST produce at least one evaluation per country in COUNTRIES TO ANALYZE.
-- The acting country CAN be in violation of its own obligations. Do NOT default to "support" just because a country is the actor.
-- However, actions taken UNDER a bilateral agreement, with proper authorization, following the 2022 Hans Island agreement, or in compliance with NATO/treaty obligations SHOULD be evaluated as "support" with high confidence. Do NOT flag compliant actions as violations.
-- Every evaluation MUST include at least one citation to a specific treaty, framework, or policy document.
+- For the US evaluation, set us_stance to "self".
+- The US CAN be in violation of its own obligations.
+- For NATO allies, consider whether NATO obligations create alignment.
+- Every evaluation MUST include at least one citation.
 - Return ONLY valid JSON."""
 
 
@@ -770,6 +785,8 @@ class GenerationEngine:
                         ownership_authority=item.get("ownership_authority", ""),
                         department=item.get("department", ""),
                         country=item.get("country", ""),
+                        us_stance=item.get("us_stance", ""),
+                        aligned_with=item.get("aligned_with", []),
                         violation_types=item.get("violation_types", []),
                         citations=item.get("citations", []),
                         cross_border_impacts=item.get("cross_border_impacts", []),
