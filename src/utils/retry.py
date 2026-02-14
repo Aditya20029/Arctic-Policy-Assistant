@@ -42,6 +42,9 @@ def retry_with_backoff(
                 try:
                     return func(*args, **kwargs)
                 except exceptions as exc:
+                    # Never retry quota/429 errors — propagate immediately
+                    if type(exc).__name__ == '_QuotaExhaustedError':
+                        raise
                     last_exception = exc
                     if attempt < max_retries - 1:
                         delay = base_delay * (2 ** attempt) + random.uniform(0, 0.5)

@@ -30,6 +30,11 @@ class BaseLLMClient(ABC):
         pass
 
 
+class _QuotaExhaustedError(Exception):
+    """Raised when API quota is exceeded (429). Not retryable."""
+    pass
+
+
 class OpenAIClient(BaseLLMClient):
     """Calls OpenAI chat completions API."""
 
@@ -43,26 +48,30 @@ class OpenAIClient(BaseLLMClient):
         if self._client is None:
             try:
                 from openai import OpenAI
-                self._client = OpenAI(api_key=self.api_key) if self.api_key else OpenAI()
+                self._client = OpenAI(api_key=self.api_key, timeout=60.0) if self.api_key else OpenAI(timeout=60.0)
             except ImportError:
                 raise ImportError("Install openai: pip install openai")
         return self._client
 
     @retry_with_backoff(max_retries=3, base_delay=1.0, exceptions=(Exception,))
     def complete(self, system, user, temperature=0.1, max_tokens=4096):
-        # Use JSON mode when system prompt requests JSON output
-        kwargs = dict(
-            model=self.model,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-        )
-        if "json" in system.lower():
-            kwargs["response_format"] = {"type": "json_object"}
-        response = self.client.chat.completions.create(**kwargs)
+        try:
+            kwargs = dict(
+                model=self.model,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+            )
+            if "json" in system.lower():
+                kwargs["response_format"] = {"type": "json_object"}
+            response = self.client.chat.completions.create(**kwargs)
+        except Exception as e:
+            if "429" in str(e) or "quota" in str(e).lower() or "rate" in str(e).lower():
+                raise _QuotaExhaustedError(str(e)) from e
+            raise
         text = response.choices[0].message.content
         usage = {
             "input_tokens": response.usage.prompt_tokens,
@@ -84,26 +93,52 @@ class AnthropicClient(BaseLLMClient):
         if self._client is None:
             try:
                 import anthropic
-                self._client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else anthropic.Anthropic()
+                kwargs = {"timeout": 60.0}
+                if self.api_key:
+                    kwargs["api_key"] = self.api_key
+                self._client = anthropic.Anthropic(**kwargs)
             except ImportError:
                 raise ImportError("Install anthropic: pip install anthropic")
         return self._client
 
     @retry_with_backoff(max_retries=3, base_delay=1.0, exceptions=(Exception,))
     def complete(self, system, user, temperature=0.1, max_tokens=4096):
-        message = self.client.messages.create(
-            model=self.model,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-        )
+        try:
+            message = self.client.messages.create(
+                model=self.model,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+            )
+        except Exception as e:
+            if "429" in str(e) or "quota" in str(e).lower() or "rate" in str(e).lower():
+                raise _QuotaExhaustedError(str(e)) from e
+            raise
         text = message.content[0].text
         usage = {
             "input_tokens": message.usage.input_tokens,
             "output_tokens": message.usage.output_tokens,
         }
         return text, usage
+
+
+class ResilientClient(BaseLLMClient):
+    """Wraps a real LLM client; auto-falls back to StubClient on quota/429 errors."""
+
+    def __init__(self, primary: BaseLLMClient):
+        self._primary = primary
+        self._fallback = None
+
+    def complete(self, system, user, temperature=0.1, max_tokens=4096):
+        if self._fallback:
+            return self._fallback.complete(system, user, temperature, max_tokens)
+        try:
+            return self._primary.complete(system, user, temperature, max_tokens)
+        except _QuotaExhaustedError as e:
+            logger.warning("API quota exhausted, switching to StubClient for this session: %s", e)
+            self._fallback = StubClient()
+            return self._fallback.complete(system, user, temperature, max_tokens)
 
 
 class StubClient(BaseLLMClient):
@@ -185,6 +220,14 @@ class StubClient(BaseLLMClient):
     def _extract_facts_from_scenario(self, scenario: str) -> list:
         """Parse scenario into structured facts based on sentence boundaries."""
         import re
+        # Strip templated prompt — extract only the scenario text
+        if "SCENARIO:" in scenario:
+            after = scenario.split("SCENARIO:", 1)[1]
+            # Take text up to the next instruction block
+            for marker in ["Extract each", "Return a JSON", "Return ONLY"]:
+                if marker in after:
+                    after = after.split(marker, 1)[0]
+            scenario = after.strip()
         # Split on sentence boundaries that suggest separate actions
         sentences = re.split(r'(?<=[.!])\s+|\band\b(?=\s+[A-Z])|,\s+(?=requiring|restricting|without|demanding)', scenario)
         facts = []
@@ -301,7 +344,8 @@ class StubClient(BaseLLMClient):
         self.calls += 1
 
         # Detect what kind of response is expected
-        if "Extract" in system or "extract" in user.lower()[:100]:
+        combined = (system + " " + user[:300]).lower()
+        if any(kw in combined for kw in ["extract", "parse", "structured facts"]):
             # Fact extraction — parse scenario into multiple facts
             facts = self._extract_facts_from_scenario(user)
             response = json.dumps(facts)
@@ -359,9 +403,9 @@ Return a JSON array. Example:
 Return ONLY valid JSON."""
 
 
-EVALUATION_PROMPT_WITH_KB = """You are an Arctic policy analysis expert advising the United States government.
+EVALUATION_PROMPT_WITH_KB = """You are an Arctic policy advisor to a US executive.
 
-The USER is a US policy decision-maker considering a specific action in the Arctic.
+The user wants to take an action in the Arctic. Analyze the consequences.
 
 SCENARIO STEP {step_number}:
 Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
@@ -370,88 +414,73 @@ COUNTRIES TO ANALYZE: {countries}
 
 {evidence_context}
 
-US-CENTRIC ANALYSIS INSTRUCTIONS:
-1. Frame EVERY evaluation from the US perspective: "If the US takes this action, how does [country] respond?"
-2. For the United States evaluation: assess whether this action complies with or violates US own treaty obligations, NSAR objectives, and international commitments.
-3. For EACH other country: determine whether that country's policies SUPPORT or OPPOSE this US action.
-4. You MUST include a "us_stance" field for each country:
-   - "supports_us" = this country's policies align with or permit the US action
-   - "opposes_us" = this country's policies conflict with or would protest the US action
-   - "neutral" = ambiguous or no direct stance
-5. For countries that oppose the US, include "aligned_with" — which other countries share their opposing position.
-6. When a matched policy exists, reference that policy's statement_id, country, and evidence quote.
-7. When using general knowledge, set statement_id to "general-<country_code>".
-8. Include: NSAR objective, ownership/authority (US department responsible), target audience, department, country.
-9. Confidence (0.0-1.0) and rationale with citations (source → page → quote).
-10. Include violation_types where applicable: sovereignty_violation, treaty_breach, regulatory_non_compliance, environmental_non_compliance, military_overstep, maritime_jurisdiction_dispute.
+Produce TWO types of evaluations:
+
+PART 1 — US INTERNAL: Which US departments (DoD, DoS, Coast Guard, NOAA, DHS, Interior, etc.) are involved in Arctic policy related to this action? For EACH relevant department, does this action VIOLATE or SUPPORT that department's policies/regulations?
+
+PART 2 — FOREIGN IMPACT: For each other country, how does this US action affect their Arctic policies? Does it violate their sovereignty, align with their interests, or create uncertainty?
+
+For EACH evaluation return:
+- "department": the specific US department (for US evals) or government body (for foreign evals)
+- "country": "United States" for Part 1, country name for Part 2
+- "evaluation": violation, support, or uncertain
+- "confidence": 0.0-1.0
+- "rationale": clear explanation of WHY
+- "us_stance": "self" for US departments, "supports_us"/"opposes_us"/"neutral" for foreign countries
+- "aligned_with": for foreign countries that oppose, list which other countries share their view
+- "violation_types": if violation, what kind (sovereignty_violation, treaty_breach, etc.)
+- "citations": reference to specific policy, treaty, or framework
+- "cross_border_impacts": downstream effects
 
 Return JSON array:
 [{{"statement_id": "...", "step_number": {step_number}, "evaluation": "violation|support|uncertain",
    "confidence": 0.9, "rationale": "...", "nsar_objective": "...", "target_audience": "...",
    "ownership_authority": "...", "department": "...", "country": "...",
-   "us_stance": "supports_us|opposes_us|neutral",
-   "aligned_with": ["countries that share this stance"],
-   "violation_types": ["..."],
-   "citations": ["source → page → quote"],
-   "cross_border_impacts": ["..."],
-   "cascading_effects": ["..."]}}]
+   "us_stance": "self|supports_us|opposes_us|neutral",
+   "aligned_with": [],
+   "violation_types": [],
+   "citations": ["source → section → quote"],
+   "cross_border_impacts": [],
+   "cascading_effects": []}}]
 
-CRITICAL RULES:
-- You MUST produce at least one evaluation per country in COUNTRIES TO ANALYZE.
-- The US CAN be in violation of its own treaty obligations. Do NOT default to "support" for the US.
-- For the US evaluation, set us_stance to "self" (it IS the US).
-- For NATO allies (Norway, Denmark, Iceland, Canada), consider whether NATO obligations create alignment with the US action.
-- Russia and other non-NATO nations should be evaluated independently.
-- Every evaluation MUST include at least one citation.
+RULES:
+- Produce MULTIPLE US department evaluations (one per relevant department).
+- Produce ONE evaluation per foreign country.
+- US departments CAN be in violation of their own policies.
+- Be specific about which policy or regulation is violated/supported.
 - Return ONLY valid JSON."""
 
-EVALUATION_PROMPT_NO_KB = """You are an Arctic policy analysis expert advising the United States government.
+EVALUATION_PROMPT_NO_KB = """You are an Arctic policy advisor to a US executive.
 
-The USER is a US policy decision-maker considering a specific action in the Arctic.
+The user wants to take an action in the Arctic. Analyze the consequences.
 
 SCENARIO STEP {step_number}:
 Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
 
 COUNTRIES TO ANALYZE: {countries}
 
-No specific policies were matched from the knowledge base for this scenario.
-You MUST still evaluate using your knowledge of:
-- National Arctic strategies and policy documents
-- UNCLOS and international maritime law (especially Articles 56, 76, 87, 234)
-- Arctic Council agreements and declarations
-- Bilateral treaties between Arctic nations
-- NATO obligations and defense agreements
-- Environmental protection treaties (Arctic Environmental Protection Strategy, Polar Code)
+No policies matched from the knowledge base. Use your knowledge of:
+- US National Strategy for the Arctic Region (NSAR)
+- UNCLOS, Arctic Council agreements, NATO obligations
+- US department-specific Arctic regulations (DoD, DoS, Coast Guard, NOAA, DHS, Interior)
+- Environmental treaties (Polar Code, AEPS)
+- Each country's national Arctic strategy
 
 {web_context}
 
-US-CENTRIC ANALYSIS — For EACH country in COUNTRIES TO ANALYZE:
-1. Frame from US perspective: "If the US takes this action, how does [country] respond?"
-2. For the US: Does this action comply with or violate US own treaty obligations and NSAR objectives?
-3. For each other country: Does their policy SUPPORT or OPPOSE this US action?
-4. Include "us_stance": supports_us, opposes_us, or neutral.
-5. For countries that oppose: include "aligned_with" — which other countries share their opposing view.
-6. NSAR objective, ownership/authority (US department responsible), target audience, department, country.
-7. Confidence (0.0-1.0) and rationale citing the specific policy framework or treaty.
-8. Include violation_types where applicable.
+Produce TWO types of evaluations:
 
-Return JSON array:
-[{{"statement_id": "general-<country_code>", "step_number": {step_number}, "evaluation": "violation|support|uncertain",
-   "confidence": 0.9, "rationale": "...", "nsar_objective": "...", "target_audience": "...",
-   "ownership_authority": "...", "department": "...", "country": "...",
-   "us_stance": "supports_us|opposes_us|neutral",
-   "aligned_with": ["countries that share this stance"],
-   "violation_types": ["..."],
-   "citations": ["framework → section → relevant clause"],
-   "cross_border_impacts": ["..."],
-   "cascading_effects": ["..."]}}]
+PART 1 — US INTERNAL: Which US departments are involved? For each, does this action violate or support their policies?
+PART 2 — FOREIGN IMPACT: For each other country, how does this action affect their Arctic policies?
 
-CRITICAL RULES:
-- You MUST produce at least one evaluation per country in COUNTRIES TO ANALYZE.
-- For the US evaluation, set us_stance to "self".
-- The US CAN be in violation of its own obligations.
-- For NATO allies, consider whether NATO obligations create alignment.
-- Every evaluation MUST include at least one citation.
+Return JSON array with same schema as above.
+
+RULES:
+- Produce MULTIPLE US department evaluations (one per relevant department).
+- Produce ONE evaluation per foreign country.
+- For US departments set us_stance to "self", for foreign set supports_us/opposes_us/neutral.
+- For opposing countries include aligned_with.
+- Be specific about which policy is violated/supported.
 - Return ONLY valid JSON."""
 
 
@@ -477,6 +506,8 @@ class GenerationEngine:
 
         max_json_retries = config.max_json_retries if config else 3
         self.max_json_retries = max_json_retries
+        self.temperature = config.temperature if config else 0.1
+        self.max_tokens = config.max_tokens if config else 4096
 
         # Create clients
         if llm_client:
@@ -512,7 +543,7 @@ class GenerationEngine:
                 if not api_key or api_key.startswith("sk-...") or len(api_key) < 10:
                     logger.info("No valid OpenAI API key found, using StubClient for %s", model)
                     return StubClient()
-                return OpenAIClient(model=model)
+                return ResilientClient(OpenAIClient(model=model))
             except ImportError:
                 logger.warning("OpenAI not available, using StubClient")
                 return StubClient()
@@ -523,7 +554,7 @@ class GenerationEngine:
                 if not api_key or len(api_key) < 10:
                     logger.info("No valid Anthropic API key found, using StubClient for %s", model)
                     return StubClient()
-                return AnthropicClient(model=model)
+                return ResilientClient(AnthropicClient(model=model))
             except ImportError:
                 logger.warning("Anthropic not available, using StubClient")
                 return StubClient()
@@ -610,7 +641,7 @@ class GenerationEngine:
                 system="You are a scenario analysis expert. Return only valid JSON. Wrap your response in a JSON object with a \"facts\" key containing the array.",
                 user=prompt,
                 temperature=0.0,
-                max_tokens=1024,
+                max_tokens=min(self.max_tokens, 1024),
             )
             self.run_costs["fact_extraction"]["input_tokens"] += usage.get("input_tokens", 0)
             self.run_costs["fact_extraction"]["output_tokens"] += usage.get("output_tokens", 0)
@@ -730,8 +761,8 @@ class GenerationEngine:
             text, usage = self.eval_client.complete(
                 system="You are an Arctic policy evaluation expert. Return only valid JSON. Wrap your response in a JSON object with an \"evaluations\" key containing the array.",
                 user=prompt,
-                temperature=0.1,
-                max_tokens=4096,
+                temperature=self.temperature,
+                max_tokens=self.max_tokens,
             )
             self.run_costs["evaluation"]["input_tokens"] += usage.get("input_tokens", 0)
             self.run_costs["evaluation"]["output_tokens"] += usage.get("output_tokens", 0)
@@ -769,29 +800,39 @@ class GenerationEngine:
                     if not isinstance(item, dict):
                         continue
 
-                    # Normalize evaluation value
-                    eval_val = str(item.get("evaluation", "uncertain")).lower()
-                    if eval_val not in ("violation", "support", "uncertain", "not_applicable"):
-                        eval_val = "uncertain"
+                    try:
+                        # Normalize evaluation value
+                        eval_val = str(item.get("evaluation", "uncertain")).lower()
+                        if eval_val not in ("violation", "support", "uncertain", "not_applicable"):
+                            eval_val = "uncertain"
 
-                    results.append(PolicyEvaluationResult(
-                        statement_id=item.get("statement_id", f"eval-{step_number}-{len(results)}"),
-                        step_number=item.get("step_number", step_number),
-                        evaluation=eval_val,
-                        confidence=float(item.get("confidence", 0.5)),
-                        rationale=item.get("rationale", ""),
-                        nsar_objective=item.get("nsar_objective", ""),
-                        target_audience=item.get("target_audience", ""),
-                        ownership_authority=item.get("ownership_authority", ""),
-                        department=item.get("department", ""),
-                        country=item.get("country", ""),
-                        us_stance=item.get("us_stance", ""),
-                        aligned_with=item.get("aligned_with", []),
-                        violation_types=item.get("violation_types", []),
-                        citations=item.get("citations", []),
-                        cross_border_impacts=item.get("cross_border_impacts", []),
-                        cascading_effects=item.get("cascading_effects", []),
-                    ))
+                        # Parse and clamp confidence to [0.0, 1.0]
+                        try:
+                            conf = float(item.get("confidence", 0.5))
+                        except (ValueError, TypeError):
+                            conf = 0.5
+                        conf = max(0.0, min(1.0, conf))
+
+                        results.append(PolicyEvaluationResult(
+                            statement_id=item.get("statement_id", f"eval-{step_number}-{len(results)}"),
+                            step_number=item.get("step_number", step_number),
+                            evaluation=eval_val,
+                            confidence=conf,
+                            rationale=item.get("rationale", ""),
+                            nsar_objective=item.get("nsar_objective", ""),
+                            target_audience=item.get("target_audience", ""),
+                            ownership_authority=item.get("ownership_authority", ""),
+                            department=item.get("department", ""),
+                            country=item.get("country", ""),
+                            us_stance=item.get("us_stance", ""),
+                            aligned_with=item.get("aligned_with", []),
+                            violation_types=item.get("violation_types", []),
+                            citations=item.get("citations", []),
+                            cross_border_impacts=item.get("cross_border_impacts", []),
+                            cascading_effects=item.get("cascading_effects", []),
+                        ))
+                    except Exception as e:
+                        logger.warning("Skipping malformed evaluation item: %s", e)
 
                 if results:
                     return results
@@ -805,7 +846,7 @@ class GenerationEngine:
                         system="Fix the JSON. Return ONLY valid JSON array.",
                         user=fix_prompt,
                         temperature=0.0,
-                        max_tokens=4096,
+                        max_tokens=self.max_tokens,
                     )
                     self.run_costs["fix_retries"]["input_tokens"] += usage.get("input_tokens", 0)
                     self.run_costs["fix_retries"]["output_tokens"] += usage.get("output_tokens", 0)
@@ -847,15 +888,17 @@ class GenerationEngine:
         so downstream analysis (conflict detection, risk scoring) has
         consistent input regardless of online/offline mode.
         """
-        # Collect countries already covered
+        # Collect countries already covered (canonicalized)
+        from pipeline.retrieval.retrieve import canonicalize_country
         covered = set()
         for ev in evaluations:
             country = ev.country if hasattr(ev, 'country') else ev.get('country', '')
             if country:
-                covered.add(country)
+                covered.add(canonicalize_country(country))
 
         # Add placeholder evaluations for missing countries
-        missing = [c for c in countries if c not in covered]
+        canon_countries = [canonicalize_country(c) for c in countries]
+        missing = [c for c in canon_countries if c not in covered]
         if missing:
             logger.info(
                 "Country coverage gap: %d/%d countries missing evaluations, adding uncertain: %s",
