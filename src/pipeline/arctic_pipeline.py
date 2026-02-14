@@ -473,7 +473,8 @@ class ArcticPolicyEngine:
     # ─── Parallel Retrieval (async web + sync FAISS/BM25) ───────
     
     def _parallel_retrieve(self, scenario_prompt: str, countries: list,
-                           enable_web_search: bool, latencies: dict):
+                           enable_web_search: bool, latencies: dict,
+                           extra_queries: list = None):
         """
         Run async web search concurrently with FAISS+BM25 retrieval.
         
@@ -512,7 +513,32 @@ class ArcticPolicyEngine:
             
             # Local retrieval runs on main thread (safe for SQLite/BM25)
             t0 = time.time()
+            # Global search (all countries)
             evidence = self.retrieval.search(scenario_prompt, countries)
+            
+            # Fact-based retrieval — use extracted facts as additional queries
+            seen_ids = {p.statement_id for p in evidence.matched_policies}
+            for eq in (extra_queries or [])[:3]:
+                extra_ev = self.retrieval.search(eq, countries, top_k=5)
+                for policy in extra_ev.matched_policies:
+                    if policy.statement_id not in seen_ids:
+                        evidence.matched_policies.append(policy)
+                        score = extra_ev.retrieval_scores.get(policy.statement_id, 0.0)
+                        evidence.retrieval_scores[policy.statement_id] = score
+                        seen_ids.add(policy.statement_id)
+            
+            # Per-country targeted retrieval — find policies specific to each country
+            for country in countries[:4]:  # Top 4 countries to limit latency
+                country_evidence = self.retrieval.search(
+                    scenario_prompt, countries=[country], top_k=5
+                )
+                for policy in country_evidence.matched_policies:
+                    if policy.statement_id not in seen_ids:
+                        evidence.matched_policies.append(policy)
+                        score = country_evidence.retrieval_scores.get(policy.statement_id, 0.0)
+                        evidence.retrieval_scores[policy.statement_id] = score
+                        seen_ids.add(policy.statement_id)
+            
             latencies["retrieve"] = round(time.time() - t0, 3)
             
             # Collect web results (blocks until web search finishes)
@@ -578,23 +604,37 @@ class ArcticPolicyEngine:
             "countries": countries,
         }, run_id=run_id)
         
+        # ─── Layer 10a: Extract Facts First (drives better retrieval) ──
+        t0 = time.time()
+        facts = self.generation._extract_facts(scenario_prompt)
+        latencies["fact_extraction"] = round(time.time() - t0, 3)
+        
+        # Build fact-based retrieval queries (replaces separate query expansion API call)
+        fact_queries = [f.action[:200] for f in facts if f.action and len(f.action) > 20]
+        
         # ─── Layer 7: Async Web Search + Retrieval (parallel) ────
         evidence, web_context, latencies = self._parallel_retrieve(
-            scenario_prompt, countries, enable_web_search, latencies
+            scenario_prompt, countries, enable_web_search, latencies,
+            extra_queries=fact_queries,
         )
         evidence.web_context = [
             ctx.to_dict() if hasattr(ctx, 'to_dict') else ctx
             for ctx in web_context
         ]
         
-        # ─── Layer 10: GPT Evaluation from Combined Evidence ─────
+        # ─── Layer 10b: GPT Evaluation from Combined Evidence ────
         t0 = time.time()
-        run_result = self.generation.run_scenario(scenario_prompt, evidence, countries=countries)
+        run_result = self.generation.run_scenario(
+            scenario_prompt, evidence, countries=countries, prefetched_facts=facts
+        )
         run_result.run_id = run_id
         run_result.scenario_prompt = scenario_prompt
         run_result.countries_analyzed = countries
         run_result.web_references = getattr(evidence, 'web_context', []) or []
         latencies["evaluate"] = round(time.time() - t0, 3)
+        
+        # ─── Confidence Calibration ────────────────────────────
+        self._calibrate_confidence(run_result.evaluations, evidence)
         
         # ─── Layer 8: Conflict Detection ──────────────────────
         t0 = time.time()
@@ -663,6 +703,53 @@ class ArcticPolicyEngine:
     def build_report(self, run_result: ScenarioRunResult) -> str:
         """Generate a Markdown compliance briefing."""
         return self.report_builder.build(run_result)
+    
+    # ─── Confidence Calibration ──────────────────────────────
+    
+    def _calibrate_confidence(self, evaluations: list, evidence):
+        """
+        Post-process LLM confidence scores based on evidence quality.
+        
+        Adjustments:
+          - Boost if evaluation's country has high-scoring KB matches
+          - Penalize if no KB evidence was found for that country
+          - Boost if multiple citations provided
+          - Cap at 0.95 max (nothing is 100% certain)
+        """
+        # Build country → max retrieval score map
+        country_scores = {}
+        if evidence and evidence.matched_policies:
+            for policy in evidence.matched_policies:
+                c = policy.country or ""
+                score = evidence.retrieval_scores.get(policy.statement_id, 0.0)
+                if c not in country_scores or score > country_scores[c]:
+                    country_scores[c] = score
+        
+        for ev in evaluations:
+            raw = ev.confidence
+            country = ev.country or ""
+            
+            # Evidence quality adjustment
+            if country in country_scores:
+                kb_score = country_scores[country]
+                if kb_score > 0.5:
+                    raw = min(raw * 1.1, 0.95)  # Boost for strong KB match
+                elif kb_score > 0.3:
+                    pass  # No adjustment for moderate match
+            else:
+                # No KB evidence for this country — penalize slightly
+                if raw > 0.7:
+                    raw = raw * 0.9
+            
+            # Citation quality adjustment
+            citations = ev.citations if hasattr(ev, 'citations') else []
+            if len(citations) >= 2:
+                raw = min(raw * 1.05, 0.95)  # Multiple citations = more reliable
+            elif not citations:
+                raw = raw * 0.95  # No citations = less reliable
+            
+            # Clamp
+            ev.confidence = round(max(min(raw, 0.95), 0.05), 3)
     
     # ─── Corrections ──────────────────────────────────────────
     
