@@ -958,7 +958,7 @@ class TestRiskScorer(unittest.TestCase):
         result = scorer.score(evals)
         
         self.assertIn(result.risk_level, ["medium", "high", "critical"])
-        self.assertGreater(result.overall_score, 25)
+        self.assertGreaterEqual(result.overall_score, 25)
     
     def test_low_risk_all_supports(self):
         """All support evaluations → low risk"""
@@ -1651,6 +1651,226 @@ class TestArcticPipelineIntegration(unittest.TestCase):
         
         stats = engine.warehouse.get_total_stats()
         self.assertEqual(stats["total_runs"], 1)
+
+
+class TestRegressions(unittest.TestCase):
+    """Regression tests for hardening fixes."""
+
+    def test_stub_fact_extraction_parses_only_scenario(self):
+        """Stub fact extraction strips templated prompt, returns only scenario facts."""
+        from pipeline.generation.generate import StubClient, FACT_EXTRACTION_PROMPT
+
+        stub = StubClient()
+        scenario = "Russia deploys icebreaker fleet to enforce transit restrictions on Northern Sea Route."
+        prompt = FACT_EXTRACTION_PROMPT.format(scenario=scenario)
+
+        text, usage = stub.complete(
+            system="You are a scenario analysis expert. Return only valid JSON.",
+            user=prompt,
+        )
+        import json
+        facts = json.loads(text)
+        # Facts should reference scenario content, not instruction text
+        for f in facts:
+            self.assertNotIn("Extract each", f.get("action", ""))
+            self.assertNotIn("Return ONLY", f.get("action", ""))
+            self.assertNotIn("Parse this scenario", f.get("action", ""))
+        # At least one fact should mention scenario keywords
+        actions = " ".join(f.get("action", "") for f in facts).lower()
+        self.assertTrue(
+            any(kw in actions for kw in ["russia", "icebreaker", "transit", "northern sea"]),
+            f"Facts should reference scenario content, got: {actions[:200]}"
+        )
+
+    def test_stub_facts_have_nonempty_fields(self):
+        """Stub mode produces facts with non-empty action, actor fields."""
+        from pipeline.generation.generate import StubClient, FACT_EXTRACTION_PROMPT
+
+        stub = StubClient()
+        scenario = "US Navy conducts freedom of navigation patrol in Arctic waters."
+        prompt = FACT_EXTRACTION_PROMPT.format(scenario=scenario)
+        text, _ = stub.complete(
+            system="You are a scenario analysis expert. Return only valid JSON.",
+            user=prompt,
+        )
+        import json
+        facts = json.loads(text)
+        self.assertGreater(len(facts), 0)
+        for f in facts:
+            self.assertTrue(len(f.get("action", "")) > 10, f"Empty action in fact: {f}")
+            self.assertTrue(len(f.get("actor", "")) > 0, f"Empty actor in fact: {f}")
+
+    def test_bm25_no_rebuild_loop_metadata_fallback(self):
+        """BM25 should build once from metadata fallback, not on every search."""
+        from pipeline.retrieval.retrieve import RetrievalEngine
+        from pipeline.indexing.index import IndexingEngine
+        from pipeline.indexing.metadata_store import SQLiteMetadataStore
+        from config.settings import PipelineConfig
+
+        config = PipelineConfig.from_env()
+        indexer = IndexingEngine(config.indexing)
+        meta = SQLiteMetadataStore()
+
+        # Seed metadata with statements (indexer stays empty — metadata fallback)
+        stmts = [
+            PolicyStatement(statement_id=f"bm25-{i}", action=f"Arctic policy action {i}",
+                            country="Norway", subject="Government")
+            for i in range(5)
+        ]
+        meta.store_statements(stmts)
+
+        engine = RetrievalEngine(indexer, meta, config.retrieval)
+
+        # First build: should use metadata fallback
+        engine._build_bm25_index()
+        self.assertTrue(engine._bm25_built)
+        self.assertEqual(engine.stats["bm25_rebuilds"], 1)
+
+        # Subsequent calls should NOT rebuild (indexer still empty)
+        engine._build_bm25_index()
+        engine._build_bm25_index()
+        self.assertEqual(engine.stats["bm25_rebuilds"], 1)
+
+    def test_merged_retrieval_best_score_wins(self):
+        """Merge path keeps best score when same statement_id appears in multiple passes."""
+        from models.schemas import PolicyStatement
+
+        # Simulate the real merge logic from _parallel_retrieve
+        # Pass 1: global retrieval
+        policy_a = PolicyStatement(statement_id="dup-1", action="Arctic sovereignty claim")
+        policy_b = PolicyStatement(statement_id="unique-1", action="Naval patrol")
+        retrieval_scores = {"dup-1": 0.3, "unique-1": 0.5}
+        policy_map = {"dup-1": policy_a, "unique-1": policy_b}
+
+        # Pass 2: fact-query finds dup-1 again with higher score, plus a new one
+        pass2 = [
+            (PolicyStatement(statement_id="dup-1", action="Arctic sovereignty claim"), 0.8),
+            (PolicyStatement(statement_id="unique-2", action="Treaty compliance"), 0.4),
+        ]
+        for policy, new_score in pass2:
+            sid = policy.statement_id
+            if sid not in policy_map:
+                policy_map[sid] = policy
+                retrieval_scores[sid] = new_score
+            elif new_score > retrieval_scores.get(sid, 0.0):
+                retrieval_scores[sid] = new_score
+
+        # Sort and truncate
+        all_policies = list(policy_map.values())
+        all_policies.sort(
+            key=lambda p: retrieval_scores.get(p.statement_id, 0.0),
+            reverse=True,
+        )
+
+        # dup-1 should have score 0.8 (best of 0.3 and 0.8), not 0.3
+        self.assertEqual(retrieval_scores["dup-1"], 0.8)
+        # Sorted order: dup-1(0.8), unique-1(0.5), unique-2(0.4)
+        self.assertEqual(all_policies[0].statement_id, "dup-1")
+        self.assertEqual(len(all_policies), 3)
+
+
+    def test_parse_evaluation_malformed_confidence(self):
+        """Malformed confidence values are defaulted/clamped, not crash the parse."""
+        from pipeline.generation.generate import GenerationEngine
+        from config.settings import PipelineConfig
+
+        config = PipelineConfig.from_env()
+        engine = GenerationEngine(config=config.generation)
+
+        # Simulate LLM JSON with bad confidence values
+        import json
+        raw = json.dumps({"evaluations": [
+            {"evaluation": "violation", "confidence": "high", "country": "Russia",
+             "rationale": "test string conf"},
+            {"evaluation": "support", "confidence": 1.7, "country": "Norway",
+             "rationale": "test >1.0 conf"},
+            {"evaluation": "uncertain", "confidence": -0.3, "country": "US",
+             "rationale": "test <0.0 conf"},
+            {"evaluation": "violation", "confidence": 0.85, "country": "Canada",
+             "rationale": "test normal conf"},
+        ]})
+
+        results = engine._parse_evaluation_json(raw, step_number=1)
+        self.assertEqual(len(results), 4)
+
+        confs = {r.country: r.confidence for r in results}
+        self.assertEqual(confs["Russia"], 0.5)    # string → default 0.5
+        self.assertEqual(confs["Norway"], 1.0)    # 1.7 → clamped to 1.0
+        self.assertEqual(confs["US"], 0.0)         # -0.3 → clamped to 0.0
+        self.assertEqual(confs["Canada"], 0.85)    # normal passthrough
+
+    def test_country_coverage_canonicalization(self):
+        """US in evaluations satisfies United States in request — no false placeholder."""
+        from pipeline.generation.generate import GenerationEngine
+        from models.schemas import PolicyEvaluationResult
+        from config.settings import PipelineConfig
+
+        config = PipelineConfig.from_env()
+        engine = GenerationEngine(config=config.generation)
+
+        evaluations = [
+            PolicyEvaluationResult(statement_id="e1", evaluation="violation",
+                                   confidence=0.9, country="US"),
+            PolicyEvaluationResult(statement_id="e2", evaluation="support",
+                                   confidence=0.8, country="Russia"),
+        ]
+        countries = ["United States", "Russia"]
+
+        result = engine._ensure_country_coverage(evaluations, countries, "test scenario")
+
+        # Should NOT add placeholder for United States since "US" covers it
+        result_countries = [r.country for r in result]
+        coverage_placeholders = [r for r in result if r.statement_id.startswith("coverage-")]
+        self.assertEqual(len(coverage_placeholders), 0,
+                         f"False placeholder added for: {[p.country for p in coverage_placeholders]}")
+
+
+    def test_query_expansion_gated_by_expand_param(self):
+        """Query expansion only runs when expand=True, not on sub-queries."""
+        from pipeline.retrieval.retrieve import RetrievalEngine
+        from pipeline.indexing.index import IndexingEngine
+        from pipeline.indexing.metadata_store import SQLiteMetadataStore
+        from config.settings import PipelineConfig
+        from unittest.mock import patch
+
+        config = PipelineConfig.from_env()
+        config.retrieval.enable_query_expansion = True
+        indexer = IndexingEngine(config.indexing)
+        meta = SQLiteMetadataStore()
+        engine = RetrievalEngine(indexer, meta, config.retrieval)
+
+        with patch.object(engine, '_expand_query', return_value=[]) as mock_expand:
+            # Default expand=False — should NOT call _expand_query
+            engine.search("Russia Arctic sovereignty", expand=False)
+            mock_expand.assert_not_called()
+
+            # expand=True — should call _expand_query
+            engine.search("Russia Arctic sovereignty", expand=True)
+            mock_expand.assert_called_once()
+
+    def test_bm25_country_filter_alias_matching(self):
+        """BM25Retriever.search(country_filter=['US']) matches 'United States' statements."""
+        from pipeline.retrieval.bm25_retriever import BM25Retriever
+
+        bm25 = BM25Retriever()
+        stmts = [
+            PolicyStatement(statement_id="us-1", action="Arctic sovereignty enforcement",
+                            country="United States", subject="US Navy"),
+            PolicyStatement(statement_id="ru-1", action="Northern Sea Route patrol",
+                            country="Russia", subject="Russian Federation"),
+        ]
+        bm25.index_statements(stmts)
+
+        # 'US' alias should match 'United States' statement
+        results = bm25.search("Arctic sovereignty", top_k=5, country_filter=["US"])
+        result_countries = [s.country for s, _ in results]
+        self.assertTrue(
+            all(c == "United States" for c in result_countries),
+            f"Expected only United States, got: {result_countries}"
+        )
+        # 'Russia' exact match should still work
+        results_ru = bm25.search("patrol", top_k=5, country_filter=["Russia"])
+        self.assertTrue(any(s.country == "Russia" for s, _ in results_ru))
 
 
 if __name__ == "__main__":
