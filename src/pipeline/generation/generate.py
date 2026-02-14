@@ -550,7 +550,7 @@ class GenerationEngine:
         all_evaluations = []
         if len(facts) > 1:
             from concurrent.futures import ThreadPoolExecutor, as_completed
-            with ThreadPoolExecutor(max_workers=min(len(facts), 4)) as pool:
+            with ThreadPoolExecutor(max_workers=min(len(facts), 2)) as pool:
                 futures = {pool.submit(self._evaluate_fact, f, evidence_context, has_kb_evidence, countries_str): f.step_number for f in facts}
                 for future in as_completed(futures):
                     try:

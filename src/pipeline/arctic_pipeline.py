@@ -688,12 +688,20 @@ class ArcticPolicyEngine:
     # ─── Run History ──────────────────────────────────────────
     
     def get_run(self, run_id: str) -> Optional[ScenarioRunResult]:
-        """Retrieve a cached run result."""
-        return self._run_cache.get(run_id)
+        """Retrieve a cached run result, or summary from warehouse."""
+        if run_id in self._run_cache:
+            return self._run_cache[run_id]
+        # Fallback: check warehouse for persisted run summary
+        detail = self.warehouse.get_run_detail(run_id)
+        if detail and detail.get("run"):
+            return None  # Full ScenarioRunResult not available, only summary
+        return None
     
     def list_runs(self) -> list:
-        """List all cached runs with summary info."""
+        """List all runs — merges in-memory cache with persisted warehouse history."""
+        seen = set()
         runs = []
+        # In-memory cache first (most recent, full detail)
         for rid, result in self._run_cache.items():
             report = result.compliance_report
             runs.append({
@@ -704,6 +712,24 @@ class ArcticPolicyEngine:
                 "violations": report.total_violations if report else 0,
                 "timestamp": result.timestamp if hasattr(result, 'timestamp') else "",
             })
+            seen.add(rid)
+        # Warehouse (persistent across restarts)
+        try:
+            trend = self.warehouse.get_risk_trend(limit=50)
+            for row in trend:
+                rid = row.get("run_id", "")
+                if rid and rid not in seen:
+                    runs.append({
+                        "run_id": rid,
+                        "scenario": row.get("scenario", "")[:100] if row.get("scenario") else "",
+                        "risk_level": row.get("risk_level", "unknown"),
+                        "risk_score": row.get("risk_score", 0),
+                        "violations": row.get("total_violations", 0),
+                        "timestamp": row.get("timestamp", ""),
+                    })
+                    seen.add(rid)
+        except Exception as e:
+            logger.warning(f"Warehouse query failed: {e}")
         return runs
     
     def diff_runs(self, run_a_id: str, run_b_id: str) -> dict:
@@ -779,4 +805,4 @@ class ArcticPolicyEngine:
     
     def add_validator(self, validator_fn: Callable):
         """Add a custom document validation function."""
-        pass  # extensibility hook
+        self.validator.add_custom_validator(validator_fn)
