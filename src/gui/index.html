@@ -1,133 +1,966 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ARCTIC Policy Analysis — Dashboard</title>
-    <style>
-        :root {
-            --bg: #0f172a; --surface: #1e293b; --border: #334155;
-            --text: #e2e8f0; --muted: #94a3b8;
-            --accent: #3b82f6; --accent-hover: #2563eb;
-            --success: #22c55e; --warning: #f59e0b; --danger: #ef4444;
-            --radius: 8px;
-        }
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg); color: var(--text);
-            min-height: 100vh; display: flex; flex-direction: column;
-        }
-        header {
-            background: var(--surface); border-bottom: 1px solid var(--border);
-            padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem;
-        }
-        header h1 { font-size: 1.25rem; font-weight: 600; }
-        header .badge {
-            font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
-            background: var(--accent); color: #fff;
-        }
-        .mode-toggle {
-            margin-left: auto; display: flex; gap: 0.5rem;
-        }
-        .mode-toggle button {
-            padding: 6px 14px; border: 1px solid var(--border); border-radius: var(--radius);
-            background: transparent; color: var(--muted); cursor: pointer; font-size: 0.85rem;
-        }
-        .mode-toggle button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARCTIC Policy Intelligence Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#080c14;--card:#0f1629;--border:#1e293b;--border-light:#2d3a4f;
+--text:#e2e8f0;--muted:#94a3b8;--dim:#475569;
+--accent:#3b82f6;--accent-hover:#2563eb;
+--critical:#ef4444;--high:#f97316;--medium:#eab308;--low:#22c55e;
+--radius:8px;--radius-lg:12px;
+--font-sans:'DM Sans',system-ui,sans-serif;
+--font-mono:'JetBrains Mono',monospace;
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font-sans);background:var(--bg);color:var(--text);display:flex;flex-direction:column}
 
-        main { flex: 1; display: flex; padding: 1.5rem 2rem; gap: 1.5rem; }
+/* ── Top Bar ───────────────────────────────────────── */
+.topbar{height:56px;background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0;z-index:100}
+.topbar-title{font-size:14px;font-weight:700;letter-spacing:1.5px;color:#e2e8f0}
+.topbar .badge{font-size:10px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-weight:600}
+.status-area{display:flex;align-items:center;gap:6px;margin:0 auto;font-size:12px;color:var(--muted)}
+.status-dot{width:8px;height:8px;border-radius:50%;transition:background .3s}
+.status-dot.demo{background:var(--medium)}
+.status-dot.live{background:var(--low)}
+.status-dot.error{background:var(--critical)}
+.toggle-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.toggle-track{width:40px;height:22px;background:var(--border);border-radius:11px;cursor:pointer;position:relative;transition:background .2s}
+.toggle-track.active{background:var(--accent)}
+.toggle-thumb{width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .2s}
+.toggle-track.active .toggle-thumb{transform:translateX(18px)}
 
-        .panel {
-            background: var(--surface); border: 1px solid var(--border);
-            border-radius: var(--radius); padding: 1.25rem; flex: 1;
-        }
-        .panel h2 { font-size: 1rem; margin-bottom: 1rem; color: var(--muted); }
+/* ── Layout ────────────────────────────────────────── */
+.layout{display:flex;flex:1;overflow:hidden}
+.sidebar{width:370px;min-width:370px;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.content{flex:1;display:flex;flex-direction:column;overflow:hidden}
 
-        #query-input {
-            width: 100%; padding: 0.75rem; border: 1px solid var(--border);
-            border-radius: var(--radius); background: var(--bg); color: var(--text);
-            font-size: 0.95rem; resize: vertical; min-height: 80px;
-        }
-        #submit-btn {
-            margin-top: 0.75rem; padding: 0.6rem 1.5rem; border: none;
-            border-radius: var(--radius); background: var(--accent); color: #fff;
-            font-size: 0.9rem; cursor: pointer;
-        }
-        #submit-btn:hover { background: var(--accent-hover); }
-        #submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* ── Sidebar Tabs ──────────────────────────────────── */
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.sidebar-tabs button{flex:1;padding:10px;background:none;border:none;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;font-family:var(--font-sans)}
+.sidebar-tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+.sidebar-panel{flex:1;overflow-y:auto;padding:16px;display:none}
+.sidebar-panel.active{display:block}
 
-        #results { white-space: pre-wrap; font-family: 'SF Mono', monospace; font-size: 0.85rem; }
-        #status { margin-top: 0.5rem; color: var(--muted); font-size: 0.8rem; }
+/* ── Form Elements ─────────────────────────────────── */
+textarea.scenario-input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--font-sans);font-size:13px;resize:vertical;min-height:110px;transition:border-color .2s}
+textarea.scenario-input:focus{outline:none;border-color:var(--accent)}
+.section-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px}
+.quick-scenarios{display:flex;flex-direction:column;gap:6px}
+.quick-btn{padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:12px;text-align:left;cursor:pointer;font-family:var(--font-sans);transition:border-color .15s,background .15s}
+.quick-btn:hover{border-color:var(--accent);background:#0c1220}
 
-        footer {
-            text-align: center; padding: 0.75rem; color: var(--muted);
-            font-size: 0.75rem; border-top: 1px solid var(--border);
-        }
-    </style>
+/* ── Country Chips ─────────────────────────────────── */
+.country-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 10px;border-radius:99px;border:1.5px solid var(--border);font-size:12px;cursor:pointer;transition:all .15s;user-select:none;background:transparent;color:var(--muted);font-family:var(--font-sans)}
+.chip.active{border-color:var(--accent);color:var(--text);background:rgba(59,130,246,0.1)}
+
+/* ── Toggle Switch ─────────────────────────────────── */
+.switch-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.switch-row span{font-size:12px;color:var(--muted)}
+.switch-sm{width:34px;height:18px;background:var(--border);border-radius:9px;cursor:pointer;position:relative;transition:background .2s}
+.switch-sm.on{background:var(--accent)}
+.switch-sm::after{content:'';width:14px;height:14px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .2s}
+.switch-sm.on::after{transform:translateX(16px)}
+
+/* ── Run Button ────────────────────────────────────── */
+.run-btn{width:100%;padding:12px;border:none;border-radius:var(--radius);background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;margin-top:16px;font-family:var(--font-sans);transition:background .15s}
+.run-btn:hover:not(:disabled){background:var(--accent-hover)}
+.run-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ── Progress Stages ───────────────────────────────── */
+.progress-area{margin-top:14px;display:none}
+.progress-area.visible{display:block}
+.stage{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;color:var(--dim);transition:color .3s}
+.stage.active{color:var(--accent)}
+.stage.done{color:var(--low)}
+.stage-icon{width:16px;text-align:center;font-size:11px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+
+/* ── History ───────────────────────────────────────── */
+.history-empty{text-align:center;color:var(--dim);font-size:13px;padding:40px 20px}
+.history-item{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;cursor:pointer;transition:border-color .15s}
+.history-item:hover{border-color:var(--accent)}
+.history-item .scenario-text{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.history-item .meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim)}
+.risk-badge{padding:2px 8px;border-radius:99px;font-size:10px;font-weight:600;text-transform:uppercase}
+.risk-badge.critical{background:rgba(239,68,68,.15);color:var(--critical)}
+.risk-badge.high{background:rgba(249,115,22,.15);color:var(--high)}
+.risk-badge.medium{background:rgba(234,179,8,.15);color:var(--medium)}
+.risk-badge.low{background:rgba(34,197,94,.15);color:var(--low)}
+
+/* ── Content Area ──────────────────────────────────── */
+.content-empty{display:flex;align-items:center;justify-content:center;flex:1;color:var(--dim);font-size:14px}
+.content-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;padding:0 20px;background:var(--card)}
+.content-tabs button{padding:10px 16px;background:none;border:none;color:var(--muted);font-size:13px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;font-family:var(--font-sans);transition:color .15s}
+.content-tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+.content-body{flex:1;overflow-y:auto;padding:20px}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* ── Stat Cards ────────────────────────────────────── */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;text-align:center;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1),0 2px 4px -1px rgba(0,0,0,0.06)}
+.stat-card .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:600}
+.stat-card .value{font-family:var(--font-mono);font-size:32px;font-weight:700;line-height:1}
+
+/* ── Risk Gauge ────────────────────────────────────── */
+.gauge-wrap{display:flex;justify-content:center;margin:30px 0}
+.gauge-center{text-align:center;position:relative;top:-20px}
+.gauge-score{font-family:var(--font-mono);font-size:48px;font-weight:700;line-height:1}
+.gauge-label{font-size:16px;text-transform:uppercase;font-weight:700;letter-spacing:1px;margin-top:8px}
+
+/* ── Dimension Bars ────────────────────────────────── */
+.dim-bar{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:4px 0}
+.dim-bar .name{width:180px;font-size:13px;color:var(--text);text-align:right;flex-shrink:0;font-weight:500;text-transform:capitalize}
+.dim-bar .track{flex:1;height:10px;background:var(--border-light);border-radius:5px;overflow:hidden}
+.dim-bar .fill{height:100%;border-radius:5px;transition:width 1s cubic-bezier(0.4, 0, 0.2, 1)}
+.dim-bar .score{width:50px;font-family:var(--font-mono);font-size:13px;color:var(--muted);text-align:right;font-weight:600}
+
+/* ── Summary & Recommendations ─────────────────────── */
+.exec-summary{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:16px;font-size:13px;line-height:1.6;margin:20px 0;color:var(--muted)}
+.rec-list{list-style:none;padding:0}
+.rec-list li{padding:12px 16px;border-left:4px solid var(--high);background:var(--card);margin-bottom:8px;border-radius:0 var(--radius) var(--radius) 0;font-size:13px;line-height:1.6;box-shadow:0 1px 2px rgba(0,0,0,0.1)}
+.latency-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.latency-chip{padding:3px 8px;background:var(--bg);border:1px solid var(--border);border-radius:99px;font-size:11px;font-family:var(--font-mono);color:var(--muted)}
+
+/* ── Evaluation Cards ──────────────────────────────── */
+.filter-row{display:flex;gap:6px;margin-bottom:14px}
+.filter-btn{padding:5px 12px;border:1px solid var(--border);border-radius:99px;background:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:var(--font-sans)}
+.filter-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(59,130,246,.08)}
+.eval-card{border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;padding:14px 16px;border-left:4px solid var(--dim);background:var(--card);transition:box-shadow .15s}
+.eval-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.eval-card.violation{border-left-color:var(--critical)}
+.eval-card.support{border-left-color:var(--low)}
+.eval-card.uncertain{border-left-color:var(--medium)}
+.eval-card .top-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.eval-card .country-name{font-weight:600;font-size:13px}
+.eval-card .dept{font-size:11px;color:var(--dim)}
+.eval-badge{padding:2px 8px;border-radius:99px;font-size:10px;font-weight:600;text-transform:uppercase}
+.eval-badge.violation{background:rgba(239,68,68,.15);color:var(--critical)}
+.eval-badge.support{background:rgba(34,197,94,.15);color:var(--low)}
+.eval-badge.uncertain{background:rgba(234,179,8,.15);color:var(--medium)}
+.eval-card .confidence{font-family:var(--font-mono);font-size:11px;color:var(--muted);margin-left:auto}
+.eval-card .rationale{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;margin-right:4px;margin-bottom:4px}
+.tag.vtype{background:rgba(239,68,68,.1);color:var(--critical);border:1px solid rgba(239,68,68,.2)}
+.tag.cite{background:rgba(59,130,246,.1);color:var(--accent);border:1px solid rgba(59,130,246,.2)}
+.ref-links{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.ref-links .ref-label{font-size:10px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.ref-link{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:11px;text-decoration:none;color:var(--accent);transition:color .15s}
+.ref-link:hover{color:#60a5fa;text-decoration:underline}
+.ref-link .ref-icon{font-size:12px;flex-shrink:0}
+.ref-link .ref-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ref-link .ref-domain{color:var(--dim);font-size:10px;flex-shrink:0}
+.web-refs-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:20px}
+.web-refs-section .section-title{font-size:13px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.web-ref-card{display:flex;gap:10px;padding:10px;border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;background:var(--bg);transition:border-color .15s}
+.web-ref-card:hover{border-color:var(--accent)}
+.web-ref-card .ref-body{flex:1;min-width:0}
+.web-ref-card .ref-card-title{font-size:12px;font-weight:600}
+.web-ref-card .ref-card-title a{color:var(--accent);text-decoration:none}
+.web-ref-card .ref-card-title a:hover{text-decoration:underline}
+.web-ref-card .ref-snippet{font-size:11px;color:var(--muted);line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.web-ref-card .ref-card-domain{font-size:10px;color:var(--dim);margin-top:4px}
+
+/* ── Conflict Cards ────────────────────────────────── */
+.conflict-card{border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:10px;background:var(--card)}
+.conflict-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.conflict-countries{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;margin-bottom:8px}
+.conflict-arrow{color:var(--dim);font-size:16px}
+.conflict-card .explanation{font-size:12px;color:var(--muted);line-height:1.5;margin:8px 0}
+.cascade-list{padding-left:16px;font-size:12px;color:var(--dim);margin:6px 0}
+.cascade-list li{margin-bottom:4px}
+.resolution-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.resolution-tag{padding:3px 10px;border-radius:99px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);color:var(--accent);font-size:11px}
+
+/* ── Precedent Cards ───────────────────────────────── */
+.precedent-card{border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:10px;background:var(--card)}
+.precedent-card:hover{box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.prec-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.prec-year{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
+.prec-relevance{margin:8px 0}
+.prec-bar{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:4px}
+.prec-bar-fill{height:100%;border-radius:3px}
+.prec-detail{font-size:12px;color:var(--muted);margin:4px 0}
+
+/* ── Report Tab ────────────────────────────────────── */
+.json-pre{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:16px;font-family:var(--font-mono);font-size:12px;line-height:1.6;overflow-x:auto;max-height:600px;overflow-y:auto;color:var(--muted)}
+.json-pre .key{color:#93c5fd}
+.json-pre .str{color:#86efac}
+.json-pre .num{color:#fbbf24}
+.json-pre .bool{color:#c084fc}
+.json-pre .null{color:#64748b}
+.dl-btn{padding:10px 20px;border:1px solid var(--accent);border-radius:var(--radius);background:none;color:var(--accent);font-size:13px;cursor:pointer;margin-top:12px;font-family:var(--font-sans);transition:background .15s}
+.dl-btn:hover{background:rgba(59,130,246,.1)}
+
+/* ── Responsive ────────────────────────────────────── */
+@media(max-width:900px){
+.layout{flex-direction:column}
+.sidebar{width:100%;min-width:auto;max-height:50vh;border-right:none;border-bottom:1px solid var(--border)}
+.stat-row{grid-template-columns:repeat(2,1fr)}
+}
+</style>
 </head>
 <body>
-    <header>
-        <h1>ARCTIC Policy Analysis</h1>
-        <span class="badge">v5</span>
-        <div class="mode-toggle">
-            <button id="btn-demo" class="active" onclick="setMode('demo')">Demo</button>
-            <button id="btn-live" onclick="setMode('live')">Live</button>
-        </div>
-    </header>
 
-    <main>
-        <div class="panel" style="max-width: 400px;">
-            <h2>Query</h2>
-            <textarea id="query-input" placeholder="Enter your policy analysis query..."></textarea>
-            <button id="submit-btn" onclick="submitQuery()">Analyze</button>
-            <div id="status"></div>
-        </div>
-        <div class="panel">
-            <h2>Results</h2>
-            <div id="results">Submit a query to see results.</div>
-        </div>
-    </main>
+<!-- ═══ TOP BAR ═══ -->
+<div class="topbar">
+  <div class="topbar-title">ARCTIC POLICY ENGINE</div>
+  <span class="badge">v5</span>
+  <div class="status-area">
+    <div class="status-dot demo" id="statusDot"></div>
+    <span id="statusLabel">DEMO MODE</span>
+    <span id="kbStatus" style="margin-left:12px;font-size:11px;color:var(--dim)"></span>
+  </div>
+  <div class="toggle-wrap">
+    <span>Demo</span>
+    <div class="toggle-track" id="modeToggle" onclick="toggleMode()">
+      <div class="toggle-thumb"></div>
+    </div>
+    <span>Live</span>
+  </div>
+</div>
 
-    <footer>ARCTIC Engine &mdash; GMU DAEN Capstone 2026</footer>
+<!-- ═══ LAYOUT ═══ -->
+<div class="layout">
 
-    <script>
-        let currentMode = 'demo';
+<!-- ── Sidebar ──────────────────────────────────────── -->
+<div class="sidebar">
+  <div class="sidebar-tabs">
+    <button class="active" onclick="switchSidebarTab('scenario',this)">Scenario</button>
+    <button onclick="switchSidebarTab('history',this)" id="historyTabBtn">History (0)</button>
+  </div>
 
-        function setMode(mode) {
-            currentMode = mode;
-            document.getElementById('btn-demo').classList.toggle('active', mode === 'demo');
-            document.getElementById('btn-live').classList.toggle('active', mode === 'live');
+  <!-- Scenario Panel -->
+  <div class="sidebar-panel active" id="panel-scenario">
+    <textarea class="scenario-input" id="scenarioInput" rows="6" placeholder="Describe an Arctic policy scenario..."></textarea>
+
+    <div class="section-label">Quick Scenarios</div>
+    <div class="quick-scenarios">
+      <button class="quick-btn" onclick="fillScenario('Russia deploys military icebreaker fleet to Northern Sea Route and restricts foreign vessel transit without prior notification to Arctic Council members')">Russia NSR Restriction</button>
+      <button class="quick-btn" onclick="fillScenario('US Coast Guard conducts freedom of navigation patrol through Canadian-claimed Northwest Passage without obtaining Canadian consent')">US NW Passage Patrol</button>
+      <button class="quick-btn" onclick="fillScenario('China conducts unauthorized scientific research expedition in Norwegian EEZ Arctic waters, collecting seabed mineral samples')">China Arctic Research</button>
+      <button class="quick-btn" onclick="fillScenario('Russian oil company begins exploratory drilling on contested Lomonosov Ridge before UN CLCS ruling on overlapping continental shelf claims')">Lomonosov Ridge Drilling</button>
+      <button class="quick-btn" onclick="fillScenario('US Navy submarine surfaces at North Pole and conducts weapons testing exercises in international Arctic waters')">US Arctic Weapons Test</button>
+    </div>
+
+    <div class="section-label">Countries</div>
+    <div class="country-chips" id="countryChips"></div>
+
+    <div class="section-label">Options</div>
+    <div class="switch-row">
+      <span>Web Search Enrichment</span>
+      <div class="switch-sm on" id="webSearchToggle" onclick="this.classList.toggle('on')"></div>
+    </div>
+
+    <button class="run-btn" id="runBtn" onclick="runEvaluation()">RUN SCENARIO EVALUATION</button>
+
+    <div class="progress-area" id="progressArea">
+      <div class="section-label">Pipeline Progress</div>
+      <div class="stage" id="stage-0"><span class="stage-icon">-</span>Retrieving policies</div>
+      <div class="stage" id="stage-1"><span class="stage-icon">-</span>Searching web</div>
+      <div class="stage" id="stage-2"><span class="stage-icon">-</span>Evaluating compliance</div>
+      <div class="stage" id="stage-3"><span class="stage-icon">-</span>Detecting conflicts</div>
+      <div class="stage" id="stage-4"><span class="stage-icon">-</span>Scoring risk</div>
+      <div class="stage" id="stage-5"><span class="stage-icon">-</span>Building chains</div>
+      <div class="stage" id="stage-6"><span class="stage-icon">-</span>Generating report</div>
+    </div>
+  </div>
+
+  <!-- History Panel -->
+  <div class="sidebar-panel" id="panel-history">
+    <div class="history-empty" id="historyEmpty">No runs yet</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- ── Content ──────────────────────────────────────── -->
+<div class="content">
+  <div class="content-empty" id="contentEmpty">Enter a scenario and click Run to begin analysis</div>
+  <div class="content-tabs" id="contentTabs" style="display:none">
+    <button class="active" onclick="switchContentTab('overview',this)">Overview</button>
+    <button onclick="switchContentTab('violations',this)">Violations</button>
+    <button onclick="switchContentTab('conflicts',this)">Conflicts</button>
+    <button onclick="switchContentTab('precedents',this)">Precedents</button>
+    <button onclick="switchContentTab('report',this)">Report</button>
+  </div>
+  <div class="content-body" id="contentBody" style="display:none">
+    <div class="tab-panel active" id="tab-overview"></div>
+    <div class="tab-panel" id="tab-violations"></div>
+    <div class="tab-panel" id="tab-conflicts"></div>
+    <div class="tab-panel" id="tab-precedents"></div>
+    <div class="tab-panel" id="tab-report"></div>
+  </div>
+</div>
+
+</div><!-- /layout -->
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════════════════════ */
+let mode = 'demo';
+let runs = [];
+let currentResult = null;
+const API = () => window.location.origin + '/api/v1';
+
+const COUNTRIES = [
+  {code:'US',name:'United States',flag:'\u{1F1FA}\u{1F1F8}',on:true},
+  {code:'RU',name:'Russia',flag:'\u{1F1F7}\u{1F1FA}',on:true},
+  {code:'CA',name:'Canada',flag:'\u{1F1E8}\u{1F1E6}',on:true},
+  {code:'NO',name:'Norway',flag:'\u{1F1F3}\u{1F1F4}',on:true},
+  {code:'DK',name:'Denmark',flag:'\u{1F1E9}\u{1F1F0}',on:false},
+  {code:'FI',name:'Finland',flag:'\u{1F1EB}\u{1F1EE}',on:false},
+  {code:'SE',name:'Sweden',flag:'\u{1F1F8}\u{1F1EA}',on:false},
+  {code:'IS',name:'Iceland',flag:'\u{1F1EE}\u{1F1F8}',on:false},
+];
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════════════════ */
+(function init(){
+  const wrap = document.getElementById('countryChips');
+  COUNTRIES.forEach((c,i)=>{
+    const el = document.createElement('div');
+    el.className = 'chip' + (c.on ? ' active' : '');
+    el.textContent = c.flag + ' ' + c.code;
+    el.onclick = ()=>{ COUNTRIES[i].on = !COUNTRIES[i].on; el.classList.toggle('active'); };
+    wrap.appendChild(el);
+  });
+})();
+
+/* ═══════════════════════════════════════════════════════
+   MODE TOGGLE
+   ═══════════════════════════════════════════════════════ */
+async function toggleMode(){
+  const tog = document.getElementById('modeToggle');
+  const dot = document.getElementById('statusDot');
+  const lbl = document.getElementById('statusLabel');
+  if(mode==='demo'){
+    try{
+      const r = await fetch(API()+'/health');
+      const d = await r.json();
+      if(d.status==='healthy'){
+        mode='live'; tog.classList.add('active');
+        dot.className='status-dot live'; lbl.textContent='LIVE — CONNECTED';
+        // Fetch KB status
+        try{
+          const sr = await fetch(API()+'/status');
+          const sd = await sr.json();
+          const count = sd.policies_indexed||0;
+          document.getElementById('kbStatus').textContent = count > 0 ? '\u{1F4DA} '+count.toLocaleString()+' policies indexed' : '';
+        }catch(e2){}
+      } else throw new Error();
+    }catch(e){
+      dot.className='status-dot error'; lbl.textContent='SERVER UNAVAILABLE';
+      setTimeout(()=>{dot.className='status-dot demo';lbl.textContent='DEMO MODE'},2000);
+    }
+  } else {
+    mode='demo'; tog.classList.remove('active');
+    dot.className='status-dot demo'; lbl.textContent='DEMO MODE';
+    document.getElementById('kbStatus').textContent = '';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   SIDEBAR TABS
+   ═══════════════════════════════════════════════════════ */
+function switchSidebarTab(tab,btn){
+  document.querySelectorAll('.sidebar-tabs button').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.sidebar-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('panel-'+tab).classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════
+   CONTENT TABS
+   ═══════════════════════════════════════════════════════ */
+function switchContentTab(tab,btn){
+  document.querySelectorAll('.content-tabs button').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+   ═══════════════════════════════════════════════════════ */
+function fillScenario(text){ document.getElementById('scenarioInput').value = text; }
+function riskColor(score){ return score>=75?'var(--critical)':score>=50?'var(--high)':score>=25?'var(--medium)':'var(--low)'; }
+function riskLevel(score){ return score>=75?'critical':score>=50?'high':score>=25?'medium':'low'; }
+function pct(v){ return Math.round(v*100)+'%'; }
+
+/* ═══════════════════════════════════════════════════════
+   PROGRESS ANIMATION
+   ═══════════════════════════════════════════════════════ */
+function resetStages(){
+  for(let i=0;i<7;i++){
+    const el=document.getElementById('stage-'+i);
+    el.className='stage'; el.querySelector('.stage-icon').innerHTML='-';
+  }
+}
+function setStage(idx,state){
+  const el=document.getElementById('stage-'+idx);
+  if(state==='active'){el.className='stage active';el.querySelector('.stage-icon').innerHTML='<span class="spinner"></span>';}
+  else if(state==='done'){el.className='stage done';el.querySelector('.stage-icon').textContent='\u2713';}
+  else{el.className='stage';el.querySelector('.stage-icon').textContent='-';}
+}
+
+async function animateStages(delays){
+  const pa=document.getElementById('progressArea');pa.classList.add('visible');resetStages();
+  for(let i=0;i<7;i++){
+    setStage(i,'active');
+    await new Promise(r=>setTimeout(r,delays[i]||400));
+    setStage(i,'done');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   RUN EVALUATION
+   ═══════════════════════════════════════════════════════ */
+async function runEvaluation(){
+  const scenario = document.getElementById('scenarioInput').value.trim();
+  if(!scenario) return;
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true; btn.textContent = 'RUNNING...';
+
+  const selected = COUNTRIES.filter(c=>c.on).map(c=>c.name);
+  const webSearch = document.getElementById('webSearchToggle').classList.contains('on');
+
+  let result;
+  if(mode==='demo'){
+    const delays = [1200+Math.random()*800,1500+Math.random()*1000,2000+Math.random()*1500,300+Math.random()*200,200+Math.random()*100,200+Math.random()*100,200+Math.random()*100];
+    const stagePromise = animateStages(delays);
+    result = generateDemoResult(scenario, selected);
+    await stagePromise;
+  } else {
+    const pa=document.getElementById('progressArea');pa.classList.add('visible');resetStages();
+    setStage(0,'active');
+    try{
+      // Simulate progressive stage updates while waiting for API
+      const stageTimer = setInterval(()=>{
+        for(let i=0;i<7;i++){const el=document.getElementById('stage-'+i);if(el.className==='stage'){setStage(i,'active');break;}}
+      }, 3000);
+      setStage(0,'active');
+      const resp = await fetch(API()+'/scenarios/evaluate',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({scenario,countries:selected,enable_web_search:webSearch})
+      });
+      clearInterval(stageTimer);
+      if(!resp.ok) throw new Error('Server returned '+resp.status);
+      result = await resp.json();
+      for(let i=0;i<7;i++) setStage(i,'done');
+    }catch(e){
+      for(let i=0;i<7;i++) setStage(i,'done');
+      // Show styled error instead of alert
+      document.getElementById('contentEmpty').style.display='none';
+      document.getElementById('contentTabs').style.display='none';
+      document.getElementById('contentBody').style.display='block';
+      document.getElementById('tab-overview').innerHTML='<div style="padding:40px;text-align:center"><div style="font-size:48px;margin-bottom:16px">&#x26A0;&#xFE0F;</div><div style="font-size:16px;font-weight:600;color:var(--critical);margin-bottom:8px">Evaluation Failed</div><div style="font-size:13px;color:var(--muted)">'+escHtml(e.message)+'</div><div style="margin-top:16px;font-size:12px;color:var(--dim)">Check that the server is running and try again</div></div>';
+      document.querySelectorAll('.tab-panel').forEach((p,i)=>p.classList.toggle('active',i===0));
+      btn.disabled=false;btn.textContent='RUN SCENARIO EVALUATION';return;
+    }
+  }
+
+  currentResult = result;
+  runs.unshift(result);
+  updateHistory();
+  renderResult(result);
+  btn.disabled=false; btn.textContent='RUN SCENARIO EVALUATION';
+  document.getElementById('progressArea').classList.remove('visible');
+}
+
+/* ═══════════════════════════════════════════════════════
+   HISTORY
+   ═══════════════════════════════════════════════════════ */
+function updateHistory(){
+  document.getElementById('historyTabBtn').textContent='History ('+runs.length+')';
+  const list=document.getElementById('historyList');
+  const empty=document.getElementById('historyEmpty');
+  empty.style.display=runs.length?'none':'block';
+  list.innerHTML='';
+  runs.forEach((r,i)=>{
+    const report = r.compliance_report||{};
+    const level = report.risk_level||'low';
+    const div=document.createElement('div');div.className='history-item';
+    div.innerHTML='<div class="scenario-text">'+(r.scenario_prompt||'')+'</div><div class="meta"><span class="risk-badge '+level+'">'+level+'</span><span>'+(r.timestamp?new Date(r.timestamp).toLocaleTimeString():'just now')+'</span></div>';
+    div.onclick=()=>renderResult(r);
+    list.appendChild(div);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER RESULT
+   ═══════════════════════════════════════════════════════ */
+function renderResult(result){
+  currentResult = result;
+  document.getElementById('contentEmpty').style.display='none';
+  document.getElementById('contentTabs').style.display='flex';
+  document.getElementById('contentBody').style.display='block';
+  // reset to overview
+  document.querySelectorAll('.content-tabs button').forEach((b,i)=>{b.classList.toggle('active',i===0)});
+  document.querySelectorAll('.tab-panel').forEach((p,i)=>{p.classList.toggle('active',i===0)});
+
+  const report = result.compliance_report||{};
+  const evals = result.evaluations||[];
+  const conflicts = result.policy_conflicts||[];
+  const precedents = result.precedents_matched||[];
+  const latencies = result.stage_latencies||{};
+  const dims = (report.dimensions||[]).sort((a,b)=>b.score-a.score);
+  const riskScore = report.risk_score||0;
+  const rl = report.risk_level||riskLevel(riskScore);
+  const totalV = evals.filter(e=>e.evaluation==='violation').length;
+  const totalS = evals.filter(e=>e.evaluation==='support').length;
+  const totalTime = Object.values(latencies).reduce((a,b)=>a+b,0);
+
+  // ── Overview ─────────────────────────────────────
+  let html = '<div class="stat-row">';
+  html += statCard('Violations',totalV,'var(--critical)');
+  html += statCard('Supports',totalS,'var(--low)');
+  html += statCard('Conflicts',conflicts.length,'var(--high)');
+  html += statCard('Latency',totalTime.toFixed(2)+'s','var(--accent)');
+  html += '</div>';
+
+  // Risk Gauge
+  html += '<div class="gauge-wrap"><div class="gauge-center">';
+  html += renderGaugeSVG(riskScore);
+  html += '<div class="gauge-score" style="color:'+riskColor(riskScore)+'">'+riskScore.toFixed(1)+'</div>';
+  html += '<div class="gauge-label" style="color:'+riskColor(riskScore)+'">'+rl.toUpperCase()+'</div>';
+  html += '</div></div>';
+
+  // Dimension bars
+  dims.forEach(d=>{
+    const c = riskColor(d.score);
+    html += '<div class="dim-bar"><div class="name">'+d.name.replace(/_/g,' ')+'</div><div class="track"><div class="fill" style="width:'+d.score+'%;background:'+c+'"></div></div><div class="score">'+d.score+'/100</div></div>';
+  });
+
+  // Executive summary
+  if(report.executive_summary) html += '<div class="exec-summary">'+report.executive_summary+'</div>';
+
+  // Recommendations
+  const recs = report.recommendations||[];
+  if(recs.length){
+    html += '<div class="section-label" style="margin-top:20px">Recommendations</div><ol class="rec-list">';
+    recs.forEach(r=>{ html += '<li>'+r+'</li>'; });
+    html += '</ol>';
+  }
+
+  // Latency chips
+  // Web references on overview
+  const webRefsOv = result.web_references||[];
+  if(webRefsOv.length){
+    html += '<div class="section-label" style="margin-top:20px">Web Sources ('+webRefsOv.length+')</div>';
+    webRefsOv.slice(0,5).forEach(r=>{
+      const url=r.url||'';const title=r.title||url;const domain=r.source_domain||extractDomain(url);
+      html += '<div style="display:flex;gap:8px;padding:6px 0;font-size:12px"><span>&#x1F517;</span><a href="'+url+'" target="_blank" style="color:var(--accent);text-decoration:none">'+escHtml(title)+'</a><span style="color:var(--dim);font-size:10px">'+escHtml(domain)+'</span></div>';
+    });
+  }
+
+  // Cost display
+  const costs = result.cost_breakdown||{};
+  const totalTokens = Object.values(costs).reduce((a,c)=>(a+(c.input_tokens||0)+(c.output_tokens||0)),0);
+  if(totalTokens > 0){
+    html += '<div class="section-label" style="margin-top:20px">API Cost</div><div class="latency-chips">';
+    Object.entries(costs).forEach(([k,v])=>{
+      if(v.input_tokens||v.output_tokens) html += '<span class="latency-chip">'+k.replace(/_/g,' ')+': '+(v.input_tokens||0)+'in / '+(v.output_tokens||0)+'out</span>';
+    });
+    html += '<span class="latency-chip" style="border-color:var(--accent)">Total: '+totalTokens+' tokens</span></div>';
+  }
+
+  // Latency display — show seconds for large values, ms for small
+  html += '<div class="section-label" style="margin-top:20px">Pipeline Latency</div><div class="latency-chips">';
+  Object.entries(latencies).forEach(([k,v])=>{
+    const display = v >= 1 ? v.toFixed(1)+'s' : (v*1000).toFixed(0)+'ms';
+    html += '<span class="latency-chip">'+k.replace(/_/g,' ')+': '+display+'</span>';
+  });
+  html += '</div>';
+  document.getElementById('tab-overview').innerHTML = html;
+
+  // ── Violations ───────────────────────────────────
+  const webRefs = result.web_references||[];
+  html = '';
+  if(webRefs.length){
+    html += '<div class="web-refs-section"><div class="section-title">&#x1F310; Web Sources ('+webRefs.length+')</div>';
+    webRefs.forEach(r=>{
+      const url=r.url||''; const title=r.title||url; const snippet=r.snippet||''; const domain=r.source_domain||extractDomain(url);
+      html += '<div class="web-ref-card"><div class="ref-body"><div class="ref-card-title"><a href="'+url+'" target="_blank" rel="noopener">'+escHtml(title)+'</a></div><div class="ref-snippet">'+escHtml(snippet)+'</div><div class="ref-card-domain">'+escHtml(domain)+'</div></div></div>';
+    });
+    html += '</div>';
+  }
+  html += '<div class="filter-row"><button class="filter-btn active" onclick="filterEvals(\'all\',this)">All</button><button class="filter-btn" onclick="filterEvals(\'violation\',this)">Violations</button><button class="filter-btn" onclick="filterEvals(\'support\',this)">Supports</button><button class="filter-btn" onclick="filterEvals(\'uncertain\',this)">Uncertain</button></div><div id="evalCards">';
+  evals.forEach(e=>{ html += evalCardHTML(e); });
+  html += '</div>';
+  document.getElementById('tab-violations').innerHTML = html;
+
+  // ── Conflicts ────────────────────────────────────
+  html = '';
+  if(!conflicts.length) html = '<div style="color:var(--dim);text-align:center;padding:40px">No conflicts detected</div>';
+  conflicts.forEach(c=>{ html += conflictCardHTML(c); });
+  document.getElementById('tab-conflicts').innerHTML = html;
+
+  // ── Precedents ───────────────────────────────────
+  html = '';
+  if(!precedents.length) html = '<div style="color:var(--dim);text-align:center;padding:40px">No precedents matched</div>';
+  precedents.forEach(p=>{ html += precedentCardHTML(p); });
+  document.getElementById('tab-precedents').innerHTML = html;
+
+  // ── Report ───────────────────────────────────────
+  html = '<div class="section-label">Compliance Briefing</div>';
+  html += '<div class="exec-summary" style="white-space:pre-line;line-height:1.7">';
+  html += '<strong>ARCTIC POLICY COMPLIANCE BRIEFING</strong>\n';
+  html += 'Run ID: '+(result.run_id||'N/A')+'\n';
+  html += 'Generated: '+(result.timestamp?new Date(result.timestamp).toLocaleString():'N/A')+'\n';
+  html += 'Scenario: '+(result.scenario_prompt||'N/A')+'\n';
+  html += 'Countries: '+(result.countries_analyzed||[]).join(', ')+'\n\n';
+  html += '<strong>RISK: '+rl.toUpperCase()+' ('+riskScore.toFixed(1)+'/100)</strong>\n';
+  html += 'Violations: '+totalV+' | Supports: '+totalS+' | Conflicts: '+conflicts.length+'\n\n';
+  if(report.executive_summary) html += report.executive_summary+'\n\n';
+  if(recs.length){ html += '<strong>RECOMMENDATIONS</strong>\n'; recs.forEach((r,i)=>{html+=(i+1)+'. '+r+'\n';}); html += '\n'; }
+  if(conflicts.length){ html += '<strong>CONFLICTS ('+conflicts.length+')</strong>\n'; conflicts.forEach(c=>{html += '• '+(c.policy_a_country||'')+' ⇋ '+(c.policy_b_country||'')+': '+(c.explanation||'').substring(0,150)+'\n';}); html += '\n'; }
+  html += '<strong>METHODOLOGY</strong>\n';
+  html += 'LLM query expansion → hybrid retrieval (70% FAISS + 30% BM25) → cross-encoder reranker → async web search → GPT-4o evaluation → 8-dimension risk scoring\n';
+  html += '</div>';
+  html += '<div class="section-label" style="margin-top:16px">Raw JSON</div>';
+  html += '<div class="json-pre">'+syntaxHL(JSON.stringify(result,null,2))+'</div>';
+  html += '<div style="display:flex;gap:8px;margin-top:12px">';
+  html += '<button class="dl-btn" onclick="downloadJSON()">Download JSON</button>';
+  html += '<button class="dl-btn" onclick="downloadMarkdown()">Download Markdown</button>';
+  html += '</div>';
+  document.getElementById('tab-report').innerHTML = html;
+}
+
+/* ═══════════════════════════════════════════════════════
+   COMPONENT RENDERERS
+   ═══════════════════════════════════════════════════════ */
+function statCard(label,value,color){
+  return '<div class="stat-card"><div class="label">'+label+'</div><div class="value" style="color:'+color+'">'+value+'</div></div>';
+}
+
+function renderGaugeSVG(score){
+  // Semicircle gauge: 180° arc from left to right, open at bottom
+  const s = Math.max(0, Math.min(100, score));
+  const w=280, h=160, cx=140, cy=130, r=100, sw=16;
+  const color = riskColor(s);
+
+  // Convert percentage to angle in degrees: 0%=180°, 100%=0° (top of arc = 90°)
+  function pToXY(pct, radius) {
+    const deg = 180 - (pct / 100) * 180;
+    const rad = deg * Math.PI / 180;
+    return [cx + radius * Math.cos(rad), cy - radius * Math.sin(rad)];
+  }
+
+  // Background: full semicircle
+  const [bsx, bsy] = pToXY(0, r);   // left end
+  const [bex, bey] = pToXY(100, r); // right end
+  const bgPath = 'M '+bsx+' '+bsy+' A '+r+' '+r+' 0 1 1 '+bex+' '+bey;
+
+  // Fill: partial arc from 0% to score%
+  let fillSvg = '';
+  if (s > 0.5) {
+    const [fex, fey] = pToXY(s, r);
+    const largeArc = s > 50 ? 1 : 0;
+    fillSvg = '<path d="M '+bsx+' '+bsy+' A '+r+' '+r+' 0 '+largeArc+' 1 '+fex.toFixed(1)+' '+fey.toFixed(1)+'" fill="none" stroke="'+color+'" stroke-width="'+sw+'" stroke-linecap="round"/>';
+  }
+
+  // Needle
+  const [nx, ny] = pToXY(s, r - 25);
+
+  // Tick marks
+  let ticks = '';
+  [0, 25, 50, 75, 100].forEach(v => {
+    const [ox, oy] = pToXY(v, r + 8);
+    const [ix, iy] = pToXY(v, r - 2);
+    ticks += '<line x1="'+ox.toFixed(1)+'" y1="'+oy.toFixed(1)+'" x2="'+ix.toFixed(1)+'" y2="'+iy.toFixed(1)+'" stroke="#334155" stroke-width="2"/>';
+  });
+
+  // Labels
+  const [l0x, l0y] = pToXY(0, r + 24);
+  const [l100x, l100y] = pToXY(100, r + 24);
+
+  return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'
+    + '<path d="'+bgPath+'" fill="none" stroke="#1e293b" stroke-width="'+sw+'" stroke-linecap="round"/>'
+    + ticks
+    + fillSvg
+    + '<line x1="'+cx+'" y1="'+cy+'" x2="'+nx.toFixed(1)+'" y2="'+ny.toFixed(1)+'" stroke="'+color+'" stroke-width="4" stroke-linecap="round"/>'
+    + '<circle cx="'+cx+'" cy="'+cy+'" r="6" fill="'+color+'" stroke="#0f1629" stroke-width="2"/>'
+    + '<text x="'+l0x.toFixed(0)+'" y="'+l0y.toFixed(0)+'" fill="#64748b" font-size="12" font-weight="600" font-family="var(--font-mono)" text-anchor="middle">0</text>'
+    + '<text x="'+l100x.toFixed(0)+'" y="'+l100y.toFixed(0)+'" fill="#64748b" font-size="12" font-weight="600" font-family="var(--font-mono)" text-anchor="middle">100</text>'
+    + '</svg>';
+}
+
+function evalCardHTML(e){
+  const ev = e.evaluation||'uncertain';
+  const conf = typeof e.confidence==='number'?pct(e.confidence):'—';
+  const flag = countryFlag(e.country);
+  let tags = '';
+  (e.violation_types||[]).forEach(t=>{ tags += '<span class="tag vtype">'+t.replace(/_/g,' ')+'</span>'; });
+  (e.citations||[]).forEach(c=>{ tags += '<span class="tag cite">'+c+'</span>'; });
+  let refs = '';
+  const webRefs = (currentResult && currentResult.web_references) || [];
+  if(webRefs.length){
+    refs = '<div class="ref-links"><div class="ref-label">References</div>';
+    webRefs.slice(0,3).forEach(r=>{
+      const url = r.url||''; const title = r.title||url; const domain = r.source_domain||extractDomain(url);
+      refs += '<a class="ref-link" href="'+url+'" target="_blank" rel="noopener"><span class="ref-icon">&#x1F517;</span><span class="ref-title">'+escHtml(title)+'</span><span class="ref-domain">'+escHtml(domain)+'</span></a>';
+    });
+    refs += '</div>';
+  }
+  return '<div class="eval-card '+ev+'" data-eval="'+ev+'"><div class="top-row">'+flag+'<span class="country-name">'+(e.country||'')+'</span><span class="dept">'+(e.department||'')+'</span><span class="eval-badge '+ev+'">'+ev+'</span><span class="confidence">'+conf+'</span></div><div class="rationale">'+(e.rationale||'')+'</div><div>'+tags+'</div>'+refs+'</div>';
+}
+function extractDomain(url){try{return new URL(url).hostname.replace('www.','')}catch(e){return ''}}
+function escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+function conflictCardHTML(c){
+  const sev = c.severity||'medium';
+  const fa = countryFlag(c.policy_a_country);
+  const fb = countryFlag(c.policy_b_country);
+  let cascades = '';
+  if(c.cascading_effects&&c.cascading_effects.length){cascades='<ul class="cascade-list">';c.cascading_effects.forEach(e=>{cascades+='<li>'+e+'</li>'});cascades+='</ul>';}
+  let resolutions = '';
+  if(c.resolution_options&&c.resolution_options.length){resolutions='<div class="resolution-list">';c.resolution_options.forEach(r=>{resolutions+='<span class="resolution-tag">'+r+'</span>'});resolutions+='</div>';}
+  return '<div class="conflict-card"><div class="conflict-countries">'+fa+' '+(c.policy_a_country||'')+' <span class="conflict-arrow">\u21CB</span> '+fb+' '+(c.policy_b_country||'')+' <span class="risk-badge '+sev+'">'+sev+'</span> <span class="tag vtype">'+(c.conflict_type||'').replace(/_/g,' ')+'</span></div><div class="explanation">'+(c.explanation||'')+'</div>'+cascades+resolutions+'</div>';
+}
+
+function precedentCardHTML(p){
+  const prec = p.precedent||{};
+  const rel = Math.round((p.relevance_score||0)*100);
+  const c = riskColor(rel);
+  let reasons = '';(p.match_reasons||[]).forEach(r=>{reasons+='<span class="tag cite">'+r+'</span>'});
+  return '<div class="precedent-card"><div class="prec-title">'+(prec.title||'Unknown')+'</div><div class="prec-year">'+(prec.year||'')+'</div><div class="prec-relevance"><span style="font-size:12px;color:var(--muted)">Relevance: '+rel+'%</span><div class="prec-bar"><div class="prec-bar-fill" style="width:'+rel+'%;background:'+c+'"></div></div></div><div class="prec-detail"><strong>Actor:</strong> '+(prec.actor_country||'—')+'</div><div class="prec-detail"><strong>Outcome:</strong> '+(prec.outcome||'—')+'</div><div style="margin-top:6px">'+reasons+'</div></div>';
+}
+
+function countryFlag(name){
+  const map={'United States':'\u{1F1FA}\u{1F1F8}','Russia':'\u{1F1F7}\u{1F1FA}','Canada':'\u{1F1E8}\u{1F1E6}','Norway':'\u{1F1F3}\u{1F1F4}','Denmark':'\u{1F1E9}\u{1F1F0}','Finland':'\u{1F1EB}\u{1F1EE}','Sweden':'\u{1F1F8}\u{1F1EA}','Iceland':'\u{1F1EE}\u{1F1F8}','China':'\u{1F1E8}\u{1F1F3}'};
+  return (map[name]||'\u{1F30D}')+' ';
+}
+
+function filterEvals(type,btn){
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.eval-card').forEach(c=>{
+    c.style.display=(type==='all'||c.dataset.eval===type)?'block':'none';
+  });
+}
+
+function syntaxHL(json){
+  return json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"([^"]+)":/g,'<span class="key">"$1"</span>:')
+    .replace(/: "([^"]*)"/g,': <span class="str">"$1"</span>')
+    .replace(/: (-?\d+\.?\d*)/g,': <span class="num">$1</span>')
+    .replace(/: (true|false)/g,': <span class="bool">$1</span>')
+    .replace(/: (null)/g,': <span class="null">$1</span>');
+}
+
+function downloadJSON(){
+  if(!currentResult) return;
+  const blob=new Blob([JSON.stringify(currentResult,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='arctic-run-'+(currentResult.run_id||'export')+'.json';a.click();
+}
+
+function downloadMarkdown(){
+  if(!currentResult) return;
+  const r = currentResult;
+  const report = r.compliance_report||{};
+  const evals = r.evaluations||[];
+  const conflicts = r.policy_conflicts||[];
+  const rl = report.risk_level||'unknown';
+  let md = '# ARCTIC POLICY COMPLIANCE BRIEFING\n\n';
+  md += '**Run ID:** '+r.run_id+'\n';
+  md += '**Generated:** '+(r.timestamp||new Date().toISOString())+'\n';
+  md += '**Scenario:** '+r.scenario_prompt+'\n';
+  md += '**Countries:** '+(r.countries_analyzed||[]).join(', ')+'\n\n';
+  md += '## RISK ASSESSMENT\n\n';
+  md += '**'+rl.toUpperCase()+' ('+report.risk_score?.toFixed(1)+'/100)**\n\n';
+  md += '| Metric | Count |\n|--------|-------|\n';
+  md += '| Violations | '+report.total_violations+' |\n';
+  md += '| Supports | '+report.total_supports+' |\n';
+  md += '| Conflicts | '+conflicts.length+' |\n\n';
+  if(report.executive_summary) md += '## EXECUTIVE SUMMARY\n\n'+report.executive_summary+'\n\n';
+  if(evals.length){ md += '## EVALUATIONS\n\n'; evals.forEach(e=>{ md += '- **'+e.country+'** ('+e.department+'): '+e.evaluation.toUpperCase()+' ('+Math.round(e.confidence*100)+'%) — '+e.rationale?.substring(0,200)+'\n'; }); md += '\n'; }
+  if(conflicts.length){ md += '## CONFLICTS\n\n'; conflicts.forEach(c=>{ md += '### '+c.policy_a_country+' ⇋ '+c.policy_b_country+'\n'+c.explanation+'\n\n'; }); }
+  const recs = report.recommendations||[];
+  if(recs.length){ md += '## RECOMMENDATIONS\n\n'; recs.forEach((rec,i)=>{ md += (i+1)+'. '+rec+'\n'; }); md += '\n'; }
+  md += '---\n*Arctic Policy Intelligence Engine v5 — 15-Layer Production Architecture*\n';
+  const blob=new Blob([md],{type:'text/markdown'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='arctic-briefing-'+(r.run_id||'export')+'.md';a.click();
+}
+
+/* ═══════════════════════════════════════════════════════
+   DEMO DATA GENERATOR
+   ═══════════════════════════════════════════════════════ */
+function generateDemoResult(scenario, countries) {
+    const s = scenario.toLowerCase();
+
+    const isMilitary = /military|navy|submarine|weapon|deploy|fleet|armed|patrol/.test(s);
+    const isEnvironmental = /drill|oil|pollution|research|mining|environmental/.test(s);
+    const isMaritime = /transit|passage|vessel|shipping|route|fishing/.test(s);
+    const isSovereignty = /sovereignty|territorial|border|claim|jurisdiction|restrict/.test(s);
+
+    let baseRisk = 40;
+    if (isMilitary) baseRisk = 78 + Math.random() * 15;
+    else if (isSovereignty) baseRisk = 65 + Math.random() * 20;
+    else if (isEnvironmental) baseRisk = 55 + Math.random() * 20;
+    else if (isMaritime) baseRisk = 45 + Math.random() * 25;
+
+    const riskScore = Math.round(baseRisk * 10) / 10;
+    const rl = riskScore >= 75 ? 'critical' : riskScore >= 50 ? 'high' : riskScore >= 25 ? 'medium' : 'low';
+
+    const evaluations = [];
+    const violationTypes = ['sovereignty_violation','treaty_breach','military_overstep','environmental_non_compliance','maritime_jurisdiction_dispute','regulatory_non_compliance'];
+    const departments = { 'United States': ['Department of Defense','Department of State','Coast Guard','NOAA'], 'Russia': ['Ministry of Defense','Ministry of Foreign Affairs','Federal Security Service'], 'Canada': ['Department of National Defence','Global Affairs Canada','Canadian Coast Guard'], 'Norway': ['Ministry of Defence','Ministry of Foreign Affairs','Norwegian Coast Guard'], 'Denmark': ['Ministry of Foreign Affairs','Joint Arctic Command'], 'Finland': ['Ministry of Defence','Ministry for Foreign Affairs'], 'Sweden': ['Ministry of Defence','Ministry for Foreign Affairs'], 'Iceland': ['Ministry for Foreign Affairs','Icelandic Coast Guard'] };
+
+    countries.forEach((country, i) => {
+        const isViolation = (i < 2 && (isMilitary || isSovereignty)) || Math.random() > 0.6;
+        const isSupport = !isViolation && Math.random() > 0.4;
+        const deptList = departments[country] || ['Government'];
+
+        evaluations.push({
+            statement_id: 'eval-' + Math.random().toString(36).substr(2, 8),
+            step_number: 1,
+            evaluation: isViolation ? 'violation' : isSupport ? 'support' : 'uncertain',
+            confidence: isViolation ? 0.7 + Math.random() * 0.25 : 0.5 + Math.random() * 0.4,
+            rationale: isViolation
+                ? 'This action potentially violates ' + country + '\'s established Arctic policy framework regarding ' + (isMilitary ? 'military operations' : isSovereignty ? 'sovereignty claims' : isEnvironmental ? 'environmental protections' : 'maritime regulations') + ' in the region.'
+                : isSupport
+                ? 'This action is consistent with ' + country + '\'s Arctic policy positions and existing bilateral agreements.'
+                : 'The compliance status is unclear given ambiguities in ' + country + '\'s current policy framework.',
+            nsar_objective: 'Maintain Arctic stability and security',
+            target_audience: 'National Security Council',
+            ownership_authority: deptList[0],
+            department: deptList[Math.floor(Math.random() * deptList.length)],
+            country: country,
+            violation_types: isViolation ? [violationTypes[Math.floor(Math.random() * violationTypes.length)]] : [],
+            citations: [country + ' Arctic Policy Framework \u2192 Section ' + (Math.floor(Math.random()*10)+1) + ' \u2192 Article ' + (Math.floor(Math.random()*20)+1)],
+            cross_border_impacts: isViolation ? ['Potential escalation with neighboring Arctic states'] : [],
+            cascading_effects: [],
+        });
+    });
+
+    const conflicts = [];
+    if ((isMilitary || isSovereignty) && countries.length >= 2) {
+        conflicts.push({
+            conflict_id: 'conf-' + Math.random().toString(36).substr(2, 8),
+            policy_a_id: evaluations[0]?.statement_id || '',
+            policy_b_id: evaluations[1]?.statement_id || '',
+            policy_a_country: countries[0],
+            policy_b_country: countries[1],
+            conflict_type: isSovereignty ? 'jurisdiction_dispute' : 'contradiction',
+            severity: riskScore >= 70 ? 'critical' : riskScore >= 50 ? 'high' : 'medium',
+            explanation: countries[0] + ' and ' + countries[1] + ' hold fundamentally opposing positions on this action. ' + countries[0] + ' asserts this constitutes a violation of international norms, while ' + countries[1] + '\'s policy framework supports or permits this activity.',
+            cascading_effects: ['Potential diplomatic tension across Arctic Council', 'Risk of retaliatory policy actions', 'May affect ongoing negotiations on Arctic governance'],
+            resolution_options: ['Bilateral diplomatic consultation', 'Arctic Council emergency session', 'International arbitration under UNCLOS'],
+        });
+    }
+
+    const precedents = [];
+    const knownPrecedents = [
+        { title: '2007 Russian Flag Planting at North Pole', year: 2007, actor_country: 'Russia', outcome: 'Diplomatic protests, renewed sovereignty claims', triggers: /russia|north pole|sovereignty|flag|seabed|claim/i },
+        { title: '1969 SS Manhattan Northwest Passage Transit', year: 1969, actor_country: 'United States', outcome: 'Canada enacted Arctic Waters Pollution Prevention Act', triggers: /northwest passage|canada|transit|passage|consent/i },
+        { title: '2018 USS Connecticut Arctic Operations', year: 2018, actor_country: 'United States', outcome: 'Increased monitoring of Arctic military movements', triggers: /submarine|navy|weapon|military|arctic.*water/i },
+        { title: '2010 Norway-Russia Barents Sea Agreement', year: 2010, actor_country: 'Norway', outcome: 'Resolved 40-year maritime boundary dispute bilaterally', triggers: /norway|russia|barents|maritime|boundary/i },
+        { title: '2022 Hans Island Agreement', year: 2022, actor_country: 'Denmark', outcome: 'Divided sovereignty bilaterally after 50 years', triggers: /hans island|denmark|canada|greenland/i },
+    ];
+    knownPrecedents.forEach(p => {
+        if (p.triggers.test(scenario)) {
+            precedents.push({
+                precedent: { title: p.title, year: p.year, actor_country: p.actor_country, outcome: p.outcome, affected_countries: [] },
+                relevance_score: 0.5 + Math.random() * 0.4,
+                match_reasons: ['Keyword match with scenario', 'Similar geopolitical context'],
+            });
         }
+    });
+    if (precedents.length === 0) {
+        precedents.push({
+            precedent: { title: '2007 Russian Flag Planting at North Pole', year: 2007, actor_country: 'Russia', outcome: 'Diplomatic protests', affected_countries: ['Canada','Denmark','Norway'] },
+            relevance_score: 0.45,
+            match_reasons: ['General Arctic sovereignty context'],
+        });
+    }
 
-        async function submitQuery() {
-            const query = document.getElementById('query-input').value.trim();
-            if (!query) return;
+    const dims = [
+        { name: 'sovereignty', weight: 5.0 },
+        { name: 'treaty_compliance', weight: 4.5 },
+        { name: 'military_escalation', weight: 4.0 },
+        { name: 'cross_border_cascade', weight: 4.0 },
+        { name: 'maritime_jurisdiction', weight: 3.5 },
+        { name: 'environmental', weight: 3.5 },
+        { name: 'diplomatic', weight: 3.0 },
+        { name: 'economic', weight: 2.5 },
+    ].map(d => {
+        let score = 10 + Math.random() * 30;
+        if (d.name === 'sovereignty' && isSovereignty) score = 60 + Math.random() * 35;
+        if (d.name === 'military_escalation' && isMilitary) score = 65 + Math.random() * 30;
+        if (d.name === 'environmental' && isEnvironmental) score = 55 + Math.random() * 35;
+        if (d.name === 'maritime_jurisdiction' && isMaritime) score = 50 + Math.random() * 35;
+        if (d.name === 'treaty_compliance' && (isMilitary || isSovereignty)) score = 45 + Math.random() * 35;
+        if (d.name === 'cross_border_cascade' && conflicts.length > 0) score = 40 + Math.random() * 30;
+        if (d.name === 'diplomatic' && conflicts.length > 0) score = 35 + Math.random() * 30;
+        score = Math.min(Math.round(score), 100);
+        return { ...d, score, contributing_factors: score > 40 ? ['Elevated ' + d.name.replace(/_/g,' ') + ' indicators detected'] : [], description: '' };
+    });
 
-            const btn = document.getElementById('submit-btn');
-            const status = document.getElementById('status');
-            const results = document.getElementById('results');
+    const recommendations = dims.filter(d => d.score >= 40).sort((a,b) => b.score - a.score).map(d => {
+        const labels = { sovereignty: 'URGENT', treaty_compliance: 'HIGH', military_escalation: 'ALERT', cross_border_cascade: 'WARNING', maritime_jurisdiction: 'REVIEW', environmental: 'ACTION', diplomatic: 'ENGAGE', economic: 'MONITOR' };
+        return (labels[d.name] || 'NOTE') + ': ' + d.name.replace(/_/g,' ') + ' risk at ' + d.score + '/100 \u2014 recommend immediate review and stakeholder coordination.';
+    });
 
-            btn.disabled = true;
-            status.textContent = 'Analyzing...';
-            results.textContent = '';
+    const totalViolations = evaluations.filter(e => e.evaluation === 'violation').length;
+    const totalSupports = evaluations.filter(e => e.evaluation === 'support').length;
 
-            try {
-                const resp = await fetch('/api/analyze', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query, mode: currentMode }),
-                });
-                const data = await resp.json();
-                results.textContent = JSON.stringify(data, null, 2);
-                status.textContent = `Done (${data.duration_ms || '?'}ms)`;
-            } catch (err) {
-                results.textContent = 'Error: ' + err.message;
-                status.textContent = 'Failed';
-            } finally {
-                btn.disabled = false;
-            }
-        }
-    </script>
+    const execSummary = 'Risk Assessment: ' + rl.toUpperCase() + '. Analysis identified ' + totalViolations + ' policy violation(s) and ' + totalSupports + ' compliant finding(s) across ' + countries.length + ' Arctic nations. ' + (conflicts.length > 0 ? conflicts.length + ' cross-country conflict(s) detected. ' : '') + precedents.length + ' historical precedent(s) provide context for resolution.';
+
+    const latencies = {
+        retrieve: 5.5 + Math.random() * 4.0,
+        web_search: 8.0 + Math.random() * 5.0,
+        evaluate: 12.0 + Math.random() * 6.0,
+        conflict_detection: 0.01 + Math.random() * 0.03,
+        precedent_matching: 0.01 + Math.random() * 0.02,
+        risk_scoring: 0.005 + Math.random() * 0.01,
+        explainability: 0.01 + Math.random() * 0.02,
+        compliance_report: 0.01 + Math.random() * 0.02,
+    };
+
+    return {
+        run_id: 'run-' + Math.random().toString(36).substr(2, 12),
+        scenario_prompt: scenario,
+        countries_analyzed: countries,
+        timestamp: new Date().toISOString(),
+        evaluations: evaluations,
+        compliance_report: {
+            run_id: 'run-demo',
+            risk_level: rl,
+            risk_score: riskScore,
+            total_violations: totalViolations,
+            total_supports: totalSupports,
+            us_departments_affected: evaluations.filter(e => e.country === 'United States').map(e => e.department),
+            executive_summary: execSummary,
+            dimensions: dims,
+            recommendations: recommendations,
+            evaluations: evaluations,
+            conflicts: conflicts,
+            precedents: precedents,
+        },
+        policy_conflicts: conflicts,
+        precedents_matched: precedents,
+        stage_latencies: latencies,
+        cost_breakdown: { fact_extraction: { input_tokens: 480, output_tokens: 220 }, evaluation: { input_tokens: 2100, output_tokens: 890 } },
+        web_references: [
+            {url:'https://apnews.com/article/russia-arctic-northern-sea-route',title:'Russia tightens control over Northern Sea Route',snippet:'Russia has expanded military infrastructure along the Northern Sea Route, requiring foreign vessels to obtain transit permits.',source_domain:'apnews.com',relevance_score:0.85},
+            {url:'https://www.defense.gov/News/Releases/Release/Article/arctic-strategy-2024/',title:'DOD Releases Updated Arctic Strategy',snippet:'The Department of Defense released an updated Arctic strategy emphasizing freedom of navigation and allied cooperation.',source_domain:'defense.gov',relevance_score:0.78},
+            {url:'https://arctic-council.org/news/ministerial-meeting-2024/',title:'Arctic Council Ministerial Meeting Summary',snippet:'Arctic Council members discussed shipping regulations, environmental protections, and sovereignty issues in the Arctic region.',source_domain:'arctic-council.org',relevance_score:0.72},
+        ],
+        audit_events: [],
+    };
+}
+</script>
 </body>
 </html>
