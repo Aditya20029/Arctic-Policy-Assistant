@@ -170,6 +170,44 @@ class ConflictDetector:
                 ],
             ))
         
+        # Cross-type tension: both countries have violations but with different types
+        # e.g., US: military_overstep, Russia: sovereignty_violation — indicates policy friction
+        if a_violations and b_violations:
+            a_types = set()
+            for e in a_violations:
+                a_types.update(e.violation_types or [])
+            b_types = set()
+            for e in b_violations:
+                b_types.update(e.violation_types or [])
+            
+            # Only flag if they have DIFFERENT violation types (same types = shared concern, not conflict)
+            diff_types = a_types.symmetric_difference(b_types)
+            if diff_types and a_types != b_types:
+                severity = self._calculate_severity(a_violations, b_violations)
+                if severity >= self.severity_threshold:
+                    conflicts.append(ConflictRecord(
+                        conflict_id=str(uuid.uuid4()),
+                        policy_a_id=a_violations[0].statement_id,
+                        policy_b_id=b_violations[0].statement_id,
+                        policy_a_country=country_a,
+                        policy_b_country=country_b,
+                        conflict_type="cross_type_tension",
+                        severity=self._severity_label(severity),
+                        explanation=(
+                            f"{country_a} and {country_b} both identify violations but from different policy angles: "
+                            f"{country_a} cites {', '.join(a_types) if a_types else 'unspecified'}, "
+                            f"while {country_b} cites {', '.join(b_types) if b_types else 'unspecified'}. "
+                            f"This indicates competing policy priorities that may complicate resolution."
+                        ),
+                        cascading_effects=[
+                            f"Competing violation frameworks may block unified Arctic Council response",
+                        ],
+                        resolution_options=[
+                            "Joint working group to harmonize violation categorization",
+                            "Multilateral framework for shared enforcement priorities",
+                        ],
+                    ))
+        
         return conflicts
     
     def _calculate_severity(self, group_a, group_b):

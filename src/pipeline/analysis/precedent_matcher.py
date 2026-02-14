@@ -27,26 +27,72 @@ class PrecedentMatcher:
         """
         Match scenario against stored precedents.
         
+        Uses hybrid scoring: keyword overlap + country overlap + action type + semantic similarity.
         Returns list of dicts with: precedent, relevance_score, match_reasons
         """
         if not self.precedents:
             return self._generate_stub_matches(scenario, countries)
         
+        # Compute semantic embeddings if available
+        semantic_scores = self._compute_semantic_scores(scenario)
+        
         scored = []
         scenario_lower = scenario.lower()
         scenario_tokens = set(re.split(r'\W+', scenario_lower))
         
-        for precedent in self.precedents:
+        for i, precedent in enumerate(self.precedents):
             score, reasons = self._score_precedent(precedent, scenario_lower, scenario_tokens, countries)
+            
+            # Add semantic similarity bonus (up to 0.3)
+            if i in semantic_scores:
+                sem_score = semantic_scores[i]
+                if sem_score > 0.3:
+                    score += sem_score * 0.3
+                    reasons.append(f"Semantic similarity: {sem_score:.2f}")
+            
             if score >= self.relevance_threshold:
                 scored.append({
                     "precedent": precedent.to_dict() if hasattr(precedent, 'to_dict') else precedent,
-                    "relevance_score": round(score, 3),
+                    "relevance_score": round(min(score, 1.0), 3),
                     "match_reasons": reasons,
                 })
         
         scored.sort(key=lambda x: x["relevance_score"], reverse=True)
         return scored[:self.max_results]
+    
+    def _compute_semantic_scores(self, scenario: str) -> dict:
+        """Compute cosine similarity between scenario and each precedent using SBERT."""
+        try:
+            from sentence_transformers import SentenceTransformer
+            import numpy as np
+            
+            if not hasattr(self, '_sbert_model'):
+                self._sbert_model = SentenceTransformer('all-MiniLM-L6-v2')
+            
+            # Build precedent texts
+            prec_texts = []
+            for p in self.precedents:
+                text = f"{p.title} {p.summary} {p.action_taken}" if hasattr(p, 'title') else str(p)
+                prec_texts.append(text)
+            
+            if not prec_texts:
+                return {}
+            
+            # Encode scenario + all precedents in one batch
+            all_texts = [scenario] + prec_texts
+            embeddings = self._sbert_model.encode(all_texts, show_progress_bar=False)
+            
+            scenario_emb = embeddings[0]
+            scores = {}
+            for i, prec_emb in enumerate(embeddings[1:]):
+                cos_sim = float(np.dot(scenario_emb, prec_emb) / (
+                    np.linalg.norm(scenario_emb) * np.linalg.norm(prec_emb) + 1e-8
+                ))
+                scores[i] = max(cos_sim, 0.0)
+            return scores
+        except Exception as e:
+            logger.debug(f"Semantic precedent scoring unavailable: {e}")
+            return {}
     
     def _score_precedent(self, precedent, scenario_lower, scenario_tokens, countries):
         """Score a single precedent against the scenario."""

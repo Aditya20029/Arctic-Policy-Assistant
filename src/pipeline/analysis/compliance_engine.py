@@ -106,7 +106,62 @@ class ComplianceEngine:
         return "low"
     
     def _generate_executive_summary(self, violations, supports, uncertain, conflicts, precedents, risk_level):
-        """Generate a text executive summary from analysis results."""
+        """Generate executive summary — LLM-powered with template fallback."""
+        # Build structured context for LLM
+        template_summary = self._template_summary(violations, supports, uncertain, conflicts, precedents, risk_level)
+        
+        # Try LLM-generated summary for richer, actionable output
+        try:
+            import os
+            api_key = os.environ.get("OPENAI_API_KEY", "")
+            if not api_key or len(api_key) < 10:
+                return template_summary
+            
+            from openai import OpenAI
+            client = OpenAI()
+            
+            # Build concise context block
+            v_countries = defaultdict(list)
+            for v in violations:
+                if v.country:
+                    rationale = v.rationale[:150] if v.rationale else ""
+                    v_countries[v.country].append(rationale)
+            
+            conflict_text = ""
+            for c in conflicts[:3]:
+                conflict_text += f"- {c.policy_a_country} vs {c.policy_b_country}: {c.conflict_type}\n"
+            
+            context = f"""Risk Level: {risk_level.upper()}
+Violations: {len(violations)} | Supports: {len(supports)} | Uncertain: {len(uncertain)}
+Conflicts: {len(conflicts)}
+Precedents: {len(precedents)}
+
+Violations by country:
+"""
+            for country, rationales in v_countries.items():
+                context += f"  {country}: {rationales[0]}\n"
+            if conflict_text:
+                context += f"\nConflicts:\n{conflict_text}"
+            
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                temperature=0.3,
+                max_tokens=300,
+                messages=[
+                    {"role": "system", "content": "Write a 3-4 sentence executive briefing summary for a National Security Council audience. Be specific about which countries are affected and what actions are recommended. Do not use markdown."},
+                    {"role": "user", "content": context},
+                ],
+            )
+            llm_summary = response.choices[0].message.content.strip()
+            if len(llm_summary) > 50:
+                return llm_summary
+        except Exception as e:
+            logger.debug(f"LLM summary failed, using template: {e}")
+        
+        return template_summary
+    
+    def _template_summary(self, violations, supports, uncertain, conflicts, precedents, risk_level):
+        """Fallback template-based executive summary."""
         parts = []
         
         parts.append(f"Risk Assessment: {risk_level.upper()}")
@@ -125,7 +180,6 @@ class ComplianceEngine:
             parts.append(f"{len(precedents)} historical precedent(s) matched, "
                         f"providing context for resolution strategies.")
         
-        # Country-specific breakdown
         countries_violated = defaultdict(int)
         for v in violations:
             if v.country:
