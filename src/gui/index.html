@@ -357,6 +357,20 @@ async function toggleMode(){
           const count = sd.policies_indexed||0;
           document.getElementById('kbStatus').textContent = count > 0 ? '\u{1F4DA} '+count.toLocaleString()+' policies indexed' : '';
         }catch(e2){}
+        // Load persisted run history from warehouse
+        try{
+          const hr = await fetch(API()+'/runs');
+          const hd = await hr.json();
+          if(Array.isArray(hd) && hd.length > 0){
+            const existingIds = new Set(runs.map(r=>r.run_id));
+            hd.forEach(h=>{
+              if(!existingIds.has(h.run_id)){
+                runs.push({run_id:h.run_id, scenario_prompt:h.scenario||'', compliance_report:{risk_level:h.risk_level||'low', risk_score:h.risk_score||0, total_violations:h.violations||0}, timestamp:h.timestamp||'', evaluations:[], policy_conflicts:[], precedents_matched:[]});
+              }
+            });
+            updateHistory();
+          }
+        }catch(e3){}
       } else throw new Error();
     }catch(e){
       dot.className='status-dot error'; lbl.textContent='SERVER UNAVAILABLE';
