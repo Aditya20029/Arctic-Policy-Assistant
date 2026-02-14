@@ -7,6 +7,33 @@ from pipeline.retrieval.reranker import CrossEncoderReranker
 
 logger = logging.getLogger(__name__)
 
+# ─── Country Canonicalization ─────────────────────────────────────────
+COUNTRY_ALIASES = {
+    "us": "United States", "usa": "United States", "united states": "United States",
+    "united states of america": "United States", "america": "United States",
+    "russia": "Russia", "russian federation": "Russia", "ru": "Russia",
+    "canada": "Canada", "ca": "Canada",
+    "norway": "Norway", "no": "Norway",
+    "denmark": "Denmark", "dk": "Denmark",
+    "finland": "Finland", "fi": "Finland",
+    "sweden": "Sweden", "se": "Sweden",
+    "iceland": "Iceland", "is": "Iceland",
+    "china": "China", "cn": "China", "prc": "China",
+    "people's republic of china": "China",
+}
+
+def canonicalize_country(name: str) -> str:
+    """Normalize country name/code to canonical form."""
+    if not name:
+        return name
+    return COUNTRY_ALIASES.get(name.lower().strip(), name)
+
+def canonicalize_countries(countries: list) -> list:
+    """Normalize a list of country names/codes."""
+    if not countries:
+        return countries
+    return list(dict.fromkeys(canonicalize_country(c) for c in countries))
+
 
 class RetrievalEngine:
     """
@@ -25,11 +52,14 @@ class RetrievalEngine:
         self.vector_weight = config.vector_weight if config else 0.7
         self.keyword_weight = config.keyword_weight if config else 0.3
         self.max_results = config.max_results if config else 15
-        self.score_threshold = config.score_threshold if config else 0.1
+        self.score_threshold = config.score_threshold if config else 0.001
+        self.enable_query_expansion = config.enable_query_expansion if config else False
+        self.max_expansion_queries = config.max_expansion_queries if config else 2
         
         # BM25 keyword retriever (lazy-built on first search)
         self.bm25 = BM25Retriever()
         self._bm25_built = False
+        self._bm25_indexer_count = 0
         
         # Cross-encoder reranker (optional)
         self.reranker = reranker
@@ -41,9 +71,12 @@ class RetrievalEngine:
             "bm25_results": 0,
             "fused_results": 0,
             "reranked": 0,
+            "bm25_rebuilds": 0,
+            "fallback_keyword_searches": 0,
         }
     
-    def search(self, query: str, countries: list = None, top_k: int = None) -> EvidencePack:
+    def search(self, query: str, countries: list = None, top_k: int = None,
+               expand: bool = False) -> EvidencePack:
         """
         Hybrid search: vector + keyword, with optional country filter.
         
@@ -51,12 +84,17 @@ class RetrievalEngine:
             query: scenario text or search query
             countries: optional list of country names/codes to filter by
             top_k: override max results
+            expand: if True and query expansion is enabled, run expansion
+                    (only set True for primary scenario search, not sub-queries)
         
         Returns:
             EvidencePack with matched_policies, retrieval_scores
         """
         top_k = top_k or self.max_results
         self.stats["total_searches"] += 1
+        
+        # Canonicalize country names/codes before any filtering
+        countries = canonicalize_countries(countries) if countries else countries
         
         # Step 1: Vector search (semantic)
         vector_results = self._vector_search(query, top_k * 2, countries)
@@ -72,8 +110,25 @@ class RetrievalEngine:
         keyword_results = self._keyword_search(query, countries)
         self.stats["keyword_results"] += len(keyword_results)
         
-        # Step 3: Score fusion
-        fused = self._fuse_scores(vector_results, keyword_results)
+        # Step 3: Score fusion (adaptive weights based on query characteristics)
+        fused = self._fuse_scores(vector_results, keyword_results, query=query)
+        
+        # Step 3b: Query expansion — only on primary search (expand=True)
+        if expand and self.enable_query_expansion:
+            expanded_queries = self._expand_query(query)
+            for eq in expanded_queries[:self.max_expansion_queries]:
+                eq_vector = self._vector_search(eq, top_k, countries)
+                eq_keyword = self._keyword_search(eq, countries)
+                eq_fused = self._fuse_scores(eq_vector, eq_keyword, query=eq)
+                # Merge: keep best score per statement_id
+                existing = {s.statement_id: sc for s, sc in fused}
+                for stmt, score in eq_fused:
+                    if stmt.statement_id not in existing or score > existing[stmt.statement_id]:
+                        existing[stmt.statement_id] = score
+                        fused = [(s, sc) for s, sc in fused if s.statement_id != stmt.statement_id]
+                        fused.append((stmt, score))
+                self.stats["query_expansions"] = self.stats.get("query_expansions", 0) + 1
+            fused.sort(key=lambda x: x[1], reverse=True)
         
         # Step 4: Apply score threshold
         fused = [(stmt, score) for stmt, score in fused if score >= self.score_threshold]
@@ -153,22 +208,28 @@ class RetrievalEngine:
             return []
     
     def _build_bm25_index(self):
-        """Lazily build the BM25 index from the indexer's loaded statements."""
-        if self._bm25_built:
+        """Lazily build the BM25 index from the indexer's loaded statements.
+        
+        Auto-rebuilds only if the indexer's statement count has grown since
+        the last build. Prevents repeated rebuilds in metadata-fallback mode.
+        """
+        indexer_count = len(self.indexer.id_to_statement)
+        if self._bm25_built and indexer_count <= self._bm25_indexer_count:
             return
         try:
-            # Prefer statements from the indexer (loaded from FAISS chunk index)
             all_stmts = list(self.indexer.id_to_statement.values())
             if not all_stmts:
-                # Fallback to metadata store
                 all_stmts = self.metadata.get_all_statements()
             if all_stmts:
                 self.bm25.index_statements(all_stmts)
+                self.stats["bm25_rebuilds"] += 1
                 logger.info("BM25 index built with %d statements", len(all_stmts))
             self._bm25_built = True
+            self._bm25_indexer_count = indexer_count
         except Exception as e:
             logger.warning("Failed to build BM25 index: %s", e)
             self._bm25_built = True
+            self._bm25_indexer_count = indexer_count
     
     def rebuild_bm25_index(self):
         """Force rebuild of the BM25 index (call after ingesting new docs)."""
@@ -194,6 +255,7 @@ class RetrievalEngine:
                 return results
         
         # Fallback: simple token overlap against metadata store
+        self.stats["fallback_keyword_searches"] += 1
         return self._fallback_keyword_search(query, countries)
     
     def _fallback_keyword_search(self, query: str, countries: list = None):
@@ -224,7 +286,7 @@ class RetrievalEngine:
                 continue
         
         if countries:
-            all_statements = [s for s in all_statements if s.country in countries or not s.country]
+            all_statements = [s for s in all_statements if canonicalize_country(s.country) in countries or not s.country]
         
         scored = {}
         for stmt in all_statements:
@@ -240,7 +302,35 @@ class RetrievalEngine:
         results = sorted(scored.values(), key=lambda x: x[1], reverse=True)
         return results
     
-    def _fuse_scores(self, vector_results, keyword_results, k=60):
+    def _adaptive_weights(self, query: str) -> tuple:
+        """
+        Compute query-aware fusion weights.
+        
+        Short keyword-heavy queries (≤8 words) favor BM25 (exact term match).
+        Long semantic queries (>8 words) favor vector (embedding similarity).
+        """
+        words = query.split()
+        word_count = len(words)
+        
+        # Count domain-specific keywords that BM25 excels at
+        domain_terms = {"sovereignty", "treaty", "unclos", "eez", "arctic",
+                        "icebreaker", "military", "naval", "patrol", "drilling",
+                        "svalbard", "barents", "lomonosov", "continental"}
+        keyword_hits = sum(1 for w in words if w.lower() in domain_terms)
+        
+        if word_count <= 8 and keyword_hits >= 2:
+            # Short, keyword-rich → favor BM25
+            v_weight, k_weight = 0.4, 0.6
+        elif word_count > 20:
+            # Long scenario text → favor vector
+            v_weight, k_weight = 0.8, 0.2
+        else:
+            # Default balanced
+            v_weight, k_weight = self.vector_weight, self.keyword_weight
+        
+        return v_weight, k_weight
+
+    def _fuse_scores(self, vector_results, keyword_results, query: str = "", k=60):
         """
         Reciprocal Rank Fusion (RRF) — combines ranked lists robustly.
         
@@ -248,7 +338,10 @@ class RetrievalEngine:
         
         k=60 is the standard constant from the original RRF paper (Cormack et al. 2009).
         Unlike linear weighted fusion, RRF is not sensitive to score distribution outliers.
+        Uses adaptive weights when query is provided.
         """
+        v_weight, k_weight = self._adaptive_weights(query) if query else (self.vector_weight, self.keyword_weight)
+        
         all_stmts = {}  # statement_id → PolicyStatement
         
         # Build ranked lists (sorted by score descending)
@@ -271,9 +364,9 @@ class RetrievalEngine:
         for sid, stmt in all_stmts.items():
             rrf_score = 0.0
             if sid in vector_ranks:
-                rrf_score += self.vector_weight / (k + vector_ranks[sid])
+                rrf_score += v_weight / (k + vector_ranks[sid])
             if sid in keyword_ranks:
-                rrf_score += self.keyword_weight / (k + keyword_ranks[sid])
+                rrf_score += k_weight / (k + keyword_ranks[sid])
             fused.append((stmt, rrf_score))
         
         fused.sort(key=lambda x: x[1], reverse=True)

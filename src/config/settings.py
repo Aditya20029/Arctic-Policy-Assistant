@@ -76,11 +76,21 @@ class IndexingConfig:
 
 @dataclass
 class RetrievalConfig:
+    """Hybrid retrieval configuration.
+    
+    vector_weight / keyword_weight: base RRF fusion weights (adaptive fusion
+        may override these based on query characteristics).
+    enable_query_expansion: if True, primary search uses LLM to generate
+        additional retrieval queries (requires OpenAI API key; no-ops without).
+    max_expansion_queries: cap on expanded queries per primary search (1-3).
+    """
     vector_weight: float = 0.7
     keyword_weight: float = 0.3
     max_results: int = 15
-    score_threshold: float = 0.1
+    score_threshold: float = 0.001
     enable_reranker: bool = True
+    enable_query_expansion: bool = True
+    max_expansion_queries: int = 2
 
 
 # ─── 4b. RerankerConfig ────────────────────────────────────────────
@@ -95,6 +105,13 @@ class RerankerConfig:
 
 @dataclass
 class GenerationConfig:
+    """LLM generation configuration.
+    
+    temperature: controls randomness in evaluation outputs (0.0 = deterministic,
+        higher = more creative). Fact extraction always uses 0.0.
+    max_tokens: max output tokens for evaluation and JSON-fix retry calls.
+        Fact extraction is capped at min(max_tokens, 1024).
+    """
     llm_provider: str = "openai"
     llm_model: str = "gpt-4o"
     max_tokens: int = 4096

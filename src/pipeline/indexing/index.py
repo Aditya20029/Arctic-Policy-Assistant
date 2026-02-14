@@ -260,6 +260,12 @@ class IndexingEngine:
     Falls back to stubs if FAISS or OpenAI not available.
     """
 
+    @staticmethod
+    def _canon_country(name: str) -> str:
+        """Normalize country name/code for filter comparison."""
+        from pipeline.retrieval.retrieve import canonicalize_country
+        return canonicalize_country(name)
+
     def __init__(self, config=None):
         self.config = config
         dimension = config.dimension if config else 1536
@@ -359,7 +365,8 @@ class IndexingEngine:
             if sid not in self.id_to_statement:
                 continue
             stmt = self.id_to_statement[sid]
-            if country_filter and stmt.country and stmt.country not in country_filter:
+            stmt_country = self._canon_country(stmt.country) if stmt.country else ""
+            if country_filter and stmt_country and stmt_country not in country_filter:
                 continue
             matched.append((stmt, score))
 

@@ -301,6 +301,10 @@ class BM25Retriever:
         if not self._indexed or not self._statements:
             return []
 
+        # Canonicalize country filter so aliases like 'US' match 'United States'
+        if country_filter:
+            country_filter = [self._canon_country(c) for c in country_filter]
+
         if self._backend_name == "pyserini":
             return self._search_pyserini(query, top_k, country_filter)
         else:
@@ -319,7 +323,7 @@ class BM25Retriever:
             if idx is None:
                 continue
             stmt = self._statements[idx]
-            if country_filter and stmt.country and stmt.country not in country_filter:
+            if country_filter and stmt.country and self._canon_country(stmt.country) not in country_filter:
                 continue
             results.append((stmt, float(score)))
             if len(results) >= top_k:
@@ -338,7 +342,7 @@ class BM25Retriever:
         results = []
         for idx, score in indexed:
             stmt = self._statements[idx]
-            if country_filter and stmt.country and stmt.country not in country_filter:
+            if country_filter and stmt.country and self._canon_country(stmt.country) not in country_filter:
                 continue
             results.append((stmt, score))
             if len(results) >= top_k:
@@ -346,6 +350,12 @@ class BM25Retriever:
         return results
 
     # ── Helpers ───────────────────────────────────────────────────────
+
+    @staticmethod
+    def _canon_country(name: str) -> str:
+        """Normalize country name/code for filter comparison."""
+        from pipeline.retrieval.retrieve import canonicalize_country
+        return canonicalize_country(name)
 
     @staticmethod
     def _statement_to_text(stmt) -> str:
