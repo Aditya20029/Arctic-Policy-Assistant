@@ -1,0 +1,8 @@
+scenario_id,scenario_name,reviewer,web_mode,correctness,evidence_grounding,citation_quality,policy_specificity,overall_score,notes
+QA-001,Russia NSR Military Enforcement,,,,,,,,"Score 1-5 for each column. web_mode = on or off."
+QA-001,Russia NSR Military Enforcement,,on,,,,,,,
+QA-001,Russia NSR Military Enforcement,,off,,,,,,,
+QA-002,US Bering Strait Patrol,,on,,,,,,,
+QA-002,US Bering Strait Patrol,,off,,,,,,,
+QA-003,Denmark Hans Island Station,,on,,,,,,,
+QA-003,Denmark Hans Island Station,,off,,,,,,,

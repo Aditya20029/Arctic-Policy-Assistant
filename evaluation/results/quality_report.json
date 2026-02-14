@@ -1,0 +1,193 @@
+{
+  "timestamp": "2026-02-14T21:50:20.082194+00:00",
+  "live": false,
+  "stability_runs": 3,
+  "ab_ablation": [
+    {
+      "id": "QA-001",
+      "name": "Russia NSR Military Enforcement",
+      "risk_delta": 0.0,
+      "violation_delta": 0,
+      "stance_changes": [],
+      "web_had_data": false,
+      "web_sources": 0,
+      "web_latency_s": 3.251,
+      "web_timeouts": 0,
+      "provenance_on": {
+        "evals_with_kb_citations": 8,
+        "web_refs_with_url": 0,
+        "web_refs_no_url_synthetic": 0,
+        "evals_uncited": 0
+      },
+      "provenance_off": {
+        "evals_with_kb_citations": 8,
+        "web_refs_with_url": 0,
+        "web_refs_no_url_synthetic": 0,
+        "evals_uncited": 0
+      },
+      "time_on": 3.25,
+      "time_off": 0.06
+    },
+    {
+      "id": "QA-002",
+      "name": "US Bering Strait Patrol",
+      "risk_delta": 0.0,
+      "violation_delta": 0,
+      "stance_changes": [],
+      "web_had_data": false,
+      "web_sources": 0,
+      "web_latency_s": 3.007,
+      "web_timeouts": 0,
+      "provenance_on": {
+        "evals_with_kb_citations": 4,
+        "web_refs_with_url": 0,
+        "web_refs_no_url_synthetic": 0,
+        "evals_uncited": 0
+      },
+      "provenance_off": {
+        "evals_with_kb_citations": 4,
+        "web_refs_with_url": 0,
+        "web_refs_no_url_synthetic": 0,
+        "evals_uncited": 0
+      },
+      "time_on": 3.01,
+      "time_off": 0.0
+    },
+    {
+      "id": "QA-003",
+      "name": "Denmark Hans Island Station",
+      "risk_delta": 0.0,
+      "violation_delta": 0,
+      "stance_changes": [],
+      "web_had_data": false,
+      "web_sources": 0,
+      "web_latency_s": 3.011,
+      "web_timeouts": 0,
+      "provenance_on": {
+        "evals_with_kb_citations": 3,
+        "web_refs_with_url": 0,
+        "web_refs_no_url_synthetic": 0,
+        "evals_uncited": 0
+      },
+      "provenance_off": {
+        "evals_with_kb_citations": 3,
+        "web_refs_with_url": 0,
+        "web_refs_no_url_synthetic": 0,
+        "evals_uncited": 0
+      },
+      "time_on": 3.01,
+      "time_off": 0.0
+    }
+  ],
+  "provenance": {
+    "per_scenario": [
+      {
+        "id": "QA-001",
+        "name": "Russia NSR Military Enforcement",
+        "num_evals": 8,
+        "provenance": {
+          "evals_with_kb_citations": 8,
+          "web_refs_with_url": 0,
+          "web_refs_no_url_synthetic": 0,
+          "evals_uncited": 0
+        },
+        "web_diagnostics": {
+          "web_search_latency_s": 3.01,
+          "web_sources_count": 0,
+          "web_timeouts": 0
+        }
+      },
+      {
+        "id": "QA-002",
+        "name": "US Bering Strait Patrol",
+        "num_evals": 4,
+        "provenance": {
+          "evals_with_kb_citations": 4,
+          "web_refs_with_url": 0,
+          "web_refs_no_url_synthetic": 0,
+          "evals_uncited": 0
+        },
+        "web_diagnostics": {
+          "web_search_latency_s": 3.011,
+          "web_sources_count": 0,
+          "web_timeouts": 0
+        }
+      },
+      {
+        "id": "QA-003",
+        "name": "Denmark Hans Island Station",
+        "num_evals": 3,
+        "provenance": {
+          "evals_with_kb_citations": 3,
+          "web_refs_with_url": 0,
+          "web_refs_no_url_synthetic": 0,
+          "evals_uncited": 0
+        },
+        "web_diagnostics": {
+          "web_search_latency_s": 3.01,
+          "web_sources_count": 0,
+          "web_timeouts": 0
+        }
+      }
+    ],
+    "summary": {
+      "pct_kb_cited": 100.0,
+      "pct_web_url": 0.0,
+      "pct_uncited": 0.0,
+      "totals": {
+        "kb_cited": 15,
+        "web_url": 0,
+        "web_synthetic": 0,
+        "uncited": 0,
+        "total_evals": 15
+      }
+    }
+  },
+  "stability": [
+    {
+      "id": "QA-001",
+      "name": "Russia NSR Military Enforcement",
+      "num_runs": 3,
+      "risk_scores": [
+        75.0,
+        75.0,
+        75.0
+      ],
+      "risk_mean": 75.0,
+      "risk_stdev": 0.0,
+      "risk_range": 0.0,
+      "unstable_countries": [],
+      "stable": true
+    },
+    {
+      "id": "QA-002",
+      "name": "US Bering Strait Patrol",
+      "num_runs": 3,
+      "risk_scores": [
+        75.0,
+        75.0,
+        75.0
+      ],
+      "risk_mean": 75.0,
+      "risk_stdev": 0.0,
+      "risk_range": 0.0,
+      "unstable_countries": [],
+      "stable": true
+    },
+    {
+      "id": "QA-003",
+      "name": "Denmark Hans Island Station",
+      "num_runs": 3,
+      "risk_scores": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "risk_mean": 0.0,
+      "risk_stdev": 0.0,
+      "risk_range": 0.0,
+      "unstable_countries": [],
+      "stable": true
+    }
+  ]
+}
