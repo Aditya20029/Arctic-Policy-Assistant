@@ -1,65 +1,72 @@
 from setuptools import setup, find_packages
-import os
-
-# Read the contents of README file
-this_directory = os.path.abspath(os.path.dirname(__file__))
-with open(os.path.join(this_directory, 'README.md'), encoding='utf-8') as f:
-    long_description = f.read()
-
-# Read requirements from requirements.txt
-with open(os.path.join(this_directory, 'requirements.txt'), encoding='utf-8') as f:
-    requirements = [line.strip() for line in f if line.strip() and not line.startswith('#')]
 
 setup(
-    name='daen-capstone-project',
-    version='0.1.0',
-    author='GMU DAEN Capstone Team',
-    author_email='team@example.com',
-    description='GMU DAEN Capstone Project - Data Analytics Engineering',
-    long_description=long_description,
-    long_description_content_type='text/markdown',
-    url='https://github.com/organizations/GMU-DAEN-Program',
-    project_urls={
-        'Bug Tracker': 'https://github.com/organizations/GMU-DAEN-Program/issues',
-        'Documentation': 'https://github.com/organizations/GMU-DAEN-Program/docs',
-        'Source Code': 'https://github.com/organizations/GMU-DAEN-Program',
-    },
-    packages=find_packages(where='src'),
-    package_dir={'': 'src'},
-    classifiers=[
-        'Development Status :: 3 - Alpha',
-        'Intended Audience :: Education',
-        'Topic :: Software Development :: Libraries :: Python Modules',
-        'License :: OSI Approved :: MIT License',
-        'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.8',
-        'Programming Language :: Python :: 3.9',
-        'Programming Language :: Python :: 3.10',
-        'Programming Language :: Python :: 3.11',
-        'Operating System :: OS Independent',
+    name="arctic-policy-engine",
+    version="5.0.0",
+    description="Arctic Policy Intelligence Engine — 15-Layer Production Pipeline",
+    long_description=open("README.md").read() if __import__("os").path.exists("README.md") else "",
+    long_description_content_type="text/markdown",
+    author="Your Name",
+    author_email="your.email@university.edu",
+    url="https://github.com/yourusername/arctic-policy-engine",
+    license="MIT",
+    
+    package_dir={"": "src"},
+    packages=find_packages(where="src"),
+    
+    python_requires=">=3.10",
+    
+    install_requires=[
+        "openai>=1.0.0",
+        "pdfplumber>=0.9.0",
+        "beautifulsoup4>=4.12.0",
+        "python-docx>=0.8.11",
+        "numpy>=1.24.0",
+        "pyserini>=0.25.0",
+        "httpx>=0.27.0",
     ],
-    python_requires='>=3.8',
-    install_requires=requirements,
+    
     extras_require={
-        'dev': [
-            'pytest>=7.4.0',
-            'pytest-cov>=4.1.0',
-            'black>=23.7.0',
-            'flake8>=6.0.0',
-            'pylint>=2.17.0',
-            'sphinx>=7.0.0',
+        "api": [
+            "fastapi>=0.100.0",
+            "uvicorn[standard]>=0.23.0",
         ],
-        'test': [
-            'pytest>=7.4.0',
-            'pytest-cov>=4.1.0',
-            'pytest-mock>=3.11.0',
+        "indexing": [
+            "faiss-cpu>=1.7.4",
+        ],
+        "anthropic": [
+            "anthropic>=0.18.0",
+        ],
+        "dev": [
+            "pytest>=7.0.0",
+            "pytest-cov>=4.0.0",
+            "black>=23.0.0",
+            "ruff>=0.1.0",
+        ],
+        "all": [
+            "fastapi>=0.100.0",
+            "uvicorn[standard]>=0.23.0",
+            "faiss-cpu>=1.7.4",
+            "anthropic>=0.18.0",
+            "pytest>=7.0.0",
         ],
     },
+    
     entry_points={
-        'console_scripts': [
-            'daen-app=src.api.app:main',  # Adjust based on your application structure
+        "console_scripts": [
+            "arctic-engine=pipeline.arctic_pipeline:main",
         ],
     },
-    include_package_data=True,
-    zip_safe=False,
+    
+    classifiers=[
+        "Development Status :: 4 - Beta",
+        "Intended Audience :: Education",
+        "Intended Audience :: Science/Research",
+        "License :: OSI Approved :: MIT License",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Topic :: Scientific/Engineering :: Artificial Intelligence",
+        "Topic :: Security",
+    ],
 )

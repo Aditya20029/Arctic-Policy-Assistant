@@ -1,183 +1,319 @@
 """
-Data Models — 12 dataclasses
-Shared data structures used across all pipeline layers.
+Data Models — All pipeline dataclasses.
+Every dataclass has a to_dict() method.
+Uses uuid4 for IDs and datetime.now(timezone.utc).isoformat() for timestamps.
 """
 
-from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional
+import uuid
+from dataclasses import dataclass, field, asdict
+from datetime import datetime, timezone
 from enum import Enum
+from typing import Any, Dict, List, Optional
 
 
-# ── Enums ─────────────────────────────────────────────────────────────
+# ─── Helpers ──────────────────────────────────────────────────────────
 
-class RiskLevel(str, Enum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
+def _uuid() -> str:
+    return str(uuid.uuid4())
 
 
-class DocumentFormat(str, Enum):
-    PDF = "pdf"
-    DOCX = "docx"
-    TXT = "txt"
-    MD = "md"
-    HTML = "html"
-    CSV = "csv"
-    JSON = "json"
-    XLSX = "xlsx"
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
-class ConflictType(str, Enum):
-    CONTRADICTION = "contradiction"
-    AMBIGUITY = "ambiguity"
-    GAP = "gap"
-    OVERLAP = "overlap"
+# ─── Enums (str, Enum so they JSON-serialize) ────────────────────────
+
+class JurisdictionScope(str, Enum):
+    EEZ = "EEZ"
+    international_waters = "international_waters"
+    airspace = "airspace"
+    territorial_sea = "territorial_sea"
+    continental_shelf = "continental_shelf"
+    unspecified = "unspecified"
 
 
-# ── 1. Document ───────────────────────────────────────────────────────
+class PolicyEvaluation(str, Enum):
+    violation = "violation"
+    support = "support"
+    uncertain = "uncertain"
+    not_applicable = "not_applicable"
+
+
+class Modality(str, Enum):
+    shall = "shall"
+    should = "should"
+    may = "may"
+    must = "must"
+    prohibit = "prohibit"
+    recommend = "recommend"
+
+
+class ViolationType(str, Enum):
+    sovereignty_violation = "sovereignty_violation"
+    treaty_breach = "treaty_breach"
+    regulatory_non_compliance = "regulatory_non_compliance"
+    environmental_non_compliance = "environmental_non_compliance"
+    military_overstep = "military_overstep"
+    maritime_jurisdiction_dispute = "maritime_jurisdiction_dispute"
+
+
+class PrecedentOutcome(str, Enum):
+    resolved_bilaterally = "resolved_bilaterally"
+    escalated_to_court = "escalated_to_court"
+    diplomatic_incident = "diplomatic_incident"
+    military_response = "military_response"
+    no_resolution = "no_resolution"
+    sanctions_imposed = "sanctions_imposed"
+
+
+# ─── 1. DocumentMetadata ─────────────────────────────────────────────
 
 @dataclass
-class Document:
-    """A single ingested document."""
-    id: str
+class DocumentMetadata:
     filename: str
-    format: DocumentFormat
+    source_type: str
+    country: str
+    department: str
+    title: str
+    document_class: str
+    doc_id: str = field(default_factory=_uuid)
+    date_published: Optional[str] = None
+    date_ingested: str = field(default_factory=_now)
+    language: str = "en"
+    version: int = 1
+    treaty_name: Optional[str] = None
+    signatories: List[str] = field(default_factory=list)
+    classification: str = "unclassified"
+    extra: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+# ─── 2. TextChunk ────────────────────────────────────────────────────
+
+@dataclass
+class TextChunk:
+    doc_id: str
     text: str
-    page_count: int = 0
+    chunk_id: str = field(default_factory=_uuid)
+    page_number: Optional[int] = None
+    section_title: Optional[str] = None
+    char_start: int = 0
+    char_end: int = 0
     metadata: Dict[str, Any] = field(default_factory=dict)
 
-
-# ── 2. DocumentVersion ────────────────────────────────────────────────
-
-@dataclass
-class DocumentVersion:
-    """A version record for a document."""
-    filename: str
-    sha256: str
-    version: int
-    is_new: bool
-    ingested_at: float = 0.0
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
 
-# ── 3. ValidationResult ──────────────────────────────────────────────
-
-@dataclass
-class ValidationResult:
-    """Result of document validation checks."""
-    valid: bool
-    checks: Dict[str, bool] = field(default_factory=dict)
-    errors: List[str] = field(default_factory=list)
-
-
-# ── 4. PolicyStatement ────────────────────────────────────────────────
+# ─── 3. PolicyStatement ──────────────────────────────────────────────
 
 @dataclass
 class PolicyStatement:
-    """An extracted policy statement."""
-    id: str
-    document_id: str
-    text: str
-    jurisdiction: str = ""
-    category: str = ""
-    confidence: float = 0.0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    doc_id: str = ""
+    chunk_id: str = ""
+    subject: str = ""
+    modality: str = ""
+    action: str = ""
+    conditions: str = ""
+    exceptions: str = ""
+    jurisdiction_scope: str = ""
+    evidence_quote: str = ""
+    page_section_link: str = ""
+    country: str = ""
+    department: str = ""
+    agency: str = ""
+    policy_type: str = ""
+    binding_level: str = ""
+    enforcement_mechanism: str = ""
+    statement_id: str = field(default_factory=_uuid)
+    confidence_score: float = 0.0
+    entities: List[str] = field(default_factory=list)
+    effective_date: Optional[str] = None
+    expiry_date: Optional[str] = None
+    supersedes: Optional[str] = None
+    treaty_reference: Optional[str] = None
+    applicable_countries: List[str] = field(default_factory=list)
+    related_precedents: List[str] = field(default_factory=list)
+    version: int = 1
+    created_at: str = field(default_factory=_now)
+    updated_at: Optional[str] = None
+    superseded_by: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
 
-# ── 5. Precedent ──────────────────────────────────────────────────────
-
-@dataclass
-class Precedent:
-    """A historical precedent record."""
-    id: str
-    description: str
-    date: str = ""
-    jurisdiction: str = ""
-    relevance_score: float = 0.0
-    source: str = ""
-
-
-# ── 6. SearchResult ───────────────────────────────────────────────────
-
-@dataclass
-class SearchResult:
-    """A single retrieval result."""
-    id: str
-    text: str
-    score: float
-    source: str = ""
-    metadata: Dict[str, Any] = field(default_factory=dict)
-
-
-# ── 7. Conflict ───────────────────────────────────────────────────────
-
-@dataclass
-class Conflict:
-    """A detected policy conflict."""
-    policy_a_id: str
-    policy_b_id: str
-    conflict_type: ConflictType
-    severity: RiskLevel
-    description: str
-    recommendation: str = ""
-
-
-# ── 8. RiskScore ──────────────────────────────────────────────────────
+# ─── 4. HistoricalPrecedent ──────────────────────────────────────────
 
 @dataclass
-class RiskScore:
-    """Composite risk score with per-dimension breakdown."""
-    composite_score: float
-    risk_level: RiskLevel
-    dimensions: Dict[str, float] = field(default_factory=dict)
+class HistoricalPrecedent:
+    title: str
+    actor_country: str
+    action_taken: str
+    outcome: str
+    resolution_mechanism: str
+    summary: str
+    precedent_id: str = field(default_factory=_uuid)
+    year: int = 0
+    affected_countries: List[str] = field(default_factory=list)
+    policies_invoked: List[str] = field(default_factory=list)
+    timeline_months: int = 0
+    escalation_level: int = 0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
 
-# ── 9. ComplianceDetermination ────────────────────────────────────────
-
-@dataclass
-class ComplianceDetermination:
-    """Final compliance determination."""
-    compliant: Optional[bool] = None
-    confidence: float = 0.0
-    findings: List[str] = field(default_factory=list)
-    recommendations: List[str] = field(default_factory=list)
-
-
-# ── 10. EvaluationResult ──────────────────────────────────────────────
-
-@dataclass
-class EvaluationResult:
-    """GPT-4o evaluation result."""
-    query: str
-    summary: str = ""
-    risk: Optional[RiskScore] = None
-    compliance: Optional[ComplianceDetermination] = None
-    conflicts: List[Conflict] = field(default_factory=list)
-    precedents: List[Precedent] = field(default_factory=list)
-    reasoning: Dict[str, Any] = field(default_factory=dict)
-
-
-# ── 11. AuditEntry ────────────────────────────────────────────────────
+# ─── 5. ScenarioFact ─────────────────────────────────────────────────
 
 @dataclass
-class AuditEntry:
-    """A structured audit log entry."""
-    timestamp: float
+class ScenarioFact:
     action: str
-    layer: str
-    user: str = ""
-    details: Dict[str, Any] = field(default_factory=dict)
+    actor: str
+    asset: str
+    location: str
+    intent: str
+    step_number: int = 1
+    timestamp: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
 
 
-# ── 12. PipelineRunResult ─────────────────────────────────────────────
+# ─── 6. EvidencePack ─────────────────────────────────────────────────
 
 @dataclass
-class PipelineRunResult:
-    """Complete result of a single pipeline run."""
-    query: str
-    evaluation: Optional[EvaluationResult] = None
-    documents_retrieved: int = 0
-    layers_executed: List[str] = field(default_factory=list)
-    cost_usd: float = 0.0
-    duration_ms: float = 0.0
-    status: str = "pending"
+class EvidencePack:
+    scenario_facts: List[Dict[str, Any]] = field(default_factory=list)
+    matched_policies: List[Dict[str, Any]] = field(default_factory=list)
+    matched_precedents: List[Dict[str, Any]] = field(default_factory=list)
+    web_context: List[Dict[str, Any]] = field(default_factory=list)
+    retrieval_scores: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+# ─── 7. PolicyEvaluationResult ───────────────────────────────────────
+
+@dataclass
+class PolicyEvaluationResult:
+    statement_id: str = ""
+    evaluation: str = ""
+    rationale: str = ""
+    nsar_objective: str = ""
+    target_audience: str = ""
+    ownership_authority: str = ""
+    department: str = ""
+    country: str = ""
+    step_number: int = 1
+    confidence: float = 0.0
+    violation_types: List[str] = field(default_factory=list)
+    citations: List[str] = field(default_factory=list)
+    cross_border_impacts: List[str] = field(default_factory=list)
+    cascading_effects: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+# ─── 8. ConflictRecord ───────────────────────────────────────────────
+
+@dataclass
+class ConflictRecord:
+    policy_a_id: str = ""
+    policy_b_id: str = ""
+    policy_a_country: str = ""
+    policy_b_country: str = ""
+    conflict_type: str = ""
+    severity: str = ""
+    explanation: str = ""
+    conflict_id: str = field(default_factory=_uuid)
+    cascading_effects: List[str] = field(default_factory=list)
+    resolution_options: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+# ─── 9. ComplianceReport ─────────────────────────────────────────────
+
+@dataclass
+class ComplianceReport:
+    run_id: str = ""
+    risk_level: str = ""
+    executive_summary: str = ""
+    risk_score: float = 0.0
+    total_violations: int = 0
+    total_supports: int = 0
+    us_departments_affected: List[str] = field(default_factory=list)
+    dimensions: List[Dict[str, Any]] = field(default_factory=list)
+    recommendations: List[str] = field(default_factory=list)
+    evaluations: List[Dict[str, Any]] = field(default_factory=list)
+    conflicts: List[Dict[str, Any]] = field(default_factory=list)
+    precedents: List[Dict[str, Any]] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+# ─── 10. ScenarioRunResult ───────────────────────────────────────────
+
+@dataclass
+class ScenarioRunResult:
+    scenario_prompt: str
+    run_id: str = field(default_factory=_uuid)
+    countries_analyzed: List[str] = field(default_factory=list)
+    timestamp: str = field(default_factory=_now)
+    evaluations: List[Dict[str, Any]] = field(default_factory=list)
+    compliance_report: Optional[ComplianceReport] = None
+    policy_conflicts: List[Dict[str, Any]] = field(default_factory=list)
+    precedents_matched: List[Dict[str, Any]] = field(default_factory=list)
+    web_references: List[Dict[str, Any]] = field(default_factory=list)
+    stage_latencies: Dict[str, float] = field(default_factory=dict)
+    cost_breakdown: Dict[str, float] = field(default_factory=dict)
+    audit_events: List[Dict[str, Any]] = field(default_factory=list)
+
+    def summary(self) -> Dict[str, Any]:
+        """Return violation / support / uncertain counts."""
+        violations = 0
+        supports = 0
+        uncertain = 0
+        for ev in self.evaluations:
+            val = ev.get("evaluation", "")
+            if val == PolicyEvaluation.violation:
+                violations += 1
+            elif val == PolicyEvaluation.support:
+                supports += 1
+            elif val == PolicyEvaluation.uncertain:
+                uncertain += 1
+        return {
+            "run_id": self.run_id,
+            "violations": violations,
+            "supports": supports,
+            "uncertain": uncertain,
+            "total_evaluations": len(self.evaluations),
+        }
+
+    def to_dict(self) -> Dict[str, Any]:
+        d = asdict(self)
+        if self.compliance_report is not None:
+            d["compliance_report"] = self.compliance_report.to_dict()
+        return d
+
+
+# ─── 11. CountryProfile ──────────────────────────────────────────────
+
+@dataclass
+class CountryProfile:
+    code: str
+    name: str
+    military_posture: str
+    environmental_stance: str
+    arctic_claims: List[str] = field(default_factory=list)
+    key_policies: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)

@@ -1,39 +1,25 @@
-# Use official Python runtime as base image
+# Arctic Policy Engine — Application Dockerfile
 FROM python:3.11-slim
 
-# Set working directory in container
 WORKDIR /app
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PYTHONPATH=/app/src \
+    PIP_NO_CACHE_DIR=1
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    g++ \
-    postgresql-client \
-    libpq-dev \
-    curl \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements first for better caching
 COPY requirements.txt .
-
-# Install Python dependencies
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install -r requirements.txt && \
+    pip install uvicorn[standard] fastapi
 
-# Copy application code
 COPY . .
+RUN mkdir -p /app/data/raw /app/data/indexes /app/data/outputs /app/logs
 
-# Create necessary directories
-RUN mkdir -p /app/logs /app/data
+EXPOSE 8000
 
-# Expose port (adjust as needed)
-EXPOSE 5000
-
-# Default command (can be overridden in docker-compose.yml)
-CMD ["python", "-m", "flask", "run", "--host=0.0.0.0"]
+CMD ["uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "8000"]

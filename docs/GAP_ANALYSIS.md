@@ -1,42 +1,49 @@
-# Gap Analysis: v4 → v5
+# Arctic Policy Engine — Gap Analysis
 
-## Overview
+## What the System Does Well
+- **Multi-jurisdictional analysis**: Evaluates scenarios across 8 Arctic nations simultaneously
+- **450 real policy documents**: Ingested from 565 URLs across Iceland, Norway, Russia, Sweden, USA, Arctic Council, NATO, EU
+- **Hybrid retrieval**: LLM query expansion → FAISS vector search (OpenAI 1536d) + BM25 keyword search (Pyserini/Lucene) → cross-encoder reranker → document diversity enforcement
+- **Async web search enrichment**: Real-time web search runs in parallel with local retrieval via AsyncOpenAI
+- **Quantitative risk scoring**: 8-dimension weighted scoring (sovereignty, treaty, military, cascade, maritime, environmental, diplomatic, economic)
+- **Cross-country conflict detection**: Identifies contradictions, jurisdiction disputes, and cascading conflicts between national policies
+- **Historical precedent matching**: Contextualizes scenarios with relevant past events
+- **Full audit trail**: SQLite audit log + 5-table analytics warehouse for BI
+- **Dual-LLM architecture**: Cheap extraction (GPT-4o-mini) + strong evaluation (GPT-4o) with retry/backoff
+- **Embedding cache**: Avoids re-embedding identical queries (saves API cost)
+- **15-layer production pipeline**: Document ingestion → validation → version tracking → embedding → indexing → API → retrieval → conflict detection → risk scoring → evaluation → explainability → audit → analytics → export → dashboard
 
-This document outlines the gaps identified between version 4 and version 5 of the ARCTIC policy analysis engine, along with the planned improvements and migration steps.
+## Current Corpus
 
----
+| Jurisdiction | Documents | Chunks |
+|-------------|-----------|--------|
+| USA | 1,799 | — |
+| Norway | 1,262 | — |
+| Russia | 1,229 | — |
+| Sweden | 868 | — |
+| Arctic Council | 798 | — |
+| Iceland | 474 | — |
+| NATO | 95 | — |
+| EU | 54 | — |
+| Nordic | 38 | — |
+| **Total** | **6,617** | **6,623 vectors** |
 
-## Identified Gaps
+## Known Limitations
 
-| Area | v4 Status | v5 Target | Priority |
-|------|-----------|-----------|----------|
-| Ingestion | Basic PDF/DOCX | 7 formats + OCR fallback | High |
-| Validation | Minimal | Magic bytes · encoding · size · dedup | High |
-| Versioning | None | SHA-256 · SQLite version history | Medium |
-| Extraction | Rule-based | Haiku policy extraction + precedent mapping | High |
-| Indexing | Simple keyword | FAISS vectors + OpenAI embeddings | High |
-| Retrieval | Keyword only | 70% vector + 30% keyword hybrid | High |
-| Analysis | Basic scoring | 8-dimension weighted risk scoring | High |
-| Explainability | None | Full reasoning chain builder | Medium |
-| Export | JSON only | CSV · Parquet · JSON · Markdown reports | Medium |
-| Audit | None | Structured audit trail | Medium |
-| Analytics | None | BI-ready warehouse | Low |
-| Live Context | None | GPT web search enrichment | Medium |
+| Limitation | Severity | Mitigation |
+|-----------|----------|------------|
+| Chunk-based index lacks structured extraction | Medium | GPT sees raw text; future: run LLM extraction on retrieved chunks at query time |
+| English-only document processing | Medium | Some Icelandic/Russian/Norwegian docs are in native language |
+| LLM hallucination risk in evaluation | Medium | Rule-based pre-filter + confidence thresholds + citation requirements |
+| No real-time document monitoring | Medium | URL manifest + async downloader supports re-ingestion |
+| Single-user SQLite (not concurrent) | Low | PostgreSQL migration path documented in docker/database/init.sql |
+| No classified document handling | Low | Out of scope for academic capstone |
 
----
+## Benchmark Results
+See `evaluation/results/benchmark_report.md` for pipeline benchmark metrics.
+See `evaluation/results/bm25_eval_report.md` for retrieval strategy evaluation.
 
-## Migration Steps
-
-1. **Phase 1 — Core Pipeline**: Ingestion, Validation, Extraction, Indexing
-2. **Phase 2 — Retrieval & Analysis**: Hybrid search, Conflict detection, Risk scoring
-3. **Phase 3 — Generation & Export**: GPT-4o evaluation, Report builder, CSV/Parquet export
-4. **Phase 4 — Observability**: Audit logging, Analytics warehouse, Explainability
-5. **Phase 5 — Client & API**: FastAPI endpoints, Browser dashboard, Demo mode
-
----
-
-## Notes
-
-- All layers are designed to be independently testable
-- Configuration is centralized in `src/config/settings.py`
-- Plugin system via `src/utils/registry.py` allows future extensibility
+## Future Work
+- **Near-term**: Run LLM extraction on top-N retrieved chunks at query time (late extraction), multi-language support
+- **Medium-term**: PostgreSQL backend, real-time document monitoring, streaming API responses
+- **Long-term**: Multi-agent evaluation, scenario simulation, policy recommendation generation

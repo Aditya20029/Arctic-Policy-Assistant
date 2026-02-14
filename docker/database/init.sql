@@ -1,40 +1,83 @@
--- Database initialization script
--- This script runs when the PostgreSQL container is first created
+-- Arctic Policy Engine — Database Schema Reference
+-- The production system uses SQLite (auto-created by Python code).
+-- This file documents the schema for reference / future PostgreSQL migration.
 
--- Create sample database schema
-CREATE SCHEMA IF NOT EXISTS daen_schema;
+-- Audit Events (Layer 12)
+CREATE TABLE IF NOT EXISTS audit_events (
+    event_id TEXT PRIMARY KEY,
+    run_id TEXT,
+    timestamp TEXT NOT NULL,
+    category TEXT NOT NULL,
+    action TEXT NOT NULL,
+    details_json TEXT,
+    status TEXT DEFAULT 'success'
+);
+CREATE INDEX IF NOT EXISTS idx_audit_run ON audit_events(run_id);
+CREATE INDEX IF NOT EXISTS idx_audit_category ON audit_events(category);
 
--- Create sample table
-CREATE TABLE IF NOT EXISTS daen_schema.users (
-    id SERIAL PRIMARY KEY,
-    username VARCHAR(100) UNIQUE NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+-- Analytics Warehouse (Layer 13)
+CREATE TABLE IF NOT EXISTS runs (
+    run_id TEXT PRIMARY KEY,
+    scenario TEXT,
+    timestamp TEXT,
+    risk_level TEXT,
+    risk_score REAL,
+    countries_json TEXT,
+    total_violations INTEGER DEFAULT 0,
+    total_supports INTEGER DEFAULT 0
 );
 
--- Create sample data table
-CREATE TABLE IF NOT EXISTS daen_schema.data_records (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER REFERENCES daen_schema.users(id),
-    data_value NUMERIC,
-    data_type VARCHAR(50),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE IF NOT EXISTS violations (
+    id TEXT PRIMARY KEY,
+    run_id TEXT REFERENCES runs(run_id),
+    country TEXT,
+    department TEXT,
+    violation_type TEXT,
+    confidence REAL,
+    statement_id TEXT
 );
 
--- Create indexes for performance
-CREATE INDEX idx_users_username ON daen_schema.users(username);
-CREATE INDEX idx_users_email ON daen_schema.users(email);
-CREATE INDEX idx_data_records_user_id ON daen_schema.data_records(user_id);
+CREATE TABLE IF NOT EXISTS conflicts (
+    id TEXT PRIMARY KEY,
+    run_id TEXT REFERENCES runs(run_id),
+    country_a TEXT,
+    country_b TEXT,
+    conflict_type TEXT,
+    severity TEXT
+);
 
--- Insert sample data (optional)
-INSERT INTO daen_schema.users (username, email)
-VALUES
-    ('admin', 'admin@gmu.edu'),
-    ('testuser', 'testuser@gmu.edu')
-ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS precedents (
+    id TEXT PRIMARY KEY,
+    run_id TEXT REFERENCES runs(run_id),
+    precedent_title TEXT,
+    relevance_score REAL,
+    outcome TEXT
+);
 
--- Grant permissions
-GRANT ALL PRIVILEGES ON SCHEMA daen_schema TO daen_user;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA daen_schema TO daen_user;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA daen_schema TO daen_user;
+CREATE TABLE IF NOT EXISTS costs (
+    id TEXT PRIMARY KEY,
+    run_id TEXT REFERENCES runs(run_id),
+    stage TEXT,
+    model TEXT,
+    input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0,
+    cost_usd REAL DEFAULT 0.0
+);
+
+-- Policy Metadata Store (Layer 4-5)
+CREATE TABLE IF NOT EXISTS statements (
+    statement_id TEXT PRIMARY KEY,
+    doc_id TEXT,
+    chunk_id TEXT,
+    subject TEXT,
+    modality TEXT,
+    action TEXT,
+    conditions TEXT,
+    exceptions TEXT,
+    jurisdiction_scope TEXT,
+    evidence_quote TEXT,
+    confidence_score REAL,
+    country TEXT,
+    department TEXT,
+    data_json TEXT
+);
