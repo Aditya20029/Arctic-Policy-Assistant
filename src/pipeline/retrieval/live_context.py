@@ -169,7 +169,7 @@ class LiveContextEngine:
         if countries and action_words:
             queries.append(f"{countries[0]} {' '.join(action_words[:2])} policy")
         if countries:
-            queries.append(f"{countries[0]} policy 2024")
+            queries.append(f"{countries[0]} policy {datetime.now().year}")
         if action_words:
             queries.append(f"Arctic {' '.join(action_words[:3])}")
         

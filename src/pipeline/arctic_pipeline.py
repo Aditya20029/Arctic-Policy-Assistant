@@ -7,7 +7,7 @@ Layer 3:   Version Tracking (SHA-256, SQLite)
 Layer 4:   Embedding (OpenAI text-embedding-3-small, 1536d)
 Layer 5:   Vector Indexing (FAISS IndexFlatIP, 6600+ vectors)
 Layer 6:   API Server (FastAPI + REST)
-Layer 7:   Hybrid Retrieval (LLM query expansion + 70% FAISS + 30% BM25 + cross-encoder reranker + async web search)
+Layer 7:   Hybrid Retrieval (adaptive fusion + query expansion + BM25 + FAISS + cross-encoder reranker + LiveContextEngine web search)
 Layer 8:   Conflict Detection + Precedent Matching
 Layer 9:   Risk Scoring (8 weighted dimensions)
 Layer 10:  LLM Evaluation (GPT-4o-mini extraction, GPT-4o evaluation)
@@ -136,6 +136,7 @@ class ArcticPolicyEngine:
     def __init__(self, config: PipelineConfig = None):
         self.config = config or PipelineConfig.from_env()
         self._run_cache = {}  # run_id → ScenarioRunResult
+        self._web_timeouts = 0
         self._country_profiles = {p.code: p for p in DEFAULT_COUNTRY_PROFILES}
         self._nsar_objectives = []
         self._entity_registry = []
@@ -470,95 +471,98 @@ class ArcticPolicyEngine:
             source_dir, country=country, source_type=source_type, department=department
         )
     
-    # ─── Parallel Retrieval (async web + sync FAISS/BM25) ───────
+    # ─── Parallel Retrieval (web + FAISS/BM25) ─────────────────
     
     def _parallel_retrieve(self, scenario_prompt: str, countries: list,
                            enable_web_search: bool, latencies: dict,
                            extra_queries: list = None):
         """
-        Run async web search concurrently with FAISS+BM25 retrieval.
+        Run web search concurrently with FAISS+BM25 retrieval.
         
         Architecture:
-          - Web search: async via AsyncOpenAI (non-blocking I/O)
+          - Web search: routed through LiveContextEngine (whitelist, filtering, scoring)
           - Local retrieval: runs on main thread (SQLite requires same thread)
-          - Both execute in parallel using threading + asyncio
+          - Both execute in parallel via ThreadPoolExecutor
         
         Returns:
             (evidence_pack, web_context_list, updated_latencies)
         """
         from concurrent.futures import ThreadPoolExecutor
-        from pipeline.retrieval.live_context import LiveContextResult
         
         # ── Async web search runs on a background thread ──────────
         def _run_async_web_search():
-            import asyncio
-            if not enable_web_search:
+            effective_web = enable_web_search and self.config.live_context.web_search_enabled
+            if not effective_web:
                 return [], 0.0
             t = time.time()
             try:
-                from utils.web_search import AsyncGPTSearchClient
-                async_client = AsyncGPTSearchClient(
-                    model=self.config.live_context.search_model
-                )
-                queries = self.live_context._fallback_query_generation(scenario_prompt)
-                results = asyncio.run(async_client.multi_search(queries[:3]))
+                # Route through LiveContextEngine for whitelist, relevance
+                # filtering, scoring, and dedup
+                results = self.live_context.search(scenario_prompt)
                 return results, round(time.time() - t, 3)
             except Exception as e:
-                logger.warning(f"Async web search failed: {e}")
+                logger.warning(f"Web search failed: {e}")
                 return [], round(time.time() - t, 3)
         
-        # Fire web search on background thread (async I/O, no SQLite)
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            web_future = pool.submit(_run_async_web_search)
-            
-            # Local retrieval runs on main thread (safe for SQLite/BM25)
-            t0 = time.time()
-            # Global search (all countries)
-            evidence = self.retrieval.search(scenario_prompt, countries)
-            
-            # Fact-based retrieval — use extracted facts as additional queries
-            seen_ids = {p.statement_id for p in evidence.matched_policies}
-            for eq in (extra_queries or [])[:3]:
-                extra_ev = self.retrieval.search(eq, countries, top_k=5)
-                for policy in extra_ev.matched_policies:
-                    if policy.statement_id not in seen_ids:
-                        evidence.matched_policies.append(policy)
-                        score = extra_ev.retrieval_scores.get(policy.statement_id, 0.0)
-                        evidence.retrieval_scores[policy.statement_id] = score
-                        seen_ids.add(policy.statement_id)
-            
-            # Per-country targeted retrieval — find policies specific to each country
-            for country in countries[:4]:  # Top 4 countries to limit latency
-                country_evidence = self.retrieval.search(
-                    scenario_prompt, countries=[country], top_k=5
-                )
-                for policy in country_evidence.matched_policies:
-                    if policy.statement_id not in seen_ids:
-                        evidence.matched_policies.append(policy)
-                        score = country_evidence.retrieval_scores.get(policy.statement_id, 0.0)
-                        evidence.retrieval_scores[policy.statement_id] = score
-                        seen_ids.add(policy.statement_id)
-            
-            latencies["retrieve"] = round(time.time() - t0, 3)
-            
-            # Collect web results (blocks until web search finishes)
-            web_results, web_time = web_future.result()
-            latencies["web_search"] = web_time
+        # Fire web search — manual pool so we can abandon on timeout
+        pool = ThreadPoolExecutor(max_workers=1)
+        web_future = pool.submit(_run_async_web_search)
         
-        # Convert raw web results to LiveContextResult format
-        web_context = []
-        for r in web_results:
-            url = r.get("url", "")
-            domain = url.split("/")[2] if url.count("/") >= 2 else ""
-            web_context.append(LiveContextResult(
-                query=scenario_prompt[:100],
-                url=url,
-                title=r.get("title", ""),
-                snippet=r.get("snippet", ""),
-                relevance_score=0.7,
-                is_authoritative=False,
-                source_domain=domain,
-            ))
+        # Local retrieval runs on main thread (safe for SQLite/BM25)
+        t0 = time.time()
+        # Global search (all countries) — expand=True for primary search only
+        evidence = self.retrieval.search(scenario_prompt, countries, expand=True)
+        
+        # Fact-based retrieval — use extracted facts as additional queries
+        # True best-score merge: keep policy, update score if higher
+        policy_map = {p.statement_id: p for p in evidence.matched_policies}
+        for eq in (extra_queries or [])[:3]:
+            extra_ev = self.retrieval.search(eq, countries, top_k=5)
+            for policy in extra_ev.matched_policies:
+                sid = policy.statement_id
+                new_score = extra_ev.retrieval_scores.get(sid, 0.0)
+                if sid not in policy_map:
+                    policy_map[sid] = policy
+                    evidence.retrieval_scores[sid] = new_score
+                elif new_score > evidence.retrieval_scores.get(sid, 0.0):
+                    evidence.retrieval_scores[sid] = new_score
+        
+        # Per-country targeted retrieval — find policies specific to each country
+        for country in countries[:4]:  # Top 4 countries to limit latency
+            country_evidence = self.retrieval.search(
+                scenario_prompt, countries=[country], top_k=5
+            )
+            for policy in country_evidence.matched_policies:
+                sid = policy.statement_id
+                new_score = country_evidence.retrieval_scores.get(sid, 0.0)
+                if sid not in policy_map:
+                    policy_map[sid] = policy
+                    evidence.retrieval_scores[sid] = new_score
+                elif new_score > evidence.retrieval_scores.get(sid, 0.0):
+                    evidence.retrieval_scores[sid] = new_score
+        
+        # ── Re-sort merged results by best score, truncate ──
+        all_policies = list(policy_map.values())
+        all_policies.sort(
+            key=lambda p: evidence.retrieval_scores.get(p.statement_id, 0.0),
+            reverse=True,
+        )
+        evidence.matched_policies = all_policies[:30]
+        
+        latencies["retrieve"] = round(time.time() - t0, 3)
+        
+        # Collect web results (bounded wait — 15s max, then abandon)
+        try:
+            web_results, web_time = web_future.result(timeout=15)
+        except Exception as e:
+            logger.warning(f"Web search timed out or failed: {e}")
+            web_results, web_time = [], 0.0
+            self._web_timeouts += 1
+        latencies["web_search"] = web_time
+        pool.shutdown(wait=False, cancel_futures=True)
+        
+        # Web results are already LiveContextResult objects from LiveContextEngine
+        web_context = web_results if web_results else []
         
         logger.info(
             f"Parallel retrieve: {len(evidence.matched_policies)} policies + "
@@ -881,6 +885,8 @@ class ArcticPolicyEngine:
             "audit_events": self.audit_log.count(),
             "warehouse_runs": self.warehouse.get_total_stats().get("total_runs", 0),
             "cached_runs": len(self._run_cache),
+            "web_timeouts": self._web_timeouts,
+            "retrieval_stats": self.retrieval.stats,
             "indexer_status": self.indexer.status(),
         }
     
