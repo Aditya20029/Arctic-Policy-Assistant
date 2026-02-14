@@ -29,11 +29,6 @@ body{font-family:var(--font-sans);background:var(--bg);color:var(--text);display
 .status-dot.demo{background:var(--medium)}
 .status-dot.live{background:var(--low)}
 .status-dot.error{background:var(--critical)}
-.toggle-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
-.toggle-track{width:40px;height:22px;background:var(--border);border-radius:11px;cursor:pointer;position:relative;transition:background .2s}
-.toggle-track.active{background:var(--accent)}
-.toggle-thumb{width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .2s}
-.toggle-track.active .toggle-thumb{transform:translateX(18px)}
 
 /* ── Layout ────────────────────────────────────────── */
 .layout{display:flex;flex:1;overflow:hidden}
@@ -216,15 +211,8 @@ textarea.scenario-input:focus{outline:none;border-color:var(--accent)}
   <span class="badge">v5</span>
   <div class="status-area">
     <div class="status-dot demo" id="statusDot"></div>
-    <span id="statusLabel">DEMO MODE</span>
+    <span id="statusLabel">CONNECTING...</span>
     <span id="kbStatus" style="margin-left:12px;font-size:11px;color:var(--dim)"></span>
-  </div>
-  <div class="toggle-wrap">
-    <span>Demo</span>
-    <div class="toggle-track" id="modeToggle" onclick="toggleMode()">
-      <div class="toggle-thumb"></div>
-    </div>
-    <span>Live</span>
   </div>
 </div>
 
@@ -306,7 +294,7 @@ textarea.scenario-input:focus{outline:none;border-color:var(--accent)}
 /* ═══════════════════════════════════════════════════════
    STATE
    ═══════════════════════════════════════════════════════ */
-let mode = 'demo';
+let mode = 'live';
 let runs = [];
 let currentResult = null;
 const API = () => window.location.origin + '/api/v1';
@@ -337,51 +325,45 @@ const COUNTRIES = [
 })();
 
 /* ═══════════════════════════════════════════════════════
-   MODE TOGGLE
+   AUTO-CONNECT (always live)
    ═══════════════════════════════════════════════════════ */
-async function toggleMode(){
-  const tog = document.getElementById('modeToggle');
+async function connectToServer(){
   const dot = document.getElementById('statusDot');
   const lbl = document.getElementById('statusLabel');
-  if(mode==='demo'){
-    try{
-      const r = await fetch(API()+'/health');
-      const d = await r.json();
-      if(d.status==='healthy'){
-        mode='live'; tog.classList.add('active');
-        dot.className='status-dot live'; lbl.textContent='LIVE — CONNECTED';
-        // Fetch KB status
-        try{
-          const sr = await fetch(API()+'/status');
-          const sd = await sr.json();
-          const count = sd.policies_indexed||0;
-          document.getElementById('kbStatus').textContent = count > 0 ? '\u{1F4DA} '+count.toLocaleString()+' policies indexed' : '';
-        }catch(e2){}
-        // Load persisted run history from warehouse
-        try{
-          const hr = await fetch(API()+'/runs');
-          const hd = await hr.json();
-          if(Array.isArray(hd) && hd.length > 0){
-            const existingIds = new Set(runs.map(r=>r.run_id));
-            hd.forEach(h=>{
-              if(!existingIds.has(h.run_id)){
-                runs.push({run_id:h.run_id, scenario_prompt:h.scenario||'', compliance_report:{risk_level:h.risk_level||'low', risk_score:h.risk_score||0, total_violations:h.violations||0}, timestamp:h.timestamp||'', evaluations:[], policy_conflicts:[], precedents_matched:[]});
-              }
-            });
-            updateHistory();
-          }
-        }catch(e3){}
-      } else throw new Error();
-    }catch(e){
-      dot.className='status-dot error'; lbl.textContent='SERVER UNAVAILABLE';
-      setTimeout(()=>{dot.className='status-dot demo';lbl.textContent='DEMO MODE'},2000);
-    }
-  } else {
-    mode='demo'; tog.classList.remove('active');
-    dot.className='status-dot demo'; lbl.textContent='DEMO MODE';
-    document.getElementById('kbStatus').textContent = '';
+  try{
+    const r = await fetch(API()+'/health');
+    const d = await r.json();
+    if(d.status==='healthy'){
+      mode='live';
+      dot.className='status-dot live'; lbl.textContent='LIVE — CONNECTED';
+      // Fetch KB status
+      try{
+        const sr = await fetch(API()+'/status');
+        const sd = await sr.json();
+        const count = sd.policies_indexed||0;
+        document.getElementById('kbStatus').textContent = count > 0 ? '\u{1F4DA} '+count.toLocaleString()+' policies indexed' : '';
+      }catch(e2){}
+      // Load persisted run history
+      try{
+        const hr = await fetch(API()+'/runs');
+        const hd = await hr.json();
+        if(Array.isArray(hd) && hd.length > 0){
+          const existingIds = new Set(runs.map(r=>r.run_id));
+          hd.forEach(h=>{
+            if(!existingIds.has(h.run_id)){
+              runs.push({run_id:h.run_id, scenario_prompt:h.scenario||'', compliance_report:{risk_level:h.risk_level||'low', risk_score:h.risk_score||0, total_violations:h.violations||0}, timestamp:h.timestamp||'', evaluations:[], policy_conflicts:[], precedents_matched:[]});
+            }
+          });
+          updateHistory();
+        }
+      }catch(e3){}
+    } else throw new Error();
+  }catch(e){
+    dot.className='status-dot error'; lbl.textContent='SERVER UNAVAILABLE — retrying...';
+    setTimeout(connectToServer, 5000);
   }
 }
+connectToServer();
 
 /* ═══════════════════════════════════════════════════════
    SIDEBAR TABS
@@ -449,38 +431,28 @@ async function runEvaluation(){
   const webSearch = document.getElementById('webSearchToggle').classList.contains('on');
 
   let result;
-  if(mode==='demo'){
-    const delays = [1200+Math.random()*800,1500+Math.random()*1000,2000+Math.random()*1500,300+Math.random()*200,200+Math.random()*100,200+Math.random()*100,200+Math.random()*100];
-    const stagePromise = animateStages(delays);
-    result = generateDemoResult(scenario, selected);
-    await stagePromise;
-  } else {
-    const pa=document.getElementById('progressArea');pa.classList.add('visible');resetStages();
-    setStage(0,'active');
-    try{
-      // Simulate progressive stage updates while waiting for API
-      const stageTimer = setInterval(()=>{
-        for(let i=0;i<7;i++){const el=document.getElementById('stage-'+i);if(el.className==='stage'){setStage(i,'active');break;}}
-      }, 3000);
-      setStage(0,'active');
-      const resp = await fetch(API()+'/scenarios/evaluate',{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({scenario,countries:selected,enable_web_search:webSearch})
-      });
-      clearInterval(stageTimer);
-      if(!resp.ok) throw new Error('Server returned '+resp.status);
-      result = await resp.json();
-      for(let i=0;i<7;i++) setStage(i,'done');
-    }catch(e){
-      for(let i=0;i<7;i++) setStage(i,'done');
-      // Show styled error instead of alert
-      document.getElementById('contentEmpty').style.display='none';
-      document.getElementById('contentTabs').style.display='none';
-      document.getElementById('contentBody').style.display='block';
-      document.getElementById('tab-overview').innerHTML='<div style="padding:40px;text-align:center"><div style="font-size:48px;margin-bottom:16px">&#x26A0;&#xFE0F;</div><div style="font-size:16px;font-weight:600;color:var(--critical);margin-bottom:8px">Evaluation Failed</div><div style="font-size:13px;color:var(--muted)">'+escHtml(e.message)+'</div><div style="margin-top:16px;font-size:12px;color:var(--dim)">Check that the server is running and try again</div></div>';
-      document.querySelectorAll('.tab-panel').forEach((p,i)=>p.classList.toggle('active',i===0));
-      btn.disabled=false;btn.textContent='RUN SCENARIO EVALUATION';return;
-    }
+  const pa=document.getElementById('progressArea');pa.classList.add('visible');resetStages();
+  setStage(0,'active');
+  try{
+    const stageTimer = setInterval(()=>{
+      for(let i=0;i<7;i++){const el=document.getElementById('stage-'+i);if(el.className==='stage'){setStage(i,'active');break;}}
+    }, 3000);
+    const resp = await fetch(API()+'/scenarios/evaluate',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({scenario,countries:selected,enable_web_search:webSearch})
+    });
+    clearInterval(stageTimer);
+    if(!resp.ok) throw new Error('Server returned '+resp.status);
+    result = await resp.json();
+    for(let i=0;i<7;i++) setStage(i,'done');
+  }catch(e){
+    for(let i=0;i<7;i++) setStage(i,'done');
+    document.getElementById('contentEmpty').style.display='none';
+    document.getElementById('contentTabs').style.display='none';
+    document.getElementById('contentBody').style.display='block';
+    document.getElementById('tab-overview').innerHTML='<div style="padding:40px;text-align:center"><div style="font-size:48px;margin-bottom:16px">&#x26A0;&#xFE0F;</div><div style="font-size:16px;font-weight:600;color:var(--critical);margin-bottom:8px">Evaluation Failed</div><div style="font-size:13px;color:var(--muted)">'+escHtml(e.message)+'</div><div style="margin-top:16px;font-size:12px;color:var(--dim)">Check that the server is running and try again</div></div>';
+    document.querySelectorAll('.tab-panel').forEach((p,i)=>p.classList.toggle('active',i===0));
+    btn.disabled=false;btn.textContent='RUN SCENARIO EVALUATION';return;
   }
 
   currentResult = result;
@@ -808,173 +780,6 @@ function downloadMarkdown(){
   a.download='arctic-briefing-'+(r.run_id||'export')+'.md';a.click();
 }
 
-/* ═══════════════════════════════════════════════════════
-   DEMO DATA GENERATOR
-   ═══════════════════════════════════════════════════════ */
-function generateDemoResult(scenario, countries) {
-    const s = scenario.toLowerCase();
-
-    const isMilitary = /military|navy|submarine|weapon|deploy|fleet|armed|patrol/.test(s);
-    const isEnvironmental = /drill|oil|pollution|research|mining|environmental/.test(s);
-    const isMaritime = /transit|passage|vessel|shipping|route|fishing/.test(s);
-    const isSovereignty = /sovereignty|territorial|border|claim|jurisdiction|restrict/.test(s);
-
-    let baseRisk = 40;
-    if (isMilitary) baseRisk = 78 + Math.random() * 15;
-    else if (isSovereignty) baseRisk = 65 + Math.random() * 20;
-    else if (isEnvironmental) baseRisk = 55 + Math.random() * 20;
-    else if (isMaritime) baseRisk = 45 + Math.random() * 25;
-
-    const riskScore = Math.round(baseRisk * 10) / 10;
-    const rl = riskScore >= 75 ? 'critical' : riskScore >= 50 ? 'high' : riskScore >= 25 ? 'medium' : 'low';
-
-    const evaluations = [];
-    const violationTypes = ['sovereignty_violation','treaty_breach','military_overstep','environmental_non_compliance','maritime_jurisdiction_dispute','regulatory_non_compliance'];
-    const departments = { 'United States': ['Department of Defense','Department of State','Coast Guard','NOAA'], 'Russia': ['Ministry of Defense','Ministry of Foreign Affairs','Federal Security Service'], 'Canada': ['Department of National Defence','Global Affairs Canada','Canadian Coast Guard'], 'Norway': ['Ministry of Defence','Ministry of Foreign Affairs','Norwegian Coast Guard'], 'Denmark': ['Ministry of Foreign Affairs','Joint Arctic Command'], 'Finland': ['Ministry of Defence','Ministry for Foreign Affairs'], 'Sweden': ['Ministry of Defence','Ministry for Foreign Affairs'], 'Iceland': ['Ministry for Foreign Affairs','Icelandic Coast Guard'] };
-
-    countries.forEach((country, i) => {
-        const isViolation = (i < 2 && (isMilitary || isSovereignty)) || Math.random() > 0.6;
-        const isSupport = !isViolation && Math.random() > 0.4;
-        const deptList = departments[country] || ['Government'];
-
-        evaluations.push({
-            statement_id: 'eval-' + Math.random().toString(36).substr(2, 8),
-            step_number: 1,
-            evaluation: isViolation ? 'violation' : isSupport ? 'support' : 'uncertain',
-            confidence: isViolation ? 0.7 + Math.random() * 0.25 : 0.5 + Math.random() * 0.4,
-            rationale: isViolation
-                ? 'This action potentially violates ' + country + '\'s established Arctic policy framework regarding ' + (isMilitary ? 'military operations' : isSovereignty ? 'sovereignty claims' : isEnvironmental ? 'environmental protections' : 'maritime regulations') + ' in the region.'
-                : isSupport
-                ? 'This action is consistent with ' + country + '\'s Arctic policy positions and existing bilateral agreements.'
-                : 'The compliance status is unclear given ambiguities in ' + country + '\'s current policy framework.',
-            nsar_objective: 'Maintain Arctic stability and security',
-            target_audience: 'National Security Council',
-            ownership_authority: deptList[0],
-            department: deptList[Math.floor(Math.random() * deptList.length)],
-            country: country,
-            violation_types: isViolation ? [violationTypes[Math.floor(Math.random() * violationTypes.length)]] : [],
-            citations: [country + ' Arctic Policy Framework \u2192 Section ' + (Math.floor(Math.random()*10)+1) + ' \u2192 Article ' + (Math.floor(Math.random()*20)+1)],
-            cross_border_impacts: isViolation ? ['Potential escalation with neighboring Arctic states'] : [],
-            cascading_effects: [],
-        });
-    });
-
-    const conflicts = [];
-    if ((isMilitary || isSovereignty) && countries.length >= 2) {
-        conflicts.push({
-            conflict_id: 'conf-' + Math.random().toString(36).substr(2, 8),
-            policy_a_id: evaluations[0]?.statement_id || '',
-            policy_b_id: evaluations[1]?.statement_id || '',
-            policy_a_country: countries[0],
-            policy_b_country: countries[1],
-            conflict_type: isSovereignty ? 'jurisdiction_dispute' : 'contradiction',
-            severity: riskScore >= 70 ? 'critical' : riskScore >= 50 ? 'high' : 'medium',
-            explanation: countries[0] + ' and ' + countries[1] + ' hold fundamentally opposing positions on this action. ' + countries[0] + ' asserts this constitutes a violation of international norms, while ' + countries[1] + '\'s policy framework supports or permits this activity.',
-            cascading_effects: ['Potential diplomatic tension across Arctic Council', 'Risk of retaliatory policy actions', 'May affect ongoing negotiations on Arctic governance'],
-            resolution_options: ['Bilateral diplomatic consultation', 'Arctic Council emergency session', 'International arbitration under UNCLOS'],
-        });
-    }
-
-    const precedents = [];
-    const knownPrecedents = [
-        { title: '2007 Russian Flag Planting at North Pole', year: 2007, actor_country: 'Russia', outcome: 'Diplomatic protests, renewed sovereignty claims', triggers: /russia|north pole|sovereignty|flag|seabed|claim/i },
-        { title: '1969 SS Manhattan Northwest Passage Transit', year: 1969, actor_country: 'United States', outcome: 'Canada enacted Arctic Waters Pollution Prevention Act', triggers: /northwest passage|canada|transit|passage|consent/i },
-        { title: '2018 USS Connecticut Arctic Operations', year: 2018, actor_country: 'United States', outcome: 'Increased monitoring of Arctic military movements', triggers: /submarine|navy|weapon|military|arctic.*water/i },
-        { title: '2010 Norway-Russia Barents Sea Agreement', year: 2010, actor_country: 'Norway', outcome: 'Resolved 40-year maritime boundary dispute bilaterally', triggers: /norway|russia|barents|maritime|boundary/i },
-        { title: '2022 Hans Island Agreement', year: 2022, actor_country: 'Denmark', outcome: 'Divided sovereignty bilaterally after 50 years', triggers: /hans island|denmark|canada|greenland/i },
-    ];
-    knownPrecedents.forEach(p => {
-        if (p.triggers.test(scenario)) {
-            precedents.push({
-                precedent: { title: p.title, year: p.year, actor_country: p.actor_country, outcome: p.outcome, affected_countries: [] },
-                relevance_score: 0.5 + Math.random() * 0.4,
-                match_reasons: ['Keyword match with scenario', 'Similar geopolitical context'],
-            });
-        }
-    });
-    if (precedents.length === 0) {
-        precedents.push({
-            precedent: { title: '2007 Russian Flag Planting at North Pole', year: 2007, actor_country: 'Russia', outcome: 'Diplomatic protests', affected_countries: ['Canada','Denmark','Norway'] },
-            relevance_score: 0.45,
-            match_reasons: ['General Arctic sovereignty context'],
-        });
-    }
-
-    const dims = [
-        { name: 'sovereignty', weight: 5.0 },
-        { name: 'treaty_compliance', weight: 4.5 },
-        { name: 'military_escalation', weight: 4.0 },
-        { name: 'cross_border_cascade', weight: 4.0 },
-        { name: 'maritime_jurisdiction', weight: 3.5 },
-        { name: 'environmental', weight: 3.5 },
-        { name: 'diplomatic', weight: 3.0 },
-        { name: 'economic', weight: 2.5 },
-    ].map(d => {
-        let score = 10 + Math.random() * 30;
-        if (d.name === 'sovereignty' && isSovereignty) score = 60 + Math.random() * 35;
-        if (d.name === 'military_escalation' && isMilitary) score = 65 + Math.random() * 30;
-        if (d.name === 'environmental' && isEnvironmental) score = 55 + Math.random() * 35;
-        if (d.name === 'maritime_jurisdiction' && isMaritime) score = 50 + Math.random() * 35;
-        if (d.name === 'treaty_compliance' && (isMilitary || isSovereignty)) score = 45 + Math.random() * 35;
-        if (d.name === 'cross_border_cascade' && conflicts.length > 0) score = 40 + Math.random() * 30;
-        if (d.name === 'diplomatic' && conflicts.length > 0) score = 35 + Math.random() * 30;
-        score = Math.min(Math.round(score), 100);
-        return { ...d, score, contributing_factors: score > 40 ? ['Elevated ' + d.name.replace(/_/g,' ') + ' indicators detected'] : [], description: '' };
-    });
-
-    const recommendations = dims.filter(d => d.score >= 40).sort((a,b) => b.score - a.score).map(d => {
-        const labels = { sovereignty: 'URGENT', treaty_compliance: 'HIGH', military_escalation: 'ALERT', cross_border_cascade: 'WARNING', maritime_jurisdiction: 'REVIEW', environmental: 'ACTION', diplomatic: 'ENGAGE', economic: 'MONITOR' };
-        return (labels[d.name] || 'NOTE') + ': ' + d.name.replace(/_/g,' ') + ' risk at ' + d.score + '/100 \u2014 recommend immediate review and stakeholder coordination.';
-    });
-
-    const totalViolations = evaluations.filter(e => e.evaluation === 'violation').length;
-    const totalSupports = evaluations.filter(e => e.evaluation === 'support').length;
-
-    const execSummary = 'Risk Assessment: ' + rl.toUpperCase() + '. Analysis identified ' + totalViolations + ' policy violation(s) and ' + totalSupports + ' compliant finding(s) across ' + countries.length + ' Arctic nations. ' + (conflicts.length > 0 ? conflicts.length + ' cross-country conflict(s) detected. ' : '') + precedents.length + ' historical precedent(s) provide context for resolution.';
-
-    const latencies = {
-        retrieve: 5.5 + Math.random() * 4.0,
-        web_search: 8.0 + Math.random() * 5.0,
-        evaluate: 12.0 + Math.random() * 6.0,
-        conflict_detection: 0.01 + Math.random() * 0.03,
-        precedent_matching: 0.01 + Math.random() * 0.02,
-        risk_scoring: 0.005 + Math.random() * 0.01,
-        explainability: 0.01 + Math.random() * 0.02,
-        compliance_report: 0.01 + Math.random() * 0.02,
-    };
-
-    return {
-        run_id: 'run-' + Math.random().toString(36).substr(2, 12),
-        scenario_prompt: scenario,
-        countries_analyzed: countries,
-        timestamp: new Date().toISOString(),
-        evaluations: evaluations,
-        compliance_report: {
-            run_id: 'run-demo',
-            risk_level: rl,
-            risk_score: riskScore,
-            total_violations: totalViolations,
-            total_supports: totalSupports,
-            us_departments_affected: evaluations.filter(e => e.country === 'United States').map(e => e.department),
-            executive_summary: execSummary,
-            dimensions: dims,
-            recommendations: recommendations,
-            evaluations: evaluations,
-            conflicts: conflicts,
-            precedents: precedents,
-        },
-        policy_conflicts: conflicts,
-        precedents_matched: precedents,
-        stage_latencies: latencies,
-        cost_breakdown: { fact_extraction: { input_tokens: 480, output_tokens: 220 }, evaluation: { input_tokens: 2100, output_tokens: 890 } },
-        web_references: [
-            {url:'https://apnews.com/article/russia-arctic-northern-sea-route',title:'Russia tightens control over Northern Sea Route',snippet:'Russia has expanded military infrastructure along the Northern Sea Route, requiring foreign vessels to obtain transit permits.',source_domain:'apnews.com',relevance_score:0.85},
-            {url:'https://www.defense.gov/News/Releases/Release/Article/arctic-strategy-2024/',title:'DOD Releases Updated Arctic Strategy',snippet:'The Department of Defense released an updated Arctic strategy emphasizing freedom of navigation and allied cooperation.',source_domain:'defense.gov',relevance_score:0.78},
-            {url:'https://arctic-council.org/news/ministerial-meeting-2024/',title:'Arctic Council Ministerial Meeting Summary',snippet:'Arctic Council members discussed shipping regulations, environmental protections, and sovereignty issues in the Arctic region.',source_domain:'arctic-council.org',relevance_score:0.72},
-        ],
-        audit_events: [],
-    };
-}
 </script>
 </body>
 </html>
