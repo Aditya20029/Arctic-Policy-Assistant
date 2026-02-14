@@ -21,6 +21,17 @@ _SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
+# ─── Logging Setup ────────────────────────────────────────────
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+# Quiet noisy libs
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+logging.getLogger("openai").setLevel(logging.WARNING)
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,6 +58,48 @@ def create_app():
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # ─── Rate Limiting ────────────────────────────────────────
+    _rate_limit = {}  # ip → [timestamps]
+    RATE_LIMIT_MAX = int(os.environ.get("API_RATE_LIMIT", "10"))  # requests per minute
+    RATE_LIMIT_WINDOW = 60  # seconds
+
+    # ─── API Key Auth (optional) ──────────────────────────────
+    API_KEY = os.environ.get("API_SECRET_KEY", "")  # empty = no auth required
+
+    @app.middleware("http")
+    async def auth_and_rate_limit(request: Request, call_next):
+        path = request.url.path
+        # Skip auth for dashboard, health, docs, and static
+        if path in ("/", "/docs", "/openapi.json", "/favicon.ico") or path == "/api/v1/health":
+            return await call_next(request)
+
+        # API key check (only if API_SECRET_KEY is set)
+        if API_KEY and path.startswith("/api/"):
+            key = request.headers.get("X-API-Key", request.query_params.get("api_key", ""))
+            if key != API_KEY:
+                return JSONResponse(status_code=401, content={"error": "Invalid or missing API key"})
+
+        # Rate limiting for evaluation endpoint
+        if path == "/api/v1/scenarios/evaluate":
+            import time as _time
+            client_ip = request.client.host if request.client else "unknown"
+            now = _time.time()
+            timestamps = _rate_limit.get(client_ip, [])
+            timestamps = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW]
+            if len(timestamps) >= RATE_LIMIT_MAX:
+                return JSONResponse(status_code=429, content={"error": f"Rate limit exceeded. Max {RATE_LIMIT_MAX} evaluations per minute."})
+            timestamps.append(now)
+            _rate_limit[client_ip] = timestamps
+
+        return await call_next(request)
+
+    # ─── .env Validation ─────────────────────────────────────
+    _api_key = os.environ.get("OPENAI_API_KEY", "")
+    if not _api_key or _api_key.startswith("sk-...") or len(_api_key) < 10:
+        logger.warning("⚠ OPENAI_API_KEY is missing or invalid — engine will use stub mode (no real LLM calls)")
+    else:
+        logger.info("✓ OpenAI API key detected")
 
     # ─── Engine Singleton ──────────────────────────────────────
     _engine = None
