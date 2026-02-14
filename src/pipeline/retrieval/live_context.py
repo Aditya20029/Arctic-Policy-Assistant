@@ -225,16 +225,18 @@ class LiveContextEngine:
             title = item.get("title", "")
             snippet = item.get("snippet", "")
             
-            if not url:
+            if not url and not snippet:
                 continue
             
             # Extract domain
-            try:
-                domain = urlparse(url).netloc.lower()
-                if domain.startswith("www."):
-                    domain = domain[4:]
-            except Exception:
-                domain = ""
+            domain = ""
+            if url:
+                try:
+                    domain = urlparse(url).netloc.lower()
+                    if domain.startswith("www."):
+                        domain = domain[4:]
+                except Exception:
+                    pass
             
             result_text = f"{title} {snippet}".lower()
             

@@ -551,9 +551,9 @@ class ArcticPolicyEngine:
         
         latencies["retrieve"] = round(time.time() - t0, 3)
         
-        # Collect web results (bounded wait — 15s max, then abandon)
+        # Collect web results (bounded wait — 30s max to allow retries, then abandon)
         try:
-            web_results, web_time = web_future.result(timeout=15)
+            web_results, web_time = web_future.result(timeout=30)
         except Exception as e:
             logger.warning(f"Web search timed out or failed: {e}")
             web_results, web_time = [], 0.0

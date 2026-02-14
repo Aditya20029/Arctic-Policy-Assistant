@@ -1,8 +1,12 @@
 import logging
 import json
+import time as _time
 from typing import Optional
 
 logger = logging.getLogger(__name__)
+
+_MAX_RETRIES = 2
+_RETRY_DELAY = 1.5  # seconds
 
 
 class GPTSearchClient:
@@ -11,6 +15,9 @@ class GPTSearchClient:
     
     Uses the OpenAI responses API with web_search_preview tool
     to perform web searches and return structured results.
+    
+    Retry policy: up to _MAX_RETRIES attempts on connection errors
+    or empty-annotation responses before falling back.
     """
     
     def __init__(self, model="gpt-4o", api_key=None):
@@ -33,42 +40,80 @@ class GPTSearchClient:
         Search the web using OpenAI's web search tool.
         
         Returns list of {url, title, snippet} dicts.
+        Retries up to _MAX_RETRIES times on connection errors or
+        empty-annotation responses, then falls back to chat completions.
         """
-        try:
-            response = self.client.responses.create(
-                model=self.model,
-                tools=[{"type": "web_search_preview"}],
-                input=query,
-            )
-            
-            # Parse response for citations and URLs
-            results = []
-            seen_urls = set()
-            
-            # Extract from output content
-            for item in response.output:
-                if hasattr(item, 'content'):
-                    for block in item.content:
-                        if hasattr(block, 'annotations'):
-                            for annotation in block.annotations:
-                                if hasattr(annotation, 'url') and annotation.url not in seen_urls:
-                                    seen_urls.add(annotation.url)
-                                    results.append({
-                                        "url": annotation.url,
-                                        "title": getattr(annotation, 'title', ''),
-                                        "snippet": getattr(block, 'text', '')[:300],
-                                    })
-            
-            return results
-            
-        except Exception as e:
-            logger.error(f"GPT web search failed: {e}")
-            # Fallback: try the chat completions approach
+        last_error = None
+        for attempt in range(_MAX_RETRIES + 1):
             try:
-                return self._fallback_search(query)
-            except Exception as e2:
-                logger.error(f"Fallback search also failed: {e2}")
-                return []
+                results = self._responses_search(query)
+                if results:
+                    return results
+                # 200 OK but 0 parsed results — retry (API sometimes
+                # returns no annotations on the first try)
+                logger.warning(
+                    "Web search returned 0 results on attempt %d/%d",
+                    attempt + 1, _MAX_RETRIES + 1,
+                )
+            except Exception as e:
+                last_error = e
+                logger.warning(
+                    "Web search attempt %d/%d failed: %s",
+                    attempt + 1, _MAX_RETRIES + 1, e,
+                )
+            if attempt < _MAX_RETRIES:
+                _time.sleep(_RETRY_DELAY)
+
+        # All retries exhausted — try chat-completions fallback
+        logger.info("Responses API exhausted retries, trying chat fallback")
+        try:
+            return self._fallback_search(query)
+        except Exception as e2:
+            logger.error("Fallback search also failed: %s", e2)
+            return []
+
+    def _responses_search(self, query: str) -> list[dict]:
+        """Single attempt at the responses API with web_search_preview."""
+        response = self.client.responses.create(
+            model=self.model,
+            tools=[{"type": "web_search_preview"}],
+            input=query,
+        )
+
+        results = []
+        seen_urls = set()
+        full_text = ""
+
+        for item in response.output:
+            if not hasattr(item, 'content'):
+                continue
+            for block in item.content:
+                block_text = getattr(block, 'text', '') or ''
+                if block_text:
+                    full_text = block_text
+                if not hasattr(block, 'annotations'):
+                    continue
+                for annotation in block.annotations:
+                    url = getattr(annotation, 'url', None)
+                    if url and url not in seen_urls:
+                        seen_urls.add(url)
+                        results.append({
+                            "url": url,
+                            "title": getattr(annotation, 'title', ''),
+                            "snippet": block_text[:300],
+                        })
+
+        # If we got text but no annotations, attach the text as a
+        # single synthetic result so the caller still gets context
+        if not results and full_text:
+            logger.info("Web response had text but 0 annotations; returning text as context")
+            results.append({
+                "url": "",
+                "title": "Web search summary",
+                "snippet": full_text[:500],
+            })
+
+        return results
     
     def _fallback_search(self, query: str) -> list[dict]:
         """
