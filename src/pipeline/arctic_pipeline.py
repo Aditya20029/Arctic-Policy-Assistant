@@ -1,90 +1,782 @@
 """
-ORCHESTRATOR — Wires all 15 layers of the ARCTIC policy analysis engine.
+Arctic Policy Intelligence Engine — 15-Layer Production Pipeline
 
-Layer  1: Document Ingestion
-Layer  2: Validation
-Layer  3: Version Tracking
-Layer  4: Embedding
-Layer  5: Index Storage
-Layer  6: REST API
-Layer  7: Hybrid Retrieval
-Layer  8: Conflict Detection
-Layer  9: Risk Scoring
-Layer 10: GPT-4o Evaluation
-Layer 11: Compliance Assembly
-Layer 12: Audit Logging
-Layer 13: Analytics Warehouse
-Layer 14: Export & Reporting
-Layer 15: Client Dashboard
+Layer 1:   Document Ingestion (PDF, HTML, DOCX, TXT, JSON, CSV, XML)
+Layer 2:   Validation Gate (magic bytes, encoding, dedup)
+Layer 3:   Version Tracking (SHA-256, SQLite)
+Layer 4:   Embedding (OpenAI text-embedding-3-small, 1536d)
+Layer 5:   Vector Indexing (FAISS IndexFlatIP, 6600+ vectors)
+Layer 6:   API Server (FastAPI + REST)
+Layer 7:   Hybrid Retrieval (LLM query expansion + 70% FAISS + 30% BM25 + cross-encoder reranker + async web search)
+Layer 8:   Conflict Detection + Precedent Matching
+Layer 9:   Risk Scoring (8 weighted dimensions)
+Layer 10:  LLM Evaluation (GPT-4o-mini extraction, GPT-4o evaluation)
+Layer 11:  Explainability (full reasoning chains)
+Layer 12:  Audit Log (SQLite event trail)
+Layer 13:  Analytics Warehouse (5 BI tables)
+Layer 14:  Export (JSON, CSV, Markdown)
+Layer 15:  Client Dashboard (HTML/JS)
 """
 
+import json
 import logging
-from typing import Dict, Any, Optional
+import os
+import sys
+import time
+import uuid
+from typing import Callable, Optional
+
+# Ensure src/ is on path
+_SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+
+from config.settings import PipelineConfig
+from models.schemas import (
+    DocumentMetadata, TextChunk, PolicyStatement, HistoricalPrecedent,
+    ScenarioFact, EvidencePack, PolicyEvaluationResult, ConflictRecord,
+    ComplianceReport, ScenarioRunResult, CountryProfile,
+)
+
+from pipeline.ingestion.ingest import IngestionPipeline
+from pipeline.ingestion.validator import DocumentValidator
+from pipeline.ingestion.version_tracker import VersionTracker
+from pipeline.ingestion.bulk_loader import BulkLoader
+from pipeline.ingestion.url_downloader import URLDownloader
+from pipeline.ingestion.manifest_builder import ManifestBuilder
+
+from pipeline.extraction.extract import ExtractionPipeline
+from pipeline.extraction.pattern_mapper import PatternMapper, StubPatternMapper
+
+from pipeline.indexing.index import IndexingEngine
+from pipeline.indexing.metadata_store import SQLiteMetadataStore
+
+from pipeline.retrieval.retrieve import RetrievalEngine
+from pipeline.retrieval.reranker import CrossEncoderReranker
+from pipeline.retrieval.live_context import LiveContextEngine, StubLiveContext
+
+from pipeline.generation.generate import (
+    GenerationEngine, FallbackLLMClient, AnthropicClient, OpenAIClient, StubClient,
+)
+from pipeline.generation.export import OutputExporter
+from pipeline.generation.report_builder import ReportBuilder
+
+from pipeline.analysis.conflict_detector import ConflictDetector
+from pipeline.analysis.precedent_matcher import PrecedentMatcher
+from pipeline.analysis.compliance_engine import ComplianceEngine
+from pipeline.analysis.risk_scorer import RiskScoringEngine
+from pipeline.analysis.explainability import ExplainabilityEngine
+
+from utils.audit_log import AuditLog
+from utils.analytics_warehouse import AnalyticsWarehouse
+from utils.web_search import GPTSearchClient, StubSearchClient
 
 logger = logging.getLogger(__name__)
 
 
-class ArcticPipeline:
+# ─── Default Country Profiles ─────────────────────────────────
+
+DEFAULT_COUNTRY_PROFILES = [
+    CountryProfile(code="US", name="United States",
+                   arctic_claims=["EEZ off Alaska", "Continental shelf claims", "Freedom of navigation"],
+                   key_policies=["National Strategy for the Arctic Region", "NSPD-66/HSPD-25"],
+                   military_posture="Active — Coast Guard, Navy Arctic operations",
+                   environmental_stance="Moderate — balances development with protection"),
+    CountryProfile(code="RU", name="Russia",
+                   arctic_claims=["Northern Sea Route jurisdiction", "Lomonosov Ridge claim", "Largest Arctic coastline"],
+                   key_policies=["Russian Arctic Strategy 2035", "NSR Federal Law"],
+                   military_posture="Aggressive — largest Arctic military buildup",
+                   environmental_stance="Development-focused — resource extraction priority"),
+    CountryProfile(code="CA", name="Canada",
+                   arctic_claims=["Northwest Passage as internal waters", "Arctic Archipelago sovereignty"],
+                   key_policies=["Arctic and Northern Policy Framework", "Arctic Waters Pollution Prevention Act"],
+                   military_posture="Moderate — Canadian Rangers, limited naval presence",
+                   environmental_stance="Strong — Indigenous rights and environmental protection"),
+    CountryProfile(code="NO", name="Norway",
+                   arctic_claims=["Svalbard sovereignty", "Barents Sea EEZ", "Continental shelf"],
+                   key_policies=["Norway's Arctic Strategy", "Svalbard Treaty obligations"],
+                   military_posture="NATO-aligned — increasing Arctic presence",
+                   environmental_stance="Balanced — oil/gas with strict environmental standards"),
+    CountryProfile(code="DK", name="Denmark",
+                   arctic_claims=["Greenland/Faroe self-governance", "Lomonosov Ridge claim", "Hans Island (resolved 2022)"],
+                   key_policies=["Kingdom of Denmark Strategy for the Arctic", "Greenland Self-Governance Act"],
+                   military_posture="Limited — relies on NATO, Joint Arctic Command",
+                   environmental_stance="Strong — emphasis on climate change adaptation"),
+    CountryProfile(code="FI", name="Finland",
+                   arctic_claims=["No Arctic Ocean coastline", "Arctic Council member", "Barents cooperation"],
+                   key_policies=["Finland's Strategy for Arctic Policy", "EU Arctic Policy contributions"],
+                   military_posture="NATO member (2023) — increasing Arctic cooperation",
+                   environmental_stance="Strong — sustainability and research focus"),
+    CountryProfile(code="SE", name="Sweden",
+                   arctic_claims=["No Arctic Ocean coastline", "Arctic Council member", "Barents cooperation"],
+                   key_policies=["Sweden's Strategy for the Arctic Region"],
+                   military_posture="NATO member (2024) — Arctic defense cooperation",
+                   environmental_stance="Strong — climate leadership"),
+    CountryProfile(code="IS", name="Iceland",
+                   arctic_claims=["EEZ around Iceland", "Banana Hole fishing rights", "Arctic Council founding member"],
+                   key_policies=["Iceland's Arctic Policy", "Parliamentary Resolution on Arctic"],
+                   military_posture="No military — relies on NATO/bilateral agreements",
+                   environmental_stance="Strong — marine protection, sustainable fisheries"),
+]
+
+
+class ArcticPolicyEngine:
     """
-    Main orchestrator that wires together all pipeline stages.
+    Arctic Policy Intelligence Engine v5
+    
+    Main orchestrator that wires all 15 layers into a single interface.
+    
+    Usage:
+        engine = ArcticPolicyEngine()
+        engine.build_knowledge_base("data/raw/US", country="United States")
+        result = engine.run_scenario("Russia restricts Northern Sea Route")
+        print(result.compliance_report.risk_level)
     """
-
-    def __init__(self, config: Optional[Dict[str, Any]] = None):
-        self.config = config or {}
-        self._initialized = False
-        logger.info("ArcticPipeline created")
-
-    def initialize(self) -> None:
-        """Initialize all pipeline components."""
-        # TODO: Wire up each layer
-        # self.ingestion = IngestLayer(self.config)
-        # self.validator = ValidatorLayer(self.config)
-        # self.version_tracker = VersionTracker(self.config)
-        # self.indexer = IndexLayer(self.config)
-        # self.retriever = RetrievalLayer(self.config)
-        # self.analyzer = AnalysisLayer(self.config)
-        # self.generator = GenerationLayer(self.config)
-        self._initialized = True
-        logger.info("ArcticPipeline initialized")
-
-    def run(self, query: str, **kwargs) -> Dict[str, Any]:
+    
+    def __init__(self, config: PipelineConfig = None):
+        self.config = config or PipelineConfig.from_env()
+        self._run_cache = {}  # run_id → ScenarioRunResult
+        self._country_profiles = {p.code: p for p in DEFAULT_COUNTRY_PROFILES}
+        self._nsar_objectives = []
+        self._entity_registry = []
+        
+        # ─── Layer 1-3: Ingestion ──────────────────────────────
+        self.validator = DocumentValidator(self.config.ingestion)
+        self.ingestion = IngestionPipeline(self.config.ingestion)
+        self.version_tracker = VersionTracker(
+            db_path=self.config.metadata_store.db_path.replace("metadata.db", "versions.db")
+            if self.config.metadata_store.db_path != ":memory:" else ":memory:"
+        )
+        
+        # ─── Layer LLM: Extraction ─────────────────────────────
+        self.extractor = ExtractionPipeline(self.config.extraction)
+        try:
+            self.pattern_mapper = PatternMapper(self.config.analysis)
+        except Exception:
+            self.pattern_mapper = StubPatternMapper()
+        
+        # ─── Layer 4-5: Indexing ───────────────────────────────
+        self.indexer = IndexingEngine(self.config.indexing)
+        self.metadata_store = SQLiteMetadataStore(self.config.metadata_store.db_path)
+        
+        # Auto-load existing index if available
+        idx_path = self.config.indexing.index_path
+        ids_path = idx_path + ".ids.json"
+        if os.path.exists(idx_path) and os.path.exists(ids_path):
+            try:
+                self.indexer.load(idx_path)
+                logger.info(f"Loaded existing index: {self.indexer.status()['statements_indexed']} statements")
+            except Exception as e:
+                logger.warning(f"Failed to load index from {idx_path}: {e}")
+        
+        # ─── Layer 7: Retrieval + Reranker ───────────────────
+        reranker = None
+        if self.config.reranker.enabled:
+            try:
+                reranker = CrossEncoderReranker(model_name=self.config.reranker.model_name)
+                logger.info(f"Cross-encoder reranker enabled: {self.config.reranker.model_name}")
+            except Exception as e:
+                logger.warning(f"Reranker init failed ({e}), continuing without reranker")
+        
+        self.retrieval = RetrievalEngine(
+            self.indexer, self.metadata_store, self.config.retrieval, reranker=reranker
+        )
+        
+        # ─── Layer 7+: Live Context ───────────────────────────
+        try:
+            search_client = GPTSearchClient(model=self.config.live_context.search_model)
+        except Exception:
+            search_client = StubSearchClient()
+        
+        self.live_context = LiveContextEngine(
+            config=self.config.live_context,
+            search_client=search_client,
+        )
+        
+        # ─── Layer 10: Generation ──────────────────────────────
+        self.generation = GenerationEngine(
+            config=self.config.generation,
+            live_context_config=self.config.live_context,
+        )
+        
+        # ─── Layer 8-9: Analysis ───────────────────────────────
+        self.conflict_detector = ConflictDetector(self.config.analysis)
+        self.precedent_matcher = PrecedentMatcher(self.config.analysis)
+        self.compliance_engine = ComplianceEngine(self.config.analysis)
+        self.risk_scorer = RiskScoringEngine()
+        
+        # ─── Layer 11: Explainability ──────────────────────────
+        self.explainability = ExplainabilityEngine()
+        
+        # ─── Layer 14: Export ──────────────────────────────────
+        self.exporter = OutputExporter(self.config.output)
+        self.report_builder = ReportBuilder()
+        
+        # ─── Layer 12-13: Observability ────────────────────────
+        self.audit_log = AuditLog(self.config.observability.audit_db_path)
+        self.warehouse = AnalyticsWarehouse(self.config.observability.warehouse_db_path)
+        
+        # ─── Bulk Loader ───────────────────────────────────────
+        self.bulk_loader = BulkLoader(self.config.bulk_ingestion, engine=self)
+        
+        logger.info(f"ArcticPolicyEngine initialized — extraction: {self.config.extraction.llm_provider}/{self.config.extraction.llm_model}, evaluation: {self.config.generation.llm_provider}/{self.config.generation.llm_model}")
+    
+    # ─── Configuration Helpers ─────────────────────────────────
+    
+    def load_nsar_objectives(self, objectives: list):
+        """Load National Strategy for the Arctic Region objectives."""
+        self._nsar_objectives = objectives
+    
+    def load_entity_registry(self, entities: list):
+        """Load entity registry (agencies, departments, organizations)."""
+        self._entity_registry = entities
+    
+    def load_country_profiles(self, profiles: list):
+        """Load or override country profiles."""
+        for p in profiles:
+            self._country_profiles[p.code] = p
+    
+    # ─── Manifest Download ─────────────────────────────────────
+    
+    def download_from_manifest(self, manifest_path: str,
+                               download_dir: str = "data/raw") -> dict:
         """
-        Execute the full pipeline for a given query.
-
+        Download policy documents from a JSON URL manifest.
+        
         Args:
-            query: The user's policy analysis query.
-            **kwargs: Additional parameters (mode, filters, etc.)
-
+            manifest_path: Path to url_manifest.json
+            download_dir: Directory to save downloaded files
+        
         Returns:
-            Dict containing the complete analysis result.
+            dict with download statistics
         """
-        if not self._initialized:
-            self.initialize()
-
-        logger.info(f"Pipeline run started for query: {query[:80]}...")
-
-        result: Dict[str, Any] = {
-            "query": query,
-            "status": "not_implemented",
-            "layers_executed": [],
+        import json as _json
+        with open(manifest_path, "r") as f:
+            manifest = _json.load(f)
+        
+        downloader = URLDownloader(download_dir=download_dir)
+        results = downloader.download_all(manifest)
+        downloader.save_report(results)
+        
+        stats = {
+            "total": len(results),
+            "succeeded": sum(1 for r in results if r["status"] == "success"),
+            "failed": sum(1 for r in results if r["status"] == "failed"),
+            "skipped": sum(1 for r in results if r["status"] == "skipped"),
         }
-
-        # TODO: Execute layers sequentially
-        # Step 1-3: Ingest, Validate, Version
-        # Step 4-5: Embed, Index
-        # Step 7:   Hybrid Retrieval
-        # Step 8-9: Conflict Detection, Risk Scoring
-        # Step 10:  GPT-4o Evaluation
-        # Step 11:  Compliance Assembly
-        # Step 12:  Audit Log
-        # Step 13:  Analytics Warehouse
-        # Step 14:  Export & Report
-
+        logger.info(f"Download complete: {stats}")
+        return stats
+    
+    def build_manifest(self, docx_dir: str,
+                       output_dir: str = "data/manifests") -> str:
+        """
+        Parse .docx files containing policy URLs into a structured manifest.
+        
+        Args:
+            docx_dir: Directory containing .docx files with URLs
+            output_dir: Where to save the manifest JSON
+        
+        Returns:
+            Path to the generated manifest JSON file
+        """
+        builder = ManifestBuilder(source_dir=docx_dir, output_dir=output_dir)
+        path = builder.build_and_save()
+        return str(path)
+    
+    def ingest_from_manifest(self, manifest_path: str,
+                             download_dir: str = "data/raw",
+                             download: bool = False) -> dict:
+        """
+        Full pipeline: optionally download, then ingest all files by jurisdiction.
+        
+        Args:
+            manifest_path: Path to url_manifest.json
+            download_dir: Directory with downloaded files
+            download: If True, download files first
+        
+        Returns:
+            dict with ingestion statistics
+        """
+        if download:
+            self.download_from_manifest(manifest_path, download_dir)
+        
+        # Ingest each jurisdiction directory
+        import json as _json
+        with open(manifest_path, "r") as f:
+            manifest = _json.load(f)
+        
+        # Map jurisdictions to country names
+        jurisdiction_map = {
+            "Iceland": "Iceland", "Norway": "Norway", "Russia": "Russia",
+            "Sweden": "Sweden", "USA": "United States", "Arctic Council": "",
+            "NATO": "", "EU": "", "Nordic": "", "International": "",
+        }
+        
+        total_stats = {
+            "jurisdictions_processed": 0, "files_found": 0,
+            "files_processed": 0, "statements_extracted": 0,
+        }
+        
+        # Get unique jurisdictions from manifest
+        jurisdictions = set(e.get("jurisdiction", "other") for e in manifest)
+        
+        for jurisdiction in sorted(jurisdictions):
+            import re
+            safe_name = re.sub(r"[^\w\-]", "_", jurisdiction)
+            dir_path = os.path.join(download_dir, safe_name)
+            if not os.path.isdir(dir_path):
+                continue
+            
+            country = jurisdiction_map.get(jurisdiction, "")
+            logger.info(f"Ingesting jurisdiction: {jurisdiction} ({dir_path})")
+            
+            stats = self.build_knowledge_base(
+                source_dir=dir_path,
+                country=country,
+                source_type="policy",
+                department=jurisdiction,
+            )
+            total_stats["jurisdictions_processed"] += 1
+            total_stats["files_found"] += stats.get("files_found", 0)
+            total_stats["files_processed"] += stats.get("files_processed", 0)
+            total_stats["statements_extracted"] += stats.get("statements_extracted", 0)
+        
+        logger.info(f"Manifest ingestion complete: {total_stats}")
+        return total_stats
+    
+    # ─── Layers 1-5: Knowledge Base Construction ───────────────
+    
+    def build_knowledge_base(self, source_dir: str, source_type: str = "",
+                             country: str = "", department: str = "",
+                             extract_precedents: bool = True) -> dict:
+        """
+        Full ingestion pipeline: Parse → Validate → Version → Extract → Index
+        
+        Args:
+            source_dir: directory containing policy documents
+            source_type: type label (e.g., "policy", "treaty")
+            country: country name for all docs in this directory
+            department: department name
+            extract_precedents: also extract historical precedents
+        
+        Returns:
+            dict with processing statistics
+        """
+        stats = {
+            "files_found": 0,
+            "files_processed": 0,
+            "files_skipped": 0,
+            "files_failed": 0,
+            "chunks_created": 0,
+            "statements_extracted": 0,
+            "precedents_extracted": 0,
+        }
+        
+        if not os.path.isdir(source_dir):
+            logger.error(f"Source directory not found: {source_dir}")
+            return stats
+        
+        # Collect all supported files
+        supported = set(self.config.ingestion.supported_formats)
+        files = []
+        for root, dirs, filenames in os.walk(source_dir):
+            for fn in filenames:
+                ext = os.path.splitext(fn)[1].lower()
+                if ext in supported:
+                    files.append(os.path.join(root, fn))
+        
+        stats["files_found"] = len(files)
+        logger.info(f"Found {len(files)} files in {source_dir}")
+        
+        for filepath in files:
+            try:
+                # Layer 2: Validate
+                validation = self.validator.validate(filepath)
+                if not validation.valid:
+                    logger.warning(f"Skipping invalid file {filepath}: {validation.reasons}")
+                    stats["files_skipped"] += 1
+                    continue
+                
+                # Layer 1: Parse
+                metadata = DocumentMetadata(
+                    filename=os.path.basename(filepath),
+                    source_type=source_type,
+                    country=country,
+                    department=department,
+                    title=os.path.basename(filepath),
+                    document_class=source_type or "policy",
+                )
+                chunks = self.ingestion.parse(filepath, metadata)
+                stats["chunks_created"] += len(chunks)
+                
+                if not chunks:
+                    logger.warning(f"No chunks from {filepath}")
+                    stats["files_skipped"] += 1
+                    continue
+                
+                # Layer 3: Version
+                self.version_tracker.track(filepath, metadata.doc_id, validation.file_hash)
+                
+                # Layer LLM: Extract policy statements
+                statements = self.extractor.extract_from_chunks(chunks)
+                for s in statements:
+                    s.country = country
+                    s.department = department
+                    s.doc_id = metadata.doc_id
+                stats["statements_extracted"] += len(statements)
+                
+                # Layer LLM: Extract precedents
+                if extract_precedents and self.pattern_mapper:
+                    try:
+                        precedents = self.pattern_mapper.extract(chunks)
+                        if precedents:
+                            self.precedent_matcher.load_precedents(precedents)
+                        stats["precedents_extracted"] += len(precedents)
+                    except Exception as e:
+                        logger.warning(f"Precedent extraction failed for {filepath}: {e}")
+                
+                # Layer 4-5: Embed + Index
+                if statements:
+                    self.indexer.add_statements(statements)
+                    self.metadata_store.store_statements(statements)
+                
+                stats["files_processed"] += 1
+                
+                # Layer 12: Audit
+                self.audit_log.log_event("ingestion", "file_processed", {
+                    "filename": os.path.basename(filepath),
+                    "country": country,
+                    "chunks": len(chunks),
+                    "statements": len(statements),
+                })
+                
+            except Exception as e:
+                logger.error(f"Failed to process {filepath}: {e}")
+                stats["files_failed"] += 1
+                self.audit_log.log_event("ingestion", "file_failed", {
+                    "filename": os.path.basename(filepath),
+                    "error": str(e)[:200],
+                }, status="error")
+        
+        logger.info(f"Knowledge base build complete: {stats}")
+        return stats
+    
+    # ─── Bulk Ingestion ────────────────────────────────────────
+    
+    def bulk_ingest(self, source_dir: str, country: str = "",
+                    source_type: str = "", department: str = "") -> dict:
+        """Batch process a large directory with checkpoint/resume."""
+        return self.bulk_loader.process_directory(
+            source_dir, country=country, source_type=source_type, department=department
+        )
+    
+    # ─── Parallel Retrieval (async web + sync FAISS/BM25) ───────
+    
+    def _parallel_retrieve(self, scenario_prompt: str, countries: list,
+                           enable_web_search: bool, latencies: dict):
+        """
+        Run async web search concurrently with FAISS+BM25 retrieval.
+        
+        Architecture:
+          - Web search: async via AsyncOpenAI (non-blocking I/O)
+          - Local retrieval: runs on main thread (SQLite requires same thread)
+          - Both execute in parallel using threading + asyncio
+        
+        Returns:
+            (evidence_pack, web_context_list, updated_latencies)
+        """
+        from concurrent.futures import ThreadPoolExecutor
+        from pipeline.retrieval.live_context import LiveContextResult
+        
+        # ── Async web search runs on a background thread ──────────
+        def _run_async_web_search():
+            import asyncio
+            if not enable_web_search:
+                return [], 0.0
+            t = time.time()
+            try:
+                from utils.web_search import AsyncGPTSearchClient
+                async_client = AsyncGPTSearchClient(
+                    model=self.config.live_context.search_model
+                )
+                queries = self.live_context._fallback_query_generation(scenario_prompt)
+                results = asyncio.run(async_client.multi_search(queries[:3]))
+                return results, round(time.time() - t, 3)
+            except Exception as e:
+                logger.warning(f"Async web search failed: {e}")
+                return [], round(time.time() - t, 3)
+        
+        # Fire web search on background thread (async I/O, no SQLite)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            web_future = pool.submit(_run_async_web_search)
+            
+            # Local retrieval runs on main thread (safe for SQLite/BM25)
+            t0 = time.time()
+            evidence = self.retrieval.search(scenario_prompt, countries)
+            latencies["retrieve"] = round(time.time() - t0, 3)
+            
+            # Collect web results (blocks until web search finishes)
+            web_results, web_time = web_future.result()
+            latencies["web_search"] = web_time
+        
+        # Convert raw web results to LiveContextResult format
+        web_context = []
+        for r in web_results:
+            url = r.get("url", "")
+            domain = url.split("/")[2] if url.count("/") >= 2 else ""
+            web_context.append(LiveContextResult(
+                query=scenario_prompt[:100],
+                url=url,
+                title=r.get("title", ""),
+                snippet=r.get("snippet", ""),
+                relevance_score=0.7,
+                is_authoritative=False,
+                source_domain=domain,
+            ))
+        
+        logger.info(
+            f"Parallel retrieve: {len(evidence.matched_policies)} policies + "
+            f"{len(web_context)} web results "
+            f"(retrieve={latencies['retrieve']}s, web={latencies['web_search']}s)"
+        )
+        
+        return evidence, web_context, latencies
+    
+    # ─── Layers 6-15: Scenario Evaluation ──────────────────────
+    
+    def run_scenario(self, scenario_prompt: str,
+                     countries: list = None,
+                     enable_web_search: bool = True) -> ScenarioRunResult:
+        """
+        Full scenario evaluation — Layers 7 through 15.
+        
+        Flow:
+          1. ASYNC: Web search (OpenAI responses API) fires concurrently
+          2. SYNC:  FAISS + BM25 hybrid retrieval runs in parallel
+          3. MERGE: Combine web results + retrieval results
+          4. GPT:   LLM synthesizes best answer from all combined evidence
+        
+        Args:
+            scenario_prompt: free-text scenario description
+            countries: list of country names to analyze (default: all Arctic 8)
+            enable_web_search: whether to enrich with live web context
+        
+        Returns:
+            ScenarioRunResult with evaluations, compliance report, conflicts,
+            precedents, risk scores, reasoning chains, and stage latencies
+        """
+        run_id = str(uuid.uuid4())
+        latencies = {}
+        countries = countries or [
+            "United States", "Russia", "Canada", "Norway",
+            "Denmark", "Finland", "Sweden", "Iceland"
+        ]
+        
+        self.audit_log.log_event("evaluation", "scenario_started", {
+            "run_id": run_id,
+            "scenario": scenario_prompt[:200],
+            "countries": countries,
+        }, run_id=run_id)
+        
+        # ─── Layer 7: Async Web Search + Retrieval (parallel) ────
+        evidence, web_context, latencies = self._parallel_retrieve(
+            scenario_prompt, countries, enable_web_search, latencies
+        )
+        evidence.web_context = [
+            ctx.to_dict() if hasattr(ctx, 'to_dict') else ctx
+            for ctx in web_context
+        ]
+        
+        # ─── Layer 10: GPT Evaluation from Combined Evidence ─────
+        t0 = time.time()
+        run_result = self.generation.run_scenario(scenario_prompt, evidence, countries=countries)
+        run_result.run_id = run_id
+        run_result.scenario_prompt = scenario_prompt
+        run_result.countries_analyzed = countries
+        run_result.web_references = getattr(evidence, 'web_context', []) or []
+        latencies["evaluate"] = round(time.time() - t0, 3)
+        
+        # ─── Layer 8: Conflict Detection ──────────────────────
+        t0 = time.time()
+        conflicts = self.conflict_detector.detect(run_result.evaluations)
+        run_result.policy_conflicts = [
+            c.to_dict() if hasattr(c, 'to_dict') else c.__dict__
+            for c in conflicts
+        ]
+        latencies["conflict_detection"] = round(time.time() - t0, 3)
+        
+        # ─── Layer 8: Precedent Matching ──────────────────────
+        t0 = time.time()
+        precedents = self.precedent_matcher.match(scenario_prompt, countries)
+        run_result.precedents_matched = precedents
+        latencies["precedent_matching"] = round(time.time() - t0, 3)
+        
+        # ─── Layer 9: Risk Scoring ────────────────────────────
+        t0 = time.time()
+        risk = self.risk_scorer.score(run_result.evaluations, conflicts, precedents)
+        latencies["risk_scoring"] = round(time.time() - t0, 3)
+        
+        # ─── Layer 11: Explainability ─────────────────────────
+        t0 = time.time()
+        chains = self.explainability.build_chains(run_result)
+        latencies["explainability"] = round(time.time() - t0, 3)
+        
+        # ─── Compliance Report Assembly ───────────────────────
+        t0 = time.time()
+        report = self.compliance_engine.assemble(
+            run_result.evaluations, conflicts, precedents, risk, run_id=run_id
+        )
+        run_result.compliance_report = report
+        latencies["compliance_report"] = round(time.time() - t0, 3)
+        
+        # Set latencies
+        run_result.stage_latencies = latencies
+        
+        # ─── Layer 12: Audit ──────────────────────────────────
+        self.audit_log.log_event("evaluation", "scenario_complete", {
+            "run_id": run_id,
+            "risk_level": report.risk_level,
+            "risk_score": report.risk_score,
+            "violations": report.total_violations,
+            "supports": report.total_supports,
+            "conflicts": len(conflicts),
+            "precedents": len(precedents),
+        }, run_id=run_id)
+        
+        # ─── Layer 13: Analytics Warehouse ────────────────────
+        try:
+            self.warehouse.record_run(run_result)
+        except Exception as e:
+            logger.warning(f"Warehouse recording failed: {e}")
+        
+        # Cache result
+        self._run_cache[run_id] = run_result
+        
+        return run_result
+    
+    # ─── Export ────────────────────────────────────────────────
+    
+    def export(self, run_result: ScenarioRunResult) -> dict:
+        """Layer 14: Export run results to all configured formats."""
+        return self.exporter.export(run_result)
+    
+    def build_report(self, run_result: ScenarioRunResult) -> str:
+        """Generate a Markdown compliance briefing."""
+        return self.report_builder.build(run_result)
+    
+    # ─── Corrections ──────────────────────────────────────────
+    
+    def apply_correction(self, statement_id: str, field_name: str,
+                         new_value: str, reviewer: str = "", note: str = ""):
+        """Apply a human correction to a policy statement."""
+        result = self.metadata_store.apply_correction(
+            statement_id, field_name, new_value, reviewer, note
+        )
+        if result:
+            self.audit_log.log_event("correction", "applied", {
+                "statement_id": statement_id,
+                "field": field_name,
+                "new_value": new_value[:100],
+                "reviewer": reviewer,
+            })
         return result
-
-    def health_check(self) -> Dict[str, Any]:
-        """Return pipeline health status."""
+    
+    def get_correction_history(self, statement_id: str):
+        """Get correction history for a statement."""
+        return self.metadata_store.get_correction_history(statement_id)
+    
+    # ─── Run History ──────────────────────────────────────────
+    
+    def get_run(self, run_id: str) -> Optional[ScenarioRunResult]:
+        """Retrieve a cached run result."""
+        return self._run_cache.get(run_id)
+    
+    def list_runs(self) -> list:
+        """List all cached runs with summary info."""
+        runs = []
+        for rid, result in self._run_cache.items():
+            report = result.compliance_report
+            runs.append({
+                "run_id": rid,
+                "scenario": result.scenario_prompt[:100] if result.scenario_prompt else "",
+                "risk_level": report.risk_level if report else "unknown",
+                "risk_score": report.risk_score if report else 0,
+                "violations": report.total_violations if report else 0,
+                "timestamp": result.timestamp if hasattr(result, 'timestamp') else "",
+            })
+        return runs
+    
+    def diff_runs(self, run_a_id: str, run_b_id: str) -> dict:
+        """Compare two scenario runs."""
+        a = self._run_cache.get(run_a_id)
+        b = self._run_cache.get(run_b_id)
+        if not a or not b:
+            return {"error": "Run not found"}
+        
+        report_a = a.compliance_report
+        report_b = b.compliance_report
+        
         return {
-            "initialized": self._initialized,
-            "config_keys": list(self.config.keys()),
+            "run_a": {"id": run_a_id, "risk": report_a.risk_level if report_a else "unknown",
+                      "violations": report_a.total_violations if report_a else 0},
+            "run_b": {"id": run_b_id, "risk": report_b.risk_level if report_b else "unknown",
+                      "violations": report_b.total_violations if report_b else 0},
+            "risk_delta": (report_a.risk_score if report_a else 0) - (report_b.risk_score if report_b else 0),
+            "violation_delta": (report_a.total_violations if report_a else 0) - (report_b.total_violations if report_b else 0),
         }
+    
+    # ─── Country Analysis ─────────────────────────────────────
+    
+    def get_country_patterns(self, country: str) -> dict:
+        """Get all indexed statements for a country."""
+        statements = self.metadata_store.search_by_country(country)
+        return {
+            "country": country,
+            "total_statements": len(statements),
+            "statements": [s.to_dict() for s in statements[:50]],
+        }
+    
+    def get_country_profile(self, country_code: str) -> Optional[dict]:
+        """Get country profile by code."""
+        profile = self._country_profiles.get(country_code.upper())
+        if profile:
+            return profile.to_dict() if hasattr(profile, 'to_dict') else profile.__dict__
+        return None
+    
+    # ─── Cost & Status ────────────────────────────────────────
+    
+    def cost_report(self) -> dict:
+        """Get estimated cost breakdown."""
+        return self.config.estimate_monthly_cost()
+    
+    def status(self) -> dict:
+        """Get engine status across all layers."""
+        return {
+            "engine": "Arctic Policy Intelligence Engine v5",
+            "layers": 15,
+            "policies_indexed": len(self.indexer.id_to_statement),
+            "metadata_count": self.metadata_store.count(),
+            "vector_dimension": self.config.indexing.dimension,
+            "extraction_model": f"{self.config.extraction.llm_provider}/{self.config.extraction.llm_model}",
+            "evaluation_model": f"{self.config.generation.llm_provider}/{self.config.generation.llm_model}",
+            "embedding_model": self.config.indexing.embedding_model,
+            "embedder_type": self.config.indexing.embedder_type,
+            "reranker_enabled": self.config.reranker.enabled,
+            "reranker_model": self.config.reranker.model_name if self.config.reranker.enabled else None,
+            "web_search_enabled": self.config.live_context.web_search_enabled,
+            "countries": self.config.region.arctic_8,
+            "audit_events": self.audit_log.count(),
+            "warehouse_runs": self.warehouse.get_total_stats().get("total_runs", 0),
+            "cached_runs": len(self._run_cache),
+            "indexer_status": self.indexer.status(),
+        }
+    
+    # ─── Extensibility ────────────────────────────────────────
+    
+    def add_risk_dimension(self, name: str, scorer_fn: Callable, weight: float = 1.0):
+        """Add a custom risk scoring dimension."""
+        self.risk_scorer.add_dimension(name, scorer_fn, weight)
+    
+    def add_validator(self, validator_fn: Callable):
+        """Add a custom document validation function."""
+        pass  # extensibility hook
