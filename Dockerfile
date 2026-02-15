@@ -28,8 +28,8 @@ COPY . .
 # ─── Test Stage ────────────────────────────────────────────────
 FROM base AS test
 ENV PYTHONPATH=/app/src
-RUN python -m pytest tests/unit/test_golden_run.py -v --tb=short || true
-RUN python evaluation/benchmark.py --skip-tests || true
+RUN python -m pytest tests/unit/test_golden_run.py -v --tb=short
+RUN python evaluation/benchmark.py --skip-tests
 
 # ─── Production Stage ──────────────────────────────────────────
 FROM base AS production

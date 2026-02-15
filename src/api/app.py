@@ -41,6 +41,13 @@ def create_app():
     from fastapi.responses import HTMLResponse, JSONResponse
     from pydantic import BaseModel
 
+    # Load .env first (before reading any env vars)
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+
     from pipeline.arctic_pipeline import ArcticPolicyEngine
     from config.settings import PipelineConfig
 
@@ -72,8 +79,14 @@ def create_app():
     @app.middleware("http")
     async def auth_and_rate_limit(request: Request, call_next):
         path = request.url.path
+        method = request.method
+        
         # Skip auth for dashboard, health, docs, and static
         if path in ("/", "/docs", "/openapi.json", "/favicon.ico") or path == "/api/v1/health":
+            return await call_next(request)
+
+        # Skip auth for OPTIONS (CORS preflight)
+        if method == "OPTIONS":
             return await call_next(request)
 
         # API key check (only if API_SECRET_KEY is set)
@@ -97,11 +110,7 @@ def create_app():
         return await call_next(request)
 
     # ─── .env Validation ─────────────────────────────────────
-    try:
-        from dotenv import load_dotenv
-        load_dotenv()
-    except ImportError:
-        pass
+    # (Already loaded at top of create_app)
     _api_key = os.environ.get("OPENAI_API_KEY", "")
     if not _api_key or _api_key.startswith("sk-...") or len(_api_key) < 10:
         logger.warning("⚠ OPENAI_API_KEY is missing or invalid — engine will use stub mode (no real LLM calls)")
