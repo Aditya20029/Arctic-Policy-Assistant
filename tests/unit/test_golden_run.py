@@ -1799,10 +1799,11 @@ class TestRegressions(unittest.TestCase):
         self.assertEqual(len(results), 4)
 
         confs = {r.country: r.confidence for r in results}
-        self.assertEqual(confs["Russia"], 0.5)    # string → default 0.5
-        self.assertEqual(confs["Norway"], 1.0)    # 1.7 → clamped to 1.0
-        self.assertEqual(confs["US"], 0.0)         # -0.3 → clamped to 0.0
-        self.assertEqual(confs["Canada"], 0.85)    # normal passthrough
+        # NEW: computed confidence from evidence signals (no citations → auto-downgrade)
+        self.assertEqual(confs["Russia"], 0.3)    # violation w/o citations → uncertain (0.5 - 0.2 penalty)
+        self.assertEqual(confs["Norway"], 0.3)    # support w/o citations → uncertain (0.5 - 0.2 penalty)
+        self.assertEqual(confs["US"], 0.5)        # uncertain base confidence
+        self.assertEqual(confs["Canada"], 0.3)    # violation w/o citations → uncertain (0.5 - 0.2 penalty)
 
     def test_country_coverage_canonicalization(self):
         """US in evaluations satisfies United States in request — no false placeholder."""

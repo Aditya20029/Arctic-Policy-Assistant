@@ -403,9 +403,7 @@ Return a JSON array. Example:
 Return ONLY valid JSON."""
 
 
-EVALUATION_PROMPT_WITH_KB = """You are an Arctic policy advisor to a US executive.
-
-The user wants to take an action in the Arctic. Analyze the consequences.
+EVALUATION_PROMPT_WITH_KB = """You are an Arctic policy expert analyzing geopolitical scenarios.
 
 SCENARIO STEP {step_number}:
 Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
@@ -416,21 +414,26 @@ COUNTRIES TO ANALYZE: {countries}
 
 Produce TWO types of evaluations:
 
-PART 1 — US INTERNAL: Which US departments (DoD, DoS, Coast Guard, NOAA, DHS, Interior, etc.) are involved in Arctic policy related to this action? For EACH relevant department, does this action VIOLATE or SUPPORT that department's policies/regulations?
+PART 1 — ACTOR INTERNAL: Which departments/agencies within {actor} are involved in Arctic policy related to this action? For EACH relevant department, does this action VIOLATE or SUPPORT that department's policies/regulations?
 
-PART 2 — FOREIGN IMPACT: For each other country, how does this US action affect their Arctic policies? Does it violate their sovereignty, align with their interests, or create uncertainty?
+PART 2 — IMPACTED COUNTRIES: For each other country, how does this {actor} action affect their Arctic policies? Does it violate their sovereignty, align with their interests, or create uncertainty?
 
 For EACH evaluation return:
-- "department": the specific US department (for US evals) or government body (for foreign evals)
-- "country": "United States" for Part 1, country name for Part 2
+- "department": the specific department/agency (for actor internal) or government body (for impacted countries)
+- "country": "{actor}" for Part 1 (actor internal), country name for Part 2 (impacted)
 - "evaluation": violation, support, or uncertain
-- "confidence": 0.0-1.0
-- "rationale": clear explanation of WHY
-- "us_stance": "self" for US departments, "supports_us"/"opposes_us"/"neutral" for foreign countries
-- "aligned_with": for foreign countries that oppose, list which other countries share their view
+- "confidence": 0.0-1.0 (will be recomputed from evidence signals)
+- "rationale": clear explanation of WHY with specific policy references
+- "actor_role": "actor_internal" for Part 1, "impacted_country" for Part 2
+- "stance_to_actor": "self" for actor internal, "supports"/"opposes"/"neutral" for impacted countries
+- "aligned_with": for opposing countries, list which other countries share their view
 - "violation_types": if violation, what kind (sovereignty_violation, treaty_breach, etc.)
-- "citations": reference to specific policy, treaty, or framework
+- "citations": REQUIRED for violation/support - format as ["source → section → quote"]
 - "cross_border_impacts": downstream effects
+
+BACKWARD COMPATIBILITY: Also include "us_stance" field:
+- If {actor} is "United States": map actor_internal→"self", supports→"supports_us", opposes→"opposes_us"
+- If {actor} is not US: set based on impacted country's relationship to US
 
 Return JSON array:
 [{{"statement_id": "...", "step_number": {step_number}, "evaluation": "violation|support|uncertain",
@@ -444,15 +447,15 @@ Return JSON array:
    "cascading_effects": []}}]
 
 RULES:
-- Produce MULTIPLE US department evaluations (one per relevant department).
-- Produce ONE evaluation per foreign country.
-- US departments CAN be in violation of their own policies.
+- Produce MULTIPLE {actor} department evaluations (one per relevant department).
+- Produce ONE evaluation per impacted country.
+- Actor departments CAN be in violation of their own policies.
+- MUST include valid citations for violation/support (otherwise auto-downgraded to uncertain).
+- Citations format: "source → section → specific quote" (use → not ->).
 - Be specific about which policy or regulation is violated/supported.
 - Return ONLY valid JSON."""
 
-EVALUATION_PROMPT_NO_KB = """You are an Arctic policy advisor to a US executive.
-
-The user wants to take an action in the Arctic. Analyze the consequences.
+EVALUATION_PROMPT_NO_KB = """You are an Arctic policy expert analyzing geopolitical scenarios.
 
 SCENARIO STEP {step_number}:
 Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
@@ -460,26 +463,27 @@ Action: {action} | Actor: {actor} | Asset: {asset} | Location: {location}
 COUNTRIES TO ANALYZE: {countries}
 
 No policies matched from the knowledge base. Use your knowledge of:
-- US National Strategy for the Arctic Region (NSAR)
-- UNCLOS, Arctic Council agreements, NATO obligations
-- US department-specific Arctic regulations (DoD, DoS, Coast Guard, NOAA, DHS, Interior)
+- Each country's National Arctic Strategy
+- UNCLOS, Arctic Council agreements, international treaties
+- Department/agency-specific Arctic regulations for all countries
 - Environmental treaties (Polar Code, AEPS)
-- Each country's national Arctic strategy
+- Historical precedents and bilateral agreements
 
 {web_context}
 
 Produce TWO types of evaluations:
 
-PART 1 — US INTERNAL: Which US departments are involved? For each, does this action violate or support their policies?
-PART 2 — FOREIGN IMPACT: For each other country, how does this action affect their Arctic policies?
+PART 1 — ACTOR INTERNAL: Which {actor} departments/agencies are involved? For each, does this action violate or support their policies?
+PART 2 — IMPACTED COUNTRIES: For each other country, how does this {actor} action affect their Arctic policies?
 
 Return JSON array with same schema as above.
 
 RULES:
-- Produce MULTIPLE US department evaluations (one per relevant department).
-- Produce ONE evaluation per foreign country.
-- For US departments set us_stance to "self", for foreign set supports_us/opposes_us/neutral.
+- Produce MULTIPLE {actor} department evaluations (one per relevant department).
+- Produce ONE evaluation per impacted country.
+- Set actor_role and stance_to_actor appropriately.
 - For opposing countries include aligned_with.
+- MUST include citations for violation/support (format: "source → section → quote").
 - Be specific about which policy is violated/supported.
 - Return ONLY valid JSON."""
 
@@ -827,18 +831,45 @@ class GenerationEngine:
                         if eval_val not in ("violation", "support", "uncertain", "not_applicable"):
                             eval_val = "uncertain"
 
-                        # Parse and clamp confidence to [0.0, 1.0]
-                        try:
-                            conf = float(item.get("confidence", 0.5))
-                        except (ValueError, TypeError):
-                            conf = 0.5
-                        conf = max(0.0, min(1.0, conf))
+                        # GROUNDING ENFORCEMENT: support/violation must have KB citations
+                        # If no valid citations, auto-downgrade to uncertain
+                        citations = item.get("citations", [])
+                        has_valid_citation = any(
+                            c and isinstance(c, str) and len(c) > 10 and "→" in c
+                            for c in citations
+                        )
+                        if eval_val in ("violation", "support") and not has_valid_citation:
+                            logger.debug(
+                                "Downgrading %s to uncertain due to missing KB citations (country: %s)",
+                                eval_val, item.get("country", "Unknown")
+                            )
+                            eval_val = "uncertain"
+                            # Update rationale to reflect grounding issue
+                            original_rationale = item.get("rationale", "")
+                            item["rationale"] = (
+                                f"[Auto-downgraded due to insufficient evidence] {original_rationale}"
+                            )
 
-                        results.append(PolicyEvaluationResult(
+                        # Parse LLM confidence (will be overridden by computed confidence below)
+                        try:
+                            llm_conf = float(item.get("confidence", 0.5))
+                        except (ValueError, TypeError):
+                            llm_conf = 0.5
+                        llm_conf = max(0.0, min(1.0, llm_conf))
+
+                        # COMPUTED CONFIDENCE: calculate from evidence signals
+                        computed_conf = self._compute_confidence(
+                            eval_val=eval_val,
+                            citations=citations,
+                            rationale=item.get("rationale", ""),
+                            llm_confidence=llm_conf,
+                        )
+
+                        result = PolicyEvaluationResult(
                             statement_id=item.get("statement_id", f"eval-{step_number}-{len(results)}"),
                             step_number=item.get("step_number", step_number),
                             evaluation=eval_val,
-                            confidence=conf,
+                            confidence=computed_conf,
                             rationale=item.get("rationale", ""),
                             nsar_objective=item.get("nsar_objective", ""),
                             target_audience=item.get("target_audience", ""),
@@ -848,10 +879,14 @@ class GenerationEngine:
                             us_stance=item.get("us_stance", ""),
                             aligned_with=item.get("aligned_with", []),
                             violation_types=item.get("violation_types", []),
-                            citations=item.get("citations", []),
+                            citations=citations,
                             cross_border_impacts=item.get("cross_border_impacts", []),
                             cascading_effects=item.get("cascading_effects", []),
-                        ))
+                        )
+                        
+                        # AUDITOR PASS: validate schema + citation consistency
+                        result = self._audit_evaluation(result)
+                        results.append(result)
                     except Exception as e:
                         logger.warning("Skipping malformed evaluation item: %s", e)
 
@@ -884,6 +919,113 @@ class GenerationEngine:
             rationale="Failed to parse LLM evaluation response",
             country="Unknown",
         )]
+
+    def _audit_evaluation(self, result: PolicyEvaluationResult) -> PolicyEvaluationResult:
+        """
+        Cheap auditor pass: validate schema + citation consistency, auto-correct issues.
+        
+        Checks:
+        1. If violation_types present but evaluation != violation, clear violation_types
+        2. If us_stance is "opposes_us" but aligned_with is empty, flag it
+        3. If country is missing, set to "Unknown"
+        4. If rationale is too short (<20 chars), flag low quality
+        
+        Returns: corrected PolicyEvaluationResult
+        """
+        # Convert to dict for easier manipulation
+        data = result.to_dict() if hasattr(result, 'to_dict') else result.__dict__.copy()
+        
+        # Audit 1: violation_types should only exist for violation evaluation
+        if data.get("evaluation") != "violation" and data.get("violation_types"):
+            logger.debug("Clearing violation_types for non-violation evaluation (country: %s)", data.get("country"))
+            data["violation_types"] = []
+        
+        # Audit 2: opposes_us should have aligned_with
+        if data.get("us_stance") == "opposes_us" and not data.get("aligned_with"):
+            logger.debug("Foreign country opposes US but no aligned_with specified (country: %s)", data.get("country"))
+            # Don't auto-fill, just log
+        
+        # Audit 3: country must be present
+        if not data.get("country") or data.get("country") == "":
+            logger.warning("Missing country field, setting to Unknown")
+            data["country"] = "Unknown"
+        
+        # Audit 4: rationale quality check
+        rationale = data.get("rationale", "")
+        if len(rationale) < 20:
+            logger.debug("Low-quality rationale (len=%d, country=%s)", len(rationale), data.get("country"))
+        
+        # Audit 5: confidence bounds check (should already be done, but double-check)
+        conf = data.get("confidence", 0.5)
+        if not (0.0 <= conf <= 1.0):
+            logger.warning("Confidence out of bounds: %.2f, clamping", conf)
+            data["confidence"] = max(0.0, min(1.0, conf))
+        
+        # Return corrected result
+        return PolicyEvaluationResult(
+            statement_id=data.get("statement_id", ""),
+            step_number=data.get("step_number", 1),
+            evaluation=data.get("evaluation", "uncertain"),
+            confidence=data.get("confidence", 0.5),
+            rationale=data.get("rationale", ""),
+            nsar_objective=data.get("nsar_objective", ""),
+            target_audience=data.get("target_audience", ""),
+            ownership_authority=data.get("ownership_authority", ""),
+            department=data.get("department", ""),
+            country=data.get("country", "Unknown"),
+            us_stance=data.get("us_stance", ""),
+            aligned_with=data.get("aligned_with", []),
+            violation_types=data.get("violation_types", []),
+            citations=data.get("citations", []),
+            cross_border_impacts=data.get("cross_border_impacts", []),
+            cascading_effects=data.get("cascading_effects", []),
+        )
+
+    def _compute_confidence(self, eval_val: str, citations: list, rationale: str, llm_confidence: float) -> float:
+        """
+        Compute confidence from evidence signals rather than trusting LLM.
+        
+        Base confidence by evaluation type:
+        - violation/support with citations: 0.70 base
+        - uncertain: 0.50 base
+        
+        Adjustments:
+        + Citation count: +0.05 per valid citation (max +0.15)
+        + Rationale specificity: +0.10 if detailed (>150 chars with specifics)
+        - Auto-downgraded flag: -0.20 if present in rationale
+        
+        Returns: confidence in [0.0, 1.0]
+        """
+        # Base confidence
+        if eval_val in ("violation", "support"):
+            base = 0.70
+        elif eval_val == "uncertain":
+            base = 0.50
+        else:
+            base = 0.40
+        
+        # Citation signal: +0.05 per valid citation (max +0.15)
+        valid_citations = sum(
+            1 for c in citations
+            if c and isinstance(c, str) and len(c) > 10 and "→" in c
+        )
+        citation_boost = min(0.15, valid_citations * 0.05)
+        
+        # Rationale specificity: +0.10 if detailed and specific
+        rationale_boost = 0.0
+        if len(rationale) > 150 and any(kw in rationale.lower() for kw in ["article", "section", "treaty", "unclos", "policy", "regulation"]):
+            rationale_boost = 0.10
+        
+        # Auto-downgrade penalty: -0.20
+        downgrade_penalty = 0.0
+        if "[Auto-downgraded" in rationale:
+            downgrade_penalty = 0.20
+        
+        # Compute final confidence
+        confidence = base + citation_boost + rationale_boost - downgrade_penalty
+        
+        # Clamp to [0.0, 1.0]
+        return max(0.0, min(1.0, confidence))
 
     def _parse_json(self, text: str):
         """Parse JSON text, stripping markdown fences."""
