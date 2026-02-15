@@ -210,7 +210,9 @@ class PolicyEvaluationResult:
     country: str = ""
     step_number: int = 1
     confidence: float = 0.0
-    us_stance: str = ""
+    us_stance: str = ""  # backward compatibility: "self" | "supports_us" | "opposes_us" | "neutral"
+    actor_role: str = ""  # actor-agnostic: "actor_internal" | "impacted_country"
+    stance_to_actor: str = ""  # actor-agnostic: "self" | "supports" | "opposes" | "neutral"
     aligned_with: List[str] = field(default_factory=list)
     violation_types: List[str] = field(default_factory=list)
     citations: List[str] = field(default_factory=list)

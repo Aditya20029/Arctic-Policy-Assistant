@@ -489,7 +489,9 @@ async function sendMessage(){
         const key=prompt('API key required. Enter your API key:');
         if(key){
           localStorage.setItem('arctic_api_key',key);
-          return runEval(text); // retry with new key
+          // Retry by setting input and calling sendMessage() again
+          document.getElementById('chatInput').value = text;
+          return sendMessage();
         }
       }
       let errMsg='Server error ('+resp.status+')';

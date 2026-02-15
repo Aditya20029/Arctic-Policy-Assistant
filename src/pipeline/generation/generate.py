@@ -835,7 +835,7 @@ class GenerationEngine:
                         # If no valid citations, auto-downgrade to uncertain
                         citations = item.get("citations", [])
                         has_valid_citation = any(
-                            c and isinstance(c, str) and len(c) > 10 and "→" in c
+                            c and isinstance(c, str) and len(c) > 10 and ("→" in c or "->" in c)
                             for c in citations
                         )
                         if eval_val in ("violation", "support") and not has_valid_citation:
@@ -877,6 +877,8 @@ class GenerationEngine:
                             department=item.get("department", ""),
                             country=item.get("country", ""),
                             us_stance=item.get("us_stance", ""),
+                            actor_role=item.get("actor_role", ""),
+                            stance_to_actor=item.get("stance_to_actor", ""),
                             aligned_with=item.get("aligned_with", []),
                             violation_types=item.get("violation_types", []),
                             citations=citations,
@@ -974,6 +976,8 @@ class GenerationEngine:
             department=data.get("department", ""),
             country=data.get("country", "Unknown"),
             us_stance=data.get("us_stance", ""),
+            actor_role=data.get("actor_role", ""),
+            stance_to_actor=data.get("stance_to_actor", ""),
             aligned_with=data.get("aligned_with", []),
             violation_types=data.get("violation_types", []),
             citations=data.get("citations", []),

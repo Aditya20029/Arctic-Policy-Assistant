@@ -74,7 +74,11 @@ def create_app():
 
     # ─── Rate Limiting ────────────────────────────────────────
     _rate_limit = {}  # ip → [timestamps]
-    RATE_LIMIT_MAX = int(os.environ.get("API_RATE_LIMIT", "10"))  # requests per minute
+    try:
+        RATE_LIMIT_MAX = int(os.environ.get("API_RATE_LIMIT", "10"))  # requests per minute
+    except (ValueError, TypeError):
+        logger.warning("Invalid API_RATE_LIMIT value, defaulting to 10")
+        RATE_LIMIT_MAX = 10
     RATE_LIMIT_WINDOW = 60  # seconds
 
     # ─── API Key Auth (optional) ──────────────────────────────
@@ -367,8 +371,9 @@ def create_app():
                 run_result.stage_latencies = latencies
                 run_result.stage_latencies["evaluate"] = eval_time
 
-                # Cache
-                engine._run_cache[run_id] = run_result
+                # Cache (use tuple format to match arctic_pipeline.py)
+                import time
+                engine._run_cache[run_id] = (time.time(), run_result)
                 engine.warehouse.record_run(run_result)
 
                 # Final result
