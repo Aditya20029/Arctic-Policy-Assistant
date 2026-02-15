@@ -115,7 +115,12 @@ class PatternMapper:
             self.tokens_used["output"] += response.usage.completion_tokens
             return self._parse_response(text)
         except Exception as e:
-            logger.error(f"Precedent extraction failed: {e}")
+            if "429" in str(e) or "quota" in str(e).lower() or "rate" in str(e).lower():
+                logger.warning("Precedent extraction quota exhausted, skipping remaining chunks: %s", e)
+                self._client = None  # Clear client so future calls fail fast
+                self._openai_client = None
+            else:
+                logger.error("Precedent extraction failed: %s (%s)", e, type(e).__name__)
             return []
 
     # ── JSON parsing ──────────────────────────────────────────────────

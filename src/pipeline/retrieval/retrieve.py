@@ -1,5 +1,6 @@
 import logging
 import re
+import sqlite3
 from collections import defaultdict
 from models.schemas import EvidencePack, PolicyStatement
 from pipeline.retrieval.bm25_retriever import BM25Retriever
@@ -289,12 +290,29 @@ class RetrievalEngine:
             return []
         
         all_statements = []
-        for token in list(tokens)[:10]:
-            try:
-                matches = self.metadata.search_by_text(token)
-                all_statements.extend(matches)
-            except Exception:
-                continue
+        token_list = list(tokens)[:10]
+        # Batch query: single SQL call instead of N individual calls
+        try:
+            if hasattr(self.metadata, 'conn'):
+                where_clauses = []
+                params = []
+                for token in token_list:
+                    pattern = f"%{token}%"
+                    where_clauses.append("(subject LIKE ? OR action LIKE ? OR evidence_quote LIKE ?)")
+                    params.extend([pattern, pattern, pattern])
+                if where_clauses:
+                    sql = f"SELECT data_json FROM statements WHERE {' OR '.join(where_clauses)}"
+                    cursor = self.metadata.conn.execute(sql, params)
+                    all_statements = [self.metadata._row_to_statement(r) for r in cursor.fetchall()]
+            else:
+                # Fallback for non-SQLite metadata stores
+                for token in token_list:
+                    matches = self.metadata.search_by_text(token)
+                    all_statements.extend(matches)
+        except (sqlite3.OperationalError, sqlite3.DatabaseError) as e:
+            logger.warning("Keyword search DB error: %s", e)
+        except Exception as e:
+            logger.debug("Keyword search failed: %s (%s)", e, type(e).__name__)
         
         if countries:
             all_statements = [s for s in all_statements if s.country and canonicalize_country(s.country) in countries]

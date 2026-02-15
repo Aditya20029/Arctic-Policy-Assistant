@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass, field
+from pipeline.retrieval.retrieve import canonicalize_country
 
 logger = logging.getLogger(__name__)
 
@@ -110,10 +111,11 @@ class ExplainabilityEngine:
         """
         contradictions = []
         
-        # Group chains by country
+        # Group chains by canonicalized country
         by_country = {}
         for chain in chains:
-            country = chain.matched_policy.get("country", "unknown")
+            raw_country = chain.matched_policy.get("country", "unknown")
+            country = canonicalize_country(raw_country) if raw_country else "unknown"
             by_country.setdefault(country, []).append(chain)
         
         # Within each country, check for violation+support pairs

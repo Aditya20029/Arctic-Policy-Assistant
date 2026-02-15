@@ -176,20 +176,27 @@ class AnalyticsWarehouse:
                     (str(uuid.uuid4()), run_id, title, rel, outcome)
                 )
 
-            # 5. Insert costs
+            # 5. Insert costs (with USD calculation from pricing table)
+            from config.settings import PRICING
             costs = run_result.cost_breakdown if hasattr(run_result, 'cost_breakdown') else {}
             for stage, tokens in costs.items():
                 if isinstance(tokens, dict):
                     inp = tokens.get("input_tokens", 0)
                     out = tokens.get("output_tokens", 0)
+                    model = tokens.get("model", "")
                 else:
                     inp = 0
                     out = 0
+                    model = ""
+
+                # Calculate cost from pricing table
+                inp_rate, out_rate = PRICING.get(model, (0.0, 0.0))
+                cost_usd = (inp / 1_000_000) * inp_rate + (out / 1_000_000) * out_rate
 
                 self.conn.execute(
                     """INSERT INTO costs (id, run_id, stage, model, input_tokens, output_tokens, cost_usd)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (str(uuid.uuid4()), run_id, stage, "", inp, out, 0.0)
+                    (str(uuid.uuid4()), run_id, stage, model, inp, out, round(cost_usd, 6))
                 )
 
             self.conn.commit()

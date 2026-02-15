@@ -211,10 +211,17 @@ class ConflictDetector:
         return conflicts
     
     def _calculate_severity(self, group_a, group_b):
-        """Calculate conflict severity from evaluation confidence scores."""
+        """Calculate conflict severity from evaluation confidence scores.
+        
+        Uses the maximum confidence from each group (not average) so a single
+        high-confidence finding drives severity appropriately.
+        """
+        max_a = max((e.confidence for e in group_a), default=0.0)
+        max_b = max((e.confidence for e in group_b), default=0.0)
         avg_a = sum(e.confidence for e in group_a) / max(len(group_a), 1)
         avg_b = sum(e.confidence for e in group_b) / max(len(group_b), 1)
-        return (avg_a + avg_b) / 2
+        # Blend: 60% peak confidence + 40% average — rewards high-confidence findings
+        return 0.6 * ((max_a + max_b) / 2) + 0.4 * ((avg_a + avg_b) / 2)
     
     def _severity_label(self, score):
         """Convert numeric severity to label."""

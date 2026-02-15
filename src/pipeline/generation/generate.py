@@ -991,59 +991,34 @@ class GenerationEngine:
         2. If us_stance is "opposes_us" but aligned_with is empty, flag it
         3. If country is missing, set to "Unknown"
         4. If rationale is too short (<20 chars), flag low quality
+        5. Confidence bounds check
         
-        Returns: corrected PolicyEvaluationResult
+        Mutates and returns the same dataclass instance — no dict round-trip.
         """
-        # Convert to dict for easier manipulation
-        data = result.to_dict() if hasattr(result, 'to_dict') else result.__dict__.copy()
-        
         # Audit 1: violation_types should only exist for violation evaluation
-        if data.get("evaluation") != "violation" and data.get("violation_types"):
-            logger.debug("Clearing violation_types for non-violation evaluation (country: %s)", data.get("country"))
-            data["violation_types"] = []
+        if result.evaluation != "violation" and result.violation_types:
+            logger.debug("Clearing violation_types for non-violation evaluation (country: %s)", result.country)
+            result.violation_types = []
         
         # Audit 2: opposes_us should have aligned_with
-        if data.get("us_stance") == "opposes_us" and not data.get("aligned_with"):
-            logger.debug("Foreign country opposes US but no aligned_with specified (country: %s)", data.get("country"))
-            # Don't auto-fill, just log
+        if result.us_stance == "opposes_us" and not result.aligned_with:
+            logger.debug("Foreign country opposes US but no aligned_with specified (country: %s)", result.country)
         
         # Audit 3: country must be present
-        if not data.get("country") or data.get("country") == "":
+        if not result.country:
             logger.warning("Missing country field, setting to Unknown")
-            data["country"] = "Unknown"
+            result.country = "Unknown"
         
         # Audit 4: rationale quality check
-        rationale = data.get("rationale", "")
-        if len(rationale) < 20:
-            logger.debug("Low-quality rationale (len=%d, country=%s)", len(rationale), data.get("country"))
+        if len(result.rationale or "") < 20:
+            logger.debug("Low-quality rationale (len=%d, country=%s)", len(result.rationale or ""), result.country)
         
-        # Audit 5: confidence bounds check (should already be done, but double-check)
-        conf = data.get("confidence", 0.5)
-        if not (0.0 <= conf <= 1.0):
-            logger.warning("Confidence out of bounds: %.2f, clamping", conf)
-            data["confidence"] = max(0.0, min(1.0, conf))
+        # Audit 5: confidence bounds check
+        if not (0.0 <= result.confidence <= 1.0):
+            logger.warning("Confidence out of bounds: %.2f, clamping", result.confidence)
+            result.confidence = max(0.0, min(1.0, result.confidence))
         
-        # Return corrected result
-        return PolicyEvaluationResult(
-            statement_id=data.get("statement_id", ""),
-            step_number=data.get("step_number", 1),
-            evaluation=data.get("evaluation", "uncertain"),
-            confidence=data.get("confidence", 0.5),
-            rationale=data.get("rationale", ""),
-            nsar_objective=data.get("nsar_objective", ""),
-            target_audience=data.get("target_audience", ""),
-            ownership_authority=data.get("ownership_authority", ""),
-            department=data.get("department", ""),
-            country=data.get("country", "Unknown"),
-            us_stance=data.get("us_stance", ""),
-            actor_role=data.get("actor_role", ""),
-            stance_to_actor=data.get("stance_to_actor", ""),
-            aligned_with=data.get("aligned_with", []),
-            violation_types=data.get("violation_types", []),
-            citations=data.get("citations", []),
-            cross_border_impacts=data.get("cross_border_impacts", []),
-            cascading_effects=data.get("cascading_effects", []),
-        )
+        return result
 
     def _compute_confidence(self, eval_val: str, citations: list, rationale: str, llm_confidence: float) -> float:
         """

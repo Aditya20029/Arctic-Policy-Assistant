@@ -462,6 +462,49 @@ class Benchmark:
         }
         self.results["live_results"] = live_results
         
+        # ── Streaming Parity Check ─────────────────────────
+        # Verify run_scenario_streaming() produces identical results
+        if live_results and not live_results[0].get("error"):
+            print(f"\n  Streaming parity check (GT-001)...")
+            try:
+                gt = GROUND_TRUTH[0]
+                countries_to_analyze = set()
+                for c in gt.get("expected_violations", {}).keys():
+                    countries_to_analyze.add(c)
+                for pair in gt.get("expected_conflicts", []):
+                    countries_to_analyze.update(pair)
+                for c in gt.get("expected_supports", []):
+                    countries_to_analyze.add(c)
+                if not countries_to_analyze:
+                    countries_to_analyze = {"United States", "Russia", "Norway", "Canada"}
+                
+                stream_events = list(engine.run_scenario_streaming(
+                    gt["scenario"],
+                    countries=list(countries_to_analyze),
+                    enable_web_search=False,
+                ))
+                complete_event = [e for e in stream_events if e.get("stage") == "complete"]
+                if complete_event:
+                    stream_result = complete_event[0]["result"]
+                    rest_risk = live_results[0].get("actual_risk_level", "")
+                    stream_risk = stream_result.get("compliance_report", {}).get("risk_level", "")
+                    rest_evals = live_results[0].get("total_evaluations", 0)
+                    stream_evals = len(stream_result.get("evaluations", []))
+                    parity = rest_risk == stream_risk and rest_evals == stream_evals
+                    self.results["streaming_parity"] = {
+                        "match": parity,
+                        "rest_risk": rest_risk, "stream_risk": stream_risk,
+                        "rest_evals": rest_evals, "stream_evals": stream_evals,
+                    }
+                    status = "✓ MATCH" if parity else "✗ MISMATCH"
+                    print(f"    {status}: risk={stream_risk}, evals={stream_evals}")
+                else:
+                    print(f"    ✗ No complete event in stream")
+                    self.results["streaming_parity"] = {"match": False, "error": "no_complete_event"}
+            except Exception as e:
+                print(f"    ✗ Streaming error: {e}")
+                self.results["streaming_parity"] = {"match": False, "error": str(e)}
+        
         print(f"\n{'='*60}")
         print(f"BENCHMARK RESULTS")
         print(f"{'='*60}")

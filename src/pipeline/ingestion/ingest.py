@@ -60,8 +60,14 @@ class IngestionPipeline:
             return []
         try:
             raw_texts = parser_map[ext](filepath)
+        except (FileNotFoundError, PermissionError, IsADirectoryError) as e:
+            logger.error("File access error %s: %s", filepath, e)
+            return []
+        except (UnicodeDecodeError, ValueError, json.JSONDecodeError) as e:
+            logger.error("Content decode error %s: %s", filepath, e)
+            return []
         except Exception as e:
-            logger.error("Parse error %s: %s", filepath, e)
+            logger.error("Unexpected parse error %s: %s (%s)", filepath, e, type(e).__name__)
             return []
         doc_id = metadata.doc_id if metadata else str(uuid.uuid4())
         chunks = self._chunk_text(raw_texts, doc_id)
@@ -83,7 +89,7 @@ class IngestionPipeline:
             if raw:
                 return raw
         except ImportError:
-            logger.debug("pdfplumber not installed, trying PyPDF2")
+            logger.warning("pdfplumber not installed, trying PyPDF2. Install: pip install pdfplumber")
         except Exception as e:
             logger.warning("pdfplumber failed on %s: %s — trying PyPDF2", filepath, e)
 
@@ -98,7 +104,7 @@ class IngestionPipeline:
                     raw.append({"text": text, "page": i + 1, "section": None})
             return raw
         except ImportError:
-            logger.warning("Neither pdfplumber nor PyPDF2 installed — cannot parse PDF")
+            logger.error("Neither pdfplumber nor PyPDF2 installed — PDF parsing unavailable. Install: pip install pdfplumber")
         except Exception as e:
             logger.warning("PyPDF2 failed on %s: %s", filepath, e)
 
@@ -111,7 +117,7 @@ class IngestionPipeline:
         try:
             from bs4 import BeautifulSoup
         except ImportError:
-            logger.warning("beautifulsoup4 not installed — cannot parse HTML")
+            logger.error("beautifulsoup4 not installed — HTML parsing unavailable. Install: pip install beautifulsoup4")
             return raw
 
         try:
@@ -148,7 +154,7 @@ class IngestionPipeline:
         try:
             from docx import Document
         except ImportError:
-            logger.warning("python-docx not installed — cannot parse DOCX")
+            logger.error("python-docx not installed — DOCX parsing unavailable. Install: pip install python-docx")
             return raw
 
         try:
