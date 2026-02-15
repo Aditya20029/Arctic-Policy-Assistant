@@ -74,6 +74,8 @@ def create_app():
 
     # ─── Rate Limiting ────────────────────────────────────────
     _rate_limit = {}  # ip → [timestamps]
+    _rate_limit_last_cleanup = [0.0]  # mutable container for nonlocal access
+    _RATE_LIMIT_CLEANUP_INTERVAL = 60  # seconds between cleanups
     try:
         RATE_LIMIT_MAX = int(os.environ.get("API_RATE_LIMIT", "10"))  # requests per minute
     except (ValueError, TypeError):
@@ -109,16 +111,16 @@ def create_app():
             client_ip = request.client.host if request.client else "unknown"
             now = _time.time()
             
-            # Periodic cleanup: evict IPs with no recent activity (every ~100 requests)
-            if len(_rate_limit) > 100 and hash(client_ip) % 100 == 0:
+            # Deterministic cleanup: evict stale IPs every CLEANUP_INTERVAL seconds
+            if now - _rate_limit_last_cleanup[0] > _RATE_LIMIT_CLEANUP_INTERVAL:
                 cleaned = {}
                 for ip, ts_list in _rate_limit.items():
                     recent = [t for t in ts_list if now - t < RATE_LIMIT_WINDOW]
                     if recent:
                         cleaned[ip] = recent
-                    # else: evict IP entirely
                 _rate_limit.clear()
                 _rate_limit.update(cleaned)
+                _rate_limit_last_cleanup[0] = now
             
             timestamps = _rate_limit.get(client_ip, [])
             timestamps = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW]
@@ -275,7 +277,6 @@ def create_app():
     @app.post("/api/v1/scenarios/stream")
     async def stream_scenario(req: ScenarioRequest):
         from fastapi.responses import StreamingResponse
-        import time as _time
 
         if not _is_arctic_relevant(req.scenario):
             def reject():
@@ -289,96 +290,11 @@ def create_app():
                     "United States", "Russia", "Canada", "Norway",
                     "Denmark", "Finland", "Sweden", "Iceland"
                 ]
-
-                # Stage 1: Fact extraction
-                yield f"data: {json.dumps({'stage': 'facts', 'message': 'Extracting scenario facts...'})}\n\n"
-                t0 = _time.time()
-                facts = engine.generation._extract_facts(req.scenario)
-                fact_dicts = [{"step_number": f.step_number, "action": f.action, "actor": f.actor, "location": f.location} for f in facts]
-                yield f"data: {json.dumps({'stage': 'facts_done', 'facts': fact_dicts, 'time': round(_time.time()-t0, 2)})}\n\n"
-
-                # Stage 2: Retrieval
-                yield f"data: {json.dumps({'stage': 'retrieval', 'message': 'Searching knowledge base...'})}\n\n"
-                t0 = _time.time()
-                fact_queries = [f.action[:200] for f in facts if f.action and len(f.action) > 20]
-                latencies = {}
-                evidence, web_context, latencies = engine._parallel_retrieve(
-                    req.scenario, countries, req.enable_web_search, latencies,
-                    extra_queries=fact_queries,
-                )
-                evidence.web_context = [ctx.to_dict() if hasattr(ctx, 'to_dict') else ctx for ctx in web_context]
-                # Build policy source list for frontend
-                policy_sources = []
-                for p in evidence.matched_policies[:20]:
-                    policy_sources.append({
-                        "doc_id": p.doc_id or "",
-                        "country": p.country or "",
-                        "department": p.department or "",
-                        "subject": (p.subject or "")[:100],
-                        "action": (p.action or "")[:150],
-                        "evidence_quote": (p.evidence_quote or "")[:200],
-                        "score": round(evidence.retrieval_scores.get(p.statement_id, 0), 4),
-                    })
-                web_source_list = []
-                for ctx in web_context[:10]:
-                    if hasattr(ctx, 'to_dict'):
-                        cd = ctx.to_dict()
-                    elif isinstance(ctx, dict):
-                        cd = ctx
-                    else:
-                        cd = {}
-                    web_source_list.append({
-                        "title": cd.get("title", ""),
-                        "url": cd.get("url", ""),
-                        "snippet": (cd.get("snippet", "") or "")[:200],
-                        "source_domain": cd.get("source_domain", ""),
-                    })
-                yield f"data: {json.dumps({'stage': 'retrieval_done', 'policies_found': len(evidence.matched_policies), 'web_sources': len(web_context), 'time_kb': round(latencies.get('retrieve', 0), 2), 'time_web': round(latencies.get('web_search', 0), 2), 'time': round(latencies.get('retrieve', 0) + latencies.get('web_search', 0), 2), 'policy_sources': policy_sources, 'web_source_list': web_source_list})}\n\n"
-
-                # Stage 3: Evaluation
-                yield f"data: {json.dumps({'stage': 'evaluation', 'message': 'Evaluating against policies...'})}\n\n"
-                t0 = _time.time()
-                run_result = engine.generation.run_scenario(
-                    req.scenario, evidence, countries=countries, prefetched_facts=facts
-                )
-                eval_time = round(_time.time() - t0, 2)
-
-                # Stream each evaluation as it's available
-                for ev in run_result.evaluations:
-                    ev_dict = ev.to_dict() if hasattr(ev, 'to_dict') else ev.__dict__
-                    yield f"data: {json.dumps({'stage': 'eval_item', 'evaluation': ev_dict})}\n\n"
-
-                yield f"data: {json.dumps({'stage': 'evaluation_done', 'total_evals': len(run_result.evaluations), 'time': eval_time})}\n\n"
-
-                # Stage 4: Analysis (conflicts, precedents, risk)
-                yield f"data: {json.dumps({'stage': 'analysis', 'message': 'Detecting conflicts and scoring risk...'})}\n\n"
-                import uuid as _uuid
-                run_id = str(_uuid.uuid4())
-                run_result.run_id = run_id
-                run_result.scenario_prompt = req.scenario
-                run_result.countries_analyzed = countries
-                run_result.web_references = getattr(evidence, 'web_context', []) or []
-
-                engine._calibrate_confidence(run_result.evaluations, evidence)
-                conflicts = engine.conflict_detector.detect(run_result.evaluations)
-                run_result.policy_conflicts = [c.to_dict() if hasattr(c, 'to_dict') else c.__dict__ for c in conflicts]
-                precedents = engine.precedent_matcher.match(req.scenario, countries)
-                run_result.precedents_matched = precedents
-                risk = engine.risk_scorer.score(run_result.evaluations, conflicts, precedents)
-                chains = engine.explainability.build_chains(run_result)
-                report = engine.compliance_engine.assemble(run_result.evaluations, conflicts, precedents, risk, run_id=run_id)
-                run_result.compliance_report = report
-                run_result.stage_latencies = latencies
-                run_result.stage_latencies["evaluate"] = eval_time
-
-                # Cache (use tuple format to match arctic_pipeline.py)
-                import time
-                engine._run_cache[run_id] = (time.time(), run_result)
-                engine.warehouse.record_run(run_result)
-
-                # Final result
-                yield f"data: {json.dumps({'stage': 'complete', 'result': run_result.to_dict()})}\n\n"
-
+                for event in engine.run_scenario_streaming(
+                    req.scenario, countries=countries,
+                    enable_web_search=req.enable_web_search
+                ):
+                    yield f"data: {json.dumps(event)}\n\n"
             except Exception as e:
                 logger.error(f"Stream failed: {traceback.format_exc()}")
                 yield f"data: {json.dumps({'stage': 'error', 'message': str(e)})}\n\n"

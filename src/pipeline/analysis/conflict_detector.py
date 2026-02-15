@@ -237,6 +237,12 @@ class ConflictDetector:
             conflict_graph[c.policy_a_country].add(c.policy_b_country)
             conflict_graph[c.policy_b_country].add(c.policy_a_country)
         
+        # Build O(1) lookup set for existing conflict pairs
+        existing_pairs = set()
+        for c in direct_conflicts:
+            existing_pairs.add((c.policy_a_country, c.policy_b_country))
+            existing_pairs.add((c.policy_b_country, c.policy_a_country))
+        
         # Find indirect paths
         for country_a in countries:
             visited = {country_a}
@@ -254,13 +260,8 @@ class ConflictDetector:
                     for country_c in conflict_graph.get(country_b, []):
                         if country_c != country_a and country_c not in visited:
                             # Found indirect cascade: A→B→C
-                            # Only add if A↔C is not already a direct conflict
-                            already_direct = any(
-                                (c.policy_a_country == country_a and c.policy_b_country == country_c) or
-                                (c.policy_a_country == country_c and c.policy_b_country == country_a)
-                                for c in direct_conflicts + cascades
-                            )
-                            if not already_direct:
+                            # Only add if A↔C is not already a direct or cascade conflict
+                            if (country_a, country_c) not in existing_pairs:
                                 cascades.append(ConflictRecord(
                                     conflict_id=str(uuid.uuid4()),
                                     policy_a_id="cascade",
@@ -279,6 +280,8 @@ class ConflictDetector:
                                         "Multilateral Arctic Council discussion",
                                     ],
                                 ))
+                                existing_pairs.add((country_a, country_c))
+                                existing_pairs.add((country_c, country_a))
                             next_frontier.append(country_c)
                 
                 frontier = next_frontier

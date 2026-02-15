@@ -43,7 +43,8 @@ def retry_with_backoff(
                     return func(*args, **kwargs)
                 except exceptions as exc:
                     # Never retry quota/429 errors — propagate immediately
-                    if type(exc).__name__ == '_QuotaExhaustedError':
+                    from pipeline.generation.generate import _QuotaExhaustedError
+                    if isinstance(exc, _QuotaExhaustedError):
                         raise
                     last_exception = exc
                     if attempt < max_retries - 1:

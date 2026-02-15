@@ -59,7 +59,18 @@ class URLDownloader:
         Returns:
             List of result dicts with download status for each URL.
         """
-        return asyncio.run(self._download_all_async(manifest))
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        
+        if loop and loop.is_running():
+            # Already inside an async context (e.g. FastAPI) — run in a new thread
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(asyncio.run, self._download_all_async(manifest)).result()
+        else:
+            return asyncio.run(self._download_all_async(manifest))
 
     async def _download_all_async(
         self, manifest: List[Dict[str, Any]]

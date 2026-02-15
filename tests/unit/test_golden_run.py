@@ -807,7 +807,7 @@ class TestLiveContext(unittest.TestCase):
         config = LiveContextConfig(web_search_enabled=True)
         engine = LiveContextEngine(config=config)
         
-        queries = engine._fallback_query_generation(
+        queries = engine._generate_queries(
             "Russia deploys military icebreaker to Northern Sea Route"
         )
         self.assertGreater(len(queries), 0)

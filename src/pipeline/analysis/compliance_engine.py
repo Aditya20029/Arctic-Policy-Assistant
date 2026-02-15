@@ -118,7 +118,9 @@ class ComplianceEngine:
                 return template_summary
             
             from openai import OpenAI
-            client = OpenAI(timeout=60.0)
+            from utils.retry import retry_with_backoff
+            if not hasattr(self, '_llm_client') or self._llm_client is None:
+                self._llm_client = OpenAI(timeout=60.0)
             
             # Build concise context block
             v_countries = defaultdict(list)
@@ -143,7 +145,7 @@ Violations by country:
             if conflict_text:
                 context += f"\nConflicts:\n{conflict_text}"
             
-            response = client.chat.completions.create(
+            response = self._llm_client.chat.completions.create(
                 model="gpt-4o-mini",
                 temperature=0.3,
                 max_tokens=300,
@@ -153,6 +155,15 @@ Violations by country:
                 ],
             )
             llm_summary = response.choices[0].message.content.strip()
+            usage = getattr(response, 'usage', None)
+            input_tokens = usage.prompt_tokens if usage else len(context) // 4
+            output_tokens = usage.completion_tokens if usage else len(llm_summary) // 4
+            self._last_summary_cost = {
+                "model": "gpt-4o-mini",
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+            }
+            logger.info("Executive summary LLM cost: %d input, %d output tokens", input_tokens, output_tokens)
             if len(llm_summary) > 50:
                 return llm_summary
         except Exception as e:

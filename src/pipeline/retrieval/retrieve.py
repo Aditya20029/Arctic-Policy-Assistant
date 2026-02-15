@@ -53,6 +53,7 @@ class RetrievalEngine:
         self.keyword_weight = config.keyword_weight if config else 0.3
         self.max_results = config.max_results if config else 15
         self.score_threshold = config.score_threshold if config else 0.001
+        self.no_external_mode = config.no_external_mode if config else False
         self.enable_query_expansion = config.enable_query_expansion if config else False
         self.max_expansion_queries = config.max_expansion_queries if config else 2
         
@@ -157,15 +158,24 @@ class RetrievalEngine:
         Use GPT-4o-mini to generate additional retrieval queries from the scenario.
         Returns 2-3 targeted queries that find documents the original wouldn't match.
         Falls back to empty list on failure (no API key, timeout, etc.).
+        
+        PRIVACY NOTE: This sends scenario text (truncated to 500 chars) to OpenAI API.
+        Disable web_search_enabled and query expansion if strict data isolation is required.
         """
+        # Production Quality Mode: no_external_mode disables all external API calls
+        if self.no_external_mode:
+            logger.debug("No-external mode: skipping query expansion")
+            return []
+        
         try:
             import os, json as _json
             api_key = os.environ.get("OPENAI_API_KEY", "")
             if not api_key or len(api_key) < 10:
                 return []
             from openai import OpenAI
-            client = OpenAI(timeout=60.0)
-            response = client.chat.completions.create(
+            if not hasattr(self, '_expansion_client') or self._expansion_client is None:
+                self._expansion_client = OpenAI(timeout=60.0)
+            response = self._expansion_client.chat.completions.create(
                 model="gpt-4o-mini",
                 temperature=0.0,
                 max_tokens=200,
@@ -287,7 +297,7 @@ class RetrievalEngine:
                 continue
         
         if countries:
-            all_statements = [s for s in all_statements if canonicalize_country(s.country) in countries or not s.country]
+            all_statements = [s for s in all_statements if s.country and canonicalize_country(s.country) in countries]
         
         scored = {}
         for stmt in all_statements:

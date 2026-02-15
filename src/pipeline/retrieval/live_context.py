@@ -30,23 +30,6 @@ class LiveContextResult:
         }
 
 
-QUERY_GENERATION_PROMPT = """You are an Arctic policy research assistant.
-
-Given this scenario, generate 1-3 targeted web search queries to find recent, relevant policy developments, official statements, or news.
-
-SCENARIO:
-{scenario}
-
-Return ONLY a JSON array of query strings. Example: ["query 1", "query 2"]
-Keep queries short (3-8 words), specific, and focused on:
-- Official government positions
-- Recent policy changes
-- Military or diplomatic developments
-- Treaty or agreement updates
-
-Return ONLY valid JSON array."""
-
-
 class LiveContextEngine:
     """
     Layer 7+: Web Search Enrichment
@@ -76,10 +59,8 @@ class LiveContextEngine:
                 "nato.int", "un.org", "reuters.com", "apnews.com",
             ]
         )
-        
-        # Query generation client (GPT-4o-mini, cheap)
-        self._query_client = None
-        self.query_model = config.query_generation_model if config else "gpt-4o-mini"
+        # Production Quality Mode: strict allowlist = hard reject non-whitelisted
+        self.strict_domain_allowlist = config.strict_domain_allowlist if config else False
         
         self.stats = {
             "searches_executed": 0,
@@ -135,14 +116,7 @@ class LiveContextEngine:
         return final
     
     def _generate_queries(self, scenario: str) -> list[str]:
-        """
-        Generate targeted search queries from the scenario.
-        Uses fast keyword extraction (no LLM call) for speed.
-        """
-        return self._fallback_query_generation(scenario)
-    
-    def _fallback_query_generation(self, scenario: str) -> list[str]:
-        """Simple keyword extraction as fallback query generation."""
+        """Generate targeted search queries from the scenario via keyword extraction."""
         # Extract country names mentioned
         countries = []
         country_keywords = {
@@ -174,16 +148,6 @@ class LiveContextEngine:
             queries.append(f"Arctic {' '.join(action_words[:3])}")
         
         return queries[:self.max_queries] if queries else ["Arctic policy recent developments"]
-    
-    def _get_query_client(self):
-        """Lazy init OpenAI client for query generation."""
-        if self._query_client is None:
-            try:
-                from openai import OpenAI
-                self._query_client = OpenAI(timeout=60.0)
-            except (ImportError, Exception):
-                return None
-        return self._query_client
     
     # Arctic-domain keywords — result MUST contain at least one to pass
     ARCTIC_KEYWORDS = {
@@ -260,8 +224,15 @@ class LiveContextEngine:
             overlap = len(query_tokens & result_tokens)
             base_score = overlap / max(len(query_tokens), 1)
             
-            # Boost: whitelisted authoritative domains
-            is_whitelisted = any(wd in domain for wd in self.domain_whitelist)
+            # Boost: whitelisted authoritative domains (exact or suffix match to prevent spoofing)
+            is_whitelisted = any(domain == wd or domain.endswith("." + wd) for wd in self.domain_whitelist)
+            
+            # Production Quality Mode: strict allowlist = hard reject non-whitelisted
+            if self.strict_domain_allowlist and not is_whitelisted:
+                self.stats["results_filtered"] += 1
+                logger.debug(f"Strict mode: rejecting non-whitelisted domain {domain}")
+                continue
+            
             if is_whitelisted:
                 base_score += 0.20
             

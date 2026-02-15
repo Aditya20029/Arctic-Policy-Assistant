@@ -20,8 +20,19 @@ class PrecedentMatcher:
         self.precedents = []  # loaded from pattern mapper or manual
     
     def load_precedents(self, precedents: list):
-        """Load precedents from pattern mapper extraction or manual input."""
-        self.precedents = precedents
+        """Load precedents from pattern mapper extraction or manual input (deduped)."""
+        existing_ids = set()
+        for p in self.precedents:
+            pid = p.get("precedent_id") if isinstance(p, dict) else getattr(p, "precedent_id", None)
+            if pid:
+                existing_ids.add(pid)
+        for p in precedents:
+            pid = p.get("precedent_id") if isinstance(p, dict) else getattr(p, "precedent_id", None)
+            if pid and pid in existing_ids:
+                continue
+            self.precedents.append(p)
+            if pid:
+                existing_ids.add(pid)
     
     def match(self, scenario: str, countries: list = None) -> list[dict]:
         """

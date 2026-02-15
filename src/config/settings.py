@@ -92,6 +92,7 @@ class RetrievalConfig:
     enable_query_expansion: bool = True
     max_expansion_queries: int = 2
     force_pure_python_bm25: bool = False
+    no_external_mode: bool = False  # Production Quality Mode: disable all external calls
 
 
 # ─── 4b. RerankerConfig ────────────────────────────────────────────
@@ -112,6 +113,8 @@ class GenerationConfig:
         higher = more creative). Fact extraction always uses 0.0.
     max_tokens: max output tokens for evaluation and JSON-fix retry calls.
         Fact extraction is capped at min(max_tokens, 1024).
+    require_evidence_ids: if True, violation/support must have retrieval evidence IDs
+    uncertainty_first: if True, weak/conflicting evidence defaults to uncertain
     """
     llm_provider: str = "openai"
     llm_model: str = "gpt-4o"
@@ -121,6 +124,8 @@ class GenerationConfig:
     strict_citation_check: bool = True
     fact_extraction_provider: str = "openai"
     fact_extraction_model: str = "gpt-4o-mini"
+    require_evidence_ids: bool = False  # Production Quality Mode: hard evidence gating
+    uncertainty_first: bool = False  # Production Quality Mode: default to uncertain if weak
 
 
 # ─── 6. LiveContextConfig ────────────────────────────────────────────
@@ -139,6 +144,7 @@ class LiveContextConfig:
         "defense.gov", "state.gov", "dhs.gov", "arctic-council.org",
         "nato.int", "un.org", "reuters.com", "apnews.com",
     ])
+    strict_domain_allowlist: bool = False  # Production Quality Mode: hard reject non-whitelisted domains
 
 
 # ─── 7. OutputConfig ─────────────────────────────────────────────────
@@ -277,19 +283,29 @@ class PipelineConfig:
             cfg.live_context.search_model = os.environ["WEB_SEARCH_MODEL"]
         if os.getenv("WEB_MAX_RESULTS"):
             try:
-                cfg.live_context.max_web_results = int(os.environ["WEB_MAX_RESULTS"])
+                cfg.live_context.max_web_results = max(1, min(50, int(os.environ["WEB_MAX_RESULTS"])))
             except (ValueError, TypeError):
                 pass  # keep default
         if os.getenv("WEB_MAX_QUERIES"):
             try:
-                cfg.live_context.max_queries_per_scenario = int(os.environ["WEB_MAX_QUERIES"])
+                cfg.live_context.max_queries_per_scenario = max(1, min(10, int(os.environ["WEB_MAX_QUERIES"])))
             except (ValueError, TypeError):
                 pass  # keep default
         if os.getenv("WEB_RELEVANCE_THRESHOLD"):
             try:
-                cfg.live_context.relevance_threshold = float(os.environ["WEB_RELEVANCE_THRESHOLD"])
+                cfg.live_context.relevance_threshold = max(0.0, min(1.0, float(os.environ["WEB_RELEVANCE_THRESHOLD"])))
             except (ValueError, TypeError):
                 pass  # keep default
+        
+        # Production Quality Mode overrides
+        if os.getenv("NO_EXTERNAL_MODE"):
+            cfg.retrieval.no_external_mode = os.environ["NO_EXTERNAL_MODE"].lower() in ("1", "true", "yes")
+        if os.getenv("STRICT_DOMAIN_ALLOWLIST"):
+            cfg.live_context.strict_domain_allowlist = os.environ["STRICT_DOMAIN_ALLOWLIST"].lower() in ("1", "true", "yes")
+        if os.getenv("REQUIRE_EVIDENCE_IDS"):
+            cfg.generation.require_evidence_ids = os.environ["REQUIRE_EVIDENCE_IDS"].lower() in ("1", "true", "yes")
+        if os.getenv("UNCERTAINTY_FIRST"):
+            cfg.generation.uncertainty_first = os.environ["UNCERTAINTY_FIRST"].lower() in ("1", "true", "yes")
 
         return cfg
 

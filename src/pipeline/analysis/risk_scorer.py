@@ -128,7 +128,7 @@ class RiskScoringEngine:
             overall = max(overall, 75.0)
         elif severity_signals >= 4 and overall >= 25:
             overall = max(overall, 50.0)
-        elif severity_signals >= 2:
+        elif severity_signals >= 2 and overall >= 15:
             overall = max(overall, 25.0)
         
         risk_level = self._level(overall)

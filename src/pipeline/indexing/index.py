@@ -93,7 +93,7 @@ class OpenAIEmbedder:
                     self.tokens_used += response.usage.total_tokens
                 except Exception as e:
                     logger.error(f"Embedding batch failed: {e}")
-                    embedded.extend([[0.0] * 1536] * len(batch))
+                    embedded.extend([[0.0] * self.dimension] * len(batch))
             
             # Fill in results and update cache
             for j, idx in enumerate(uncached_indices):
@@ -366,7 +366,7 @@ class IndexingEngine:
                 continue
             stmt = self.id_to_statement[sid]
             stmt_country = self._canon_country(stmt.country) if stmt.country else ""
-            if country_filter and stmt_country and stmt_country not in country_filter:
+            if country_filter and (not stmt_country or stmt_country not in country_filter):
                 continue
             matched.append((stmt, score))
 
@@ -415,7 +415,11 @@ class IndexingEngine:
     
     def _load_chunk_format(self, index_path: str, mapping: dict):
         """Load chunk-based index format from bulk ingestion pipeline."""
-        import faiss
+        try:
+            import faiss
+        except ImportError:
+            logger.error("faiss not installed — cannot load chunk-based index format")
+            return
         
         self.vector_store._index = faiss.read_index(index_path)
         

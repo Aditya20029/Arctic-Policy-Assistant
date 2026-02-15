@@ -428,7 +428,7 @@ For EACH evaluation return:
 - "stance_to_actor": "self" for actor internal, "supports"/"opposes"/"neutral" for impacted countries
 - "aligned_with": for opposing countries, list which other countries share their view
 - "violation_types": if violation, what kind (sovereignty_violation, treaty_breach, etc.)
-- "citations": REQUIRED for violation/support - format as ["source → section → quote"]
+- "citations": REQUIRED for violation/support - format as ["stmt_ID → source → quote"] using the ID field from evidence
 - "cross_border_impacts": downstream effects
 
 BACKWARD COMPATIBILITY: Also include "us_stance" field:
@@ -512,6 +512,10 @@ class GenerationEngine:
         self.max_json_retries = max_json_retries
         self.temperature = config.temperature if config else 0.1
         self.max_tokens = config.max_tokens if config else 4096
+        
+        # Production Quality Mode flags
+        self.require_evidence_ids = config.require_evidence_ids if config else False
+        self.uncertainty_first = config.uncertainty_first if config else False
 
         # Create clients
         if llm_client:
@@ -712,6 +716,7 @@ class GenerationEngine:
             source = policy.doc_id or "Unknown"
             source_url = policy.page_section_link or ""
             country = policy.country or "Unknown"
+            stmt_id = policy.statement_id or f"stmt_{i+1}"
             # Build clean evidence block — prioritize actual text content
             text = policy.action or policy.evidence_quote or ""
             if policy.modality:
@@ -719,7 +724,7 @@ class GenerationEngine:
             else:
                 header = ""
             lines.append(
-                f"\n[Policy {i+1}] (Relevance: {score:.2f})\n"
+                f"\n[Policy {i+1}] ID: {stmt_id} (Relevance: {score:.2f})\n"
                 f"  Source: {source} | Country/Jurisdiction: {country}\n"
                 + (f"  URL: {source_url}\n" if source_url else "")
                 + (f"  Rule: {header.strip()}\n" if header.strip() else "")
@@ -838,7 +843,29 @@ class GenerationEngine:
                             c and isinstance(c, str) and len(c) > 10 and ("→" in c or "->" in c)
                             for c in citations
                         )
-                        if eval_val in ("violation", "support") and not has_valid_citation:
+                        
+                        # Production Quality Mode item #1: require_evidence_ids
+                        # Stricter: violation/support must reference specific retrieval evidence IDs
+                        if self.require_evidence_ids and eval_val in ("violation", "support"):
+                            # Check for evidence IDs in citations (format: "doc_id → section → quote")
+                            # or statement_ids referenced in rationale
+                            # Type-safe: only check strings to prevent TypeError on None/int/etc
+                            has_evidence_id = any(
+                                isinstance(c, str) and ("stmt_" in c or "doc_" in c or "policy_" in c)
+                                for c in citations
+                            ) if has_valid_citation else False
+                            
+                            if not has_evidence_id:
+                                logger.info(
+                                    "Production Quality Mode: downgrading %s to uncertain (no evidence IDs, country: %s)",
+                                    eval_val, item.get("country", "Unknown")
+                                )
+                                eval_val = "uncertain"
+                                original_rationale = item.get("rationale", "")
+                                item["rationale"] = (
+                                    f"[Downgraded: requires evidence IDs in production mode] {original_rationale}"
+                                )
+                        elif eval_val in ("violation", "support") and not has_valid_citation:
                             logger.debug(
                                 "Downgrading %s to uncertain due to missing KB citations (country: %s)",
                                 eval_val, item.get("country", "Unknown")
@@ -856,6 +883,39 @@ class GenerationEngine:
                         except (ValueError, TypeError):
                             llm_conf = 0.5
                         llm_conf = max(0.0, min(1.0, llm_conf))
+
+                        # Production Quality Mode item #5: uncertainty-first policy
+                        # Detect weak evidence signals and downgrade proactively
+                        if self.uncertainty_first and eval_val in ("violation", "support"):
+                            rationale = item.get("rationale", "")
+                            weak_signals = []
+                            
+                            # Check 1: Very short rationale (<50 chars) = weak
+                            if len(rationale) < 50:
+                                weak_signals.append("rationale too short")
+                            
+                            # Check 2: Only 1 citation = weak
+                            valid_citation_count = sum(
+                                1 for c in citations
+                                if c and isinstance(c, str) and len(c) > 10 and ("→" in c or "->" in c)
+                            )
+                            if valid_citation_count <= 1:
+                                weak_signals.append("insufficient citations")
+                            
+                            # Check 3: Hedging language = weak
+                            hedging_words = ["may", "might", "possibly", "perhaps", "unclear", "ambiguous", "could"]
+                            if any(hw in rationale.lower() for hw in hedging_words):
+                                weak_signals.append("hedging language detected")
+                            
+                            if weak_signals:
+                                logger.info(
+                                    "Uncertainty-first mode: downgrading %s to uncertain (weak signals: %s, country: %s)",
+                                    eval_val, ", ".join(weak_signals), item.get("country", "Unknown")
+                                )
+                                eval_val = "uncertain"
+                                item["rationale"] = (
+                                    f"[Uncertainty-first: {', '.join(weak_signals)}] {rationale}"
+                                )
 
                         # COMPUTED CONFIDENCE: calculate from evidence signals
                         computed_conf = self._compute_confidence(

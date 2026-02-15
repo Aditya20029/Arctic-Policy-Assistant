@@ -129,8 +129,8 @@ class BulkLoader:
         """Process a single file. Errors are caught and logged, never propagated."""
         try:
             if self.engine is not None:
-                # Delegate to the full engine pipeline
-                self.engine.build_knowledge_base(
+                # Delegate to the full engine pipeline (single-file method)
+                self.engine.build_knowledge_base_file(
                     filepath, country=country, source_type=source_type, department=department
                 )
             # If no engine, we still mark as completed (dry-run / scan mode)

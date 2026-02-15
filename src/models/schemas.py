@@ -186,10 +186,10 @@ class ScenarioFact:
 
 @dataclass
 class EvidencePack:
-    scenario_facts: List[Dict[str, Any]] = field(default_factory=list)
-    matched_policies: List[Dict[str, Any]] = field(default_factory=list)
-    matched_precedents: List[Dict[str, Any]] = field(default_factory=list)
-    web_context: List[Dict[str, Any]] = field(default_factory=list)
+    scenario_facts: List[Any] = field(default_factory=list)
+    matched_policies: List[Any] = field(default_factory=list)
+    matched_precedents: List[Any] = field(default_factory=list)
+    web_context: List[Any] = field(default_factory=list)
     retrieval_scores: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -253,11 +253,11 @@ class ComplianceReport:
     total_violations: int = 0
     total_supports: int = 0
     us_departments_affected: List[str] = field(default_factory=list)
-    dimensions: List[Dict[str, Any]] = field(default_factory=list)
+    dimensions: List[Any] = field(default_factory=list)
     recommendations: List[str] = field(default_factory=list)
-    evaluations: List[Dict[str, Any]] = field(default_factory=list)
-    conflicts: List[Dict[str, Any]] = field(default_factory=list)
-    precedents: List[Dict[str, Any]] = field(default_factory=list)
+    evaluations: List[Any] = field(default_factory=list)
+    conflicts: List[Any] = field(default_factory=list)
+    precedents: List[Any] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -271,11 +271,11 @@ class ScenarioRunResult:
     run_id: str = field(default_factory=_uuid)
     countries_analyzed: List[str] = field(default_factory=list)
     timestamp: str = field(default_factory=_now)
-    evaluations: List[Dict[str, Any]] = field(default_factory=list)
+    evaluations: List[Any] = field(default_factory=list)
     compliance_report: Optional[ComplianceReport] = None
-    policy_conflicts: List[Dict[str, Any]] = field(default_factory=list)
-    precedents_matched: List[Dict[str, Any]] = field(default_factory=list)
-    web_references: List[Dict[str, Any]] = field(default_factory=list)
+    policy_conflicts: List[Any] = field(default_factory=list)
+    precedents_matched: List[Any] = field(default_factory=list)
+    web_references: List[Any] = field(default_factory=list)
     stage_latencies: Dict[str, float] = field(default_factory=dict)
     cost_breakdown: Dict[str, float] = field(default_factory=dict)
     audit_events: List[Dict[str, Any]] = field(default_factory=list)

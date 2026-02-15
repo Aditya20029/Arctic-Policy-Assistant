@@ -137,7 +137,9 @@ class ArcticPolicyEngine:
         self.config = config or PipelineConfig.from_env()
         self._run_cache = {}  # run_id → (timestamp, ScenarioRunResult)
         self._run_cache_ttl = 3600  # 1 hour TTL
+        self._run_cache_counter = 0  # deterministic cleanup counter
         self._web_timeouts = 0
+        self._thread_pool = None  # lazy-init reusable thread pool
         self._country_profiles = {p.code: p for p in DEFAULT_COUNTRY_PROFILES}
         self._nsar_objectives = []
         self._entity_registry = []
@@ -463,6 +465,90 @@ class ArcticPolicyEngine:
         logger.info(f"Knowledge base build complete: {stats}")
         return stats
     
+    def build_knowledge_base_file(self, filepath: str, source_type: str = "",
+                                  country: str = "", department: str = "",
+                                  extract_precedents: bool = True) -> dict:
+        """
+        Ingest a single file through the full pipeline.
+        
+        Used by BulkLoader to process individual files without requiring
+        a directory wrapper.
+        """
+        stats = {
+            "files_found": 1, "files_processed": 0, "files_skipped": 0,
+            "files_failed": 0, "chunks_created": 0, "statements_extracted": 0,
+            "precedents_extracted": 0,
+        }
+        
+        if not os.path.isfile(filepath):
+            logger.error(f"File not found: {filepath}")
+            stats["files_failed"] = 1
+            return stats
+        
+        try:
+            validation = self.validator.validate(filepath)
+            if not validation.valid:
+                logger.warning(f"Skipping invalid file {filepath}: {validation.reasons}")
+                stats["files_skipped"] = 1
+                return stats
+            
+            metadata = DocumentMetadata(
+                filename=os.path.basename(filepath),
+                source_type=source_type,
+                country=country,
+                department=department,
+                title=os.path.basename(filepath),
+                document_class=source_type or "policy",
+            )
+            chunks = self.ingestion.parse(filepath, metadata)
+            stats["chunks_created"] = len(chunks)
+            
+            if not chunks:
+                logger.warning(f"No chunks from {filepath}")
+                stats["files_skipped"] = 1
+                return stats
+            
+            self.version_tracker.track(filepath, metadata.doc_id, validation.file_hash)
+            
+            statements = self.extractor.extract_from_chunks(chunks)
+            for s in statements:
+                s.country = country
+                s.department = department
+                s.doc_id = metadata.doc_id
+            stats["statements_extracted"] = len(statements)
+            
+            if extract_precedents and self.pattern_mapper:
+                try:
+                    precedents = self.pattern_mapper.extract(chunks)
+                    if precedents:
+                        self.precedent_matcher.load_precedents(precedents)
+                    stats["precedents_extracted"] = len(precedents)
+                except Exception as e:
+                    logger.warning(f"Precedent extraction failed for {filepath}: {e}")
+            
+            if statements:
+                self.indexer.add_statements(statements)
+                self.metadata_store.store_statements(statements)
+            
+            stats["files_processed"] = 1
+            
+            self.audit_log.log_event("ingestion", "file_processed", {
+                "filename": os.path.basename(filepath),
+                "country": country,
+                "chunks": len(chunks),
+                "statements": len(statements),
+            })
+            
+        except Exception as e:
+            logger.error(f"Failed to process {filepath}: {e}")
+            stats["files_failed"] = 1
+            self.audit_log.log_event("ingestion", "file_failed", {
+                "filename": os.path.basename(filepath),
+                "error": str(e)[:200],
+            }, status="error")
+        
+        return stats
+    
     # ─── Bulk Ingestion ────────────────────────────────────────
     
     def bulk_ingest(self, source_dir: str, country: str = "",
@@ -490,10 +576,17 @@ class ArcticPolicyEngine:
         """
         from concurrent.futures import ThreadPoolExecutor
         
+        if self._thread_pool is None:
+            self._thread_pool = ThreadPoolExecutor(max_workers=2)
+        
         # ── Async web search runs on a background thread ──────────
         def _run_async_web_search():
-            effective_web = enable_web_search and self.config.live_context.web_search_enabled
+            # Production Quality Mode: no_external_mode disables web search
+            no_external = self.config.retrieval.no_external_mode if hasattr(self.config.retrieval, 'no_external_mode') else False
+            effective_web = enable_web_search and self.config.live_context.web_search_enabled and not no_external
             if not effective_web:
+                if no_external:
+                    logger.debug("No-external mode: skipping web search")
                 return [], 0.0
             t = time.time()
             try:
@@ -505,9 +598,8 @@ class ArcticPolicyEngine:
                 logger.warning(f"Web search failed: {e}")
                 return [], round(time.time() - t, 3)
         
-        # Fire web search — manual pool so we can abandon on timeout
-        pool = ThreadPoolExecutor(max_workers=1)
-        web_future = pool.submit(_run_async_web_search)
+        # Fire web search on reusable thread pool
+        web_future = self._thread_pool.submit(_run_async_web_search)
         
         # Local retrieval runs on main thread (safe for SQLite/BM25)
         t0 = time.time()
@@ -560,7 +652,6 @@ class ArcticPolicyEngine:
             web_results, web_time = [], 0.0
             self._web_timeouts += 1
         latencies["web_search"] = web_time
-        pool.shutdown(wait=False, cancel_futures=True)
         
         # Web results are already LiveContextResult objects from LiveContextEngine
         web_context = web_results if web_results else []
@@ -697,12 +788,176 @@ class ArcticPolicyEngine:
         # Cache result with timestamp
         self._run_cache[run_id] = (time.time(), run_result)
         
-        # Periodic cleanup: evict stale entries (every ~10 runs)
-        if len(self._run_cache) > 10 and hash(run_id) % 10 == 0:
+        # Deterministic cleanup: evict stale entries every 10 runs
+        self._run_cache_counter += 1
+        if self._run_cache_counter % 10 == 0 and len(self._run_cache) > 10:
             now = time.time()
             self._run_cache = {k: v for k, v in self._run_cache.items() if now - v[0] < self._run_cache_ttl}
         
         return run_result
+    
+    def run_scenario_streaming(self, scenario_prompt: str,
+                               countries: list = None,
+                               enable_web_search: bool = True):
+        """
+        Generator version of run_scenario() that yields progress dicts.
+        
+        Used by the SSE endpoint to stream stage-by-stage progress without
+        duplicating the pipeline logic.
+        
+        Yields dicts with 'stage' key indicating progress:
+          facts, facts_done, retrieval, retrieval_done, evaluation,
+          eval_item, evaluation_done, analysis, complete, error
+        """
+        run_id = str(uuid.uuid4())
+        latencies = {}
+        countries = countries or [
+            "United States", "Russia", "Canada", "Norway",
+            "Denmark", "Finland", "Sweden", "Iceland"
+        ]
+        
+        self.audit_log.log_event("evaluation", "scenario_started", {
+            "run_id": run_id,
+            "scenario": scenario_prompt[:200],
+            "countries": countries,
+        }, run_id=run_id)
+        
+        # Stage 1: Fact extraction
+        yield {"stage": "facts", "message": "Extracting scenario facts..."}
+        t0 = time.time()
+        facts = self.generation._extract_facts(scenario_prompt)
+        latencies["fact_extraction"] = round(time.time() - t0, 3)
+        fact_dicts = [
+            {"step_number": f.step_number, "action": f.action, "actor": f.actor, "location": f.location}
+            for f in facts
+        ]
+        yield {"stage": "facts_done", "facts": fact_dicts, "time": latencies["fact_extraction"]}
+        
+        # Stage 2: Retrieval
+        yield {"stage": "retrieval", "message": "Searching knowledge base..."}
+        fact_queries = [f.action[:200] for f in facts if f.action and len(f.action) > 20]
+        evidence, web_context, latencies = self._parallel_retrieve(
+            scenario_prompt, countries, enable_web_search, latencies,
+            extra_queries=fact_queries,
+        )
+        evidence.web_context = [
+            ctx.to_dict() if hasattr(ctx, 'to_dict') else ctx
+            for ctx in web_context
+        ]
+        # Build source lists for frontend
+        policy_sources = []
+        for p in evidence.matched_policies[:20]:
+            policy_sources.append({
+                "doc_id": p.doc_id or "",
+                "country": p.country or "",
+                "department": p.department or "",
+                "subject": (p.subject or "")[:100],
+                "action": (p.action or "")[:150],
+                "evidence_quote": (p.evidence_quote or "")[:200],
+                "score": round(evidence.retrieval_scores.get(p.statement_id, 0), 4),
+            })
+        web_source_list = []
+        for ctx in web_context[:10]:
+            if hasattr(ctx, 'to_dict'):
+                cd = ctx.to_dict()
+            elif isinstance(ctx, dict):
+                cd = ctx
+            else:
+                cd = {}
+            web_source_list.append({
+                "title": cd.get("title", ""),
+                "url": cd.get("url", ""),
+                "snippet": (cd.get("snippet", "") or "")[:200],
+                "source_domain": cd.get("source_domain", ""),
+            })
+        yield {
+            "stage": "retrieval_done",
+            "policies_found": len(evidence.matched_policies),
+            "web_sources": len(web_context),
+            "time_kb": round(latencies.get("retrieve", 0), 2),
+            "time_web": round(latencies.get("web_search", 0), 2),
+            "time": round(latencies.get("retrieve", 0) + latencies.get("web_search", 0), 2),
+            "policy_sources": policy_sources,
+            "web_source_list": web_source_list,
+        }
+        
+        # Stage 3: Evaluation
+        yield {"stage": "evaluation", "message": "Evaluating against policies..."}
+        t0 = time.time()
+        run_result = self.generation.run_scenario(
+            scenario_prompt, evidence, countries=countries, prefetched_facts=facts
+        )
+        run_result.run_id = run_id
+        run_result.scenario_prompt = scenario_prompt
+        run_result.countries_analyzed = countries
+        run_result.web_references = getattr(evidence, 'web_context', []) or []
+        latencies["evaluate"] = round(time.time() - t0, 3)
+        
+        # Stream each evaluation
+        for ev in run_result.evaluations:
+            ev_dict = ev.to_dict() if hasattr(ev, 'to_dict') else ev.__dict__
+            yield {"stage": "eval_item", "evaluation": ev_dict}
+        
+        yield {"stage": "evaluation_done", "total_evals": len(run_result.evaluations), "time": latencies["evaluate"]}
+        
+        # Stage 4: Analysis
+        yield {"stage": "analysis", "message": "Detecting conflicts and scoring risk..."}
+        
+        self._calibrate_confidence(run_result.evaluations, evidence)
+        
+        t0 = time.time()
+        conflicts = self.conflict_detector.detect(run_result.evaluations)
+        run_result.policy_conflicts = [
+            c.to_dict() if hasattr(c, 'to_dict') else c.__dict__ for c in conflicts
+        ]
+        latencies["conflict_detection"] = round(time.time() - t0, 3)
+        
+        t0 = time.time()
+        precedents = self.precedent_matcher.match(scenario_prompt, countries)
+        run_result.precedents_matched = precedents
+        latencies["precedent_matching"] = round(time.time() - t0, 3)
+        
+        t0 = time.time()
+        risk = self.risk_scorer.score(run_result.evaluations, conflicts, precedents)
+        latencies["risk_scoring"] = round(time.time() - t0, 3)
+        
+        t0 = time.time()
+        chains = self.explainability.build_chains(run_result)
+        latencies["explainability"] = round(time.time() - t0, 3)
+        
+        t0 = time.time()
+        report = self.compliance_engine.assemble(
+            run_result.evaluations, conflicts, precedents, risk, run_id=run_id
+        )
+        run_result.compliance_report = report
+        latencies["compliance_report"] = round(time.time() - t0, 3)
+        
+        run_result.stage_latencies = latencies
+        run_result.cost_breakdown = self.generation.get_costs()
+        
+        # Audit + cache + warehouse
+        self.audit_log.log_event("evaluation", "scenario_complete", {
+            "run_id": run_id,
+            "risk_level": report.risk_level,
+            "risk_score": report.risk_score,
+            "violations": report.total_violations,
+            "supports": report.total_supports,
+            "conflicts": len(conflicts),
+            "precedents": len(precedents),
+        }, run_id=run_id)
+        
+        try:
+            self.warehouse.record_run(run_result)
+        except Exception as e:
+            logger.warning(f"Warehouse recording failed: {e}")
+        
+        self._run_cache[run_id] = (time.time(), run_result)
+        self._run_cache_counter += 1
+        if self._run_cache_counter % 10 == 0 and len(self._run_cache) > 10:
+            now = time.time()
+            self._run_cache = {k: v for k, v in self._run_cache.items() if now - v[0] < self._run_cache_ttl}
+        
+        yield {"stage": "complete", "result": run_result.to_dict()}
     
     # ─── Export ────────────────────────────────────────────────
     
@@ -913,3 +1168,11 @@ class ArcticPolicyEngine:
     def add_validator(self, validator_fn: Callable):
         """Add a custom document validation function."""
         self.validator.add_custom_validator(validator_fn)
+    
+    def close(self):
+        """Clean up resources (thread pool, BM25 index, etc.)."""
+        if self._thread_pool is not None:
+            self._thread_pool.shutdown(wait=False)
+            self._thread_pool = None
+        if hasattr(self, 'indexer') and hasattr(self.indexer, 'bm25') and hasattr(self.indexer.bm25, 'close'):
+            self.indexer.bm25.close()
