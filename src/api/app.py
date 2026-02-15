@@ -16,6 +16,10 @@ import sys
 import traceback
 from typing import Optional
 
+# ─── OpenMP Conflict Prevention ───────────────────────────────
+# Prevent hard crash when reranker (PyTorch) and numpy load different OpenMP runtimes
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
+
 # ─── Path Setup ────────────────────────────────────────────────
 _SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SRC not in sys.path:
@@ -59,7 +63,7 @@ def create_app():
 
     # CORS — use explicit origins when credentials are enabled;
     # fall back to permissive only for local development
-    _cors_origins = os.environ.get("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",")
+    _cors_origins = [x.strip() for x in os.environ.get("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",")]
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origins,
@@ -100,6 +104,18 @@ def create_app():
             import time as _time
             client_ip = request.client.host if request.client else "unknown"
             now = _time.time()
+            
+            # Periodic cleanup: evict IPs with no recent activity (every ~100 requests)
+            if len(_rate_limit) > 100 and hash(client_ip) % 100 == 0:
+                cleaned = {}
+                for ip, ts_list in _rate_limit.items():
+                    recent = [t for t in ts_list if now - t < RATE_LIMIT_WINDOW]
+                    if recent:
+                        cleaned[ip] = recent
+                    # else: evict IP entirely
+                _rate_limit.clear()
+                _rate_limit.update(cleaned)
+            
             timestamps = _rate_limit.get(client_ip, [])
             timestamps = [t for t in timestamps if now - t < RATE_LIMIT_WINDOW]
             if len(timestamps) >= RATE_LIMIT_MAX:

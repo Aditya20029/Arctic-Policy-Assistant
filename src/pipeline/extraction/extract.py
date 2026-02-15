@@ -126,7 +126,7 @@ class OpenAILLMExtractor(BaseExtractor):
         if self._client is None:
             try:
                 from openai import OpenAI
-                self._client = OpenAI(api_key=self.api_key) if self.api_key else OpenAI()
+                self._client = OpenAI(api_key=self.api_key, timeout=60.0) if self.api_key else OpenAI(timeout=60.0)
             except ImportError:
                 raise ImportError("Install openai: pip install openai")
         return self._client

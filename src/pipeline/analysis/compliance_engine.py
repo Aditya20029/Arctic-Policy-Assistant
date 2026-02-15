@@ -118,7 +118,7 @@ class ComplianceEngine:
                 return template_summary
             
             from openai import OpenAI
-            client = OpenAI()
+            client = OpenAI(timeout=60.0)
             
             # Build concise context block
             v_countries = defaultdict(list)
