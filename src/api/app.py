@@ -219,7 +219,7 @@ def create_app():
     async def dashboard():
         gui_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gui", "index.html")
         if os.path.exists(gui_path):
-            with open(gui_path, "r") as f:
+            with open(gui_path, "r", encoding="utf-8") as f:
                 return HTMLResponse(content=f.read())
         return HTMLResponse(content="<h1>Arctic Policy Engine</h1><p>Dashboard not found. API available at /docs</p>")
 

@@ -7,144 +7,317 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --bg:#0a0e1a;--card:#111827;--card2:#1a2236;--border:#1e293b;
-  --text:#e2e8f0;--muted:#94a3b8;--dim:#475569;
-  --accent:#3b82f6;--accent2:#6366f1;
-  --red:#ef4444;--orange:#f97316;--yellow:#eab308;--green:#22c55e;--cyan:#06b6d4;
+
+/* ── Dark Theme (default) ── */
+:root,[data-theme="dark"]{
+  --bg:#09090b;--card:#0f0f12;--card2:#141418;--border:#1c1c24;
+  --text:#e6edf3;--muted:#8b949e;--dim:#484f58;
+  --accent:#58a6ff;--accent2:#3fb950;--accent3:#f0883e;--accent4:#f778ba;--accent5:#bc8cff;
+  --red:#f85149;--green:#3fb950;--yellow:#d29922;--cyan:#39d2c0;--blue:#58a6ff;--purple:#bc8cff;--orange:#f0883e;--pink:#f778ba;
+  --v-color:#f85149;--s-color:#3fb950;--n-color:#8b949e;
+  --gauge-low:#3fb950;--gauge-med:#d29922;--gauge-high:#f0883e;--gauge-crit:#f85149;
+  --gradient-start:#58a6ff;--gradient-end:#bc8cff;
   --font:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',monospace;
+  --shadow:0 2px 12px rgba(0,0,0,.4);
+  --glow:0 0 20px rgba(88,166,255,.08);
 }
+
+/* ── Light Theme ── */
+[data-theme="light"]{
+  --bg:#f6f8fa;--card:#ffffff;--card2:#f0f3f6;--border:#d1d9e0;
+  --text:#1f2328;--muted:#59636e;--dim:#8b949e;
+  --accent:#0969da;--accent2:#1a7f37;--accent3:#cf6e0e;--accent4:#bf3989;--accent5:#8250df;
+  --red:#cf222e;--green:#1a7f37;--yellow:#9a6700;--cyan:#0e8a7e;--blue:#0969da;--purple:#8250df;--orange:#cf6e0e;--pink:#bf3989;
+  --v-color:#cf222e;--s-color:#1a7f37;--n-color:#59636e;
+  --gauge-low:#1a7f37;--gauge-med:#9a6700;--gauge-high:#cf6e0e;--gauge-crit:#cf222e;
+  --gradient-start:#0969da;--gradient-end:#8250df;
+  --shadow:0 1px 4px rgba(0,0,0,.08);
+  --glow:none;
+}
+
 html,body{height:100%;overflow:hidden}
-body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;flex-direction:column;transition:background .3s,color .3s}
 
 /* ── Topbar ── */
-.topbar{height:44px;background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0}
-.topbar-title{font-size:12px;font-weight:700;letter-spacing:1.5px;color:var(--text)}
-.topbar .badge{font-size:9px;padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;font-weight:600}
-.status{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:11px;color:var(--muted)}
-.status-dot{width:7px;height:7px;border-radius:50%}
-.status-dot.ok{background:var(--green)}.status-dot.err{background:var(--red)}
-.kb-count{font-size:10px;color:var(--dim);margin-left:8px}
+.topbar{height:52px;background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:14px;flex-shrink:0;box-shadow:var(--shadow)}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-logo{font-size:18px;background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;font-weight:800}
+.topbar-title{font-size:13px;font-weight:700;letter-spacing:1.2px;background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.topbar .badge{font-size:9px;padding:2px 8px;border-radius:99px;background:linear-gradient(135deg,var(--accent),var(--accent5));color:#fff;font-weight:700;letter-spacing:.3px}
+.status{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:11px;color:var(--muted);font-weight:500}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);transition:background .3s,box-shadow .3s}
+.status-dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
+.kb-count{font-size:10px;color:var(--dim);margin-left:4px}
 
-/* ── Main Layout ── */
-.main{display:flex;flex:1;overflow:hidden}
+/* Theme toggle */
+.theme-wrap{display:flex;align-items:center;gap:6px;margin-left:8px;flex-shrink:0}
+.theme-icon-moon,.theme-icon-sun{font-size:16px;transition:color .3s,text-shadow .3s,opacity .3s}
+.theme-icon-moon{color:var(--accent);text-shadow:0 0 8px var(--accent);opacity:1}
+.theme-icon-sun{color:var(--dim);text-shadow:none;opacity:.4}
+[data-theme="light"] .theme-icon-moon{color:var(--dim);text-shadow:none;opacity:.4}
+[data-theme="light"] .theme-icon-sun{color:var(--yellow);text-shadow:0 0 10px var(--yellow);opacity:1}
+.theme-toggle{width:36px;height:20px;border-radius:99px;background:var(--border);border:none;cursor:pointer;position:relative;transition:background .3s;flex-shrink:0}
+.theme-toggle::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:var(--accent);top:2px;left:2px;transition:transform .3s,background .3s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+[data-theme="light"] .theme-toggle::after{transform:translateX(16px)}
 
-/* ── Left: Chat Panel ── */
-.chat-panel{width:55%;min-width:400px;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--bg)}
-.chat-messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+/* ── Tab Bar ── */
+.tab-bar{display:flex;background:var(--card);border-bottom:1px solid var(--border);flex-shrink:0;padding:0 20px}
+.tab-btn{padding:11px 22px;font-size:12px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--dim);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:var(--font);transition:color .2s,border-color .2s}
+.tab-btn:hover{color:var(--muted)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-badge{font-size:9px;padding:1px 6px;border-radius:99px;background:var(--accent);color:#fff;margin-left:6px;font-weight:700;vertical-align:middle}
+
+/* ── Tab Content ── */
+.tab-content{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.tab-pane{display:none;flex:1;overflow:hidden;flex-direction:column}
+.tab-pane.active{display:flex}
+
+/* ── Chat Panel (Tab 1) ── */
+.chat-messages{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:10px}
 .chat-messages::-webkit-scrollbar{width:4px}
 .chat-messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
 
 /* Message bubbles */
-.msg{max-width:90%;padding:12px 16px;border-radius:12px;font-size:13px;line-height:1.6;animation:fadeIn .3s ease}
-.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
-.msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--border);border-bottom-left-radius:4px}
-.msg.ai .stage-label{font-size:10px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
-.msg.ai .stream-text{white-space:pre-wrap;word-break:break-word}
-.msg.ai .eval-inline{margin-top:8px;padding:8px 10px;background:var(--bg);border-radius:6px;border-left:3px solid var(--dim);font-size:12px}
-.msg.ai .eval-inline.violation{border-left-color:var(--red)}
-.msg.ai .eval-inline.support{border-left-color:var(--green)}
-.msg.ai .eval-inline.uncertain{border-left-color:var(--yellow)}
-.eval-inline .ev-country{font-weight:600}.eval-inline .ev-dept{color:var(--muted);font-size:11px}
-.eval-inline .ev-badge{display:inline-block;font-size:9px;padding:1px 6px;border-radius:3px;font-weight:600;margin-left:6px}
-.eval-inline .ev-badge.violation{background:rgba(239,68,68,.2);color:var(--red)}
-.eval-inline .ev-badge.support{background:rgba(34,197,94,.2);color:var(--green)}
-.eval-inline .ev-badge.uncertain{background:rgba(234,179,8,.2);color:var(--yellow)}
-.eval-inline .ev-rationale{color:var(--muted);margin-top:3px;font-size:11px}
-.eval-inline .ev-stance{font-size:10px;margin-top:2px}
-.eval-inline .ev-stance.opposes_us{color:var(--red)}.eval-inline .ev-stance.supports_us{color:var(--green)}.eval-inline .ev-stance.neutral{color:var(--yellow)}.eval-inline .ev-stance.self{color:var(--cyan)}
+.msg{max-width:80%;padding:12px 16px;border-radius:12px;font-size:13px;line-height:1.6;animation:fadeIn .25s ease}
+.msg.user{align-self:flex-end;background:var(--card2);border:1px solid var(--accent);border-bottom-right-radius:4px;color:var(--text)}
+.msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--border);border-bottom-left-radius:4px;box-shadow:var(--glow)}
 
-@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* ── Thinking block (LLM-style reasoning trace) ── */
+.think-block{margin-bottom:8px}
+.think-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;padding:6px 0;user-select:none}
+.think-arrow{font-size:10px;color:var(--dim);transition:transform .2s;display:inline-block;width:12px}
+.think-toggle.open .think-arrow{transform:rotate(90deg)}
+.think-label{font-size:11px;font-weight:600;color:var(--accent);letter-spacing:.3px}
+.think-elapsed{font-size:10px;color:var(--dim);font-family:var(--mono);margin-left:auto}
+.think-spinner{width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.think-content{overflow:hidden;transition:max-height .3s ease;max-height:2000px;padding:4px 0 4px 20px;border-left:2px solid var(--accent);margin-left:5px;opacity:.85}
+.think-content.collapsed{max-height:0;padding:0 0 0 20px}
+.think-line{font-size:11px;font-family:var(--mono);color:var(--dim);line-height:1.7;padding:1px 0;animation:lineIn .2s ease}
+.think-line .tl-stage{color:var(--blue);font-weight:600}
+.think-line .tl-detail{color:var(--dim)}
+.think-line .tl-done{color:var(--green)}
+.think-line .tl-eval{color:var(--dim)}
+@keyframes lineIn{from{opacity:0}to{opacity:1}}
+
+/* ── Result section (final answer after thinking) ── */
+.result-section{font-size:13px;line-height:1.7;color:var(--text)}
+.result-section .result-heading{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-top:12px;margin-bottom:6px}
+.result-section .result-heading:first-child{margin-top:0}
+.result-risk{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.result-risk-num{font-size:28px;font-weight:700;font-family:var(--mono);color:var(--accent)}
+.result-risk-label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.result-stats{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:8px}
+.result-stats strong{color:var(--text)}
+.result-text{font-size:12px;color:var(--muted);line-height:1.7}
+.result-list{list-style:decimal;padding-left:16px;font-size:12px;color:var(--muted);line-height:1.8;margin-top:4px}
+.result-conflicts{margin-top:4px}
+.result-conflict{font-size:12px;color:var(--muted);padding:4px 0;border-bottom:1px solid var(--border)}
+.result-conflict:last-child{border-bottom:none}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 .typing-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite;margin-right:3px}
 .typing-dot:nth-child(2){animation-delay:.2s}.typing-dot:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
 
 /* Input bar */
-.chat-input-bar{padding:12px 16px;background:var(--card);border-top:1px solid var(--border);display:flex;gap:8px}
+.chat-input-bar{padding:12px 20px;background:var(--card);border-top:1px solid var(--border);display:flex;gap:8px}
 .chat-input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:13px;font-family:var(--font);resize:none;outline:none;min-height:42px;max-height:120px}
 .chat-input:focus{border-color:var(--accent)}
 .chat-input::placeholder{color:var(--dim)}
-.send-btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:0 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);transition:background .2s}
-.send-btn:hover{background:var(--accent2)}
+.send-btn{background:linear-gradient(135deg,var(--accent),var(--accent5));color:#fff;border:none;border-radius:8px;padding:0 22px;font-size:13px;font-weight:700;cursor:pointer;font-family:var(--font);transition:opacity .2s;letter-spacing:.3px}
+.send-btn:hover{opacity:.85}
 .send-btn:disabled{opacity:.4;cursor:not-allowed}
 
-/* ── Right: Visuals Panel ── */
-.visuals-panel{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px;background:var(--bg)}
-.visuals-panel::-webkit-scrollbar{width:4px}
-.visuals-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
-.vis-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-size:13px;text-align:center}
-.vis-section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
-.vis-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:12px}
 
-/* Risk gauge */
-.risk-row{display:flex;align-items:center;gap:16px}
-.risk-score{font-size:36px;font-weight:700;font-family:var(--mono)}
-.risk-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:1px}
-.risk-bar{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
-.risk-fill{height:100%;border-radius:4px;transition:width .6s ease}
+/* ── References Panel (Tab 2) ── */
+.ref-panel{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+.ref-panel::-webkit-scrollbar{width:4px}
+.ref-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.ref-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-size:13px;text-align:center}
 
-/* Stat cards */
-.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.stat-card{background:var(--card2);border-radius:8px;padding:12px;text-align:center}
-.stat-val{font-size:22px;font-weight:700;font-family:var(--mono)}
-.stat-lbl{font-size:10px;color:var(--muted);margin-top:2px}
+/* Summary bar */
+.ref-summary{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;box-shadow:var(--glow)}
+.ref-summary-title{font-size:13px;font-weight:700;background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.ref-summary-stats{display:flex;gap:12px;margin-left:auto}
+.ref-summary-stat{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:4px}
+.ref-summary-stat strong{color:var(--accent);font-size:13px;font-family:var(--mono)}
 
-/* Dept / Country cards */
-.dept-grid{display:flex;flex-direction:column;gap:6px}
-.dept-card{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card2);border-radius:6px;border-left:3px solid var(--dim)}
-.dept-card.violation{border-left-color:var(--red)}.dept-card.support{border-left-color:var(--green)}.dept-card.uncertain{border-left-color:var(--yellow)}
-.dept-name{font-size:12px;font-weight:600;flex:1}
-.dept-eval{font-size:10px;font-weight:600;padding:2px 8px;border-radius:3px}
-.dept-eval.violation{background:rgba(239,68,68,.15);color:var(--red)}
-.dept-eval.support{background:rgba(34,197,94,.15);color:var(--green)}
-.dept-eval.uncertain{background:rgba(234,179,8,.15);color:var(--yellow)}
-.dept-detail{font-size:11px;color:var(--muted);max-width:60%}
+/* Section */
+.ref-section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;box-shadow:var(--shadow);transition:border-color .2s}
+.ref-section:hover{border-color:var(--accent)}
+.ref-section-header{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.ref-section-icon{font-size:16px}
+.ref-section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);flex:1}
+.ref-section-count{font-size:9px;padding:2px 8px;border-radius:99px;background:var(--accent);color:#fff;font-weight:700}
 
-/* Foreign impact */
-.country-card{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card2);border-radius:6px;border-left:3px solid var(--dim)}
-.country-card.opposes_us{border-left-color:var(--red)}.country-card.supports_us{border-left-color:var(--green)}.country-card.neutral{border-left-color:var(--yellow)}
-.country-flag{font-size:18px}
-.country-name{font-size:12px;font-weight:600;min-width:80px}
-.country-stance{font-size:10px;font-weight:600;padding:2px 8px;border-radius:3px}
-.country-stance.opposes_us{background:rgba(239,68,68,.15);color:var(--red)}
-.country-stance.supports_us{background:rgba(34,197,94,.15);color:var(--green)}
-.country-stance.neutral{background:rgba(234,179,8,.15);color:var(--yellow)}
-.country-detail{font-size:11px;color:var(--muted);flex:1}
-.country-aligned{font-size:10px;color:var(--orange);margin-top:2px}
+/* Sub-group (e.g. by country) */
+.ref-subgroup{margin-bottom:12px}
+.ref-subgroup:last-child{margin-bottom:0}
+.ref-subgroup-title{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--accent2);margin-bottom:8px;padding-left:2px}
 
-/* Conflicts */
-.conflict-card{padding:10px 12px;background:var(--card2);border-radius:6px;border-left:3px solid var(--orange)}
-.conflict-countries{font-size:12px;font-weight:600}
-.conflict-type{font-size:10px;color:var(--orange);margin-top:2px}
-.conflict-explain{font-size:11px;color:var(--muted);margin-top:4px}
+/* Item cards */
+.ref-list{display:flex;flex-direction:column;gap:8px}
+.ref-card{padding:12px 14px;background:var(--card2);border-radius:8px;border:1px solid var(--border);transition:border-color .2s,box-shadow .2s}
+.ref-card:hover{border-color:var(--accent);box-shadow:var(--glow)}
+.ref-card-head{display:flex;align-items:flex-start;gap:8px}
+.ref-card-num{font-size:10px;font-weight:700;font-family:var(--mono);color:#fff;background:var(--accent);width:22px;height:22px;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.ref-card-title{font-size:12px;font-weight:600;color:var(--text);line-height:1.4;flex:1}
+.ref-card-title a{color:var(--accent);text-decoration:none}
+.ref-card-title a:hover{text-decoration:underline;color:var(--gradient-end)}
+.ref-card-body{padding-left:30px;margin-top:4px}
+.ref-card-domain{font-size:10px;color:var(--cyan);display:inline-flex;align-items:center;gap:4px;padding:1px 8px;background:var(--card);border-radius:3px;margin-bottom:4px;border:1px solid var(--border)}
+.ref-card-snippet{font-size:11px;color:var(--muted);line-height:1.6;margin-top:4px}
+.ref-card-quote{font-size:11px;color:var(--dim);line-height:1.5;margin-top:4px;font-style:italic;padding-left:10px;border-left:2px solid var(--accent5)}
+.ref-card-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ref-card-tag{font-size:9px;padding:2px 8px;border-radius:3px;background:var(--card);color:var(--accent3);font-weight:600;border:1px solid var(--accent3)}
+.ref-card-field{font-size:11px;color:var(--muted);line-height:1.5;margin-top:3px}
+.ref-card-field strong{color:var(--muted);font-weight:600}
 
-/* Executive summary */
-.exec-summary{font-size:12px;line-height:1.7;color:var(--muted);padding:12px;background:var(--card2);border-radius:6px;border-left:3px solid var(--accent)}
+/* Citation list */
+.cite-list{display:flex;flex-direction:column;gap:4px}
+.cite-item{padding:8px 12px;background:var(--card2);border-radius:6px;font-size:11px;color:var(--muted);line-height:1.5;display:flex;gap:8px;align-items:flex-start;border:1px solid var(--border)}
+.cite-num{font-size:9px;font-weight:700;font-family:var(--mono);color:var(--accent5);flex-shrink:0;margin-top:2px}
+
+/* ── Visualizations Panel (Tab 3) ── */
+.viz-scroll{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px}
+.viz-scroll::-webkit-scrollbar{width:4px}
+.viz-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.viz-empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim);font-size:13px;text-align:center}
+.viz-section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;box-shadow:var(--shadow);transition:border-color .2s}
+.viz-section:hover{border-color:var(--accent)}
+.viz-heading{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.viz-heading .vh-count{font-size:9px;padding:2px 7px;border-radius:99px;background:var(--accent);color:#fff;font-weight:700}
+
+/* Two-column grid for charts */
+.viz-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:800px){.viz-row{grid-template-columns:1fr}}
+
+/* Stat row */
+.stat-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+@media(max-width:800px){.stat-row{grid-template-columns:repeat(3,1fr)}}
+.stat-card{background:var(--card2);border-radius:8px;padding:14px 10px;text-align:center;border:1px solid var(--border);transition:border-color .2s,transform .2s}
+.stat-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.stat-val{font-size:24px;font-weight:700;font-family:var(--mono)}
+.stat-lbl{font-size:9px;color:var(--dim);margin-top:3px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+
+/* SVG charts */
+.chart-center{display:flex;justify-content:center;align-items:center}
+.gauge-wrap{position:relative;width:180px;height:100px}
+.gauge-wrap svg{width:180px;height:100px}
+.gauge-val{position:absolute;bottom:4px;left:0;right:0;text-align:center}
+.gauge-num{font-size:28px;font-weight:700;font-family:var(--mono)}
+.gauge-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.donut-wrap{position:relative;width:160px;height:160px}
+.donut-wrap svg{width:160px;height:160px}
+.donut-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.donut-center-num{font-size:22px;font-weight:700;font-family:var(--mono);color:var(--accent)}
+.donut-center-lbl{font-size:9px;color:var(--dim);text-transform:uppercase}
+.donut-legend{display:flex;flex-direction:column;gap:6px;margin-left:20px}
+.donut-legend-item{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.donut-legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+
+/* Horizontal bar chart */
+.hbar-chart{display:flex;flex-direction:column;gap:8px}
+.hbar-row{display:flex;align-items:center;gap:10px}
+.hbar-label{width:120px;font-size:11px;color:var(--muted);flex-shrink:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar-track{flex:1;height:18px;background:var(--bg);border-radius:3px;overflow:hidden;position:relative}
+.hbar-fill{height:100%;border-radius:3px;transition:width .5s ease;min-width:2px}
+.hbar-val{width:30px;font-size:10px;font-family:var(--mono);color:var(--dim);text-align:right;flex-shrink:0}
+.hbar-fill-v{background:var(--v-color)}
+.hbar-fill-s{background:var(--s-color)}
+.hbar-fill-n{background:var(--n-color)}
+
+/* Categorized eval sections */
+.cat-section{margin-bottom:2px}
+.cat-header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card2);border-radius:6px;cursor:pointer;user-select:none;margin-bottom:6px;border-left:3px solid var(--accent);transition:background .15s}
+.cat-header:hover{background:var(--border)}
+.cat-arrow{font-size:9px;color:var(--dim);transition:transform .2s;display:inline-block;width:10px}
+.cat-header.open .cat-arrow{transform:rotate(90deg)}
+.cat-title{font-size:11px;font-weight:600;color:var(--text);flex:1}
+.cat-count{font-size:10px;font-weight:700;font-family:var(--mono);color:var(--accent)}
+.cat-items{overflow:hidden;transition:max-height .3s ease;max-height:2000px;display:flex;flex-direction:column;gap:4px;padding-left:12px}
+.cat-items.collapsed{max-height:0;overflow:hidden}
+.cat-item{padding:8px 12px;background:var(--bg);border-radius:4px;border-left:2px solid var(--dim);font-size:11px;line-height:1.6;transition:border-color .15s}
+.cat-item:hover{border-left-color:var(--accent)}
+.cat-item-head{display:flex;align-items:center;gap:6px;color:var(--text);font-weight:500}
+.cat-item-head .ci-flag{font-size:14px}
+.cat-item-head .ci-dept{color:var(--dim);font-weight:400;margin-left:auto;font-size:10px}
+.cat-item-rationale{color:var(--dim);font-size:10px;margin-top:3px;line-height:1.5}
+
+/* Conflict cards */
+.conflict-list{display:flex;flex-direction:column;gap:6px}
+.conflict-card{padding:10px 14px;background:var(--card2);border-radius:6px;border-left:3px solid var(--orange)}
+.conflict-parties{font-size:12px;font-weight:600;color:var(--text)}
+.conflict-type{font-size:10px;color:var(--dim);margin-top:2px;text-transform:uppercase;letter-spacing:.3px}
+.conflict-explain{font-size:11px;color:var(--dim);margin-top:4px;line-height:1.5}
+
+/* Exec summary */
+.exec-summary{font-size:12px;line-height:1.7;color:var(--muted);padding:14px;background:var(--card2);border-radius:6px;border-left:3px solid var(--accent)}
+
+/* Recommendations */
+.rec-list{list-style:none;counter-reset:rec;padding:0}
+.rec-list li{counter-increment:rec;padding:8px 12px 8px 36px;background:var(--card2);border-radius:6px;font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:6px;position:relative}
+.rec-list li::before{content:counter(rec);position:absolute;left:10px;top:8px;font-size:11px;font-weight:700;font-family:var(--mono);color:var(--accent2)}
+
+/* Stacked bar chart */
+.sbar-chart{display:flex;flex-direction:column;gap:10px}
+.sbar-row{display:flex;align-items:center;gap:8px}
+.sbar-label{width:100px;font-size:11px;color:var(--muted);flex-shrink:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbar-track{flex:1;height:16px;background:var(--bg);border-radius:3px;display:flex;overflow:hidden}
+.sbar-seg{height:100%;transition:width .5s ease;min-width:0}
+.sbar-seg-v{background:var(--v-color)}
+.sbar-seg-s{background:var(--s-color)}
+.sbar-seg-n{background:var(--n-color)}
+.sbar-val{width:28px;font-size:10px;font-family:var(--mono);color:var(--dim);text-align:right;flex-shrink:0}
+.sbar-legend{display:flex;gap:14px;margin-top:8px;justify-content:center}
+.sbar-legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--dim)}
+.sbar-legend-dot{width:8px;height:8px;border-radius:2px}
+
+/* Risk dimension bars */
+.dim-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dim-name{width:110px;font-size:11px;color:var(--muted);flex-shrink:0;text-transform:capitalize}
+.dim-bar{flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
+.dim-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent5));transition:width .5s ease}
+.dim-val{width:36px;text-align:right;font-size:11px;font-family:var(--mono);color:var(--muted)}
 </style>
 </head>
 <body>
 
 <!-- ═══ TOPBAR ═══ -->
 <div class="topbar">
-  <div class="topbar-title">ARCTIC POLICY ENGINE</div>
+  <div class="topbar-brand">
+    <div class="topbar-title">ARCTIC POLICY ENGINE</div>
+  </div>
   <span class="badge">v5</span>
   <div class="status">
     <div class="status-dot" id="sDot"></div>
     <span id="sLabel">CONNECTING...</span>
     <span class="kb-count" id="kbCount"></span>
   </div>
+  <div class="theme-wrap">
+    <span class="theme-icon-moon" id="moonIcon">&#9790;</span>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle dark/light mode"></button>
+    <span class="theme-icon-sun" id="sunIcon">&#9728;</span>
+  </div>
 </div>
 
-<!-- ═══ MAIN ═══ -->
-<div class="main">
+<!-- ═══ TAB BAR ═══ -->
+<div class="tab-bar">
+  <button class="tab-btn active" data-tab="chat" onclick="switchTab('chat')">Chat</button>
+  <button class="tab-btn" data-tab="references" onclick="switchTab('references')">References <span class="tab-badge" id="refBadge" style="display:none">0</span></button>
+  <button class="tab-btn" data-tab="visualizations" onclick="switchTab('visualizations')">Visualizations <span class="tab-badge" id="vizBadge" style="display:none">0</span></button>
+</div>
 
-  <!-- LEFT: Chat -->
-  <div class="chat-panel">
+<!-- ═══ TAB CONTENT ═══ -->
+<div class="tab-content">
+
+  <!-- TAB 1: Chat -->
+  <div class="tab-pane active" id="pane-chat">
     <div class="chat-messages" id="chatMessages">
       <div class="msg ai">
-        <div class="stream-text">Welcome. I'm your Arctic policy advisor. Describe an action you want to take in the Arctic, and I'll analyze:<br><br>
-        <strong>1. US Department Impact</strong> — which departments are involved and whether this violates their policies<br>
-        <strong>2. Foreign Country Impact</strong> — how this action affects each Arctic nation's policies<br><br>
+        <div style="color:var(--muted)">Welcome. Describe an Arctic policy action and I will analyze its impact across US departments and foreign nations.<br><br>
         <em style="color:var(--dim)">Example: "Deploy Coast Guard icebreakers to enforce fishing regulations in the Bering Strait"</em></div>
       </div>
     </div>
@@ -154,11 +327,23 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
     </div>
   </div>
 
-  <!-- RIGHT: Visuals -->
-  <div class="visuals-panel" id="visuals">
-    <div class="vis-empty" id="visEmpty">
-      <div>Visuals will appear here after analysis completes.<br><br>
-      <span style="font-size:11px;color:var(--dim)">Enter a scenario on the left to begin.</span></div>
+  <!-- TAB 2: References -->
+  <div class="tab-pane" id="pane-references">
+    <div class="ref-panel" id="refPanel">
+      <div class="ref-empty" id="refEmpty">
+        <div>References will appear here after analysis.<br><br>
+        <span style="font-size:11px">Run a scenario in the Chat tab to populate sources.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: Visualizations -->
+  <div class="tab-pane" id="pane-visualizations">
+    <div class="viz-scroll" id="vizPanel">
+      <div class="viz-empty" id="vizEmpty">
+        <div>Visualizations will appear here after analysis.<br><br>
+        <span style="font-size:11px">Run a scenario in the Chat tab to generate visuals.</span></div>
+      </div>
     </div>
   </div>
 
@@ -167,6 +352,28 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 <script>
 const API = () => window.location.origin + '/api/v1';
 let currentResult = null;
+let storedPolicySources = [];
+let storedWebSources = [];
+let storedCitations = [];
+
+/* ═══ THEME TOGGLE ═══ */
+function toggleTheme(){
+  const html=document.documentElement;
+  const current=html.getAttribute('data-theme')||'dark';
+  const next=current==='dark'?'light':'dark';
+  html.setAttribute('data-theme',next);
+  localStorage.setItem('theme',next);
+}
+(function(){
+  const saved=localStorage.getItem('theme');
+  if(saved)document.documentElement.setAttribute('data-theme',saved);
+})();
+
+/* ═══ TAB SWITCHING ═══ */
+function switchTab(id){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.toggle('active',p.id==='pane-'+id));
+}
 
 /* ═══ AUTO-CONNECT ═══ */
 async function connect(){
@@ -181,7 +388,7 @@ async function connect(){
       }catch(e){}
     }else throw new Error();
   }catch(e){
-    dot.className='status-dot err';lbl.textContent='OFFLINE — retrying...';
+    dot.className='status-dot err';lbl.textContent='OFFLINE';
     setTimeout(connect,5000);
   }
 }
@@ -192,14 +399,13 @@ function esc(s){const d=document.createElement('div');d.textContent=s;return d.i
 function safeUrl(u){try{const p=new URL(u);return['http:','https:'].includes(p.protocol)?p.href:''}catch(e){return''}}
 const SAFE_CLASSES={violation:1,support:1,uncertain:1,not_applicable:1,supports_us:1,opposes_us:1,neutral:1,self:1};
 function safeClass(s){return SAFE_CLASSES[s]?s:'uncertain'}
-function riskColor(s){return s>=75?'var(--red)':s>=50?'var(--orange)':s>=25?'var(--yellow)':'var(--green)'}
 function riskLabel(s){return s>=75?'CRITICAL':s>=50?'HIGH':s>=25?'MEDIUM':'LOW'}
 const FLAGS={
   'United States':'\u{1F1FA}\u{1F1F8}','Russia':'\u{1F1F7}\u{1F1FA}','Canada':'\u{1F1E8}\u{1F1E6}',
   'Norway':'\u{1F1F3}\u{1F1F4}','Denmark':'\u{1F1E9}\u{1F1F0}','Finland':'\u{1F1EB}\u{1F1EE}',
   'Sweden':'\u{1F1F8}\u{1F1EA}','Iceland':'\u{1F1EE}\u{1F1F8}','China':'\u{1F1E8}\u{1F1F3}'
 };
-function flag(c){return FLAGS[c]||'\u{1F30D}'}
+function flag(c){return FLAGS[c]||''}
 function scrollChat(){const el=document.getElementById('chatMessages');el.scrollTop=el.scrollHeight}
 
 /* ═══ ADD MESSAGE ═══ */
@@ -212,25 +418,56 @@ function addMsg(type,html){
   return div;
 }
 
-/* ═══ SEND MESSAGE + STREAM ═══ */
+/* ═══ SEND MESSAGE + STREAM (LLM thinking style) ═══ */
 async function sendMessage(){
   const input=document.getElementById('chatInput');
   const text=input.value.trim();
   if(!text)return;
   input.value='';
+  input.style.height='auto';
   const btn=document.getElementById('sendBtn');
   btn.disabled=true;
 
-  // User bubble
   addMsg('user',esc(text));
 
-  // AI typing indicator
-  const aiMsg=addMsg('ai','<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>');
+  // Create the single AI response message with thinking block + result area
+  const aiMsg=addMsg('ai','');
+  const startTime=Date.now();
 
-  // Clear visuals
-  document.getElementById('visEmpty').style.display='none';
-  document.getElementById('visuals').querySelectorAll('.vis-section').forEach(e=>e.remove());
+  // Build thinking block
+  aiMsg.innerHTML=
+    '<div class="think-block">'
+    +'<div class="think-toggle open" onclick="this.classList.toggle(\'open\');this.nextElementSibling.classList.toggle(\'collapsed\')">'
+    +  '<span class="think-arrow">\u25B6</span>'
+    +  '<span class="think-label">Analyzing\u2026</span>'
+    +  '<div class="think-spinner"></div>'
+    +  '<span class="think-elapsed"></span>'
+    +'</div>'
+    +'<div class="think-content"></div>'
+    +'</div>'
+    +'<div class="result-area"></div>';
 
+  const thinkContent=aiMsg.querySelector('.think-content');
+  const thinkLabel=aiMsg.querySelector('.think-label');
+  const thinkSpinner=aiMsg.querySelector('.think-spinner');
+  const thinkElapsed=aiMsg.querySelector('.think-elapsed');
+  const resultArea=aiMsg.querySelector('.result-area');
+
+  // Elapsed timer
+  const timerInterval=setInterval(()=>{
+    const s=((Date.now()-startTime)/1000).toFixed(1);
+    thinkElapsed.textContent=s+'s';
+  },200);
+
+  function addThinkLine(html){
+    const ln=document.createElement('div');
+    ln.className='think-line';
+    ln.innerHTML=html;
+    thinkContent.appendChild(ln);
+    scrollChat();
+  }
+
+  let evalCount=0;
   let allEvals=[];
   let fullResult=null;
   let policySources=[];
@@ -259,18 +496,16 @@ async function sendMessage(){
       try{const ej=await resp.json();errMsg=ej.detail||ej.error||errMsg}catch(e){}
       throw new Error(errMsg);
     }
-    if(!resp.body){throw new Error('No response stream — server may not support streaming.')}
+    if(!resp.body){throw new Error('No response stream.')}
 
     const reader=resp.body.getReader();
     const decoder=new TextDecoder();
     let buffer='';
-    let streamHtml='';
 
     while(true){
       const{done,value}=await reader.read();
       if(done)break;
       buffer+=decoder.decode(value,{stream:true});
-
       const lines=buffer.split('\n');
       buffer=lines.pop()||'';
 
@@ -280,236 +515,580 @@ async function sendMessage(){
         try{data=JSON.parse(line.slice(6))}catch(e){continue}
 
         if(data.stage==='facts'){
-          streamHtml='<div class="stage-label">Extracting Facts</div><div class="stream-text">Analyzing your scenario...</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-stage">Extracting facts</span> <span class="tl-detail">\u2014 parsing scenario into structured actions\u2026</span>');
         }
         else if(data.stage==='facts_done'){
-          streamHtml='<div class="stage-label">Facts Extracted ('+data.time+'s)</div><div class="stream-text">';
-          (data.facts||[]).forEach((f,i)=>{
-            streamHtml+='<strong>Step '+(i+1)+':</strong> '+esc(f.action)+' <span style="color:var(--dim)">('+esc(f.actor)+' @ '+esc(f.location)+')</span>\n';
+          const facts=data.facts||[];
+          facts.forEach((f,i)=>{
+            addThinkLine('<span class="tl-detail">\u2514 Fact '+(i+1)+': '+esc(f.action)+' ('+esc(f.actor)+', '+esc(f.location)+')</span>');
           });
-          streamHtml+='</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-done">\u2713 '+facts.length+' facts extracted ('+data.time+'s)</span>');
         }
         else if(data.stage==='retrieval'){
-          streamHtml+='<div class="stage-label" style="margin-top:10px">Searching Knowledge Base</div><div class="stream-text">Matching against policy documents...</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-stage">Searching knowledge base</span> <span class="tl-detail">\u2014 matching against policy documents + web\u2026</span>');
         }
         else if(data.stage==='retrieval_done'){
           policySources=data.policy_sources||[];
           webSources=data.web_source_list||[];
-          streamHtml+='<div class="stream-text" style="color:var(--green);font-size:11px">Found '+data.policies_found+' matching policies + '+data.web_sources+' web sources ('+data.time+'s)</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-done">\u2713 Found '+data.policies_found+' policies, '+data.web_sources+' web sources ('+data.time+'s)</span>');
         }
         else if(data.stage==='evaluation'){
-          streamHtml+='<div class="stage-label" style="margin-top:10px">Evaluating Policy Impact</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-stage">Evaluating policy impact</span> <span class="tl-detail">\u2014 per department \u00d7 country\u2026</span>');
         }
         else if(data.stage==='eval_item'){
           const ev=data.evaluation;
           allEvals.push(ev);
-          const evType=safeClass(ev.evaluation||'uncertain');
+          evalCount++;
+          const evType=(ev.evaluation||'uncertain').toUpperCase();
           const stance=ev.us_stance||'';
-          let stanceText='';
-          if(stance==='supports_us')stanceText='<span class="ev-stance supports_us">SUPPORTS US</span>';
-          else if(stance==='opposes_us')stanceText='<span class="ev-stance opposes_us">OPPOSES US</span>';
-          else if(stance==='neutral')stanceText='<span class="ev-stance neutral">NEUTRAL</span>';
-          else if(stance==='self')stanceText='<span class="ev-stance self">US INTERNAL</span>';
-
-          let aligned='';
-          const aw=Array.isArray(ev.aligned_with)?ev.aligned_with:ev.aligned_with?[ev.aligned_with]:[];
-          if(aw.length)aligned='<div style="font-size:10px;color:var(--orange);margin-top:2px">Aligned with: '+aw.map(esc).join(', ')+'</div>';
-
-          streamHtml+='<div class="eval-inline '+evType+'">'
-            +'<span class="ev-country">'+flag(ev.country)+' '+esc(ev.country||'')+'</span>'
-            +'<span class="ev-dept"> — '+esc(ev.department||'')+'</span>'
-            +'<span class="ev-badge '+evType+'">'+evType.toUpperCase()+'</span> '
-            +stanceText
-            +'<div class="ev-rationale">'+esc((ev.rationale||'').substring(0,200))+'</div>'
-            +aligned
-            +'</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          let stTag='';
+          if(stance==='supports_us')stTag=' [ALLY]';
+          else if(stance==='opposes_us')stTag=' [OPPOSES]';
+          else if(stance==='self')stTag=' [US]';
+          addThinkLine('<span class="tl-eval">\u2514 '+flag(ev.country)+' '+esc(ev.country||'')+' / '+esc(ev.department||'')+' \u2192 '+evType+stTag+'</span>');
         }
         else if(data.stage==='evaluation_done'){
-          streamHtml+='<div class="stream-text" style="color:var(--accent);font-size:11px;margin-top:8px">'+data.total_evals+' evaluations completed ('+data.time+'s)</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-done">\u2713 '+data.total_evals+' evaluations completed ('+data.time+'s)</span>');
         }
         else if(data.stage==='analysis'){
-          streamHtml+='<div class="stage-label" style="margin-top:10px">Risk Analysis</div><div class="stream-text">Scoring risk and detecting conflicts...</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span class="tl-stage">Running risk analysis</span> <span class="tl-detail">\u2014 scoring risk, detecting conflicts\u2026</span>');
         }
         else if(data.stage==='complete'){
           fullResult=data.result;
           currentResult=fullResult;
-          streamHtml+='<div class="stream-text" style="color:var(--green);font-size:12px;font-weight:600;margin-top:10px">Analysis complete.</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
-          renderVisuals(fullResult, policySources, webSources);
+
+          addThinkLine('<span class="tl-done">\u2713 Analysis complete</span>');
+
+          // Stop timer, finalize thinking block
+          clearInterval(timerInterval);
+          const totalSec=((Date.now()-startTime)/1000).toFixed(1);
+          thinkElapsed.textContent=totalSec+'s';
+          thinkSpinner.remove();
+          thinkLabel.textContent='Analyzed in '+totalSec+'s';
+
+          // Collapse thinking
+          const toggle=aiMsg.querySelector('.think-toggle');
+          toggle.classList.remove('open');
+          thinkContent.classList.add('collapsed');
+
+          // Render final result
+          const report=fullResult.compliance_report||{};
+          const evals=fullResult.evaluations||[];
+          const riskScore=Math.max(0,Math.min(100,Number(report.risk_score)||0));
+          const totalV=evals.filter(e=>e.evaluation==='violation').length;
+          const totalS=evals.filter(e=>e.evaluation==='support').length;
+          const conflicts=fullResult.policy_conflicts||[];
+          const recs=report.recommendations||[];
+
+          let r='<div class="result-section">';
+
+          // Risk + stats
+          r+='<div class="result-risk"><span class="result-risk-num">'+riskScore.toFixed(1)+'</span><span class="result-risk-label">/ 100 \u2014 '+riskLabel(riskScore)+' RISK</span></div>';
+          r+='<div class="result-stats">';
+          r+='<span><strong style="color:var(--red)">'+totalV+'</strong> violations</span>';
+          r+='<span><strong style="color:var(--green)">'+totalS+'</strong> supports</span>';
+          r+='<span><strong style="color:var(--orange)">'+conflicts.length+'</strong> conflicts</span>';
+          r+='<span><strong style="color:var(--accent)">'+evals.length+'</strong> evaluations</span>';
+          r+='</div>';
+
+          // Executive summary
+          if(report.executive_summary){
+            r+='<div class="result-heading">Executive Summary</div>';
+            r+='<div class="result-text">'+esc(report.executive_summary)+'</div>';
+          }
+
+          // Key conflicts
+          if(conflicts.length){
+            r+='<div class="result-heading">Policy Conflicts</div>';
+            r+='<div class="result-conflicts">';
+            conflicts.forEach(c=>{
+              r+='<div class="result-conflict">';
+              r+=flag(c.policy_a_country)+' '+esc(c.policy_a_country||'')+' vs '+flag(c.policy_b_country)+' '+esc(c.policy_b_country||'');
+              r+=' \u2014 <span style="color:var(--dim)">'+esc((c.conflict_type||'').replace(/_/g,' '))+' ('+esc(c.severity||'')+')</span>';
+              if(c.explanation)r+='<br><span style="color:var(--dim);font-size:11px">'+esc(c.explanation.substring(0,180))+'</span>';
+              r+='</div>';
+            });
+            r+='</div>';
+          }
+
+          // Recommendations
+          if(recs.length){
+            r+='<div class="result-heading">Recommendations</div>';
+            r+='<ol class="result-list">';
+            recs.forEach(rc=>{r+='<li>'+esc(rc)+'</li>'});
+            r+='</ol>';
+          }
+
+          r+='</div>';
+          resultArea.innerHTML=r;
+          scrollChat();
+
+          renderReferences(policySources, webSources, evals);
+          renderVisuals(fullResult);
         }
         else if(data.stage==='error'){
-          streamHtml+='<div class="stream-text" style="color:var(--red)">Error: '+esc(data.message)+'</div>';
-          aiMsg.innerHTML=streamHtml;scrollChat();
+          addThinkLine('<span style="color:var(--muted)">Error: '+esc(data.message)+'</span>');
+          clearInterval(timerInterval);
+          thinkSpinner.remove();
+          thinkLabel.textContent='Error';
         }
       }
     }
   }catch(e){
-    aiMsg.innerHTML='<div class="stream-text" style="color:var(--red)">Connection failed: '+esc(e.message)+'<br><span style="color:var(--dim);font-size:11px">Make sure the server is running.</span></div>';
+    clearInterval(timerInterval);
+    thinkSpinner.remove();
+    thinkLabel.textContent='Failed';
+    resultArea.innerHTML='<div style="color:var(--muted)">Connection failed: '+esc(e.message)+'<br><span style="color:var(--dim);font-size:11px">Make sure the server is running.</span></div>';
     scrollChat();
   }
 
   btn.disabled=false;
 }
 
-/* ═══ RENDER VISUALS ═══ */
-function renderVisuals(result, policySources, webSources){
-  const panel=document.getElementById('visuals');
-  panel.querySelectorAll('.vis-section').forEach(e=>e.remove());
-  document.getElementById('visEmpty').style.display='none';
+/* ═══ RENDER REFERENCES (Tab 2) ═══ */
+function renderReferences(policySources, webSources, evals){
+  const panel=document.getElementById('refPanel');
+  panel.querySelectorAll('.ref-section,.ref-summary').forEach(e=>e.remove());
+  document.getElementById('refEmpty').style.display='none';
 
-  const report=result.compliance_report||{};
-  const evals=result.evaluations||[];
-  const conflicts=result.policy_conflicts||[];
-  const riskScore=Math.max(0,Math.min(100,Number(report.risk_score)||0));
-  const rl=riskLabel(riskScore);
-  const rc=riskColor(riskScore);
+  storedPolicySources=policySources||[];
+  storedWebSources=webSources||[];
+  storedCitations=[];
+  (evals||[]).forEach(e=>{
+    (e.citations||[]).forEach(c=>{
+      if(c&&!storedCitations.includes(c))storedCitations.push(c);
+    });
+  });
 
-  const usEvals=evals.filter(e=>e.country==='United States'||e.us_stance==='self');
-  const foreignEvals=evals.filter(e=>e.country!=='United States'&&e.us_stance!=='self');
-  const totalV=evals.filter(e=>e.evaluation==='violation').length;
-  const totalS=evals.filter(e=>e.evaluation==='support').length;
-  const supporters=foreignEvals.filter(e=>e.us_stance==='supports_us');
-  const opponents=foreignEvals.filter(e=>e.us_stance==='opposes_us');
+  const totalRefs=storedWebSources.length+storedPolicySources.length+storedCitations.length;
+  const badge=document.getElementById('refBadge');
+  if(totalRefs>0){badge.textContent=totalRefs;badge.style.display='inline'}
+  else{badge.style.display='none'}
 
-  // Risk + Stats
-  let html='<div class="vis-section"><div class="vis-title">Risk Assessment</div>';
-  html+='<div class="risk-row"><div class="risk-score" style="color:'+rc+'">'+riskScore.toFixed(1)+'</div><div><div class="risk-label" style="color:'+rc+'">'+rl+'</div><div class="risk-bar"><div class="risk-fill" style="width:'+riskScore+'%;background:'+rc+'"></div></div></div></div>';
-  html+='<div class="stat-grid" style="margin-top:12px">';
-  html+='<div class="stat-card"><div class="stat-val" style="color:var(--red)">'+totalV+'</div><div class="stat-lbl">Violations</div></div>';
-  html+='<div class="stat-card"><div class="stat-val" style="color:var(--green)">'+totalS+'</div><div class="stat-lbl">Supports</div></div>';
-  html+='<div class="stat-card"><div class="stat-val" style="color:var(--green)">'+supporters.length+'</div><div class="stat-lbl">Allies</div></div>';
-  html+='<div class="stat-card"><div class="stat-val" style="color:var(--red)">'+opponents.length+'</div><div class="stat-lbl">Opponents</div></div>';
+  if(!totalRefs)return;
+
+  // ── Summary bar ──
+  let html='<div class="ref-summary">';
+  html+='<div class="ref-summary-title">Sources &amp; References</div>';
+  html+='<div class="ref-summary-stats">';
+  if(storedWebSources.length)html+='<div class="ref-summary-stat"><strong>'+storedWebSources.length+'</strong> Web</div>';
+  if(storedPolicySources.length)html+='<div class="ref-summary-stat"><strong>'+storedPolicySources.length+'</strong> Policy</div>';
+  if(storedCitations.length)html+='<div class="ref-summary-stat"><strong>'+storedCitations.length+'</strong> Citations</div>';
   html+='</div></div>';
   panel.insertAdjacentHTML('beforeend',html);
 
-  // Executive Summary
-  if(report.executive_summary){
-    html='<div class="vis-section"><div class="vis-title">Executive Summary</div>';
-    html+='<div class="exec-summary">'+esc(report.executive_summary)+'</div></div>';
-    panel.insertAdjacentHTML('beforeend',html);
-  }
-
-  // US Department Impact
-  if(usEvals.length){
-    html='<div class="vis-section"><div class="vis-title">US Department Impact ('+usEvals.length+' departments)</div><div class="dept-grid">';
-    usEvals.forEach(e=>{
-      const ev=safeClass(e.evaluation||'uncertain');
-      html+='<div class="dept-card '+ev+'"><div class="dept-name">'+esc(e.department||'Unknown Dept')+'</div><div class="dept-eval '+ev+'">'+ev.toUpperCase()+'</div><div class="dept-detail">'+esc((e.rationale||'').substring(0,120))+'</div></div>';
+  // ── Web Sources ──
+  if(storedWebSources.length){
+    html='<div class="ref-section">';
+    html+='<div class="ref-section-header"><div class="ref-section-icon">\u{1F310}</div><div class="ref-section-title">Web Sources</div><div class="ref-section-count">'+storedWebSources.length+'</div></div>';
+    html+='<div class="ref-list">';
+    storedWebSources.forEach((w,i)=>{
+      const href=safeUrl(w.url||'');
+      html+='<div class="ref-card"><div class="ref-card-head">';
+      html+='<div class="ref-card-num">'+(i+1)+'</div>';
+      html+='<div class="ref-card-title">';
+      if(href)html+='<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(w.title||w.url)+'</a>';
+      else html+=esc(w.title||'Web Source');
+      html+='</div></div>';
+      html+='<div class="ref-card-body">';
+      if(w.source_domain)html+='<div class="ref-card-domain">'+esc(w.source_domain)+'</div>';
+      if(w.snippet)html+='<div class="ref-card-snippet">'+esc(w.snippet)+'</div>';
+      html+='</div></div>';
     });
     html+='</div></div>';
     panel.insertAdjacentHTML('beforeend',html);
   }
 
-  // Foreign Country Impact
-  if(foreignEvals.length){
-    html='<div class="vis-section"><div class="vis-title">Foreign Country Impact ('+foreignEvals.length+' countries)</div><div class="dept-grid">';
-    foreignEvals.forEach(e=>{
-      const stance=safeClass(e.us_stance||'neutral');
-      html+='<div class="country-card '+stance+'">';
-      html+='<div class="country-flag">'+flag(e.country)+'</div>';
-      html+='<div class="country-name">'+esc(e.country)+'</div>';
-      html+='<div class="country-stance '+stance+'">'+(stance==='supports_us'?'SUPPORTS US':stance==='opposes_us'?'OPPOSES US':'NEUTRAL')+'</div>';
-      html+='<div class="country-detail">'+esc((e.rationale||'').substring(0,120))+'</div>';
-      const aw2=Array.isArray(e.aligned_with)?e.aligned_with:e.aligned_with?[e.aligned_with]:[];
-      if(aw2.length)html+='<div class="country-aligned">Aligned with: '+aw2.map(esc).join(', ')+'</div>';
-      html+='</div>';
+  // ── Knowledge Base Policies (grouped by country) ──
+  if(storedPolicySources.length){
+    html='<div class="ref-section">';
+    html+='<div class="ref-section-header"><div class="ref-section-icon">\u{1F4DC}</div><div class="ref-section-title">Knowledge Base Policies</div><div class="ref-section-count">'+storedPolicySources.length+'</div></div>';
+
+    // Group by country
+    const byCountry={};
+    storedPolicySources.forEach((p,i)=>{
+      const c=p.country||'Other';
+      if(!byCountry[c])byCountry[c]=[];
+      byCountry[c].push({...p,idx:i+1});
     });
-    html+='</div></div>';
-    panel.insertAdjacentHTML('beforeend',html);
-  }
 
-  // Conflicts
-  if(conflicts.length){
-    html='<div class="vis-section"><div class="vis-title">Policy Conflicts ('+conflicts.length+')</div><div class="dept-grid">';
-    conflicts.forEach(c=>{
-      html+='<div class="conflict-card"><div class="conflict-countries">'+flag(c.policy_a_country)+' '+esc(c.policy_a_country)+' vs '+flag(c.policy_b_country)+' '+esc(c.policy_b_country)+'</div>';
-      html+='<div class="conflict-type">'+esc((c.conflict_type||'').replace(/_/g,' ')).toUpperCase()+' — '+esc(c.severity||'').toUpperCase()+'</div>';
-      html+='<div class="conflict-explain">'+esc((c.explanation||'').substring(0,200))+'</div></div>';
-    });
-    html+='</div></div>';
-    panel.insertAdjacentHTML('beforeend',html);
-  }
-
-  // Recommendations
-  const recs=report.recommendations||[];
-  if(recs.length){
-    html='<div class="vis-section"><div class="vis-title">Recommendations</div><ol style="padding-left:16px;font-size:12px;color:var(--muted);line-height:1.8">';
-    recs.forEach(r=>{html+='<li>'+esc(r)+'</li>'});
-    html+='</ol></div>';
-    panel.insertAdjacentHTML('beforeend',html);
-  }
-
-  // Dimensions
-  const dims=(report.dimensions||[]).map(d=>({...d,score:Math.max(0,Math.min(100,Number(d.score)||0))})).sort((a,b)=>b.score-a.score);
-  if(dims.length){
-    html='<div class="vis-section"><div class="vis-title">Risk Dimensions</div>';
-    dims.forEach(d=>{
-      const c=riskColor(d.score);
-      html+='<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><div style="width:100px;font-size:11px;color:var(--muted)">'+esc(d.name.replace(/_/g,' '))+'</div><div class="risk-bar" style="flex:1"><div class="risk-fill" style="width:'+d.score+'%;background:'+c+'"></div></div><div style="font-size:11px;font-family:var(--mono);width:40px;text-align:right;color:'+c+'">'+d.score+'</div></div>';
+    const countries=Object.keys(byCountry).sort();
+    countries.forEach(country=>{
+      const items=byCountry[country];
+      html+='<div class="ref-subgroup">';
+      html+='<div class="ref-subgroup-title">'+flag(country)+' '+esc(country)+' ('+items.length+')</div>';
+      html+='<div class="ref-list">';
+      items.forEach(p=>{
+        html+='<div class="ref-card"><div class="ref-card-head">';
+        html+='<div class="ref-card-num">'+p.idx+'</div>';
+        html+='<div class="ref-card-title">'+esc(p.doc_id||'Unknown Document')+'</div>';
+        html+='</div>';
+        html+='<div class="ref-card-body">';
+        // Tags
+        const tags=[];
+        if(p.country)tags.push(p.country);
+        if(p.department)tags.push(p.department);
+        if(tags.length){
+          html+='<div class="ref-card-tags">';
+          tags.forEach(t=>{html+='<span class="ref-card-tag">'+esc(t)+'</span>'});
+          html+='</div>';
+        }
+        // Fields
+        if(p.subject)html+='<div class="ref-card-field"><strong>Subject:</strong> '+esc(p.subject)+'</div>';
+        if(p.action)html+='<div class="ref-card-field"><strong>Policy:</strong> '+esc(p.action)+'</div>';
+        if(p.evidence_quote)html+='<div class="ref-card-quote">\u201C'+esc(p.evidence_quote)+'\u201D</div>';
+        html+='</div></div>';
+      });
+      html+='</div></div>';
     });
     html+='</div>';
     panel.insertAdjacentHTML('beforeend',html);
   }
 
-  // ── Sources: KB Policies ──
-  policySources=policySources||[];
-  webSources=webSources||[];
-  if(policySources.length){
-    html='<div class="vis-section"><div class="vis-title">Knowledge Base Sources ('+policySources.length+' policies matched)</div><div class="dept-grid">';
-    policySources.forEach((p,i)=>{
-      html+='<div style="padding:8px 10px;background:var(--card2);border-radius:6px;border-left:3px solid var(--accent);font-size:11px">';
-      html+='<div style="display:flex;gap:8px;align-items:center"><span style="font-weight:600;color:var(--text)">'+(i+1)+'. '+esc(p.doc_id||'Unknown Document')+'</span>';
-      if(p.country)html+='<span style="font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(59,130,246,.15);color:var(--accent)">'+esc(p.country)+'</span>';
-      if(p.department)html+='<span style="font-size:10px;color:var(--dim)">'+esc(p.department)+'</span>';
-      html+='</div>';
-      if(p.subject)html+='<div style="color:var(--muted);margin-top:3px"><strong>Subject:</strong> '+esc(p.subject)+'</div>';
-      if(p.action)html+='<div style="color:var(--muted);margin-top:2px"><strong>Policy:</strong> '+esc(p.action)+'</div>';
-      if(p.evidence_quote)html+='<div style="color:var(--dim);margin-top:2px;font-style:italic">"'+esc(p.evidence_quote)+'"</div>';
-      html+='</div>';
+  // ── Citations ──
+  if(storedCitations.length){
+    html='<div class="ref-section">';
+    html+='<div class="ref-section-header"><div class="ref-section-icon">\u{1F4CE}</div><div class="ref-section-title">Citations</div><div class="ref-section-count">'+storedCitations.length+'</div></div>';
+    html+='<div class="cite-list">';
+    storedCitations.forEach((c,i)=>{
+      html+='<div class="cite-item"><span class="cite-num">['+(i+1)+']</span><span>'+esc(c)+'</span></div>';
     });
     html+='</div></div>';
     panel.insertAdjacentHTML('beforeend',html);
   }
+}
 
-  // ── Sources: Web ──
-  if(webSources.length){
-    html='<div class="vis-section"><div class="vis-title">Web Sources ('+webSources.length+')</div><div class="dept-grid">';
-    webSources.forEach(w=>{
-      html+='<div style="padding:8px 10px;background:var(--card2);border-radius:6px;border-left:3px solid var(--cyan);font-size:11px">';
-      html+='<div style="display:flex;gap:6px;align-items:center">';
-      const href=safeUrl(w.url||'');
-      if(href)html+='<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);text-decoration:none;font-weight:600">'+esc(w.title||w.url)+'</a>';
-      else html+='<span style="font-weight:600">'+esc(w.title||'Web Source')+'</span>';
-      if(w.source_domain)html+='<span style="font-size:10px;color:var(--dim)">'+esc(w.source_domain)+'</span>';
-      html+='</div>';
-      if(w.snippet)html+='<div style="color:var(--muted);margin-top:3px">'+esc(w.snippet)+'</div>';
-      html+='</div>';
+/* ═══ RENDER VISUALS (Tab 3) ═══ */
+function renderVisuals(result){
+  const panel=document.getElementById('vizPanel');
+  panel.querySelectorAll('.viz-section,.viz-row,.stat-row').forEach(e=>e.remove());
+  document.getElementById('vizEmpty').style.display='none';
+
+  const report=result.compliance_report||{};
+  const evals=result.evaluations||[];
+  const conflicts=result.policy_conflicts||[];
+  const riskScore=Math.max(0,Math.min(100,Number(report.risk_score)||0));
+  const recs=report.recommendations||[];
+  const dims=(report.dimensions||[]).map(d=>({...d,score:Math.max(0,Math.min(100,Number(d.score)||0))})).sort((a,b)=>b.score-a.score);
+
+  // Categorize evaluations
+  const violations=evals.filter(e=>e.evaluation==='violation');
+  const supports=evals.filter(e=>e.evaluation==='support');
+  const neutral=evals.filter(e=>e.evaluation!=='violation'&&e.evaluation!=='support');
+  const usEvals=evals.filter(e=>e.country==='United States'||e.us_stance==='self');
+  const foreignEvals=evals.filter(e=>e.country!=='United States'&&e.us_stance!=='self');
+  const allies=foreignEvals.filter(e=>e.us_stance==='supports_us');
+  const opponents=foreignEvals.filter(e=>e.us_stance==='opposes_us');
+
+  // Helper: SVG semicircle gauge with color
+  function gaugeColor(s){return s>=75?'var(--gauge-crit)':s>=50?'var(--gauge-high)':s>=25?'var(--gauge-med)':'var(--gauge-low)'}
+  function svgGauge(score){
+    const r=70,cx=90,cy=90,sw=12;
+    const circ=Math.PI*r;
+    const bg='M '+(cx-r)+' '+cy+' A '+r+' '+r+' 0 0 1 '+(cx+r)+' '+cy;
+    const dash=circ*(score/100);
+    const col=gaugeColor(score);
+    return '<div class="gauge-wrap"><svg viewBox="0 0 180 100">'
+      +'<path d="'+bg+'" fill="none" stroke="var(--border)" stroke-width="'+sw+'" stroke-linecap="round"/>'
+      +'<path d="'+bg+'" fill="none" stroke="'+col+'" stroke-width="'+sw+'" stroke-linecap="round" stroke-dasharray="'+dash.toFixed(1)+' '+circ.toFixed(1)+'" style="transition:stroke-dasharray .6s ease"/>'
+      +'</svg><div class="gauge-val"><div class="gauge-num" style="color:'+col+'">'+score.toFixed(1)+'</div><div class="gauge-label" style="color:'+col+'">'+riskLabel(score)+'</div></div></div>';
+  }
+
+  // Helper: SVG donut chart
+  function svgDonut(segments,total){
+    const r=60,sw=20,cx=80,cy=80,circ=2*Math.PI*r;
+    let svg='<div style="display:flex;align-items:center"><div class="donut-wrap"><svg viewBox="0 0 160 160">';
+    svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="var(--border)" stroke-width="'+sw+'"/>';
+    let offset=0;
+    const colors=['var(--v-color)','var(--s-color)','var(--n-color)','var(--accent5)','var(--cyan)','var(--orange)'];
+    segments.forEach((seg,i)=>{
+      if(seg.value<=0)return;
+      const dash=circ*(seg.value/total);
+      const gap=circ-dash;
+      svg+='<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="'+sw+'" stroke-dasharray="'+dash.toFixed(1)+' '+gap.toFixed(1)+'" stroke-dashoffset="'+(-offset).toFixed(1)+'" transform="rotate(-90 '+cx+' '+cy+')" style="transition:stroke-dasharray .5s ease"/>';
+      offset+=dash;
     });
-    html+='</div></div>';
+    svg+='</svg><div class="donut-center"><div class="donut-center-num">'+total+'</div><div class="donut-center-lbl">Total</div></div></div>';
+    svg+='<div class="donut-legend">';
+    segments.forEach((seg,i)=>{
+      svg+='<div class="donut-legend-item"><div class="donut-legend-dot" style="background:'+colors[i%colors.length]+'"></div>'+esc(seg.label)+' ('+seg.value+')</div>';
+    });
+    svg+='</div></div>';
+    return svg;
+  }
+
+  // Helper: horizontal bar chart
+  function hbarChart(items,maxVal){
+    if(!maxVal)maxVal=Math.max(...items.map(i=>i.value),1);
+    let h='<div class="hbar-chart">';
+    items.forEach(it=>{
+      const pct=Math.round((it.value/maxVal)*100);
+      const cls=it.type==='v'?'hbar-fill-v':it.type==='s'?'hbar-fill-s':'hbar-fill-n';
+      h+='<div class="hbar-row"><div class="hbar-label" title="'+esc(it.label)+'">'+esc(it.label)+'</div><div class="hbar-track"><div class="hbar-fill '+cls+'" style="width:'+pct+'%"></div></div><div class="hbar-val">'+it.value+'</div></div>';
+    });
+    h+='</div>';
+    return h;
+  }
+
+  // Helper: categorized eval section with color
+  function catSection(title,items,startOpen,color){
+    color=color||'var(--accent)';
+    const openCls=startOpen?'open':'';
+    const collCls=startOpen?'':'collapsed';
+    let h='<div class="cat-section"><div class="cat-header '+openCls+'" style="border-left-color:'+color+'" onclick="this.classList.toggle(\'open\');this.nextElementSibling.classList.toggle(\'collapsed\')">';
+    h+='<span class="cat-arrow">\u25B6</span><span class="cat-title">'+esc(title)+'</span><span class="cat-count" style="color:'+color+'">'+items.length+'</span></div>';
+    h+='<div class="cat-items '+collCls+'">';
+    items.forEach(e=>{
+      h+='<div class="cat-item"><div class="cat-item-head"><span class="ci-flag">'+flag(e.country)+'</span> '+esc(e.country||'Unknown')+'<span class="ci-dept">'+esc(e.department||'')+'</span></div>';
+      if(e.rationale)h+='<div class="cat-item-rationale">'+esc(e.rationale.substring(0,200))+'</div>';
+      h+='</div>';
+    });
+    h+='</div></div>';
+    return h;
+  }
+
+  let html='';
+
+  // ── ROW 1: Risk Gauge + Evaluation Donut (side by side) ──
+  html+='<div class="viz-row">';
+  html+='<div class="viz-section"><div class="viz-heading">Risk Score</div><div class="chart-center">'+svgGauge(riskScore)+'</div></div>';
+  html+='<div class="viz-section"><div class="viz-heading">Evaluation Breakdown</div><div class="chart-center">';
+  html+=svgDonut([
+    {label:'Violations',value:violations.length},
+    {label:'Supports',value:supports.length},
+    {label:'Neutral / Other',value:neutral.length}
+  ],evals.length||1);
+  html+='</div></div></div>';
+  panel.insertAdjacentHTML('beforeend',html);
+
+  // ── ROW 2: Stat cards (colored) ──
+  html='<div class="stat-row">';
+  html+='<div class="stat-card"><div class="stat-val" style="color:var(--red)">'+violations.length+'</div><div class="stat-lbl">Violations</div></div>';
+  html+='<div class="stat-card"><div class="stat-val" style="color:var(--green)">'+supports.length+'</div><div class="stat-lbl">Supports</div></div>';
+  html+='<div class="stat-card"><div class="stat-val" style="color:var(--n-color)">'+neutral.length+'</div><div class="stat-lbl">Neutral</div></div>';
+  html+='<div class="stat-card"><div class="stat-val" style="color:var(--orange)">'+conflicts.length+'</div><div class="stat-lbl">Conflicts</div></div>';
+  html+='<div class="stat-card"><div class="stat-val" style="color:var(--cyan)">'+allies.length+'</div><div class="stat-lbl">Allies</div></div>';
+  html+='<div class="stat-card"><div class="stat-val" style="color:var(--purple)">'+opponents.length+'</div><div class="stat-lbl">Opponents</div></div>';
+  html+='</div>';
+  panel.insertAdjacentHTML('beforeend',html);
+
+  // ── ROW 3: Executive Summary ──
+  if(report.executive_summary){
+    html='<div class="viz-section"><div class="viz-heading">Executive Summary</div>';
+    html+='<div class="exec-summary">'+esc(report.executive_summary)+'</div></div>';
     panel.insertAdjacentHTML('beforeend',html);
   }
 
-  // ── All Citations from Evaluations ──
-  const allCitations=[];
-  evals.forEach(e=>{
-    (e.citations||[]).forEach(c=>{
-      if(c&&!allCitations.includes(c))allCitations.push(c);
-    });
+  // ── ROW 4: Department + Country bar charts (side by side) ──
+  // Aggregate dept counts
+  const deptMap={};
+  usEvals.forEach(e=>{
+    const d=e.department||'Unknown';
+    if(!deptMap[d])deptMap[d]={v:0,s:0,n:0};
+    if(e.evaluation==='violation')deptMap[d].v++;
+    else if(e.evaluation==='support')deptMap[d].s++;
+    else deptMap[d].n++;
   });
-  if(allCitations.length){
-    html='<div class="vis-section"><div class="vis-title">Citations ('+allCitations.length+')</div><div style="font-size:11px;color:var(--muted);line-height:1.8">';
-    allCitations.forEach((c,i)=>{html+='<div style="padding:3px 0;border-bottom:1px solid var(--border)">'+(i+1)+'. '+esc(c)+'</div>'});
-    html+='</div></div>';
+  const deptItems=Object.entries(deptMap).map(([d,c])=>({label:d,value:c.v+c.s+c.n,type:c.v>=c.s?'v':'s'})).sort((a,b)=>b.value-a.value);
+
+  // Aggregate country stance counts
+  const countryMap={};
+  foreignEvals.forEach(e=>{
+    const c=e.country||'Unknown';
+    if(!countryMap[c])countryMap[c]={ally:0,opp:0,neut:0};
+    if(e.us_stance==='supports_us')countryMap[c].ally++;
+    else if(e.us_stance==='opposes_us')countryMap[c].opp++;
+    else countryMap[c].neut++;
+  });
+  const countryItems=Object.entries(countryMap).map(([c,s])=>{
+    const total=s.ally+s.opp+s.neut;
+    const type=s.opp>s.ally?'v':s.ally>s.opp?'s':'n';
+    return{label:flag(c)+' '+c,value:total,type};
+  }).sort((a,b)=>b.value-a.value);
+
+  if(deptItems.length||countryItems.length){
+    html='<div class="viz-row">';
+    if(deptItems.length){
+      html+='<div class="viz-section"><div class="viz-heading">US Department Impact <span class="vh-count">'+deptItems.length+'</span></div>';
+      html+=hbarChart(deptItems);
+      html+='</div>';
+    }
+    if(countryItems.length){
+      html+='<div class="viz-section"><div class="viz-heading">Foreign Country Stance <span class="vh-count">'+countryItems.length+'</span></div>';
+      html+=hbarChart(countryItems);
+      html+='</div>';
+    }
+    html+='</div>';
     panel.insertAdjacentHTML('beforeend',html);
   }
+
+  // ── ROW 5: Categorized Evaluations ──
+  if(evals.length){
+    html='<div class="viz-section"><div class="viz-heading">Evaluations by Category <span class="vh-count">'+evals.length+'</span></div>';
+    if(violations.length)html+=catSection('Violations',violations,true,'var(--red)');
+    if(supports.length)html+=catSection('Supports',supports,supports.length<=5,'var(--green)');
+    if(neutral.length)html+=catSection('Neutral / Uncertain',neutral,false,'var(--n-color)');
+    html+='</div>';
+    panel.insertAdjacentHTML('beforeend',html);
+  }
+
+  // ── ROW 5b: Stacked Evaluation Breakdown by Country + Department ──
+  {
+    // Build country breakdown
+    const countryBreak={};
+    evals.forEach(e=>{
+      const c=e.country||'Unknown';
+      if(!countryBreak[c])countryBreak[c]={v:0,s:0,n:0,total:0};
+      if(e.evaluation==='violation')countryBreak[c].v++;
+      else if(e.evaluation==='support')countryBreak[c].s++;
+      else countryBreak[c].n++;
+      countryBreak[c].total++;
+    });
+    const cEntries=Object.entries(countryBreak).sort((a,b)=>b[1].total-a[1].total);
+    const cMax=Math.max(...cEntries.map(e=>e[1].total),1);
+
+    // Build department breakdown
+    const deptBreak={};
+    evals.forEach(e=>{
+      const d=e.department||'Unknown';
+      if(!deptBreak[d])deptBreak[d]={v:0,s:0,n:0,total:0};
+      if(e.evaluation==='violation')deptBreak[d].v++;
+      else if(e.evaluation==='support')deptBreak[d].s++;
+      else deptBreak[d].n++;
+      deptBreak[d].total++;
+    });
+    const dEntries=Object.entries(deptBreak).sort((a,b)=>b[1].total-a[1].total);
+    const dMax=Math.max(...dEntries.map(e=>e[1].total),1);
+
+    function stackedBar(entries,maxT){
+      let h='<div class="sbar-chart">';
+      entries.forEach(([label,c])=>{
+        const vW=(c.v/maxT*100).toFixed(1);
+        const sW=(c.s/maxT*100).toFixed(1);
+        const nW=(c.n/maxT*100).toFixed(1);
+        h+='<div class="sbar-row"><div class="sbar-label" title="'+esc(label)+'">'+esc(label)+'</div>';
+        h+='<div class="sbar-track">';
+        if(c.v)h+='<div class="sbar-seg sbar-seg-v" style="width:'+vW+'%"></div>';
+        if(c.s)h+='<div class="sbar-seg sbar-seg-s" style="width:'+sW+'%"></div>';
+        if(c.n)h+='<div class="sbar-seg sbar-seg-n" style="width:'+nW+'%"></div>';
+        h+='</div><div class="sbar-val">'+c.total+'</div></div>';
+      });
+      h+='<div class="sbar-legend">';
+      h+='<div class="sbar-legend-item"><div class="sbar-legend-dot sbar-seg-v"></div>Violations</div>';
+      h+='<div class="sbar-legend-item"><div class="sbar-legend-dot sbar-seg-s"></div>Supports</div>';
+      h+='<div class="sbar-legend-item"><div class="sbar-legend-dot sbar-seg-n"></div>Neutral</div>';
+      h+='</div></div>';
+      return h;
+    }
+
+    if(cEntries.length||dEntries.length){
+      html='<div class="viz-row">';
+      if(cEntries.length){
+        html+='<div class="viz-section"><div class="viz-heading">Evaluation by Country <span class="vh-count">'+cEntries.length+'</span></div>';
+        html+=stackedBar(cEntries.map(([c,d])=>[flag(c)+' '+c,d]),cMax);
+        html+='</div>';
+      }
+      if(dEntries.length){
+        html+='<div class="viz-section"><div class="viz-heading">Evaluation by Department <span class="vh-count">'+dEntries.length+'</span></div>';
+        html+=stackedBar(dEntries,dMax);
+        html+='</div>';
+      }
+      html+='</div>';
+      panel.insertAdjacentHTML('beforeend',html);
+    }
+  }
+
+  // ── Remaining sections: collect into smart pairs to avoid gaps ──
+  // We build an array of section HTML blocks and pair them into viz-rows.
+  // Solo sections render full-width.
+  const blocks=[];
+
+  // Risk Dimensions
+  if(dims.length){
+    let b='<div class="viz-section"><div class="viz-heading">Risk Dimensions <span class="vh-count">'+dims.length+'</span></div>';
+    dims.forEach(d=>{
+      b+='<div class="dim-row"><div class="dim-name">'+esc(d.name.replace(/_/g,' '))+'</div><div class="dim-bar"><div class="dim-fill" style="width:'+d.score+'%"></div></div><div class="dim-val">'+d.score+'</div></div>';
+    });
+    b+='</div>';
+    blocks.push(b);
+  }
+
+  // Foreign Stance Donut
+  if(Object.keys(countryMap).length>=2){
+    let b='<div class="viz-section"><div class="viz-heading">Foreign Stance Distribution</div><div class="chart-center">';
+    b+=svgDonut([
+      {label:'Allies',value:allies.length},
+      {label:'Opponents',value:opponents.length},
+      {label:'Neutral',value:foreignEvals.length-allies.length-opponents.length}
+    ],foreignEvals.length||1);
+    b+='</div></div>';
+    blocks.push(b);
+  }
+
+  // Policy Conflicts
+  if(conflicts.length){
+    let b='<div class="viz-section"><div class="viz-heading">Policy Conflicts <span class="vh-count">'+conflicts.length+'</span></div><div class="conflict-list">';
+    conflicts.forEach(c=>{
+      b+='<div class="conflict-card">';
+      b+='<div class="conflict-parties">'+flag(c.policy_a_country)+' '+esc(c.policy_a_country||'')+' vs '+flag(c.policy_b_country)+' '+esc(c.policy_b_country||'')+'</div>';
+      b+='<div class="conflict-type">'+esc((c.conflict_type||'').replace(/_/g,' '))+' \u2014 '+esc(c.severity||'')+'</div>';
+      if(c.explanation)b+='<div class="conflict-explain">'+esc(c.explanation.substring(0,250))+'</div>';
+      b+='</div>';
+    });
+    b+='</div></div>';
+    blocks.push(b);
+  }
+
+  // US Dept Violations vs Supports (butterfly chart)
+  {
+    const deptCompare={};
+    usEvals.forEach(e=>{
+      const d=e.department||'Unknown';
+      if(!deptCompare[d])deptCompare[d]={v:0,s:0};
+      if(e.evaluation==='violation')deptCompare[d].v++;
+      else if(e.evaluation==='support')deptCompare[d].s++;
+    });
+    const dcEntries=Object.entries(deptCompare).filter(([,c])=>c.v||c.s).sort((a,b)=>(b[1].v+b[1].s)-(a[1].v+a[1].s));
+    if(dcEntries.length){
+      let maxDC=1;
+      dcEntries.forEach(([,c])=>{maxDC=Math.max(maxDC,c.v,c.s)});
+      let b='<div class="viz-section"><div class="viz-heading">US Dept: Violations vs Supports</div><div class="hbar-chart">';
+      dcEntries.forEach(([d,c])=>{
+        const vPct=Math.round((c.v/maxDC)*100);
+        const sPct=Math.round((c.s/maxDC)*100);
+        b+='<div style="margin-bottom:6px"><div style="font-size:10px;color:var(--muted);margin-bottom:3px">'+esc(d)+'</div>';
+        b+='<div style="display:flex;gap:4px;align-items:center"><div style="width:50%;display:flex;justify-content:flex-end"><div style="height:10px;border-radius:2px;background:var(--v-color);width:'+vPct+'%;min-width:'+(c.v?'2px':'0')+'"></div></div>';
+        b+='<div style="width:50%"><div style="height:10px;border-radius:2px;background:var(--s-color);width:'+sPct+'%;min-width:'+(c.s?'2px':'0')+'"></div></div></div>';
+        b+='<div style="display:flex;font-size:9px;color:var(--dim)"><span style="width:50%;text-align:right;padding-right:6px">'+c.v+' violations</span><span style="width:50%;padding-left:6px">'+c.s+' supports</span></div></div>';
+      });
+      b+='</div></div>';
+      blocks.push(b);
+    }
+  }
+
+  // Recommendations
+  if(recs.length){
+    let b='<div class="viz-section"><div class="viz-heading">Recommendations <span class="vh-count">'+recs.length+'</span></div>';
+    b+='<ul class="rec-list">';
+    recs.forEach(r=>{b+='<li>'+esc(r)+'</li>'});
+    b+='</ul></div>';
+    blocks.push(b);
+  }
+
+  // Render blocks: pair into 2-column rows, solo blocks go full-width
+  for(let i=0;i<blocks.length;i+=2){
+    if(i+1<blocks.length){
+      panel.insertAdjacentHTML('beforeend','<div class="viz-row">'+blocks[i]+blocks[i+1]+'</div>');
+    } else {
+      panel.insertAdjacentHTML('beforeend',blocks[i]);
+    }
+  }
+
+  // Update viz badge
+  const sections=panel.querySelectorAll('.viz-section').length;
+  const vizBadge=document.getElementById('vizBadge');
+  if(sections>0){vizBadge.textContent=sections;vizBadge.style.display='inline'}
+  else{vizBadge.style.display='none'}
 }
 
 /* ═══ AUTO-RESIZE TEXTAREA ═══ */

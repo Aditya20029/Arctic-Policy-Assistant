@@ -253,7 +253,7 @@ class ArcticPolicyEngine:
             dict with download statistics
         """
         import json as _json
-        with open(manifest_path, "r") as f:
+        with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = _json.load(f)
         
         downloader = URLDownloader(download_dir=download_dir)
@@ -304,7 +304,7 @@ class ArcticPolicyEngine:
         
         # Ingest each jurisdiction directory
         import json as _json
-        with open(manifest_path, "r") as f:
+        with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = _json.load(f)
         
         # Map jurisdictions to country names
