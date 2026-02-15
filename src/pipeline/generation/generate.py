@@ -757,28 +757,49 @@ class GenerationEngine:
                 web_context=evidence_context,
             )
 
-        try:
-            text, usage = self.eval_client.complete(
-                system="You are an Arctic policy evaluation expert. Return only valid JSON. Wrap your response in a JSON object with an \"evaluations\" key containing the array.",
-                user=prompt,
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-            )
-            self.run_costs["evaluation"]["input_tokens"] += usage.get("input_tokens", 0)
-            self.run_costs["evaluation"]["output_tokens"] += usage.get("output_tokens", 0)
+        # Retry transport-level errors (connection, timeout) before giving up
+        _TRANSPORT_ERRORS = (ConnectionError, TimeoutError, OSError)
+        _MAX_EVAL_RETRIES = 2
+        last_error = None
 
-            return self._parse_evaluation_json(text, fact.step_number)
+        for attempt in range(_MAX_EVAL_RETRIES + 1):
+            try:
+                text, usage = self.eval_client.complete(
+                    system="You are an Arctic policy evaluation expert. Return only valid JSON. Wrap your response in a JSON object with an \"evaluations\" key containing the array.",
+                    user=prompt,
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                )
+                self.run_costs["evaluation"]["input_tokens"] += usage.get("input_tokens", 0)
+                self.run_costs["evaluation"]["output_tokens"] += usage.get("output_tokens", 0)
 
-        except Exception as e:
-            logger.error(f"Evaluation failed for step {fact.step_number}: {e}")
-            return [PolicyEvaluationResult(
-                statement_id="error",
-                step_number=fact.step_number,
-                evaluation="uncertain",
-                confidence=0.0,
-                rationale=f"Evaluation error: {str(e)[:100]}",
-                country="Unknown",
-            )]
+                return self._parse_evaluation_json(text, fact.step_number)
+
+            except _TRANSPORT_ERRORS as e:
+                last_error = e
+                if attempt < _MAX_EVAL_RETRIES:
+                    delay = 1.5 * (2 ** attempt)
+                    logger.warning(
+                        "Evaluation transport error (attempt %d/%d) for step %d: %s — retrying in %.1fs",
+                        attempt + 1, _MAX_EVAL_RETRIES + 1, fact.step_number, e, delay,
+                    )
+                    time.sleep(delay)
+                else:
+                    logger.error("Evaluation transport error exhausted retries for step %d: %s", fact.step_number, e)
+
+            except Exception as e:
+                last_error = e
+                logger.error(f"Evaluation failed for step {fact.step_number}: {e}")
+                break  # non-transport error, don't retry
+
+        return [PolicyEvaluationResult(
+            statement_id="error",
+            step_number=fact.step_number,
+            evaluation="uncertain",
+            confidence=0.0,
+            rationale=f"Evaluation error ({type(last_error).__name__}): {str(last_error)[:100]}",
+            country="Unknown",
+        )]
 
     def _parse_evaluation_json(self, text: str, step_number: int) -> list[PolicyEvaluationResult]:
         """

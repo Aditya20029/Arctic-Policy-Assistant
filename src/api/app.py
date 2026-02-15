@@ -50,10 +50,12 @@ def create_app():
         description="15-Layer Arctic Policy Compliance Analysis Pipeline",
     )
 
-    # CORS
+    # CORS — use explicit origins when credentials are enabled;
+    # fall back to permissive only for local development
+    _cors_origins = os.environ.get("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",")
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=_cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -80,8 +82,8 @@ def create_app():
             if key != API_KEY:
                 return JSONResponse(status_code=401, content={"error": "Invalid or missing API key"})
 
-        # Rate limiting for evaluation endpoint
-        if path == "/api/v1/scenarios/evaluate":
+        # Rate limiting for evaluation and stream endpoints
+        if path in ("/api/v1/scenarios/evaluate", "/api/v1/scenarios/stream"):
             import time as _time
             client_ip = request.client.host if request.client else "unknown"
             now = _time.time()
@@ -302,7 +304,7 @@ def create_app():
                         "snippet": (cd.get("snippet", "") or "")[:200],
                         "source_domain": cd.get("source_domain", ""),
                     })
-                yield f"data: {json.dumps({'stage': 'retrieval_done', 'policies_found': len(evidence.matched_policies), 'web_sources': len(web_context), 'time': round(latencies.get('retrieve', 0), 2), 'policy_sources': policy_sources, 'web_source_list': web_source_list})}\n\n"
+                yield f"data: {json.dumps({'stage': 'retrieval_done', 'policies_found': len(evidence.matched_policies), 'web_sources': len(web_context), 'time_kb': round(latencies.get('retrieve', 0), 2), 'time_web': round(latencies.get('web_search', 0), 2), 'time': round(latencies.get('retrieve', 0) + latencies.get('web_search', 0), 2), 'policy_sources': policy_sources, 'web_source_list': web_source_list})}\n\n"
 
                 # Stage 3: Evaluation
                 yield f"data: {json.dumps({'stage': 'evaluation', 'message': 'Evaluating against policies...'})}\n\n"

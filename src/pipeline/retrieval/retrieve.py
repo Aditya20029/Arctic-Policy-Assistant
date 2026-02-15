@@ -57,7 +57,8 @@ class RetrievalEngine:
         self.max_expansion_queries = config.max_expansion_queries if config else 2
         
         # BM25 keyword retriever (lazy-built on first search)
-        self.bm25 = BM25Retriever()
+        _force_pure = config.force_pure_python_bm25 if config and hasattr(config, 'force_pure_python_bm25') else False
+        self.bm25 = BM25Retriever(force_pure_python=_force_pure)
         self._bm25_built = False
         self._bm25_indexer_count = 0
         

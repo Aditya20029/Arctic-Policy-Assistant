@@ -1499,6 +1499,11 @@ class TestArcticPipelineIntegration(unittest.TestCase):
         config.indexing.vector_store_type = "stub"
         # Force rule-based extraction (no LLM needed)
         config.extraction.llm_provider = "none"
+        # Hermetic: disable native-heavy components to prevent JVM/OpenMP crashes
+        config.reranker.enabled = False
+        config.retrieval.force_pure_python_bm25 = True
+        config.retrieval.enable_query_expansion = False
+        config.live_context.web_search_enabled = False
         
         engine = ArcticPolicyEngine(config)
         return engine

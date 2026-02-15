@@ -91,6 +91,7 @@ class RetrievalConfig:
     enable_reranker: bool = True
     enable_query_expansion: bool = True
     max_expansion_queries: int = 2
+    force_pure_python_bm25: bool = False
 
 
 # ─── 4b. RerankerConfig ────────────────────────────────────────────
@@ -264,6 +265,22 @@ class PipelineConfig:
             cfg.reranker.model_name = os.environ["RERANKER_MODEL"]
         if os.getenv("RERANKER_ENABLED"):
             cfg.reranker.enabled = os.environ["RERANKER_ENABLED"].lower() in ("1", "true", "yes")
+
+        # BM25 overrides
+        if os.getenv("FORCE_PURE_PYTHON_BM25"):
+            cfg.retrieval.force_pure_python_bm25 = os.environ["FORCE_PURE_PYTHON_BM25"].lower() in ("1", "true", "yes")
+
+        # Live context overrides
+        if os.getenv("WEB_SEARCH_ENABLED"):
+            cfg.live_context.web_search_enabled = os.environ["WEB_SEARCH_ENABLED"].lower() in ("1", "true", "yes")
+        if os.getenv("WEB_SEARCH_MODEL"):
+            cfg.live_context.search_model = os.environ["WEB_SEARCH_MODEL"]
+        if os.getenv("WEB_MAX_RESULTS"):
+            cfg.live_context.max_web_results = int(os.environ["WEB_MAX_RESULTS"])
+        if os.getenv("WEB_MAX_QUERIES"):
+            cfg.live_context.max_queries_per_scenario = int(os.environ["WEB_MAX_QUERIES"])
+        if os.getenv("WEB_RELEVANCE_THRESHOLD"):
+            cfg.live_context.relevance_threshold = float(os.environ["WEB_RELEVANCE_THRESHOLD"])
 
         return cfg
 

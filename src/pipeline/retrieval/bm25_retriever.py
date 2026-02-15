@@ -223,10 +223,11 @@ class BM25Retriever:
         # returns [(PolicyStatement, score), ...]
     """
 
-    def __init__(self, k1: float = 1.5, b: float = 0.75, index_dir: str = None):
+    def __init__(self, k1: float = 1.5, b: float = 0.75, index_dir: str = None, force_pure_python: bool = False):
         self.k1 = k1
         self.b = b
         self.index_dir = index_dir
+        self.force_pure_python = force_pure_python
         self._statements: List = []       # ordered list of PolicyStatement
         self._id_to_idx: Dict[str, int] = {}  # statement_id -> list index
         self._backend = None              # PyseriniBM25 or PureBM25
@@ -247,8 +248,8 @@ class BM25Retriever:
         doc_ids = [s.statement_id for s in self._statements]
         doc_texts = [self._statement_to_text(s) for s in self._statements]
 
-        # Try Pyserini first
-        if self._try_pyserini(doc_ids, doc_texts):
+        # Try Pyserini first (unless forced to pure-Python)
+        if not self.force_pure_python and self._try_pyserini(doc_ids, doc_texts):
             self._indexed = True
             return len(self._statements)
 

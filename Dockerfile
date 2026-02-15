@@ -2,6 +2,11 @@
 # Multi-stage build: install deps → run tests → production image
 # Build: docker build -t arctic-engine .
 # Run:   docker run -p 8000:8000 --env-file .env arctic-engine
+#
+# NOTE: This image uses pure-Python BM25 (no Java/Pyserini).
+# Pyserini requires Java 21 which is not included to keep the
+# image small. The pure-Python BM25 fallback is functionally
+# equivalent and sufficient for production use.
 
 FROM python:3.11-slim AS base
 
@@ -22,6 +27,7 @@ COPY . .
 
 # ─── Test Stage ────────────────────────────────────────────────
 FROM base AS test
+ENV PYTHONPATH=/app/src
 RUN python -m pytest tests/unit/test_golden_run.py -v --tb=short || true
 RUN python evaluation/benchmark.py --skip-tests || true
 
@@ -34,6 +40,8 @@ RUN mkdir -p data/raw data/processed data/indexes data/outputs evaluation/result
 # Environment
 ENV PYTHONPATH=/app/src
 ENV PYTHONUNBUFFERED=1
+# Force pure-Python BM25 in container (no Java/Pyserini available)
+ENV FORCE_PURE_PYTHON_BM25=1
 
 EXPOSE 8000
 
