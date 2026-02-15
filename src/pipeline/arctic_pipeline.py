@@ -837,11 +837,13 @@ class ArcticPolicyEngine:
     
     def diff_runs(self, run_a_id: str, run_b_id: str) -> dict:
         """Compare two scenario runs."""
-        a = self._run_cache.get(run_a_id)
-        b = self._run_cache.get(run_b_id)
-        if not a or not b:
+        entry_a = self._run_cache.get(run_a_id)
+        entry_b = self._run_cache.get(run_b_id)
+        if not entry_a or not entry_b:
             return {"error": "Run not found"}
         
+        _, a = entry_a  # unpack (timestamp, result)
+        _, b = entry_b
         report_a = a.compliance_report
         report_b = b.compliance_report
         

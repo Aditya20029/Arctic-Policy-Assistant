@@ -1011,7 +1011,7 @@ class GenerationEngine:
         # Citation signal: +0.05 per valid citation (max +0.15)
         valid_citations = sum(
             1 for c in citations
-            if c and isinstance(c, str) and len(c) > 10 and "→" in c
+            if c and isinstance(c, str) and len(c) > 10 and ("→" in c or "->" in c)
         )
         citation_boost = min(0.15, valid_citations * 0.05)
         
