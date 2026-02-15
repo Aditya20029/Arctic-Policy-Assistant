@@ -235,6 +235,87 @@ def create_app():
     async def health():
         return {"status": "healthy", "version": "5.0.0", "layers": 15}
 
+    @app.get("/api/v1/health/deep")
+    async def health_deep():
+        """F-12: Deep health check — probes each pipeline layer."""
+        checks = {}
+        overall = "healthy"
+        
+        try:
+            engine = get_engine()
+        except Exception as e:
+            return {"status": "unhealthy", "error": f"Engine init failed: {e}", "checks": {}}
+        
+        # 1. Metadata store
+        try:
+            count = engine.metadata.count()
+            checks["metadata_store"] = {"status": "ok", "statements": count}
+        except Exception as e:
+            checks["metadata_store"] = {"status": "error", "error": str(e)}
+            overall = "degraded"
+        
+        # 2. Vector index (FAISS)
+        try:
+            idx_count = len(engine.indexer.id_to_statement)
+            checks["vector_index"] = {"status": "ok", "indexed_vectors": idx_count}
+        except Exception as e:
+            checks["vector_index"] = {"status": "error", "error": str(e)}
+            overall = "degraded"
+        
+        # 3. BM25 index
+        try:
+            bm25_size = engine.retrieval.bm25.corpus_size
+            checks["bm25_index"] = {"status": "ok", "corpus_size": bm25_size}
+        except Exception as e:
+            checks["bm25_index"] = {"status": "error", "error": str(e)}
+            overall = "degraded"
+        
+        # 4. LLM client
+        try:
+            client_type = type(engine.generation.extraction_client).__name__
+            eval_type = type(engine.generation.evaluation_client).__name__
+            checks["llm_clients"] = {
+                "status": "ok",
+                "extraction": client_type,
+                "evaluation": eval_type,
+            }
+            if "Stub" in client_type or "Stub" in eval_type:
+                checks["llm_clients"]["status"] = "stub"
+                checks["llm_clients"]["warning"] = "Using stub clients — no real LLM calls"
+        except Exception as e:
+            checks["llm_clients"] = {"status": "error", "error": str(e)}
+            overall = "degraded"
+        
+        # 5. Audit log
+        try:
+            audit_count = engine.audit_log.count()
+            checks["audit_log"] = {"status": "ok", "total_events": audit_count}
+        except Exception as e:
+            checks["audit_log"] = {"status": "error", "error": str(e)}
+            overall = "degraded"
+        
+        # 6. Analytics warehouse
+        try:
+            wh_stats = engine.warehouse.get_total_stats()
+            checks["warehouse"] = {"status": "ok", **wh_stats}
+        except Exception as e:
+            checks["warehouse"] = {"status": "error", "error": str(e)}
+            overall = "degraded"
+        
+        # 7. Retrieval cache stats
+        try:
+            r_stats = engine.retrieval.get_stats()
+            checks["retrieval_cache"] = {
+                "status": "ok",
+                "cache_hits": r_stats.get("cache_hits", 0),
+                "cache_misses": r_stats.get("cache_misses", 0),
+                "cache_size": r_stats.get("cache_size", 0),
+            }
+        except Exception as e:
+            checks["retrieval_cache"] = {"status": "error", "error": str(e)}
+        
+        return {"status": overall, "version": "5.0.0", "layers": 15, "checks": checks}
+
     @app.get("/api/v1/status")
     async def status():
         try:

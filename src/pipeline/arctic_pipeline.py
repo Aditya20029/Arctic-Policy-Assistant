@@ -186,6 +186,14 @@ class ArcticPolicyEngine:
             self.indexer, self.metadata_store, self.config.retrieval, reranker=reranker
         )
         
+        # R-5: Eager BM25 index warming — build immediately instead of on first query
+        if len(self.indexer.id_to_statement) > 0:
+            try:
+                self.retrieval._build_bm25_index()
+                logger.info("BM25 index warmed at startup (%d statements)", self.retrieval.bm25.corpus_size)
+            except Exception as e:
+                logger.debug("BM25 warm-up skipped: %s", e)
+        
         # ─── Layer 7+: Live Context ───────────────────────────
         try:
             search_client = GPTSearchClient(model=self.config.live_context.search_model)

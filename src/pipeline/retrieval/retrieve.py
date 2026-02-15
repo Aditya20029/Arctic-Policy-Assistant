@@ -1,6 +1,8 @@
+import hashlib
 import logging
 import re
 import sqlite3
+import time as _time
 from collections import defaultdict
 from models.schemas import EvidencePack, PolicyStatement
 from pipeline.retrieval.bm25_retriever import BM25Retriever
@@ -36,6 +38,34 @@ def canonicalize_countries(countries: list) -> list:
     return list(dict.fromkeys(canonicalize_country(c) for c in countries))
 
 
+# ─── R-7: Arctic Policy Thesaurus ────────────────────────────────────
+# Maps abbreviations and common terms to their full forms for query expansion.
+ARCTIC_THESAURUS = {
+    "nsr": "Northern Sea Route",
+    "nwp": "Northwest Passage",
+    "eez": "Exclusive Economic Zone",
+    "unclos": "United Nations Convention on the Law of the Sea",
+    "clcs": "Commission on the Limits of the Continental Shelf",
+    "imo": "International Maritime Organization",
+    "acs": "Arctic Council Secretariat",
+    "aeps": "Arctic Environmental Protection Strategy",
+    "amap": "Arctic Monitoring and Assessment Programme",
+    "sar": "search and rescue",
+    "fonop": "freedom of navigation operation",
+    "adiz": "air defense identification zone",
+    "sloc": "sea lines of communication",
+    "csr": "Continental Shelf Regime",
+    "ospar": "Convention for the Protection of the Marine Environment of the North-East Atlantic",
+    "neafc": "North East Atlantic Fisheries Commission",
+    "nsar": "National Strategy for the Arctic Region",
+    "pame": "Protection of the Arctic Marine Environment",
+    "caff": "Conservation of Arctic Flora and Fauna",
+    "icebreaker": "icebreaker ice-capable vessel",
+    "a5": "Arctic Five coastal states",
+    "a8": "Arctic Eight Arctic Council member states",
+}
+
+
 class RetrievalEngine:
     """
     Layer 7: Hybrid Retrieval
@@ -66,6 +96,13 @@ class RetrievalEngine:
         
         # Cross-encoder reranker (optional)
         self.reranker = reranker
+        
+        # R-4: Query result cache with TTL
+        self._query_cache = {}       # hash → (timestamp, EvidencePack)
+        self._cache_ttl = 3600       # 1 hour TTL
+        self._cache_max_size = 128   # LRU eviction threshold
+        self._cache_hits = 0
+        self._cache_misses = 0
         
         self.stats = {
             "total_searches": 0,
@@ -98,6 +135,17 @@ class RetrievalEngine:
         
         # Canonicalize country names/codes before any filtering
         countries = canonicalize_countries(countries) if countries else countries
+        
+        # R-7: Expand thesaurus abbreviations in query
+        query = self._expand_thesaurus(query)
+        
+        # R-4: Check query cache
+        cache_key = self._cache_key(query, countries, top_k, expand)
+        cached = self._cache_get(cache_key)
+        if cached is not None:
+            self._cache_hits += 1
+            return cached
+        self._cache_misses += 1
         
         # Step 1: Vector search (semantic)
         vector_results = self._vector_search(query, top_k * 2, countries)
@@ -146,13 +194,18 @@ class RetrievalEngine:
         self.stats["fused_results"] += len(top)
         
         # Build EvidencePack
-        return EvidencePack(
+        evidence = EvidencePack(
             scenario_facts=[],
             matched_policies=[stmt for stmt, _ in top],
             matched_precedents=[],
             web_context=[],
             retrieval_scores={stmt.statement_id: score for stmt, score in top},
         )
+        
+        # R-4: Store in cache
+        self._cache_put(cache_key, evidence)
+        
+        return evidence
     
     def _expand_query(self, query: str) -> list:
         """
@@ -344,7 +397,10 @@ class RetrievalEngine:
         # Count domain-specific keywords that BM25 excels at
         domain_terms = {"sovereignty", "treaty", "unclos", "eez", "arctic",
                         "icebreaker", "military", "naval", "patrol", "drilling",
-                        "svalbard", "barents", "lomonosov", "continental"}
+                        "svalbard", "barents", "lomonosov", "continental",
+                        "hydrocarbons", "shipping", "permafrost", "indigenous",
+                        "nsr", "nwp", "fonop", "clcs", "imo", "sanctions",
+                        "territorial", "jurisdiction", "maritime", "fisheries"}
         keyword_hits = sum(1 for w in words if w.lower() in domain_terms)
         
         if word_count <= 8 and keyword_hits >= 2:
@@ -401,5 +457,54 @@ class RetrievalEngine:
         fused.sort(key=lambda x: x[1], reverse=True)
         return fused
     
+    # ─── R-7: Thesaurus Expansion ─────────────────────────────────────
+    
+    @staticmethod
+    def _expand_thesaurus(query: str) -> str:
+        """Expand known abbreviations inline. E.g. 'NSR transit' → 'Northern Sea Route NSR transit'."""
+        words = re.split(r'(\W+)', query)
+        expansions = []
+        for word in words:
+            low = word.lower().strip()
+            if low in ARCTIC_THESAURUS:
+                expansions.append(ARCTIC_THESAURUS[low])
+        if expansions:
+            return query + " " + " ".join(expansions)
+        return query
+    
+    # ─── R-4: Query Cache ──────────────────────────────────────────────
+    
+    def _cache_key(self, query: str, countries: list, top_k: int, expand: bool) -> str:
+        """Generate deterministic cache key from query parameters."""
+        raw = f"{query}|{sorted(countries) if countries else ''}|{top_k}|{expand}"
+        return hashlib.sha256(raw.encode()).hexdigest()[:16]
+    
+    def _cache_get(self, key: str):
+        """Return cached result if exists and not expired, else None."""
+        entry = self._query_cache.get(key)
+        if entry is None:
+            return None
+        ts, result = entry
+        if _time.time() - ts > self._cache_ttl:
+            del self._query_cache[key]
+            return None
+        return result
+    
+    def _cache_put(self, key: str, result):
+        """Store result in cache with LRU eviction."""
+        # Evict oldest entries if over max size
+        if len(self._query_cache) >= self._cache_max_size:
+            oldest_key = min(self._query_cache, key=lambda k: self._query_cache[k][0])
+            del self._query_cache[oldest_key]
+        self._query_cache[key] = (_time.time(), result)
+    
+    def invalidate_cache(self):
+        """Clear the query cache (call after ingesting new documents)."""
+        self._query_cache.clear()
+    
     def get_stats(self) -> dict:
-        return self.stats.copy()
+        stats = self.stats.copy()
+        stats["cache_hits"] = self._cache_hits
+        stats["cache_misses"] = self._cache_misses
+        stats["cache_size"] = len(self._query_cache)
+        return stats

@@ -7,6 +7,25 @@ on:
     branches: [main]
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      
+      - name: Install linters
+        run: pip install ruff black
+      
+      - name: Ruff check
+        run: ruff check src/ tests/ --select E,F,W --ignore E501,E402,F401 --exit-zero
+      
+      - name: Black format check
+        run: black --check --diff --line-length 120 src/ tests/ || true
+
   test:
     runs-on: ubuntu-latest
     strategy:
