@@ -90,7 +90,7 @@ class PatternMapper:
         if self._openai_client is None:
             try:
                 from openai import OpenAI
-                self._openai_client = OpenAI()
+                self._openai_client = OpenAI(timeout=60.0)
             except ImportError:
                 raise ImportError("Install openai: pip install openai")
         return self._openai_client

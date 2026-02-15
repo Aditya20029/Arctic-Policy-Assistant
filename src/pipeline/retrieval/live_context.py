@@ -180,7 +180,7 @@ class LiveContextEngine:
         if self._query_client is None:
             try:
                 from openai import OpenAI
-                self._query_client = OpenAI()
+                self._query_client = OpenAI(timeout=60.0)
             except (ImportError, Exception):
                 return None
         return self._query_client

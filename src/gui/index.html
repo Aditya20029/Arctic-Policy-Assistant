@@ -237,13 +237,24 @@ async function sendMessage(){
   let webSources=[];
 
   try{
+    const headers={'Content-Type':'application/json'};
+    const apiKey=localStorage.getItem('arctic_api_key');
+    if(apiKey)headers['X-API-Key']=apiKey;
+    
     const resp=await fetch(API()+'/scenarios/stream',{
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:headers,
       body:JSON.stringify({scenario:text,enable_web_search:true})
     });
 
     if(!resp.ok){
+      if(resp.status===401){
+        const key=prompt('API key required. Enter your API key:');
+        if(key){
+          localStorage.setItem('arctic_api_key',key);
+          return runEval(text); // retry with new key
+        }
+      }
       let errMsg='Server error ('+resp.status+')';
       try{const ej=await resp.json();errMsg=ej.detail||ej.error||errMsg}catch(e){}
       throw new Error(errMsg);

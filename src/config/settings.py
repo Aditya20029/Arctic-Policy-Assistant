@@ -276,11 +276,20 @@ class PipelineConfig:
         if os.getenv("WEB_SEARCH_MODEL"):
             cfg.live_context.search_model = os.environ["WEB_SEARCH_MODEL"]
         if os.getenv("WEB_MAX_RESULTS"):
-            cfg.live_context.max_web_results = int(os.environ["WEB_MAX_RESULTS"])
+            try:
+                cfg.live_context.max_web_results = int(os.environ["WEB_MAX_RESULTS"])
+            except (ValueError, TypeError):
+                pass  # keep default
         if os.getenv("WEB_MAX_QUERIES"):
-            cfg.live_context.max_queries_per_scenario = int(os.environ["WEB_MAX_QUERIES"])
+            try:
+                cfg.live_context.max_queries_per_scenario = int(os.environ["WEB_MAX_QUERIES"])
+            except (ValueError, TypeError):
+                pass  # keep default
         if os.getenv("WEB_RELEVANCE_THRESHOLD"):
-            cfg.live_context.relevance_threshold = float(os.environ["WEB_RELEVANCE_THRESHOLD"])
+            try:
+                cfg.live_context.relevance_threshold = float(os.environ["WEB_RELEVANCE_THRESHOLD"])
+            except (ValueError, TypeError):
+                pass  # keep default
 
         return cfg
 

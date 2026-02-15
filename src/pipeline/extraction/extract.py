@@ -215,7 +215,7 @@ class HaikuLLMExtractor(BaseExtractor):
         if self._client is None:
             try:
                 from anthropic import Anthropic
-                self._client = Anthropic(api_key=self.api_key) if self.api_key else Anthropic()
+                self._client = Anthropic(api_key=self.api_key, timeout=60.0) if self.api_key else Anthropic(timeout=60.0)
             except ImportError:
                 raise ImportError("Install anthropic: pip install anthropic")
         return self._client

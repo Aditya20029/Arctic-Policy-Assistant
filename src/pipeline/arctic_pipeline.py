@@ -135,7 +135,8 @@ class ArcticPolicyEngine:
     
     def __init__(self, config: PipelineConfig = None):
         self.config = config or PipelineConfig.from_env()
-        self._run_cache = {}  # run_id → ScenarioRunResult
+        self._run_cache = {}  # run_id → (timestamp, ScenarioRunResult)
+        self._run_cache_ttl = 3600  # 1 hour TTL
         self._web_timeouts = 0
         self._country_profiles = {p.code: p for p in DEFAULT_COUNTRY_PROFILES}
         self._nsar_objectives = []
@@ -693,8 +694,13 @@ class ArcticPolicyEngine:
         except Exception as e:
             logger.warning(f"Warehouse recording failed: {e}")
         
-        # Cache result
-        self._run_cache[run_id] = run_result
+        # Cache result with timestamp
+        self._run_cache[run_id] = (time.time(), run_result)
+        
+        # Periodic cleanup: evict stale entries (every ~10 runs)
+        if len(self._run_cache) > 10 and hash(run_id) % 10 == 0:
+            now = time.time()
+            self._run_cache = {k: v for k, v in self._run_cache.items() if now - v[0] < self._run_cache_ttl}
         
         return run_result
     
@@ -781,7 +787,12 @@ class ArcticPolicyEngine:
     def get_run(self, run_id: str) -> Optional[ScenarioRunResult]:
         """Retrieve a cached run result, or summary from warehouse."""
         if run_id in self._run_cache:
-            return self._run_cache[run_id]
+            timestamp, result = self._run_cache[run_id]
+            # Check if still valid
+            if time.time() - timestamp < self._run_cache_ttl:
+                return result
+            else:
+                del self._run_cache[run_id]  # evict stale entry
         # Fallback: check warehouse for persisted run summary
         detail = self.warehouse.get_run_detail(run_id)
         if detail and detail.get("run"):
@@ -793,7 +804,8 @@ class ArcticPolicyEngine:
         seen = set()
         runs = []
         # In-memory cache first (most recent, full detail)
-        for rid, result in self._run_cache.items():
+        for rid, cached_entry in self._run_cache.items():
+            _, result = cached_entry  # unpack (timestamp, result)
             report = result.compliance_report
             runs.append({
                 "run_id": rid,
