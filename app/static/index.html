@@ -1230,9 +1230,9 @@ function svgDonut(data, total) {
 function svgRadar(dimensions) {
   const n = dimensions.length;
   if (n < 3) return '';
-  const cx = 130, cy = 130, maxR = 100;
+  const cx = 170, cy = 170, maxR = 100;
   const levels = 4;
-  let svg = `<svg viewBox="0 0 260 260" width="280">`;
+  let svg = `<svg viewBox="0 0 340 340" width="320">`;
   // Grid circles and axes
   for (let lev = 1; lev <= levels; lev++) {
     const lr = (maxR / levels) * lev;
@@ -1269,7 +1269,8 @@ function svgRadar(dimensions) {
     const lx = cx + (maxR + 18) * Math.cos(angle);
     const ly = cy + (maxR + 18) * Math.sin(angle);
     const anchor = Math.abs(Math.cos(angle)) < 0.3 ? 'middle' : Math.cos(angle) > 0 ? 'start' : 'end';
-    svg += `<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="600" fill="var(--muted)">${escHtml(d.name)}</text>`;
+    const capLabel = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+    svg += `<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="600" fill="var(--muted)">${escHtml(capLabel)}</text>`;
     svg += `<text x="${lx.toFixed(1)}" y="${(ly+15).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${color}" font-family="var(--mono)">${(d.score*100).toFixed(0)}%</text>`;
   });
   svg += '</svg>';
@@ -1357,7 +1358,8 @@ function renderReport(data) {
       html += `<p style="font-size:12px;color:var(--dim);margin-bottom:10px">${escHtml(risk.calibration_note)}</p>`;
     }
     (risk.dimensions || []).forEach(d => {
-      html += `<div class="risk-dim"><span class="risk-dim-label">${escHtml(d.name)}</span><div class="risk-dim-bar"><div class="risk-dim-fill" style="width:${(d.score * 100).toFixed(0)}%;background:${riskHex(d.score)}"></div></div><span class="risk-dim-val">${(d.score * 100).toFixed(0)}%</span></div>`;
+      const capName = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+      html += `<div class="risk-dim"><span class="risk-dim-label">${escHtml(capName)}</span><div class="risk-dim-bar"><div class="risk-dim-fill" style="width:${(d.score * 100).toFixed(0)}%;background:${riskHex(d.score)}"></div></div><span class="risk-dim-val">${(d.score * 100).toFixed(0)}%</span></div>`;
     });
     html += '</div>';
   }
@@ -1366,7 +1368,9 @@ function renderReport(data) {
   if (data.parsed_actions && data.parsed_actions.length) {
     html += `<div class="report-card"><h3><span class="icon">&#9889;</span> Parsed Actions</h3><table class="assess-table"><tr><th>Actor</th><th>Action</th><th>Domain</th><th>Location</th></tr>`;
     data.parsed_actions.forEach(a => {
-      html += `<tr><td><strong>${escHtml(a.actor)}</strong></td><td>${escHtml(a.action)}</td><td>${escHtml(a.domain)}</td><td>${escHtml(a.location)}</td></tr>`;
+      const capAction = a.action ? a.action.charAt(0).toUpperCase() + a.action.slice(1) : '';
+      const capDomain = a.domain ? a.domain.charAt(0).toUpperCase() + a.domain.slice(1) : '';
+      html += `<tr><td><strong>${escHtml(a.actor)}</strong></td><td>${escHtml(capAction)}</td><td>${escHtml(capDomain)}</td><td>${escHtml(a.location)}</td></tr>`;
     });
     html += '</table></div>';
   }
@@ -1432,13 +1436,31 @@ function renderReport(data) {
     html += '</div></div>';
   }
 
-  // Sources
+  // Sources — split into Curated and Web
   if (data.citation_details && data.citation_details.length) {
-    html += `<div class="report-card"><h3><span class="icon">&#128218;</span> Sources (${data.citation_details.length})</h3><div style="max-height:250px;overflow-y:auto">`;
-    data.citation_details.forEach(c => {
-      html += `<div style="padding:6px 0;font-size:11px;border-bottom:1px solid rgba(39,39,42,.3);display:flex;gap:8px;align-items:baseline"><span style="font-family:var(--mono);color:var(--accent);font-weight:600;flex-shrink:0">${c.source_id}</span><span style="color:var(--dim);font-size:10px">${c.tier}</span><a href="${c.url}" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none;word-break:break-all;font-size:11px">${c.url || ''}</a></div>`;
-    });
-    html += '</div></div>';
+    const curatedSources = data.citation_details.filter(c => c.tier === 'curated');
+    const webSources = data.citation_details.filter(c => c.tier !== 'curated');
+    const srcItem = (c) => `<div style="padding:6px 0;font-size:11px;border-bottom:1px solid rgba(39,39,42,.3);display:flex;gap:8px;align-items:baseline"><span style="font-family:var(--mono);color:var(--accent);font-weight:600;flex-shrink:0">${c.source_id}</span><a href="${c.url}" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none;word-break:break-all;font-size:11px">${c.url || ''}</a></div>`;
+
+    html += `<div class="report-card"><h3><span class="icon">&#128218;</span> Curated Sources (${curatedSources.length})</h3>`;
+    if (curatedSources.length) {
+      html += '<div style="max-height:220px;overflow-y:auto">';
+      curatedSources.forEach(c => { html += srcItem(c); });
+      html += '</div>';
+    } else {
+      html += '<div style="color:var(--dim);font-size:12px;padding:10px 0">No curated sources used</div>';
+    }
+    html += '</div>';
+
+    html += `<div class="report-card"><h3><span class="icon">&#127760;</span> Web Sources (${webSources.length})</h3>`;
+    if (webSources.length) {
+      html += '<div style="max-height:220px;overflow-y:auto">';
+      webSources.forEach(c => { html += srcItem(c); });
+      html += '</div>';
+    } else {
+      html += '<div style="color:var(--dim);font-size:12px;padding:10px 0">No web sources used</div>';
+    }
+    html += '</div>';
   }
 
   // Diagnostics
