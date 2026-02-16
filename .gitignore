@@ -62,6 +62,7 @@ hs_err_*.log
 *.sqlite3
 *.faiss
 eval_runs/
+policy-bot-eval-poc/
 
 # ── Secrets ───────────────────────────────────────────────────────────
 *.pem
