@@ -1,0 +1,109 @@
+"""
+Evidence summarization: compress raw evidence chunks into focused briefs
+per country before sending to the evaluator.
+
+Higher information density = better evaluator decisions with less noise.
+"""
+import json
+import logging
+
+from app.llm.client import get_openai_client, record_usage
+
+log = logging.getLogger(__name__)
+
+SUMMARIZE_PROMPT = """You are an Arctic policy evidence summarizer.
+Given a set of evidence chunks and a scenario context, produce a concise
+summary of the key policy-relevant facts organized by topic.
+
+Rules:
+- Focus on FACTS, POLICIES, LEGAL OBLIGATIONS, and OFFICIAL POSITIONS.
+- Preserve source_id references in [brackets] so the evaluator can cite them.
+- Remove redundant/duplicate information across chunks.
+- Keep the summary under 2000 characters.
+- Do NOT add interpretation — only consolidate what the evidence says.
+
+Return a JSON object with one field: "summary" (string).""".strip()
+
+SUMMARIZE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary": {
+            "type": "string",
+            "description": "Consolidated evidence summary with [source_id] references.",
+        },
+    },
+    "required": ["summary"],
+    "additionalProperties": False,
+}
+
+
+async def summarize_evidence_for_country(
+    openai_key: str,
+    scenario_summary: str,
+    country: str,
+    evidence_chunks: list[dict],
+    model: str = "gpt-5-nano",
+) -> list[dict]:
+    """
+    Summarize evidence chunks into a focused brief for a specific country.
+    Returns a list with a single synthetic chunk containing the summary,
+    plus the original chunks (summary prepended for priority).
+    """
+    if len(evidence_chunks) < 8:
+        # Not enough chunks to benefit from summarization
+        return evidence_chunks
+
+    client = get_openai_client(openai_key)
+
+    # Build input text from chunks
+    chunk_texts = []
+    for c in evidence_chunks[:25]:  # Cap input to avoid token overflow
+        chunk_texts.append(f"[{c['source_id']}] {c['text'][:800]}")
+
+    user_text = f"SCENARIO: {scenario_summary}\nCOUNTRY FOCUS: {country}\n\nEVIDENCE CHUNKS:\n" + "\n\n".join(chunk_texts)
+
+    try:
+        resp = await client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": SUMMARIZE_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": "minimal"},
+            max_output_tokens=2500,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "evidence_summary",
+                    "strict": True,
+                    "schema": SUMMARIZE_SCHEMA,
+                }
+            },
+        )
+
+        record_usage(resp, model)
+
+        raw = getattr(resp, "output_text", None)
+        if raw is None:
+            raw = resp.output[0].content[0].text
+
+        parsed = json.loads(raw)
+        summary_text = parsed.get("summary", "")
+
+        if not summary_text:
+            return evidence_chunks
+
+        # Create a synthetic "summary chunk" and prepend it
+        # Use source_ids from the original chunks so citations remain valid
+        source_ids = list(set(c["source_id"] for c in evidence_chunks[:10]))
+        summary_chunk = {
+            "source_id": source_ids[0] if source_ids else "SUMMARY",
+            "text": f"[EVIDENCE SUMMARY FOR {country}]\n{summary_text}",
+        }
+
+        # Return summary first, then top original chunks for citation grounding
+        return [summary_chunk] + evidence_chunks[:20]
+
+    except Exception as e:
+        log.warning("Evidence summarization failed for %s: %s", country, e)
+        return evidence_chunks

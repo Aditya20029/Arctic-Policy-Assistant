@@ -56,25 +56,32 @@ determine how each objective is affected.
 
 Think step-by-step for each objective:
 1. What does this objective require?
-2. Does the scenario action support or contradict it?
-3. Is there specific evidence supporting your conclusion?
+2. Does the scenario action DIRECTLY and CAUSALLY support or contradict it?
+3. Is there specific evidence from the provided chunks supporting your conclusion?
 4. How confident are you?
 
 Verdicts:
-- SATISFIED: Action directly advances this objective. Requires evidence_quote + citations.
-- CONFLICT: Action directly contradicts or undermines this objective. Requires evidence_quote + citations.
-- NOT_RELEVANT: The action has no meaningful connection to this objective. Set confidence=1.0, empty quote.
+- SATISFIED: Action directly and causally advances this objective. The connection must be specific and concrete, not just thematic overlap. Requires evidence_quote + citations.
+- CONFLICT: Action directly and causally contradicts or undermines this objective. The conflict must be specific — not merely that the topic area is related. Requires evidence_quote + citations.
+- NOT_RELEVANT: The action has no direct causal connection to this objective, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
 - INSUFFICIENT_EVIDENCE: Evidence is ambiguous, conflicting, insufficient, or policy applicability is unclear. Use this when you cannot determine the impact with reasonable confidence. Empty quote.
 
-Rules:
+Procedural Rights: If an objective requires consultation or approval, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
+
+Strictness rules:
+- Only mark SATISFIED/CONFLICT when there is a DIRECT causal link between a specific scenario action and the objective.
+- Thematic overlap alone is NOT enough. Example: a shipping emissions scenario does NOT conflict with fisheries objectives just because both involve the ocean.
+- An agency from a country NOT directly involved in the scenario action should almost always be NOT_RELEVANT unless the scenario explicitly names that country.
+- When in doubt between CONFLICT and NOT_RELEVANT, choose NOT_RELEVANT.
+- When in doubt between SATISFIED and NOT_RELEVANT, choose NOT_RELEVANT.
+
+Format rules:
 - evidence_quote: max 240 characters, verbatim from provided evidence. Empty string for NOT_RELEVANT/INSUFFICIENT.
 - citations: max 2 source_id values from evidence pack. Empty array for NOT_RELEVANT.
 - confidence: 0.0-1.0 indicating certainty. Use 0.9+ only when evidence directly and clearly supports the verdict.
-- reasoning: ONE sentence explaining why the action satisfies/conflicts with the objective.
+- reasoning: ONE sentence explaining the specific causal link between the action and the objective.
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.
-- Prefer CONFLICT over NOT_RELEVANT when the action could reasonably undermine the objective.
-- Prefer SATISFIED over NOT_RELEVANT when the action could reasonably advance the objective.
 
 Return JSON matching the schema.""".strip()
 
@@ -129,8 +136,8 @@ async def evaluate_objectives(
             {"role": "system", "content": EVAL_PROMPT},
             {"role": "user", "content": user_text},
         ],
-        reasoning={"effort": "low"},
-        max_output_tokens=4000,
+        reasoning={"effort": "medium"},
+        max_output_tokens=6000,
         text={
             "format": {
                 "type": "json_schema",

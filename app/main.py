@@ -22,6 +22,7 @@ from app.config import (
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.tavily_web import tavily_web_evidence
+from app.retrievers.multi_query_web import multi_query_web_search
 from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
 from app.llm.openai_verify import verify_answer
@@ -40,6 +41,9 @@ from app.analysis.risk_scoring import compute_risk
 from app.analysis.conflict_detection import detect_cross_country_conflicts, detect_policy_gaps
 from app.llm.cost_tracker import reset_tracker
 from app.audit import log_run
+from app.retrievers.objective_web_search import objective_aware_web_search
+from app.llm.evidence_summarizer import summarize_evidence_for_country
+from app.retrievers.source_quality import boost_evidence_by_source_quality
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -459,8 +463,10 @@ async def scenario_analyze(req: ScenarioRequest):
     t_ret = time.time()
 
     # Build a search query from scenario summary + actions
+    # Tavily has a 400-char query limit, so truncate smartly
     action_terms = " ".join(a.get("action", "") for a in actions[:3])
     search_query = f"{scenario_summary} {action_terms}"
+    web_query = search_query[:390] if len(search_query) > 390 else search_query
 
     # Parallel: objectives + curated chunks + web (all at once for max coverage)
     async def get_objectives():
@@ -472,18 +478,23 @@ async def scenario_analyze(req: ScenarioRequest):
     obj_task = asyncio.create_task(get_objectives())
     curated_task = asyncio.create_task(get_curated())
 
-    # Always run web search for scenarios — more evidence = better analysis
+    # Web search for scenarios — multi-query for comprehensive coverage
+    # Accuracy > latency: generous timeout for advanced search+extract
     web_task = None
     if req.use_web:
         allowlist = load_allowlist_domains()
         web_task = asyncio.create_task(
             asyncio.wait_for(
-                tavily_web_evidence(search_query, allowlist, TAVILY_API_KEY),
-                timeout=WEB_TIMEOUT_S,
+                multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
+                timeout=45.0,
             )
         )
 
-    objectives = await obj_task
+    try:
+        objectives = await obj_task
+    except Exception as e:
+        logger.warning(f"  ├ Objectives retrieval failed: {e}")
+        objectives = []
     try:
         curated_pack = await curated_task
     except Exception as e:
@@ -498,7 +509,28 @@ async def scenario_analyze(req: ScenarioRequest):
             pack = merge_packs(curated_pack, web_pack)
             logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
         except Exception as e:
-            logger.info(f"  ├ Web: failed ({e})")
+            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
+
+    # ── Feature 1: Objective-aware web search for under-evidenced objectives ──
+    if req.use_web and objectives and pack.chunks:
+        try:
+            obj_dicts_for_search = [
+                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text}
+                for o in objectives
+            ]
+            ev_dicts_for_search = [{"source_id": c.source_id, "text": c.text} for c in pack.chunks]
+            obj_web_pack = await asyncio.wait_for(
+                objective_aware_web_search(
+                    obj_dicts_for_search, ev_dicts_for_search,
+                    load_allowlist_domains(), TAVILY_API_KEY, max_queries=3,
+                ),
+                timeout=30.0,
+            )
+            if obj_web_pack.chunks:
+                pack = merge_packs(pack, obj_web_pack)
+                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
+        except Exception as e:
+            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
 
     logger.info(f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time()-t_ret:.2f}s)")
 
@@ -531,9 +563,9 @@ async def scenario_analyze(req: ScenarioRequest):
         valid_source_ids.add(obj.source_id)
 
     evidence_chunks_dicts = [{"source_id": c.source_id, "text": c.text} for c in pack.chunks]
-    # Objective texts are already shown to the LLM via the objectives section of the prompt.
-    # Including them again as evidence dilutes context with short fragments.
-    combined_evidence = evidence_chunks_dicts
+
+    # ── Feature 4: Source quality weighting — authoritative sources ranked higher ──
+    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
     objectives_dicts = [
         {
             "objective_id": o.objective_id,
@@ -545,12 +577,15 @@ async def scenario_analyze(req: ScenarioRequest):
         for o in objectives
     ]
 
-    # Pre-filter: keep top 12 objectives per country, exclude Unknown/unmapped
-    MAX_OBJ_PER_COUNTRY = 12
+    # Pre-filter: keep top objectives per country, exclude Unknown/unmapped
+    MAX_OBJ_PER_COUNTRY = 16
     by_country = defaultdict(list)
     for od in objectives_dicts:
         country = od["country"]
+        agency = od.get("agency", "")
         if country in ("Unknown", "", "(unmapped)"):
+            continue
+        if agency in ("(unmapped)", "", "Unknown"):
             continue
         by_country[country].append(od)
     for country in by_country:
@@ -560,7 +595,7 @@ async def scenario_analyze(req: ScenarioRequest):
     logger.info(f"  ├ Pre-filtered: {filtered_count} objectives (max {MAX_OBJ_PER_COUNTRY}/country)")
 
     # Per-country evidence relevance: prioritize chunks mentioning the country
-    def _rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunks: int = 20) -> list[dict]:
+    def _rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunks: int = 30) -> list[dict]:
         """Reorder evidence to prioritize chunks relevant to this country."""
         country_lower = country.lower()
         # Get country aliases for matching
@@ -587,11 +622,31 @@ async def scenario_analyze(req: ScenarioRequest):
         # Country-relevant chunks first, then general evidence
         return (relevant + other)[:max_chunks]
 
+    # ── Feature 3: Evidence summarization per country ──
+    # Summarize evidence for each country to increase information density
+    country_evidence_cache = {}
+    summarize_tasks = {}
+    for country in by_country:
+        ranked = _rank_evidence_for_country(country, combined_evidence)
+        summarize_tasks[country] = asyncio.create_task(
+            summarize_evidence_for_country(
+                OPENAI_API_KEY, scenario_summary, country, ranked
+            )
+        )
+    for country, task in summarize_tasks.items():
+        try:
+            country_evidence_cache[country] = await asyncio.wait_for(task, timeout=10.0)
+        except Exception as e:
+            logger.info(f"  ├ Summarization for {country}: skipped ({e})")
+            country_evidence_cache[country] = _rank_evidence_for_country(country, combined_evidence)
+
     # Multi-batch: split large country objective sets into batches of EVAL_BATCH_SIZE
     EVAL_BATCH_SIZE = 8
     eval_tasks = []
     for country, country_objs in by_country.items():
-        country_evidence = _rank_evidence_for_country(country, combined_evidence)
+        country_evidence = country_evidence_cache.get(
+            country, _rank_evidence_for_country(country, combined_evidence)
+        )
         # Split into batches if too many objectives for one LLM call
         for batch_start in range(0, len(country_objs), EVAL_BATCH_SIZE):
             batch = country_objs[batch_start:batch_start + EVAL_BATCH_SIZE]
@@ -614,7 +669,16 @@ async def scenario_analyze(req: ScenarioRequest):
 
     # Filter out NOT_RELEVANT — they add noise and bloat the response
     relevant_assessments = [a for a in all_assessments if a["verdict"] != "NOT_RELEVANT"]
-    logger.info(f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant  ({time.time()-t_eval:.2f}s)")
+
+    # ── Feature 5: Confidence thresholding — remove low-confidence verdicts ──
+    MIN_CONFIDENCE = 0.4
+    before_thresh = len(relevant_assessments)
+    relevant_assessments = [
+        a for a in relevant_assessments
+        if a.get("confidence", 0) >= MIN_CONFIDENCE or a["verdict"] == "INSUFFICIENT_EVIDENCE"
+    ]
+    filtered_by_conf = before_thresh - len(relevant_assessments)
+    logger.info(f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} low-confidence filtered  ({time.time()-t_eval:.2f}s)")
 
     # ── Stage 2c: Get stakeholder relationships ──
     stakeholders = await asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)

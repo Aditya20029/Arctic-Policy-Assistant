@@ -14,8 +14,10 @@ async def tavily_web_evidence(
     question: str,
     allowed_domains: list[str],
     api_key: str,
-    max_results: int = 8,
-    fetch_top_n: int = 4,
+    max_results: int = 12,
+    fetch_top_n: int = 6,
+    search_depth: str = "advanced",
+    chunks_per_source: int = 4,
 ) -> EvidencePack:
     """
     Search the web for evidence using Tavily.
@@ -26,9 +28,10 @@ async def tavily_web_evidence(
     allowed_set = set(d.lower() for d in (allowed_domains or []))
 
     # Search OPEN web (no domain restriction) for maximum coverage
+    # Advanced depth = better ranking, more relevant results
     search = await client.search(
         query=question,
-        search_depth="basic",
+        search_depth=search_depth,
         auto_parameters=False,
         max_results=max_results,
         include_answer=False,
@@ -65,10 +68,10 @@ async def tavily_web_evidence(
     extracted = await client.extract(
         urls=urls,
         query=question,
-        chunks_per_source=3,
-        extract_depth="basic",
+        chunks_per_source=chunks_per_source,
+        extract_depth="advanced",
         format="markdown",
-        timeout=15.0,
+        timeout=25.0,
         include_usage=True,
     )
 
@@ -95,7 +98,7 @@ async def tavily_web_evidence(
                 current = (current + ". " + sentence).strip() if current else sentence
             if current.strip():
                 parts.append(current.strip())
-            for idx, part in enumerate(parts[:3]):  # Max 3 chunks per web source
+            for idx, part in enumerate(parts[:chunks_per_source]):
                 chunks.append(Chunk(
                     source_id=sid,
                     chunk_id=f"{sid}:C{idx + 1}",

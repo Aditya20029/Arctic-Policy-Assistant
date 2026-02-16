@@ -44,8 +44,14 @@ def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
         else:
             merged_diag[k] = v
 
+    # Deduplicate chunks by chunk_id (multi-query can return same URL/chunks)
+    seen_chunks: Dict[str, Chunk] = {}
+    for c in (a.chunks + b.chunks):
+        if c.chunk_id not in seen_chunks:
+            seen_chunks[c.chunk_id] = c
+
     return EvidencePack(
         sources=list(by_url.values()),
-        chunks=(a.chunks + b.chunks),
+        chunks=list(seen_chunks.values()),
         diagnostics=merged_diag,
     )

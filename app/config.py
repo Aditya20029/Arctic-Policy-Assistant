@@ -25,7 +25,7 @@ ESCALATE_MODEL = os.getenv("ESCALATE_MODEL", "gpt-5.1-chat-latest")
 
 # Scenario pipeline models
 PARSER_MODEL = os.getenv("PARSER_MODEL", "gpt-5-nano")
-EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-nano")
+EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-mini")
 COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
 
 MAX_ANSWER_OUTPUT_TOKENS = int(os.getenv("MAX_ANSWER_OUTPUT_TOKENS", "900"))
