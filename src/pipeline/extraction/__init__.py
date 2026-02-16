@@ -1,3 +1,0 @@
-"""
-Policy & Precedent Extraction
-"""
