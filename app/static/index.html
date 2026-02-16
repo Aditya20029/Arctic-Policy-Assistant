@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arctic Policy Bot — Scenario Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#09090b;--surface:#111114;--surface2:#18181b;--border:#27272a;
+  --text:#fafafa;--muted:#a1a1aa;--dim:#52525b;
+  --accent:#3b82f6;--accent-hover:#2563eb;--accent-glow:rgba(59,130,246,.15);
+  --green:#22c55e;--red:#ef4444;--yellow:#eab308;--cyan:#06b6d4;--purple:#a855f7;
+  --font:'Inter',system-ui,-apple-system,sans-serif;
+  --mono:'JetBrains Mono',monospace;
+  --radius:12px;--radius-sm:8px;
+  --shadow:0 4px 24px rgba(0,0,0,.3);
+}
+
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+
+/* ── Topbar ── */
+.topbar{
+  height:56px;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;gap:12px;flex-shrink:0;
+}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-icon{font-size:22px}
+.topbar-title{font-size:14px;font-weight:700;letter-spacing:.5px}
+.topbar .badge{
+  font-size:10px;padding:2px 8px;border-radius:99px;
+  background:linear-gradient(135deg,var(--accent),var(--purple));
+  color:#fff;font-weight:600;
+}
+.topbar-status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);transition:.3s}
+.status-dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
+
+/* ── Layout ── */
+.main{flex:1;display:flex;overflow:hidden}
+.chat-col{flex:1;display:flex;flex-direction:column;min-width:0}
+.detail-col{
+  width:380px;flex-shrink:0;border-left:1px solid var(--border);
+  background:var(--surface);overflow-y:auto;display:none;
+}
+.detail-col.open{display:block}
+
+/* ── Chat Area ── */
+.messages{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:16px}
+.msg{max-width:720px;width:100%;animation:fadeIn .3s ease}
+.msg.user{align-self:flex-end}
+.msg.bot{align-self:flex-start}
+.msg-bubble{
+  padding:14px 18px;border-radius:var(--radius);font-size:14px;line-height:1.7;
+  word-wrap:break-word;
+}
+.msg.user .msg-bubble{
+  background:var(--accent);color:#fff;border-bottom-right-radius:4px;
+}
+.msg.bot .msg-bubble{
+  background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px;
+}
+.msg-meta{font-size:11px;color:var(--dim);margin-top:4px;padding:0 4px;display:flex;gap:12px}
+.msg-status{font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.msg-status.ok{color:var(--green)}
+.msg-status.insufficient_evidence{color:var(--yellow)}
+.msg-status.needs_clarification{color:var(--cyan)}
+.msg-status.error{color:var(--red)}
+
+/* ── Citations inline ── */
+.citations{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cite-tag{
+  font-size:11px;padding:3px 10px;border-radius:99px;
+  background:rgba(59,130,246,.12);color:var(--accent);border:1px solid rgba(59,130,246,.25);
+  cursor:pointer;transition:.2s;font-family:var(--mono);
+}
+.cite-tag:hover{background:rgba(59,130,246,.25)}
+.cite-tag.web{background:rgba(168,85,247,.12);color:var(--purple);border-color:rgba(168,85,247,.25)}
+.cite-tag.web:hover{background:rgba(168,85,247,.25)}
+
+/* ── Input Bar ── */
+.input-bar{
+  padding:16px 24px;background:var(--surface);border-top:1px solid var(--border);
+  display:flex;gap:12px;align-items:flex-end;
+}
+.input-wrap{
+  flex:1;display:flex;align-items:flex-end;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:4px;transition:border-color .2s;
+}
+.input-wrap:focus-within{border-color:var(--accent)}
+.input-wrap textarea{
+  flex:1;border:none;background:transparent;color:var(--text);
+  font-family:var(--font);font-size:14px;padding:10px 14px;
+  resize:none;outline:none;min-height:20px;max-height:120px;line-height:1.5;
+}
+.input-wrap textarea::placeholder{color:var(--dim)}
+.toggle-wrap{display:flex;align-items:center;gap:6px;padding:0 12px;font-size:12px;color:var(--muted)}
+.toggle-wrap input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+.send-btn{
+  width:44px;height:44px;border-radius:var(--radius-sm);border:none;
+  background:var(--accent);color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:.2s;flex-shrink:0;
+}
+.send-btn:hover{background:var(--accent-hover)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed}
+.send-btn svg{width:20px;height:20px}
+
+/* ── Loading ── */
+.loading{display:flex;align-items:center;gap:8px;padding:14px 18px}
+.loading-dots{display:flex;gap:4px}
+.loading-dots span{
+  width:6px;height:6px;border-radius:50%;background:var(--accent);
+  animation:bounce .6s infinite alternate;
+}
+.loading-dots span:nth-child(2){animation-delay:.15s}
+.loading-dots span:nth-child(3){animation-delay:.3s}
+.loading-text{font-size:12px;color:var(--muted)}
+
+/* ── Detail Panel ── */
+.detail-header{
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.detail-header h3{font-size:13px;font-weight:700;letter-spacing:.3px}
+.detail-close{
+  background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;
+  width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+  border-radius:6px;transition:.2s;
+}
+.detail-close:hover{background:var(--surface2);color:var(--text)}
+.detail-section{padding:16px 20px;border-bottom:1px solid var(--border)}
+.detail-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:10px;font-weight:600}
+
+/* Citation cards */
+.cite-card{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  padding:12px;margin-bottom:8px;
+}
+.cite-card-id{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:600}
+.cite-card-id.web{color:var(--purple)}
+.cite-card-title{font-size:13px;margin-top:4px;color:var(--text);line-height:1.4}
+.cite-card-url{font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all}
+.cite-card-url a{color:var(--cyan);text-decoration:none}
+.cite-card-url a:hover{text-decoration:underline}
+.cite-card-tier{
+  display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;margin-top:6px;
+  font-weight:600;text-transform:uppercase;letter-spacing:.3px;
+}
+.cite-card-tier.curated{background:rgba(34,197,94,.12);color:var(--green)}
+.cite-card-tier.web{background:rgba(168,85,247,.12);color:var(--purple)}
+
+/* Diagnostics */
+.diag-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.diag-item{
+  background:var(--surface2);border-radius:var(--radius-sm);padding:10px;
+  border:1px solid var(--border);
+}
+.diag-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin-bottom:2px}
+.diag-value{font-size:14px;font-weight:600;font-family:var(--mono)}
+.diag-value.ok{color:var(--green)}
+.diag-value.fail{color:var(--red)}
+
+/* Pipeline visualization */
+.pipeline{display:flex;flex-direction:column;gap:8px}
+.pipe-step{
+  display:flex;align-items:center;gap:10px;padding:8px 12px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);
+  font-size:12px;
+}
+.pipe-step .icon{width:24px;text-align:center;font-size:14px}
+.pipe-step .label{flex:1;color:var(--muted)}
+.pipe-step .val{font-family:var(--mono);font-weight:600;font-size:11px}
+.pipe-step.active .label{color:var(--text)}
+
+/* ── Quick prompts ── */
+.quick-prompts{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  flex:1;gap:16px;padding:40px;
+}
+.quick-prompts h2{font-size:20px;font-weight:700;color:var(--text)}
+.quick-prompts p{font-size:13px;color:var(--muted);max-width:480px;text-align:center;line-height:1.6}
+.prompt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;width:100%;margin-top:8px}
+.prompt-card{
+  padding:14px 16px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius-sm);cursor:pointer;transition:.2s;
+  font-size:13px;color:var(--muted);line-height:1.5;text-align:left;
+}
+.prompt-card:hover{border-color:var(--accent);color:var(--text);background:var(--accent-glow)}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+
+/* ── Tabs ── */
+.tab-bar{display:flex;gap:2px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.tab-btn{
+  padding:10px 20px;font-size:13px;font-weight:600;color:var(--muted);
+  background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;
+  transition:.2s;font-family:var(--font);
+}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-pane{display:none;flex:1;flex-direction:column;overflow:hidden}
+.tab-pane.active{display:flex}
+
+/* ── Scenario Panel ── */
+.scenario-input-area{padding:24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.scenario-input-area textarea{
+  width:100%;min-height:100px;max-height:200px;padding:14px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);
+  color:var(--text);font-family:var(--font);font-size:13px;line-height:1.6;
+  resize:vertical;outline:none;
+}
+.scenario-input-area textarea:focus{border-color:var(--accent)}
+.scenario-controls{display:flex;gap:12px;align-items:center;margin-top:12px}
+.scenario-btn{
+  padding:10px 24px;border-radius:var(--radius-sm);border:none;
+  background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;
+  font-weight:600;font-size:13px;cursor:pointer;transition:.2s;font-family:var(--font);
+}
+.scenario-btn:hover{opacity:.9}
+.scenario-btn:disabled{opacity:.4;cursor:not-allowed}
+
+.scenario-results{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+.scenario-card{
+  background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;animation:fadeIn .3s ease;
+}
+.scenario-card h3{font-size:14px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.scenario-card h3 .icon{font-size:16px}
+
+/* Assessment table */
+.assess-table{width:100%;border-collapse:collapse;font-size:12px}
+.assess-table th{text-align:left;padding:6px 8px;color:var(--muted);border-bottom:1px solid var(--border);font-weight:600;text-transform:uppercase;letter-spacing:.5px;font-size:10px}
+.assess-table td{padding:8px;border-bottom:1px solid rgba(39,39,42,.5);vertical-align:top}
+.verdict-tag{
+  display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;
+  font-weight:700;text-transform:uppercase;letter-spacing:.3px;
+}
+.verdict-tag.SATISFIED{background:rgba(34,197,94,.15);color:var(--green)}
+.verdict-tag.CONFLICT{background:rgba(239,68,68,.15);color:var(--red)}
+.verdict-tag.NOT_RELEVANT{background:rgba(82,82,91,.3);color:var(--dim)}
+.verdict-tag.INSUFFICIENT_EVIDENCE{background:rgba(234,179,8,.15);color:var(--yellow)}
+.evidence-quote{font-style:italic;color:var(--muted);font-size:11px;margin-top:4px}
+
+/* Key findings */
+.finding-item{padding:6px 0;font-size:13px;line-height:1.5;color:var(--text);border-bottom:1px solid rgba(39,39,42,.3)}
+.finding-item:last-child{border-bottom:none}
+
+/* Stakeholder chips */
+.stake-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;
+  font-size:11px;font-weight:600;margin:2px;
+}
+.stake-chip.ally{background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.25)}
+.stake-chip.opponent{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+
+/* Scenario quick prompts */
+.scenario-prompts{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+.scenario-prompt-card{
+  padding:10px 14px;background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--radius-sm);cursor:pointer;transition:.2s;
+  font-size:12px;color:var(--muted);line-height:1.4;
+}
+.scenario-prompt-card:hover{border-color:var(--accent);color:var(--text)}
+
+/* Risk badge */
+.risk-badge{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:99px;
+  font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+}
+.risk-badge.low{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.3)}
+.risk-badge.medium{background:rgba(234,179,8,.15);color:var(--yellow);border:1px solid rgba(234,179,8,.3)}
+.risk-badge.high{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.risk-badge.critical{background:rgba(239,68,68,.25);color:#ff6b6b;border:1px solid rgba(239,68,68,.5);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+
+/* Risk dimension bars */
+.risk-dim{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.risk-dim-label{width:100px;color:var(--muted);text-align:right;flex-shrink:0}
+.risk-dim-bar{flex:1;height:8px;background:var(--surface);border-radius:4px;overflow:hidden;border:1px solid var(--border)}
+.risk-dim-fill{height:100%;border-radius:4px;transition:width .5s ease}
+.risk-dim-val{width:40px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* Confidence bar */
+.conf-bar{display:inline-flex;align-items:center;gap:4px}
+.conf-bar-track{width:50px;height:5px;background:var(--surface);border-radius:3px;overflow:hidden;border:1px solid var(--border)}
+.conf-bar-fill{height:100%;border-radius:3px}
+.conf-val{font-size:10px;font-family:var(--mono);color:var(--muted)}
+
+/* Conflict card */
+.conflict-card{
+  background:var(--bg);border:1px solid rgba(239,68,68,.2);border-radius:var(--radius-sm);
+  padding:12px;margin-bottom:8px;
+}
+.conflict-pair{font-size:13px;font-weight:600;color:var(--text)}
+.conflict-type{font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600;text-transform:uppercase;margin-left:8px}
+.conflict-type.direct_opposition{background:rgba(239,68,68,.15);color:var(--red)}
+.conflict-type.shared_friction{background:rgba(234,179,8,.15);color:var(--yellow)}
+.conflict-type.domain_clash{background:rgba(168,85,247,.15);color:var(--purple)}
+.conflict-sev{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600;margin-left:6px}
+.conflict-sev.high{background:rgba(239,68,68,.12);color:var(--red)}
+.conflict-sev.medium{background:rgba(234,179,8,.12);color:var(--yellow)}
+.conflict-sev.low{background:rgba(34,197,94,.12);color:var(--green)}
+.conflict-desc{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+
+/* Gap card */
+.gap-card{
+  background:var(--bg);border:1px solid rgba(234,179,8,.2);border-radius:var(--radius-sm);
+  padding:12px;margin-bottom:8px;font-size:12px;color:var(--muted);line-height:1.5;
+}
+
+/* Stage timing */
+.timing-bar{display:flex;height:24px;border-radius:6px;overflow:hidden;margin-top:8px;border:1px solid var(--border)}
+.timing-seg{display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#fff;min-width:24px;overflow:hidden}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bounce{to{transform:translateY(-6px);opacity:.4}}
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <span class="topbar-icon">🧊</span>
+    <span class="topbar-title">ARCTIC POLICY BOT</span>
+    <span class="badge">RAG POC</span>
+  </div>
+  <div class="topbar-status">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Connecting...</span>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('chat')">Chat</button>
+  <button class="tab-btn" onclick="switchTab('scenario')">Scenario Analysis</button>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <!-- CHAT TAB -->
+  <div class="tab-pane active" id="tab-chat">
+  <div class="chat-col">
+    <!-- Messages -->
+    <div class="messages" id="messages">
+      <div class="quick-prompts" id="quickPrompts">
+        <h2>Arctic Policy Intelligence</h2>
+        <p>Ask any question about Arctic policy across 8 nations. Answers are grounded in 488+ curated sources with citation tracking.</p>
+        <div class="prompt-grid">
+          <div class="prompt-card" onclick="usePrompt(this)">What does US Arctic policy say about freedom of navigation in the Northern Sea Route?</div>
+          <div class="prompt-card" onclick="usePrompt(this)">How does Norway's Svalbard policy compare to Russia's position on the treaty?</div>
+          <div class="prompt-card" onclick="usePrompt(this)">What are Sweden's policies on Sami indigenous rights in the context of Arctic mining?</div>
+          <div class="prompt-card" onclick="usePrompt(this)">What is Denmark's position on Greenland's self-governance and Arctic security?</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-bar">
+      <div class="input-wrap">
+        <textarea id="input" placeholder="Ask about Arctic policy..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        <div class="toggle-wrap">
+          <input type="checkbox" id="webToggle" checked>
+          <label for="webToggle">Web</label>
+        </div>
+      </div>
+      <button class="send-btn" id="sendBtn" onclick="send()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Detail Panel -->
+  <div class="detail-col" id="detailPanel">
+    <div class="detail-header">
+      <h3>Response Details</h3>
+      <button class="detail-close" onclick="closeDetail()">&times;</button>
+    </div>
+    <div id="detailContent"></div>
+  </div>
+  </div><!-- /tab-chat -->
+
+  <!-- SCENARIO TAB -->
+  <div class="tab-pane" id="tab-scenario" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+    <div class="scenario-input-area">
+      <textarea id="scenarioInput" placeholder="Describe a geopolitical scenario involving Arctic nations...&#10;&#10;Example: The US Navy sends a ship to do a freedom of navigation operation (FONOP) in waters that the US claims is international waters and Russia claims are Russian..."></textarea>
+      <div class="scenario-controls">
+        <button class="scenario-btn" id="scenarioBtn" onclick="runScenario()">Analyze Scenario</button>
+        <div class="toggle-wrap">
+          <input type="checkbox" id="scenarioWebToggle" checked>
+          <label for="scenarioWebToggle">Web fallback</label>
+        </div>
+        <span id="scenarioStatus" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div class="scenario-prompts">
+        <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">The US Navy sends a ship to do a FONOP in waters the US claims are international and Russia claims are Russian. What US and Norway agencies' objectives would be satisfied or conflicted?</div>
+        <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">Norway enforces its fisheries protection zone around Svalbard by arresting a Russian fishing vessel. Russia protests, claiming equal rights under the Svalbard Treaty.</div>
+        <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">Sweden approves a major rare earth mining operation in Sami reindeer herding territory. The EU supports the mine as critical for green transition minerals.</div>
+      </div>
+    </div>
+    <div class="scenario-results" id="scenarioResults"></div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let sending = false;
+
+// ── Health check ──
+async function checkHealth() {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    dot.className = 'status-dot ok';
+    txt.textContent = `${d.curated_chunks ?? 0} chunks indexed`;
+  } catch {
+    dot.className = 'status-dot err';
+    txt.textContent = 'Disconnected';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+
+// ── Auto-resize textarea ──
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+}
+
+function usePrompt(el) {
+  document.getElementById('input').value = el.textContent;
+  send();
+}
+
+// ── Add message ──
+function addMsg(role, html, meta) {
+  const qp = document.getElementById('quickPrompts');
+  if (qp) qp.remove();
+
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  let metaHtml = '';
+  if (meta) {
+    const statusCls = meta.status || '';
+    metaHtml = `<div class="msg-meta">
+      <span class="msg-status ${statusCls}">${meta.status || ''}</span>
+      ${meta.latency ? `<span>${meta.latency}ms</span>` : ''}
+      ${meta.model ? `<span>${meta.model}</span>` : ''}
+    </div>`;
+  }
+
+  div.innerHTML = `<div class="msg-bubble">${html}</div>${metaHtml}`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function addLoading() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  div.id = 'loadingMsg';
+  div.innerHTML = `<div class="loading">
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+    <span class="loading-text">Searching curated sources & generating answer...</span>
+  </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeLoading() {
+  const el = document.getElementById('loadingMsg');
+  if (el) el.remove();
+}
+
+// ── Render citations inline ──
+function renderCitations(citations, details) {
+  if (!citations || !citations.length) return '';
+  const map = {};
+  (details || []).forEach(d => map[d.source_id] = d);
+  return `<div class="citations">${citations.map(c => {
+    const d = map[c] || {};
+    const cls = c.startsWith('W') ? 'web' : '';
+    const tip = escHtml(d.title || c);
+    const safeId = escHtml(c);
+    if (d.url && /^https?:\/\//.test(d.url)) {
+      return `<a class="cite-tag ${cls}" title="${tip}" href="${escHtml(d.url)}" target="_blank" rel="noopener">${safeId}</a>`;
+    }
+    return `<span class="cite-tag ${cls}" title="${tip}">${safeId}</span>`;
+  }).join('')}</div>`;
+}
+
+// ── Send ──
+async function send() {
+  if (sending) return;
+  const input = document.getElementById('input');
+  const q = input.value.trim();
+  if (!q) return;
+
+  sending = true;
+  document.getElementById('sendBtn').disabled = true;
+  input.value = '';
+  autoResize(input);
+
+  addMsg('user', escHtml(q));
+  addLoading();
+
+  const useWeb = document.getElementById('webToggle').checked;
+  const t0 = performance.now();
+
+  try {
+    const hdrs = {'Content-Type': 'application/json'};
+    const apiKey = localStorage.getItem('arctic_api_key') || '';
+    if (apiKey) hdrs['x-api-key'] = apiKey;
+    const r = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: hdrs,
+      body: JSON.stringify({ question: q, use_web: useWeb }),
+    });
+
+    const data = await r.json();
+    const latency = Math.round(performance.now() - t0);
+
+    removeLoading();
+
+    if (!r.ok) {
+      const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      addMsg('bot', `<span style="color:var(--red)">Error ${r.status}:</span> ${escHtml(errMsg)}`, { status: 'error', latency });
+      window._lastResponse = data;
+      return;
+    }
+
+    const answer = escHtml(data.answer || '');
+    const citeHtml = renderCitations(data.citations, data.citation_details);
+    const warningHtml = data.verified === false
+      ? `<div style="margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(234,179,8,.1);border:1px solid rgba(234,179,8,.25);font-size:12px;color:var(--yellow)">
+          <strong>⚠ Unverified</strong> — Verifier flagged some claims as interpretive. Treat with caution.
+        </div>`
+      : '';
+    addMsg('bot', answer + citeHtml + warningHtml, { status: data.status, latency });
+
+    window._lastResponse = data;
+    renderDetailPanel(data);
+
+  } catch (err) {
+    removeLoading();
+    addMsg('bot', `<span style="color:var(--red)">Network error:</span> ${escHtml(err.message)}`, { status: 'error' });
+  } finally {
+    sending = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.focus();
+  }
+}
+
+// ── Detail panel ──
+function renderDetailPanel(data) {
+  const panel = document.getElementById('detailPanel');
+  const content = document.getElementById('detailContent');
+  panel.classList.add('open');
+
+  const diag = data.diagnostics || {};
+  const verifier = diag.verifier || {};
+  const citations = data.citation_details || [];
+
+  let html = '';
+
+  // Pipeline
+  html += `<div class="detail-section"><h4>Pipeline</h4><div class="pipeline">`;
+  html += pipeStep('🔍', 'Curated Retrieval', `${diag.curated_hits ?? '—'} hits`, true);
+  html += pipeStep('🌐', 'Web Search', diag.web_extracted != null ? `${diag.web_extracted} sources` : (diag.web_error ? 'Error' : diag.curated ? 'Skipped' : 'Off'), diag.web_extracted > 0);
+  html += pipeStep('🤖', 'Answer (gpt-5-mini)', data.status || '—', data.status === 'ok');
+  html += pipeStep('✅', 'Verifier (gpt-5-nano)', verifier.ok ? 'Passed' : 'Failed', verifier.ok);
+  html += `</div></div>`;
+
+  // Citations
+  if (citations.length) {
+    html += `<div class="detail-section"><h4>Sources (${citations.length})</h4>`;
+    citations.forEach(c => {
+      const tierCls = c.tier === 'curated' ? 'curated' : 'web';
+      html += `<div class="cite-card">
+        <div class="cite-card-id ${tierCls}">${c.source_id}</div>
+        <div class="cite-card-title">${escHtml(c.title)}</div>
+        <div class="cite-card-url"><a href="${escHtml(c.url || '')}" target="_blank" rel="noopener">${escHtml(c.url || '')}</a></div>
+        <span class="cite-card-tier ${tierCls}">${c.tier}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Diagnostics
+  html += `<div class="detail-section"><h4>Diagnostics</h4><div class="diag-grid">`;
+  html += diagItem('Curated Hits', diag.curated_hits ?? '—');
+  html += diagItem('Web Sources', diag.web_extracted ?? '—');
+  html += diagItem('Verifier', verifier.ok ? '✓ Pass' : '✗ Fail', verifier.ok);
+  if (verifier.issues && verifier.issues.length) {
+    html += `</div><div style="margin-top:10px;font-size:12px;color:var(--yellow)">
+      <strong>Verifier issues:</strong><ul style="margin-top:4px;padding-left:16px">
+      ${verifier.issues.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul></div>`;
+  } else {
+    html += `</div>`;
+  }
+  html += `</div>`;
+
+  content.innerHTML = html;
+}
+
+function pipeStep(icon, label, val, active) {
+  return `<div class="pipe-step ${active ? 'active' : ''}">
+    <span class="icon">${icon}</span>
+    <span class="label">${label}</span>
+    <span class="val">${val}</span>
+  </div>`;
+}
+
+function diagItem(label, value, ok) {
+  const cls = ok === true ? 'ok' : ok === false ? 'fail' : '';
+  return `<div class="diag-item"><div class="diag-label">${label}</div><div class="diag-value ${cls}">${value}</div></div>`;
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+// ═══════════════════════════════════════════════════
+//  TAB SWITCHING
+// ═══════════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => { p.classList.remove('active'); p.style.display = 'none'; });
+  document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+  const pane = document.getElementById('tab-' + tab);
+  pane.classList.add('active');
+  pane.style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════════════
+//  SCENARIO ANALYSIS
+// ═══════════════════════════════════════════════════
+let scenarioRunning = false;
+
+function useScenarioPrompt(el) {
+  document.getElementById('scenarioInput').value = el.textContent;
+  runScenario();
+}
+
+async function runScenario() {
+  if (scenarioRunning) return;
+  const input = document.getElementById('scenarioInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  scenarioRunning = true;
+  document.getElementById('scenarioBtn').disabled = true;
+  document.getElementById('scenarioStatus').textContent = 'Analyzing scenario...';
+  document.getElementById('scenarioResults').innerHTML = `<div class="loading">
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+    <span class="loading-text">Parsing scenario, retrieving objectives, evaluating impacts...</span>
+  </div>`;
+
+  const useWeb = document.getElementById('scenarioWebToggle').checked;
+  const t0 = performance.now();
+
+  try {
+    const hdrs2 = {'Content-Type': 'application/json'};
+    const apiKey2 = localStorage.getItem('arctic_api_key') || '';
+    if (apiKey2) hdrs2['x-api-key'] = apiKey2;
+    const r = await fetch(`${API}/scenario/analyze`, {
+      method: 'POST',
+      headers: hdrs2,
+      body: JSON.stringify({ scenario_text: text, use_web: useWeb, include_evidence: false }),
+    });
+    const data = await r.json();
+    const ms = Math.round(performance.now() - t0);
+
+    if (!r.ok) {
+      document.getElementById('scenarioResults').innerHTML =
+        `<div class="scenario-card"><h3 style="color:var(--red)">Error ${r.status}</h3><p style="font-size:13px;color:var(--muted)">${escHtml(typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail))}</p></div>`;
+      document.getElementById('scenarioStatus').textContent = `Error (${ms}ms)`;
+      return;
+    }
+
+    document.getElementById('scenarioStatus').textContent = `Done in ${ms}ms — ${data.diagnostics?.assessments_count ?? 0} assessments`;
+    renderScenarioResults(data);
+
+  } catch (err) {
+    document.getElementById('scenarioResults').innerHTML =
+      `<div class="scenario-card"><h3 style="color:var(--red)">Network Error</h3><p style="font-size:13px">${escHtml(err.message)}</p></div>`;
+    document.getElementById('scenarioStatus').textContent = 'Error';
+  } finally {
+    scenarioRunning = false;
+    document.getElementById('scenarioBtn').disabled = false;
+  }
+}
+
+function riskColor(score) {
+  if (score >= 0.7) return 'var(--red)';
+  if (score >= 0.4) return 'var(--yellow)';
+  if (score >= 0.2) return 'var(--cyan)';
+  return 'var(--green)';
+}
+
+function confBar(conf) {
+  const pct = Math.round((conf || 0) * 100);
+  const color = conf >= 0.8 ? 'var(--green)' : conf >= 0.5 ? 'var(--yellow)' : 'var(--red)';
+  return `<div class="conf-bar">
+    <div class="conf-bar-track"><div class="conf-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+    <span class="conf-val">${pct}%</span>
+  </div>`;
+}
+
+function renderScenarioResults(data) {
+  const el = document.getElementById('scenarioResults');
+  let html = '';
+
+  // Risk Assessment (shown first — most important)
+  const risk = data.risk || {};
+  if (risk.overall) {
+    html += `<div class="scenario-card" style="border-color:${risk.overall === 'critical' ? 'rgba(239,68,68,.5)' : risk.overall === 'high' ? 'rgba(239,68,68,.3)' : 'var(--border)'}">
+      <h3><span class="icon">🎯</span> Risk Assessment
+        <span class="risk-badge ${risk.overall}">${risk.overall} (${(risk.overall_score * 100).toFixed(0)}%)</span>
+      </h3>`;
+    if (risk.calibration_note) {
+      html += `<p style="font-size:11px;color:var(--dim);margin-bottom:10px">${escHtml(risk.calibration_note)}</p>`;
+    }
+    (risk.dimensions || []).forEach(d => {
+      html += `<div class="risk-dim">
+        <span class="risk-dim-label">${d.name}</span>
+        <div class="risk-dim-bar"><div class="risk-dim-fill" style="width:${(d.score*100).toFixed(0)}%;background:${riskColor(d.score)}"></div></div>
+        <span class="risk-dim-val">${(d.score*100).toFixed(0)}%</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Executive Summary
+  if (data.executive_summary) {
+    html += `<div class="scenario-card">
+      <h3><span class="icon">📋</span> Executive Summary</h3>
+      <p style="font-size:13px;line-height:1.7;color:var(--text)">${escHtml(data.executive_summary)}</p>
+    </div>`;
+  }
+
+  // Key Findings
+  if (data.key_findings && data.key_findings.length) {
+    html += `<div class="scenario-card">
+      <h3><span class="icon">🔑</span> Key Findings</h3>
+      ${data.key_findings.map(f => `<div class="finding-item">${escHtml(f)}</div>`).join('')}
+    </div>`;
+  }
+
+  // Structured Conflicts (new)
+  const sConflicts = data.structured_conflicts || [];
+  if (sConflicts.length) {
+    html += `<div class="scenario-card" style="border-color:rgba(239,68,68,.2)">
+      <h3><span class="icon">⚔️</span> Cross-Country Tensions (${sConflicts.length})</h3>`;
+    sConflicts.forEach(c => {
+      html += `<div class="conflict-card">
+        <div><span class="conflict-pair">${escHtml(c.country_a)} vs ${escHtml(c.country_b)}</span>
+          <span class="conflict-type ${c.tension_type}">${c.tension_type.replace(/_/g, ' ')}</span>
+          <span class="conflict-sev ${c.severity}">${c.severity}</span>
+        </div>
+        <div class="conflict-desc">${escHtml(c.description)}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Policy Gaps (new)
+  const gaps = data.policy_gaps || [];
+  if (gaps.length) {
+    html += `<div class="scenario-card" style="border-color:rgba(234,179,8,.2)">
+      <h3><span class="icon">🕳️</span> Policy Gaps (${gaps.length})</h3>`;
+    gaps.forEach(g => {
+      html += `<div class="gap-card">${escHtml(g.description)}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Parsed Actions
+  if (data.parsed_actions && data.parsed_actions.length) {
+    html += `<div class="scenario-card">
+      <h3><span class="icon">⚡</span> Parsed Actions</h3>
+      <table class="assess-table"><tr><th>Actor</th><th>Action</th><th>Domain</th><th>Location</th></tr>
+      ${data.parsed_actions.map(a => `<tr><td><strong>${escHtml(a.actor)}</strong></td><td>${escHtml(a.action)}</td><td>${escHtml(a.domain)}</td><td>${escHtml(a.location)}</td></tr>`).join('')}
+      </table></div>`;
+  }
+
+  // Assessments by country (with confidence bars)
+  const byCountry = {};
+  (data.assessments || []).forEach(a => {
+    (byCountry[a.country] = byCountry[a.country] || []).push(a);
+  });
+
+  for (const [country, assessments] of Object.entries(byCountry)) {
+    const satisfied = assessments.filter(a => a.verdict === 'SATISFIED').length;
+    const conflicts = assessments.filter(a => a.verdict === 'CONFLICT').length;
+    html += `<div class="scenario-card">
+      <h3><span class="icon">🏛️</span> ${escHtml(country)} <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:8px">${satisfied} satisfied, ${conflicts} conflicts, ${assessments.length} total</span></h3>
+      <table class="assess-table">
+        <tr><th>Agency</th><th>Objective</th><th>Verdict</th><th>Confidence</th><th>Evidence</th></tr>
+        ${assessments.map(a => `<tr>
+          <td><strong>${escHtml(a.agency)}</strong></td>
+          <td style="max-width:220px">${escHtml(a.objective_text?.substring(0, 100))}${(a.objective_text?.length > 100) ? '...' : ''}</td>
+          <td><span class="verdict-tag ${a.verdict}">${a.verdict}</span></td>
+          <td>${confBar(a.confidence)}</td>
+          <td>${a.evidence_quote ? `<div class="evidence-quote">"${escHtml(a.evidence_quote.substring(0, 120))}"</div>` : '<span style="color:var(--dim)">—</span>'}
+          ${a.citations?.length ? `<div style="margin-top:4px">${a.citations.map(c => `<span class="cite-tag" style="font-size:10px">${c}</span>`).join(' ')}</div>` : ''}</td>
+        </tr>`).join('')}
+      </table></div>`;
+  }
+
+  // Violations
+  const violations = data.violations_by_country || {};
+  const totalViolations = Object.values(violations).reduce((s, v) => s + v.length, 0);
+  if (totalViolations > 0) {
+    html += `<div class="scenario-card" style="border-color:rgba(239,68,68,.3)">
+      <h3><span class="icon">⚠️</span> Objective Violations (${totalViolations})</h3>`;
+    for (const [country, viols] of Object.entries(violations)) {
+      html += `<div style="margin-bottom:8px"><strong style="color:var(--red)">${escHtml(country)}</strong>`;
+      viols.forEach(v => {
+        html += `<div style="padding:4px 0 4px 12px;font-size:12px;border-left:2px solid var(--red);margin:4px 0">
+          <strong>${escHtml(v.agency)}</strong>: ${escHtml(v.objective_text?.substring(0, 100))}...
+          ${v.evidence_quote ? `<div class="evidence-quote">"${escHtml(v.evidence_quote.substring(0, 120))}"</div>` : ''}
+        </div>`;
+      });
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Stakeholders
+  const allies = data.stakeholders?.allies || [];
+  const opponents = data.stakeholders?.opponents || [];
+  if (allies.length || opponents.length) {
+    html += `<div class="scenario-card">
+      <h3><span class="icon">🤝</span> Stakeholders</h3>
+      <div style="margin-bottom:8px">`;
+    allies.forEach(a => {
+      html += `<span class="stake-chip ally">${a.country_a} ↔ ${a.country_b}: ${a.relationship_type}</span>`;
+    });
+    opponents.forEach(a => {
+      html += `<span class="stake-chip opponent">${a.country_a} ↔ ${a.country_b}: ${a.relationship_type}</span>`;
+    });
+    html += `</div></div>`;
+  }
+
+  // Sources
+  if (data.citation_details && data.citation_details.length) {
+    html += `<div class="scenario-card">
+      <h3><span class="icon">📚</span> Sources (${data.citation_details.length})</h3>
+      <div style="max-height:200px;overflow-y:auto">
+      ${data.citation_details.map(c => `<div style="padding:4px 0;font-size:11px;border-bottom:1px solid rgba(39,39,42,.3)">
+        <span style="font-family:var(--mono);color:var(--accent)">${c.source_id}</span>
+        <span style="color:var(--muted);margin-left:8px">${c.tier}</span>
+        <a href="${c.url}" target="_blank" style="color:var(--cyan);margin-left:8px;text-decoration:none;word-break:break-all">${c.url}</a>
+      </div>`).join('')}
+      </div></div>`;
+  }
+
+  // Diagnostics (enhanced with per-stage timing)
+  const diag = data.diagnostics || {};
+  const stages = [
+    { label: 'Parse', ms: diag.parse_ms, color: '#3b82f6' },
+    { label: 'Retrieve', ms: diag.retrieval_ms, color: '#06b6d4' },
+    { label: 'Evaluate', ms: diag.evaluation_ms, color: '#a855f7' },
+    { label: 'Compose', ms: diag.composition_ms, color: '#22c55e' },
+    { label: 'Analysis', ms: diag.analysis_ms, color: '#eab308' },
+  ].filter(s => s.ms > 0);
+  const totalStageMs = stages.reduce((s, st) => s + st.ms, 0) || 1;
+
+  html += `<div class="scenario-card">
+    <h3><span class="icon">🔧</span> Diagnostics</h3>
+    <div class="diag-grid">
+      ${diagItem('Countries', (diag.countries || []).join(', '))}
+      ${diagItem('Objectives', diag.objectives_retrieved ?? '—')}
+      ${diagItem('Evidence Chunks', diag.evidence_chunks ?? '—')}
+      ${diagItem('Assessments', `${diag.assessments_relevant ?? '—'}/${diag.assessments_total ?? '—'}`)}
+      ${diagItem('Violations', diag.violations_count ?? 0)}
+      ${diagItem('Conflicts', diag.conflicts_count ?? 0)}
+      ${diagItem('Risk', `${diag.risk_level ?? '—'} (${((diag.risk_score ?? 0) * 100).toFixed(0)}%)`)}
+      ${diagItem('Total Time', (diag.total_ms ?? '—') + 'ms')}
+    </div>
+    <div style="margin-top:12px;font-size:11px;color:var(--muted)">Pipeline Timing</div>
+    <div class="timing-bar">
+      ${stages.map(s => `<div class="timing-seg" style="width:${Math.max((s.ms/totalStageMs)*100,5).toFixed(1)}%;background:${s.color}" title="${s.label}: ${s.ms}ms">${s.label} ${s.ms}ms</div>`).join('')}
+    </div>
+  </div>`;
+
+  el.innerHTML = html;
+}
+</script>
+</body>
+</html>
