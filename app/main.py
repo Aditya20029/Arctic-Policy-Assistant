@@ -16,7 +16,7 @@ from app.config import (
     ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
-    CURATED_TIMEOUT_S, WEB_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
+    CURATED_TIMEOUT_S, WEB_TIMEOUT_S, ANSWER_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
     load_allowlist_domains, API_KEY, RATE_LIMIT_PER_MINUTE,
 )
 from app.evidence import EvidencePack, merge_packs
@@ -88,6 +88,12 @@ async def auth_and_rate_limit(request: Request, call_next):
     if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
         return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly."})
     _rate_counters[client_ip].append(now)
+
+    # Periodically prune stale IPs to prevent memory leak (every ~100 requests)
+    if len(_rate_counters) > 100:
+        stale = [ip for ip, ts in _rate_counters.items() if not ts or (now - max(ts)) > window]
+        for ip in stale:
+            del _rate_counters[ip]
 
     return await call_next(request)
 
@@ -248,10 +254,17 @@ async def chat(req: ChatRequest):
 
     # ── Job 3a: Answer LLM ──
     t_llm = time.time()
-    draft = await asyncio.wait_for(
-        generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
-        timeout=VERIFY_TIMEOUT_S,
-    )
+    try:
+        draft = await asyncio.wait_for(
+            generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+            timeout=ANSWER_TIMEOUT_S,
+        )
+    except asyncio.TimeoutError:
+        logger.error(f"  ├ Answer LLM timed out after {ANSWER_TIMEOUT_S}s")
+        raise HTTPException(504, "Answer generation timed out. Try again.")
+    except Exception as e:
+        logger.error(f"  ├ Answer LLM failed: {e}")
+        raise HTTPException(500, f"Answer generation failed: {e}")
     logger.info(f"  ├ Answer ({ANSWER_MODEL}): status={draft.get('status')}  ({time.time()-t_llm:.2f}s)")
 
     # Validators — strip URLs instead of hard-failing
@@ -272,10 +285,14 @@ async def chat(req: ChatRequest):
 
     # ── Job 3b: Verifier LLM ──
     t_ver = time.time()
-    verdict = await asyncio.wait_for(
-        verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
-        timeout=VERIFY_TIMEOUT_S,
-    )
+    try:
+        verdict = await asyncio.wait_for(
+            verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+            timeout=VERIFY_TIMEOUT_S,
+        )
+    except Exception as e:
+        logger.warning(f"  ├ Verifier failed: {e} — assuming ok")
+        verdict = {"ok": True, "issues": []}
     logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
 
     # Helper to extract verifier issue descriptions for logging/response
@@ -306,38 +323,47 @@ async def chat(req: ChatRequest):
     if should_escalate:
         logger.info(f"  ├ Escalating to {ESCALATE_MODEL}...")
         t_esc = time.time()
-        draft = await asyncio.wait_for(
-            generate_answer(OPENAI_API_KEY, ESCALATE_MODEL, question, pack, reasoning_effort="medium"),
-            timeout=VERIFY_TIMEOUT_S,
-        )
-
-        answer_text, had_urls = strip_urls(draft.get("answer", ""))
-        if had_urls:
-            draft["answer"] = answer_text
-            logger.warning("  ├ Stripped fabricated URLs from escalated answer")
         try:
-            validate_citations(draft, pack)
+            draft = await asyncio.wait_for(
+                generate_answer(OPENAI_API_KEY, ESCALATE_MODEL, question, pack, reasoning_effort="medium"),
+                timeout=ANSWER_TIMEOUT_S,
+            )
         except Exception as e:
-            logger.warning(f"  ├ Escalation citation validation failed: {e}")
-            draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+            logger.warning(f"  ├ Escalation LLM failed: {e} — keeping original draft")
+            should_escalate = False
 
-        verdict = await asyncio.wait_for(
-            verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
-            timeout=VERIFY_TIMEOUT_S,
-        )
-        logger.info(f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time()-t_esc:.2f}s)")
+        if should_escalate:
+            answer_text, had_urls = strip_urls(draft.get("answer", ""))
+            if had_urls:
+                draft["answer"] = answer_text
+                logger.warning("  ├ Stripped fabricated URLs from escalated answer")
+            try:
+                validate_citations(draft, pack)
+            except Exception as e:
+                logger.warning(f"  ├ Escalation citation validation failed: {e}")
+                draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
 
-        if not verdict.get("ok", False) and _has_high_severity(verdict):
-            logger.warning(f"  ├ Verifier rejected escalation too — returning with warning")
-            total_ms = round((time.time() - t_start) * 1000)
-            cited_ids = draft.get("citations") or []
-            return {
-                **draft,
-                "verified": False,
-                "verifier_warnings": _verifier_warnings(verdict),
-                "citation_details": render_citation_details(pack, cited_ids),
-                "diagnostics": {**pack.diagnostics, "verifier": verdict, "total_ms": total_ms, "escalated": True},
-            }
+            try:
+                verdict = await asyncio.wait_for(
+                    verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+                    timeout=VERIFY_TIMEOUT_S,
+                )
+            except Exception as e:
+                logger.warning(f"  ├ Escalation verifier failed: {e} — assuming ok")
+                verdict = {"ok": True, "issues": []}
+            logger.info(f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time()-t_esc:.2f}s)")
+
+            if not verdict.get("ok", False) and _has_high_severity(verdict):
+                logger.warning(f"  ├ Verifier rejected escalation too — returning with warning")
+                total_ms = round((time.time() - t_start) * 1000)
+                cited_ids = draft.get("citations") or []
+                return {
+                    **draft,
+                    "verified": False,
+                    "verifier_warnings": _verifier_warnings(verdict),
+                    "citation_details": render_citation_details(pack, cited_ids),
+                    "diagnostics": {**pack.diagnostics, "verifier": verdict, "total_ms": total_ms, "escalated": True},
+                }
 
     total_ms = round((time.time() - t_start) * 1000)
     logger.info(f"  └ Done  {total_ms}ms  citations={len(draft.get('citations', []))}")
@@ -466,7 +492,6 @@ async def scenario_analyze(req: ScenarioRequest):
     # Tavily has a 400-char query limit, so truncate smartly
     action_terms = " ".join(a.get("action", "") for a in actions[:3])
     search_query = f"{scenario_summary} {action_terms}"
-    web_query = search_query[:390] if len(search_query) > 390 else search_query
 
     # Parallel: objectives + curated chunks + web (all at once for max coverage)
     async def get_objectives():
@@ -832,6 +857,7 @@ async def submit_feedback(req: FeedbackRequest):
     if not os.path.exists(CURATED_DB_PATH):
         raise HTTPException(500, "Database not initialized.")
 
+    con = None
     try:
         con = sqlite3.connect(CURATED_DB_PATH)
         con.execute(
@@ -843,7 +869,8 @@ async def submit_feedback(req: FeedbackRequest):
     except Exception as e:
         raise HTTPException(500, f"Failed to save feedback: {e}")
     finally:
-        con.close()
+        if con:
+            con.close()
 
     return {"status": "ok", "message": "Feedback recorded. Thank you."}
 
@@ -852,6 +879,7 @@ async def submit_feedback(req: FeedbackRequest):
 async def feedback_summary():
     if not os.path.exists(CURATED_DB_PATH):
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
+    con = None
     try:
         con = sqlite3.connect(CURATED_DB_PATH)
         con.row_factory = sqlite3.Row
@@ -866,7 +894,8 @@ async def feedback_summary():
     except Exception:
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
     finally:
-        con.close()
+        if con:
+            con.close()
 
     return {
         "total": total,

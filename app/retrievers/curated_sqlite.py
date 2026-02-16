@@ -4,6 +4,7 @@ import re
 import sqlite3
 import ast
 import struct
+import threading
 from collections import defaultdict
 
 import numpy as np
@@ -119,10 +120,11 @@ def _blob_to_array(blob: bytes) -> np.ndarray:
     return np.array(struct.unpack(f'{n}f', blob), dtype=np.float32)
 
 
-# ── FAISS index singleton (lazy-loaded) ──
+# ── FAISS index singleton (lazy-loaded, thread-safe) ──
 _faiss_index: faiss.IndexFlatIP | None = None
 _faiss_chunk_ids: list[str] = []
 _faiss_cache_key: str = ""
+_faiss_lock = threading.Lock()
 
 
 def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.IndexFlatIP | None, list[str]]:
@@ -136,39 +138,45 @@ def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.Inde
         emb_count = 0
     cache_key = f"{db_path}:{emb_count}"
 
-    # Return cached if same DB + same embedding count
+    # Fast path: return cached if same DB + same embedding count (no lock needed for read)
     if _faiss_index is not None and _faiss_cache_key == cache_key:
         return _faiss_index, _faiss_chunk_ids
 
-    try:
-        rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
-    except Exception:
-        return None, []
+    # Slow path: rebuild under lock to prevent concurrent rebuilds
+    with _faiss_lock:
+        # Double-check after acquiring lock (another thread may have built it)
+        if _faiss_index is not None and _faiss_cache_key == cache_key:
+            return _faiss_index, _faiss_chunk_ids
 
-    if not rows:
-        return None, []
+        try:
+            rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
+        except Exception:
+            return None, []
 
-    chunk_ids = []
-    vectors = []
-    for chunk_id, blob in rows:
-        arr = _blob_to_array(blob)
-        # Normalize for cosine similarity via inner product
-        norm = np.linalg.norm(arr)
-        if norm > 0:
-            arr = arr / norm
-        vectors.append(arr)
-        chunk_ids.append(chunk_id)
+        if not rows:
+            return None, []
 
-    matrix = np.stack(vectors).astype(np.float32)
-    index = faiss.IndexFlatIP(EMBED_DIM)
-    index.add(matrix)
+        chunk_ids = []
+        vectors = []
+        for chunk_id, blob in rows:
+            arr = _blob_to_array(blob)
+            # Normalize for cosine similarity via inner product
+            norm = np.linalg.norm(arr)
+            if norm > 0:
+                arr = arr / norm
+            vectors.append(arr)
+            chunk_ids.append(chunk_id)
 
-    _faiss_index = index
-    _faiss_chunk_ids = chunk_ids
-    _faiss_cache_key = cache_key
+        matrix = np.stack(vectors).astype(np.float32)
+        index = faiss.IndexFlatIP(EMBED_DIM)
+        index.add(matrix)
 
-    log.info("FAISS index built: %d vectors, dim=%d", len(chunk_ids), EMBED_DIM)
-    return index, chunk_ids
+        _faiss_index = index
+        _faiss_chunk_ids = chunk_ids
+        _faiss_cache_key = cache_key
+
+        log.info("FAISS index built: %d vectors, dim=%d", len(chunk_ids), EMBED_DIM)
+        return index, chunk_ids
 
 
 def _vector_search(con: sqlite3.Connection, query_embedding: np.ndarray, db_path: str, k: int = 30) -> list[tuple[str, float]]:

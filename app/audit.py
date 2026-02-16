@@ -27,6 +27,7 @@ def log_run(
     """Log a completed run to the audit_log table. Non-blocking, never raises."""
     if not os.path.exists(CURATED_DB_PATH):
         return
+    con = None
     try:
         con = sqlite3.connect(CURATED_DB_PATH)
         con.execute(
@@ -53,7 +54,5 @@ def log_run(
     except Exception as e:
         log.warning("audit log failed: %s", e)
     finally:
-        try:
+        if con:
             con.close()
-        except Exception:
-            pass

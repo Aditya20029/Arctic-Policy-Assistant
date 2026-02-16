@@ -36,6 +36,7 @@ VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
 
 CURATED_TIMEOUT_S = float(os.getenv("CURATED_TIMEOUT_S", "2.0"))
 WEB_TIMEOUT_S = float(os.getenv("WEB_TIMEOUT_S", "6.0"))
+ANSWER_TIMEOUT_S = float(os.getenv("ANSWER_TIMEOUT_S", "30.0"))
 VERIFY_TIMEOUT_S = float(os.getenv("VERIFY_TIMEOUT_S", "10.0"))
 SCENARIO_TIMEOUT_S = float(os.getenv("SCENARIO_TIMEOUT_S", "60.0"))
 
