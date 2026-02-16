@@ -1,0 +1,19 @@
+rel_id,country_a,country_b,relationship_type,basis_text,source_id
+R001,US,Norway,ALLY,"NATO allies; US-Norway Supplementary Defense Cooperation Agreement (SDCA) signed 2021",C077c7bbef47
+R002,US,Denmark,ALLY,"NATO allies; US defense cooperation with Denmark including Greenland",C3750a67cb19
+R003,US,Canada,ALLY,"NATO allies; NORAD joint aerospace defense; Arctic cooperation",C03cb93ca06
+R004,US,Iceland,ALLY,"NATO allies; Keflavik base agreement; bilateral defense agreement",C03cb93ca06
+R005,US,Sweden,ALLY,"NATO allies since 2024; Sweden joined NATO March 2024",C03cb93ca06
+R006,US,Finland,ALLY,"NATO allies since 2023; Finland joined NATO April 2023",C03cb93ca06
+R007,US,Russia,ADVERSARY,"Competing Arctic claims; sanctions following Ukraine invasion 2022; suspended Arctic Council cooperation",C03cb93ca06
+R008,Norway,Russia,DISPUTE,"Svalbard Treaty interpretation dispute; competing Barents Sea claims; fisheries enforcement disagreements",C36a839e825
+R009,Norway,Sweden,PARTNER,"Nordic cooperation; Nordic Council members; Barents cooperation",C03cb93ca06
+R010,Norway,Denmark,ALLY,"NATO allies; Nordic cooperation; Arctic Council cooperation",C03cb93ca06
+R011,Norway,Finland,ALLY,"NATO allies; Nordic cooperation; Barents Euro-Arctic Council",C03cb93ca06
+R012,Norway,Iceland,ALLY,"NATO allies; Nordic cooperation; Arctic Council cooperation",C03cb93ca06
+R013,Denmark,Greenland,PARTNER,"Kingdom of Denmark; Greenland Self-Government Act 2009; foreign and security policy shared",Ce17e45a06c
+R014,Russia,China,PARTNER,"Arctic cooperation; Northern Sea Route development; observer status Arctic Council",C03cb93ca06
+R015,Sweden,Finland,ALLY,"NATO allies; Nordic cooperation; joint Arctic training",C03cb93ca06
+R016,US,China,ADVERSARY,"Competing Arctic interests; US opposes China near-Arctic state claims",C03cb93ca06
+R017,Norway,Canada,ALLY,"NATO allies; Arctic Council cooperation; Arctic Five coastal states",C03cb93ca06
+R018,Russia,Norway,PARTNER,"Barents Sea delimitation treaty 2010; joint fisheries management despite tensions",Cfad46f0404e
