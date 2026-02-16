@@ -1,0 +1,379 @@
+import logging
+import os
+import re
+import sqlite3
+import ast
+import struct
+from collections import defaultdict
+
+import numpy as np
+import faiss
+
+from app.evidence import EvidencePack, Source, Chunk
+
+log = logging.getLogger(__name__)
+
+# FTS5 special chars that break MATCH syntax
+_FTS_STRIP = re.compile(r'[^\w\s]', re.UNICODE)
+
+
+_STOP_WORDS = {
+    'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+    'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could',
+    'should', 'may', 'might', 'shall', 'can', 'need', 'dare', 'ought',
+    'used', 'to', 'of', 'in', 'for', 'on', 'with', 'at', 'by', 'from',
+    'as', 'into', 'through', 'during', 'before', 'after', 'above', 'below',
+    'between', 'out', 'off', 'over', 'under', 'again', 'further', 'then',
+    'once', 'here', 'there', 'when', 'where', 'why', 'how', 'all', 'each',
+    'every', 'both', 'few', 'more', 'most', 'other', 'some', 'such', 'no',
+    'not', 'only', 'own', 'same', 'so', 'than', 'too', 'very', 'just',
+    'because', 'but', 'and', 'or', 'if', 'while', 'about', 'what', 'which',
+    'who', 'whom', 'this', 'that', 'these', 'those', 'am', 'it', 'its',
+    'say', 'says', 'said', 'tell', 'tells', 'told', 'does',
+}
+
+# Arctic-domain thesaurus: bidirectional synonym/abbreviation expansion
+_THESAURUS: dict[str, list[str]] = {
+    "nsr": ["northern sea route"],
+    "northern sea route": ["nsr"],
+    "nwp": ["northwest passage"],
+    "northwest passage": ["nwp"],
+    "fonop": ["freedom of navigation", "freedom of navigation operation"],
+    "freedom of navigation": ["fonop"],
+    "unclos": ["united nations convention on the law of the sea", "law of the sea"],
+    "law of the sea": ["unclos"],
+    "eez": ["exclusive economic zone"],
+    "exclusive economic zone": ["eez"],
+    "imo": ["international maritime organization"],
+    "sar": ["search and rescue"],
+    "sloc": ["sea line of communication", "sea lines of communication"],
+    "nato": ["north atlantic treaty organization"],
+    "norad": ["north american aerospace defense"],
+    "polar code": ["international code for ships operating in polar waters"],
+    "continental shelf": ["article 76", "clcs"],
+    "clcs": ["commission on the limits of the continental shelf", "continental shelf"],
+    "icebreaker": ["ice breaker", "ice-breaker"],
+    "sovereignty": ["territorial claim", "sovereign rights"],
+    "innocent passage": ["right of innocent passage"],
+}
+
+# Country name aliases (adjectival forms, abbreviations, common variants)
+_COUNTRY_ALIASES: dict[str, list[str]] = {
+    "us": ["united states", "america", "american", "u.s."],
+    "united states": ["us", "american", "u.s."],
+    "russia": ["russian", "russian federation", "moscow"],
+    "russian": ["russia", "russian federation"],
+    "norway": ["norwegian", "oslo"],
+    "norwegian": ["norway"],
+    "canada": ["canadian", "ottawa"],
+    "canadian": ["canada"],
+    "denmark": ["danish", "greenland", "greenlandic", "kingdom of denmark"],
+    "greenland": ["denmark", "danish"],
+    "china": ["chinese", "prc", "beijing"],
+    "chinese": ["china", "prc"],
+    "sweden": ["swedish"],
+    "finnish": ["finland"],
+    "finland": ["finnish"],
+    "iceland": ["icelandic"],
+    "uk": ["united kingdom", "britain", "british"],
+    "british": ["uk", "united kingdom"],
+}
+
+
+def _expand_query(query: str) -> str:
+    """Expand query with Arctic-domain synonyms and country aliases."""
+    lower = query.lower()
+    expansions: list[str] = []
+
+    for term, synonyms in _THESAURUS.items():
+        if re.search(r'\b' + re.escape(term) + r'\b', lower):
+            expansions.extend(synonyms)
+
+    for alias, variants in _COUNTRY_ALIASES.items():
+        # Use word boundary check to avoid partial matches
+        if re.search(r'\b' + re.escape(alias) + r'\b', lower):
+            expansions.extend(variants[:2])  # limit to avoid query explosion
+
+    if expansions:
+        return query + " " + " ".join(set(expansions))
+    return query
+
+
+def _sanitize_fts_query(query: str, max_tokens: int = 40) -> str:
+    """Strip punctuation, remove stop words, join with OR for broad FTS5 matching."""
+    clean = _FTS_STRIP.sub(' ', query)
+    tokens = [t for t in clean.split() if t.lower() not in _STOP_WORDS and len(t) > 1]
+    if not tokens:
+        return clean.strip() or 'arctic'
+    # Cap token count to avoid extremely long FTS5 queries from expansion
+    tokens = tokens[:max_tokens]
+    return ' OR '.join(tokens)
+
+
+EMBED_DIM = 1536
+
+
+def _blob_to_array(blob: bytes) -> np.ndarray:
+    """Unpack embedding blob to numpy array."""
+    n = len(blob) // 4
+    return np.array(struct.unpack(f'{n}f', blob), dtype=np.float32)
+
+
+# ── FAISS index singleton (lazy-loaded) ──
+_faiss_index: faiss.IndexFlatIP | None = None
+_faiss_chunk_ids: list[str] = []
+_faiss_cache_key: str = ""
+
+
+def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.IndexFlatIP | None, list[str]]:
+    """Build or return cached FAISS index from chunk_embeddings table."""
+    global _faiss_index, _faiss_chunk_ids, _faiss_cache_key
+
+    # Check staleness: cache key includes DB path + embedding count
+    try:
+        emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
+    except Exception:
+        emb_count = 0
+    cache_key = f"{db_path}:{emb_count}"
+
+    # Return cached if same DB + same embedding count
+    if _faiss_index is not None and _faiss_cache_key == cache_key:
+        return _faiss_index, _faiss_chunk_ids
+
+    try:
+        rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
+    except Exception:
+        return None, []
+
+    if not rows:
+        return None, []
+
+    chunk_ids = []
+    vectors = []
+    for chunk_id, blob in rows:
+        arr = _blob_to_array(blob)
+        # Normalize for cosine similarity via inner product
+        norm = np.linalg.norm(arr)
+        if norm > 0:
+            arr = arr / norm
+        vectors.append(arr)
+        chunk_ids.append(chunk_id)
+
+    matrix = np.stack(vectors).astype(np.float32)
+    index = faiss.IndexFlatIP(EMBED_DIM)
+    index.add(matrix)
+
+    _faiss_index = index
+    _faiss_chunk_ids = chunk_ids
+    _faiss_cache_key = cache_key
+
+    log.info("FAISS index built: %d vectors, dim=%d", len(chunk_ids), EMBED_DIM)
+    return index, chunk_ids
+
+
+def _vector_search(con: sqlite3.Connection, query_embedding: np.ndarray, db_path: str, k: int = 30) -> list[tuple[str, float]]:
+    """FAISS-accelerated cosine similarity search."""
+    index, chunk_ids = _load_faiss_index(con, db_path)
+    if index is None or not chunk_ids:
+        return []
+
+    # Normalize query
+    q = query_embedding.copy()
+    norm = np.linalg.norm(q)
+    if norm > 0:
+        q = q / norm
+    q = q.reshape(1, -1).astype(np.float32)
+
+    n_search = min(k, index.ntotal)
+    scores, indices = index.search(q, n_search)
+
+    results = []
+    for i in range(n_search):
+        idx = indices[0][i]
+        if 0 <= idx < len(chunk_ids):
+            results.append((chunk_ids[idx], float(scores[0][i])))
+    return results
+
+
+def _get_query_embedding(query: str) -> np.ndarray | None:
+    """Get embedding for query using OpenAI. Returns None if unavailable."""
+    try:
+        from app.config import OPENAI_API_KEY
+        from openai import OpenAI
+        client = OpenAI(api_key=OPENAI_API_KEY)
+        resp = client.embeddings.create(model="text-embedding-3-small", input=[query[:8000]])
+        return np.array(resp.data[0].embedding, dtype=np.float32)
+    except Exception as e:
+        log.warning("Embedding query failed: %s", e)
+        return None
+
+
+def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
+    """
+    Hybrid BM25 + vector retrieval with query expansion and source diversity.
+
+    Uses BM25 (FTS5) as primary retrieval, and cosine similarity over embeddings
+    as secondary. Results are merged with weighted scoring (0.6 BM25 + 0.4 vector).
+    Falls back to BM25-only if embeddings are not available.
+
+    If country_filter is provided, boosts chunks mentioning those countries by 0.15.
+    """
+    if not os.path.exists(db_path):
+        return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "db_missing"})
+
+    # Run expanded query to get more candidates, then deduplicate
+    expanded = _expand_query(query)
+    fts_q = _sanitize_fts_query(expanded)
+    fetch_k = min(k * 3, 60)  # over-fetch for diversity filtering
+
+    try:
+        con = sqlite3.connect(db_path)
+        con.row_factory = sqlite3.Row
+
+        # ── BM25 retrieval ──
+        bm25_rows = con.execute(
+            """
+            SELECT s.source_id, s.title, s.canonical_url,
+                   c.chunk_id, c.text, c.location,
+                   bm25(chunks_fts) AS score
+            FROM chunks_fts f
+            JOIN chunks c ON c.rowid = f.rowid
+            JOIN sources s ON s.source_id = c.source_id
+            WHERE chunks_fts MATCH ?
+            ORDER BY bm25(chunks_fts)
+            LIMIT ?
+            """,
+            (fts_q, fetch_k),
+        ).fetchall()
+
+        # ── Vector retrieval (if embeddings exist) ──
+        has_embeddings = False
+        vector_scores: dict[str, float] = {}
+        try:
+            emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
+            has_embeddings = emb_count > 0
+        except Exception:
+            pass
+
+        if has_embeddings:
+            q_emb = _get_query_embedding(query)
+            if q_emb is not None:
+                con.row_factory = None  # Need raw tuples for embedding blobs
+                vec_results = _vector_search(con, q_emb, db_path, k=fetch_k)
+                vector_scores = {cid: score for cid, score in vec_results}
+                con.row_factory = sqlite3.Row
+
+        # ── Merge BM25 + vector scores ──
+        # Normalize BM25 scores (lower is better in FTS5, so invert)
+        bm25_min = min((r["score"] for r in bm25_rows), default=0)
+        bm25_max = max((r["score"] for r in bm25_rows), default=0)
+        bm25_range = bm25_max - bm25_min if bm25_max != bm25_min else 1.0
+
+        merged: dict[str, dict] = {}
+        for r in bm25_rows:
+            cid = r["chunk_id"]
+            # BM25: lower score = better match; normalize to 0-1 where 1 = best
+            bm25_norm = 1.0 - (r["score"] - bm25_min) / bm25_range
+            vec_norm = vector_scores.get(cid, 0.0)
+
+            # Hybrid score: weighted combination
+            if vector_scores:
+                hybrid = 0.6 * bm25_norm + 0.4 * vec_norm
+            else:
+                hybrid = bm25_norm
+
+            merged[cid] = {
+                "source_id": r["source_id"], "title": r["title"],
+                "canonical_url": r["canonical_url"], "chunk_id": cid,
+                "text": r["text"], "location": r["location"],
+                "hybrid_score": hybrid,
+            }
+
+        # Add vector-only results (not in BM25)
+        if vector_scores:
+            for cid, vscore in vector_scores.items():
+                if cid not in merged and vscore > 0.3:
+                    # Fetch chunk data from DB
+                    row = con.execute(
+                        """SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location
+                           FROM chunks c JOIN sources s ON s.source_id = c.source_id
+                           WHERE c.chunk_id = ?""",
+                        (cid,),
+                    ).fetchone()
+                    if row:
+                        merged[cid] = {
+                            "source_id": row["source_id"], "title": row["title"],
+                            "canonical_url": row["canonical_url"], "chunk_id": cid,
+                            "text": row["text"], "location": row["location"],
+                            "hybrid_score": 0.4 * vscore,  # vector-only weight
+                        }
+
+    except Exception as e:
+        return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
+    finally:
+        con.close()
+
+    # Country metadata boost: if country_filter provided, boost chunks mentioning those countries
+    if country_filter:
+        country_aliases_flat = set()
+        for c in country_filter:
+            country_aliases_flat.add(c.lower())
+            for alias, variants in _COUNTRY_ALIASES.items():
+                if alias == c.lower():
+                    country_aliases_flat.update(v.lower() for v in variants)
+        for cid, entry in merged.items():
+            text_lower = entry["text"].lower()
+            if any(re.search(r'\b' + re.escape(alias) + r'\b', text_lower) for alias in country_aliases_flat if len(alias) > 2):
+                entry["hybrid_score"] = min(1.0, entry["hybrid_score"] + 0.15)
+            elif any(alias in text_lower for alias in country_aliases_flat if len(alias) <= 2):
+                # Short aliases (us, uk) — only boost if surrounded by non-alpha
+                if any(re.search(r'(?<![a-z])' + re.escape(alias) + r'(?![a-z])', text_lower) for alias in country_aliases_flat if len(alias) <= 2):
+                    entry["hybrid_score"] = min(1.0, entry["hybrid_score"] + 0.15)
+
+    # Sort by hybrid score descending
+    sorted_results = sorted(merged.values(), key=lambda x: x["hybrid_score"], reverse=True)
+
+    # Source diversity: max 4 chunks per source to avoid single-source dominance
+    MAX_PER_SOURCE = 4
+    source_counts: dict[str, int] = defaultdict(int)
+    sources_map: dict[str, Source] = {}
+    chunks: list[Chunk] = []
+    seen_chunks: set[str] = set()
+
+    for r in sorted_results:
+        if len(chunks) >= k:
+            break
+        sid = r["source_id"]
+        cid = r["chunk_id"]
+        if cid in seen_chunks:
+            continue
+        if source_counts[sid] >= MAX_PER_SOURCE:
+            continue
+
+        seen_chunks.add(cid)
+        source_counts[sid] += 1
+        sources_map.setdefault(
+            sid,
+            Source(source_id=sid, title=r["title"], canonical_url=r["canonical_url"], tier="curated"),
+        )
+        try:
+            loc = ast.literal_eval(r["location"]) if r["location"] else {"type": "html"}
+        except (ValueError, SyntaxError):
+            loc = {"type": "html"}
+        chunks.append(Chunk(source_id=sid, chunk_id=cid, text=r["text"], location=loc))
+
+    retrieval_mode = "hybrid" if vector_scores else "bm25_only"
+    log.info("curated_retrieve [%s]: query=%s fetched_bm25=%d, vec_hits=%d, after diversity=%d from %d sources",
+             retrieval_mode, query[:60], len(bm25_rows), len(vector_scores), len(chunks), len(sources_map))
+
+    return EvidencePack(
+        sources=list(sources_map.values()),
+        chunks=chunks,
+        diagnostics={
+            "curated_hits": len(bm25_rows),
+            "curated_vec_hits": len(vector_scores),
+            "curated_final": len(chunks),
+            "curated_sources": len(sources_map),
+            "retrieval_mode": retrieval_mode,
+        },
+    )

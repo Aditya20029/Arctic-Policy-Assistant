@@ -61,6 +61,7 @@ hs_err_*.log
 *.sqlite
 *.sqlite3
 *.faiss
+eval_runs/
 
 # ── Secrets ───────────────────────────────────────────────────────────
 *.pem
