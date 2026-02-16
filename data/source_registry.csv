@@ -1,36 +1,331 @@
-url,title,tier
-https://ofac.treasury.gov/sanctions-programs-and-country-information,OFAC Sanctions Programs Country Information,tier-1
-https://home.treasury.gov/news/press-releases/sb0290,Treasury Sanctions Major Russian Oil Companies,tier-1
-https://2021-2025.state.gov/office-of-the-spokesperson/releases/2025/01/sanctions-to-degrade-russias-energy-sector/,State Dept Sanctions Degrade Russia Energy Sector,tier-1
-https://media.defense.gov/2024/Jul/22/2003507411/-1/-1/0/DOD-ARCTIC-STRATEGY-2024.PDF,DoD Arctic Strategy 2024 PDF,tier-1
-https://media.defense.gov/2019/Jun/06/2002141657/-1/-1/1/2019-DOD-ARCTIC-STRATEGY.PDF,DoD Arctic Strategy 2019 PDF,tier-1
-https://www.noaa.gov/gc-international-section/arctic-shipping-issues,NOAA Arctic Shipping Issues,tier-1
-https://www.gc.noaa.gov/gcil_arctic_shipping.html,NOAA GC Arctic Shipping International,tier-1
-https://ww2.eagle.org/content/dam/eagle/advisories-and-debriefs/ABS_NSR_Advisory.pdf,ABS Northern Sea Route Navigation Advisory PDF,tier-1
-https://www.ocimf.org/document-libary/94-northern-sea-route-navigation-best-practices-and-challenges-1/file,OCIMF Northern Sea Route Best Practices PDF,tier-1
-https://arcticreview.no/index.php/arctic/article/download/6409/10091/67798,Vulnerabilities Northern Sea Route Maritime PDF,tier-1
-https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience/critical-infrastructure-sectors,CISA Critical Infrastructure Sectors,tier-1
-https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience,CISA Critical Infrastructure Security Resilience,tier-1
-https://en.wikipedia.org/wiki/Norwegian_Coast_Guard,Norwegian Coast Guard Wikipedia,tier-1
-https://www.arcticcoastguardforum.com/member-country/norway,Arctic Coast Guard Forum Norway,tier-1
-https://www.fni.no/projects/managing-uncertainty-the-role-of-coast-guards-in-maritime-boundary-disputes,Coast Guards Maritime Boundary Disputes FNI,tier-1
-https://www.regjeringen.no/en/dep/jd/id463/,Norway Ministry Justice Public Security,tier-1
-https://www.tandfonline.com/doi/full/10.1080/2154896X.2024.2342122,Sami Parliament Norway Breaking In Analysis,tier-1
-https://arcticreview.no/index.php/arctic/article/download/2582/4816?inline=1,Duty Consult Sami Norwegian Law PDF,tier-1
-https://www.ilo.org/media/340331/download,ILO 7 Key Principles Convention 169 PDF,tier-1
-https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/urfolk/the-ilo-convention-on-the-rights-of-indi/id487963/,ILO Convention Rights Indigenous Peoples Norway,tier-1
-https://maritime-forum.ec.europa.eu/system/files/2018-02/ILO-C169.pdf,Progress ILO Convention 169 Arctic PDF,tier-1
-https://www.un.org/development/desa/indigenouspeoples/wp-content/uploads/sites/19/2018/11/UNDRIP_E_web.pdf,UN Declaration Rights Indigenous Peoples PDF,tier-1
-https://www.arcticcircle.org/journal/the-importance-of-indigenous-participation-and-the-ottawa-declaration,Arctic Council Indigenous Participation Ottawa,tier-1
-https://www.regjeringen.no/no/dokumenter/arctic_policy/id2830120/,Norwegian Government Arctic Policy Document,tier-1
-https://www.tandfonline.com/doi/full/10.1080/2154896X.2021.1911043,Norway Arctic Policy High North Low Tension,tier-1
-https://www.regjeringen.no/en/dep/fd/id380/,Norway Ministry Defence,tier-1
-https://www.forsvaret.no/en,Norwegian Armed Forces Official,tier-1
-https://2009-2017.state.gov/e/oes/ocns/opa/arc/ac/establishmentarcticcouncil/index.htm,State Dept Establishment Arctic Council,tier-1
-https://www.doi.gov/ppa/office-policy-analysis-activities-related-arctic,DOI Office Policy Analysis Arctic Activities,tier-1
-https://www.doi.gov/pressreleases/biden-harris-administration-takes-major-steps-protect-arctic-lands-and-wildlife-alaska,DOI Arctic Lands Wildlife Alaska Protection,tier-1
-https://www.energy.gov/arctic/arctic-energy-office,DOE Arctic Energy Office,tier-1
-https://www.regjeringen.no/en/dep/kld/id668/,Norway Ministry Climate Environment,tier-1
-https://www.regjeringen.no/en/dep/nfd/id709/,Norway Ministry Trade Industry Fisheries,tier-1
-https://www.sodir.no/en/,Norwegian Offshore Directorate Official,tier-1
-https://www.sodir.no/en/regulations/regulations/petroleum-activities/,Norway Petroleum Activities Regulations,tier-1
+url
+http://eu-arctic-forum.org/allgemein/delimitation-agreement-a-new-era-in-the-barents-sea-and-the-arctic
+http://eu-arctic-forum.org/publications/arctic-council-kiruna-ministerial-meeting-strengthened-role-of-the-arctic-council-in-a-globalized-arctic-china-in-the-eu-on-hold
+https://2009-2017.state.gov/e/oes/ocns/opa/arc/ac/establishmentarcticcouncil/index.htm
+https://2021-2025.state.gov/division-for-counter-threat-finance-and-sanctions/ukraine-and-russia-sanctions/
+https://2021-2025.state.gov/joint-statement-on-arctic-council-cooperation-following-russias-invasion-of-ukraine
+https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/arctic/
+https://2021-2025.state.gov/office-of-the-spokesperson/releases/2025/01/sanctions-to-degrade-russias-energy-sector/
+https://2025.minexeurope.com/europes-green-transition-paradox-rare-earths-vs-sami-rights-in-swedens-kiruna
+https://andoyaspace.no
+https://arcsar.eu/directory/norwegian-coast-guard/
+https://arctic-council.org/about
+https://arctic-council.org/about/norway-chair-2
+https://arctic-council.org/about/states/sweden
+https://arctic-council.org/news/a-defining-moment-for-arctic-cooperation
+https://arctic-council.org/news/arctic-council-advances-resumption-of-project-level-work
+https://arctic-council.org/news/interview-with-bjorn-lyrvall-senior-arctic-official-for-sweden
+https://arctic-council.org/news/navigating-the-future-of-arctic-shipping/
+https://arctic-council.org/news/next-stop-lulea
+https://arctic-council.org/ru/about/states/sweden
+https://arctic.noaa.gov/2025-arctic-vision-and-strategy/
+https://arctic.review/arctic-council/chairmanship
+https://arcticeconomiccouncil.com/news/if-we-want-an-energy-transition-we-must-have-more-mining
+https://arcticportal.org/arctic-governance/arctic-policies-database
+https://arcticportal.org/science/projects-networks/183
+https://arcticreview.no/index.php/arctic/article/download/1084/2572
+https://arcticreview.no/index.php/arctic/article/download/2293/4808
+https://arcticreview.no/index.php/arctic/article/download/2582/4816?inline=1
+https://arcticreview.no/index.php/arctic/article/download/6409/10091/67798
+https://arcticyearbook.com/arctic-yearbook/2020/2020-briefing-notes/368-the-royal-circle-swedish-monarchy-and-the-arctic
+https://arcticyearbook.com/images/yearbook/2024/Briefing_Notes/BN4_Leander_Nielson_Stra...
+https://assets.nationbuilder.com/cdfai/pages/5625/attachments/original/1719270426/Green...
+https://bidenwhitehouse.archives.gov/wp-content/uploads/2022/10/National-Strategy-for-the-Arctic-Region.pdf
+https://bidenwhitehouse.archives.gov/wp-content/uploads/2025/01/NSAR-2022-Implementation-Report-.pdf
+https://carnegieendowment.org/research/2024/10/nordic-baltic-defense-cooperation-nato
+https://centerformaritimestrategy.org/publications/keep-the-fires-going-what-the-kingdom-of-denmarks-leadership-means-for-the-arctic-council
+https://climate-laws.org/document/national-transport-plan-2018-2029-meld-st-33-2016-2017_3c4f
+https://climaterightsdatabase.com/2021/06/15/the-people-vs-arctic-oil
+https://crd.org/2019/09/11/civil-rights-defenders-criticises-statements-made-by-the-swedish-government-in-the-girjas-case
+https://data.riksdagen.se/fil/9FFD538C-85BE-4269-92A1-ED2AB5C7626A
+https://defence-industry.eu/the-norwegian-intelligence-services-assessment-of-current-security-challenges-report
+https://digitalcommons.mainelaw.maine.edu/cgi/viewcontent.cgi
+https://diplomacybeyond.com/norway-signs-supplementary-defense-cooperation-agreement-with-the-us-allows-unimpeded-access-to-the-us-military-in-agreed-facilities-and-areas
+https://diva-portal.org/smash/get/diva2:1546410/FULLTEXT01.pdf
+https://eeas.europa.eu/archives/docs/arctic_region/docs/160427_joint-communication-an-i...
+https://en.highnorthnews.com/politics/finland-withdraws-from-the-barents-euro-arctic-council/156165
+https://en.uit.no/arcticocean2050/background
+https://en.wikipedia.org/wiki/Arctic_Council
+https://en.wikipedia.org/wiki/Arctic_policy_of_Norway
+https://en.wikipedia.org/wiki/Arctic_policy_of_Sweden
+https://en.wikipedia.org/wiki/Kallak_mine
+https://en.wikipedia.org/wiki/Norwegian_Coast_Guard
+https://en.wikipedia.org/wiki/Russian_shadow_fleet
+https://en.wikipedia.org/wiki/S%C3%A1mi_Parliament_of_Norway
+https://en.wikipedia.org/wiki/S%C3%A1mi_people
+https://euinside.eu/en/news/Arctic-Council-Climate-changes-butterfly-effect
+https://europeanleadershipnetwork.org/commentary/from-russia-to-norway-three-scenarios-for-the-arctic-councils-future-after-the-chairmanship-handover
+https://folkogforsvar.no/langtidsplanen-for-forsvaret-til-behandling
+https://framsenteret.no
+https://govmin.gl/publications
+https://grist.org/article/sweden-approves-controversial-iron-mine-on-indigenous-sami-land
+https://grokipedia.com/page/arctic_policy_of_sweden
+https://haavind.no/en/norway-has-exclusive-rights-to-continental-shelf-off-svalbard
+https://home.treasury.gov/news/press-releases/jy2777
+https://home.treasury.gov/news/press-releases/jy2785
+https://home.treasury.gov/news/press-releases/sb0290
+https://home.treasury.gov/policy-issues/office-of-foreign-assets-control-sanctions-programs-and-information
+https://internationallawobserver.eu/sami-land-rights-the-ecthr-judgment-in-the-case-of-handolsdalen-sami-village-and-others-v-sweden
+https://isaraerospace.com/press/norwegian-space-agency-and-isar-aerospace-sign-contract-for-satellite-launch-from-and%C3%B8ya-spaceport
+https://iwgia.org/en/sapmi/5073-iw-2023-sapmi.html
+https://jsis.washington.edu/aic/2017/12/06/the-unique-legal-status-of-an-arctic-archipelago
+https://keeptrack.space/deep-dive/andoya-spaceport
+https://kudos.dfo.no/documents/meld-st-32-2015-2016-svalbard-2
+https://library.arcticportal.org/1893/1/Swedens-Strategy-for-the-Arctic-Region.pdf
+https://link.springer.com/article/10.1007/s10584-017-1980-6
+https://link.springer.com/article/10.1007/s10584-023-03506-3
+https://link.springer.com/chapter/10.1007/978-981-16-9616-9_11
+https://lup.lub.lu.se/student-papers/record/8978149/file/8988440.pdf
+https://lup.lub.lu.se/student-papers/search/publication/8978149
+https://maritime-forum.ec.europa.eu/system/files/2018-02/ILO-C169.pdf
+https://media.defense.gov/2019/Jun/06/2002141657/-1/-1/1/2019-DOD-ARCTIC-STRATEGY.PDF
+https://media.defense.gov/2024/Jul/22/2003507411/-1/-1/0/DOD-ARCTIC-STRATEGY-2024.PDF
+https://modeldiplomacy.cfr.org/pop-up-cases/us-arctic-policy
+https://mosj.no/en/about-mosj
+https://naalakkersuisut.gl/-/media/nyheder/2025/01/3101_ny_raastofstrategi/eng_greenlan...
+https://naalakkersuisut.gl/en/Naalakkersuisut/Departments/Udenrigsanliggende/Kongeriget...
+https://natoassociation.ca/tensions-in-the-high-north-the-case-of-svalbard
+https://naturalgasintel.com/news/us-treasury-sanctions-ships-companies-involved-in-alleged-russian-shadow-fleet-for-arctic-lng-2/
+https://nsm.no/areas-of-expertise/cyber-security/norwegian-national-cyber-security-centre-ncsc/
+https://oaarchive.arctic-council.org/handle/11374/1610
+https://oaarchive.arctic-council.org/handle/11374/93
+https://ofac.treasury.gov/recent-actions
+https://ofac.treasury.gov/sanctions-programs-and-country-information
+https://ofac.treasury.gov/sanctions-programs-and-country-information/russian-harmful-foreign-activities-sanctions
+https://overthecircle.com/2024/07/01/oasis-no-more-svalbard-and-contested-arctic-strategies
+https://oxfordenergy.org/wpcms/wp-content/uploads/2024/10/Arctic-LNG-2.pdf
+https://paartoq.gl/wp-content/uploads/2024/03/Greenlands_Foreign_-Security_and_Defense_...
+https://polarconnection.org/new-swedish-environmental-policy-arctic
+https://polarjournal.net/norway-pauses-deep-sea-mining-plans-until-2029
+https://reindeerherding.org/news/452-unesco-is-critical-of-the-mine-in-kallak-gallok-sweden
+https://researchbriefings.files.parliament.uk/documents/CBP-10234/CBP-10234.pdf
+https://russiancouncil.ru/en/analytics-and-comments/analytics/sweden-s-arctic-strategy
+https://site.uit.no/nclos/2024/04/29/norway-formally-opens-the-norwegian-continental-shelf-to-seabed-mining-exploration-activities-rowing-against-the-tide
+https://socialism.com/fso-article/arctic-sami-people-assert-territorial-control
+https://spaceagency.no/arctic-access
+https://sweden.se/life/people/sami-in-sweden
+https://swedenherald.com/article/sweden-sends-officers-to-greenland-at-denmarks-request
+https://thefishingdaily.com/latest-news/norway-wins-in-dispute-against-latvian-snow-crab-fishing-company
+https://ualberta.scholaris.ca/items/306ace99-679f-4460-b81c-0b4c780db6e9
+https://ww2.eagle.org/content/dam/eagle/advisories-and-debriefs/ABS_NSR_Advisory.pdf
+https://www.aa.com.tr/en/europe/mine-in-swedish-arctic-threatens-indigenous-sami-people/2794272
+https://www.arcticcircle.org/journal/reclaiming-truth--a-sami-perspective-on-norways-apology-and-the-path-to-reconciliation
+https://www.arcticcircle.org/journal/the-importance-of-indigenous-participation-and-the-ottawa-declaration
+https://www.arcticcoastguardforum.com/member-country/norway
+https://www.arctictoday.com/arctic-council-nations-to-resume-limited-cooperation-without-russia
+https://www.arcticwwf.org/our-priorities/governance/arctic-council-scorecard-2019/country/sweden
+https://www.asil.org/insights/volume/14/issue/34/norway-and-russia-agree-maritime-boundary-barents-sea-and-arctic-ocean
+https://www.asil.org/insights/volume/24/issue/4/snow-crab-dispute-svalbard
+https://www.atlanticcouncil.org/in-depth-research-reports/issue-brief/a-new-arctic-strategy-for-sweden
+https://www.belfercenter.org/research-analysis/explainer-northwest-passages-shipping-potential-legal-status-and-whats-stake
+https://www.change.org/p/stop-swedens-oppression-of-the-s%C3%A1mi-ratify-ilo-169/exp/cl_/cl_sharecopy_33007852_en-US/7/29660426
+https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience
+https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience/critical-infrastructure-sectors
+https://www.climatecasechart.com/document/greenpeace-nordic-and-others-v-norway_0687
+https://www.cnbc.com/2023/05/22/norway-urges-energy-giants-to-ramp-up-search-for-arctic-oil-and-gas.html
+https://www.cnn.com/2024/01/09/climate/norway-deep-sea-mining-climate-intl/index.html
+https://www.congress.gov/crs-product/IN12643
+https://www.congress.gov/crs-product/R41153
+https://www.congress.gov/crs-product/R47648
+https://www.congress.gov/crs-product/R48052
+https://www.cov.com/en/news-and-insights/insights/2025/01/new-us-and-uk-sanctions-including-related-to-russias-energy-sector
+https://www.cryopolitics.com/2013/05/16/asian-states-admitted-to-arctic-council-eu-forced-to-wait-and-greenland-boycotts
+https://www.culturalsurvival.org/news/historic-court-ruling-upholds-sami-rights-sweden
+https://www.defensenews.com/global/europe/2025/11/26/finland-seeks-to-secure-arctic-footprint-in-new-defense-strategy
+https://www.dhs.gov/archive/news/2021/01/13/dhs-releases-new-arctic-strategic-approach-advance-us-interests-region
+https://www.dhs.gov/publication/priorities-dhs-engagement-subsea-cable-security-resilience
+https://www.dhs.gov/publication/strategic-approach-arctic-homeland-security
+https://www.dhs.gov/sites/default/files/2024-12/24_1218_scrc_Priorities-for-DHS-Engagement-on-Subsea-Cable-Security-Resilience_18-Dec-24.pdf
+https://www.diis.dk/en/research/greenland-in-arctic-security-independence-climate-chang...
+https://www.doi.gov/ppa/office-policy-analysis-activities-related-arctic
+https://www.doi.gov/pressreleases/biden-harris-administration-takes-major-steps-protect-arctic-lands-and-wildlife-alaska
+https://www.domstol.no/en/supremecourt/rulings/2021/supreme-court-civil-cases/hr-2021-1975-s
+https://www.domstol.no/en/supremecourt/rulings/2023/supreme-court-civil-cases/HR-2023-491-P
+https://www.domstol.se/en/supreme-court/news-archive/a-decision-on-cancellation-of-real-estate-sales-agreements
+https://www.earthisland.org/journal/index.php/articles/entry/indigenous-sami-win-landmark-case-against-wind-power
+https://www.eeas.europa.eu/sites/default/files/documents/Joint%20Communication%20on%20a...
+https://www.energy.gov/arctic/arctic-energy-office
+https://www.energy.gov/sites/default/files/2022-11/Arctic%20Strategy_1.pdf
+https://www.epa.gov/international-cooperation/epas-role-arctic-council
+https://www.etterretningstjenesten.no/publikasjoner/focus
+https://www.etterretningstjenesten.no/publikasjoner/focus/Focus24_contents
+https://www.etterretningstjenesten.no/publikasjoner/focus/focus2025_contents
+https://www.eurasiareview.com/23062023-swedens-changing-military-strategy-in-high-north-and-implications-for-arctic-geopolitics-analysis
+https://www.euronews.com/my-europe/2024/05/31/what-does-finland-and-swedens-membership-to-nato-mean-for-race-to-arm-the-arctic
+https://www.europabevegelsen.no/europabevegelsen/nasjonal-sikkerhetsstrategi
+https://www.europarl.europa.eu/RegData/etudes/BRIE/2025/769527/EPRS_BRI(2025)769527_EN.pdf
+https://www.europeanlawblog.eu/pub/23duypxr/release/1
+https://www.fmn.dk/globalassets/fmn/dokumenter/-fact-sheet-first-agreement-on-the-arcti...
+https://www.fmn.dk/globalassets/fmn/dokumenter/2025/-publikation-om-delaftale-2-om-arkt...
+https://www.fni.no/projects/managing-uncertainty-the-role-of-coast-guards-in-maritime-boundary-disputes
+https://www.forskningsradet.no/en/svalbard-science-forum/ssf-info/news/ny-alesund-has-its-first-research-strategy
+https://www.forskningsradet.no/en/svalbard-science-forum/ssf-tools-and-funding-schemes/arctic-field-grant-afg
+https://www.forsvaret.no/aktuelt-og-presse/publikasjoner/forsvarets-langtidsplan
+https://www.forsvaret.no/en
+https://www.gc.noaa.gov/gcil_arctic_shipping.html
+https://www.globalsecurity.org/military/library/news/2024/02/mil-240202-govno01.htm
+https://www.globalsecurity.org/military/library/news/2025/12/mil-251208-govse01.htm
+https://www.government.se/articles/2024/07/swedens-national-security--for-a-safer-and-more-secure-sweden-in-uncertain-times
+https://www.government.se/contentassets/85de9103bbbe4373b55eddd7f71608da/swedens-strategy-for-the-arctic-region
+https://www.government.se/contentassets/85de9103bbbe4373b55eddd7f71608da/swedens-strategy-for-the-arctic-region-2020.pdf
+https://www.government.se/globalassets/government/national-security-strategy.pdf
+https://www.government.se/government-policy/efforts-to-strengthen-swedens-security
+https://www.government.se/international-development-cooperation-strategies/2011/10/swedens-strategy-for-the-arctic-region
+https://www.government.se/press-releases/2024/10/new-total-defence-resolution-for-a-stronger-sweden
+https://www.government.se/press-releases/2026/02/sweden-contributes-to-nato-operation-arctic-sentry
+https://www.government.se/reports/2013/06/swedens-minerals-strategy-for-sustainable-use-of-swedens-mineral-resources-that-creates-growth-throughout-the-country
+https://www.government.se/reports/2016/01/new-swedish-environmental-policy-for-the-arctic
+https://www.government.se/speeches/2025/02/statement-of-foreign-policy-2025
+https://www.government.se/speeches/2025/12/speech-given-by-minister-for-foreign-affairs-maria-malmer-stenergard-during-her-visit-to-the-swedish-defence-university-on-8-december
+https://www.greenpeace.org/international/story/79276/greenpeace-vs-norway-two-climate-decisions-that-could-change-europe
+https://www.hi.no/en/hi/forskning/research-programmes/the-barents-sea-and-arctic-ocean-ecosystems
+https://www.hi.no/en/hi/nettrapporter/imr-pinro-en-2025-3
+https://www.hi.no/en/hi/nettrapporter/imr-pinro-en-2025-8
+https://www.hi.no/hi/nettrapporter/rapport-fra-havforskningen-en-2023-15
+https://www.highnorthnews.com/en/eu-yes-contested-snow-crab-fisheries-near-svalbard
+https://www.highnorthnews.com/en/novatek-denies-involvement-arctic-shadow-fleet-official-records-suggest-otherwise
+https://www.highnorthnews.com/en/now-swedes-also-fear-increased-militarization-arctic
+https://www.highnorthnews.com/en/sweden-finland-urge-eu-tighten-screws-russian-arctic-shipping-insurance-port-bans
+https://www.highnorthnews.com/en/sweden-launches-new-arctic-strategy
+https://www.highnorthnews.com/en/victory-norwegian-state-case-snow-crab-fishing-svalbard
+https://www.ilo.org/media/340331/download
+https://www.jstor.org/stable/resrep10788
+https://www.legion.org/information-center/news/landing-zone/2025/october/natos-arctic-seven-find-strength-in-numbers
+https://www.marinetraffic.com/en/maritime-news/34/risk-and%20compliance/2024/11337/us-slaps-sanctions-on-russias-arctic-lng-2-project
+https://www.maritime.dot.gov/
+https://www.marshallcenter.org/sites/default/files/files/2021-09/PC_V11N3_Svalbard.pdf
+https://www.murkowski.senate.gov/press/release/arctic-shipping-legislation-advances-in-us-senate
+https://www.nature.com/articles/s41467-025-64437-4
+https://www.naturvardsverket.se/en/international/cooperation/multilateral/arctic-council
+https://www.nefco.int/news/the-founding-and-present-work-of-the-arctic-council-secretariat
+https://www.nhri.no/en/2023/about-the-wind-farms-on-fosen-and-the-supreme-court-judgment
+https://www.noaa.gov/gc-international-section/arctic-shipping-issues
+https://www.nordforsk.org/news/pre-announcement-upcoming-call-proposals-sustainable-development-arctic
+https://www.nordforsk.org/research-areas/sustainable-development-arctic
+https://www.npd.no/en/facts/publications/reports/resource-report/resource-report-2017/resource-accounts
+https://www.npd.no/en/facts/publications/reports2/report-archive/barents-sea-north-2017/geological-assessment-of-petroleum-resources-in-eastern-parts-of-barents-sea-north-2017/resource-evaluation
+https://www.ocimf.org/document-libary/94-northern-sea-route-navigation-best-practices-and-challenges-1/file
+https://www.ohchr.org/en/press-releases/2025/12/un-committee-elimination-racial-discrimination-publishes-findings-burundi
+https://www.pst.no/globalassets/2024/nasjonal-trusselvurdering-2024/nasjonal-trusselvurdering-2024_engelsk_web_.pdf
+https://www.regjeringen.no/contentassets/034e4c4d49a44684b5fb59568103702e/230322_ud_ac_programbrosjyre_en_web.pdf
+https://www.regjeringen.no/contentassets/077c7bbef47a4ea4bc756b1703ea9c9d/avtaltetekst-sdca-engelsk.pdf
+https://www.regjeringen.no/contentassets/0faae3f9efcf4c2fa0f43e2a15bfbc1d/en-gb/pdfs/the-norwegian-defence-pledge.pdf
+https://www.regjeringen.no/contentassets/3750a67cb19f4aac881401c5461773d8/en-gb/pdfs/national_security_strategy.pdf
+https://www.regjeringen.no/contentassets/379f96b0ed574503b47765f0a15622ce/en-gb/pdfs/stm201520160032000engpdfs.pdf
+https://www.regjeringen.no/contentassets/3fff99ead75f4f5e8bd751161006bffa/pdfs/stm201220130026000en_pdfs.pdf
+https://www.regjeringen.no/contentassets/a116f209e493471bb26c81cf645152a3/kld_strategi_sirkularokonomi_sammendrag_eng_0507.pdf
+https://www.regjeringen.no/contentassets/aaee20cf5a9e468ea97fd51638c42407/en-gb/pdfs/stm202320240014000engpdfs.pdf
+https://www.regjeringen.no/contentassets/b5a51f3220474b3197ea21feb260f5b3/en/roadmap-2.0_the-green-industrial-iniative_eng_uu.pdf
+https://www.regjeringen.no/contentassets/c499c3b6c93740bd989c43d886f65924/en-gb/pdfs/digitaliseringsstrategi_eng.pdf
+https://www.regjeringen.no/contentassets/c57a0733652f47688294934ffd93fc53/national-cyber-security-strategy-for-norway.pdf
+https://www.regjeringen.no/contentassets/fad46f0404e14b2a9b551ca7359c1000/arctic-strategy.pdf
+https://www.regjeringen.no/en/aktuelt/norway-and-usa-agree-on-additional-agreed-facilities-and-areas-under-the-sdca/id3023830
+https://www.regjeringen.no/en/aktuelt/norway-in-the-high-north-arctic-policy-for-a-new-reality/id3116990
+https://www.regjeringen.no/en/dep/fd/id380/
+https://www.regjeringen.no/en/dep/jd/id463/
+https://www.regjeringen.no/en/dep/kd/organisation/kunnskapsdepartementets-etater-og-virksomheter/Subordinate-agencies-2/the-research-council-of-norway/id426571
+https://www.regjeringen.no/en/dep/kld/id668/
+https://www.regjeringen.no/en/dep/nfd/id709/
+https://www.regjeringen.no/en/documents/arctic_policy/id2830120
+https://www.regjeringen.no/en/documents/meld.-st.-21-20232024/id3032474
+https://www.regjeringen.no/en/documents/meld.-st.-22-2008-2009/id554877
+https://www.regjeringen.no/en/documents/meld.-st.-26-20222023/id2985027
+https://www.regjeringen.no/en/documents/meld.-st.-26-20232024/id3041130
+https://www.regjeringen.no/en/documents/meld.-st.-29-20202021/id2843433
+https://www.regjeringen.no/en/documents/meld.-st.-32-20142015/id2415997
+https://www.regjeringen.no/en/documents/meld.-st.-35-20232024/id3054780
+https://www.regjeringen.no/en/documents/meld.-st.-7-20112012/id663433
+https://www.regjeringen.no/en/documents/meld.-st.-9-20242025/id3082364
+https://www.regjeringen.no/en/documents/national-security-strategy/id3099304
+https://www.regjeringen.no/en/documents/north_blocks/id548803
+https://www.regjeringen.no/en/documents/report_summary/id2076191
+https://www.regjeringen.no/en/documents/strategy-for-the-high-north/id448697
+https://www.regjeringen.no/en/dokumenter/meld.-st.-13-20202021/id2827405
+https://www.regjeringen.no/en/dokumenter/meld.-st.-20-20192020/id2699370
+https://www.regjeringen.no/en/dokumenter/meld.-st.-22-20162017/id2544710
+https://www.regjeringen.no/en/dokumenter/meld.-st.-32-20152016/id2499962
+https://www.regjeringen.no/en/dokumenter/meld.-st.-33-20122013/id725930
+https://www.regjeringen.no/en/dokumenter/nordkloden/id2076193
+https://www.regjeringen.no/en/topics/high-north/barents-cooperation/id2008480
+https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/id1403
+https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/id1403/
+https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/nordisk-samisk-samarbeid/nordic-sami-convention/id86937
+https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/nordisk-samisk-samarbeid/on-nordic-sami-cooperation/id87011
+https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/urfolk/the-ilo-convention-on-the-rights-of-indi/id487963/
+https://www.regjeringen.no/en/whats-new/announcement-of-apa-2025/id3099709
+https://www.regjeringen.no/en/whats-new/national-transport-plan-summary/id3072524
+https://www.regjeringen.no/en/whats-new/new-norwegian-long-term-plan-on-defence-a-historic-plan/id3032878
+https://www.regjeringen.no/en/whats-new/norway-in-the-high-north-arctic-policy-for-a-new-reality/id3116990/
+https://www.regjeringen.no/globalassets/departementene/nfd/dokumenter/strategier/w-0026-e-blue-opportunities_uu.pdf
+https://www.regjeringen.no/globalassets/upload/ud/vedlegg/folkerett/avtale_engelsk.pdf
+https://www.regjeringen.no/globalassets/upload/ud/vedlegg/nordomrc3a5dene/barentssamarbeidet/barentssummitdeclaration2013.pdf
+https://www.regjeringen.no/globalassets/upload/ud/vedlegg/strategien.pdf
+https://www.regjeringen.no/no/aktuelt/enighet-om-regjeringens-langtidsplan/id3043564
+https://www.regjeringen.no/no/dokumenter/arctic_policy/id2830120/
+https://www.regjeringen.no/no/dokumenter/meld.-st.-25-20222023/id2985856
+https://www.regjeringen.no/no/dokumenter/meld.-st.-36-20162017/id2549828
+https://www.regjeringen.no/no/dokumenter/nordomradene-visjon-og-virkemidler---en-/id664906
+https://www.regjeringen.no/no/dokumenter/nordomradesatsingen---status-oktober-201/id620374
+https://www.regjeringen.no/no/dokumenter/prop.-14-s-20202021/id2770783
+https://www.regjeringen.no/no/dokumenter/stmeld-nr-30-2004-2005-/id407537
+https://www.regjeringen.no/no/dokumenter/strategi_nord/id2550081
+https://www.researchgate.net/publication/361638643_Consistency_and_Adaptability_New_Aspects_of_the_Arctic_Policy_of_Sweden
+https://www.researchgate.net/publication/373038272_Sweden's_Approach_to_Arctic_Policy_Balancing_Economic_Interests_Security_Concerns_and_Indigenous_Rights
+https://www.researchgate.net/publication/397495229_The_Arctic_as_a_Strategic_Space_The_Role_of_the_High_North_in_Transforming_Sweden'sForeign_and_Security_Policy
+https://www.reuters.com/markets/commodities/us-imposes-sanctions-companies-vessels-linked-arctic-lng-2-2024-09-05/
+https://www.riksrevisionen.se/rapporter/granskningsrapporter/2013/sverige-i-arktiska-radet---effektivt-utbyte-av-medlemskapet.html
+https://www.rusi.org/explore-our-research/publications/commentary/face-fragmented-arctic-who-will-blink-first
+https://www.saamicouncil.net/en/arctic-and-environmental-unit
+https://www.saamicouncil.net/news-archive/un-calls-on-sweden-over-sami-rights
+https://www.sciencedirect.com/science/article/abs/pii/S026483771931419X
+https://www.sciencedirect.com/science/article/abs/pii/S1361920920307926
+https://www.sciencedirect.com/science/article/pii/S0160791X24001118
+https://www.scup.com/doi/10.18261/issn.1504-2936-2020-01-02
+https://www.sintef.no/globalassets/upload/rapport-forprosjekt-samfunnssikkerhet-orland.pdf
+https://www.sipri.org/commentary/topical-backgrounder/2025/legislative-route-combat-sabotage-undersea-cables
+https://www.sodir.no/en/
+https://www.sodir.no/en/facts/seabed-minerals
+https://www.sodir.no/en/regulations/regulations/petroleum-activities/
+https://www.sodir.no/en/whats-new/news/general-news/2023/the-gas-bank-in-the-barents-sea
+https://www.sodir.no/en/whats-new/publications/reports/resource-report/resource-report-2022/1-introduction-and-summary
+https://www.sodir.no/en/whats-new/publications/reports/resource-report/resource-report-2024
+https://www.state.gov/u-s-norway-supplementary-defense-cooperation-agreement-sdca
+https://www.state.gov/wp-content/uploads/2019/02/04-806-Denmark-Defense.done_.pdf
+https://www.stortinget.no/no/Saker-og-publikasjoner/Vedtak/Vedtak/Sak
+https://www.sysselmesteren.no/en
+https://www.sysselmesteren.no/en/laws-and-regulations
+https://www.sysselmesteren.no/en/news/2024/02/amendments-to-environmental-regulations-in-svalbard
+https://www.sysselmesteren.no/en/news/2024/05/amendments-to-the-svalbard-environment-protection-act-adopted
+https://www.sysselmesteren.no/en/news/2024/12/new-environmental-regulations-enters-into-force-on-1-january
+https://www.tandfonline.com/doi/abs/10.1080/00908320.2018.1479358
+https://www.tandfonline.com/doi/full/10.1080/00908320.2024.2414811
+https://www.tandfonline.com/doi/full/10.1080/1088937X.2011.597887
+https://www.tandfonline.com/doi/full/10.1080/1088937X.2024.2399775
+https://www.tandfonline.com/doi/full/10.1080/2154896X.2021.1911043
+https://www.tandfonline.com/doi/full/10.1080/2154896X.2024.2342122
+https://www.thearcticinstitute.org/arctic-week-take-five-week-1-december-2025
+https://www.thearcticinstitute.org/arctic-week-take-five-week-12-january-2026
+https://www.thearcticinstitute.org/countries/sweden
+https://www.thearcticinstitute.org/country-backgrounders/sweden
+https://www.thearcticinstitute.org/future-northern-sea-route-golden-waterway-niche/
+https://www.thearcticinstitute.org/geopolitics-subsea-cables-arctic/
+https://www.thearcticinstitute.org/greenlands-arctic-advantage
+https://www.thearcticinstitute.org/militarization-nordic-arctic-demographic-economic-environmental-implications
+https://www.thearcticinstitute.org/press-release-arctic-council-observers
+https://www.thearcticinstitute.org/rethinking-swedens-arctic-reluctance
+https://www.thearcticinstitute.org/sweden-arctic-strategy-overview
+https://www.thearcticinstitute.org/sweden-new-arctic-strategy-change-continuity-face-rising-global-uncertainty
+https://www.thearcticinstitute.org/swedens-strategic-shift-navigating-nato-membership-path-forward
+https://www.thebarentsobserver.com/news/norway-steps-up-arctic-research-as-sea-ice-shrinks/435759
+https://www.thebarentsobserver.com/news/swedish-court-gives-green-light-to-controversial-mining-plans-in-kallak/111432
+https://www.themoscowtimes.com/2024/02/14/russia-halts-annual-payments-to-arctic-council-a84074
+https://www.thommessen.no/en/news/norwegian-parliament-approves-long-term-defense-funding-plan
+https://www.trumanproject.org/truman-view-blog/the-silent-war-beneath-the-arctic-seas
+https://www.umu.se/en/news/the-governments-strategy-for-the-arctic-region_9666350
+https://www.un.org/development/desa/indigenouspeoples/wp-content/uploads/sites/19/2018/11/UNDRIP_E_web.pdf
+https://www.usni.org/magazines/proceedings/2024/may/lessons-norwegian-coast-guard
+https://www.voices-ngo.ch/en/publications/case-studies/fosen-vind
+https://www.wilsoncenter.org/article/partner-ally-swedens-first-year-nato
+https://www.wilsoncenter.org/article/swedens-arctic-advantages-critical-minerals-space-and-data
+https://www.wilsoncenter.org/article/swedens-defense-overhaul-prioritizing-nato-baltic-security-and-space-capabilities
+https://www.woodmac.com/news/opinion/the-us-broadens-sanctions-against-arctic-lng-2/
