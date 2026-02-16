@@ -1,165 +1,115 @@
-# Arctic Policy Intelligence Engine v5
+# Arctic Policy Intelligence Engine
 
-**15-Layer Production Pipeline for Multi-Jurisdictional Arctic Policy Compliance Analysis**
+**Production-grade accuracy-first Arctic policy analysis system.**
 
-A full-stack AI system that ingests policy documents from 8 Arctic nations, extracts enforceable rules, and evaluates geopolitical scenarios for compliance violations, cross-country conflicts, and escalation risk.
+Built for GMU DAEN — Ingests policy documents from 8 Arctic nations, evaluates geopolitical scenarios for compliance violations, cross-country conflicts, and escalation risk.
 
-## Architecture
+## Hard Rules Enforced
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    ARCTIC POLICY INTELLIGENCE ENGINE v5                  │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌─ INGESTION ──────────┐  ┌─ ANALYSIS ──────────────────────────────┐ │
-│  │ L1  Document Parse    │  │ L7  Hybrid Retrieval (70/30 vec+kw)    │ │
-│  │ L2  Validation Gate   │  │ L8  Conflict Detection + Precedents    │ │
-│  │ L3  Version Tracking  │  │ L9  8-Dimension Risk Scoring           │ │
-│  └───────────────────────┘  │ L10 Dual-LLM Evaluation               │ │
-│  ┌─ INDEXING ───────────┐  │ L11 Explainability Chains              │ │
-│  │ L4  Embedding (1536d) │  └────────────────────────────────────────┘ │
-│  │ L5  FAISS Vector Index│  ┌─ DELIVERY ─────────────────────────────┐ │
-│  └───────────────────────┘  │ L6  FastAPI Server                     │ │
-│  ┌─ OBSERVABILITY ──────┐  │ L12 Audit Log                          │ │
-│  │ L13 Analytics (5 tbl) │  │ L14 Export (JSON/CSV/MD)               │ │
-│  │ L12 Audit Trail       │  │ L15 Browser Dashboard                  │ │
-│  └───────────────────────┘  └────────────────────────────────────────┘ │
-│                                                                         │
-│  Extraction: GPT-4o-mini ($0.15/M in)  │  Evaluation: GPT-4o ($2.50/M) │
-│  Embedding:  text-embedding-3-small    │  Web Search: GPT-4o responses  │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+- LLM **never outputs URLs** (stripped + blocked server-side)
+- LLM can only cite **source IDs** (`C...` for curated, `W...` for web)
+- **No evidence → no answer** (status=insufficient_evidence) — both chat and scenario
+- **status=ok requires citations** (no-citation = auto-downgrade)
+- Evidence quotes **verified** against actual chunk text (fuzzy match)
+- **Multi-source triangulation** — confidence boosted when 2+ sources agree
 
-## Quick Start
+## Pipeline Architecture
 
-### 1. Prerequisites
-```bash
-python 3.10+
-pip install -r requirements.txt
-```
+### Chat (`POST /chat`)
+1. **Hybrid retrieval** — BM25 (FTS5) + FAISS vector (cosine sim) + thesaurus expansion — parallel
+2. **Tavily web search** — always-on, open web with allowlist preference — parallel with curated
+3. **LLM reranker** — gpt-5-nano scores each chunk for relevance
+4. **Answer** — gpt-5-mini with Structured Outputs
+5. **Verifier** — gpt-5-nano with severity levels (HIGH/LOW), escalation to gpt-5.1 on HIGH issues only
 
-### 2. Environment
+### Scenario (`POST /scenario/analyze`)
+1. **Parser** — gpt-5-nano extracts actions + countries
+2. **Retrieval** — hybrid BM25+FAISS + web + country-filtered boost + reranker
+3. **Evaluation** — per-country evidence ranking, multi-batch (8 obj/batch), parallel
+4. **Report** — deterministic summary + gpt-5-mini narrative
+5. **Analysis** — 8-dimension risk scoring, cross-country conflict detection, policy gap detection
+
+### Endpoints
+| Endpoint | Purpose |
+|----------|---------|
+| `POST /chat` | Policy Q&A with grounded answers |
+| `POST /scenario/analyze` | Full scenario impact analysis |
+| `GET /health` | System status + data freshness |
+| `POST /feedback` | User feedback (1-5 rating) |
+| `GET /feedback/summary` | Feedback analytics |
+| `GET /admin/data-status` | Data freshness + recommendations |
+
+## One-Command Bootstrap
+
 ```bash
 cp .env.example .env
-# Add your OpenAI API key to .env
-# System works in demo/stub mode without a key
+# Fill OPENAI_API_KEY, TAVILY_API_KEY, and optionally API_KEY
+
+bash scripts/bootstrap_poc.sh
 ```
 
-### 3. Run Dashboard (Demo Mode — No API Key Needed)
+Bootstrap pipeline:
+1. Creates venv + installs deps
+2. Initializes SQLite DB (chunks, objectives, embeddings, feedback, audit_log)
+3. Extracts URLs from DOCX link directories
+4. Ingests curated sources (sentence-boundary chunking + title extraction)
+5. Builds objectives registry (heuristic extraction with false-positive filters)
+6. Deduplicates chunks (SHA-256 exact + Jaccard near-duplicate)
+7. Builds FAISS embeddings (text-embedding-3-small)
+8. Starts FastAPI on :8000
+
+## Manual Setup
+
 ```bash
-pip install 'fastapi[standard]' uvicorn
-uvicorn src.api.app:app --port 8000
-# Open http://localhost:8000
-# Click any quick scenario → see results instantly
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+cp .env.example .env
+
+python scripts/init_db.py
+python scripts/extract_links_from_docx.py data/docx/*.docx
+python scripts/ingest_curated.py
+python scripts/build_objectives.py --mode heuristic
+python scripts/dedup_chunks.py
+python scripts/build_embeddings.py
+
+uvicorn app.main:app --reload --port 8000
 ```
 
-### 4. Run from Python
-```python
-import sys; sys.path.insert(0, 'src')
-from pipeline.arctic_pipeline import ArcticPolicyEngine
+## Security
 
-engine = ArcticPolicyEngine()
-result = engine.run_scenario("Russia restricts Northern Sea Route transit")
-print(f"Risk: {result.compliance_report.risk_level}")
-print(f"Violations: {result.compliance_report.total_violations}")
-```
+- **API key auth** via `x-api-key` header (set `API_KEY` env var; empty = dev mode)
+- **Rate limiting** — 30 requests/minute per IP (configurable via `RATE_LIMIT_PER_MINUTE`)
+- **Input validation** — 5000 char max on all inputs
+- **URL guardrail** — LLM output stripped of all URLs server-side
 
-### 5. Run Tests & Benchmark
+## Testing
+
 ```bash
-python tests/unit/test_golden_run.py           # Unit tests
-python evaluation/benchmark.py                  # Offline benchmark
-python evaluation/benchmark.py --live --report  # Full benchmark with metrics
-```
+# Smoke tests
+pytest tests/test_smoke.py -v
 
-### 6. Docker
-```bash
-docker build -t arctic-engine .
-docker run -p 8000:8000 --env-file .env arctic-engine
-```
-
-## Directory Structure
-
-```
-Capstone/
-├── src/
-│   ├── config/          # Settings, pricing, environment
-│   ├── models/          # Dataclasses (15+ types)
-│   ├── pipeline/
-│   │   ├── ingestion/   # L1-3: Parse, validate, version
-│   │   ├── extraction/  # LLM: Policy + precedent extraction
-│   │   ├── indexing/    # L4-5: Embed + FAISS index
-│   │   ├── retrieval/   # L7: Hybrid search + web enrichment
-│   │   ├── analysis/    # L8-9,11: Conflicts, risk, explain
-│   │   ├── generation/  # L10,14: LLM eval, export, reports
-│   │   └── arctic_pipeline.py  # Orchestrator (wires all 15 layers)
-│   ├── api/             # L6: FastAPI server
-│   ├── gui/             # L15: Browser dashboard
-│   └── utils/           # L12-13: Audit, analytics, web search
-├── tests/unit/          # 70+ unit & integration tests
-├── evaluation/          # 8 ground truth scenarios, benchmark
-├── data/                # Raw docs, indexes, outputs
-├── docs/                # Gap analysis, design docs
-├── Dockerfile           # Multi-stage production build
-├── docker-compose.yml   # One-command deployment
-├── setup.py             # pip installable
-├── requirements.txt     # Dependencies
-└── README.md            # This file
+# Full 14-scenario evaluation benchmark
+python scripts/evaluate_scenarios.py --url http://localhost:8000 --input eval/scenario_eval.jsonl
 ```
 
 ## Design Decisions
 
 | Decision | Rationale |
 |----------|-----------|
-| **Dual-LLM split** (4o-mini extraction, 4o evaluation) | 83% cost reduction vs. single model |
-| **FAISS IndexFlatIP** over approximate methods | Exact cosine similarity, no training needed |
-| **Hybrid retrieval** (70% vector + 30% keyword) | Captures both semantic and exact-match relevance |
-| **8-dimension risk scoring** | Weighted dimensions enable nuanced policy analysis |
-| **Rule-based pre-filter** before LLM extraction | Skip chunks without policy language, save API costs |
-| **SQLite** for metadata/audit/analytics | Zero-config, single-file, sufficient for capstone scale |
-| **Single HTML dashboard** (no build step) | Instant demo, no npm/webpack/React complexity |
-| **Stub mode** for all external services | Full pipeline testable without API keys |
-
-## Cost Model
-
-| Stage | Model | Per-Doc Cost | Monthly (100 docs) |
-|-------|-------|-------------|-------------------|
-| Extraction | GPT-4o-mini | $0.002 | $0.20 |
-| Evaluation | GPT-4o | $0.05 | $5.00 |
-| Embedding | text-embedding-3-small | $0.0004 | $0.04 |
-| Web Search | GPT-4o responses | $0.03 | $3.00 |
-| **Total** | | **$0.08/doc** | **~$8/month** |
-
-Knowledge base build (568 docs): ~$0.53 one-time.
-
-## Evaluation
-
-8 hand-labeled ground truth scenarios spanning:
-- Military escalation (GT-001, GT-005)
-- Sovereignty disputes (GT-002, GT-007)
-- Regulatory compliance (GT-003)
-- Compliant baselines (GT-004, GT-006)
-- Maritime jurisdiction (GT-008)
-
-Metrics measured: violation detection precision/recall/F1, conflict detection accuracy, risk classification accuracy.
-
-Run `python evaluation/benchmark.py --live --report` for current results.
-
-## Limitations
-
-| Limitation | Impact | Future Mitigation |
-|-----------|--------|-------------------|
-| Knowledge base coverage | Analysis quality depends on ingested docs | Expand to full 568-URL corpus |
-| LLM hallucination | May produce inaccurate extractions | Confidence thresholds + human review |
-| English only | Cannot process Russian/Nordic originals | Multi-language extraction pipeline |
-| Single-user SQLite | No concurrent access | PostgreSQL migration |
-| No classified handling | Cannot process restricted documents | Air-gapped deployment variant |
-| Stub vs. live accuracy | Demo results are synthetic | Benchmark measures real performance |
+| **Hybrid BM25 + FAISS + reranker** | BM25 catches keyword matches, FAISS catches semantic, reranker orders by relevance |
+| **Always-on web search** | More evidence = better accuracy; curated + web run in parallel |
+| **Severity-based verifier** | HIGH issues trigger escalation; LOW issues (temporal hedge, minor phrasing) pass |
+| **Multi-source triangulation** | 2+ sources → confidence boost; single source → confidence cap at 0.7 |
+| **Per-country evidence ranking** | Each country's eval batch sees its most relevant evidence first |
+| **Audit logging** | Every request logged with timing, cost, quality metrics |
+| **contextvars cost tracking** | Async-safe per-request cost accumulation |
 
 ## License
 
-MIT — see LICENSE file.
+MIT
 
 ---
 
-*Arctic Policy Intelligence Engine v5 — Built for GMU DAEN Capstone Project*
+*Arctic Policy Intelligence Engine — GMU DAEN*
 
