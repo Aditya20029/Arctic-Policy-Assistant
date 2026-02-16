@@ -1,0 +1,100 @@
+import os
+import sys
+import sqlite3
+
+# Allow running from project root
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app.config import CURATED_DB_PATH
+
+os.makedirs(os.path.dirname(CURATED_DB_PATH) or ".", exist_ok=True)
+con = sqlite3.connect(CURATED_DB_PATH)
+cur = con.cursor()
+
+cur.executescript("""
+CREATE TABLE IF NOT EXISTS sources(
+    source_id   TEXT PRIMARY KEY,
+    title       TEXT,
+    canonical_url TEXT,
+    tier        TEXT,
+    fetched_at  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS chunks(
+    source_id TEXT,
+    chunk_id  TEXT,
+    text      TEXT,
+    location  TEXT
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
+    USING fts5(text, content='chunks', content_rowid='rowid');
+
+-- Objective Registry
+CREATE TABLE IF NOT EXISTS objectives(
+    objective_id  TEXT PRIMARY KEY,
+    country       TEXT,
+    agency        TEXT,
+    objective_text TEXT,
+    source_id     TEXT,
+    chunk_id      TEXT,
+    location      TEXT
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS objectives_fts
+    USING fts5(objective_text, content='objectives', content_rowid='rowid');
+
+-- Chunk Embeddings (for hybrid retrieval)
+CREATE TABLE IF NOT EXISTS chunk_embeddings(
+    chunk_id    TEXT PRIMARY KEY,
+    embedding   BLOB
+);
+
+-- Run Audit Log
+CREATE TABLE IF NOT EXISTS audit_log(
+    run_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint      TEXT,
+    request_text  TEXT,
+    response_status TEXT,
+    total_ms      INTEGER,
+    llm_calls     INTEGER,
+    cost_usd      REAL,
+    evidence_chunks INTEGER,
+    assessments   INTEGER,
+    violations    INTEGER,
+    verifier_ok   INTEGER,
+    escalated     INTEGER DEFAULT 0,
+    created_at    TEXT
+);
+
+-- User Feedback
+CREATE TABLE IF NOT EXISTS feedback(
+    feedback_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint     TEXT,
+    request_text TEXT,
+    response_json TEXT,
+    rating       INTEGER,
+    comment      TEXT,
+    created_at   TEXT
+);
+
+-- Ingestion Metadata (for freshness tracking)
+CREATE TABLE IF NOT EXISTS ingestion_meta(
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
+
+-- Relationship Registry
+CREATE TABLE IF NOT EXISTS relationships(
+    rel_id            TEXT PRIMARY KEY,
+    country_a         TEXT,
+    country_b         TEXT,
+    relationship_type TEXT,
+    basis_text        TEXT,
+    source_id         TEXT
+);
+""")
+
+con.commit()
+con.close()
+print(f"Initialized {CURATED_DB_PATH}")
