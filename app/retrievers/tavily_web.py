@@ -1,8 +1,53 @@
 import hashlib
+import re
 
 from tavily import AsyncTavilyClient
 
 from app.evidence import EvidencePack, Source, Chunk
+from app.config import TAVILY_MAX_RESULTS, TAVILY_EXTRACT_TIMEOUT_S
+from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
+
+# Sentence boundary splitting — safer than naive ". " split
+# We use a function-based approach instead of a single regex to handle abbreviations
+_ABBREVIATIONS = {
+    'mr', 'mrs', 'ms', 'dr', 'jr', 'sr', 'vs', 'etc', 'inc', 'ltd', 'corp',
+    'dept', 'govt', 'approx', 'est', 'vol', 'no', 'fig', 'ref', 'gen', 'gov',
+    'col', 'sgt', 'st', 'ave', 'blvd',
+}
+
+
+def _split_sentences(text: str) -> list[str]:
+    """Split text at sentence boundaries, respecting abbreviations and numbers."""
+    # Split at ". " but recombine false positives
+    raw_parts = text.split('. ')
+    if len(raw_parts) <= 1:
+        return [text]
+
+    sentences = []
+    current = raw_parts[0]
+
+    for part in raw_parts[1:]:
+        # Check if the previous "sentence" ended with an abbreviation or number
+        last_word = current.rsplit(None, 1)[-1].lower().rstrip('.') if current.strip() else ""
+        # Check for single uppercase letter (U.S. style abbreviations)
+        last_token = current.rstrip()
+        is_abbreviation = (
+            last_word in _ABBREVIATIONS
+            or (len(last_token) >= 1 and last_token[-1].isupper() and
+                (len(last_token) < 2 or not last_token[-2].isalpha()))
+            or (last_token and last_token[-1].isdigit())  # Numbers like "1.5"
+        )
+
+        if is_abbreviation:
+            current = current + '. ' + part
+        else:
+            sentences.append(current + '.')
+            current = part
+
+    if current.strip():
+        sentences.append(current)
+
+    return sentences
 
 
 def web_source_id(url: str) -> str:
@@ -14,7 +59,7 @@ async def tavily_web_evidence(
     question: str,
     allowed_domains: list[str],
     api_key: str,
-    max_results: int = 12,
+    max_results: int = TAVILY_MAX_RESULTS,
     fetch_top_n: int = 6,
     search_depth: str = "advanced",
     chunks_per_source: int = 4,
@@ -71,16 +116,16 @@ async def tavily_web_evidence(
         chunks_per_source=chunks_per_source,
         extract_depth="advanced",
         format="markdown",
-        timeout=25.0,
+        timeout=TAVILY_EXTRACT_TIMEOUT_S,
         include_usage=True,
     )
 
     sources, chunks = [], []
     for item in (extracted.get("results") or []):
         url = item.get("url") or ""
-        title = item.get("title") or "Web source"
-        content = (item.get("raw_content") or item.get("content") or "").strip()
-        if not url or not content:
+        title = sanitize_text(item.get("title") or "Web source")
+        content = sanitize_text(item.get("raw_content") or item.get("content") or "")
+        if not url or not content or is_garbled(content):
             continue
 
         sid = web_source_id(url)
@@ -88,16 +133,19 @@ async def tavily_web_evidence(
 
         # Chunk long web content instead of truncating at 6000 chars
         if len(content) > 4000:
-            # Split into ~3500 char chunks at sentence boundaries
+            # Split into ~3500 char chunks at sentence boundaries (proper splitting, not naive ". " split)
             parts = []
             current = ""
-            for sentence in content.split(". "):
+            sentences = _split_sentences(content)
+            for sentence in sentences:
                 if current and len(current) + len(sentence) > 3500:
-                    parts.append(current.strip())
+                    parts.append(sanitize_chunk(current))
                     current = ""
                 current = (current + ". " + sentence).strip() if current else sentence
             if current.strip():
-                parts.append(current.strip())
+                parts.append(sanitize_chunk(current))
+            # Filter out garbled or tiny parts
+            parts = [p for p in parts if p and len(p) >= 30 and not is_garbled(p)]
             for idx, part in enumerate(parts[:chunks_per_source]):
                 chunks.append(Chunk(
                     source_id=sid,
@@ -106,12 +154,14 @@ async def tavily_web_evidence(
                     location={"type": "html"},
                 ))
         else:
-            chunks.append(Chunk(
-                source_id=sid,
-                chunk_id=f"{sid}:C1",
-                text=content,
-                location={"type": "html"},
-            ))
+            clean_content = sanitize_chunk(content)
+            if clean_content and len(clean_content) >= 30 and not is_garbled(clean_content):
+                chunks.append(Chunk(
+                    source_id=sid,
+                    chunk_id=f"{sid}:C1",
+                    text=clean_content,
+                    location={"type": "html"},
+                ))
 
     return EvidencePack(
         sources=sources,

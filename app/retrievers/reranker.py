@@ -8,8 +8,9 @@ Only used when enough chunks are retrieved to justify the cost.
 import json
 import logging
 
-from app.llm.client import get_openai_client
+from app.llm.client import get_openai_client, extract_response_text, extract_reasoning, record_usage, llm_call_with_retry
 from app.evidence import EvidencePack, Chunk
+from app.text_utils import sanitize_chunk, safe_truncate
 
 log = logging.getLogger(__name__)
 
@@ -62,16 +63,18 @@ async def rerank_chunks(
     if len(pack.chunks) < min_chunks_to_rerank:
         return pack
 
-    # Build compact chunk list for the LLM
+    # Build compact chunk list for the LLM — sanitize before sending
     chunk_texts = []
     for i, c in enumerate(pack.chunks):
-        chunk_texts.append(f"[{i}] {c.text[:500]}")
+        clean = sanitize_chunk(c.text)
+        if clean:
+            chunk_texts.append(f"[{i}] {safe_truncate(clean, 500)}")
 
     user_text = f"QUERY: {query}\n\nCHUNKS:\n" + "\n".join(chunk_texts)
 
     try:
         client = get_openai_client(openai_key)
-        resp = await client.responses.create(
+        resp = await llm_call_with_retry(lambda: client.responses.create(
             model=model,
             input=[
                 {"role": "system", "content": RERANK_PROMPT},
@@ -87,11 +90,11 @@ async def rerank_chunks(
                     "schema": RERANK_SCHEMA,
                 }
             },
-        )
+        ))
 
-        raw = getattr(resp, "output_text", None)
-        if raw is None:
-            raw = resp.output[0].content[0].text
+        record_usage(resp, model)
+        raw = extract_response_text(resp)
+        reasoning = extract_reasoning(resp)
 
         parsed = json.loads(raw)
         scores_list = parsed.get("scores", [])
@@ -104,9 +107,10 @@ async def rerank_chunks(
             if 0 <= idx < len(pack.chunks):
                 score_map[idx] = max(0.0, min(1.0, float(rel)))
 
-        # Sort chunks by reranker score (descending), keeping original order for unscored
+        # Sort chunks by reranker score (descending); unscored chunks go to bottom
+        # Use (-score, original_index) for stable deterministic ordering
         indexed = [(i, c) for i, c in enumerate(pack.chunks)]
-        indexed.sort(key=lambda x: score_map.get(x[0], 0.5), reverse=True)
+        indexed.sort(key=lambda x: (-score_map.get(x[0], 0.0), x[0]))
 
         reranked = [c for _, c in indexed]
         if top_k:
@@ -116,13 +120,34 @@ async def rerank_chunks(
         used_sids = {c.source_id for c in reranked}
         filtered_sources = [s for s in pack.sources if s.source_id in used_sids]
 
+        top_score = max(score_map.values(), default=0)
+        bottom_score = min(score_map.values(), default=0)
         log.info("reranker: %d chunks scored, top relevance=%.2f, bottom=%.2f",
-                 len(score_map), max(score_map.values(), default=0), min(score_map.values(), default=0))
+                 len(score_map), top_score, bottom_score)
+
+        # Build a compact score summary for debugging (top 5 + bottom 5)
+        sorted_scores = sorted(score_map.items(), key=lambda x: -x[1])
+        score_summary = [
+            f"[{idx}] {score:.2f}" for idx, score in sorted_scores[:5]
+        ]
+        if len(sorted_scores) > 5:
+            score_summary.append("...")
+            score_summary.extend(
+                f"[{idx}] {score:.2f}" for idx, score in sorted_scores[-3:]
+            )
 
         return EvidencePack(
             sources=filtered_sources,
             chunks=reranked,
-            diagnostics={**pack.diagnostics, "reranked": True, "rerank_scores": len(score_map)},
+            diagnostics={
+                **pack.diagnostics,
+                "reranked": True,
+                "rerank_scores": len(score_map),
+                "rerank_top": round(top_score, 2),
+                "rerank_bottom": round(bottom_score, 2),
+                "rerank_score_summary": score_summary,
+                "reranker_reasoning": reasoning,
+            },
         )
 
     except Exception as e:

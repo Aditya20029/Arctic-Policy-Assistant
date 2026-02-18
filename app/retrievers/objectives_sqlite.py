@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import List, Dict, Any
 
 from app.retrievers.curated_sqlite import _expand_query
+from app.text_utils import sanitize_text
 
 log = logging.getLogger(__name__)
 
@@ -210,7 +211,7 @@ def retrieve_objectives(
             objective_id=r["objective_id"],
             country=r["country"],
             agency=r["agency"],
-            objective_text=r["objective_text"],
+            objective_text=sanitize_text(r["objective_text"]),
             source_id=r["source_id"],
             chunk_id=r["chunk_id"],
             location=r["location"] or "",
@@ -233,7 +234,7 @@ def retrieve_objectives_by_country(
         con = sqlite3.connect(db_path)
         con.row_factory = sqlite3.Row
         rows = con.execute(
-            "SELECT * FROM objectives WHERE country = ? LIMIT ?",
+            "SELECT objective_id, country, agency, objective_text, source_id, chunk_id, location FROM objectives WHERE country = ? LIMIT ?",
             (country, k),
         ).fetchall()
     except Exception:
@@ -247,7 +248,7 @@ def retrieve_objectives_by_country(
             objective_id=r["objective_id"],
             country=r["country"],
             agency=r["agency"],
-            objective_text=r["objective_text"],
+            objective_text=sanitize_text(r["objective_text"]),
             source_id=r["source_id"],
             chunk_id=r["chunk_id"],
             location=r["location"] or "",

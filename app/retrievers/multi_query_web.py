@@ -2,9 +2,12 @@
 Multi-query web search strategy for comprehensive scenario coverage.
 Generates targeted queries to fill corpus gaps.
 """
+import asyncio
+import logging
 
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.tavily_web import tavily_web_evidence
+from app.text_utils import safe_truncate
 
 
 def _generate_scenario_queries(scenario_summary: str, actions: list[dict], countries: list[str]) -> list[str]:
@@ -27,7 +30,7 @@ def _generate_scenario_queries(scenario_summary: str, actions: list[dict], count
     # 3. Country-specific policy queries
     for country in countries[:3]:
         if country:
-            queries.append(f"{country} Arctic policy {scenario_summary[:80]}")
+            queries.append(f"{country} Arctic policy {safe_truncate(scenario_summary, 80)}")
     
     # 4. Domain-specific queries based on scenario keywords
     lower_summary = scenario_summary.lower()
@@ -88,7 +91,7 @@ def _generate_scenario_queries(scenario_summary: str, actions: list[dict], count
     seen = set()
     unique_queries = []
     for q in queries:
-        q_truncated = q[:390]
+        q_truncated = safe_truncate(q, 390)
         q_lower = q_truncated.lower().strip()
         if q_lower and q_lower not in seen and len(q_truncated) > 20:
             seen.add(q_lower)
@@ -108,9 +111,6 @@ async def multi_query_web_search(
     Execute multiple web searches with different queries and merge results.
     Provides comprehensive coverage for scenarios with corpus gaps.
     """
-    import asyncio
-    import logging
-
     log = logging.getLogger(__name__)
 
     queries = _generate_scenario_queries(scenario_summary, actions, countries)

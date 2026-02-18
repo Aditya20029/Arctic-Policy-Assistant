@@ -11,6 +11,7 @@ import numpy as np
 import faiss
 
 from app.evidence import EvidencePack, Source, Chunk
+from app.text_utils import sanitize_chunk, is_garbled
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +97,9 @@ def _expand_query(query: str) -> str:
             expansions.extend(variants[:2])  # limit to avoid query explosion
 
     if expansions:
-        return query + " " + " ".join(set(expansions))
+        # Use dict.fromkeys to deduplicate while preserving insertion order (deterministic)
+        unique = list(dict.fromkeys(expansions))
+        return query + " " + " ".join(unique)
     return query
 
 
@@ -203,14 +206,70 @@ def _vector_search(con: sqlite3.Connection, query_embedding: np.ndarray, db_path
     return results
 
 
+# ── Sync OpenAI client singleton for embedding calls ──
+_sync_openai_client = None
+_sync_openai_lock = threading.Lock()
+
+
+def _get_sync_openai_client():
+    """Get or create a sync OpenAI client singleton. Thread-safe."""
+    global _sync_openai_client
+    if _sync_openai_client is not None:
+        return _sync_openai_client
+    with _sync_openai_lock:
+        if _sync_openai_client is None:
+            from app.config import OPENAI_API_KEY
+            from openai import OpenAI
+            _sync_openai_client = OpenAI(api_key=OPENAI_API_KEY)
+        return _sync_openai_client
+
+
+# ── Embedding cache (avoids redundant OpenAI API calls for repeated/similar queries) ──
+_embedding_cache: dict[str, tuple[float, np.ndarray]] = {}  # query -> (timestamp, embedding)
+_embedding_cache_lock = threading.Lock()
+_EMBEDDING_CACHE_TTL = 3600.0  # 1 hour
+_EMBEDDING_CACHE_MAX = 200
+
+
 def _get_query_embedding(query: str) -> np.ndarray | None:
-    """Get embedding for query using OpenAI. Returns None if unavailable."""
+    """Get embedding for query using OpenAI. Results are cached for 1 hour.
+
+    Normalizes the query text (strip + lowercase) so that trivial variations
+    like casing or trailing spaces produce identical embeddings and share cache entries.
+    Thread-safe: uses a lock to protect the shared cache dict.
+    """
+    import time as _time
+
+    # Normalize BOTH the cache key AND the API input so they always match
+    normalized = query[:8000].strip().lower()
+    cache_key = normalized
+    now = _time.time()
+
+    # Check cache (under lock for thread-safety)
+    with _embedding_cache_lock:
+        if cache_key in _embedding_cache:
+            ts, emb = _embedding_cache[cache_key]
+            if now - ts < _EMBEDDING_CACHE_TTL:
+                log.debug("Embedding cache hit for query: %s...", query[:40])
+                return emb
+            else:
+                del _embedding_cache[cache_key]
+
     try:
-        from app.config import OPENAI_API_KEY
-        from openai import OpenAI
-        client = OpenAI(api_key=OPENAI_API_KEY)
-        resp = client.embeddings.create(model="text-embedding-3-small", input=[query[:8000]])
-        return np.array(resp.data[0].embedding, dtype=np.float32)
+        client = _get_sync_openai_client()
+        # Use the same normalized text for the API call so casing doesn't change the embedding
+        resp = client.embeddings.create(model="text-embedding-3-small", input=[normalized])
+        result = np.array(resp.data[0].embedding, dtype=np.float32)
+
+        # Store result (under lock for thread-safety)
+        with _embedding_cache_lock:
+            # Evict oldest entries if cache is full
+            if len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
+                oldest_key = min(_embedding_cache, key=lambda k: _embedding_cache[k][0])
+                del _embedding_cache[oldest_key]
+
+            _embedding_cache[cache_key] = (now, result)
+        return result
     except Exception as e:
         log.warning("Embedding query failed: %s", e)
         return None
@@ -228,6 +287,12 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     """
     if not os.path.exists(db_path):
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "db_missing"})
+
+    # Normalize query: strip trailing punctuation so "US policy?" == "US policy." == "US policy"
+    query = re.sub(r'[\s?.!,;:]+$', '', query.strip())
+    query = re.sub(r'\s{2,}', ' ', query).strip()
+    if not query:
+        return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "empty_query"})
 
     # Run expanded query to get more candidates, then deduplicate
     expanded = _expand_query(query)
@@ -266,10 +331,14 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         if has_embeddings:
             q_emb = _get_query_embedding(query)
             if q_emb is not None:
-                con.row_factory = None  # Need raw tuples for embedding blobs
-                vec_results = _vector_search(con, q_emb, db_path, k=fetch_k)
-                vector_scores = {cid: score for cid, score in vec_results}
-                con.row_factory = sqlite3.Row
+                # Save/restore row_factory in try/finally to prevent stale state on exception
+                saved_factory = con.row_factory
+                try:
+                    con.row_factory = None  # Need raw tuples for embedding blobs
+                    vec_results = _vector_search(con, q_emb, db_path, k=fetch_k)
+                    vector_scores = {cid: score for cid, score in vec_results}
+                finally:
+                    con.row_factory = saved_factory
 
         # ── Merge BM25 + vector scores ──
         # Normalize BM25 scores (lower is better in FTS5, so invert)
@@ -358,6 +427,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         if source_counts[sid] >= MAX_PER_SOURCE:
             continue
 
+        # Sanitize chunk text coming out of the DB (defense-in-depth for pre-existing data)
+        clean_text = sanitize_chunk(r["text"])
+        if not clean_text or len(clean_text) < 20 or is_garbled(clean_text):
+            continue  # Skip garbled or empty chunks
+
         seen_chunks.add(cid)
         source_counts[sid] += 1
         sources_map.setdefault(
@@ -368,7 +442,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             loc = ast.literal_eval(r["location"]) if r["location"] else {"type": "html"}
         except (ValueError, SyntaxError):
             loc = {"type": "html"}
-        chunks.append(Chunk(source_id=sid, chunk_id=cid, text=r["text"], location=loc))
+        chunks.append(Chunk(source_id=sid, chunk_id=cid, text=clean_text, location=loc))
 
     retrieval_mode = "hybrid" if vector_scores else "bm25_only"
     log.info("curated_retrieve [%s]: query=%s fetched_bm25=%d, vec_hits=%d, after diversity=%d from %d sources",

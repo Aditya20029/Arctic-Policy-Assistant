@@ -6,6 +6,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import List
 
+from app.text_utils import sanitize_text
+
 
 @dataclass
 class Relationship:
@@ -53,7 +55,7 @@ def lookup_relationships(
             country_a=r["country_a"],
             country_b=r["country_b"],
             relationship_type=r["relationship_type"],
-            basis_text=r["basis_text"],
+            basis_text=sanitize_text(r["basis_text"]),
             source_id=r["source_id"],
         )
         for r in rows

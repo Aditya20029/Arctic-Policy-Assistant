@@ -11,6 +11,7 @@ from collections import defaultdict
 
 from app.evidence import EvidencePack, Source, Chunk, merge_packs
 from app.retrievers.tavily_web import tavily_web_evidence, web_source_id
+from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
 
@@ -65,14 +66,14 @@ def _find_under_evidenced_objectives(
 def _build_objective_query(obj_info: dict) -> str:
     """Build a targeted web search query from an under-evidenced objective."""
     obj = obj_info["objective"]
-    country = obj.get("country", "")
-    agency = obj.get("agency", "")
-    obj_text = obj.get("objective_text", "")
+    country = sanitize_text(obj.get("country", ""))
+    agency = sanitize_text(obj.get("agency", ""))
+    obj_text = sanitize_text(obj.get("objective_text", ""))
 
     # Build a focused query: country + agency + key objective terms
     # Truncate to 390 chars for Tavily limit
-    query = f"{country} {agency} {obj_text[:200]} Arctic policy"
-    return query[:390]
+    query = f"{country} {agency} {safe_truncate(obj_text, 200)} Arctic policy"
+    return safe_truncate(query, 390)
 
 
 async def objective_aware_web_search(
