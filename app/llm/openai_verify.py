@@ -1,8 +1,9 @@
 import json
 
 from app.evidence import EvidencePack
-from app.llm.client import get_openai_client, record_usage
+from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.config import MAX_VERIFY_OUTPUT_TOKENS, VERIFY_REASONING_EFFORT
+from app.text_utils import sanitize_chunk
 
 VERIFY_SCHEMA = {
     "type": "object",
@@ -53,20 +54,25 @@ Return ONLY JSON matching the schema.
 
 
 def _pack_text(pack: EvidencePack, max_chunks: int = 18) -> str:
+    # Sort for deterministic ordering across runs
+    sorted_sources = sorted(pack.sources, key=lambda s: s.source_id)
+    sorted_chunks = sorted(pack.chunks[:max_chunks], key=lambda c: c.chunk_id)
     parts = ["EVIDENCE SOURCES:"]
-    for s in pack.sources:
+    for s in sorted_sources:
         parts.append(f"- {s.source_id} | {s.title}")
     parts.append("")
     parts.append("EVIDENCE CHUNKS:")
-    for c in pack.chunks[:max_chunks]:
-        parts.append(f"[{c.source_id} {c.chunk_id}] {c.text}")
-        parts.append("")
+    for c in sorted_chunks:
+        clean = sanitize_chunk(c.text)
+        if clean:
+            parts.append(f"[{c.source_id} {c.chunk_id}] {clean}")
+            parts.append("")
     return "\n".join(parts)
 
 
 async def verify_answer(openai_key: str, model: str, draft: dict, pack: EvidencePack) -> dict:
     client = get_openai_client(openai_key)
-    resp = await client.responses.create(
+    resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[
             {"role": "system", "content": VERIFY_PROMPT},
@@ -82,16 +88,17 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
                 "schema": VERIFY_SCHEMA,
             }
         },
-    )
+    ))
 
     record_usage(resp, model)
 
-    raw = getattr(resp, "output_text", None)
-    if raw is None:
-        raw = resp.output[0].content[0].text
+    raw = extract_response_text(resp)
+    reasoning = extract_reasoning(resp)
 
     try:
-        return json.loads(raw)
+        result = json.loads(raw)
+        result["_reasoning"] = reasoning
+        return result
     except json.JSONDecodeError:
         # Truncated or malformed response — fail-safe: trigger escalation
-        return {"ok": False, "issues": ["verifier_response_truncated"]}
+        return {"ok": False, "issues": [{"severity": "HIGH", "description": "verifier_response_truncated"}], "_reasoning": reasoning}

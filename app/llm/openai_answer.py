@@ -2,8 +2,9 @@ import json
 import re
 
 from app.evidence import EvidencePack
-from app.llm.client import get_openai_client, record_usage
+from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.config import MAX_ANSWER_OUTPUT_TOKENS
+from app.text_utils import sanitize_chunk
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
@@ -32,20 +33,25 @@ Return ONLY JSON that matches the schema.
 
 
 def _pack_text(pack: EvidencePack, max_chunks: int = 18) -> str:
+    # Sort sources and chunks by ID for deterministic ordering across runs
+    sorted_sources = sorted(pack.sources, key=lambda s: s.source_id)
+    sorted_chunks = sorted(pack.chunks[:max_chunks], key=lambda c: c.chunk_id)
     parts = ["EVIDENCE PACK (sources):"]
-    for s in pack.sources:
+    for s in sorted_sources:
         parts.append(f"- {s.source_id} | {s.title} | tier={s.tier}")
     parts.append("")
     parts.append("EVIDENCE CHUNKS:")
-    for c in pack.chunks[:max_chunks]:
-        parts.append(f"[{c.source_id} {c.chunk_id}] {c.text}")
-        parts.append("")
+    for c in sorted_chunks:
+        clean = sanitize_chunk(c.text)
+        if clean:
+            parts.append(f"[{c.source_id} {c.chunk_id}] {clean}")
+            parts.append("")
     return "\n".join(parts)
 
 
 async def generate_answer(openai_key: str, model: str, question: str, pack: EvidencePack, reasoning_effort: str = "low") -> dict:
     client = get_openai_client(openai_key)
-    resp = await client.responses.create(
+    resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[
             {"role": "system", "content": SYSTEM_RULES},
@@ -61,15 +67,26 @@ async def generate_answer(openai_key: str, model: str, question: str, pack: Evid
                 "schema": ANSWER_SCHEMA,
             }
         },
-    )
+    ))
 
     record_usage(resp, model)
 
-    raw = getattr(resp, "output_text", None)
-    if raw is None:
-        raw = resp.output[0].content[0].text
+    raw = extract_response_text(resp)
+    reasoning = extract_reasoning(resp)
 
-    parsed = json.loads(raw)
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        # LLM response was truncated or malformed — return graceful fallback
+        return {
+            "status": "insufficient_evidence",
+            "answer": "Answer generation produced malformed output. Please try again.",
+            "citations": [],
+            "_reasoning": reasoning,
+        }
+
+    # Attach reasoning chain-of-thought to the response
+    parsed["_reasoning"] = reasoning
 
     # URL stripping is now handled by the caller (main.py strip_urls).
     # Just log a warning here instead of raising.

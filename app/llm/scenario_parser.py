@@ -3,7 +3,8 @@ Parse a scenario text into structured actions and involved countries using gpt-5
 """
 import json
 
-from app.llm.client import get_openai_client, record_usage
+from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.text_utils import sanitize_text, safe_truncate
 
 PARSER_SCHEMA = {
     "type": "object",
@@ -51,11 +52,14 @@ Return JSON matching the schema.""".strip()
 async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dict:
     client = get_openai_client(openai_key)
 
-    resp = await client.responses.create(
+    # Sanitize user input before sending to LLM
+    clean_text = sanitize_text(scenario_text)
+
+    resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[
             {"role": "system", "content": PARSER_PROMPT},
-            {"role": "user", "content": scenario_text},
+            {"role": "user", "content": clean_text},
         ],
         reasoning={"effort": "minimal"},
         max_output_tokens=800,
@@ -67,20 +71,22 @@ async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dic
                 "schema": PARSER_SCHEMA,
             }
         },
-    )
+    ))
 
     record_usage(resp, model)
 
-    raw = getattr(resp, "output_text", None)
-    if raw is None:
-        raw = resp.output[0].content[0].text
+    raw = extract_response_text(resp)
+    reasoning = extract_reasoning(resp)
 
     try:
-        return json.loads(raw)
+        result = json.loads(raw)
+        result["_reasoning"] = reasoning
+        return result
     except json.JSONDecodeError:
         # Truncated or malformed — return minimal fallback
         return {
-            "scenario_summary": scenario_text[:200],
+            "scenario_summary": safe_truncate(clean_text, 200),
             "actions": [],
             "countries_involved": ["US", "Russia", "Norway"],
+            "_reasoning": reasoning,
         }

@@ -10,7 +10,8 @@ import json
 import re
 from collections import Counter
 
-from app.llm.client import get_openai_client, record_usage
+from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.text_utils import sanitize_text, safe_truncate
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
@@ -34,9 +35,9 @@ def build_deterministic_summary(assessments: list[dict], max_items: int = 3) -> 
             return [
                 {
                     "agency": x["agency"],
-                    "objective": x["objective_text"][:120],
+                    "objective": safe_truncate(sanitize_text(x["objective_text"]), 120),
                     "citations": x.get("citations", [])[:2],
-                    "evidence_quote": (x.get("evidence_quote") or "")[:160],
+                    "evidence_quote": safe_truncate(sanitize_text(x.get("evidence_quote") or ""), 160),
                 }
                 for x in xs[:n]
             ]
@@ -165,14 +166,14 @@ async def compose_report(
         scenario_summary, actions, det_summary, stakeholders, valid_source_ids
     )
 
-    resp = await client.responses.create(
+    resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[
             {"role": "system", "content": REPORT_PROMPT},
             {"role": "user", "content": user_text},
         ],
         reasoning={"effort": reasoning_effort},
-        max_output_tokens=2000,
+        max_output_tokens=4000,
         text={
             "format": {
                 "type": "json_schema",
@@ -181,13 +182,12 @@ async def compose_report(
                 "schema": REPORT_SCHEMA,
             }
         },
-    )
+    ))
 
     record_usage(resp, model)
 
-    raw = getattr(resp, "output_text", None)
-    if raw is None:
-        raw = resp.output[0].content[0].text
+    raw = extract_response_text(resp)
+    reasoning = extract_reasoning(resp)
 
     try:
         parsed = json.loads(raw)
@@ -197,6 +197,7 @@ async def compose_report(
             "executive_summary": "Report generation was truncated. Please review the individual assessments below.",
             "cross_country_impacts": [],
             "key_findings": ["Report was truncated due to token limits."],
+            "_reasoning": reasoning,
         }
 
     # Validate: strip any full URLs from executive_summary
@@ -210,5 +211,8 @@ async def compose_report(
     valid_set = set(valid_source_ids)
     for impact in parsed.get("cross_country_impacts", []):
         impact["citations"] = [c for c in impact.get("citations", []) if c in valid_set]
+
+    # Attach reasoning chain-of-thought
+    parsed["_reasoning"] = reasoning
 
     return parsed
