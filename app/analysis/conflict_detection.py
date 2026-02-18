@@ -10,6 +10,8 @@ import logging
 from dataclasses import dataclass
 from itertools import combinations
 
+from app.text_utils import sanitize_text, safe_truncate
+
 log = logging.getLogger(__name__)
 
 
@@ -88,8 +90,8 @@ def detect_cross_country_conflicts(
                 cites.extend(a.get("citations", []))
 
             severity = "high" if len(a_conflicts) >= 2 else "medium"
-            a_obj = a_conflicts[0].get("objective_text", "")[:80]
-            b_obj = b_satisfied[0].get("objective_text", "")[:80]
+            a_obj = safe_truncate(sanitize_text(a_conflicts[0].get("objective_text", "")), 80)
+            b_obj = safe_truncate(sanitize_text(b_satisfied[0].get("objective_text", "")), 80)
 
             conflicts.append(CrossCountryConflict(
                 country_a=c_a,
@@ -186,19 +188,19 @@ def detect_policy_gaps(
             domain="general",
         ))
 
-    # Check for actions with no SATISFIED or CONFLICT assessments (uncovered actions)
+    # Check for actions with no SATISFIED or CONFLICT assessments (uncovered actors)
     if actions:
-        covered_domains = set()
+        covered_countries = set()
         for a in assessments:
             if a.get("verdict") in ("SATISFIED", "CONFLICT"):
-                covered_domains.add(a.get("country", ""))
+                covered_countries.add(a.get("country", ""))
 
         for action in actions:
             domain = action.get("domain", "")
             actor = action.get("actor", "")
-            if actor and actor not in covered_domains:
+            if actor and actor not in covered_countries:
                 gaps.append(PolicyGap(
-                    description=f"No clear policy assessment for {actor}'s {domain} action: {action.get('action', '')[:100]}",
+                    description=f"No clear policy assessment for {actor}'s {domain} action: {safe_truncate(sanitize_text(action.get('action', '')), 100)}",
                     countries_affected=[actor],
                     domain=domain,
                 ))

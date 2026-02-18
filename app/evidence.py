@@ -31,9 +31,13 @@ class EvidencePack:
 
 
 def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
+    # Deduplicate sources by BOTH source_id and URL to prevent mismatches
+    by_id: Dict[str, Source] = {}
     by_url: Dict[str, Source] = {}
     for s in (a.sources + b.sources):
-        by_url.setdefault(s.canonical_url, s)
+        if s.source_id not in by_id and s.canonical_url not in by_url:
+            by_id[s.source_id] = s
+            by_url[s.canonical_url] = s
 
     merged_diag: Dict[str, Any] = {}
     for k, v in (a.diagnostics or {}).items():
@@ -51,7 +55,7 @@ def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
             seen_chunks[c.chunk_id] = c
 
     return EvidencePack(
-        sources=list(by_url.values()),
+        sources=list(by_id.values()),
         chunks=list(seen_chunks.values()),
         diagnostics=merged_diag,
     )

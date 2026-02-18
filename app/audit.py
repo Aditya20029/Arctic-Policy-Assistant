@@ -7,6 +7,7 @@ import logging
 import os
 
 from app.config import CURATED_DB_PATH
+from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
 
@@ -29,7 +30,7 @@ def log_run(
         return
     con = None
     try:
-        con = sqlite3.connect(CURATED_DB_PATH)
+        con = sqlite3.connect(CURATED_DB_PATH, timeout=3.0)
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
                llm_calls, cost_usd, evidence_chunks, assessments, violations,
@@ -37,7 +38,7 @@ def log_run(
                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 endpoint,
-                request_text[:2000],
+                safe_truncate(sanitize_text(request_text), 2000),
                 response_status,
                 total_ms,
                 llm_calls,

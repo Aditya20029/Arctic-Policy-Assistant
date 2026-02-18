@@ -33,6 +33,7 @@ MAX_VERIFY_OUTPUT_TOKENS = int(os.getenv("MAX_VERIFY_OUTPUT_TOKENS", "600"))
 
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "low")
 VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
+COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
 
 CURATED_TIMEOUT_S = float(os.getenv("CURATED_TIMEOUT_S", "2.0"))
 WEB_TIMEOUT_S = float(os.getenv("WEB_TIMEOUT_S", "6.0"))
@@ -44,11 +45,111 @@ SCENARIO_TIMEOUT_S = float(os.getenv("SCENARIO_TIMEOUT_S", "60.0"))
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
 
+# Feature flags (operational toggles)
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() in ("true", "1", "yes")
+EVAL_BATCH_SIZE = int(os.getenv("EVAL_BATCH_SIZE", "8"))
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+# Retrieval tuning
+CURATED_MAX_CHUNKS = int(os.getenv("CURATED_MAX_CHUNKS", "12"))
+SCENARIO_MAX_CHUNKS = int(os.getenv("SCENARIO_MAX_CHUNKS", "20"))
+MAX_OBJ_PER_COUNTRY = int(os.getenv("MAX_OBJ_PER_COUNTRY", "16"))
+MIN_CONFIDENCE = float(os.getenv("MIN_CONFIDENCE", "0.4"))
+
+# Web search tuning
+TAVILY_MAX_RESULTS = int(os.getenv("TAVILY_MAX_RESULTS", "12"))
+TAVILY_EXTRACT_TIMEOUT_S = float(os.getenv("TAVILY_EXTRACT_TIMEOUT_S", "25.0"))
+MAX_WEB_QUERIES = int(os.getenv("MAX_WEB_QUERIES", "3"))
+
+
+_allowlist_cache: list[str] | None = None
+_allowlist_cache_mtime: float = 0.0
+
 
 def load_allowlist_domains() -> list[str]:
+    """Load domain allowlist from YAML, cached until the file changes (by mtime)."""
+    global _allowlist_cache, _allowlist_cache_mtime
+
     if not os.path.exists(ALLOWLIST_PATH):
         return []
+
+    try:
+        current_mtime = os.path.getmtime(ALLOWLIST_PATH)
+    except OSError:
+        current_mtime = 0.0
+
+    # Return cached if file hasn't changed
+    if _allowlist_cache is not None and current_mtime == _allowlist_cache_mtime:
+        return _allowlist_cache
+
     with open(ALLOWLIST_PATH, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     domains = data.get("domains") or []
-    return [d.strip().lower() for d in domains if isinstance(d, str) and d.strip()]
+    result = [d.strip().lower() for d in domains if isinstance(d, str) and d.strip()]
+
+    _allowlist_cache = result
+    _allowlist_cache_mtime = current_mtime
+    return result
+
+
+# ── Shared country normalization (single source of truth) ──
+VALID_COUNTRIES = {"US", "Russia", "Norway", "Denmark", "Sweden", "Finland", "Iceland", "Canada", "China", "UK"}
+
+COUNTRY_NORMALIZATION: dict[str, str] = {
+    "united states": "US", "usa": "US", "u.s.": "US", "u.s.a.": "US",
+    "america": "US", "american": "US", "us navy": "US", "us government": "US",
+    "russian federation": "Russia", "russian": "Russia", "moscow": "Russia",
+    "kingdom of denmark": "Denmark", "denmark (greenland)": "Denmark",
+    "greenland": "Denmark", "danish": "Denmark", "greenlandic": "Denmark",
+    "faroe islands": "Denmark", "faroese": "Denmark",
+    "people's republic of china": "China", "prc": "China",
+    "chinese": "China", "beijing": "China",
+    "norwegian": "Norway", "oslo": "Norway",
+    "canadian": "Canada", "ottawa": "Canada",
+    "swedish": "Sweden", "stockholm": "Sweden",
+    "finnish": "Finland", "helsinki": "Finland",
+    "icelandic": "Iceland", "reykjavik": "Iceland",
+    "united kingdom": "UK", "britain": "UK", "british": "UK",
+}
+
+
+def normalize_country(name: str) -> str | None:
+    """Normalize a country name to its canonical form. Returns None if unrecognized."""
+    stripped = name.strip()
+    if stripped in VALID_COUNTRIES:
+        return stripped
+    key = stripped.lower()
+    norm = COUNTRY_NORMALIZATION.get(key)
+    if norm:
+        return norm
+    # Handle parenthetical variants like "Denmark (Greenland)"
+    base = key.split("(")[0].strip().split("/")[0].strip()
+    return COUNTRY_NORMALIZATION.get(base)
+
+
+import re as _re
+
+# Trailing punctuation/whitespace that should NOT change retrieval or LLM behavior
+_TRAILING_PUNCT = _re.compile(r'[\s?.!,;:]+$')
+# Collapse multiple spaces
+_MULTI_SPACE = _re.compile(r'\s{2,}')
+
+
+def normalize_question(text: str) -> str:
+    """Normalize a user question so trivial variations produce identical retrieval+LLM behavior.
+
+    - Strips leading/trailing whitespace
+    - Removes trailing punctuation (?.!,;:) that changes FTS/embedding results
+    - Collapses multiple spaces
+    - Preserves original casing (important for acronyms like FONOP, NSR, UNCLOS)
+
+    Examples:
+        "What is US policy?"  -> "What is US policy"
+        "What is US policy."  -> "What is US policy"
+        "What is US policy"   -> "What is US policy"
+        "  US  FONOP  policy??" -> "US FONOP policy"
+    """
+    q = text.strip()
+    q = _TRAILING_PUNCT.sub('', q)
+    q = _MULTI_SPACE.sub(' ', q)
+    return q.strip()
