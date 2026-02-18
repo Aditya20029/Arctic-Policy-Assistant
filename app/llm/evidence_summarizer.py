@@ -7,7 +7,8 @@ Higher information density = better evaluator decisions with less noise.
 import json
 import logging
 
-from app.llm.client import get_openai_client, record_usage
+from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.text_utils import sanitize_chunk, safe_truncate, is_garbled
 
 log = logging.getLogger(__name__)
 
@@ -43,27 +44,30 @@ async def summarize_evidence_for_country(
     country: str,
     evidence_chunks: list[dict],
     model: str = "gpt-5-nano",
-) -> list[dict]:
+) -> tuple[list[dict], list[str]]:
     """
     Summarize evidence chunks into a focused brief for a specific country.
-    Returns a list with a single synthetic chunk containing the summary,
-    plus the original chunks (summary prepended for priority).
+    Returns a tuple of (chunks_list, reasoning_list):
+    - chunks_list: synthetic summary chunk + original chunks
+    - reasoning_list: chain-of-thought from the LLM (may be empty)
     """
     if len(evidence_chunks) < 8:
         # Not enough chunks to benefit from summarization
-        return evidence_chunks
+        return evidence_chunks, []
 
     client = get_openai_client(openai_key)
 
-    # Build input text from chunks
+    # Build input text from chunks — sanitize before sending to LLM
     chunk_texts = []
     for c in evidence_chunks[:25]:  # Cap input to avoid token overflow
-        chunk_texts.append(f"[{c['source_id']}] {c['text'][:800]}")
+        clean = sanitize_chunk(c['text'])
+        if clean and not is_garbled(clean):
+            chunk_texts.append(f"[{c['source_id']}] {safe_truncate(clean, 800)}")
 
     user_text = f"SCENARIO: {scenario_summary}\nCOUNTRY FOCUS: {country}\n\nEVIDENCE CHUNKS:\n" + "\n\n".join(chunk_texts)
 
     try:
-        resp = await client.responses.create(
+        resp = await llm_call_with_retry(lambda: client.responses.create(
             model=model,
             input=[
                 {"role": "system", "content": SUMMARIZE_PROMPT},
@@ -79,19 +83,18 @@ async def summarize_evidence_for_country(
                     "schema": SUMMARIZE_SCHEMA,
                 }
             },
-        )
+        ))
 
         record_usage(resp, model)
 
-        raw = getattr(resp, "output_text", None)
-        if raw is None:
-            raw = resp.output[0].content[0].text
+        raw = extract_response_text(resp)
+        reasoning = extract_reasoning(resp)
 
         parsed = json.loads(raw)
         summary_text = parsed.get("summary", "")
 
         if not summary_text:
-            return evidence_chunks
+            return evidence_chunks, reasoning
 
         # Create a synthetic "summary chunk" and prepend it
         # Use source_ids from the original chunks so citations remain valid
@@ -102,8 +105,8 @@ async def summarize_evidence_for_country(
         }
 
         # Return summary first, then top original chunks for citation grounding
-        return [summary_chunk] + evidence_chunks[:20]
+        return [summary_chunk] + evidence_chunks[:20], reasoning
 
     except Exception as e:
         log.warning("Evidence summarization failed for %s: %s", country, e)
-        return evidence_chunks
+        return evidence_chunks, []
