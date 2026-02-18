@@ -117,6 +117,52 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 .summary-nav-btn{padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;transition:.2s;font-family:var(--font)}
 .summary-nav-btn:hover{background:var(--accent-glow);border-color:var(--accent)}
 
+/* ── Review Panel (Human-in-the-Loop) ── */
+.review-container{margin-top:20px;background:var(--surface2);border:1px solid var(--accent);border-radius:var(--radius);padding:24px;animation:fadeIn .4s ease;box-shadow:0 0 20px rgba(59,130,246,.08)}
+.review-header h3{font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px}
+.review-subtitle{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+.review-section{margin-bottom:16px}
+.review-label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px}
+.review-hint{font-weight:400;text-transform:none;letter-spacing:0;color:var(--dim);font-style:italic}
+.review-summary-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text);font-size:13px;font-family:var(--font);resize:vertical;line-height:1.5;transition:border-color .2s}
+.review-summary-input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-glow)}
+
+/* Country chips */
+.country-chips{display:flex;flex-wrap:wrap;gap:8px}
+.country-chip{padding:6px 14px;border-radius:99px;border:1px solid var(--border);background:var(--bg);color:var(--dim);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;font-family:var(--font)}
+.country-chip:hover{border-color:var(--accent);color:var(--text)}
+.country-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 8px var(--accent-glow)}
+
+/* Action cards */
+.review-actions{display:flex;flex-direction:column;gap:8px}
+.review-action{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;transition:border-color .2s}
+.review-action:hover{border-color:var(--accent)}
+.action-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.action-actor{font-size:13px;font-weight:700;color:var(--text)}
+.action-domain{font-size:10px;padding:2px 8px;border-radius:99px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;background:rgba(59,130,246,.12);color:var(--accent)}
+.action-domain.domain-military{background:rgba(239,68,68,.12);color:var(--red)}
+.action-domain.domain-diplomatic{background:rgba(59,130,246,.12);color:var(--accent)}
+.action-domain.domain-economic{background:rgba(234,179,8,.12);color:var(--orange)}
+.action-domain.domain-environmental{background:rgba(34,197,94,.12);color:var(--green)}
+.action-domain.domain-legal{background:rgba(168,85,247,.12);color:#a855f7}
+.action-domain.domain-scientific{background:rgba(6,182,212,.12);color:#06b6d4}
+.action-domain.domain-infrastructure{background:rgba(107,114,128,.12);color:var(--muted)}
+.action-remove-btn{margin-left:auto;background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;padding:0 4px;line-height:1;transition:color .2s}
+.action-remove-btn:hover{color:var(--red)}
+.action-text{font-size:13px;color:var(--text);line-height:1.4}
+.action-location{font-size:11px;color:var(--dim);margin-top:4px}
+
+/* Review controls */
+.review-controls{display:flex;align-items:center;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.confirm-btn{padding:10px 24px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;font-family:var(--font)}
+.confirm-btn:hover{background:#2563eb;box-shadow:0 0 16px var(--accent-glow)}
+.confirm-btn:disabled{opacity:.5;cursor:not-allowed}
+.edit-btn{padding:10px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.2s;font-family:var(--font)}
+.edit-btn:hover{border-color:var(--accent);color:var(--text)}
+.review-web-toggle{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:var(--muted);cursor:pointer}
+.review-web-toggle input{accent-color:var(--accent)}
+.eval-countries-badge{font-size:12px;padding:4px 12px;border-radius:99px;background:rgba(59,130,246,.12);color:var(--accent);font-weight:600}
+
 /* ── Visualizations Tab ── */
 .viz-area{flex:1;overflow-y:auto;padding:20px}
 .viz-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--dim);padding:60px}
@@ -310,6 +356,29 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 ::-webkit-scrollbar-thumb:hover{background:var(--dim)}
 
+/* ── Retry Button ── */
+.retry-btn{margin-top:10px;padding:6px 16px;border-radius:var(--radius-sm);border:1px solid var(--red);background:transparent;color:var(--red);font-weight:600;font-size:12px;cursor:pointer;transition:.2s;font-family:var(--font)}
+.retry-btn:hover{background:rgba(239,68,68,.1);transform:translateY(-1px)}
+.error-request-id{margin-top:6px;font-size:11px;color:var(--dim);font-family:var(--mono)}
+.timeout-indicator{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--yellow);margin-top:6px}
+.timeout-indicator .spinner-small{width:12px;height:12px;border:2px solid var(--yellow);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+
+/* ── Reasoning Trace ── */
+.reasoning-toggle{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 14px;border-radius:var(--radius-sm);border:1px solid rgba(168,85,247,.25);background:rgba(168,85,247,.06);color:var(--purple);font-size:12px;font-weight:600;cursor:pointer;transition:.2s;font-family:var(--font)}
+.reasoning-toggle:hover{background:rgba(168,85,247,.12);border-color:rgba(168,85,247,.4)}
+.reasoning-toggle .toggle-arrow{transition:transform .2s;font-size:10px}
+.reasoning-toggle.open .toggle-arrow{transform:rotate(90deg)}
+.reasoning-panel{display:none;margin-top:8px;border:1px solid rgba(168,85,247,.2);border-radius:var(--radius-sm);background:rgba(168,85,247,.04);overflow:hidden;animation:fadeIn .3s ease}
+.reasoning-panel.open{display:block}
+.reasoning-stage{padding:12px 16px;border-bottom:1px solid rgba(168,85,247,.1)}
+.reasoning-stage:last-child{border-bottom:none}
+.reasoning-stage-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.reasoning-stage-icon{font-size:14px}
+.reasoning-stage-name{font-size:12px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.3px}
+.reasoning-stage-model{font-size:10px;color:var(--dim);font-family:var(--mono);margin-left:auto}
+.reasoning-thought{font-size:12px;line-height:1.7;color:var(--muted);padding:8px 12px;background:var(--bg);border-radius:var(--radius-sm);margin-top:4px;white-space:pre-wrap;word-break:break-word;border-left:3px solid rgba(168,85,247,.3)}
+.reasoning-empty{font-size:12px;color:var(--dim);font-style:italic;padding:8px 12px}
+
 /* ── Animations ── */
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes bounce{to{transform:translateY(-6px);opacity:.4}}
@@ -326,35 +395,35 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
     <span class="badge">v5</span>
   </div>
   <div class="topbar-right">
-    <div class="topbar-status">
-      <span class="status-dot" id="statusDot"></span>
+    <div class="topbar-status" role="status" aria-live="polite" aria-label="Server connection status">
+      <span class="status-dot" id="statusDot" aria-hidden="true"></span>
       <span id="statusText">Connecting...</span>
     </div>
     <div class="theme-wrap">
       <span class="theme-icon theme-moon" id="moonIcon">&#9790;</span>
-      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle Dark/Light Mode"></button>
+      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle dark and light theme"></button>
       <span class="theme-icon theme-sun" id="sunIcon">&#9728;</span>
     </div>
   </div>
 </div>
 
 <!-- ═══ TAB BAR ═══ -->
-<div class="tab-bar">
-  <button class="tab-btn active" onclick="switchTab('scenario')">Scenario Analysis</button>
-  <button class="tab-btn" onclick="switchTab('visualizations')">Visualizations <span class="tab-badge" id="vizBadge" style="display:none">0</span></button>
-  <button class="tab-btn" onclick="switchTab('report')">Report <span class="tab-badge" id="reportBadge" style="display:none">0</span></button>
-  <button class="tab-btn" onclick="switchTab('chat')">Chat</button>
+<div class="tab-bar" role="tablist" aria-label="Main navigation tabs">
+  <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-scenario" onclick="switchTab('scenario')">Scenario Analysis</button>
+  <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-visualizations" onclick="switchTab('visualizations')">Visualizations <span class="tab-badge" id="vizBadge" style="display:none" aria-label="visualization count">0</span></button>
+  <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-report" onclick="switchTab('report')">Report <span class="tab-badge" id="reportBadge" style="display:none" aria-label="findings count">0</span></button>
+  <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-chat" onclick="switchTab('chat')">Chat</button>
 </div>
 
 <!-- ═══ MAIN CONTENT ═══ -->
 <div style="flex:1;display:flex;overflow:hidden">
 
   <!-- ── SCENARIO ANALYSIS TAB ── -->
-  <div class="tab-pane active" id="tab-scenario" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+  <div class="tab-pane active" id="tab-scenario" role="tabpanel" aria-labelledby="tab-scenario" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
     <div class="scenario-input-area">
-      <textarea id="scenarioInput" placeholder="Describe a geopolitical scenario involving Arctic nations..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runScenario();}"></textarea>
+      <textarea id="scenarioInput" aria-label="Scenario description input" placeholder="Describe a geopolitical scenario involving Arctic nations..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runScenario();}"></textarea>
       <div class="scenario-controls">
-        <button class="scenario-btn" id="scenarioBtn" onclick="runScenario()">Analyze Scenario</button>
+        <button class="scenario-btn" id="scenarioBtn" onclick="runScenario()" aria-label="Analyze the scenario">Analyze Scenario</button>
         <div class="toggle-wrap">
           <input type="checkbox" id="scenarioWebToggle" checked>
           <label for="scenarioWebToggle">Web Search</label>
@@ -367,11 +436,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
         <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">Sweden approves a major rare earth mining operation in Sami reindeer herding territory. The EU supports the mine as critical for green transition minerals.</div>
       </div>
     </div>
-    <div class="stream-area" id="streamArea"></div>
+    <div class="stream-area" id="streamArea" role="region" aria-live="polite" aria-label="Scenario analysis results"></div>
   </div>
 
   <!-- ── VISUALIZATIONS TAB ── -->
-  <div class="tab-pane" id="tab-visualizations" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+  <div class="tab-pane" id="tab-visualizations" role="tabpanel" aria-labelledby="tab-visualizations" style="flex:1;display:none;flex-direction:column;overflow:hidden">
     <div class="viz-area" id="vizArea">
       <div class="viz-empty" id="vizEmpty">
         <div class="viz-empty-icon">&#128202;</div>
@@ -381,7 +450,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
   </div>
 
   <!-- ── REPORT TAB ── -->
-  <div class="tab-pane" id="tab-report" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+  <div class="tab-pane" id="tab-report" role="tabpanel" aria-labelledby="tab-report" style="flex:1;display:none;flex-direction:column;overflow:hidden">
     <div class="report-area" id="reportArea">
       <div class="report-empty" id="reportEmpty">
         <div class="report-empty-icon">&#128196;</div>
@@ -391,9 +460,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
   </div>
 
   <!-- ── CHAT TAB ── -->
-  <div class="tab-pane" id="tab-chat" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+  <div class="tab-pane" id="tab-chat" role="tabpanel" aria-labelledby="tab-chat" style="flex:1;display:none;flex-direction:column;overflow:hidden">
     <div class="chat-col">
-      <div class="messages" id="messages">
+      <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Chat messages">
         <div class="quick-prompts" id="quickPrompts">
           <h2>Arctic Policy Intelligence</h2>
           <p>Ask any question about Arctic policy across 8 nations. Answers are grounded in curated sources with citation tracking.</p>
@@ -405,23 +474,23 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
           </div>
         </div>
       </div>
-      <div class="input-bar">
+      <div class="input-bar" role="form" aria-label="Chat input">
         <div class="input-wrap">
-          <textarea id="input" placeholder="Ask about Arctic policy..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <textarea id="input" aria-label="Ask a question about Arctic policy" placeholder="Ask about Arctic policy..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
           <div class="toggle-wrap">
             <input type="checkbox" id="webToggle" checked>
             <label for="webToggle">Web</label>
           </div>
         </div>
-        <button class="send-btn" id="sendBtn" onclick="send()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        <button class="send-btn" id="sendBtn" onclick="send()" aria-label="Send message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         </button>
       </div>
     </div>
     <div class="detail-col" id="detailPanel">
       <div class="detail-header">
         <h3>Response Details</h3>
-        <button class="detail-close" onclick="closeDetail()">&times;</button>
+        <button class="detail-close" onclick="closeDetail()" aria-label="Close response details panel">&times;</button>
       </div>
       <div id="detailContent"></div>
     </div>
@@ -436,6 +505,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 const API = '';
 let sending = false;
 let scenarioRunning = false;
+let _lastChatQuestion = '';
 window._scenarioData = null;
 
 // ═══════════════════════════════════════════════════
@@ -456,9 +526,11 @@ function toggleTheme() {
 //  TAB SWITCHING
 // ═══════════════════════════════════════════════════
 function switchTab(tab) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
   document.querySelectorAll('.tab-pane').forEach(p => { p.classList.remove('active'); p.style.display = 'none'; });
-  document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+  const activeBtn = document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`);
+  activeBtn.classList.add('active');
+  activeBtn.setAttribute('aria-selected', 'true');
   const pane = document.getElementById('tab-' + tab);
   pane.classList.add('active');
   pane.style.display = 'flex';
@@ -522,6 +594,62 @@ function diagItem(label, value, ok) {
 }
 
 // ═══════════════════════════════════════════════════
+//  REASONING TRACE (Chain-of-Thought)
+// ═══════════════════════════════════════════════════
+let _reasoningCounter = 0;
+
+function renderReasoningTrace(reasoningTrace) {
+  if (!reasoningTrace || !reasoningTrace.length) return '';
+  const id = 'reasoning-' + (++_reasoningCounter);
+  const stageIcons = {
+    'Answer Generation': '&#129302;',
+    'Answer Generation (Escalated)': '&#128640;',
+    'Verification': '&#9989;',
+    'Scenario Parsing': '&#128269;',
+    'Evidence Reranking': '&#128200;',
+    'Evidence Summarization': '&#128203;',
+    'Objective Evaluation': '&#9878;',
+    'Report Composition': '&#128221;',
+  };
+
+  let stagesHtml = '';
+  for (const stage of reasoningTrace) {
+    const icon = stageIcons[stage.stage] || '&#129504;';
+    const thoughts = stage.thoughts || [];
+    let thoughtsHtml = '';
+    if (thoughts.length === 0) {
+      thoughtsHtml = '<div class="reasoning-empty">No reasoning captured (model may use minimal reasoning effort)</div>';
+    } else {
+      for (const t of thoughts) {
+        thoughtsHtml += `<div class="reasoning-thought">${escHtml(t)}</div>`;
+      }
+    }
+    stagesHtml += `<div class="reasoning-stage">
+      <div class="reasoning-stage-header">
+        <span class="reasoning-stage-icon">${icon}</span>
+        <span class="reasoning-stage-name">${escHtml(stage.stage)}</span>
+        <span class="reasoning-stage-model">${escHtml(stage.model || '')}</span>
+      </div>
+      ${thoughtsHtml}
+    </div>`;
+  }
+
+  return `<button class="reasoning-toggle" onclick="toggleReasoning('${id}')" aria-label="Toggle LLM reasoning trace">
+    <span class="toggle-arrow">&#9654;</span> &#129504; Chain of Thought (${reasoningTrace.length} ${reasoningTrace.length === 1 ? 'stage' : 'stages'})
+  </button>
+  <div class="reasoning-panel" id="${id}">
+    ${stagesHtml}
+  </div>`;
+}
+
+function toggleReasoning(id) {
+  const panel = document.getElementById(id);
+  const btn = panel.previousElementSibling;
+  panel.classList.toggle('open');
+  btn.classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════════════
 //  SCENARIO ANALYSIS — STREAMING UI
 // ═══════════════════════════════════════════════════
 const ANALYSIS_STEPS = [
@@ -539,6 +667,12 @@ function useScenarioPrompt(el) {
   runScenario();
 }
 
+// ── Human-in-the-loop: 2-phase scenario flow ──
+// Phase 1: Parse → show editable review panel
+// Phase 2: User confirms → full evaluation
+
+let _pendingSession = null; // { session_id, countries, actions, scenario_summary, available_countries }
+
 async function runScenario() {
   if (scenarioRunning) return;
   const input = document.getElementById('scenarioInput');
@@ -547,20 +681,173 @@ async function runScenario() {
 
   scenarioRunning = true;
   document.getElementById('scenarioBtn').disabled = true;
-  document.getElementById('scenarioStatus').textContent = '';
+  document.getElementById('scenarioStatus').textContent = 'Parsing...';
   const promptsEl = document.getElementById('scenarioPrompts');
   if (promptsEl) promptsEl.style.display = 'none';
 
-  // Build streaming UI
   const area = document.getElementById('streamArea');
+  area.innerHTML = `<div class="stream-container">
+    <div class="stream-step visible active" id="parse-step">
+      <div class="step-track"><div class="step-dot"><div class="spinner"></div><span class="step-check">&#10003;</span></div></div>
+      <div class="step-content"><div class="step-label">&#128269; Parsing Scenario</div>
+        <div class="step-detail">Identifying actors, actions, and geopolitical context...</div>
+      </div>
+    </div>
+    <div id="reviewPanel"></div>
+  </div>`;
+
+  const hdrs = { 'Content-Type': 'application/json' };
+  const apiKey = localStorage.getItem('arctic_api_key') || '';
+  if (apiKey) hdrs['x-api-key'] = apiKey;
+
+  try {
+    const r = await fetch(`${API}/scenario/parse`, {
+      method: 'POST', headers: hdrs,
+      body: JSON.stringify({ scenario_text: text }),
+    });
+    const data = await r.json();
+
+    // Complete parse step
+    const parseStep = document.getElementById('parse-step');
+    parseStep.classList.remove('active');
+    parseStep.classList.add('completed');
+
+    if (!r.ok) {
+      const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      document.getElementById('reviewPanel').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
+        <h3 style="color:var(--red)">&#9888; Parse Failed</h3>
+        <p style="font-size:13px;color:var(--muted)">${escHtml(errMsg)}</p>
+        <button class="retry-btn" onclick="retryScenario()">&#8635; Retry</button>
+      </div>`;
+      document.getElementById('scenarioStatus').textContent = 'Parse failed';
+      return;
+    }
+
+    _pendingSession = data;
+    document.getElementById('scenarioStatus').textContent = `Parsed in ${(data.parse_ms/1000).toFixed(1)}s — review below`;
+    renderReviewPanel(data);
+
+  } catch (err) {
+    document.getElementById('reviewPanel').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
+      <h3 style="color:var(--red)">&#9888; Network Error</h3>
+      <p style="font-size:13px;color:var(--muted)">${escHtml(err.message)}</p>
+      <button class="retry-btn" onclick="retryScenario()">&#8635; Retry</button>
+    </div>`;
+    document.getElementById('scenarioStatus').textContent = 'Error';
+  } finally {
+    scenarioRunning = false;
+    document.getElementById('scenarioBtn').disabled = false;
+  }
+}
+
+function renderReviewPanel(data) {
+  const panel = document.getElementById('reviewPanel');
+  const { session_id, scenario_summary, actions, countries, available_countries } = data;
+
+  // Build country chips (toggleable)
+  let countryChipsHtml = '';
+  (available_countries || []).forEach(c => {
+    const active = countries.includes(c);
+    countryChipsHtml += `<button class="country-chip ${active ? 'active' : ''}" data-country="${escHtml(c)}" onclick="toggleCountryChip(this)">${escHtml(c)}</button>`;
+  });
+
+  // Build editable actions list
+  let actionsHtml = '';
+  actions.forEach((a, i) => {
+    actionsHtml += `<div class="review-action" data-idx="${i}">
+      <div class="action-header">
+        <span class="action-actor">${escHtml(a.actor)}</span>
+        <span class="action-domain domain-${a.domain || 'other'}">${escHtml(a.domain || 'other')}</span>
+        <button class="action-remove-btn" onclick="removeAction(${i})" title="Remove action">&times;</button>
+      </div>
+      <div class="action-text">${escHtml(a.action)}</div>
+      <div class="action-location">&#128205; ${escHtml(a.location || 'unspecified')}</div>
+    </div>`;
+  });
+
+  panel.innerHTML = `
+    <div class="review-container">
+      <div class="review-header">
+        <h3>&#128100; Review &amp; Refine</h3>
+        <p class="review-subtitle">The AI parsed your scenario. Review the interpretation below — add/remove countries or actions before evaluation.</p>
+      </div>
+
+      <div class="review-section">
+        <label class="review-label">Scenario Summary</label>
+        <textarea id="reviewSummary" class="review-summary-input" rows="2">${escHtml(scenario_summary)}</textarea>
+      </div>
+
+      <div class="review-section">
+        <label class="review-label">Countries to Evaluate <span class="review-hint">(click to toggle)</span></label>
+        <div class="country-chips" id="countryChips">${countryChipsHtml}</div>
+      </div>
+
+      <div class="review-section">
+        <label class="review-label">Parsed Actions</label>
+        <div class="review-actions" id="reviewActions">${actionsHtml}</div>
+      </div>
+
+      <div class="review-controls">
+        <button class="confirm-btn" id="confirmBtn" onclick="confirmScenario()">&#9654; Confirm &amp; Evaluate</button>
+        <button class="edit-btn" onclick="retryScenario()">&#8634; Re-parse</button>
+        <label class="review-web-toggle">
+          <input type="checkbox" id="reviewWebToggle" ${document.getElementById('scenarioWebToggle').checked ? 'checked' : ''}>
+          <span>Web Search</span>
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+function toggleCountryChip(btn) {
+  btn.classList.toggle('active');
+}
+
+function removeAction(idx) {
+  if (!_pendingSession) return;
+  _pendingSession.actions.splice(idx, 1);
+  renderReviewPanel(_pendingSession);
+}
+
+function getSelectedCountries() {
+  return Array.from(document.querySelectorAll('.country-chip.active')).map(b => b.dataset.country);
+}
+
+async function confirmScenario() {
+  if (!_pendingSession || scenarioRunning) return;
+
+  const selectedCountries = getSelectedCountries();
+  if (selectedCountries.length === 0) {
+    alert('Please select at least one country to evaluate.');
+    return;
+  }
+
+  scenarioRunning = true;
+  document.getElementById('confirmBtn').disabled = true;
+  document.getElementById('scenarioStatus').textContent = 'Evaluating...';
+
+  const editedSummary = document.getElementById('reviewSummary')?.value?.trim() || '';
+  const useWeb = document.getElementById('reviewWebToggle')?.checked ?? true;
+
+  // Replace review panel with evaluation progress UI
+  const area = document.getElementById('streamArea');
+  const EVAL_STEPS = [
+    { icon: '&#128203;', label: 'Retrieving Policy Objectives', detail: `Searching curated database for ${selectedCountries.length} countries` },
+    { icon: '&#127760;', label: 'Gathering Web Intelligence', detail: 'Cross-referencing current geopolitical sources' },
+    { icon: '&#9878;', label: 'Evaluating Policy Impacts', detail: `Assessing objectives for: ${selectedCountries.join(', ')}` },
+    { icon: '&#127919;', label: 'Computing Risk Dimensions', detail: 'Analyzing escalation, legal, and diplomatic risk' },
+    { icon: '&#128221;', label: 'Composing Final Report', detail: 'Generating executive summary and recommendations' },
+  ];
+
   let html = '<div class="stream-container">';
-  html += '<div class="stream-header"><div><div class="stream-timer-label">Elapsed Time</div><div class="stream-timer" id="elapsedTimer">0.0s</div></div></div>';
+  html += '<div class="stream-header"><div><div class="stream-timer-label">Evaluation Time</div><div class="stream-timer" id="elapsedTimer">0.0s</div></div>';
+  html += `<div class="eval-countries-badge">${selectedCountries.length} countries</div></div>`;
   html += '<div class="stream-steps" id="streamSteps">';
-  ANALYSIS_STEPS.forEach((s, i) => {
+  EVAL_STEPS.forEach((s, i) => {
     html += `<div class="stream-step" id="step-${i}">
       <div class="step-track">
         <div class="step-dot"><div class="spinner"></div><span class="step-check">&#10003;</span></div>
-        ${i < ANALYSIS_STEPS.length - 1 ? '<div class="step-line"></div>' : ''}
+        ${i < EVAL_STEPS.length - 1 ? '<div class="step-line"></div>' : ''}
       </div>
       <div class="step-content">
         <div class="step-label">${s.label}</div>
@@ -572,11 +859,18 @@ async function runScenario() {
   html += '</div><div id="streamSummary"></div></div>';
   area.innerHTML = html;
 
-  // Animate steps progressively
   const t0 = performance.now();
   const timerEl = document.getElementById('elapsedTimer');
   const timerInterval = setInterval(() => {
-    timerEl.textContent = ((performance.now() - t0) / 1000).toFixed(1) + 's';
+    const elapsed = (performance.now() - t0) / 1000;
+    timerEl.textContent = elapsed.toFixed(1) + 's';
+    if (elapsed > 30 && !document.getElementById('scenarioSlowHint')) {
+      const hint = document.createElement('div');
+      hint.id = 'scenarioSlowHint';
+      hint.className = 'timeout-indicator';
+      hint.innerHTML = '<span class="spinner-small"></span> Taking longer than usual — complex multi-country scenarios may take up to 2 minutes';
+      document.getElementById('streamSummary').before(hint);
+    }
   }, 100);
 
   let currentStep = 0;
@@ -588,7 +882,6 @@ async function runScenario() {
     el.classList.add('visible', 'active');
     stepTimestamps[i] = performance.now();
   }
-
   function completeStep(i) {
     const el = document.getElementById(`step-${i}`);
     if (!el) return;
@@ -599,29 +892,30 @@ async function runScenario() {
     if (timeEl) timeEl.textContent = `${elapsed}s`;
   }
 
-  // Show first step immediately
   showStep(0);
-
-  // Progress steps on a timer
   const stepInterval = setInterval(() => {
-    if (currentStep < ANALYSIS_STEPS.length - 1) {
+    if (currentStep < EVAL_STEPS.length - 1) {
       completeStep(currentStep);
       currentStep++;
       showStep(currentStep);
     }
-  }, 1800);
+  }, 2500);
 
-  // Fire the actual API call
-  const useWeb = document.getElementById('scenarioWebToggle').checked;
+  const hdrs = { 'Content-Type': 'application/json' };
+  const apiKey = localStorage.getItem('arctic_api_key') || '';
+  if (apiKey) hdrs['x-api-key'] = apiKey;
+
   try {
-    const hdrs = { 'Content-Type': 'application/json' };
-    const apiKey = localStorage.getItem('arctic_api_key') || '';
-    if (apiKey) hdrs['x-api-key'] = apiKey;
-
-    const r = await fetch(`${API}/scenario/analyze`, {
-      method: 'POST',
-      headers: hdrs,
-      body: JSON.stringify({ scenario_text: text, use_web: useWeb, include_evidence: false }),
+    const r = await fetch(`${API}/scenario/confirm`, {
+      method: 'POST', headers: hdrs,
+      body: JSON.stringify({
+        session_id: _pendingSession.session_id,
+        countries: selectedCountries,
+        actions: _pendingSession.actions,
+        scenario_summary: editedSummary,
+        use_web: useWeb,
+        include_evidence: false,
+      }),
     });
     const data = await r.json();
     const totalMs = Math.round(performance.now() - t0);
@@ -630,40 +924,41 @@ async function runScenario() {
     clearInterval(timerInterval);
     timerEl.textContent = (totalMs / 1000).toFixed(1) + 's';
 
-    // Complete all remaining steps rapidly
-    for (let i = 0; i <= Math.min(currentStep, ANALYSIS_STEPS.length - 1); i++) {
-      if (!document.getElementById(`step-${i}`).classList.contains('completed')) {
-        completeStep(i);
-      }
+    // Complete all steps
+    for (let i = 0; i <= Math.min(currentStep, EVAL_STEPS.length - 1); i++) {
+      if (!document.getElementById(`step-${i}`)?.classList.contains('completed')) completeStep(i);
     }
-    // Show remaining steps and complete them
-    for (let i = currentStep + 1; i < ANALYSIS_STEPS.length; i++) {
+    for (let i = currentStep + 1; i < EVAL_STEPS.length; i++) {
       showStep(i);
       await new Promise(r => setTimeout(r, 150));
       completeStep(i);
     }
 
+    const scenarioReqId = r.headers.get('x-request-id') || '';
     if (!r.ok) {
       const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
-      document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)"><h3 style="color:var(--red);margin-bottom:8px">&#9888; Error ${r.status}</h3><p style="font-size:13px;color:var(--muted)">${escHtml(errMsg)}</p></div>`;
+      const reqIdLine = scenarioReqId ? `<p class="error-request-id">Request ID: ${escHtml(scenarioReqId)}</p>` : '';
+      document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
+        <h3 style="color:var(--red);margin-bottom:8px">&#9888; Error ${r.status}</h3>
+        <p style="font-size:13px;color:var(--muted)">${escHtml(errMsg)}</p>${reqIdLine}
+        <button class="retry-btn" onclick="retryScenario()">&#8635; Retry Analysis</button>
+      </div>`;
       document.getElementById('scenarioStatus').textContent = `Error (${(totalMs/1000).toFixed(1)}s)`;
       return;
     }
 
-    // Store data globally
     window._scenarioData = data;
 
-    // Show summary card
     const risk = data.risk || {};
     const diag = data.diagnostics || {};
     const assessCount = diag.assessments_total || 0;
     const conflictCount = diag.conflicts_count || 0;
     const violationCount = diag.violations_count || 0;
-    const countries = diag.countries || [];
+    const evalCountries = diag.countries || [];
 
     let summaryHtml = `<div class="stream-summary">
       <h3 style="font-size:15px;font-weight:700;margin-bottom:4px">&#9989; Analysis Complete</h3>
-      <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Processed in ${(totalMs/1000).toFixed(1)}s across ${countries.length} countries</p>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Processed in ${(totalMs/1000).toFixed(1)}s across ${evalCountries.length} countries (interactive mode)${diag.re_search ? ' — <span style="color:var(--accent)">⟳ adaptive re-search used</span>' : ''}</p>
       <div class="summary-grid">
         <div class="summary-stat"><div class="summary-stat-value" style="color:${riskColor(risk.overall_score || 0)}">${((risk.overall_score || 0) * 100).toFixed(0)}%</div><div class="summary-stat-label">Risk Score</div></div>
         <div class="summary-stat"><div class="summary-stat-value" style="color:var(--accent)">${assessCount}</div><div class="summary-stat-label">Assessments</div></div>
@@ -676,10 +971,8 @@ async function runScenario() {
       </div>
     </div>`;
     document.getElementById('streamSummary').innerHTML = summaryHtml;
-
     document.getElementById('scenarioStatus').textContent = `Done in ${(totalMs/1000).toFixed(1)}s`;
 
-    // Update tab badges
     const vizBadge = document.getElementById('vizBadge');
     vizBadge.textContent = assessCount;
     vizBadge.style.display = 'inline';
@@ -687,18 +980,29 @@ async function runScenario() {
     reportBadge.textContent = (data.key_findings || []).length;
     reportBadge.style.display = 'inline';
 
-    // Render other tabs
     renderVisualizations(data);
     renderReport(data);
 
   } catch (err) {
     clearInterval(stepInterval);
     clearInterval(timerInterval);
-    document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)"><h3 style="color:var(--red)">&#9888; Network Error</h3><p style="font-size:13px;color:var(--muted)">${escHtml(err.message)}</p></div>`;
+    const isTimeout = err.name === 'AbortError' || err.message.toLowerCase().includes('timeout');
+    const errLabel = isTimeout ? 'Request Timed Out' : 'Network Error';
+    document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)"><h3 style="color:var(--red)">&#9888; ${errLabel}</h3><p style="font-size:13px;color:var(--muted)">${escHtml(err.message)}</p><button class="retry-btn" onclick="retryScenario()">&#8635; Retry Analysis</button></div>`;
     document.getElementById('scenarioStatus').textContent = 'Error';
   } finally {
     scenarioRunning = false;
     document.getElementById('scenarioBtn').disabled = false;
+    _pendingSession = null;
+  }
+}
+
+// Retry last scenario
+function retryScenario() {
+  const input = document.getElementById('scenarioInput');
+  if (input.value.trim() && !scenarioRunning) {
+    _pendingSession = null;
+    runScenario();
   }
 }
 
@@ -1384,9 +1688,12 @@ function renderReport(data) {
     const satisfied = assessments.filter(a => a.verdict === 'SATISFIED').length;
     const conflicts = assessments.filter(a => a.verdict === 'CONFLICT').length;
     html += `<div class="report-card"><h3><span class="icon">&#127963;</span> ${escHtml(country)} <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:8px">${satisfied} satisfied, ${conflicts} conflicts, ${assessments.length} total</span></h3>`;
-    html += `<table class="assess-table"><tr><th>Agency</th><th>Objective</th><th>Verdict</th><th>Confidence</th><th>Evidence</th></tr>`;
+    html += `<table class="assess-table"><tr><th>Agency</th><th>Objective</th><th>Verdict</th><th>Confidence</th><th>Reasoning</th><th>Evidence</th></tr>`;
     assessments.forEach(a => {
-      html += `<tr><td><strong>${escHtml(a.agency)}</strong></td><td style="max-width:220px">${escHtml((a.objective_text || '').substring(0, 100))}${(a.objective_text || '').length > 100 ? '...' : ''}</td><td><span class="verdict-tag ${a.verdict}">${a.verdict.replace(/_/g, ' ')}</span></td><td>${confBar(a.confidence)}</td><td>${a.evidence_quote ? `<div class="evidence-quote">"${escHtml(a.evidence_quote.substring(0, 120))}"</div>` : '<span style="color:var(--dim)">—</span>'}${a.citations && a.citations.length ? `<div style="margin-top:4px">${a.citations.map(c => `<span class="cite-tag" style="font-size:10px">${c}</span>`).join(' ')}</div>` : ''}</td></tr>`;
+      const reasoningCell = a.reasoning
+        ? `<div style="font-size:11px;color:var(--foreground);line-height:1.4;max-width:200px">${escHtml(a.reasoning)}</div>`
+        : '<span style="color:var(--dim)">—</span>';
+      html += `<tr><td><strong>${escHtml(a.agency)}</strong></td><td style="max-width:220px">${escHtml((a.objective_text || '').substring(0, 100))}${(a.objective_text || '').length > 100 ? '...' : ''}</td><td><span class="verdict-tag ${escHtml(a.verdict)}">${escHtml((a.verdict || '').replace(/_/g, ' '))}</span></td><td>${confBar(a.confidence)}</td><td>${reasoningCell}</td><td>${a.evidence_quote ? `<div class="evidence-quote">"${escHtml(a.evidence_quote.substring(0, 120))}"</div>` : '<span style="color:var(--dim)">—</span>'}${a.citations && a.citations.length ? `<div style="margin-top:4px">${a.citations.map(c => `<span class="cite-tag" style="font-size:10px">${escHtml(c)}</span>`).join(' ')}</div>` : ''}</td></tr>`;
     });
     html += '</table></div>';
   }
@@ -1431,8 +1738,8 @@ function renderReport(data) {
   const opponents = data.stakeholders?.opponents || [];
   if (allies.length || opponents.length) {
     html += `<div class="report-card"><h3><span class="icon">&#129309;</span> Stakeholders</h3><div>`;
-    allies.forEach(a => { html += `<span class="stake-chip ally">${a.country_a} &#8596; ${a.country_b}: ${a.relationship_type}</span>`; });
-    opponents.forEach(a => { html += `<span class="stake-chip opponent">${a.country_a} &#8596; ${a.country_b}: ${a.relationship_type}</span>`; });
+    allies.forEach(a => { html += `<span class="stake-chip ally">${escHtml(a.country_a)} &#8596; ${escHtml(a.country_b)}: ${escHtml(a.relationship_type)}</span>`; });
+    opponents.forEach(a => { html += `<span class="stake-chip opponent">${escHtml(a.country_a)} &#8596; ${escHtml(a.country_b)}: ${escHtml(a.relationship_type)}</span>`; });
     html += '</div></div>';
   }
 
@@ -1440,7 +1747,7 @@ function renderReport(data) {
   if (data.citation_details && data.citation_details.length) {
     const curatedSources = data.citation_details.filter(c => c.tier === 'curated');
     const webSources = data.citation_details.filter(c => c.tier !== 'curated');
-    const srcItem = (c) => `<div style="padding:6px 0;font-size:11px;border-bottom:1px solid rgba(39,39,42,.3);display:flex;gap:8px;align-items:baseline"><span style="font-family:var(--mono);color:var(--accent);font-weight:600;flex-shrink:0">${c.source_id}</span><a href="${c.url}" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none;word-break:break-all;font-size:11px">${c.url || ''}</a></div>`;
+    const srcItem = (c) => `<div style="padding:6px 0;font-size:11px;border-bottom:1px solid rgba(39,39,42,.3);display:flex;gap:8px;align-items:baseline"><span style="font-family:var(--mono);color:var(--accent);font-weight:600;flex-shrink:0">${escHtml(c.source_id)}</span><a href="${escHtml(c.url || '')}" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none;word-break:break-all;font-size:11px">${escHtml(c.url || '')}</a></div>`;
 
     html += `<div class="report-card"><h3><span class="icon">&#128218;</span> Curated Sources (${curatedSources.length})</h3>`;
     if (curatedSources.length) {
@@ -1460,6 +1767,13 @@ function renderReport(data) {
     } else {
       html += '<div style="color:var(--dim);font-size:12px;padding:10px 0">No web sources used</div>';
     }
+    html += '</div>';
+  }
+
+  // Chain of Thought / Reasoning Trace
+  if (data.reasoning_trace && data.reasoning_trace.length) {
+    html += `<div class="report-card"><h3><span class="icon">&#129504;</span> LLM Chain of Thought</h3>`;
+    html += renderReasoningTrace(data.reasoning_trace);
     html += '</div>';
   }
 
@@ -1519,12 +1833,25 @@ function addLoading() {
   const div = document.createElement('div');
   div.className = 'msg bot';
   div.id = 'loadingMsg';
+  div.setAttribute('role', 'status');
+  div.setAttribute('aria-label', 'Generating answer');
   div.innerHTML = `<div class="loading"><div class="loading-dots"><span></span><span></span><span></span></div><span class="loading-text">Searching curated sources & generating answer...</span></div>`;
   msgs.appendChild(div);
   msgs.scrollTop = msgs.scrollHeight;
+  // Show timeout warning after 15 seconds
+  window._loadingTimeout = setTimeout(() => {
+    const loadEl = document.getElementById('loadingMsg');
+    if (loadEl) {
+      const hint = document.createElement('div');
+      hint.className = 'timeout-indicator';
+      hint.innerHTML = '<span class="spinner-small"></span> Taking longer than usual — complex queries may take up to 30s';
+      loadEl.querySelector('.loading').appendChild(hint);
+    }
+  }, 15000);
 }
 
 function removeLoading() {
+  if (window._loadingTimeout) { clearTimeout(window._loadingTimeout); window._loadingTimeout = null; }
   const el = document.getElementById('loadingMsg');
   if (el) el.remove();
 }
@@ -1552,6 +1879,7 @@ async function send() {
   if (!q) return;
 
   sending = true;
+  _lastChatQuestion = q;
   document.getElementById('sendBtn').disabled = true;
   input.value = '';
   autoResize(input);
@@ -1574,9 +1902,12 @@ async function send() {
     const latency = Math.round(performance.now() - t0);
     removeLoading();
 
+    const requestId = r.headers.get('x-request-id') || '';
     if (!r.ok) {
       const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
-      addMsg('bot', `<span style="color:var(--red)">Error ${r.status}:</span> ${escHtml(errMsg)}`, { status: 'error', latency });
+      const reqIdHtml = requestId ? `<div class="error-request-id">Request ID: ${escHtml(requestId)}</div>` : '';
+      const retryHtml = `<button class="retry-btn" onclick="retryLastChat()">&#8635; Retry</button>`;
+      addMsg('bot', `<span style="color:var(--red)">Error ${r.status}:</span> ${escHtml(errMsg)}${reqIdHtml}${retryHtml}`, { status: 'error', latency });
       window._lastResponse = data;
       return;
     }
@@ -1586,17 +1917,29 @@ async function send() {
     const warningHtml = data.verified === false
       ? `<div style="margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(234,179,8,.1);border:1px solid rgba(234,179,8,.25);font-size:12px;color:var(--yellow)"><strong>&#9888; Unverified</strong> — Verifier flagged some claims as interpretive. Treat with caution.</div>`
       : '';
-    addMsg('bot', answer + citeHtml + warningHtml, { status: data.status, latency });
+    const reasoningHtml = renderReasoningTrace(data.reasoning_trace);
+    addMsg('bot', answer + citeHtml + warningHtml + reasoningHtml, { status: data.status, latency });
     window._lastResponse = data;
     renderDetailPanel(data);
 
   } catch (err) {
     removeLoading();
-    addMsg('bot', `<span style="color:var(--red)">Network error:</span> ${escHtml(err.message)}`, { status: 'error' });
+    const isTimeout = err.name === 'AbortError' || err.message.toLowerCase().includes('timeout');
+    const errLabel = isTimeout ? 'Request timed out' : 'Network error';
+    const retryHtml = `<button class="retry-btn" onclick="retryLastChat()">&#8635; Retry</button>`;
+    addMsg('bot', `<span style="color:var(--red)">${errLabel}:</span> ${escHtml(err.message)}${retryHtml}`, { status: 'error' });
   } finally {
     sending = false;
     document.getElementById('sendBtn').disabled = false;
     input.focus();
+  }
+}
+
+// Retry last chat question
+function retryLastChat() {
+  if (_lastChatQuestion && !sending) {
+    document.getElementById('input').value = _lastChatQuestion;
+    send();
   }
 }
 
@@ -1623,6 +1966,13 @@ function renderDetailPanel(data) {
       const tierCls = c.tier === 'curated' ? 'curated' : 'web';
       html += `<div class="cite-card"><div class="cite-card-id ${tierCls}">${c.source_id}</div><div class="cite-card-title">${escHtml(c.title)}</div><div class="cite-card-url"><a href="${escHtml(c.url || '')}" target="_blank" rel="noopener">${escHtml(c.url || '')}</a></div><span class="cite-card-tier ${tierCls}">${c.tier}</span></div>`;
     });
+    html += '</div>';
+  }
+
+  // Chain of Thought
+  if (data.reasoning_trace && data.reasoning_trace.length) {
+    html += `<div class="detail-section"><h4>&#129504; Chain of Thought</h4>`;
+    html += renderReasoningTrace(data.reasoning_trace);
     html += '</div>';
   }
 
