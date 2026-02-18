@@ -8,6 +8,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Only test with asyncio backend (trio not installed)
+pytestmark_anyio = pytest.mark.anyio
+
 
 def test_config_loads():
     """Config module loads without crashing."""
@@ -99,3 +102,460 @@ def test_query_expansion():
     expanded = _expand_query("US FONOP in the NSR")
     assert "freedom of navigation" in expanded.lower()
     assert "northern sea route" in expanded.lower()
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Question normalization tests (prompt sensitivity fix)
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_normalize_question_trailing_punctuation():
+    """Trailing punctuation is stripped so '?' and '.' don't change results."""
+    from app.config import normalize_question
+    base = "What is US Arctic policy"
+    assert normalize_question("What is US Arctic policy?") == base
+    assert normalize_question("What is US Arctic policy.") == base
+    assert normalize_question("What is US Arctic policy!") == base
+    assert normalize_question("What is US Arctic policy??") == base
+    assert normalize_question("What is US Arctic policy...") == base
+
+
+def test_normalize_question_whitespace():
+    """Multiple spaces and leading/trailing whitespace are collapsed."""
+    from app.config import normalize_question
+    assert normalize_question("  US  FONOP  policy??") == "US FONOP policy"
+    assert normalize_question("  hello ") == "hello"
+    assert normalize_question("a   b   c.") == "a b c"
+
+
+def test_normalize_question_preserves_case():
+    """Case is preserved (important for acronyms like FONOP, NSR, UNCLOS)."""
+    from app.config import normalize_question
+    assert normalize_question("FONOP in the NSR?") == "FONOP in the NSR"
+    assert normalize_question("UNCLOS Article 234") == "UNCLOS Article 234"
+
+
+def test_normalize_question_internal_punctuation():
+    """Internal punctuation like apostrophes and hyphens are preserved."""
+    from app.config import normalize_question
+    assert normalize_question("What's the U.S. position?") == "What's the U.S. position"
+    assert normalize_question("ice-breaking capacity?") == "ice-breaking capacity"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Country normalization tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_country_normalization_basic():
+    """Shared country normalization handles common variants."""
+    from app.config import normalize_country, VALID_COUNTRIES
+    # Direct valid names pass through
+    assert normalize_country("US") == "US"
+    assert normalize_country("Russia") == "Russia"
+    assert normalize_country("Denmark") == "Denmark"
+    # Common variants normalize correctly
+    assert normalize_country("united states") == "US"
+    assert normalize_country("USA") == "US"
+    assert normalize_country("Russian Federation") == "Russia"
+    assert normalize_country("greenland") == "Denmark"
+    assert normalize_country("Chinese") == "China"
+    assert normalize_country("Norwegian") == "Norway"
+
+
+def test_country_normalization_parenthetical():
+    """Parenthetical country forms are handled."""
+    from app.config import normalize_country
+    assert normalize_country("Denmark (Greenland)") == "Denmark"
+
+
+def test_country_normalization_unknown():
+    """Unknown countries return None."""
+    from app.config import normalize_country
+    assert normalize_country("Atlantis") is None
+    assert normalize_country("") is None
+
+
+def test_valid_countries_set():
+    """VALID_COUNTRIES contains all expected Arctic nations."""
+    from app.config import VALID_COUNTRIES
+    for c in ("US", "Russia", "Norway", "Denmark", "Sweden", "Finland", "Iceland", "Canada", "China"):
+        assert c in VALID_COUNTRIES
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Config feature flags tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_config_feature_flags():
+    """Feature flags load with correct defaults."""
+    from app.config import RERANK_ENABLED, EVAL_BATCH_SIZE, LOG_LEVEL, MIN_CONFIDENCE
+    assert isinstance(RERANK_ENABLED, bool)
+    assert isinstance(EVAL_BATCH_SIZE, int) and EVAL_BATCH_SIZE > 0
+    assert LOG_LEVEL in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
+    assert 0.0 <= MIN_CONFIDENCE <= 1.0
+
+
+def test_config_retrieval_tuning():
+    """Retrieval tuning constants load correctly."""
+    from app.config import CURATED_MAX_CHUNKS, SCENARIO_MAX_CHUNKS, MAX_OBJ_PER_COUNTRY, MAX_WEB_QUERIES
+    assert CURATED_MAX_CHUNKS > 0
+    assert SCENARIO_MAX_CHUNKS > 0
+    assert MAX_OBJ_PER_COUNTRY > 0
+    assert MAX_WEB_QUERIES > 0
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: LLM client helper tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_extract_response_text_output_text():
+    """extract_response_text prefers output_text attribute."""
+    from app.llm.client import extract_response_text
+
+    class MockResp:
+        output_text = "hello world"
+
+    assert extract_response_text(MockResp()) == "hello world"
+
+
+def test_extract_response_text_structured():
+    """extract_response_text falls back to structured output path."""
+    from app.llm.client import extract_response_text
+
+    class MockContent:
+        text = "structured text"
+
+    class MockOutput:
+        content = [MockContent()]
+
+    class MockResp:
+        output_text = None
+        output = [MockOutput()]
+
+    assert extract_response_text(MockResp()) == "structured text"
+
+
+def test_extract_response_text_empty_raises():
+    """extract_response_text raises ValueError on empty response."""
+    from app.llm.client import extract_response_text
+
+    class MockResp:
+        output_text = None
+        output = []
+
+    with pytest.raises(ValueError, match="empty output list"):
+        extract_response_text(MockResp())
+
+
+def test_llm_retry_non_retryable():
+    """llm_call_with_retry does NOT retry on non-retryable errors."""
+    import asyncio
+    from app.llm.client import llm_call_with_retry
+
+    call_count = 0
+
+    async def failing_call():
+        nonlocal call_count
+        call_count += 1
+        raise ValueError("Bad input")
+
+    async def run():
+        nonlocal call_count
+        with pytest.raises(ValueError, match="Bad input"):
+            await llm_call_with_retry(failing_call, max_retries=2)
+        assert call_count == 1  # Should NOT retry on ValueError
+
+    asyncio.run(run())
+
+
+def test_llm_retry_retryable():
+    """llm_call_with_retry retries on retryable errors then succeeds."""
+    import asyncio
+    from app.llm.client import llm_call_with_retry
+
+    call_count = 0
+
+    async def flaky_call():
+        nonlocal call_count
+        call_count += 1
+        if call_count < 3:
+            exc = Exception("rate limit exceeded")
+            exc.status_code = 429
+            raise exc
+        return "success"
+
+    async def run():
+        result = await llm_call_with_retry(flaky_call, max_retries=3, base_delay=0.01)
+        assert result == "success"
+
+    asyncio.run(run())
+    assert call_count == 3
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Evidence pack merge deduplication test
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_merge_packs_deduplicates():
+    """merge_packs deduplicates chunks with the same chunk_id."""
+    from app.evidence import EvidencePack, Source, Chunk, merge_packs
+    s = Source(source_id="C1", title="Test", canonical_url="http://test.com", tier="curated")
+    c1 = Chunk(source_id="C1", chunk_id="C1:C0", text="Chunk A", location={})
+    c2 = Chunk(source_id="C1", chunk_id="C1:C0", text="Chunk A", location={})  # Duplicate
+    c3 = Chunk(source_id="C1", chunk_id="C1:C1", text="Chunk B", location={})
+
+    pack1 = EvidencePack(sources=[s], chunks=[c1, c3], diagnostics={})
+    pack2 = EvidencePack(sources=[s], chunks=[c2], diagnostics={})
+    merged = merge_packs(pack1, pack2)
+    chunk_ids = [c.chunk_id for c in merged.chunks]
+    assert len(chunk_ids) == len(set(chunk_ids)), "Merged pack should not have duplicate chunk_ids"
+
+
+def test_merge_packs_deduplicates_sources_by_id():
+    """merge_packs deduplicates sources by source_id (not just URL)."""
+    from app.evidence import EvidencePack, Source, Chunk, merge_packs
+    s1 = Source(source_id="C1", title="Source A", canonical_url="http://a.com", tier="curated")
+    s2 = Source(source_id="C1", title="Source A duplicate", canonical_url="http://a2.com", tier="web")
+    s3 = Source(source_id="C2", title="Source B", canonical_url="http://b.com", tier="curated")
+
+    pack1 = EvidencePack(sources=[s1], chunks=[], diagnostics={})
+    pack2 = EvidencePack(sources=[s2, s3], chunks=[], diagnostics={})
+    merged = merge_packs(pack1, pack2)
+    source_ids = [s.source_id for s in merged.sources]
+    assert len(source_ids) == len(set(source_ids)), "Merged pack should not have duplicate source_ids"
+    assert "C1" in source_ids
+    assert "C2" in source_ids
+
+
+def test_expand_query_deterministic():
+    """_expand_query produces the same output across multiple calls (no set randomness)."""
+    from app.retrievers.curated_sqlite import _expand_query
+    results = set()
+    for _ in range(10):
+        results.add(_expand_query("US FONOP in the NSR"))
+    assert len(results) == 1, f"_expand_query is non-deterministic: got {len(results)} distinct results"
+
+
+def test_composer_reasoning_effort_config():
+    """COMPOSER_REASONING_EFFORT exists as a separate config from ANSWER_REASONING_EFFORT."""
+    from app.config import ANSWER_REASONING_EFFORT, COMPOSER_REASONING_EFFORT
+    assert ANSWER_REASONING_EFFORT == "low"
+    assert COMPOSER_REASONING_EFFORT == "medium"
+    assert ANSWER_REASONING_EFFORT != COMPOSER_REASONING_EFFORT
+
+
+def test_extract_reasoning_with_reasoning_items():
+    """extract_reasoning extracts text from reasoning output items."""
+    from app.llm.client import extract_reasoning
+
+    # Mock a response object with reasoning items
+    class MockSummary:
+        def __init__(self, text):
+            self.text = text
+
+    class MockReasoningItem:
+        def __init__(self, summaries):
+            self.type = "reasoning"
+            self.summary = [MockSummary(t) for t in summaries]
+
+    class MockTextItem:
+        def __init__(self):
+            self.type = "message"
+            self.content = []
+
+    class MockResp:
+        def __init__(self, items):
+            self.output = items
+
+    # Response with reasoning items
+    resp = MockResp([
+        MockReasoningItem(["The user asks about Arctic policy.", "I need to check evidence."]),
+        MockTextItem(),
+        MockReasoningItem(["Final verification step."]),
+    ])
+    result = extract_reasoning(resp)
+    assert len(result) == 3
+    assert result[0] == "The user asks about Arctic policy."
+    assert result[1] == "I need to check evidence."
+    assert result[2] == "Final verification step."
+
+
+def test_extract_reasoning_empty():
+    """extract_reasoning returns empty list when no reasoning items exist."""
+    from app.llm.client import extract_reasoning
+
+    class MockTextItem:
+        def __init__(self):
+            self.type = "message"
+            self.content = []
+
+    class MockResp:
+        def __init__(self, items):
+            self.output = items
+
+    # Response with no reasoning items
+    resp = MockResp([MockTextItem()])
+    assert extract_reasoning(resp) == []
+
+    # Response with empty output
+    resp2 = MockResp([])
+    assert extract_reasoning(resp2) == []
+
+    # Response with no output attribute
+    class EmptyResp:
+        pass
+    assert extract_reasoning(EmptyResp()) == []
+
+
+def test_extract_reasoning_none_summary():
+    """extract_reasoning handles reasoning items with empty or None summary."""
+    from app.llm.client import extract_reasoning
+
+    class MockReasoningItem:
+        def __init__(self, summary):
+            self.type = "reasoning"
+            self.summary = summary
+
+    class MockResp:
+        def __init__(self, items):
+            self.output = items
+
+    resp = MockResp([MockReasoningItem(None), MockReasoningItem([])])
+    assert extract_reasoning(resp) == []
+
+
+# ═══════════════════════════════════════════════════
+#  TEXT UTILS — Sanitization & Cleaning
+# ═══════════════════════════════════════════════════
+
+def test_sanitize_text_control_chars():
+    """sanitize_text removes control characters but keeps newlines and tabs."""
+    from app.text_utils import sanitize_text
+    # Control chars \x00-\x08 are stripped (without space replacement)
+    result = sanitize_text("Hello\x00\x01World")
+    assert "Hello" in result
+    assert "World" in result
+    assert "\x00" not in result
+    assert "\x07" not in sanitize_text("Hello\x07World")  # Bell char removed
+
+
+def test_sanitize_text_html_entities():
+    """sanitize_text resolves HTML entities."""
+    from app.text_utils import sanitize_text
+    assert sanitize_text("5 &gt; 3 &amp; 2 &lt; 4") == "5 > 3 & 2 < 4"
+    assert sanitize_text("&nbsp;hello&nbsp;") == "hello"  # NFKC turns nbsp to space
+
+
+def test_sanitize_text_unicode_normalization():
+    """sanitize_text applies NFKC normalization."""
+    from app.text_utils import sanitize_text
+    # Fullwidth chars → ASCII
+    result = sanitize_text("\uff21\uff22\uff23")  # fullwidth ABC
+    assert result == "ABC"
+
+
+def test_sanitize_text_replacement_chars():
+    """sanitize_text removes Unicode replacement characters."""
+    from app.text_utils import sanitize_text
+    assert sanitize_text("Hello \ufffd World \ufffd") == "Hello World"
+
+
+def test_sanitize_text_repeated_chars():
+    """sanitize_text collapses long repeated character runs."""
+    from app.text_utils import sanitize_text
+    assert "=" * 10 not in sanitize_text("=" * 50 + " Section " + "=" * 50)
+    # Should keep at most 3 repeats
+    result = sanitize_text("=" * 20)
+    assert len(result) == 3
+
+
+def test_sanitize_text_pdf_page_markers():
+    """sanitize_text removes common PDF page markers."""
+    from app.text_utils import sanitize_text
+    text = "Some content.\nPage 3 of 12\nMore content."
+    result = sanitize_text(text)
+    assert "Page 3 of 12" not in result
+    assert "Some content" in result
+    assert "More content" in result
+
+
+def test_sanitize_text_whitespace():
+    """sanitize_text normalizes whitespace."""
+    from app.text_utils import sanitize_text
+    assert sanitize_text("  hello    world  ") == "hello world"
+    assert sanitize_text("a\n\n\n\n\nb") == "a\n\nb"  # Collapse 5 newlines to 2
+
+
+def test_sanitize_text_empty():
+    """sanitize_text handles empty/None input."""
+    from app.text_utils import sanitize_text
+    assert sanitize_text("") == ""
+    assert sanitize_text(None) == ""
+
+
+def test_sanitize_chunk_collapses_newlines():
+    """sanitize_chunk collapses all newlines to spaces for dense LLM input."""
+    from app.text_utils import sanitize_chunk
+    text = "Line 1.\nLine 2.\n\nLine 3."
+    result = sanitize_chunk(text)
+    assert "\n" not in result
+    assert "Line 1." in result and "Line 2." in result and "Line 3." in result
+
+
+def test_is_garbled_clean_text():
+    """is_garbled returns False for clean English text."""
+    from app.text_utils import is_garbled
+    assert not is_garbled("The Arctic Council meets annually to discuss policy.")
+    assert not is_garbled("UNCLOS Article 76 defines the continental shelf.")
+
+
+def test_is_garbled_mojibake():
+    """is_garbled detects mojibake (encoding corruption)."""
+    from app.text_utils import is_garbled
+    # Simulate mojibake: random non-ASCII mixed with ASCII
+    mojibake = "The Arctic Councilé§\x80ä¼\x9a meets annually"
+    assert is_garbled(mojibake)
+
+
+def test_is_garbled_replacement_chars():
+    """is_garbled detects text with replacement characters."""
+    from app.text_utils import is_garbled
+    bad = "Policy \ufffd document \ufffd section \ufffd"
+    assert is_garbled(bad)
+
+
+def test_is_garbled_short_text():
+    """is_garbled returns False for very short text (not enough signal)."""
+    from app.text_utils import is_garbled
+    assert not is_garbled("hello")
+    assert not is_garbled("")
+
+
+def test_safe_truncate_at_sentence():
+    """safe_truncate cuts at sentence boundary when possible."""
+    from app.text_utils import safe_truncate
+    text = "First sentence. Second sentence. Third sentence is much longer than the others."
+    result = safe_truncate(text, 40)
+    assert result.endswith(".")
+    assert len(result) <= 40
+
+
+def test_safe_truncate_at_word():
+    """safe_truncate cuts at word boundary when no sentence boundary available."""
+    from app.text_utils import safe_truncate
+    text = "OneVeryLongWordThatNeedsATruncation and more words follow"
+    result = safe_truncate(text, 50)
+    assert len(result) <= 50
+    assert not result.endswith(" ")
+
+
+def test_safe_truncate_short_text():
+    """safe_truncate returns text unchanged when under limit."""
+    from app.text_utils import safe_truncate
+    assert safe_truncate("short text", 100) == "short text"
+
+
+def test_sanitize_text_ligatures():
+    """sanitize_text replaces common ligatures."""
+    from app.text_utils import sanitize_text
+    # fi ligature
+    assert "fi" in sanitize_text("of\ufb01ce")
