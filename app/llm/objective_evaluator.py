@@ -6,7 +6,8 @@ Verdicts of SATISFIED or CONFLICT must include an evidence_quote and citations.
 import json
 import re
 
-from app.llm.client import get_openai_client, record_usage
+from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.text_utils import sanitize_chunk, sanitize_text, is_garbled, safe_truncate
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
@@ -105,7 +106,9 @@ def _build_eval_input(
 
     parts.append("EVIDENCE CHUNKS:")
     for c in evidence_chunks:
-        parts.append(f"  [{c['source_id']}] {c['text'][:1200]}")
+        clean = sanitize_chunk(c['text'])
+        if clean and not is_garbled(clean):
+            parts.append(f"  [{c['source_id']}] {safe_truncate(clean, 1200)}")
     parts.append("")
 
     return "\n".join(parts)
@@ -119,18 +122,20 @@ async def evaluate_objectives(
     objectives: list[dict],
     evidence_chunks: list[dict],
     valid_source_ids: set[str],
-) -> list[dict]:
+) -> tuple[list[dict], list[str]]:
     """
-    Evaluate a batch of objectives. Returns list of assessment dicts.
+    Evaluate a batch of objectives.
+    Returns (assessments, chain_of_thought) where assessments is a list of dicts
+    and chain_of_thought is a list of reasoning strings from the LLM.
     Validates that citations are in valid_source_ids and evidence_quotes are non-empty for SATISFIED/CONFLICT.
     """
     if not objectives:
-        return []
+        return [], []
 
     client = get_openai_client(openai_key)
     user_text = _build_eval_input(scenario_summary, actions, objectives, evidence_chunks)
 
-    resp = await client.responses.create(
+    resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[
             {"role": "system", "content": EVAL_PROMPT},
@@ -146,19 +151,18 @@ async def evaluate_objectives(
                 "schema": EVAL_SCHEMA,
             }
         },
-    )
+    ))
 
     record_usage(resp, model)
 
-    raw = getattr(resp, "output_text", None)
-    if raw is None:
-        raw = resp.output[0].content[0].text
+    raw = extract_response_text(resp)
+    chain_of_thought = extract_reasoning(resp)
 
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
         # If truncated, return INSUFFICIENT_EVIDENCE for all
-        return [
+        return ([
             {
                 "objective_id": obj["objective_id"],
                 "country": obj["country"],
@@ -171,7 +175,7 @@ async def evaluate_objectives(
                 "reasoning": "Evaluator response was truncated.",
             }
             for obj in objectives
-        ]
+        ], chain_of_thought)
 
     # Post-process: validate citations and evidence quotes
     assessments = parsed.get("assessments", [])
@@ -182,11 +186,14 @@ async def evaluate_objectives(
         obj = obj_map.get(a.get("objective_id", ""), {})
         verdict = a.get("verdict", "INSUFFICIENT_EVIDENCE")
 
-        # Strip any URLs from evidence_quote and enforce 240 char limit
-        eq = a.get("evidence_quote", "")
+        # Strip URLs, sanitize, and enforce 240 char limit on evidence_quote
+        eq = sanitize_text(a.get("evidence_quote", ""))
         if URL_RE.search(eq):
             eq = URL_RE.sub("", eq).strip()
-        eq = eq[:240]
+        # Reject garbled quotes entirely
+        if is_garbled(eq):
+            eq = ""
+        eq = safe_truncate(eq, 240)
 
         # Validate citations — max 2
         cites = [c for c in a.get("citations", []) if c in valid_source_ids][:2]
@@ -228,7 +235,7 @@ async def evaluate_objectives(
         # Truncate reasoning to one sentence
         reasoning = a.get("reasoning", "")
         if len(reasoning) > 200:
-            reasoning = reasoning[:197] + "..."
+            reasoning = safe_truncate(reasoning, 197) + "..."
 
         validated.append({
             "objective_id": a.get("objective_id", ""),
@@ -265,4 +272,4 @@ async def evaluate_objectives(
                 if "[Single source]" not in v.get("reasoning", ""):
                     v["reasoning"] = v["reasoning"] + " [Single source]"
 
-    return validated
+    return validated, chain_of_thought
