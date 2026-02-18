@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.config import CURATED_DB_PATH
+from app.text_utils import sanitize_text
 
 # Heuristic: sentences containing these markers are likely objective statements
 OBJECTIVE_MARKERS = re.compile(
@@ -66,64 +67,100 @@ def _is_false_positive(sent: str) -> bool:
         return True
     return False
 
-# Country detection patterns
+# ── Source URL → country mapping ──────────────────────────────────
+# Strong signal: if the source URL is from a government domain, trust it.
+_URL_COUNTRY_RULES: list[tuple[re.Pattern, str]] = [
+    # US government
+    (re.compile(r'(\.gov(/|$)|\.mil(/|$)|whitehouse|state\.gov|arctic\.gov|noaa\.gov|doi\.gov|treasury\.gov|dhs\.gov|epa\.gov|energy\.gov|nsf\.gov|denali\.gov|govinfo\.gov|iarpccollaborations\.org|tedstevensarcticcenter\.org)', re.IGNORECASE), "US"),
+    # Norway government
+    (re.compile(r'(regjeringen\.no|stortinget\.no|samediggi\.no|sodir\.no|sysselmesteren\.no|domstol\.no|etterretningstjenesten\.no|npolar\.no|hi\.no|barents\.no|pst\.no)', re.IGNORECASE), "Norway"),
+    # Russia government
+    (re.compile(r'(kremlin\.ru|government\.ru|arctic-russia\.ru|\.ru(/|$))', re.IGNORECASE), "Russia"),
+    # Sweden government
+    (re.compile(r'(government\.se|riksdagen\.se|naturvardsverket\.se|sweden\.se|umu\.se)', re.IGNORECASE), "Sweden"),
+    # Finland government
+    (re.compile(r'(valtioneuvosto\.fi|government\.fi|\.fi(/|$))', re.IGNORECASE), "Finland"),
+    # Iceland government
+    (re.compile(r'(government\.is|arcticiceland\.is)', re.IGNORECASE), "Iceland"),
+    # Denmark / Greenland government
+    (re.compile(r'(naalakkersuisut\.gl|stm\.dk|\.dk(/|$)|\.gl(/|$))', re.IGNORECASE), "Denmark"),
+    # Canada government
+    (re.compile(r'(canada\.ca|\.gc\.ca)', re.IGNORECASE), "Canada"),
+]
+
+
+def _detect_country_from_url(url: str) -> str | None:
+    """Return country if URL clearly belongs to a national government domain."""
+    if not url:
+        return None
+    for pattern, country in _URL_COUNTRY_RULES:
+        if pattern.search(url):
+            return country
+    return None
+
+
+# Country detection patterns — text-based (used when URL hint is absent)
+# NOTE: "Sámi" alone no longer maps to Sweden — it's ambiguous across NO/SE/FI.
 COUNTRY_PATTERNS = {
-    "US": re.compile(r'\b(United\s+States|U\.?S\.?A?\.?|American|US\s+(?:Navy|Coast\s+Guard|DoD|Department|NOAA|EPA|DOI|State\s+Department))\b', re.IGNORECASE),
-    "Russia": re.compile(r'\b(Russia|Russian\s+Federation|Kremlin|Rosatom|Northern\s+Fleet)\b', re.IGNORECASE),
-    "Norway": re.compile(r'\b(Norway|Norwegian|Norw\.|Svalbard|Barents)\b', re.IGNORECASE),
-    "Denmark": re.compile(r'\b(Denmark|Danish|Greenland|Naalakkersuisut|Kingdom\s+of\s+Denmark)\b', re.IGNORECASE),
-    "Sweden": re.compile(r'\b(Sweden|Swedish|S[aá]mi)\b', re.IGNORECASE),
-    "Finland": re.compile(r'\b(Finland|Finnish)\b', re.IGNORECASE),
-    "Iceland": re.compile(r'\b(Iceland|Icelandic|Althingi)\b', re.IGNORECASE),
-    "Canada": re.compile(r'\b(Canada|Canadian)\b', re.IGNORECASE),
-    "China": re.compile(r'\b(China|Chinese|PRC|Beijing)\b', re.IGNORECASE),
+    "US": re.compile(r'\b(United\s+States|U\.?S\.?A?\.?|American|Alaska|US\s+(?:Navy|Coast\s+Guard|DoD|Department|NOAA|EPA|DOI|State\s+Department)|NORTHCOM|INDOPACOM|Denali\s+Commission)\b', re.IGNORECASE),
+    "Russia": re.compile(r'\b(Russia|Russian\s+Federation|Kremlin|Rosatom|Northern\s+Fleet|Moscow)\b', re.IGNORECASE),
+    "Norway": re.compile(r'\b(Norway|Norwegian|Svalbard|Barents|Sámediggi|Sysselmester|Kystvakten|Forsvaret|regjeringen)\b', re.IGNORECASE),
+    "Denmark": re.compile(r'\b(Denmark|Danish|Greenland|Naalakkersuisut|Kingdom\s+of\s+Denmark|Inatsisartut|Faroe)\b', re.IGNORECASE),
+    "Sweden": re.compile(r'\b(Sweden|Swedish|Riksdag|Gotland)\b', re.IGNORECASE),
+    "Finland": re.compile(r'\b(Finland|Finnish|Helsinki|Lapland\s+(?:brigade|border))\b', re.IGNORECASE),
+    "Iceland": re.compile(r'\b(Iceland|Icelandic|Althingi|Reykjavik|Keflavik)\b', re.IGNORECASE),
+    "Canada": re.compile(r'\b(Canada|Canadian|Ottawa|Northwest\s+Passage|Nunavut|Inuit\s+(?:Tapiriit|Circumpolar))\b', re.IGNORECASE),
+    "China": re.compile(r'\b(China|Chinese|PRC|Beijing|Polar\s+Silk\s+Road|Xuelong)\b', re.IGNORECASE),
 }
 
-# Agency detection patterns
+# Agency detection patterns — TIGHTENED to avoid cross-country bleed.
+# Rule: each pattern must include country-specific terms or named entities.
+# Generic terms like "emission", "indigenous rights", "economic impact" are REMOVED.
 AGENCY_PATTERNS = {
     "US": {
-        "DoD": re.compile(r'\b(DoD|Department\s+of\s+Defense|Pentagon|U\.?S\.?\s*Navy|Coast\s+Guard|USCG|military|armed\s+forces|FONOP|freedom\s+of\s+navigation|naval|NORTHCOM|INDOPACOM|EUCOM)\b', re.IGNORECASE),
-        "State Department": re.compile(r'\b(State\s+Department|Secretary\s+of\s+State|diplom|foreign\s+(?:policy|affairs|relations)|ambassador|bilateral|multilateral|treaty|international\s+law|UNCLOS)\b', re.IGNORECASE),
-        "DHS": re.compile(r'\b(DHS|Department\s+of\s+Homeland\s+Security|homeland\s+security|critical\s+infrastructure|border\s+security|aviation\s+security|maritime\s+security|cybersecurity|TSA|Coast\s+Guard\s+(?:security|patrol))\b', re.IGNORECASE),
-        "Treasury": re.compile(r'\b(Treasury|Department\s+of\s+the\s+Treasury|sanction|financial\s+enforcement|OFAC|anti-money\s+laundering|sanctions?\s+evasion|economic\s+sanction|financial\s+intelligence)\b', re.IGNORECASE),
-        "NOAA": re.compile(r'\b(NOAA|National\s+Oceanic|weather|ocean|marine\s+(?:research|science)|hydrographic|sea\s+ice|climate\s+(?:monitoring|research))\b', re.IGNORECASE),
-        "DOI": re.compile(r'\b(DOI|Department\s+of\s+(?:the\s+)?Interior|BLM|Fish\s+and\s+Wildlife|BOEM|offshore\s+leasing|wildlife\s+refuge)\b', re.IGNORECASE),
-        "DOE": re.compile(r'\b(DOE|Department\s+of\s+Energy|energy\s+(?:security|development|independence)|nuclear\s+(?:energy|power)|icebreaker\s+(?:fleet|program))\b', re.IGNORECASE),
-        "EPA": re.compile(r'\b(EPA|Environmental\s+Protection\s+Agency|environmental\s+(?:protection|regulation|standard)|pollution|emission)\b', re.IGNORECASE),
-        "NSC": re.compile(r'\b(NSC|National\s+Security\s+Council|national\s+security\s+(?:strategy|interest|objective|priority))\b', re.IGNORECASE),
-        "Commerce Department": re.compile(r'\b(Commerce\s+Department|trade\s+(?:route|policy)|shipping\s+(?:lane|operator|industry)|commercial\s+(?:shipping|transit|navigation|operator|vessel)|economic\s+(?:impact|burden|interest))\b', re.IGNORECASE),
-        "NASA": re.compile(r'\b(NASA|satellite|remote\s+sensing|earth\s+observation)\b', re.IGNORECASE),
+        "DoD": re.compile(r'\b(DoD|Department\s+of\s+Defense|Pentagon|U\.?S\.?\s*Navy|USCG|U\.?S\.?\s+(?:military|armed\s+forces)|FONOP|NORTHCOM|INDOPACOM|EUCOM)\b', re.IGNORECASE),
+        "State Department": re.compile(r'\b(State\s+Department|Secretary\s+of\s+State|U\.?S\.?\s+(?:diplom|foreign\s+policy)|UNCLOS)\b', re.IGNORECASE),
+        "DHS": re.compile(r'\b(DHS|Department\s+of\s+Homeland\s+Security|TSA|U\.?S\.?\s+(?:homeland|border)\s+security)\b', re.IGNORECASE),
+        "Treasury": re.compile(r'\b(U\.?S\.?\s+Treasury|Department\s+of\s+the\s+Treasury|OFAC|U\.?S\.?\s+sanctions?)\b', re.IGNORECASE),
+        "NOAA": re.compile(r'\b(NOAA|National\s+Oceanic|National\s+Weather\s+Service)\b', re.IGNORECASE),
+        "DOI": re.compile(r'\b(DOI|Department\s+of\s+(?:the\s+)?Interior|BLM|Bureau\s+of\s+Land|Fish\s+and\s+Wildlife|BOEM|wildlife\s+refuge)\b', re.IGNORECASE),
+        "DOE": re.compile(r'\b(DOE|Department\s+of\s+Energy|U\.?S\.?\s+energy\s+(?:security|independence))\b', re.IGNORECASE),
+        "EPA": re.compile(r'\b(EPA|Environmental\s+Protection\s+Agency)\b', re.IGNORECASE),
+        "NSC": re.compile(r'\b(NSC|National\s+Security\s+Council|U\.?S\.?\s+national\s+security)\b', re.IGNORECASE),
+        "Commerce Department": re.compile(r'\b(Commerce\s+Department|Department\s+of\s+Commerce|U\.?S\.?\s+(?:trade|commercial)\s+(?:policy|interest))\b', re.IGNORECASE),
+        "NASA": re.compile(r'\b(NASA)\b', re.IGNORECASE),
+        "Coast Guard": re.compile(r'\b(U\.?S\.?\s+Coast\s+Guard|USCG)\b', re.IGNORECASE),
         "Arctic Executive Steering Committee": re.compile(r'\b(AESC|Arctic\s+Executive|interagency\s+Arctic)\b', re.IGNORECASE),
     },
     "Norway": {
-        "Ministry of Defence": re.compile(r'\b(Norwegian\s+(?:military|defence|armed\s+forces)|Forsvaret|Ministry\s+of\s+Defence|Norwegian\s+Navy|border\s+guard|surveillance|NATO\s+(?:ally|member))\b', re.IGNORECASE),
-        "Ministry of Foreign Affairs": re.compile(r'\b(Norwegian\s+(?:foreign|diplomacy)|Ministry\s+of\s+Foreign\s+Affairs|High\s+North|northern\s+(?:policy|strategy|dimension)|Barents\s+cooperation|Nordic\s+Council)\b', re.IGNORECASE),
-        "Ministry of Justice": re.compile(r'\b(Ministry\s+of\s+Justice|Justisdepartementet|Norwegian\s+(?:police|prosecution)|legal\s+authority|investigation|law\s+enforcement|criminal\s+justice)\b', re.IGNORECASE),
-        "Norwegian Coast Guard": re.compile(r'\b(Norwegian\s+Coast\s+Guard|Kystvakten|maritime\s+(?:patrol|enforcement|surveillance)|vessel\s+(?:inspection|detention|control)|fisheries\s+(?:inspection|enforcement))\b', re.IGNORECASE),
-        "Sámediggi": re.compile(r'\b(Sámediggi|Norwegian\s+S[aá]mi\s+Parliament|S[aá]mi\s+(?:Parliament|people|community|rights)|indigenous\s+(?:consultation|rights|self-determination)|reindeer\s+(?:herding|grazing)|traditional\s+lands)\b', re.IGNORECASE),
-        "Ministry of Trade and Fisheries": re.compile(r'\b(fisher|aquaculture|marine\s+(?:harvest|resource)|fish\s+stock|quota|Svalbard\s+(?:fisheries|protection\s+zone))\b', re.IGNORECASE),
-        "Ministry of Economic Affairs": re.compile(r'\b(Economic\s+Affairs|Nærings|trade\s+(?:ministry|department)|economic\s+(?:development|impact|policy|interest)|business\s+(?:development|regulation))\b', re.IGNORECASE),
-        "Norwegian Petroleum Directorate": re.compile(r'\b(NPD|petroleum\s+directorate|oil\s+and\s+gas|continental\s+shelf|offshore\s+(?:drilling|exploration)|Statoil|Equinor)\b', re.IGNORECASE),
-        "Norwegian Polar Institute": re.compile(r'\b(Polar\s+Institute|polar\s+research|MOSJ|Svalbard\s+(?:research|science))\b', re.IGNORECASE),
-        "Ministry of Climate and Environment": re.compile(r'\b(climate\s+(?:policy|change|adaptation)|environment\s+(?:ministry|protection)|biodiversity|conservation|marine\s+protected)\b', re.IGNORECASE),
-        "Governor of Svalbard": re.compile(r'\b(Sysselmann|Sysselmester|Governor\s+of\s+Svalbard|Svalbard\s+(?:Treaty|administration|governance))\b', re.IGNORECASE),
+        "Ministry of Defence": re.compile(r'\b(Norwegian\s+(?:military|defence|armed\s+forces|Navy)|Forsvaret|Norwegian\s+border\s+guard)\b', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(Norwegian\s+(?:foreign|diplomacy)|Norway.{0,15}Ministry\s+of\s+Foreign|High\s+North|Barents\s+cooperation|Nordic\s+Council)\b', re.IGNORECASE),
+        "Ministry of Justice": re.compile(r'\b(Justisdepartementet|Norwegian\s+(?:police|prosecution|Ministry\s+of\s+Justice))\b', re.IGNORECASE),
+        "Norwegian Coast Guard": re.compile(r'\b(Norwegian\s+Coast\s+Guard|Kystvakten)\b', re.IGNORECASE),
+        "Sámediggi": re.compile(r'\b(Sámediggi|Norwegian\s+S[aá]mi\s+Parliament)\b', re.IGNORECASE),
+        "Ministry of Trade and Fisheries": re.compile(r'\b(Norwegian\s+(?:fisher|aquaculture)|Svalbard\s+(?:fisheries|protection\s+zone)|Norway.{0,15}fish)\b', re.IGNORECASE),
+        "Ministry of Economic Affairs": re.compile(r'\b(Nærings|Norwegian\s+(?:Economic\s+Affairs|trade\s+ministry))\b', re.IGNORECASE),
+        "Norwegian Petroleum Directorate": re.compile(r'\b(NPD|Norwegian\s+petroleum|Equinor|Statoil|Norway.{0,15}(?:oil\s+and\s+gas|continental\s+shelf))\b', re.IGNORECASE),
+        "Norwegian Polar Institute": re.compile(r'\b(Norwegian\s+Polar\s+Institute|MOSJ|Svalbard\s+(?:research|science))\b', re.IGNORECASE),
+        "Ministry of Climate and Environment": re.compile(r'\b(Norway.{0,15}(?:climate|environment)\s+(?:ministry|policy)|Norwegian\s+(?:environment|climate)\s+(?:ministry|agency))\b', re.IGNORECASE),
+        "Governor of Svalbard": re.compile(r'\b(Sysselmann|Sysselmester|Governor\s+of\s+Svalbard)\b', re.IGNORECASE),
     },
     "Russia": {
-        "Ministry of Defence": re.compile(r'\b(Russian\s+(?:military|armed\s+forces|navy)|Northern\s+Fleet|naval\s+(?:doctrine|base|presence)|military\s+(?:buildup|modernization|base))\b', re.IGNORECASE),
-        "Rosatom": re.compile(r'\b(Rosatom|nuclear\s+icebreaker|Northern\s+Sea\s+Route\s+(?:administration|authority)|NSR\s+(?:administration|transit|permit))\b', re.IGNORECASE),
-        "Ministry of Natural Resources": re.compile(r'\b(natural\s+resources|mineral\s+(?:extraction|development)|continental\s+shelf\s+(?:claim|submission)|Lomonosov\s+Ridge|seabed\s+claim)\b', re.IGNORECASE),
-        "Ministry of Foreign Affairs": re.compile(r'\b(Russian\s+(?:foreign|diplom)|Lavrov|Russian\s+(?:position|stance|claim)|sovereignty\s+(?:claim|assertion)|territorial\s+(?:claim|water|integrity))\b', re.IGNORECASE),
-        "Ministry of Transport": re.compile(r'\b(transit\s+(?:passage|right|route)|shipping\s+(?:lane|regulation|permit)|navigation\s+(?:law|regulation|requirement|restriction))\b', re.IGNORECASE),
+        "Ministry of Defence": re.compile(r'\b(Russian\s+(?:military|armed\s+forces|navy)|Northern\s+Fleet|Russia.{0,15}(?:military|naval)\s+(?:buildup|modernization|base|doctrine))\b', re.IGNORECASE),
+        "Rosatom": re.compile(r'\b(Rosatom|nuclear\s+icebreaker|NSR\s+(?:administration|authority)|Northern\s+Sea\s+Route\s+(?:administration|authority))\b', re.IGNORECASE),
+        "Ministry of Natural Resources": re.compile(r'\b(Russia.{0,15}natural\s+resources|Lomonosov\s+Ridge|Russia.{0,15}(?:continental\s+shelf|seabed)\s+claim)\b', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(Russian\s+(?:foreign|diplom)|Lavrov|Russia.{0,15}(?:sovereignty|territorial)\s+(?:claim|assertion))\b', re.IGNORECASE),
+        "Ministry of Transport": re.compile(r'\b(Russia.{0,15}(?:transit|shipping|navigation)\s+(?:law|regulation|permit|requirement))\b', re.IGNORECASE),
     },
     "Denmark": {
-        "Ministry of Foreign Affairs": re.compile(r'\b(Danish\s+(?:foreign|diplomacy)|Kingdom\s+Strategy|Danish\s+(?:Arctic|defense)|Faroe|realm)\b', re.IGNORECASE),
-        "Naalakkersuisut": re.compile(r'\b(Naalakkersuisut|Greenland\s+(?:government|self-government|Home\s+Rule|premier|parliament)|Inatsisartut)\b', re.IGNORECASE),
-        "Danish Defence": re.compile(r'\b(Danish\s+(?:military|defence|navy)|Joint\s+Arctic\s+Command|Thule|Station\s+Nord)\b', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(Danish\s+(?:foreign|diplomacy)|Kingdom\s+Strategy|Danish\s+Arctic)\b', re.IGNORECASE),
+        "Naalakkersuisut": re.compile(r'\b(Naalakkersuisut|Greenland\s+(?:government|self-government|Home\s+Rule|parliament)|Inatsisartut)\b', re.IGNORECASE),
+        "Danish Defence": re.compile(r'\b(Danish\s+(?:military|defence|navy)|Joint\s+Arctic\s+Command|Thule\s+(?:Air|Base)|Station\s+Nord)\b', re.IGNORECASE),
     },
     "Sweden": {
         "Ministry of Foreign Affairs": re.compile(r'\b(Swedish\s+(?:foreign|Arctic|government)\s+(?:policy|strategy|position)|Sweden.{0,20}(?:policy|strategy))\b', re.IGNORECASE),
-        "Sami Parliament": re.compile(r'\b(S[aá]mi\s+(?:Parliament|people|community|rights)|indigenous\s+(?:rights|people|self-determination)|reindeer\s+herding)\b', re.IGNORECASE),
-        "Swedish Armed Forces": re.compile(r'\b(Swedish\s+(?:military|armed\s+forces|navy|defence)|Gotland|total\s+defence)\b', re.IGNORECASE),
+        "Sami Parliament": re.compile(r'\b(Swedish\s+S[aá]mi|Sweden.{0,30}S[aá]mi|S[aá]mi\s+Parliament\s+(?:of|in)\s+Sweden|Sametinget)\b', re.IGNORECASE),
+        "Swedish Armed Forces": re.compile(r'\b(Swedish\s+(?:military|armed\s+forces|navy|defence)|Gotland|Sweden.{0,15}total\s+defence)\b', re.IGNORECASE),
     },
     "Finland": {
         "Ministry of Foreign Affairs": re.compile(r'\b(Finnish\s+(?:foreign|Arctic|government)|Finland.{0,20}(?:policy|strategy))\b', re.IGNORECASE),
@@ -131,11 +168,11 @@ AGENCY_PATTERNS = {
     },
     "Iceland": {
         "Ministry of Foreign Affairs": re.compile(r'\b(Icelandic\s+(?:foreign|government|Arctic)|Iceland.{0,20}(?:policy|strategy))\b', re.IGNORECASE),
-        "Icelandic Coast Guard": re.compile(r'\b(Icelandic\s+(?:Coast\s+Guard|maritime)|Keflavik)\b', re.IGNORECASE),
+        "Icelandic Coast Guard": re.compile(r'\b(Icelandic\s+Coast\s+Guard|Keflavik)\b', re.IGNORECASE),
     },
     "Canada": {
-        "DND": re.compile(r'\b(Canadian\s+(?:military|armed\s+forces|navy|defence)|DND|NORAD|Northwest\s+Passage|Canadian\s+Arctic\s+(?:sovereignty|patrol))\b', re.IGNORECASE),
-        "Global Affairs Canada": re.compile(r'\b(Canadian\s+(?:foreign|diplomacy)|Global\s+Affairs|Arctic\s+Council\s+(?:chair|leadership))\b', re.IGNORECASE),
+        "DND": re.compile(r'\b(Canadian\s+(?:military|armed\s+forces|navy|defence)|DND|NORAD|Canadian\s+Arctic\s+(?:sovereignty|patrol))\b', re.IGNORECASE),
+        "Global Affairs Canada": re.compile(r'\b(Canadian\s+(?:foreign|diplomacy)|Global\s+Affairs\s+Canada)\b', re.IGNORECASE),
     },
     "China": {
         "Ministry of Foreign Affairs": re.compile(r'\b(Chinese\s+(?:foreign|diplomacy|government)|near-Arctic\s+state|Polar\s+Silk\s+Road|Belt\s+and\s+Road)\b', re.IGNORECASE),
@@ -153,27 +190,106 @@ def _obj_id(country: str, text: str) -> str:
     return f"{country[:2].upper()}-{h}"
 
 
-def _detect_country(text: str) -> str:
-    scores = {}
+def _detect_country(text: str, url_hint: str | None = None) -> str:
+    """Detect country from text, optionally boosted by source URL hint."""
+    scores: dict[str, float] = {}
     for country, pat in COUNTRY_PATTERNS.items():
         matches = pat.findall(text)
         if matches:
             scores[country] = len(matches)
+    # URL hint is a strong signal — boost by 3 points
+    if url_hint and url_hint in scores:
+        scores[url_hint] += 3.0
+    elif url_hint and url_hint not in scores:
+        # URL says this country but text doesn't mention it at all —
+        # still give it a baseline so it can win over weak text matches
+        scores[url_hint] = 2.0
     if not scores:
         return "Unknown"
     return max(scores, key=scores.get)
 
 
+# Soft (topic-based) agency patterns — used ONLY when country is already confirmed.
+# These use generic domain terms that would be dangerous without country certainty.
+_SOFT_AGENCY_PATTERNS = {
+    "US": {
+        "DoD": re.compile(r'\b(military|armed\s+forces|naval|defense|defence|Coast\s+Guard|freedom\s+of\s+navigation|icebreaker)', re.IGNORECASE),
+        "State Department": re.compile(r'\b(diplom|foreign\s+(?:policy|affairs|relations)|ambassador|bilateral|multilateral|treaty|international\s+law)', re.IGNORECASE),
+        "DHS": re.compile(r'\b(homeland\s+security|critical\s+infrastructure|border\s+(?:security|control)|cybersecurity|maritime\s+security)', re.IGNORECASE),
+        "Treasury": re.compile(r'\b(sanction|financial\s+enforcement|economic\s+sanction)', re.IGNORECASE),
+        "NOAA": re.compile(r'\b(ocean|marine\s+(?:research|science)|sea\s+ice|climate\s+(?:monitoring|research|observation)|weather|hydrographic)', re.IGNORECASE),
+        "DOI": re.compile(r'\b(offshore\s+leasing|wildlife\s+refuge|land\s+management|subsistence|indigenous\s+(?:rights|people|community))', re.IGNORECASE),
+        "EPA": re.compile(r'\b(environmental\s+(?:protection|regulation|standard)|pollution|emission|clean\s+(?:air|water))', re.IGNORECASE),
+        "NSC": re.compile(r'\b(national\s+security|security\s+(?:strategy|interest|objective|priority))', re.IGNORECASE),
+        "Commerce Department": re.compile(r'\b(trade\s+(?:route|policy)|shipping\s+(?:lane|operator|industry)|commercial\s+(?:shipping|transit|navigation)|economic\s+(?:impact|interest))', re.IGNORECASE),
+    },
+    "Norway": {
+        "Ministry of Defence": re.compile(r'\b(military|defence|defense|armed\s+forces|border\s+guard|surveillance|NATO)', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|diplomacy|High\s+North|northern\s+(?:policy|strategy|dimension)|Barents\s+cooperation|Nordic)', re.IGNORECASE),
+        "Sámediggi": re.compile(r'\b(S[aá]mi|indigenous\s+(?:consultation|rights|people|self-determination)|reindeer\s+(?:herding|grazing)|traditional\s+lands)', re.IGNORECASE),
+        "Ministry of Trade and Fisheries": re.compile(r'\b(fisher|aquaculture|marine\s+(?:harvest|resource)|fish\s+stock|quota)', re.IGNORECASE),
+        "Norwegian Petroleum Directorate": re.compile(r'\b(petroleum|oil\s+and\s+gas|continental\s+shelf|offshore\s+(?:drilling|exploration))', re.IGNORECASE),
+        "Ministry of Climate and Environment": re.compile(r'\b(climate|environment|biodiversity|conservation|marine\s+protected|emission|pollution)', re.IGNORECASE),
+        "Norwegian Coast Guard": re.compile(r'\b(maritime\s+(?:patrol|enforcement|surveillance)|vessel\s+(?:inspection|detention|control)|fisheries\s+(?:inspection|enforcement))', re.IGNORECASE),
+        "Ministry of Justice": re.compile(r'\b(legal\s+authority|investigation|law\s+enforcement|criminal\s+justice|police|prosecution)', re.IGNORECASE),
+    },
+    "Russia": {
+        "Ministry of Defence": re.compile(r'\b(military|armed\s+forces|navy|naval|buildup|modernization|base|garrison)', re.IGNORECASE),
+        "Rosatom": re.compile(r'\b(nuclear|icebreaker|Northern\s+Sea\s+Route|NSR)', re.IGNORECASE),
+        "Ministry of Natural Resources": re.compile(r'\b(natural\s+resources|mineral|continental\s+shelf|seabed|oil\s+and\s+gas|extraction)', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|diplomacy|sovereignty|territorial|international)', re.IGNORECASE),
+        "Ministry of Transport": re.compile(r'\b(transit|shipping|navigation\s+(?:law|regulation|permit)|maritime\s+regulation)', re.IGNORECASE),
+    },
+    "Denmark": {
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|diplomacy|Arctic\s+(?:strategy|policy)|Kingdom|realm)', re.IGNORECASE),
+        "Naalakkersuisut": re.compile(r'\b(Greenland|self-government|Home\s+Rule|indigenous|mineral|rare\s+earth)', re.IGNORECASE),
+        "Danish Defence": re.compile(r'\b(military|defence|defense|navy|Joint\s+Arctic\s+Command)', re.IGNORECASE),
+    },
+    "Sweden": {
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|Arctic\s+(?:strategy|policy)|government\s+(?:policy|strategy)|cooperation|diplomacy)', re.IGNORECASE),
+        "Sami Parliament": re.compile(r'\b(S[aá]mi|indigenous|reindeer|herding|traditional\s+lands|mining\s+(?:rights|impact))', re.IGNORECASE),
+        "Swedish Armed Forces": re.compile(r'\b(military|defence|defense|armed\s+forces|total\s+defence|security\s+policy|NATO)', re.IGNORECASE),
+    },
+    "Finland": {
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|Arctic\s+(?:strategy|policy)|cooperation|diplomacy|EU)', re.IGNORECASE),
+        "Finnish Defence Forces": re.compile(r'\b(military|defence|defense|armed|border\s+guard|NATO|security)', re.IGNORECASE),
+    },
+    "Iceland": {
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|Arctic\s+(?:strategy|policy)|cooperation|diplomacy)', re.IGNORECASE),
+        "Icelandic Coast Guard": re.compile(r'\b(maritime|coast\s+guard|patrol|SAR|search\s+and\s+rescue)', re.IGNORECASE),
+    },
+    "Canada": {
+        "DND": re.compile(r'\b(military|defence|defense|armed\s+forces|NORAD|sovereignty\s+patrol|Arctic\s+sovereignty)', re.IGNORECASE),
+        "Global Affairs Canada": re.compile(r'\b(foreign|diplomacy|Arctic\s+Council|cooperation|international)', re.IGNORECASE),
+    },
+    "China": {
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|diplomacy|near-Arctic|cooperation|Silk\s+Road|observer)', re.IGNORECASE),
+        "PLA Navy": re.compile(r'\b(military|naval|navy|Xuelong|icebreaker|expedition)', re.IGNORECASE),
+    },
+}
+
+
 def _detect_agency(country: str, sentence: str, chunk_text: str = "") -> str:
-    """Try to detect agency from sentence first, then fall back to full chunk context."""
+    """Try to detect agency from sentence first, then fall back to full chunk context.
+    Uses strict patterns first, then soft topic-based patterns as fallback."""
+    # Pass 1: strict patterns on sentence
     agencies = AGENCY_PATTERNS.get(country, {})
-    # First pass: match in the sentence itself
     for agency_name, pat in agencies.items():
         if pat.search(sentence):
             return agency_name
-    # Second pass: match in the broader chunk text
+    # Pass 2: strict patterns on chunk context
     if chunk_text and chunk_text != sentence:
         for agency_name, pat in agencies.items():
+            if pat.search(chunk_text):
+                return agency_name
+    # Pass 3: soft (topic-based) patterns on sentence — safe because country is confirmed
+    soft = _SOFT_AGENCY_PATTERNS.get(country, {})
+    for agency_name, pat in soft.items():
+        if pat.search(sentence):
+            return agency_name
+    # Pass 4: soft patterns on chunk context
+    if chunk_text and chunk_text != sentence:
+        for agency_name, pat in soft.items():
             if pat.search(chunk_text):
                 return agency_name
     return "(unmapped)"
@@ -188,18 +304,33 @@ def heuristic_extract(db_path: str) -> int:
     cur.execute("DELETE FROM objectives")
     cur.execute("DELETE FROM objectives_fts")
 
+    # Pre-build source_id → URL map for country hints
+    source_urls = {}
+    for row in cur.execute("SELECT source_id, canonical_url FROM sources").fetchall():
+        source_urls[row["source_id"]] = row["canonical_url"] or ""
+
+    # Pre-build source_id → country hint from URL
+    source_country_hints: dict[str, str | None] = {}
+    for sid, url in source_urls.items():
+        source_country_hints[sid] = _detect_country_from_url(url)
+
+    hinted = sum(1 for v in source_country_hints.values() if v)
+    print(f"Source URL hints: {hinted}/{len(source_country_hints)} sources have country hints")
+
     chunks = cur.execute("SELECT source_id, chunk_id, text, location FROM chunks").fetchall()
     print(f"Scanning {len(chunks)} chunks for objective statements...")
 
     count = 0
-    seen = set()
+    seen_text = set()  # Deduplicate by objective text (not by country:text)
 
     for chunk in chunks:
-        text = chunk["text"] or ""
+        text = sanitize_text(chunk["text"] or "")
+        source_id = chunk["source_id"]
+        url_hint = source_country_hints.get(source_id)
         sentences = SENTENCE_SPLIT.split(text)
 
         for sent in sentences:
-            sent = sent.strip()
+            sent = sanitize_text(sent.strip())
             if len(sent) < 30 or len(sent) > 500:
                 continue
             if not OBJECTIVE_MARKERS.search(sent):
@@ -207,21 +338,23 @@ def heuristic_extract(db_path: str) -> int:
             if _is_false_positive(sent):
                 continue
 
-            country = _detect_country(sent)
+            # Deduplicate by exact text (prevents same sentence from multiple chunks)
+            sent_key = sent.strip().lower()
+            if sent_key in seen_text:
+                continue
+            seen_text.add(sent_key)
+
+            country = _detect_country(sent, url_hint)
             if country == "Unknown":
-                # Try broader context from full chunk
-                country = _detect_country(text)
+                # Try broader context from full chunk, still with URL hint
+                country = _detect_country(text, url_hint)
 
             agency = _detect_agency(country, sent, text)
             obj_id = _obj_id(country, sent)
 
-            if obj_id in seen:
-                continue
-            seen.add(obj_id)
-
             cur.execute(
                 "INSERT OR REPLACE INTO objectives(objective_id, country, agency, objective_text, source_id, chunk_id, location) VALUES(?,?,?,?,?,?,?)",
-                (obj_id, country, agency, sent, chunk["source_id"], chunk["chunk_id"], chunk["location"]),
+                (obj_id, country, agency, sent, source_id, chunk["chunk_id"], chunk["location"]),
             )
             cur.execute(
                 "INSERT INTO objectives_fts(rowid, objective_text) VALUES(last_insert_rowid(), ?)",

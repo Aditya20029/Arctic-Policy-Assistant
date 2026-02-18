@@ -11,6 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.config import CURATED_DB_PATH
+from app.text_utils import sanitize_text
 
 
 def load_relationships(db_path: str, csv_path: str) -> int:
@@ -28,8 +29,8 @@ def load_relationships(db_path: str, csv_path: str) -> int:
         for row in csv.DictReader(f):
             cur.execute(
                 "INSERT OR REPLACE INTO relationships(rel_id, country_a, country_b, relationship_type, basis_text, source_id) VALUES(?,?,?,?,?,?)",
-                (row["rel_id"], row["country_a"], row["country_b"],
-                 row["relationship_type"], row["basis_text"], row["source_id"]),
+                (row["rel_id"], row["country_a"].strip(), row["country_b"].strip(),
+                 row["relationship_type"].strip(), sanitize_text(row["basis_text"]), row["source_id"].strip()),
             )
             count += 1
 

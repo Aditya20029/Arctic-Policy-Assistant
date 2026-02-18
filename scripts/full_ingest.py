@@ -75,9 +75,11 @@ def check_old_indexes():
             print(f"\nOld metadata.db tables: {tables}")
             for t in tables:
                 try:
-                    cnt = c.execute(f"SELECT COUNT(*) FROM [{t}]").fetchone()[0]
+                    # Table name comes from sqlite_master, bracket-escaped for safety
+                    safe_name = t.replace("]", "]]")
+                    cnt = c.execute(f"SELECT COUNT(*) FROM [{safe_name}]").fetchone()[0]
                     print(f"  {t}: {cnt} rows")
-                except:
+                except Exception:
                     pass
             # Check if there's a chunks or documents table we can import from
             if "chunks" in tables:

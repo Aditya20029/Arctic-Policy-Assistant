@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS sources(
 
 CREATE TABLE IF NOT EXISTS chunks(
     source_id TEXT,
-    chunk_id  TEXT,
+    chunk_id  TEXT UNIQUE,
     text      TEXT,
     location  TEXT
 );
@@ -93,6 +93,12 @@ CREATE TABLE IF NOT EXISTS relationships(
     basis_text        TEXT,
     source_id         TEXT
 );
+
+-- Performance indexes
+CREATE UNIQUE INDEX IF NOT EXISTS idx_chunks_chunk_id ON chunks(chunk_id);
+CREATE INDEX IF NOT EXISTS idx_chunks_source_id ON chunks(source_id);
+CREATE INDEX IF NOT EXISTS idx_objectives_country ON objectives(country);
+CREATE INDEX IF NOT EXISTS idx_objectives_country_agency ON objectives(country, agency);
 """)
 
 con.commit()

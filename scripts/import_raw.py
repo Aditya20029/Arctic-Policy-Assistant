@@ -11,6 +11,7 @@ import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.config import CURATED_DB_PATH
+from app.text_utils import sanitize_text, sanitize_chunk, is_garbled, safe_truncate
 
 RAW_DIR = "data/raw"
 SENTENCE_END = re.compile(r'(?<=[.!?])\s+')
@@ -82,7 +83,7 @@ def get_title_from_html(path: str) -> str:
             soup = BeautifulSoup(f.read()[:10000], "html.parser")
         title = soup.find("title")
         return title.get_text(strip=True) if title else os.path.basename(path)
-    except:
+    except Exception:
         return os.path.basename(path)
 
 
@@ -91,7 +92,12 @@ def main():
         print(f"ERROR: {CURATED_DB_PATH} does not exist. Run init_db.py first.")
         sys.exit(1)
 
-    con = sqlite3.connect(CURATED_DB_PATH)
+    con = None
+    try:
+        con = sqlite3.connect(CURATED_DB_PATH)
+    except Exception as e:
+        print(f"ERROR: Cannot open database: {e}")
+        sys.exit(1)
     cur = con.cursor()
 
     # Get existing source_ids to avoid duplicates
@@ -133,22 +139,31 @@ def main():
             if not text or len(text) < 50:
                 continue
 
+            # Sanitize extracted text before chunking
+            text = sanitize_text(text)
+            if not text or len(text) < 50 or is_garbled(text):
+                continue
+
             chunks = chunk_text(text)
             if not chunks:
                 continue
 
-            # Insert source
+            # Insert source (sanitize title too)
+            clean_title = safe_truncate(sanitize_text(title), 200)
             cur.execute(
                 "INSERT OR IGNORE INTO sources(source_id, title, canonical_url, tier, fetched_at) VALUES(?,?,?,?,?)",
-                (source_id, title[:200], f"local://raw/{country_dir}/{fname}", "curated", now),
+                (source_id, clean_title, f"local://raw/{country_dir}/{fname}", "curated", now),
             )
 
-            # Insert chunks
+            # Insert chunks — validate each before storage
             for i, chunk in enumerate(chunks):
+                clean_chunk = sanitize_chunk(chunk)
+                if not clean_chunk or len(clean_chunk) < 20 or is_garbled(clean_chunk):
+                    continue  # Skip empty, tiny, or garbled chunks
                 chunk_id = f"{source_id}_c{i}"
                 cur.execute(
                     "INSERT INTO chunks(source_id, chunk_id, text, location) VALUES(?,?,?,?)",
-                    (source_id, chunk_id, chunk, f"{country_dir}/{fname}#chunk{i}"),
+                    (source_id, chunk_id, clean_chunk, f"{country_dir}/{fname}#chunk{i}"),
                 )
                 new_chunks += 1
 
@@ -170,10 +185,11 @@ def main():
 
     final_chunks = cur.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
     final_sources = cur.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
-    con.close()
 
     print(f"\nDone: +{new_sources} sources, +{new_chunks} chunks from raw files")
     print(f"Total: {final_sources} sources, {final_chunks} chunks")
+    if con:
+        con.close()
 
 
 if __name__ == "__main__":

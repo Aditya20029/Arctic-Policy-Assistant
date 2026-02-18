@@ -35,50 +35,51 @@ def _blob_to_float_list(blob: bytes) -> list[float]:
 def build_embeddings(db_path: str, batch_size: int = 100):
     client = OpenAI(api_key=OPENAI_API_KEY)
     con = sqlite3.connect(db_path)
-    con.row_factory = sqlite3.Row
+    try:
+        con.row_factory = sqlite3.Row
 
-    # Get all chunks that don't have embeddings yet
-    existing = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
-    all_chunks = con.execute("SELECT chunk_id, text FROM chunks").fetchall()
-    to_embed = [(r["chunk_id"], r["text"]) for r in all_chunks if r["chunk_id"] not in existing]
+        # Get all chunks that don't have embeddings yet
+        existing = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
+        all_chunks = con.execute("SELECT chunk_id, text FROM chunks").fetchall()
+        to_embed = [(r["chunk_id"], r["text"]) for r in all_chunks if r["chunk_id"] not in existing]
 
-    print(f"Chunks: {len(all_chunks)} total, {len(existing)} already embedded, {len(to_embed)} to process")
+        print(f"Chunks: {len(all_chunks)} total, {len(existing)} already embedded, {len(to_embed)} to process")
 
-    if not to_embed:
-        print("All chunks already have embeddings.")
-        con.close()
-        return
+        if not to_embed:
+            print("All chunks already have embeddings.")
+            return
 
-    total = 0
-    for i in range(0, len(to_embed), batch_size):
-        batch = to_embed[i:i + batch_size]
-        texts = [text[:8000] for _, text in batch]  # OpenAI limit
+        total = 0
+        for i in range(0, len(to_embed), batch_size):
+            batch = to_embed[i:i + batch_size]
+            texts = [text[:8000] for _, text in batch]  # OpenAI limit
 
-        t0 = time.time()
-        resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
-        elapsed = time.time() - t0
+            t0 = time.time()
+            resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
+            elapsed = time.time() - t0
 
-        cur = con.cursor()
-        for j, emb_data in enumerate(resp.data):
-            chunk_id = batch[j][0]
-            blob = _float_list_to_blob(emb_data.embedding)
-            cur.execute(
-                "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
-                (chunk_id, blob),
-            )
+            cur = con.cursor()
+            for j, emb_data in enumerate(resp.data):
+                chunk_id = batch[j][0]
+                blob = _float_list_to_blob(emb_data.embedding)
+                cur.execute(
+                    "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
+                    (chunk_id, blob),
+                )
+            con.commit()
+
+            total += len(batch)
+            print(f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})")
+
+        # Update ingestion metadata
+        con.execute(
+            "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+            ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ")),
+        )
         con.commit()
-
-        total += len(batch)
-        print(f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})")
-
-    # Update ingestion metadata
-    con.execute(
-        "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
-        ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ")),
-    )
-    con.commit()
-    con.close()
-    print(f"\nDone: {total} embeddings generated ({EMBED_MODEL})")
+        print(f"\nDone: {total} embeddings generated ({EMBED_MODEL})")
+    finally:
+        con.close()
 
 
 if __name__ == "__main__":

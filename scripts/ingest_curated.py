@@ -27,6 +27,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.config import CURATED_DB_PATH, SOURCE_REGISTRY_PATH, ALLOWLIST_PATH
+from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
 
 # Concurrency limits
 HTML_WORKERS = 15
@@ -110,15 +111,15 @@ def _extract_html_sections(html: str) -> tuple[list[str], str]:
                 text = sib.get_text(" ", strip=True)
                 if text:
                     section_text += " " + text
-            section_text = " ".join(section_text.split()).strip()
-            if len(section_text) > 30:
+            section_text = sanitize_text(section_text)
+            if len(section_text) > 30 and not is_garbled(section_text):
                 sections.append(section_text)
         if sections:
-            return sections, title[:200]
+            return sections, sanitize_text(title[:200])
 
     # Fallback: flat text
-    flat = soup.get_text(" ", strip=True)
-    return [flat] if flat else [], title[:200]
+    flat = sanitize_text(soup.get_text(" ", strip=True))
+    return [flat] if flat else [], sanitize_text(title[:200])
 
 
 def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int, str]], str]:
@@ -126,16 +127,21 @@ def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int
     reader = PdfReader(io.BytesIO(data))
     title = ""
     if reader.metadata and reader.metadata.title:
-        title = str(reader.metadata.title).strip()[:200]
+        title = sanitize_text(str(reader.metadata.title).strip()[:200])
     out = []
     for i, p in enumerate(reader.pages[:max_pages], start=1):
-        out.append((i, p.extract_text() or ""))
+        page_text = sanitize_text(p.extract_text() or "")
+        # Skip pages that are mostly garbled (OCR failures, corrupted pages)
+        if page_text and not is_garbled(page_text):
+            out.append((i, page_text))
+        elif page_text:
+            out.append((i, ""))  # Preserve page numbering but drop garbled text
     # Fallback: use first non-empty line of first page as title
     if not title and out:
         first_text = out[0][1].strip()
         first_line = first_text.split('\n')[0].strip() if first_text else ""
         if 5 < len(first_line) < 200:
-            title = first_line
+            title = sanitize_text(first_line)
     return out, title
 
 
@@ -164,13 +170,17 @@ def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: s
 
 def _store_chunks(cur, source_id: str, chunks_data: list[tuple[str, str, str]]):
     for chunk_id, text, loc_repr in chunks_data:
+        # Final sanitization before storage — defense-in-depth
+        clean_text = sanitize_chunk(text)
+        if not clean_text or len(clean_text) < 20 or is_garbled(clean_text):
+            continue  # Skip empty, tiny, or garbled chunks
         cur.execute(
             "INSERT INTO chunks(source_id,chunk_id,text,location) VALUES(?,?,?,?)",
-            (source_id, chunk_id, text, loc_repr),
+            (source_id, chunk_id, clean_text, loc_repr),
         )
         cur.execute(
             "INSERT INTO chunks_fts(rowid,text) VALUES(last_insert_rowid(),?)",
-            (text,),
+            (clean_text,),
         )
 
 
