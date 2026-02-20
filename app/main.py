@@ -25,7 +25,7 @@ from app.config import (
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT, COMPOSER_REASONING_EFFORT,
     CURATED_TIMEOUT_S, WEB_TIMEOUT_S, ANSWER_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
-    load_allowlist_domains, API_KEY, RATE_LIMIT_PER_MINUTE,
+    load_allowlist_domains, API_KEY, RATE_LIMIT_PER_MINUTE, ENVIRONMENT,
     VALID_COUNTRIES, normalize_country, normalize_question,
     RERANK_ENABLED, EVAL_BATCH_SIZE, LOG_LEVEL,
     CURATED_MAX_CHUNKS, SCENARIO_MAX_CHUNKS, MAX_OBJ_PER_COUNTRY, MIN_CONFIDENCE, MAX_WEB_QUERIES,
@@ -84,7 +84,15 @@ async def lifespan(app):
     logger.info("JAG Arctic Legal Intelligence shut down cleanly")
 
 
-app = FastAPI(title="Arctic Legal Intelligence System", version="1.0.0", lifespan=lifespan)
+_is_production = ENVIRONMENT in ("production", "prod", "staging")
+app = FastAPI(
+    title="Arctic Legal Intelligence System",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None if _is_production else "/redoc",
+    openapi_url=None if _is_production else "/openapi.json",
+)
 
 # GZip compression for large JSON responses (scenario analysis can be 100-500KB)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -127,7 +135,7 @@ async def auth_and_rate_limit(request: Request, call_next):
     if API_KEY:
         provided = request.headers.get("x-api-key", "")
         if not provided or not hmac.compare_digest(provided, API_KEY):
-            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key. Set x-api-key header."})
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key. Set x-api-key header.", "request_id": req_id})
 
     # Rate limiting (per IP, sliding window) — thread-safe with lock
     client_ip = request.client.host if request.client else "unknown"
@@ -140,7 +148,7 @@ async def auth_and_rate_limit(request: Request, call_next):
         # Prune old timestamps for this IP only
         _rate_counters[client_ip] = [t for t in _rate_counters[client_ip] if now - t < window]
         if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
-            return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly."})
+            return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.", "request_id": req_id})
         _rate_counters[client_ip].append(now)
         should_prune = len(_rate_counters) > 50
 
@@ -319,8 +327,15 @@ async def chat(req: ChatRequest):
             timeout=ANSWER_TIMEOUT_S,
         )
     except asyncio.TimeoutError:
-        logger.error(f"  ├ Answer LLM timed out after {ANSWER_TIMEOUT_S}s")
-        raise HTTPException(504, "Answer generation timed out. Try again.")
+        logger.error(f"  ├ Answer LLM timed out after {ANSWER_TIMEOUT_S}s — returning partial evidence")
+        total_ms = round((time.time() - t_start) * 1000)
+        return {
+            "status": "insufficient_evidence",
+            "answer": f"Answer generation timed out after {ANSWER_TIMEOUT_S}s. The evidence below was retrieved successfully — try again or review the sources directly.",
+            "citations": [],
+            "citation_details": render_citation_details(pack, set()),
+            "diagnostics": {**pack.diagnostics, "total_ms": total_ms, "timeout": True, "request_id": _request_id_var.get("")},
+        }
     except Exception as e:
         logger.error(f"  ├ Answer LLM failed: {e}")
         raise HTTPException(500, "Answer generation failed. Please try again.")
@@ -342,17 +357,21 @@ async def chat(req: ChatRequest):
         draft["status"] = "insufficient_evidence"
         logger.warning("  ├ Downgraded status to insufficient_evidence (no valid citations)")
 
-    # ── Job 3b: Verifier LLM ──
+    # ── Job 3b: Verifier LLM (skip for non-ok answers — saves ~40% of verify costs) ──
     t_ver = time.time()
-    try:
-        verdict = await asyncio.wait_for(
-            verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
-            timeout=VERIFY_TIMEOUT_S,
-        )
-    except Exception as e:
-        logger.warning(f"  ├ Verifier failed: {e} — assuming ok")
+    if draft.get("status") == "ok":
+        try:
+            verdict = await asyncio.wait_for(
+                verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+                timeout=VERIFY_TIMEOUT_S,
+            )
+        except Exception as e:
+            logger.warning(f"  ├ Verifier failed: {e} — assuming ok")
+            verdict = {"ok": True, "issues": []}
+        logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
+    else:
         verdict = {"ok": True, "issues": []}
-    logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
+        logger.info(f"  ├ Verify skipped (status={draft.get('status')!r}, not 'ok')")
 
     # Helper to extract verifier issue descriptions for logging/response
     def _verifier_warnings(verdict: dict) -> list[str]:
@@ -475,7 +494,7 @@ async def chat(req: ChatRequest):
         **draft,
         "citation_details": render_citation_details(pack, cited_ids),
         "reasoning_trace": reasoning_trace,
-        "diagnostics": {**pack.diagnostics, "verifier": verdict, "total_ms": total_ms, "cost": cost_info},
+        "diagnostics": {**pack.diagnostics, "verifier": verdict, "total_ms": total_ms, "cost": cost_info, "request_id": _request_id_var.get("")},
     }
 
 
@@ -503,6 +522,168 @@ def _rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunk
         else:
             other.append(chunk)
     return (relevant + other)[:max_chunks]
+
+
+def _build_search_query(scenario_summary: str, actions: list[dict]) -> str:
+    """Build a search query from scenario summary + first 3 action terms."""
+    action_terms = " ".join(a.get("action", "") for a in actions[:3])
+    return f"{scenario_summary} {action_terms}"
+
+
+def _build_reasoning_trace(
+    parser_reasoning: list,
+    reranker_reasoning: list,
+    summarizer_reasoning: list,
+    evaluator_reasoning: list,
+    composer_reasoning: list,
+) -> list[dict]:
+    """Assemble the reasoning trace from all LLM pipeline stages."""
+    trace = []
+    if parser_reasoning:
+        trace.append({"stage": "Scenario Parsing", "model": PARSER_MODEL, "thoughts": parser_reasoning})
+    if reranker_reasoning:
+        trace.append({"stage": "Evidence Reranking", "model": VERIFY_MODEL, "thoughts": reranker_reasoning})
+    if summarizer_reasoning:
+        trace.append({"stage": "Evidence Summarization", "model": VERIFY_MODEL, "thoughts": summarizer_reasoning})
+    if evaluator_reasoning:
+        trace.append({"stage": "Objective Evaluation", "model": EVALUATOR_MODEL, "thoughts": evaluator_reasoning})
+    if composer_reasoning:
+        trace.append({"stage": "Report Composition", "model": COMPOSER_MODEL, "thoughts": composer_reasoning})
+    return trace
+
+
+def _collect_cited_sources(
+    relevant_assessments: list[dict],
+    report: dict,
+    stakeholders: dict,
+    structured_conflicts: list,
+    pack: EvidencePack,
+) -> tuple[set, list[dict]]:
+    """Collect all cited source_ids and render citation details."""
+    all_cited = set()
+    for a in relevant_assessments:
+        all_cited.update(a.get("citations", []))
+    for impact in report.get("cross_country_impacts", []):
+        all_cited.update(impact.get("citations", []))
+    for entry in stakeholders.get("allies", []) + stakeholders.get("opponents", []):
+        all_cited.update(entry.get("citations", []))
+    for cf in structured_conflicts:
+        all_cited.update(cf.citations)
+
+    citation_details = _render_citation_details_from_db(sorted(all_cited))
+    db_ids = {cd["source_id"] for cd in citation_details}
+    for s in pack.sources:
+        if s.source_id in all_cited and s.source_id not in db_ids:
+            citation_details.append({"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier})
+
+    return all_cited, citation_details
+
+
+async def _retrieve_scenario_evidence(
+    search_query: str,
+    scenario_summary: str,
+    actions: list[dict],
+    countries: list[str],
+    objectives: list,
+    use_web: bool,
+) -> tuple[list, EvidencePack]:
+    """Shared retrieval pipeline: objectives + curated + web + objective-aware web."""
+    async def get_objectives():
+        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
+
+    async def get_curated():
+        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, search_query, SCENARIO_MAX_CHUNKS, countries)
+
+    obj_task = asyncio.create_task(get_objectives())
+    curated_task = asyncio.create_task(get_curated())
+
+    web_task = None
+    if use_web:
+        allowlist = load_allowlist_domains()
+        web_task = asyncio.create_task(
+            asyncio.wait_for(
+                multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
+                timeout=SCENARIO_TIMEOUT_S * 0.75,
+            )
+        )
+
+    try:
+        objectives = await obj_task
+    except Exception as e:
+        logger.warning(f"  ├ Objectives retrieval failed: {e}")
+        objectives = []
+    try:
+        curated_pack = await curated_task
+    except Exception as e:
+        logger.warning(f"  ├ Scenario curated retrieval failed: {e}")
+        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
+
+    pack = curated_pack
+    if web_task:
+        try:
+            web_pack = await web_task
+            pack = merge_packs(curated_pack, web_pack)
+            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
+        except Exception as e:
+            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
+
+    # Objective-aware web search for under-evidenced objectives
+    if use_web and objectives and pack.chunks:
+        try:
+            obj_dicts_for_search = [
+                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text}
+                for o in objectives
+            ]
+            ev_dicts_for_search = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
+            obj_web_pack = await asyncio.wait_for(
+                objective_aware_web_search(
+                    obj_dicts_for_search, ev_dicts_for_search,
+                    load_allowlist_domains(), TAVILY_API_KEY, max_queries=MAX_WEB_QUERIES,
+                ),
+                timeout=SCENARIO_TIMEOUT_S * 0.5,
+            )
+            if obj_web_pack.chunks:
+                pack = merge_packs(pack, obj_web_pack)
+                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
+        except Exception as e:
+            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
+
+    return objectives, pack
+
+
+def _prepare_objectives_by_country(objectives: list, pack: EvidencePack) -> tuple[set, list[dict], dict]:
+    """Prepare valid source IDs, evidence dicts, and objectives grouped by country."""
+    valid_source_ids = {s.source_id for s in pack.sources}
+    for obj in objectives:
+        valid_source_ids.add(obj.source_id)
+
+    evidence_chunks_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
+    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
+
+    objectives_dicts = [
+        {
+            "objective_id": o.objective_id, "country": o.country,
+            "agency": o.agency, "objective_text": o.objective_text, "source_id": o.source_id,
+        }
+        for o in objectives
+    ]
+
+    by_country = defaultdict(list)
+    for od in objectives_dicts:
+        country = od["country"]
+        agency = od.get("agency", "")
+        if country in ("Unknown", "", "(unmapped)"):
+            continue
+        if agency in ("(unmapped)", "", "Unknown"):
+            continue
+        by_country[country].append(od)
+    for country in by_country:
+        by_country[country] = by_country[country][:MAX_OBJ_PER_COUNTRY]
+
+    filtered_count = sum(len(v) for v in by_country.values())
+    logger.info(f"  ├ Pre-filtered: {filtered_count} objectives (max {MAX_OBJ_PER_COUNTRY}/country)")
+
+    return valid_source_ids, combined_evidence, dict(by_country)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -667,68 +848,10 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     # ── From here: same pipeline as /scenario/analyze (retrieve → eval → compose) ──
     t_ret = time.time()
 
-    action_terms = " ".join(a.get("action", "") for a in actions[:3])
-    search_query = f"{scenario_summary} {action_terms}"
-
-    async def get_objectives():
-        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
-
-    async def get_curated():
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, search_query, SCENARIO_MAX_CHUNKS, countries)
-
-    obj_task = asyncio.create_task(get_objectives())
-    curated_task = asyncio.create_task(get_curated())
-
-    web_task = None
-    if req.use_web:
-        allowlist = load_allowlist_domains()
-        web_task = asyncio.create_task(
-            asyncio.wait_for(
-                multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
-                timeout=SCENARIO_TIMEOUT_S * 0.75,  # web search gets 75% of scenario budget
-            )
-        )
-
-    try:
-        objectives = await obj_task
-    except Exception as e:
-        logger.warning(f"  ├ Objectives retrieval failed: {e}")
-        objectives = []
-    try:
-        curated_pack = await curated_task
-    except Exception as e:
-        logger.warning(f"  ├ Scenario curated retrieval failed: {e}")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
-
-    pack = curated_pack
-    if web_task:
-        try:
-            web_pack = await web_task
-            pack = merge_packs(curated_pack, web_pack)
-            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
-        except Exception as e:
-            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
-
-    # Objective-aware web search
-    if req.use_web and objectives and pack.chunks:
-        try:
-            obj_dicts_for_search = [
-                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text}
-                for o in objectives
-            ]
-            ev_dicts_for_search = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
-            obj_web_pack = await asyncio.wait_for(
-                objective_aware_web_search(
-                    obj_dicts_for_search, ev_dicts_for_search,
-                    load_allowlist_domains(), TAVILY_API_KEY, max_queries=MAX_WEB_QUERIES,
-                ),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,  # objective search gets 50% of scenario budget
-            )
-            if obj_web_pack.chunks:
-                pack = merge_packs(pack, obj_web_pack)
-                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
-        except Exception as e:
-            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
+    search_query = _build_search_query(scenario_summary, actions)
+    objectives, pack = await _retrieve_scenario_evidence(
+        search_query, scenario_summary, actions, countries, [], req.use_web,
+    )
 
     logger.info(f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time()-t_ret:.2f}s)")
 
@@ -764,35 +887,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
 
     t_eval = time.time()
 
-    valid_source_ids = {s.source_id for s in pack.sources}
-    for obj in objectives:
-        valid_source_ids.add(obj.source_id)
-
-    evidence_chunks_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
-    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
-
-    objectives_dicts = [
-        {
-            "objective_id": o.objective_id, "country": o.country,
-            "agency": o.agency, "objective_text": o.objective_text, "source_id": o.source_id,
-        }
-        for o in objectives
-    ]
-
-    by_country = defaultdict(list)
-    for od in objectives_dicts:
-        country = od["country"]
-        agency = od.get("agency", "")
-        if country in ("Unknown", "", "(unmapped)"):
-            continue
-        if agency in ("(unmapped)", "", "Unknown"):
-            continue
-        by_country[country].append(od)
-    for country in by_country:
-        by_country[country] = by_country[country][:MAX_OBJ_PER_COUNTRY]
-
-    filtered_count = sum(len(v) for v in by_country.values())
-    logger.info(f"  ├ Pre-filtered: {filtered_count} objectives (max {MAX_OBJ_PER_COUNTRY}/country)")
+    valid_source_ids, combined_evidence, by_country = _prepare_objectives_by_country(objectives, pack)
 
     # Evidence summarization (parallel)
     country_evidence_cache = {}
@@ -897,7 +992,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
                 # Collect the objective IDs that were insufficient
                 insuf_obj_ids = {a["objective_id"] for a in insuf_assessments}
                 retry_objs_by_country = defaultdict(list)
-                for od in objectives_dicts:
+                for od in [o for objs in by_country.values() for o in objs]:
                     if od["objective_id"] in insuf_obj_ids:
                         retry_objs_by_country[od["country"]].append(od)
 
@@ -981,21 +1076,9 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     logger.info(f"  ├ Analysis: {len(structured_conflicts)} conflicts, {len(policy_gaps)} gaps, risk={risk.overall.value} ({risk.overall_score:.2f})  ({analysis_ms}ms)")
 
     # Citation details
-    all_cited = set()
-    for a in relevant_assessments:
-        all_cited.update(a.get("citations", []))
-    for impact in report.get("cross_country_impacts", []):
-        all_cited.update(impact.get("citations", []))
-    for entry in stakeholders.get("allies", []) + stakeholders.get("opponents", []):
-        all_cited.update(entry.get("citations", []))
-    for cf in structured_conflicts:
-        all_cited.update(cf.citations)
-
-    citation_details = _render_citation_details_from_db(sorted(all_cited))
-    db_ids = {cd["source_id"] for cd in citation_details}
-    for s in pack.sources:
-        if s.source_id in all_cited and s.source_id not in db_ids:
-            citation_details.append({"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier})
+    all_cited, citation_details = _collect_cited_sources(
+        relevant_assessments, report, stakeholders, structured_conflicts, pack,
+    )
 
     total_ms = round((time.time() - t_start) * 1000)
     n_viols = sum(len(v) for v in violations_by_country.values())
@@ -1005,19 +1088,10 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     delete_checkpoint(run_id)
     cleanup_old_checkpoints()
 
-    # Reasoning trace — ordered by pipeline stage
-    scenario_reasoning_trace = []
-    if parser_reasoning:
-        scenario_reasoning_trace.append({"stage": "Scenario Parsing", "model": PARSER_MODEL, "thoughts": parser_reasoning})
-    if reranker_reasoning:
-        scenario_reasoning_trace.append({"stage": "Evidence Reranking", "model": VERIFY_MODEL, "thoughts": reranker_reasoning})
-    if summarizer_reasoning:
-        scenario_reasoning_trace.append({"stage": "Evidence Summarization", "model": VERIFY_MODEL, "thoughts": summarizer_reasoning})
-    if evaluator_reasoning:
-        scenario_reasoning_trace.append({"stage": "Objective Evaluation", "model": EVALUATOR_MODEL, "thoughts": evaluator_reasoning})
     composer_reasoning = report.pop("_reasoning", [])
-    if composer_reasoning:
-        scenario_reasoning_trace.append({"stage": "Report Composition", "model": COMPOSER_MODEL, "thoughts": composer_reasoning})
+    scenario_reasoning_trace = _build_reasoning_trace(
+        parser_reasoning, reranker_reasoning, summarizer_reasoning, evaluator_reasoning, composer_reasoning,
+    )
 
     response = {
         "status": report.get("status", "ok"),
@@ -1155,74 +1229,10 @@ async def scenario_analyze(req: ScenarioRequest):
     # ── Stage 2a: Retrieve objectives + evidence (parallel) ──
     t_ret = time.time()
 
-    # Build a search query from scenario summary + actions
-    # Tavily has a 400-char query limit, so truncate smartly
-    action_terms = " ".join(a.get("action", "") for a in actions[:3])
-    search_query = f"{scenario_summary} {action_terms}"
-
-    # Parallel: objectives + curated chunks + web (all at once for max coverage)
-    async def get_objectives():
-        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
-
-    async def get_curated():
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, search_query, SCENARIO_MAX_CHUNKS, countries)
-
-    obj_task = asyncio.create_task(get_objectives())
-    curated_task = asyncio.create_task(get_curated())
-
-    # Web search for scenarios — multi-query for comprehensive coverage
-    # Accuracy > latency: generous timeout for advanced search+extract
-    web_task = None
-    if req.use_web:
-        allowlist = load_allowlist_domains()
-        web_task = asyncio.create_task(
-            asyncio.wait_for(
-                multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
-                timeout=SCENARIO_TIMEOUT_S * 0.75,  # web search gets 75% of scenario budget
-            )
-        )
-
-    try:
-        objectives = await obj_task
-    except Exception as e:
-        logger.warning(f"  ├ Objectives retrieval failed: {e}")
-        objectives = []
-    try:
-        curated_pack = await curated_task
-    except Exception as e:
-        logger.warning(f"  ├ Scenario curated retrieval failed: {e}")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
-
-    pack = curated_pack
-    # Always merge web results when available (no threshold gating)
-    if web_task:
-        try:
-            web_pack = await web_task
-            pack = merge_packs(curated_pack, web_pack)
-            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
-        except Exception as e:
-            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
-
-    # ── Feature 1: Objective-aware web search for under-evidenced objectives ──
-    if req.use_web and objectives and pack.chunks:
-        try:
-            obj_dicts_for_search = [
-                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text}
-                for o in objectives
-            ]
-            ev_dicts_for_search = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
-            obj_web_pack = await asyncio.wait_for(
-                objective_aware_web_search(
-                    obj_dicts_for_search, ev_dicts_for_search,
-                    load_allowlist_domains(), TAVILY_API_KEY, max_queries=MAX_WEB_QUERIES,
-                ),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,  # objective search gets 50% of scenario budget
-            )
-            if obj_web_pack.chunks:
-                pack = merge_packs(pack, obj_web_pack)
-                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
-        except Exception as e:
-            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
+    search_query = _build_search_query(scenario_summary, actions)
+    objectives, pack = await _retrieve_scenario_evidence(
+        search_query, scenario_summary, actions, countries, [], req.use_web,
+    )
 
     logger.info(f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time()-t_ret:.2f}s)")
 
@@ -1256,44 +1266,10 @@ async def scenario_analyze(req: ScenarioRequest):
         except Exception as e:
             logger.warning(f"  ├ Scenario reranker failed/timed out: {e} — using original order")
 
-    # ── Stage 2b: Evaluate objectives in parallel batches (gpt-5-nano) ──
+    # ── Stage 2b: Evaluate objectives in parallel batches ──
     t_eval = time.time()
 
-    valid_source_ids = {s.source_id for s in pack.sources}
-    # Also add source_ids from objectives
-    for obj in objectives:
-        valid_source_ids.add(obj.source_id)
-
-    evidence_chunks_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
-
-    # ── Feature 4: Source quality weighting — authoritative sources ranked higher ──
-    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
-    objectives_dicts = [
-        {
-            "objective_id": o.objective_id,
-            "country": o.country,
-            "agency": o.agency,
-            "objective_text": o.objective_text,
-            "source_id": o.source_id,
-        }
-        for o in objectives
-    ]
-
-    # Pre-filter: keep top objectives per country, exclude Unknown/unmapped
-    by_country = defaultdict(list)
-    for od in objectives_dicts:
-        country = od["country"]
-        agency = od.get("agency", "")
-        if country in ("Unknown", "", "(unmapped)"):
-            continue
-        if agency in ("(unmapped)", "", "Unknown"):
-            continue
-        by_country[country].append(od)
-    for country in by_country:
-        by_country[country] = by_country[country][:MAX_OBJ_PER_COUNTRY]
-
-    filtered_count = sum(len(v) for v in by_country.values())
-    logger.info(f"  ├ Pre-filtered: {filtered_count} objectives (max {MAX_OBJ_PER_COUNTRY}/country)")
+    valid_source_ids, combined_evidence, by_country = _prepare_objectives_by_country(objectives, pack)
 
     # ── Feature 3: Evidence summarization per country ──
     # Summarize evidence for each country to increase information density
@@ -1423,28 +1399,9 @@ async def scenario_analyze(req: ScenarioRequest):
     logger.info(f"  ├ Analysis: {len(structured_conflicts)} conflicts, {len(policy_gaps)} gaps, risk={risk.overall.value} ({risk.overall_score:.2f})  ({analysis_ms}ms)")
 
     # ── Collect all cited source_ids for server-side rendering ──
-    all_cited = set()
-    for a in relevant_assessments:
-        all_cited.update(a.get("citations", []))
-    for impact in report.get("cross_country_impacts", []):
-        all_cited.update(impact.get("citations", []))
-    for entry in stakeholders.get("allies", []) + stakeholders.get("opponents", []):
-        all_cited.update(entry.get("citations", []))
-    for cf in structured_conflicts:
-        all_cited.update(cf.citations)
-
-    citation_details = _render_citation_details_from_db(sorted(all_cited))
-
-    # Merge web source details from the evidence pack (DB only has curated sources)
-    db_ids = {cd["source_id"] for cd in citation_details}
-    for s in pack.sources:
-        if s.source_id in all_cited and s.source_id not in db_ids:
-            citation_details.append({
-                "source_id": s.source_id,
-                "title": s.title,
-                "url": s.canonical_url,
-                "tier": s.tier,
-            })
+    all_cited, citation_details = _collect_cited_sources(
+        relevant_assessments, report, stakeholders, structured_conflicts, pack,
+    )
 
     total_ms = round((time.time() - t_start) * 1000)
     n_viols = sum(len(v) for v in violations_by_country.values())
@@ -1454,40 +1411,11 @@ async def scenario_analyze(req: ScenarioRequest):
     delete_checkpoint(run_id)
     cleanup_old_checkpoints()
 
-    # ── Build reasoning trace from all LLM stages ──
-    scenario_reasoning_trace = []
     parser_reasoning = parsed.pop("_reasoning", [])
-    if parser_reasoning:
-        scenario_reasoning_trace.append({
-            "stage": "Scenario Parsing",
-            "model": PARSER_MODEL,
-            "thoughts": parser_reasoning,
-        })
-    if reranker_reasoning:
-        scenario_reasoning_trace.append({
-            "stage": "Evidence Reranking",
-            "model": "gpt-5-nano",
-            "thoughts": reranker_reasoning,
-        })
-    if summarizer_reasoning:
-        scenario_reasoning_trace.append({
-            "stage": "Evidence Summarization",
-            "model": "gpt-5-nano",
-            "thoughts": summarizer_reasoning,
-        })
-    if evaluator_reasoning:
-        scenario_reasoning_trace.append({
-            "stage": "Objective Evaluation",
-            "model": EVALUATOR_MODEL,
-            "thoughts": evaluator_reasoning,
-        })
     composer_reasoning = report.pop("_reasoning", [])
-    if composer_reasoning:
-        scenario_reasoning_trace.append({
-            "stage": "Report Composition",
-            "model": COMPOSER_MODEL,
-            "thoughts": composer_reasoning,
-        })
+    scenario_reasoning_trace = _build_reasoning_trace(
+        parser_reasoning, reranker_reasoning, summarizer_reasoning, evaluator_reasoning, composer_reasoning,
+    )
 
     response = {
         "status": report.get("status", "ok"),
