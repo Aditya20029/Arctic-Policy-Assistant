@@ -6,6 +6,7 @@ final output — should pass through sanitize_text() to remove encoding
 artifacts, control characters, HTML remnants, and other noise that degrades
 LLM output quality.
 """
+import functools
 import re
 import unicodedata
 
@@ -145,16 +146,25 @@ def sanitize_text(text: str | None) -> str:
     return text.strip()
 
 
+@functools.lru_cache(maxsize=4096)
+def _sanitize_chunk_cached(text: str) -> str:
+    """Inner cached implementation — text must be a non-None string."""
+    result = sanitize_text(text)
+    result = re.sub(r'\s*\n\s*', ' ', result)
+    result = _MULTI_SPACE.sub(' ', result)
+    return result.strip()
+
+
 def sanitize_chunk(text: str | None) -> str:
     """
     Sanitize a text chunk — applies sanitize_text() plus additional
     chunk-specific cleaning (collapse all newlines to spaces for dense input).
+    Results are LRU-cached (4096 entries) to avoid redundant re-processing
+    when the same chunk passes through multiple pipeline stages.
     """
-    text = sanitize_text(text)
-    # For chunks sent to LLM: collapse newlines into spaces for density
-    text = re.sub(r'\s*\n\s*', ' ', text)
-    text = _MULTI_SPACE.sub(' ', text)
-    return text.strip()
+    if not text:
+        return ""
+    return _sanitize_chunk_cached(text)
 
 
 def is_garbled(text: str, threshold: float = 0.3) -> bool:

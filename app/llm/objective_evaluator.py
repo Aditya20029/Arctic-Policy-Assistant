@@ -176,7 +176,7 @@ async def evaluate_objectives(
             {"role": "user", "content": user_text},
         ],
         reasoning={"effort": EVALUATOR_REASONING_EFFORT},
-        max_output_tokens=6000,
+        max_output_tokens=10000,
         text={
             "format": {
                 "type": "json_schema",

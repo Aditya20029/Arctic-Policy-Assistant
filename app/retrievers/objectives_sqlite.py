@@ -167,10 +167,9 @@ def retrieve_objectives(
     fts_query = _build_boosted_fts_query(expanded)
     log.debug("retrieve_objectives: fts_query_len=%d, countries=%s", len(fts_query), countries)
 
-    con = None
     try:
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
+        from app.db_pool import get_connection
+        con = get_connection(db_path)
         if countries:
             placeholders = ','.join('?' for _ in countries)
             rows = con.execute(
@@ -202,9 +201,6 @@ def retrieve_objectives(
     except Exception as e:
         log.error("retrieve_objectives FTS5 failed: %s | fts_query_len=%d", e, len(fts_query))
         return []
-    finally:
-        if con:
-            con.close()
 
     return [
         Objective(

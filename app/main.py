@@ -57,6 +57,7 @@ from app.llm.evidence_summarizer import summarize_evidence_for_country
 from app.retrievers.source_quality import boost_evidence_by_source_quality
 from app.text_utils import sanitize_text, sanitize_chunk, safe_truncate
 from app.checkpoint import save_checkpoint, load_checkpoint, delete_checkpoint, cleanup_old_checkpoints
+import app.response_cache as response_cache
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -1037,7 +1038,26 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         except Exception as e:
             logger.info(f"  ├ ⟳ Re-search failed: {type(e).__name__}: {e}")
 
-    stakeholders = await asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)
+    # Launch stakeholders lookup in parallel with structured analysis prep
+    stakeholders_task = asyncio.create_task(
+        asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)
+    )
+
+    # Structured analysis (runs while stakeholders loads)
+    t_analysis = time.time()
+    violations_by_country = defaultdict(list)
+    for a in relevant_assessments:
+        if a["verdict"] == "CONFLICT":
+            violations_by_country[a["country"]].append(a)
+
+    structured_conflicts = detect_cross_country_conflicts(relevant_assessments, actions)
+    policy_gaps = detect_policy_gaps(all_assessments, actions)
+
+    # Await stakeholders before compose_report (needs it as input)
+    try:
+        stakeholders = await stakeholders_task
+    except Exception:
+        stakeholders = {"allies": [], "opponents": []}
 
     # Compose report
     t_compose = time.time()
@@ -1058,17 +1078,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         }
 
     compose_ms = round((time.time() - t_compose) * 1000)
-    logger.info(f"  ├ Report composed  ({compose_ms}ms)")
 
-    # Structured analysis
-    t_analysis = time.time()
-    violations_by_country = defaultdict(list)
-    for a in relevant_assessments:
-        if a["verdict"] == "CONFLICT":
-            violations_by_country[a["country"]].append(a)
-
-    structured_conflicts = detect_cross_country_conflicts(relevant_assessments, actions)
-    policy_gaps = detect_policy_gaps(all_assessments, actions)
     all_cross_impacts = report.get("cross_country_impacts", []) + [c.to_dict() for c in structured_conflicts]
     risk = compute_risk(relevant_assessments, all_cross_impacts, scenario_text=scenario_text)
 
@@ -1150,6 +1160,10 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         # Use latest combined_evidence (post-boost, post-re-search) — not the stale pre-boost snapshot
         response["evidence_chunks"] = combined_evidence
 
+    # Cache successful response for future identical requests
+    if response.get("status") == "ok":
+        response_cache.put(scenario_text, countries, req.use_web, response)
+
     return response
 
 
@@ -1185,6 +1199,16 @@ async def scenario_analyze(req: ScenarioRequest):
         raise HTTPException(400, "Empty scenario.")
 
     logger.info(f"▶ SCENARIO  text={scenario_text[:80]}...")
+
+    # ── Stage 0: Check response cache ──
+    # Parse first to get countries (needed for cache key), but use a quick pre-parse cache
+    # that matches on scenario_text alone for exact repeats
+    cached = response_cache.get(scenario_text, [], req.use_web)
+    if cached:
+        logger.info(f"  └ Cache HIT — returning cached result  ({round((time.time()-t_start)*1000)}ms)")
+        cached["diagnostics"]["cached"] = True
+        cached["diagnostics"]["total_ms"] = round((time.time() - t_start) * 1000)
+        return cached
 
     # ── Stage 1: Parse scenario (gpt-5-nano) ──
     t_parse = time.time()
@@ -1348,8 +1372,27 @@ async def scenario_analyze(req: ScenarioRequest):
         "assessments_total": len(all_assessments), "relevant": len(relevant_assessments),
     })
 
-    # ── Stage 2c: Get stakeholder relationships ──
-    stakeholders = await asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)
+    # ── Stage 2c: Launch stakeholder lookup in parallel with structured analysis ──
+    stakeholders_task = asyncio.create_task(
+        asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)
+    )
+
+    # ── Stage 4: Structured analysis (runs while stakeholders loads) ──
+    t_analysis = time.time()
+
+    violations_by_country = defaultdict(list)
+    for a in relevant_assessments:
+        if a["verdict"] == "CONFLICT":
+            violations_by_country[a["country"]].append(a)
+
+    structured_conflicts = detect_cross_country_conflicts(relevant_assessments, actions)
+    policy_gaps = detect_policy_gaps(all_assessments, actions)
+
+    # Await stakeholders before compose_report (needs it as input)
+    try:
+        stakeholders = await stakeholders_task
+    except Exception:
+        stakeholders = {"allies": [], "opponents": []}
 
     # ── Stage 3: Compose report (gpt-5-mini) — uses only relevant assessments ──
     t_compose = time.time()
@@ -1375,23 +1418,6 @@ async def scenario_analyze(req: ScenarioRequest):
     compose_ms = round((time.time() - t_compose) * 1000)
     logger.info(f"  ├ Report composed  ({compose_ms}ms)")
 
-    # ── Stage 4: Structured analysis ──
-    t_analysis = time.time()
-
-    # Build violations by country
-    violations_by_country = defaultdict(list)
-    for a in relevant_assessments:
-        if a["verdict"] == "CONFLICT":
-            violations_by_country[a["country"]].append(a)
-
-    # Structured cross-country conflict detection
-    structured_conflicts = detect_cross_country_conflicts(relevant_assessments, actions)
-
-    # Policy gap detection
-    policy_gaps = detect_policy_gaps(all_assessments, actions)
-
-    # Structured risk scoring
-    # Merge LLM-generated cross-country impacts with structured conflicts for risk input
     all_cross_impacts = report.get("cross_country_impacts", []) + [c.to_dict() for c in structured_conflicts]
     risk = compute_risk(relevant_assessments, all_cross_impacts, scenario_text=scenario_text)
 
@@ -1473,6 +1499,10 @@ async def scenario_analyze(req: ScenarioRequest):
         ]
         # Use latest combined_evidence (post-boost) — not the stale pre-boost snapshot
         response["evidence_chunks"] = combined_evidence
+
+    # Cache successful response for future identical requests
+    if response.get("status") == "ok":
+        response_cache.put(scenario_text, countries, req.use_web, response)
 
     return response
 

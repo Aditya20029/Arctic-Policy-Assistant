@@ -53,8 +53,8 @@ async def summarize_evidence_for_country(
     - chunks_list: synthetic summary chunk + original chunks
     - reasoning_list: chain-of-thought from the LLM (may be empty)
     """
-    if len(evidence_chunks) < 8:
-        # Not enough chunks to benefit from summarization
+    if len(evidence_chunks) < 12:
+        # Not enough chunks to benefit from summarization — skip the LLM call
         return evidence_chunks, []
 
     client = get_openai_client(openai_key)

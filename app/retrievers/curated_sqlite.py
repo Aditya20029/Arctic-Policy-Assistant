@@ -139,8 +139,15 @@ _faiss_cache_key: str = ""
 _faiss_lock = threading.Lock()
 
 
+_IVF_THRESHOLD = 5000  # Use IVF index when vector count exceeds this
+
+
 def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.IndexFlatIP | None, list[str]]:
-    """Build or return cached FAISS index from chunk_embeddings table."""
+    """Build or return cached FAISS index from chunk_embeddings table.
+
+    Uses IndexIVFFlat for large datasets (>5000 vectors) for ~10x faster search,
+    and IndexFlatIP for smaller datasets where brute-force is fast enough.
+    """
     global _faiss_index, _faiss_chunk_ids, _faiss_cache_key
 
     # Check staleness: cache key includes DB path + embedding count
@@ -176,14 +183,28 @@ def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.Inde
             chunk_ids.append(chunk_id)
 
         matrix = np.stack(vectors).astype(np.float32)
-        index = faiss.IndexFlatIP(EMBED_DIM)
-        index.add(matrix)
+        n_vectors = len(chunk_ids)
+
+        if n_vectors >= _IVF_THRESHOLD:
+            # IVF index: sqrt(n) centroids, nprobe=10 gives ~95% recall at ~10x speed
+            import math
+            nlist = max(16, int(math.sqrt(n_vectors)))
+            quantizer = faiss.IndexFlatIP(EMBED_DIM)
+            index = faiss.IndexIVFFlat(quantizer, EMBED_DIM, nlist, faiss.METRIC_INNER_PRODUCT)
+            index.train(matrix)
+            index.add(matrix)
+            index.nprobe = min(10, nlist)
+            log.info("FAISS IVF index built: %d vectors, dim=%d, nlist=%d, nprobe=%d",
+                     n_vectors, EMBED_DIM, nlist, index.nprobe)
+        else:
+            index = faiss.IndexFlatIP(EMBED_DIM)
+            index.add(matrix)
+            log.info("FAISS flat index built: %d vectors, dim=%d", n_vectors, EMBED_DIM)
 
         _faiss_index = index
         _faiss_chunk_ids = chunk_ids
         _faiss_cache_key = cache_key
 
-        log.info("FAISS index built: %d vectors, dim=%d", len(chunk_ids), EMBED_DIM)
         return index, chunk_ids
 
 
@@ -320,8 +341,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     fetch_k = min(k * 3, 60)  # over-fetch for diversity filtering
 
     try:
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
+        from app.db_pool import get_connection
+        con = get_connection(db_path)
 
         # ── BM25 retrieval (searches child chunks) ──
         bm25_rows = con.execute(
@@ -450,8 +471,6 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
 
     except Exception as e:
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
-    finally:
-        con.close()
 
     # Country metadata boost: if country_filter provided, boost chunks mentioning those countries
     if country_filter:
