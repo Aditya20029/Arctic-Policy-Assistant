@@ -80,7 +80,7 @@ The knowledge base (`data/curated.db`) is **not stored in git** (113 MB SQLite f
 
 Download the shared database from Google Drive and place it in `data/`:
 
-**[Download curated.db from Google Drive](https://drive.google.com/PLACEHOLDER_LINK_REPLACE_ME)**
+**[Download curated.db from Google Drive](https://drive.google.com/drive/folders/1QSAo9gXdd6md7b7TAIGN_iia6Gh312MX?usp=sharing)**
 
 ```bash
 # After downloading, move it to the data/ folder:
