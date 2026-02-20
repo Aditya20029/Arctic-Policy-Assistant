@@ -82,13 +82,65 @@ def build_embeddings(db_path: str, batch_size: int = 100):
         con.close()
 
 
+def build_objective_embeddings(db_path: str, batch_size: int = 100):
+    """Build embeddings for objectives (semantic objective retrieval)."""
+    client = OpenAI(api_key=OPENAI_API_KEY)
+    con = sqlite3.connect(db_path)
+    try:
+        con.row_factory = sqlite3.Row
+
+        # Ensure table exists
+        con.execute("CREATE TABLE IF NOT EXISTS objective_embeddings(objective_id TEXT PRIMARY KEY, embedding BLOB)")
+
+        existing = {r[0] for r in con.execute("SELECT objective_id FROM objective_embeddings").fetchall()}
+        all_objs = con.execute("SELECT objective_id, objective_text FROM objectives").fetchall()
+        to_embed = [(r["objective_id"], r["objective_text"]) for r in all_objs if r["objective_id"] not in existing and r["objective_text"]]
+
+        print(f"Objectives: {len(all_objs)} total, {len(existing)} already embedded, {len(to_embed)} to process")
+
+        if not to_embed:
+            print("All objectives already have embeddings.")
+            return
+
+        total = 0
+        for i in range(0, len(to_embed), batch_size):
+            batch = to_embed[i:i + batch_size]
+            texts = [text[:8000] for _, text in batch]
+
+            t0 = time.time()
+            resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
+            elapsed = time.time() - t0
+
+            cur = con.cursor()
+            for j, emb_data in enumerate(resp.data):
+                oid = batch[j][0]
+                blob = _float_list_to_blob(emb_data.embedding)
+                cur.execute(
+                    "INSERT OR REPLACE INTO objective_embeddings(objective_id, embedding) VALUES(?, ?)",
+                    (oid, blob),
+                )
+            con.commit()
+
+            total += len(batch)
+            print(f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})")
+
+        print(f"\nDone: {total} objective embeddings generated ({EMBED_MODEL})")
+    finally:
+        con.close()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build chunk embeddings")
     parser.add_argument("--batch-size", type=int, default=100)
+    parser.add_argument("--objectives-only", action="store_true", help="Only build objective embeddings")
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):
         print(f"ERROR: {CURATED_DB_PATH} not found.")
         raise SystemExit(1)
 
-    build_embeddings(CURATED_DB_PATH, args.batch_size)
+    if args.objectives_only:
+        build_objective_embeddings(CURATED_DB_PATH, args.batch_size)
+    else:
+        build_embeddings(CURATED_DB_PATH, args.batch_size)
+        build_objective_embeddings(CURATED_DB_PATH, args.batch_size)

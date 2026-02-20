@@ -62,6 +62,35 @@ def lookup_relationships(
     ]
 
 
+def get_relationship_queries(
+    db_path: str,
+    countries: List[str],
+    max_queries: int = 3,
+) -> List[str]:
+    """Generate targeted search queries from known bilateral relationships.
+
+    When a scenario involves countries with DISPUTE or ADVERSARY relationships,
+    generate queries that will retrieve evidence about those specific friction points.
+    E.g., for Norway-Russia DISPUTE, generates "Svalbard Treaty interpretation dispute
+    competing Barents Sea claims fisheries enforcement".
+    """
+    rels = lookup_relationships(db_path, countries)
+    if not rels:
+        return []
+
+    # Prioritize adversary/dispute relationships — they're most relevant for scenario analysis
+    priority = {"DISPUTE": 0, "ADVERSARY": 1, "PARTNER": 2, "ALLY": 3}
+    rels.sort(key=lambda r: priority.get(r.relationship_type, 4))
+
+    queries = []
+    for r in rels[:max_queries]:
+        # Use basis_text as the search query — it contains the legal/policy specifics
+        if r.basis_text and len(r.basis_text) > 20:
+            q = f"{r.country_a} {r.country_b} {r.basis_text}"
+            queries.append(q[:300])  # cap length
+    return queries
+
+
 def get_allies_opponents(
     db_path: str,
     countries: List[str],

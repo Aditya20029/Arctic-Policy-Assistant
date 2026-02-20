@@ -41,7 +41,7 @@ from app.llm.scenario_parser import parse_scenario
 from app.llm.objective_evaluator import evaluate_objectives
 from app.llm.report_composer import compose_report
 from app.retrievers.objectives_sqlite import retrieve_objectives
-from app.retrievers.relationships import get_allies_opponents
+from app.retrievers.relationships import get_allies_opponents, get_relationship_queries
 from app.guardrails.validators import (
     validate_pack_nonempty,
     validate_no_urls,
@@ -588,15 +588,50 @@ async def _retrieve_scenario_evidence(
     objectives: list,
     use_web: bool,
 ) -> tuple[list, EvidencePack]:
-    """Shared retrieval pipeline: objectives + curated + web + objective-aware web."""
+    """Shared retrieval pipeline: objectives + curated + web + objective-aware web.
+
+    Uses multi-vector query decomposition: when multiple actions exist,
+    runs separate curated retrievals per action sub-query in parallel,
+    then merges all packs. This prevents a single diluted query from
+    missing action-specific evidence.
+    """
     async def get_objectives():
         return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
 
-    async def get_curated():
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, search_query, SCENARIO_MAX_CHUNKS, countries)
+    # ── Multi-vector query decomposition ──
+    # Build sub-queries: one for the full scenario + one per action + relationship queries
+    sub_queries = [search_query]
+    if len(actions) >= 2:
+        for action in actions[:5]:  # cap at 5 to avoid explosion
+            action_text = action.get("action", "")
+            if action_text and len(action_text) > 15:
+                sub_q = f"{scenario_summary} {action_text}"
+                if sub_q != search_query:
+                    sub_queries.append(sub_q)
+
+    # ── Relationship-aware retrieval ──
+    # Generate targeted queries from known bilateral relationships (DISPUTE/ADVERSARY)
+    # between the countries in this scenario. Retrieves evidence about specific friction points.
+    try:
+        rel_queries = get_relationship_queries(CURATED_DB_PATH, countries, max_queries=3)
+        if rel_queries:
+            sub_queries.extend(rel_queries)
+            logger.info(f"  ├ Relationship queries: {len(rel_queries)} added from bilateral relationships")
+    except Exception as e:
+        logger.debug(f"  ├ Relationship queries: skipped ({e})")
+
+    # Run all sub-query retrievals in parallel
+    async def get_curated(q: str, k: int):
+        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
+
+    # Allocate chunks: main query gets full budget, sub-queries get half each
+    main_k = SCENARIO_MAX_CHUNKS
+    sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
 
     obj_task = asyncio.create_task(get_objectives())
-    curated_task = asyncio.create_task(get_curated())
+    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
+    for sq in sub_queries[1:]:
+        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
 
     web_task = None
     if use_web:
@@ -613,11 +648,18 @@ async def _retrieve_scenario_evidence(
     except Exception as e:
         logger.warning(f"  ├ Objectives retrieval failed: {e}")
         objectives = []
-    try:
-        curated_pack = await curated_task
-    except Exception as e:
-        logger.warning(f"  ├ Scenario curated retrieval failed: {e}")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
+
+    # Gather all curated sub-query results and merge
+    curated_results = await asyncio.gather(*curated_tasks, return_exceptions=True)
+    curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={})
+    for i, result in enumerate(curated_results):
+        if isinstance(result, Exception):
+            logger.warning(f"  ├ Curated sub-query {i} failed: {result}")
+            continue
+        curated_pack = merge_packs(curated_pack, result)
+
+    if len(sub_queries) > 1:
+        logger.info(f"  ├ Multi-query decomposition: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks")
 
     pack = curated_pack
     if web_task:

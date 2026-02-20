@@ -164,9 +164,20 @@ def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.Inde
             return _faiss_index, _faiss_chunk_ids
 
         try:
-            rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
+            # Only index English chunks — exclude non-English via parent language tag
+            rows = con.execute("""
+                SELECT ce.chunk_id, ce.embedding
+                FROM chunk_embeddings ce
+                JOIN chunks c ON c.chunk_id = ce.chunk_id
+                LEFT JOIN parent_chunks pc ON pc.chunk_id = c.parent_chunk_id
+                WHERE COALESCE(pc.language, 'en') = 'en'
+            """).fetchall()
         except Exception:
-            return None, []
+            # Fallback: load all embeddings if parent_chunks table missing
+            try:
+                rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
+            except Exception:
+                return None, []
 
         if not rows:
             return None, []
@@ -316,6 +327,55 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
     return None
 
 
+_HYDE_CACHE: dict[str, str] = {}  # query -> hypothetical doc (small in-memory cache)
+_HYDE_CACHE_LOCK = threading.Lock()
+
+
+def _generate_hyde_document(query: str) -> str | None:
+    """Generate a Hypothetical Document Embedding (HyDE) for complex queries.
+
+    Uses gpt-5-nano to write a short hypothetical passage that would answer
+    the query, then we embed THAT passage instead of the raw query.
+    This dramatically improves semantic retrieval for complex scenario queries
+    like 'What if Russia closes the NSR?' because the hypothetical answer
+    contains domain terms the raw query lacks.
+    """
+    # Check cache first
+    cache_key = query[:500].strip().lower()
+    with _HYDE_CACHE_LOCK:
+        if cache_key in _HYDE_CACHE:
+            return _HYDE_CACHE[cache_key]
+
+    try:
+        client = _get_sync_openai_client()
+        resp = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": (
+                    "You are an Arctic policy expert. Write a short factual passage (2-3 sentences, max 150 words) "
+                    "that would directly answer the following query about Arctic geopolitics, international law, "
+                    "or policy. Include specific legal frameworks, treaties, country positions, and domain terminology. "
+                    "Do NOT say 'I think' or hedge — write as if this is from an authoritative policy document."
+                )},
+                {"role": "user", "content": query},
+            ],
+            max_tokens=200,
+            temperature=0.3,
+        )
+        hyde_text = resp.choices[0].message.content.strip()
+        if hyde_text and len(hyde_text) > 30:
+            with _HYDE_CACHE_LOCK:
+                if len(_HYDE_CACHE) > 100:
+                    _HYDE_CACHE.clear()
+                _HYDE_CACHE[cache_key] = hyde_text
+            log.info("HyDE generated: %s...", hyde_text[:80])
+            return hyde_text
+    except Exception as e:
+        log.warning("HyDE generation failed: %s — falling back to raw query embedding", e)
+
+    return None
+
+
 def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
     """
     Hybrid BM25 + vector retrieval with query expansion and source diversity.
@@ -363,6 +423,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         # ── Vector retrieval (if embeddings exist) ──
         has_embeddings = False
         vector_scores: dict[str, float] = {}
+        hyde_scores: dict[str, float] = {}
         try:
             emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
             has_embeddings = emb_count > 0
@@ -372,69 +433,84 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         if has_embeddings:
             q_emb = _get_query_embedding(query)
             if q_emb is not None:
-                # Save/restore row_factory in try/finally to prevent stale state on exception
                 saved_factory = con.row_factory
                 try:
-                    con.row_factory = None  # Need raw tuples for embedding blobs
+                    con.row_factory = None
                     vec_results = _vector_search(con, q_emb, db_path, k=fetch_k)
                     vector_scores = {cid: score for cid, score in vec_results}
                 finally:
                     con.row_factory = saved_factory
 
-        # ── Merge BM25 + vector scores ──
-        # Normalize BM25 scores (lower is better in FTS5, so invert).
-        # Tier 1.3: When all BM25 scores are identical (bm25_range=0), every chunk
-        # matched equally — assign full score 1.0 rather than defaulting to 0.0.
-        bm25_min = min((r["score"] for r in bm25_rows), default=0)
-        bm25_max = max((r["score"] for r in bm25_rows), default=0)
-        bm25_range = bm25_max - bm25_min  # may be 0 if all chunks score equally
+            # ── HyDE: Hypothetical Document Embeddings ──
+            # For complex queries (>40 chars), generate a hypothetical answer and
+            # embed that for a second vector search pass. Gives a third RRF signal.
+            if len(query) > 40:
+                hyde_doc = _generate_hyde_document(query)
+                if hyde_doc:
+                    hyde_emb = _get_query_embedding(hyde_doc)
+                    if hyde_emb is not None:
+                        saved_factory = con.row_factory
+                        try:
+                            con.row_factory = None
+                            hyde_results = _vector_search(con, hyde_emb, db_path, k=fetch_k)
+                            hyde_scores = {cid: score for cid, score in hyde_results}
+                        finally:
+                            con.row_factory = saved_factory
 
-        merged: dict[str, dict] = {}
-        for r in bm25_rows:
+        # ── Reciprocal Rank Fusion (RRF) ──
+        # RRF merges multiple ranked lists without fragile weight tuning.
+        # Score = Σ 1/(k + rank) across each list. k=60 is the standard constant.
+        RRF_K = 60
+        rrf_scores: dict[str, float] = {}
+        chunk_data: dict[str, dict] = {}
+
+        # BM25 ranked list (already sorted by FTS5 bm25() — lower = better)
+        for rank, r in enumerate(bm25_rows):
             cid = r["chunk_id"]
-            # BM25: lower score = better match; normalize to 0-1 where 1 = best.
-            # If bm25_range==0 all results are equally relevant → assign 1.0.
-            if bm25_range == 0:
-                bm25_norm = 1.0
-            else:
-                bm25_norm = 1.0 - (r["score"] - bm25_min) / bm25_range
-            vec_norm = vector_scores.get(cid, 0.0)
-
-            # Hybrid score: weighted combination
-            if vector_scores:
-                hybrid = 0.6 * bm25_norm + 0.4 * vec_norm
-            else:
-                hybrid = bm25_norm
-
-            merged[cid] = {
+            rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+            chunk_data[cid] = {
                 "source_id": r["source_id"], "title": r["title"],
                 "canonical_url": r["canonical_url"], "chunk_id": cid,
                 "text": r["text"], "location": r["location"],
-                "hybrid_score": hybrid,
                 "parent_chunk_id": r["parent_chunk_id"],
             }
 
-        # Add vector-only results (not in BM25) — batch fetch to avoid N+1 queries
+        # Vector ranked list (sorted by cosine similarity — higher = better)
         if vector_scores:
-            vec_only = {cid: vscore for cid, vscore in vector_scores.items()
-                        if cid not in merged and vscore > 0.3}
-            if vec_only:
-                placeholders = ','.join('?' for _ in vec_only)
-                rows = con.execute(
-                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id
-                        FROM chunks c JOIN sources s ON s.source_id = c.source_id
-                        WHERE c.chunk_id IN ({placeholders})""",
-                    list(vec_only.keys()),
-                ).fetchall()
-                for row in rows:
-                    cid = row["chunk_id"]
-                    merged[cid] = {
-                        "source_id": row["source_id"], "title": row["title"],
-                        "canonical_url": row["canonical_url"], "chunk_id": cid,
-                        "text": row["text"], "location": row["location"],
-                        "hybrid_score": 0.4 * vec_only[cid],  # vector-only weight
-                        "parent_chunk_id": row["parent_chunk_id"],
-                    }
+            vec_sorted = sorted(vector_scores.items(), key=lambda x: -x[1])
+            for rank, (cid, _) in enumerate(vec_sorted[:fetch_k]):
+                rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+
+        # HyDE ranked list (third RRF signal from hypothetical document embedding)
+        if hyde_scores:
+            hyde_sorted = sorted(hyde_scores.items(), key=lambda x: -x[1])
+            for rank, (cid, _) in enumerate(hyde_sorted[:fetch_k]):
+                rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+
+        # Batch-fetch any vec-only or hyde-only results not already in chunk_data
+        missing_ids = [cid for cid in rrf_scores if cid not in chunk_data]
+        if missing_ids:
+            placeholders = ','.join('?' for _ in missing_ids)
+            rows = con.execute(
+                f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id
+                    FROM chunks c JOIN sources s ON s.source_id = c.source_id
+                    WHERE c.chunk_id IN ({placeholders})""",
+                missing_ids,
+            ).fetchall()
+            for row in rows:
+                cid = row["chunk_id"]
+                chunk_data[cid] = {
+                    "source_id": row["source_id"], "title": row["title"],
+                    "canonical_url": row["canonical_url"], "chunk_id": cid,
+                    "text": row["text"], "location": row["location"],
+                    "parent_chunk_id": row["parent_chunk_id"],
+                }
+
+        # Build merged dict with RRF hybrid scores
+        merged: dict[str, dict] = {}
+        for cid, score in rrf_scores.items():
+            if cid in chunk_data:
+                merged[cid] = {**chunk_data[cid], "hybrid_score": score}
 
         # ── Parent-child expansion: deduplicate by parent, fetch parent text ──
         # Multiple child chunks from the same parent collapse into one entry
@@ -526,12 +602,12 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             loc = {"type": "html"}
         chunks.append(Chunk(source_id=sid, chunk_id=cid, text=clean_text, location=loc))
 
-    retrieval_mode = "hybrid" if vector_scores else "bm25_only"
+    retrieval_mode = "hybrid_rrf"
+    if hyde_scores:
+        retrieval_mode = "hybrid_rrf_hyde"
+    elif not vector_scores:
+        retrieval_mode = "bm25_only"
 
-    # ── Tier 1.4: Structured retrieval diagnostic log ──────────────────────
-    # Emit a per-request log record with enough detail to diagnose retrieval
-    # quality without needing a debugger: top-5 chunks with their hybrid scores,
-    # source contribution breakdown, and which expansion terms were added.
     top5 = sorted_results[:5]
     top5_info = [
         {"chunk_id": r["chunk_id"], "source_id": r["source_id"],
@@ -542,17 +618,17 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     expansion_terms = expanded[len(query):].strip() if expanded != query else ""
 
     log.info(
-        "curated_retrieve [%s] | query=%r | bm25_raw=%d vec_hits=%d final=%d sources=%d | "
-        "expansion=%r | top5=%s | source_contrib=%s",
+        "curated_retrieve [%s] | query=%r | bm25=%d vec=%d hyde=%d final=%d sources=%d | "
+        "expansion=%r | top5=%s",
         retrieval_mode,
         query[:80],
         len(bm25_rows),
         len(vector_scores),
+        len(hyde_scores),
         len(chunks),
         len(sources_map),
         expansion_terms[:120] if expansion_terms else "(none)",
         top5_info,
-        source_contrib,
     )
 
     return EvidencePack(
@@ -561,6 +637,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         diagnostics={
             "curated_hits": len(bm25_rows),
             "curated_vec_hits": len(vector_scores),
+            "curated_hyde_hits": len(hyde_scores),
             "curated_final": len(chunks),
             "curated_sources": len(sources_map),
             "retrieval_mode": retrieval_mode,

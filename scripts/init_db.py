@@ -64,6 +64,12 @@ CREATE TABLE IF NOT EXISTS chunk_embeddings(
     embedding   BLOB
 );
 
+-- Objective Embeddings (for semantic objective retrieval)
+CREATE TABLE IF NOT EXISTS objective_embeddings(
+    objective_id TEXT PRIMARY KEY,
+    embedding    BLOB
+);
+
 -- Run Audit Log
 CREATE TABLE IF NOT EXISTS audit_log(
     run_id        INTEGER PRIMARY KEY AUTOINCREMENT,
