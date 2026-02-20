@@ -72,9 +72,26 @@ API_KEY=
 
 If `API_KEY` is non-empty, clients must send `x-api-key`.
 
-## 3. Build Data (First Time)
+## 3. Get the Database
 
-Run from repository root:
+The knowledge base (`data/curated.db`) is **not stored in git** (113 MB SQLite file). You have two options:
+
+### Option A — Download Pre-built Database (Recommended for teammates)
+
+Download the shared database from Google Drive and place it in `data/`:
+
+**[Download curated.db from Google Drive](https://drive.google.com/PLACEHOLDER_LINK_REPLACE_ME)**
+
+```bash
+# After downloading, move it to the data/ folder:
+mv ~/Downloads/curated.db data/curated.db
+```
+
+This gives you the exact same chunks, embeddings, and objectives as the team's production database. Skip to Step 4.
+
+### Option B — Build from Scratch (First-time full setup only)
+
+Run from repository root (~15–30 min, costs ~$0.50–2.00 in OpenAI embedding calls):
 
 ```bash
 python scripts/init_db.py
