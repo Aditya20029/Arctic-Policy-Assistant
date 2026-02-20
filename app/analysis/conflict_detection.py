@@ -132,7 +132,7 @@ def detect_cross_country_conflicts(
                     citations=list(set(cites))[:4],
                 ))
 
-        # 2. Shared friction: both have CONFLICTs
+        # 2. Shared friction: both have CONFLICTs on related objectives
         if a_conflicts and b_conflicts:
             pair_has_opposition = any(
                 cf.tension_type == "direct_opposition" and
@@ -140,20 +140,31 @@ def detect_cross_country_conflicts(
                 for cf in conflicts
             )
             if not pair_has_opposition:
-                cites = []
-                for a in (a_conflicts + b_conflicts)[:4]:
-                    cites.extend(a.get("citations", []))
-                conflicts.append(CrossCountryConflict(
-                    country_a=c_a,
-                    country_b=c_b,
-                    tension_type="shared_friction",
-                    description=(
-                        f"Both {c_a} and {c_b} have objectives that conflict with the scenario, "
-                        f"creating shared friction."
-                    ),
-                    severity="medium",
-                    citations=list(set(cites))[:4],
-                ))
+                # Only flag shared friction if the CONFLICT objectives share keywords,
+                # indicating they're in the same domain (not unrelated issues)
+                a_words = set()
+                for ac in a_conflicts:
+                    a_words.update(w.lower() for w in (ac.get("objective_text", "") + " " + ac.get("reasoning", "")).split() if len(w) > 3)
+                b_words = set()
+                for bc in b_conflicts:
+                    b_words.update(w.lower() for w in (bc.get("objective_text", "") + " " + bc.get("reasoning", "")).split() if len(w) > 3)
+                shared_keywords = a_words & b_words
+                # Require at least 2 shared content words to consider them related
+                if len(shared_keywords) >= 2:
+                    cites = []
+                    for a in (a_conflicts + b_conflicts)[:4]:
+                        cites.extend(a.get("citations", []))
+                    conflicts.append(CrossCountryConflict(
+                        country_a=c_a,
+                        country_b=c_b,
+                        tension_type="shared_friction",
+                        description=(
+                            f"Both {c_a} and {c_b} have objectives that conflict with the scenario "
+                            f"in related domains, creating shared friction."
+                        ),
+                        severity="medium",
+                        citations=list(set(cites))[:4],
+                    ))
 
     log.info("Detected %d cross-country conflicts among %d countries", len(conflicts), len(countries))
     return conflicts

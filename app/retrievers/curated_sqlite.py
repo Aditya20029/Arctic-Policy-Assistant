@@ -82,23 +82,32 @@ _COUNTRY_ALIASES: dict[str, list[str]] = {
 }
 
 
-def _expand_query(query: str) -> str:
-    """Expand query with Arctic-domain synonyms and country aliases."""
+def _expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansions: int = 10) -> str:
+    """
+    Expand query with Arctic-domain synonyms and country aliases.
+
+    Tier 1.3: Both thesaurus and country alias expansions are now capped per term
+    (max_synonyms_per_term=2) and globally (max_total_expansions=10) to prevent
+    query explosion that degrades FTS5 relevance ranking.
+    """
     lower = query.lower()
     expansions: list[str] = []
 
     for term, synonyms in _THESAURUS.items():
         if re.search(r'\b' + re.escape(term) + r'\b', lower):
-            expansions.extend(synonyms)
+            # Cap per-term to avoid long synonym chains flooding the query
+            expansions.extend(synonyms[:max_synonyms_per_term])
 
     for alias, variants in _COUNTRY_ALIASES.items():
         # Use word boundary check to avoid partial matches
         if re.search(r'\b' + re.escape(alias) + r'\b', lower):
-            expansions.extend(variants[:2])  # limit to avoid query explosion
+            expansions.extend(variants[:max_synonyms_per_term])
 
     if expansions:
         # Use dict.fromkeys to deduplicate while preserving insertion order (deterministic)
         unique = list(dict.fromkeys(expansions))
+        # Global cap: prevent extremely long FTS5 queries from expansion cascades
+        unique = unique[:max_total_expansions]
         return query + " " + " ".join(unique)
     return query
 
@@ -141,13 +150,9 @@ def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.Inde
         emb_count = 0
     cache_key = f"{db_path}:{emb_count}"
 
-    # Fast path: return cached if same DB + same embedding count (no lock needed for read)
-    if _faiss_index is not None and _faiss_cache_key == cache_key:
-        return _faiss_index, _faiss_chunk_ids
-
-    # Slow path: rebuild under lock to prevent concurrent rebuilds
+    # Always acquire lock to prevent returning a reference that's being modified
     with _faiss_lock:
-        # Double-check after acquiring lock (another thread may have built it)
+        # Fast path: return cached if same DB + same embedding count
         if _faiss_index is not None and _faiss_cache_key == cache_key:
             return _faiss_index, _faiss_chunk_ids
 
@@ -255,24 +260,39 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
             else:
                 del _embedding_cache[cache_key]
 
-    try:
-        client = _get_sync_openai_client()
-        # Use the same normalized text for the API call so casing doesn't change the embedding
-        resp = client.embeddings.create(model="text-embedding-3-small", input=[normalized])
-        result = np.array(resp.data[0].embedding, dtype=np.float32)
+    max_retries = 2
+    last_exc = None
+    for attempt in range(max_retries + 1):
+        try:
+            client = _get_sync_openai_client()
+            # Use the same normalized text for the API call so casing doesn't change the embedding
+            resp = client.embeddings.create(model="text-embedding-3-small", input=[normalized])
+            result = np.array(resp.data[0].embedding, dtype=np.float32)
 
-        # Store result (under lock for thread-safety)
-        with _embedding_cache_lock:
-            # Evict oldest entries if cache is full
-            if len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
-                oldest_key = min(_embedding_cache, key=lambda k: _embedding_cache[k][0])
-                del _embedding_cache[oldest_key]
+            # Store result (under lock for thread-safety)
+            with _embedding_cache_lock:
+                # Evict oldest entries if cache is full
+                if len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
+                    oldest_key = min(_embedding_cache, key=lambda k: _embedding_cache[k][0])
+                    del _embedding_cache[oldest_key]
 
-            _embedding_cache[cache_key] = (now, result)
-        return result
-    except Exception as e:
-        log.warning("Embedding query failed: %s", e)
-        return None
+                _embedding_cache[cache_key] = (now, result)
+            return result
+        except Exception as e:
+            last_exc = e
+            status = getattr(e, "status_code", None) or getattr(e, "status", None)
+            retryable = status in (429, 500, 502, 503) or "timeout" in type(e).__name__.lower()
+            if retryable and attempt < max_retries:
+                import time as _time_mod
+                delay = (2 ** attempt) + 0.1 * attempt
+                log.warning("Embedding query failed (attempt %d/%d): %s — retrying in %.1fs",
+                            attempt + 1, max_retries + 1, e, delay)
+                _time_mod.sleep(delay)
+            else:
+                log.warning("Embedding query failed: %s", e)
+                return None
+    log.warning("Embedding query failed after %d attempts: %s", max_retries + 1, last_exc)
+    return None
 
 
 def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
@@ -341,16 +361,22 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     con.row_factory = saved_factory
 
         # ── Merge BM25 + vector scores ──
-        # Normalize BM25 scores (lower is better in FTS5, so invert)
+        # Normalize BM25 scores (lower is better in FTS5, so invert).
+        # Tier 1.3: When all BM25 scores are identical (bm25_range=0), every chunk
+        # matched equally — assign full score 1.0 rather than defaulting to 0.0.
         bm25_min = min((r["score"] for r in bm25_rows), default=0)
         bm25_max = max((r["score"] for r in bm25_rows), default=0)
-        bm25_range = bm25_max - bm25_min if bm25_max != bm25_min else 1.0
+        bm25_range = bm25_max - bm25_min  # may be 0 if all chunks score equally
 
         merged: dict[str, dict] = {}
         for r in bm25_rows:
             cid = r["chunk_id"]
-            # BM25: lower score = better match; normalize to 0-1 where 1 = best
-            bm25_norm = 1.0 - (r["score"] - bm25_min) / bm25_range
+            # BM25: lower score = better match; normalize to 0-1 where 1 = best.
+            # If bm25_range==0 all results are equally relevant → assign 1.0.
+            if bm25_range == 0:
+                bm25_norm = 1.0
+            else:
+                bm25_norm = 1.0 - (r["score"] - bm25_min) / bm25_range
             vec_norm = vector_scores.get(cid, 0.0)
 
             # Hybrid score: weighted combination
@@ -366,24 +392,26 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 "hybrid_score": hybrid,
             }
 
-        # Add vector-only results (not in BM25)
+        # Add vector-only results (not in BM25) — batch fetch to avoid N+1 queries
         if vector_scores:
-            for cid, vscore in vector_scores.items():
-                if cid not in merged and vscore > 0.3:
-                    # Fetch chunk data from DB
-                    row = con.execute(
-                        """SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location
-                           FROM chunks c JOIN sources s ON s.source_id = c.source_id
-                           WHERE c.chunk_id = ?""",
-                        (cid,),
-                    ).fetchone()
-                    if row:
-                        merged[cid] = {
-                            "source_id": row["source_id"], "title": row["title"],
-                            "canonical_url": row["canonical_url"], "chunk_id": cid,
-                            "text": row["text"], "location": row["location"],
-                            "hybrid_score": 0.4 * vscore,  # vector-only weight
-                        }
+            vec_only = {cid: vscore for cid, vscore in vector_scores.items()
+                        if cid not in merged and vscore > 0.3}
+            if vec_only:
+                placeholders = ','.join('?' for _ in vec_only)
+                rows = con.execute(
+                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location
+                        FROM chunks c JOIN sources s ON s.source_id = c.source_id
+                        WHERE c.chunk_id IN ({placeholders})""",
+                    list(vec_only.keys()),
+                ).fetchall()
+                for row in rows:
+                    cid = row["chunk_id"]
+                    merged[cid] = {
+                        "source_id": row["source_id"], "title": row["title"],
+                        "canonical_url": row["canonical_url"], "chunk_id": cid,
+                        "text": row["text"], "location": row["location"],
+                        "hybrid_score": 0.4 * vec_only[cid],  # vector-only weight
+                    }
 
     except Exception as e:
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
@@ -445,8 +473,33 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         chunks.append(Chunk(source_id=sid, chunk_id=cid, text=clean_text, location=loc))
 
     retrieval_mode = "hybrid" if vector_scores else "bm25_only"
-    log.info("curated_retrieve [%s]: query=%s fetched_bm25=%d, vec_hits=%d, after diversity=%d from %d sources",
-             retrieval_mode, query[:60], len(bm25_rows), len(vector_scores), len(chunks), len(sources_map))
+
+    # ── Tier 1.4: Structured retrieval diagnostic log ──────────────────────
+    # Emit a per-request log record with enough detail to diagnose retrieval
+    # quality without needing a debugger: top-5 chunks with their hybrid scores,
+    # source contribution breakdown, and which expansion terms were added.
+    top5 = sorted_results[:5]
+    top5_info = [
+        {"chunk_id": r["chunk_id"], "source_id": r["source_id"],
+         "score": round(r["hybrid_score"], 4), "title": r["title"][:50]}
+        for r in top5
+    ]
+    source_contrib = {sid: cnt for sid, cnt in source_counts.items() if cnt > 0}
+    expansion_terms = expanded[len(query):].strip() if expanded != query else ""
+
+    log.info(
+        "curated_retrieve [%s] | query=%r | bm25_raw=%d vec_hits=%d final=%d sources=%d | "
+        "expansion=%r | top5=%s | source_contrib=%s",
+        retrieval_mode,
+        query[:80],
+        len(bm25_rows),
+        len(vector_scores),
+        len(chunks),
+        len(sources_map),
+        expansion_terms[:120] if expansion_terms else "(none)",
+        top5_info,
+        source_contrib,
+    )
 
     return EvidencePack(
         sources=list(sources_map.values()),
@@ -457,5 +510,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "curated_final": len(chunks),
             "curated_sources": len(sources_map),
             "retrieval_mode": retrieval_mode,
+            "expansion_terms": expansion_terms[:200] if expansion_terms else "",
+            "top_chunks": top5_info,
+            "source_contribution": source_contrib,
         },
     )

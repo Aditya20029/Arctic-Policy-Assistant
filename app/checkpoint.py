@@ -111,8 +111,8 @@ def list_resumable_runs(max_age_hours: float = 1.0) -> list[dict]:
     return [{"run_id": r[0], "stage": r[1], "updated_at": r[2]} for r in rows]
 
 
-def cleanup_old_checkpoints(max_age_hours: float = 2.0):
-    """Remove checkpoints older than max_age_hours."""
+def cleanup_old_checkpoints(max_age_hours: float = 0.5):
+    """Remove checkpoints older than max_age_hours (default 30 min for crash recovery)."""
     cutoff = time.time() - (max_age_hours * 3600)
     with _ckpt_lock:
         conn = _get_conn()

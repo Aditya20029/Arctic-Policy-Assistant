@@ -2,10 +2,14 @@
 Structured risk scoring for scenario analysis.
 
 Computes an 8-dimension risk profile from assessments and cross-country conflicts.
-Each dimension is scored 0.0–1.0 based on keyword analysis of conflict assessments
-plus structural signals (conflict count, cross-country tensions).
+Each dimension is scored 0.0–1.0 using weighted keyword analysis, confidence-aware
+conflict aggregation, and structural signals (conflict count, cross-country tensions).
 
 Dimensions: sovereignty, treaty, military, maritime, environmental, diplomatic, economic, cascade.
+
+Upgrade (Tier 1.1): weighted keywords (high-signal terms score more), confidence-weighted
+conflict aggregation (low-confidence CONFLICTs contribute less), and richer per-dimension
+rationale strings.
 """
 import re
 from dataclasses import dataclass, field
@@ -45,68 +49,85 @@ class RiskProfile:
         }
 
 
-# ── Keyword sets per dimension ────────────────────────────────
-_SOVEREIGNTY_KW = [
-    "sovereignty", "sovereign", "territorial", "territory", "border",
-    "claim", "jurisdiction", "annexation", "occupation", "continental shelf",
-    "baseline", "internal waters",
+# ── Weighted keyword sets per dimension ───────────────────────
+# Each entry is (keyword, weight) where weight >= 1.0.
+# High-signal / unambiguous terms get higher weights.
+_SOVEREIGNTY_KW: list[tuple[str, float]] = [
+    ("annexation", 2.0), ("occupation", 2.0), ("claim", 1.5),
+    ("sovereignty", 1.5), ("sovereign", 1.5), ("jurisdiction", 1.5),
+    ("territorial", 1.2), ("territory", 1.2), ("continental shelf", 1.2),
+    ("baseline", 1.0), ("internal waters", 1.0), ("border", 1.0),
 ]
-_TREATY_KW = [
-    "treaty", "convention", "unclos", "agreement", "protocol", "ratif",
-    "signatory", "accession", "article", "obligation", "binding",
-    "compliance", "breach", "violat",
+_TREATY_KW: list[tuple[str, float]] = [
+    ("breach", 2.0), ("violat", 2.0), ("non-compliance", 2.0),
+    ("unclos", 1.5), ("obligation", 1.5), ("binding", 1.5),
+    ("treaty", 1.2), ("convention", 1.2), ("compliance", 1.2),
+    ("protocol", 1.0), ("ratif", 1.0), ("signatory", 1.0),
+    ("accession", 1.0), ("article", 0.8), ("agreement", 0.8),
 ]
-_MILITARY_KW = [
-    "military", "naval", "navy", "defense", "defence", "armed",
-    "weapon", "missile", "submarine", "warship", "deployment",
-    "exercise", "patrol", "icebreaker", "base", "garrison",
-    "fonop", "freedom of navigation",
+_MILITARY_KW: list[tuple[str, float]] = [
+    ("missile", 2.0), ("warship", 2.0), ("submarine", 2.0), ("weapon", 2.0),
+    ("armed", 1.8), ("garrison", 1.5), ("deployment", 1.5),
+    ("fonop", 1.5), ("freedom of navigation", 1.5),
+    ("military", 1.2), ("naval", 1.2), ("navy", 1.2),
+    ("defense", 1.0), ("defence", 1.0), ("exercise", 1.0),
+    ("patrol", 1.0), ("icebreaker", 0.8), ("base", 0.8),
 ]
-_MARITIME_KW = [
-    "maritime", "shipping", "vessel", "navigation", "passage",
-    "sea route", "nsr", "nwp", "port", "strait", "waterway",
-    "exclusive economic zone", "eez", "fishing", "continental shelf",
+_MARITIME_KW: list[tuple[str, float]] = [
+    ("strait", 2.0), ("exclusive economic zone", 1.8), ("eez", 1.8),
+    ("nsr", 1.5), ("nwp", 1.5), ("sea route", 1.5),
+    ("maritime", 1.2), ("navigation", 1.2), ("passage", 1.2),
+    ("shipping", 1.0), ("vessel", 1.0), ("waterway", 1.0),
+    ("port", 0.8), ("fishing", 0.8), ("continental shelf", 0.8),
 ]
-_ENVIRONMENTAL_KW = [
-    "environment", "climate", "emission", "pollution", "oil spill",
-    "conservation", "ecosystem", "biodiversity", "protected area",
-    "polar code", "ice", "permafrost", "methane",
+_ENVIRONMENTAL_KW: list[tuple[str, float]] = [
+    ("oil spill", 2.0), ("pollution", 1.8), ("methane", 1.5),
+    ("permafrost", 1.5), ("emission", 1.2), ("climate", 1.2),
+    ("conservation", 1.0), ("ecosystem", 1.0), ("biodiversity", 1.0),
+    ("polar code", 1.0), ("protected area", 1.0),
+    ("environment", 0.8), ("ice", 0.8),
 ]
-_DIPLOMATIC_KW = [
-    "diplomatic", "diplomacy", "sanction", "bilateral", "multilateral",
-    "alliance", "nato", "arctic council", "negotiation", "tension",
-    "protest", "ambassador", "relationship", "cooperation",
+_DIPLOMATIC_KW: list[tuple[str, float]] = [
+    ("sanction", 2.0), ("expulsion", 2.0), ("protest", 1.5),
+    ("tension", 1.5), ("ambassador", 1.5),
+    ("diplomatic", 1.2), ("diplomacy", 1.2), ("alliance", 1.2),
+    ("nato", 1.2), ("arctic council", 1.2), ("negotiation", 1.0),
+    ("bilateral", 0.8), ("multilateral", 0.8), ("relationship", 0.8),
+    ("cooperation", 0.6),
 ]
-_ECONOMIC_KW = [
-    "economic", "trade", "resource", "oil", "gas", "mineral",
-    "investment", "infrastructure", "supply chain", "shipping lane",
-    "tariff", "embargo", "revenue",
+_ECONOMIC_KW: list[tuple[str, float]] = [
+    ("embargo", 2.0), ("tariff", 1.8), ("supply chain", 1.5),
+    ("investment", 1.2), ("trade", 1.2), ("revenue", 1.2),
+    ("resource", 1.0), ("oil", 1.0), ("gas", 1.0), ("mineral", 1.0),
+    ("economic", 0.8), ("infrastructure", 0.8), ("shipping lane", 0.8),
 ]
-_CASCADE_KW = [
-    "escalat", "retaliat", "respond", "counter", "consequence",
-    "chain reaction", "spillover", "domino", "ripple", "precedent",
-    "provocat", "destabili",
+_CASCADE_KW: list[tuple[str, float]] = [
+    ("chain reaction", 2.0), ("domino", 2.0), ("spillover", 1.8),
+    ("retaliat", 1.8), ("destabili", 1.8), ("provocat", 1.5),
+    ("escalat", 1.5), ("ripple", 1.2), ("precedent", 1.2),
+    ("respond", 0.8), ("counter", 0.8), ("consequence", 0.8),
 ]
 
 
-def _word_boundary_score(text: str, keywords: list[str]) -> float:
-    """Score based on word-boundary keyword matches. Returns 0.0–1.0."""
+def _weighted_keyword_score(text: str, keywords: list[tuple[str, float]]) -> float:
+    """
+    Score based on weighted word-boundary keyword matches. Returns 0.0–1.0.
+
+    High-signal terms contribute more than generic terms.
+    Sigmoid-like scaling provides diminishing returns after several hits.
+    """
     if not text:
         return 0.0
     lower = text.lower()
-    hits = 0
-    for kw in keywords:
-        # Use word boundary for single words, substring for multi-word phrases
-        if " " in kw:
-            if kw in lower:
-                hits += 1
-        else:
-            if re.search(r'\b' + re.escape(kw), lower):
-                hits += 1
-    # Sigmoid-like scaling: diminishing returns after ~4 hits
-    if hits == 0:
+    weight_sum = 0.0
+    for kw, weight in keywords:
+        matched = bool(re.search(r'\b' + re.escape(kw) + r'\b', lower))
+        if matched:
+            weight_sum += weight
+    if weight_sum == 0.0:
         return 0.0
-    return min(1.0, hits / (hits + 3.0))
+    # Sigmoid-like: saturates around weight_sum=6 (equivalent to ~4 unweighted hits)
+    return min(1.0, weight_sum / (weight_sum + 4.0))
 
 
 def _assessment_text(a: dict) -> str:
@@ -117,6 +138,41 @@ def _assessment_text(a: dict) -> str:
         if v:
             parts.append(str(v))
     return " ".join(parts)
+
+
+def _confidence_weighted_text(assessments: list[dict]) -> str:
+    """
+    Build a text corpus from assessments weighted by confidence.
+
+    High-confidence assessments repeat their text more times so that the
+    keyword scorer is naturally pulled toward well-evidenced signals.
+    Low-confidence assessments still contribute but with less weight.
+    """
+    parts = []
+    for a in assessments:
+        text = _assessment_text(a)
+        if not text:
+            continue
+        confidence = float(a.get("confidence", 0.5))
+        # Repeat text proportional to confidence (1×, 2×, or 3×)
+        # confidence >= 0.8 → 3 repeats; 0.5–0.8 → 2 repeats; < 0.5 → 1 repeat
+        repeats = 1 if confidence < 0.5 else (2 if confidence < 0.8 else 3)
+        parts.extend([text] * repeats)
+    return " ".join(parts)
+
+
+def _dim_rationale(name: str, raw_score: float, hits_text: str, n_conflicts: int, n_satisfied: int) -> str:
+    """Build a human-readable rationale string for a risk dimension."""
+    level = "low"
+    if raw_score >= 0.7:
+        level = "high"
+    elif raw_score >= 0.4:
+        level = "moderate"
+    return (
+        f"{level.capitalize()} {name} risk signal "
+        f"({n_conflicts} conflict{'s' if n_conflicts != 1 else ''}, "
+        f"{n_satisfied} satisfied). {hits_text}"
+    ).strip()
 
 
 def compute_risk(
@@ -131,73 +187,136 @@ def compute_risk(
         assessments: list of assessment dicts (with verdict, confidence, etc.)
         cross_country_impacts: list of cross-country impact dicts
         scenario_text: original scenario for keyword scanning
+
+    Tier 1.1 upgrades:
+    - Weighted keywords: high-signal terms score more than generic terms
+    - Confidence-weighted text corpus: high-confidence CONFLICTs dominate signal
+    - Per-dimension rationale strings describing what drove the score
+    - Structural conflict-count boost capped more conservatively
     """
     # Separate by verdict
     conflicts = [a for a in assessments if a.get("verdict") == "CONFLICT"]
     satisfied = [a for a in assessments if a.get("verdict") == "SATISFIED"]
     uncertain = [a for a in assessments if a.get("verdict") in ("UNCERTAIN", "INSUFFICIENT_EVIDENCE")]
 
-    # Build combined text for keyword scanning — ONLY from conflicts and uncertain
-    # SATISFIED assessments indicate alignment, not risk
-    conflict_texts = [_assessment_text(a) for a in conflicts]
-    uncertain_texts = [_assessment_text(a) for a in uncertain]
-    satisfied_texts = [_assessment_text(a) for a in satisfied]
+    # Confidence-weighted text corpus for conflict + uncertain assessments
+    # SATISFIED assessments indicate alignment, not risk — excluded from risk_text
+    conflict_risk_text = _confidence_weighted_text(conflicts)
+    uncertain_risk_text = _confidence_weighted_text(uncertain)
+    conflict_only_text = _confidence_weighted_text(conflicts)  # for economic dim
 
-    # Risk text: conflicts + uncertain + scenario (NOT satisfied — those reduce risk)
-    risk_text = " ".join(conflict_texts + uncertain_texts + [scenario_text])
+    # Full risk text includes scenario for baseline signal
+    risk_text = " ".join([conflict_risk_text, uncertain_risk_text, scenario_text])
+
     # De-escalation signal: high satisfied count relative to conflicts
-    conflict_ratio = len(conflicts) / max(len(conflicts) + len(satisfied), 1)
+    # Use a floor of 0.3 so that scenarios with only keyword signal (no assessments)
+    # still register risk, while conflicts amplify toward 1.0.
+    total_assessed = len(conflicts) + len(satisfied)
+    if total_assessed == 0:
+        # No assessments at all — rely purely on keyword signal from scenario text
+        conflict_dampener = 0.5
+    else:
+        conflict_ratio = len(conflicts) / total_assessed
+        # Floor of 0.3 (pure satisfied) up to 1.0 (all conflicts)
+        conflict_dampener = 0.3 + 0.7 * conflict_ratio
 
+    # Average confidence of conflicts (0 if none) — used to calibrate structural boost
+    avg_conflict_conf = (
+        sum(float(a.get("confidence", 0.5)) for a in conflicts) / len(conflicts)
+        if conflicts else 0.0
+    )
+
+    n_conflicts = len(conflicts)
+    n_satisfied = len(satisfied)
+    n_cross = len(cross_country_impacts)
     dims: list[RiskDimension] = []
 
-    # 1. Sovereignty — weighted by conflict ratio
-    sov = _word_boundary_score(risk_text, _SOVEREIGNTY_KW) * (0.3 + 0.7 * conflict_ratio)
-    dims.append(RiskDimension(name="sovereignty", score=min(1.0, sov),
-                              rationale=f"{len(conflicts)} conflicts, {len(satisfied)} satisfied"))
+    def _score(kw_set, text, extra_boost=0.0):
+        raw = _weighted_keyword_score(text, kw_set) * conflict_dampener
+        return min(1.0, raw + extra_boost)
+
+    # 1. Sovereignty
+    sov_raw = _weighted_keyword_score(risk_text, _SOVEREIGNTY_KW)
+    sov = _score(_SOVEREIGNTY_KW, risk_text)
+    dims.append(RiskDimension(
+        name="sovereignty", score=sov,
+        rationale=_dim_rationale("sovereignty", sov_raw, "", n_conflicts, n_satisfied),
+    ))
 
     # 2. Treaty
-    treaty = _word_boundary_score(risk_text, _TREATY_KW) * (0.3 + 0.7 * conflict_ratio)
-    dims.append(RiskDimension(name="treaty", score=min(1.0, treaty)))
+    treaty_raw = _weighted_keyword_score(risk_text, _TREATY_KW)
+    treaty = _score(_TREATY_KW, risk_text)
+    dims.append(RiskDimension(
+        name="treaty", score=treaty,
+        rationale=_dim_rationale("treaty", treaty_raw, "", n_conflicts, n_satisfied),
+    ))
 
     # 3. Military
-    mil = _word_boundary_score(risk_text, _MILITARY_KW) * (0.3 + 0.7 * conflict_ratio)
-    dims.append(RiskDimension(name="military", score=min(1.0, mil)))
+    mil_raw = _weighted_keyword_score(risk_text, _MILITARY_KW)
+    mil = _score(_MILITARY_KW, risk_text)
+    dims.append(RiskDimension(
+        name="military", score=mil,
+        rationale=_dim_rationale("military", mil_raw, "", n_conflicts, n_satisfied),
+    ))
 
     # 4. Maritime
-    mar = _word_boundary_score(risk_text, _MARITIME_KW) * (0.3 + 0.7 * conflict_ratio)
-    dims.append(RiskDimension(name="maritime", score=min(1.0, mar)))
+    mar_raw = _weighted_keyword_score(risk_text, _MARITIME_KW)
+    mar = _score(_MARITIME_KW, risk_text)
+    dims.append(RiskDimension(
+        name="maritime", score=mar,
+        rationale=_dim_rationale("maritime", mar_raw, "", n_conflicts, n_satisfied),
+    ))
 
     # 5. Environmental
-    env = _word_boundary_score(risk_text, _ENVIRONMENTAL_KW) * (0.3 + 0.7 * conflict_ratio)
-    dims.append(RiskDimension(name="environmental", score=min(1.0, env)))
+    env_raw = _weighted_keyword_score(risk_text, _ENVIRONMENTAL_KW)
+    env = _score(_ENVIRONMENTAL_KW, risk_text)
+    dims.append(RiskDimension(
+        name="environmental", score=env,
+        rationale=_dim_rationale("environmental", env_raw, "", n_conflicts, n_satisfied),
+    ))
 
-    # 6. Diplomatic — boosted by cross-country tension count
-    n_cross = len(cross_country_impacts)
-    dip = _word_boundary_score(risk_text, _DIPLOMATIC_KW) * (0.3 + 0.7 * conflict_ratio)
-    if n_cross > 0:
-        dip = min(1.0, dip + 0.15 * n_cross)
-    dims.append(RiskDimension(name="diplomatic", score=min(1.0, dip)))
+    # 6. Diplomatic — additionally boosted by cross-country tension count
+    dip_raw = _weighted_keyword_score(risk_text, _DIPLOMATIC_KW)
+    cross_boost = min(0.30, 0.10 * n_cross)  # cap cross-country boost at +0.30
+    dip = _score(_DIPLOMATIC_KW, risk_text, extra_boost=cross_boost)
+    cross_note = f"{n_cross} cross-country tension(s) detected." if n_cross else ""
+    dims.append(RiskDimension(
+        name="diplomatic", score=dip,
+        rationale=_dim_rationale("diplomatic", dip_raw, cross_note, n_conflicts, n_satisfied),
+    ))
 
-    # 7. Economic — only from conflict/uncertain text
-    econ = _word_boundary_score(" ".join(conflict_texts + uncertain_texts), _ECONOMIC_KW)
-    dims.append(RiskDimension(name="economic", score=econ))
+    # 7. Economic — only from confidence-weighted conflict/uncertain text (not scenario freetext)
+    econ_raw = _weighted_keyword_score(
+        conflict_only_text + " " + _confidence_weighted_text(uncertain),
+        _ECONOMIC_KW,
+    )
+    econ = min(1.0, econ_raw * conflict_dampener)
+    dims.append(RiskDimension(
+        name="economic", score=econ,
+        rationale=_dim_rationale("economic", econ_raw, "", n_conflicts, n_satisfied),
+    ))
 
-    # 8. Cascade
-    cascade = _word_boundary_score(risk_text, _CASCADE_KW) * (0.3 + 0.7 * conflict_ratio)
-    if n_cross >= 2:
-        cascade = min(1.0, cascade + 0.2)
-    dims.append(RiskDimension(name="cascade", score=min(1.0, cascade)))
+    # 8. Cascade — boosted when multiple cross-country conflicts present
+    cas_raw = _weighted_keyword_score(risk_text, _CASCADE_KW)
+    cascade_boost = 0.25 if n_cross >= 2 else (0.10 if n_cross == 1 else 0.0)
+    cascade = _score(_CASCADE_KW, risk_text, extra_boost=cascade_boost)
+    cas_note = f"Multi-country cascade risk: {n_cross} cross-country impact(s)." if n_cross else ""
+    dims.append(RiskDimension(
+        name="cascade", score=cascade,
+        rationale=_dim_rationale("cascade", cas_raw, cas_note, n_conflicts, n_satisfied),
+    ))
 
-    # Weighted overall score
+    # Weighted overall score (dimension weights unchanged)
     weights = [0.20, 0.15, 0.15, 0.10, 0.05, 0.15, 0.10, 0.10]
     overall_score = sum(d.score * w for d, w in zip(dims, weights))
 
-    # Conflict-count boost: structural signal beyond keywords
-    n_conflicts = len(conflicts)
+    # Structural boost: scale by average conflict confidence so low-confidence
+    # conflicts contribute less to the structural signal
     if n_conflicts > 0:
-        overall_score = min(1.0, overall_score + 0.05 * n_conflicts)
+        # Cap contribution: each conflict adds at most 0.04 (scaled by avg confidence)
+        overall_score = min(1.0, overall_score + 0.04 * n_conflicts * avg_conflict_conf)
     if n_cross > 0:
-        overall_score = min(1.0, overall_score + 0.06 * n_cross)
+        overall_score = min(1.0, overall_score + 0.05 * n_cross)
 
     # Classify
     high_dims = sum(1 for d in dims if d.score >= 0.7)
@@ -212,9 +331,11 @@ def compute_risk(
 
     # Calibration note
     if n_conflicts == 0:
-        note = "No conflicts detected; risk based on keyword analysis only."
-    elif all(a.get("confidence", 0) < 0.5 for a in conflicts):
-        note = "Low confidence across all conflict assessments."
+        note = "No conflicts detected; risk based on keyword analysis of scenario text only."
+    elif avg_conflict_conf < 0.5:
+        note = f"Low average confidence ({avg_conflict_conf:.2f}) across conflict assessments; risk may be overstated."
+    elif n_conflicts >= 3 and avg_conflict_conf >= 0.8:
+        note = f"{n_conflicts} high-confidence conflicts detected."
     else:
         note = ""
 

@@ -321,7 +321,7 @@ def heuristic_extract(db_path: str) -> int:
     print(f"Scanning {len(chunks)} chunks for objective statements...")
 
     count = 0
-    seen_text = set()  # Deduplicate by objective text (not by country:text)
+    seen_text = set()  # Deduplicate by (country, text) to allow same sentence for different countries
 
     for chunk in chunks:
         text = sanitize_text(chunk["text"] or "")
@@ -338,16 +338,19 @@ def heuristic_extract(db_path: str) -> int:
             if _is_false_positive(sent):
                 continue
 
-            # Deduplicate by exact text (prevents same sentence from multiple chunks)
             sent_key = sent.strip().lower()
-            if sent_key in seen_text:
-                continue
-            seen_text.add(sent_key)
 
+            # Detect country early so we can deduplicate by (country, text)
             country = _detect_country(sent, url_hint)
             if country == "Unknown":
-                # Try broader context from full chunk, still with URL hint
                 country = _detect_country(text, url_hint)
+
+            # Deduplicate by (country, text) — same sentence can be a valid
+            # objective for different countries (e.g. "shall maintain security")
+            dedup_key = (country, sent_key)
+            if dedup_key in seen_text:
+                continue
+            seen_text.add(dedup_key)
 
             agency = _detect_agency(country, sent, text)
             obj_id = _obj_id(country, sent)

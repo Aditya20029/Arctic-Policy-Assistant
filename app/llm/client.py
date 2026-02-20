@@ -139,5 +139,5 @@ def record_usage(resp, model: str):
             inp = getattr(usage, "input_tokens", 0) or 0
             out = getattr(usage, "output_tokens", 0) or 0
             get_tracker().record(model, inp, out)
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning("Failed to record usage for model=%s: %s", model, e)
