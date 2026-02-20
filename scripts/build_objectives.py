@@ -74,18 +74,22 @@ _URL_COUNTRY_RULES: list[tuple[re.Pattern, str]] = [
     (re.compile(r'(\.gov(/|$)|\.mil(/|$)|whitehouse|state\.gov|arctic\.gov|noaa\.gov|doi\.gov|treasury\.gov|dhs\.gov|epa\.gov|energy\.gov|nsf\.gov|denali\.gov|govinfo\.gov|iarpccollaborations\.org|tedstevensarcticcenter\.org)', re.IGNORECASE), "US"),
     # Norway government
     (re.compile(r'(regjeringen\.no|stortinget\.no|samediggi\.no|sodir\.no|sysselmesteren\.no|domstol\.no|etterretningstjenesten\.no|npolar\.no|hi\.no|barents\.no|pst\.no)', re.IGNORECASE), "Norway"),
-    # Russia government
-    (re.compile(r'(kremlin\.ru|government\.ru|arctic-russia\.ru|\.ru(/|$))', re.IGNORECASE), "Russia"),
+    # Russia government and Russia-focused English analysis
+    (re.compile(r'(kremlin\.ru|government\.ru|arctic-russia\.ru|mid\.ru|rosatom\.ru|nsr\.rosatom|nsra\.ru|russiamatters\.org|\.ru(/|$))', re.IGNORECASE), "Russia"),
     # Sweden government
     (re.compile(r'(government\.se|riksdagen\.se|naturvardsverket\.se|sweden\.se|umu\.se)', re.IGNORECASE), "Sweden"),
     # Finland government
     (re.compile(r'(valtioneuvosto\.fi|government\.fi|\.fi(/|$))', re.IGNORECASE), "Finland"),
     # Iceland government
-    (re.compile(r'(government\.is|arcticiceland\.is)', re.IGNORECASE), "Iceland"),
+    (re.compile(r'(government\.is|arcticiceland\.is|lhg\.is|rannis\.is|svs\.is|sjavarklasinn\.is)', re.IGNORECASE), "Iceland"),
     # Denmark / Greenland government
-    (re.compile(r'(naalakkersuisut\.gl|stm\.dk|\.dk(/|$)|\.gl(/|$))', re.IGNORECASE), "Denmark"),
+    (re.compile(r'(naalakkersuisut\.gl|stm\.dk|um\.dk|fmn\.dk|forsvaret\.dk|a76\.dk|geus\.dk|polarportal\.dk|dmi\.dk|cms\.polsci\.ku\.dk|\.dk(/|$)|\.gl(/|$))', re.IGNORECASE), "Denmark"),
     # Canada government
-    (re.compile(r'(canada\.ca|\.gc\.ca)', re.IGNORECASE), "Canada"),
+    (re.compile(r'(canada\.ca|\.gc\.ca|rcaanc-cirnac|dfo-mpo|tc\.canada|cigionline\.org|gordonfoundation\.ca|opencanada\.org|conferenceboard\.ca)', re.IGNORECASE), "Canada"),
+    # UK government
+    (re.compile(r'(gov\.uk|parliament\.uk|mod\.uk|bas\.ac\.uk|rusi\.org|chathamhouse\.org)', re.IGNORECASE), "UK"),
+    # China — additional domains beyond .ru-style broad match
+    (re.compile(r'(gov\.cn|fmprc\.gov\.cn|mfa\.gov\.cn|pric\.org\.cn)', re.IGNORECASE), "China"),
 ]
 
 
@@ -102,15 +106,16 @@ def _detect_country_from_url(url: str) -> str | None:
 # Country detection patterns — text-based (used when URL hint is absent)
 # NOTE: "Sámi" alone no longer maps to Sweden — it's ambiguous across NO/SE/FI.
 COUNTRY_PATTERNS = {
-    "US": re.compile(r'\b(United\s+States|U\.?S\.?A?\.?|American|Alaska|US\s+(?:Navy|Coast\s+Guard|DoD|Department|NOAA|EPA|DOI|State\s+Department)|NORTHCOM|INDOPACOM|Denali\s+Commission)\b', re.IGNORECASE),
-    "Russia": re.compile(r'\b(Russia|Russian\s+Federation|Kremlin|Rosatom|Northern\s+Fleet|Moscow)\b', re.IGNORECASE),
-    "Norway": re.compile(r'\b(Norway|Norwegian|Svalbard|Barents|Sámediggi|Sysselmester|Kystvakten|Forsvaret|regjeringen)\b', re.IGNORECASE),
-    "Denmark": re.compile(r'\b(Denmark|Danish|Greenland|Naalakkersuisut|Kingdom\s+of\s+Denmark|Inatsisartut|Faroe)\b', re.IGNORECASE),
-    "Sweden": re.compile(r'\b(Sweden|Swedish|Riksdag|Gotland)\b', re.IGNORECASE),
-    "Finland": re.compile(r'\b(Finland|Finnish|Helsinki|Lapland\s+(?:brigade|border))\b', re.IGNORECASE),
-    "Iceland": re.compile(r'\b(Iceland|Icelandic|Althingi|Reykjavik|Keflavik)\b', re.IGNORECASE),
-    "Canada": re.compile(r'\b(Canada|Canadian|Ottawa|Northwest\s+Passage|Nunavut|Inuit\s+(?:Tapiriit|Circumpolar))\b', re.IGNORECASE),
-    "China": re.compile(r'\b(China|Chinese|PRC|Beijing|Polar\s+Silk\s+Road|Xuelong)\b', re.IGNORECASE),
+    "US": re.compile(r'\b(United\s+States|U\.?S\.?A?\.?|American|Alaska|US\s+(?:Navy|Coast\s+Guard|DoD|Department|NOAA|EPA|DOI|State\s+Department)|NORTHCOM|INDOPACOM|Denali\s+Commission|Pentagon|Congress(?:ional)?|White\s+House|Beaufort\s+Sea|Bering\s+Strait|USCG)\b', re.IGNORECASE),
+    "Russia": re.compile(r'\b(Russia|Russian\s+Federation|Kremlin|Rosatom|Northern\s+Fleet|Moscow|Murmansk|Arkhangelsk|Norilsk|Yamal|Kola\s+Peninsula|Lomonosov\s+Ridge|Northern\s+Sea\s+Route|NSR)\b', re.IGNORECASE),
+    "Norway": re.compile(r'\b(Norway|Norwegian|Svalbard|Barents|Sámediggi|Sysselmester|Kystvakten|Forsvaret|regjeringen|Tromsø|Longyearbyen|Equinor|Statoil|Hammerfest|Jan\s+Mayen|Spitsbergen)\b', re.IGNORECASE),
+    "Denmark": re.compile(r'\b(Denmark|Danish|Greenland|Naalakkersuisut|Kingdom\s+of\s+Denmark|Inatsisartut|Faroe|Nuuk|Thule|Ilulissat|Pituffik|Kalaallit|Joint\s+Arctic\s+Command|Kangerlussuaq|Station\s+Nord|Sisimiut|Hans\s+Island|Tartupaluk)\b', re.IGNORECASE),
+    "Sweden": re.compile(r'\b(Sweden|Swedish|Riksdag|Gotland|Kiruna|Luleå|Norrbotten|Sametinget|LKAB)\b', re.IGNORECASE),
+    "Finland": re.compile(r'\b(Finland|Finnish|Helsinki|Lapland\s+(?:brigade|border)|Rovaniemi|Oulu|Sodankylä|Sámi\s+Parliament\s+(?:of|in)\s+Finland)\b', re.IGNORECASE),
+    "Iceland": re.compile(r'\b(Iceland|Icelandic|Althingi|Reykjavik|Keflavik|Westfjords|Akureyri|Stefansson\s+Arctic|IACN|Icelandic\s+Coast\s+Guard|Icelandic\s+EEZ|Grimsey|Hornstrandir)\b', re.IGNORECASE),
+    "Canada": re.compile(r'\b(Canada|Canadian|Ottawa|Northwest\s+Passage|Nunavut|Inuit\s+(?:Tapiriit|Circumpolar)|Yukon|Iqaluit|NORAD|Beaufort\s+(?:Sea\s+)?claim|Canadian\s+Rangers|ANPF|Operation\s+NANOOK|AOPS|RCN|DFO|Transport\s+Canada|AWPPA|ICE\s+Pact|Global\s+Affairs\s+Canada|CIRNAC|Alert\s+(?:station|base)|Resolute\s+Bay|Churchill|HMCS\s+\w+)\b', re.IGNORECASE),
+    "China": re.compile(r'\b(China|Chinese|PRC|Beijing|Polar\s+Silk\s+Road|Xuelong|Snow\s+Dragon|Belt\s+and\s+Road|near-Arctic\s+state|COSCO|Yamal\s+LNG.*China)\b', re.IGNORECASE),
+    "UK": re.compile(r'\b(United\s+Kingdom|Britain|British|U\.?K\.?|Royal\s+Navy|Royal\s+Marines|Chatham\s+House|RUSI|HMS\s+\w+|Joint\s+Expeditionary\s+Force|London)\b', re.IGNORECASE),
 }
 
 # Agency detection patterns — TIGHTENED to avoid cross-country bleed.
@@ -153,9 +158,10 @@ AGENCY_PATTERNS = {
         "Ministry of Transport": re.compile(r'\b(Russia.{0,15}(?:transit|shipping|navigation)\s+(?:law|regulation|permit|requirement))\b', re.IGNORECASE),
     },
     "Denmark": {
-        "Ministry of Foreign Affairs": re.compile(r'\b(Danish\s+(?:foreign|diplomacy)|Kingdom\s+Strategy|Danish\s+Arctic)\b', re.IGNORECASE),
-        "Naalakkersuisut": re.compile(r'\b(Naalakkersuisut|Greenland\s+(?:government|self-government|Home\s+Rule|parliament)|Inatsisartut)\b', re.IGNORECASE),
-        "Danish Defence": re.compile(r'\b(Danish\s+(?:military|defence|navy)|Joint\s+Arctic\s+Command|Thule\s+(?:Air|Base)|Station\s+Nord)\b', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(Danish\s+(?:foreign|diplomacy)|Kingdom\s+Strategy|Danish\s+Arctic|Denmark.{0,15}Arctic\s+Council|Kingdom.{0,15}chairship)\b', re.IGNORECASE),
+        "Naalakkersuisut": re.compile(r'\b(Naalakkersuisut|Greenland\s+(?:government|self-government|Home\s+Rule|parliament|mineral|resource\s+strategy)|Inatsisartut|Nothing\s+About\s+Us\s+Without\s+Us)\b', re.IGNORECASE),
+        "Danish Defence": re.compile(r'\b(Danish\s+(?:military|defence|navy|armed\s+forces)|Joint\s+Arctic\s+Command|Thule\s+(?:Air|Base)|Station\s+Nord|Pituffik\s+Space\s+Base|Danish\s+Defence\s+Agreement)\b', re.IGNORECASE),
+        "GEUS": re.compile(r'\b(GEUS|Geological\s+Survey\s+of\s+Denmark|Continental\s+Shelf\s+Project|a76\.dk)\b', re.IGNORECASE),
     },
     "Sweden": {
         "Ministry of Foreign Affairs": re.compile(r'\b(Swedish\s+(?:foreign|Arctic|government)\s+(?:policy|strategy|position)|Sweden.{0,20}(?:policy|strategy))\b', re.IGNORECASE),
@@ -167,16 +173,27 @@ AGENCY_PATTERNS = {
         "Finnish Defence Forces": re.compile(r'\b(Finnish\s+(?:military|defence|armed|border\s+guard)|Lapland\s+(?:brigade|border))\b', re.IGNORECASE),
     },
     "Iceland": {
-        "Ministry of Foreign Affairs": re.compile(r'\b(Icelandic\s+(?:foreign|government|Arctic)|Iceland.{0,20}(?:policy|strategy))\b', re.IGNORECASE),
-        "Icelandic Coast Guard": re.compile(r'\b(Icelandic\s+Coast\s+Guard|Keflavik)\b', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(Icelandic\s+(?:foreign|government|Arctic)|Iceland.{0,20}(?:policy|strategy)|Althingi.{0,20}Arctic)\b', re.IGNORECASE),
+        "Icelandic Coast Guard": re.compile(r'\b(Icelandic\s+Coast\s+Guard|Keflavik\s+(?:base|station)|JRCC\s+Iceland)\b', re.IGNORECASE),
+        "Arctic Council Chairmanship": re.compile(r'\b(Iceland.{0,20}chair|Reykjavik\s+Declaration|Together\s+Towards\s+a\s+Sustainable\s+Arctic)\b', re.IGNORECASE),
     },
     "Canada": {
-        "DND": re.compile(r'\b(Canadian\s+(?:military|armed\s+forces|navy|defence)|DND|NORAD|Canadian\s+Arctic\s+(?:sovereignty|patrol))\b', re.IGNORECASE),
-        "Global Affairs Canada": re.compile(r'\b(Canadian\s+(?:foreign|diplomacy)|Global\s+Affairs\s+Canada)\b', re.IGNORECASE),
+        "DND": re.compile(r'\b(Canadian\s+(?:military|armed\s+forces|navy|defence)|DND|NORAD|Canadian\s+Arctic\s+(?:sovereignty|patrol)|Operation\s+NANOOK|AOPS|RCN|HMCS\s+\w+|Canadian\s+Rangers)\b', re.IGNORECASE),
+        "Global Affairs Canada": re.compile(r'\b(Canadian\s+(?:foreign|diplomacy)|Global\s+Affairs\s+Canada|Canada.{0,15}Arctic\s+Council)\b', re.IGNORECASE),
+        "Transport Canada": re.compile(r'\b(Transport\s+Canada|AWPPA|Arctic\s+(?:Waters\s+Pollution|shipping\s+(?:regulation|pollution))|Northwest\s+Passage\s+(?:regulation|control|transit))\b', re.IGNORECASE),
+        "Canadian Coast Guard": re.compile(r'\b(Canadian\s+Coast\s+Guard|CCG|ICE\s+Pact|polar\s+icebreaker)\b', re.IGNORECASE),
+        "DFO": re.compile(r'\b(DFO|Fisheries\s+and\s+Oceans\s+Canada|Canadian\s+(?:fisher|Arctic\s+fish))\b', re.IGNORECASE),
+        "CIRNAC": re.compile(r'\b(CIRNAC|Crown-Indigenous|Northern\s+Affairs|ANPF|Arctic\s+(?:and\s+)?Northern\s+Policy\s+Framework)\b', re.IGNORECASE),
     },
     "China": {
         "Ministry of Foreign Affairs": re.compile(r'\b(Chinese\s+(?:foreign|diplomacy|government)|near-Arctic\s+state|Polar\s+Silk\s+Road|Belt\s+and\s+Road)\b', re.IGNORECASE),
         "PLA Navy": re.compile(r'\b(PLA\s+Navy|PLAN|Chinese\s+(?:military|naval|navy)|Xuelong|Snow\s+Dragon)\b', re.IGNORECASE),
+    },
+    "UK": {
+        "Ministry of Defence": re.compile(r'\b(Royal\s+Navy|Royal\s+Marines|British\s+(?:military|armed\s+forces|defence|navy)|HMS\s+\w+|UK\s+(?:military|defence|armed\s+forces)|Joint\s+Expeditionary\s+Force)\b', re.IGNORECASE),
+        "Foreign Office": re.compile(r'\b(British\s+(?:foreign|diplomacy)|UK\s+(?:foreign\s+(?:policy|affairs|office)|diplomacy)|FCDO|Foreign.*Commonwealth.*Development)\b', re.IGNORECASE),
+        "DEFRA": re.compile(r'\b(DEFRA|Department\s+for\s+Environment|UK\s+(?:environment|climate|conservation))\b', re.IGNORECASE),
+        "British Antarctic Survey": re.compile(r'\b(British\s+Antarctic\s+Survey|BAS|UK\s+(?:polar|Antarctic)\s+(?:research|science))\b', re.IGNORECASE),
     },
 }
 
@@ -242,8 +259,9 @@ _SOFT_AGENCY_PATTERNS = {
     },
     "Denmark": {
         "Ministry of Foreign Affairs": re.compile(r'\b(foreign|diplomacy|Arctic\s+(?:strategy|policy)|Kingdom|realm)', re.IGNORECASE),
-        "Naalakkersuisut": re.compile(r'\b(Greenland|self-government|Home\s+Rule|indigenous|mineral|rare\s+earth)', re.IGNORECASE),
-        "Danish Defence": re.compile(r'\b(military|defence|defense|navy|Joint\s+Arctic\s+Command)', re.IGNORECASE),
+        "Naalakkersuisut": re.compile(r'\b(Greenland|self-government|Home\s+Rule|indigenous|mineral|rare\s+earth|resource\s+extraction)', re.IGNORECASE),
+        "Danish Defence": re.compile(r'\b(military|defence|defense|navy|Joint\s+Arctic\s+Command|surveillance|patrol)', re.IGNORECASE),
+        "GEUS": re.compile(r'\b(geological|continental\s+shelf|seabed|ocean\s+floor|bathymetric|mapping)', re.IGNORECASE),
     },
     "Sweden": {
         "Ministry of Foreign Affairs": re.compile(r'\b(foreign|Arctic\s+(?:strategy|policy)|government\s+(?:policy|strategy)|cooperation|diplomacy)', re.IGNORECASE),
@@ -255,16 +273,27 @@ _SOFT_AGENCY_PATTERNS = {
         "Finnish Defence Forces": re.compile(r'\b(military|defence|defense|armed|border\s+guard|NATO|security)', re.IGNORECASE),
     },
     "Iceland": {
-        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|Arctic\s+(?:strategy|policy)|cooperation|diplomacy)', re.IGNORECASE),
-        "Icelandic Coast Guard": re.compile(r'\b(maritime|coast\s+guard|patrol|SAR|search\s+and\s+rescue)', re.IGNORECASE),
+        "Ministry of Foreign Affairs": re.compile(r'\b(foreign|Arctic\s+(?:strategy|policy)|cooperation|diplomacy|parliamentary\s+resolution)', re.IGNORECASE),
+        "Icelandic Coast Guard": re.compile(r'\b(maritime|coast\s+guard|patrol|SAR|search\s+and\s+rescue|vessel\s+inspection)', re.IGNORECASE),
+        "Arctic Council Chairmanship": re.compile(r'\b(chairmanship|chairship|ministerial|sustainable\s+Arctic|working\s+group)', re.IGNORECASE),
     },
     "Canada": {
-        "DND": re.compile(r'\b(military|defence|defense|armed\s+forces|NORAD|sovereignty\s+patrol|Arctic\s+sovereignty)', re.IGNORECASE),
+        "DND": re.compile(r'\b(military|defence|defense|armed\s+forces|NORAD|sovereignty\s+patrol|Arctic\s+sovereignty|navy|naval)', re.IGNORECASE),
         "Global Affairs Canada": re.compile(r'\b(foreign|diplomacy|Arctic\s+Council|cooperation|international)', re.IGNORECASE),
+        "Transport Canada": re.compile(r'\b(shipping|navigation|pollution\s+prevention|maritime\s+(?:regulation|safety)|vessel\s+(?:standard|requirement))', re.IGNORECASE),
+        "Canadian Coast Guard": re.compile(r'\b(coast\s+guard|icebreaker|SAR|search\s+and\s+rescue|maritime\s+patrol)', re.IGNORECASE),
+        "DFO": re.compile(r'\b(fisher|aquaculture|marine\s+(?:resource|habitat|conservation)|fish\s+stock|ocean)', re.IGNORECASE),
+        "CIRNAC": re.compile(r'\b(indigenous|northern\s+(?:development|affairs|community)|Inuit|First\s+Nations|self-determination)', re.IGNORECASE),
     },
     "China": {
         "Ministry of Foreign Affairs": re.compile(r'\b(foreign|diplomacy|near-Arctic|cooperation|Silk\s+Road|observer)', re.IGNORECASE),
         "PLA Navy": re.compile(r'\b(military|naval|navy|Xuelong|icebreaker|expedition)', re.IGNORECASE),
+    },
+    "UK": {
+        "Ministry of Defence": re.compile(r'\b(military|defence|defense|armed\s+forces|navy|naval|Joint\s+Expeditionary|NATO)', re.IGNORECASE),
+        "Foreign Office": re.compile(r'\b(foreign|diplomacy|Arctic\s+(?:strategy|policy)|cooperation|international)', re.IGNORECASE),
+        "DEFRA": re.compile(r'\b(environment|climate|biodiversity|conservation|marine\s+protected|emission|pollution)', re.IGNORECASE),
+        "British Antarctic Survey": re.compile(r'\b(polar\s+(?:research|science)|Antarctic|ice\s+(?:sheet|core|cap)|climate\s+(?:research|monitoring))', re.IGNORECASE),
     },
 }
 

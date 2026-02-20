@@ -44,8 +44,14 @@ SCENARIO_TIMEOUT_S = float(os.getenv("SCENARIO_TIMEOUT_S", "60.0"))
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 if not API_KEY:
     import logging as _cfg_log
+    if ENVIRONMENT in ("production", "prod", "staging"):
+        raise RuntimeError(
+            "API_KEY is required in production/staging. "
+            "Set API_KEY env var to a strong secret before deploying."
+        )
     _cfg_log.getLogger(__name__).warning(
         "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
     )

@@ -25,6 +25,12 @@ CSV_FILES = [
     "new_sources_to_ingest.csv",
     "temp_Norway_Arctic_Policy_All_Links.csv",
     "temp_Sweden_Arctic_Policy_Complete_Source_Directory.csv",
+    "uk_china_finland_sources.csv",
+    "canada_arctic_sources.csv",
+    "iceland_arctic_sources.csv",
+    "russia_arctic_sources.csv",
+    "treaty_legal_framework_sources.csv",
+    "denmark_greenland_sources.csv",
 ]
 
 def collect_urls():

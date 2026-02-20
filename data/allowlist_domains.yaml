@@ -117,3 +117,96 @@ domains:
 - www.usni.org
 - www.voices-ngo.ch
 - www.woodmac.com
+# ── UK domains ──
+- www.gov.uk
+- committees.parliament.uk
+- www.royalnavy.mod.uk
+- www.bas.ac.uk
+- www.chathamhouse.org
+- ukdefencejournal.org.uk
+- rusi.org
+# ── China domains ──
+- english.www.gov.cn
+- www.fmprc.gov.cn
+- www.mfa.gov.cn
+- thediplomat.com
+- www.csis.org
+- jamestown.org
+- www.iiss.org
+- www.nbr.org
+- www.cfr.org
+- www.stimson.org
+# ── Finland domains ──
+- julkaisut.valtioneuvosto.fi
+- um.fi
+- www.defmin.fi
+- www.eduskunta.fi
+- www.lapland.fi
+- www.arcticfinland.fi
+- www.vtt.fi
+- www.helsinki.fi
+- www.bof.fi
+- www.fiia.fi
+- arcticcentre.ulapland.fi
+- www.raja.fi
+# ── Canada domains ──
+- www.rcaanc-cirnac.gc.ca
+- www.canada.ca
+- www.international.gc.ca
+- tc.canada.ca
+- science.ised-isde.canada.ca
+- www.dfo-mpo.gc.ca
+- www.cigionline.org
+- gordonfoundation.ca
+- opencanada.org
+- www.conferenceboard.ca
+# ── Iceland domains ──
+- www.government.is
+- www.lhg.is
+- en.rannis.is
+- www.arcticiceland.is
+- arcticparl.org
+- www.svs.is
+- ams.hi.is
+- sjavarklasinn.is
+# ── Russia (English-language) domains ──
+- en.kremlin.ru
+- mid.ru
+- nsr.rosatom.ru
+- rosatom.ru
+- www.russiamatters.org
+- usnwc.edu
+- www.wilsoncenter.org
+- ecfr.eu
+- www.swp-berlin.org
+- arcticreview.no
+- www.asil.org
+- www.tearline.mil
+# ── Denmark / Greenland supplementary ──
+- um.dk
+- english.stm.dk
+- stm.dk
+- www.forsvaret.dk
+- a76.dk
+- eng.geus.dk
+- polarportal.dk
+- research.dmi.dk
+- cms.polsci.ku.dk
+# ── Treaty / Legal framework ──
+- www.imo.org
+- wwwcdn.imo.org
+- arcticportal.org
+- www.jus.uio.no
+- normlex.ilo.org
+- social.desa.un.org
+- www.ospar.org
+- pame.is
+- www.pame.is
+- www.caff.is
+- www.amap.no
+- eppr.org
+- sdwg.org
+- www.neafc.org
+- eur-lex.europa.eu
+- www.nato.int
+- www.fisheries.noaa.gov

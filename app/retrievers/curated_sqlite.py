@@ -2,7 +2,7 @@ import logging
 import os
 import re
 import sqlite3
-import ast
+import json
 import struct
 import threading
 from collections import defaultdict
@@ -467,8 +467,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             Source(source_id=sid, title=r["title"], canonical_url=r["canonical_url"], tier="curated"),
         )
         try:
-            loc = ast.literal_eval(r["location"]) if r["location"] else {"type": "html"}
-        except (ValueError, SyntaxError):
+            loc = json.loads(r["location"]) if r["location"] else {"type": "html"}
+        except (ValueError, json.JSONDecodeError):
             loc = {"type": "html"}
         chunks.append(Chunk(source_id=sid, chunk_id=cid, text=clean_text, location=loc))
 

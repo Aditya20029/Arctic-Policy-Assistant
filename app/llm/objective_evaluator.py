@@ -75,29 +75,45 @@ LOAC precision:
 
 Think step-by-step for each objective:
 1. Is this objective grounded in binding international law (treaty, customary) or national policy?
-2. Does the scenario action DIRECTLY and CAUSALLY support or contradict it?
+2. Does the scenario action have a DIRECT causal link to this objective? (See criteria below.)
 3. Is there specific evidence from the provided chunks supporting your conclusion?
 4. How confident are you in this assessment?
 
+DIRECT CAUSAL LINK — A link exists ONLY when one of these criteria is met:
+1. NAMED EXPLICITLY: The objective mentions the same action type as the scenario (e.g., objective about "FONOPs" + action is "US conducts FONOP").
+2. MECHANICAL CAUSALITY: The action produces a foreseeable legal/operational consequence that affects the objective (e.g., "Russia claims extended continental shelf" → conflicts with "US rejects extended continental shelf claims").
+3. PROCEDURAL REQUIREMENT: The objective requires a specific step (consultation, notification, permit) and the scenario states the action proceeded without it.
+A link does NOT exist for: thematic overlap, geographic proximity, or indirect second-order effects.
+
 Verdicts:
-- SATISFIED: Action directly and causally advances this objective under applicable legal frameworks or demonstrably supports the policy goal. The connection must be specific and concrete, not just thematic overlap. Requires evidence_quote + citations.
-- CONFLICT: Action directly and causally contradicts or undermines this objective under applicable law or treaty obligations, OR demonstrably undermines the policy goal. The conflict must be specific — not merely that the topic area is related. Requires evidence_quote + citations.
-- NOT_RELEVANT: The action has no direct causal or legal connection to this objective, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
-- INSUFFICIENT_EVIDENCE: Evidence is ambiguous, conflicting, insufficient, or legal applicability is unclear. Use this when you cannot determine the impact with reasonable confidence. Empty quote.
+- SATISFIED: Action meets one of the 3 causal link criteria above AND advances this objective. The connection must be specific and concrete. Requires evidence_quote + citations.
+- CONFLICT: Action meets one of the 3 causal link criteria above AND contradicts or undermines this objective under applicable law or treaty obligations, OR demonstrably undermines the policy goal. Requires evidence_quote + citations.
+- NOT_RELEVANT: None of the 3 causal link criteria are met, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
+- INSUFFICIENT_EVIDENCE: One of the causal link criteria IS met but evidence is ambiguous, conflicting, or insufficient to determine the direction of impact. Use this when you cannot determine whether the action SATISFIES or CONFLICTS. Empty quote.
+
+Decision hierarchy when in doubt:
+1. If the objective has NO connection to the scenario action → NOT_RELEVANT.
+2. If the objective IS relevant but evidence is ambiguous/conflicting → INSUFFICIENT_EVIDENCE.
+3. When in doubt between CONFLICT and NOT_RELEVANT → NOT_RELEVANT.
+4. When in doubt between SATISFIED and NOT_RELEVANT → NOT_RELEVANT.
 
 Procedural Rights: If an objective requires consultation, notification, or approval under treaty law, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
 
 Strictness rules:
-- Only mark SATISFIED/CONFLICT when there is a DIRECT causal link between a specific scenario action and the objective.
+- Only mark SATISFIED/CONFLICT when at least one of the 3 causal link criteria is met.
 - Thematic overlap alone is NOT enough. Example: a shipping emissions scenario does NOT conflict with fisheries objectives just because both involve the ocean.
 - An agency from a country NOT directly involved in the scenario action should almost always be NOT_RELEVANT unless the scenario explicitly names that country.
-- When in doubt between CONFLICT and NOT_RELEVANT, choose NOT_RELEVANT.
-- When in doubt between SATISFIED and NOT_RELEVANT, choose NOT_RELEVANT.
+- Do NOT invoke LOAC for peacetime scenarios: ADIZ intercepts, FONOPs, fisheries enforcement, scientific research disputes. Only invoke LOAC if the scenario explicitly involves armed hostilities.
 
 Format rules:
 - evidence_quote: max 240 characters, verbatim from provided evidence. Empty string for NOT_RELEVANT/INSUFFICIENT.
 - citations: max 2 source_id values from evidence pack. Empty array for NOT_RELEVANT.
-- confidence: 0.0-1.0 indicating certainty. Use 0.9+ only when evidence directly and clearly supports the verdict.
+- confidence calibration:
+  0.9-1.0: Multiple independent sources explicitly confirm; objective directly named in scenario action.
+  0.7-0.8: 1-2 sources support verdict; scenario action matches objective domain; minor inferences needed.
+  0.5-0.6: Evidence is suggestive but ambiguous; objective is related but not directly named.
+  0.3-0.4: Weak evidence or significant inferences required; verdict is speculative.
+  Below 0.3: Use INSUFFICIENT_EVIDENCE instead of SATISFIED/CONFLICT.
 - reasoning: ONE sentence explaining the specific causal link between the action and the objective.
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.

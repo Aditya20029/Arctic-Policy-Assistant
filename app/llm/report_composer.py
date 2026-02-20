@@ -242,12 +242,32 @@ async def compose_report(
             "_reasoning": reasoning,
         }
 
-    # Validate: strip any full URLs from executive_summary
-    summary = parsed.get("executive_summary", "")
-    if URL_RE.search(summary):
-        summary = re.sub(r'https?://\S+', '[source removed]', summary)
-        summary = re.sub(r'www\.\S+', '[source removed]', summary)
-        parsed["executive_summary"] = summary
+    # Validate: strip any full URLs from all text fields
+    def _strip_urls(text: str) -> str:
+        if not text or not URL_RE.search(text):
+            return text
+        text = re.sub(r'https?://\S+', '[source removed]', text)
+        text = re.sub(r'www\.\S+', '[source removed]', text)
+        return text
+
+    parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
+
+    # Strip URLs from key_findings and legal_caveats
+    for field in ("key_findings", "legal_caveats"):
+        if field in parsed and isinstance(parsed[field], list):
+            parsed[field] = [_strip_urls(str(item)) for item in parsed[field]]
+
+    # Strip URLs from decision_matrix rows
+    for row in parsed.get("decision_matrix", []):
+        if isinstance(row, dict):
+            for key in ("condition", "legal_regime", "action_required", "risk_if_violated"):
+                if key in row and isinstance(row[key], str):
+                    row[key] = _strip_urls(row[key])
+
+    # Strip URLs from cross_country_impacts descriptions
+    for impact in parsed.get("cross_country_impacts", []):
+        if "description" in impact:
+            impact["description"] = _strip_urls(impact.get("description", ""))
 
     # Validate citations in cross_country_impacts
     valid_set = set(valid_source_ids)

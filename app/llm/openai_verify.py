@@ -38,10 +38,10 @@ JAG-specific verification:
 Classify each issue as HIGH or LOW severity:
 
 HIGH severity (set ok=false):
-- FABRICATED CLAIM: A specific factual assertion with no basis in evidence
+- FABRICATED CLAIM: A specific factual assertion (not a logical inference) that cannot be found in ANY form in the evidence. You must search all chunks before flagging this.
 - MISATTRIBUTION: Correct fact attributed to the wrong country or entity
 - FABRICATED CITATION: A source_id that does not exist in the Evidence Pack
-- CAUSAL FABRICATION: Two facts combined into an unsupported causal claim
+- CAUSAL FABRICATION: Two true facts combined into a causal claim the evidence does not support
 
 LOW severity (note but ok can still be true):
 - OVER-GENERALIZATION: Slightly broad phrasing (e.g., "Arctic nations" when evidence covers 2-3 nations)
@@ -49,10 +49,19 @@ LOW severity (note but ok can still be true):
 - INCOMPLETE COVERAGE: Answer omits some relevant details but what it says is accurate
 - MINOR PHRASING: Paraphrasing that preserves meaning but isn't verbatim
 
+PERMISSIBLE INFERENCES (do NOT flag these):
+A conclusion logically derived from 2+ pieces of evidence is acceptable. Example:
+- Evidence 1: "Russia controls icebreaker fleets on the NSR"
+- Evidence 2: "Arctic shipping through the NSR increased 30% in 2024"
+- Permissible inference: "Russia has significant leverage over Arctic shipping routes"
+- NOT permissible: "Russia plans to block Arctic shipping" (intent not evidenced)
+
+For each citation in the answer, verify it exists in the Evidence Pack AND that the answer's claim about that source is a fair representation (not taken out of context or reversed).
+
 Rules:
 - Set ok=false ONLY if there are HIGH severity issues.
 - Set ok=true if the answer is substantially correct even with LOW severity issues.
-- Be fair: reasonable inferences from evidence are acceptable.
+- Be fair: reasonable inferences from evidence are acceptable. Do not flag inferences as fabrications.
 - Do not introduce new sources, links, or facts.
 Return ONLY JSON matching the schema.
 """.strip()

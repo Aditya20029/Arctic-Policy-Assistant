@@ -52,7 +52,7 @@ async def rerank_chunks(
     query: str,
     pack: EvidencePack,
     model: str = "gpt-5-nano",
-    min_chunks_to_rerank: int = 6,
+    min_chunks_to_rerank: int = 4,
     top_k: int | None = None,
 ) -> EvidencePack:
     """
@@ -68,7 +68,7 @@ async def rerank_chunks(
     for i, c in enumerate(pack.chunks):
         clean = sanitize_chunk(c.text)
         if clean:
-            chunk_texts.append(f"[{i}] {safe_truncate(clean, 500)}")
+            chunk_texts.append(f"[{i}] {safe_truncate(clean, 1000)}")
 
     user_text = f"QUERY: {query}\n\nCHUNKS:\n" + "\n".join(chunk_texts)
 
