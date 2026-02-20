@@ -43,7 +43,7 @@ def cid(url: str) -> str:
 _SENTENCE_END = re.compile(r'(?<=[.!?])\s+')
 
 
-def _chunk_text(text: str, max_chars: int = 3500, overlap_chars: int = 200) -> list[str]:
+def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> list[str]:
     """Split text into chunks respecting sentence boundaries with overlap."""
     text = " ".join((text or "").split())
     if not text:
@@ -172,7 +172,7 @@ def _store_chunks(cur, source_id: str, chunks_data: list[tuple[str, str, str]]):
     for chunk_id, text, loc_repr in chunks_data:
         # Final sanitization before storage — defense-in-depth
         clean_text = sanitize_chunk(text)
-        if not clean_text or len(clean_text) < 20 or is_garbled(clean_text):
+        if not clean_text or len(clean_text) < 80 or is_garbled(clean_text):
             continue  # Skip empty, tiny, or garbled chunks
         cur.execute(
             "INSERT INTO chunks(source_id,chunk_id,text,location) VALUES(?,?,?,?)",
