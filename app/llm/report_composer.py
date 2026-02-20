@@ -85,22 +85,64 @@ REPORT_SCHEMA = {
             "items": {"type": "string"},
             "description": "Bullet-point key findings.",
         },
+        "decision_matrix": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "condition": {"type": "string", "description": "If-condition describing a factual/legal scenario (e.g. 'Route transits territorial sea')"},
+                    "legal_regime": {"type": "string", "description": "Applicable legal regime (e.g. 'Innocent passage under UNCLOS Art. 19')"},
+                    "action_required": {"type": "string", "description": "Required action or constraint (e.g. 'Must be continuous and expeditious; no weapons exercises')"},
+                    "risk_if_violated": {"type": "string", "description": "Consequence or risk if violated (e.g. 'Coastal state may take enforcement action')"},
+                },
+                "required": ["condition", "legal_regime", "action_required", "risk_if_violated"],
+                "additionalProperties": False,
+            },
+            "description": "If/Then conditional decision matrix for commanders. 3-6 rows covering key factual variations.",
+        },
+        "legal_caveats": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Critical legal caveats, thresholds, and distinctions the brief cannot resolve without additional data.",
+        },
     },
-    "required": ["status", "executive_summary", "cross_country_impacts", "key_findings"],
+    "required": ["status", "executive_summary", "cross_country_impacts", "key_findings", "decision_matrix", "legal_caveats"],
     "additionalProperties": False,
 }
 
-REPORT_PROMPT = """You are a policy analyst composing a scenario impact report.
-Given scenario details, objective assessments, and stakeholder relationships,
-write a clear executive summary and identify cross-country impacts.
+REPORT_PROMPT = """You are a legal analyst composing a JAG decision support brief on Arctic scenario impacts.
+Given scenario details, legal compliance assessments, and stakeholder relationships,
+write a structured brief suitable for Judge Advocate General officers.
+
+Format the executive_summary as a military-style legal brief:
+- SITUATION: What happened and who is involved (1-2 sentences)
+- LEGAL ANALYSIS: Key legal obligations affected, treaty compliance status, jurisdictional issues (1 paragraph)
+- RISK ASSESSMENT: Operational legal risks, escalation potential, and LOAC considerations (1 paragraph)
+
+Legal precision requirements:
+- ADIZ declarations do not create sovereignty or sovereign rights. Use precise language:
+  "State X asserts regulatory requirements / interception practices associated with its declared ADIZ"
+  NOT "State X claims ADIZ sovereignty."
+- LOAC applies only upon armed conflict (IAC/NIAC). For peacetime scenarios (ADIZ intercepts, FONOPs, fisheries disputes), the governing frameworks are: jus ad bellum, law of the sea/air, self-defense under UN Charter Art. 51, and applicable peacetime rules. State explicitly if LOAC threshold is not met.
+- Distinguish clearly between:
+  (a) International law posture: lawful / legally contested / likely unlawful under treaty/customary law
+  (b) Policy alignment: supports / undermines stated national policy objectives
+  These are NOT the same. A lawful action may undermine policy; a policy-aligned action may be legally contested.
+
+decision_matrix: Provide 3-6 conditional rows covering key factual variations that change the legal analysis.
+Each row: condition (factual trigger), legal_regime (applicable law), action_required (constraint or obligation), risk_if_violated (consequence).
+Example: "If route transits territorial sea" → "Innocent passage (UNCLOS Art. 17-19)" → "Continuous/expeditious, no weapons exercises" → "Coastal state enforcement action."
+
+legal_caveats: List 2-4 critical thresholds or distinctions the brief cannot resolve without additional data (coordinates, ADIZ text, baselines, comms plans, etc.). This is where evidence gaps that affect legal conclusions should be flagged.
 
 Rules:
 - Only cite source_id values from the provided evidence. Do NOT invent source IDs.
 - Do NOT output any URLs or web links. Only use source_id references like [C1234abcdef].
 - Cross-country impacts must be evidence-backed with citations.
+- Identify treaty obligations at risk and specific legal authorities implicated.
+- key_findings should be 3-6 bullet points framed as actionable legal observations for JAG review.
 - Be factual and concise. Do not speculate beyond the evidence.
-- If evidence is insufficient for a conclusion, say so explicitly.
-- key_findings should be 3-6 bullet points summarizing the most important takeaways.
+- If evidence is insufficient for a legal conclusion, say so explicitly.
 
 Return JSON matching the schema.""".strip()
 

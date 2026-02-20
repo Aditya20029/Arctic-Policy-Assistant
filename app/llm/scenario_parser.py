@@ -37,13 +37,13 @@ PARSER_SCHEMA = {
     "additionalProperties": False,
 }
 
-PARSER_PROMPT = """You are a scenario parser for Arctic policy analysis.
+PARSER_PROMPT = """You are a scenario parser for Arctic legal and military analysis supporting JAG (Judge Advocate General) officers.
 Given a scenario description, extract:
-1. A concise summary
-2. A list of discrete actions (who does what, in which domain, where)
+1. A concise summary emphasizing legal and operational aspects
+2. A list of discrete actions (who does what, in which domain, where) — classify domain accurately: use "legal" for treaty disputes, jurisdictional claims, or law enforcement actions; use "military" for deployments, exercises, FONOPs, or armed actions
 3. All countries whose government objectives should be evaluated
 
-Be thorough: include countries explicitly mentioned AND countries with known interests in the area.
+Be thorough: include countries explicitly mentioned AND countries with known legal interests in the area.
 For Arctic scenarios, always consider: US, Russia, Norway, Canada, Denmark (Greenland), Sweden, Finland, Iceland.
 Only include countries that are clearly relevant to the scenario.
 Return JSON matching the schema.""".strip()

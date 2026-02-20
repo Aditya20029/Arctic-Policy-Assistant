@@ -27,8 +27,13 @@ VERIFY_SCHEMA = {
 }
 
 VERIFY_PROMPT = """
-You are an accuracy verifier for policy analysis answers.
+You are an accuracy verifier for legal intelligence answers used by JAG (Judge Advocate General) officers.
 Check whether the draft answer is reasonably supported by the Evidence Pack.
+
+JAG-specific verification:
+- Verify that legal citations (treaty articles, UNCLOS provisions) referenced in the answer are substantiated by evidence.
+- Flag if the answer conflates customary international law with binding treaty obligations without distinction.
+- Flag if jurisdictional claims are stated without identifying the legal basis.
 
 Classify each issue as HIGH or LOW severity:
 

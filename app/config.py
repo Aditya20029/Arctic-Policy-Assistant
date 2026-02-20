@@ -33,6 +33,7 @@ MAX_VERIFY_OUTPUT_TOKENS = int(os.getenv("MAX_VERIFY_OUTPUT_TOKENS", "600"))
 
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "low")
 VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
+EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
 COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
 
 CURATED_TIMEOUT_S = float(os.getenv("CURATED_TIMEOUT_S", "2.0"))
@@ -43,6 +44,11 @@ SCENARIO_TIMEOUT_S = float(os.getenv("SCENARIO_TIMEOUT_S", "60.0"))
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
+if not API_KEY:
+    import logging as _cfg_log
+    _cfg_log.getLogger(__name__).warning(
+        "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
+    )
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
 
 # Feature flags (operational toggles)

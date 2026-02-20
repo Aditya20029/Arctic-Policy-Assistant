@@ -66,7 +66,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     """Startup and shutdown lifecycle for the FastAPI app."""
-    logger.info("Policy Bot starting up (answer_model=%s, verify_model=%s, rerank=%s)",
+    logger.info("JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s, rerank=%s)",
                 ANSWER_MODEL, VERIFY_MODEL, RERANK_ENABLED)
     yield
     # ── Shutdown cleanup ──
@@ -81,16 +81,16 @@ async def lifespan(app):
         _embedding_cache.clear()
     with _rate_lock:
         _rate_counters.clear()
-    logger.info("Policy Bot shut down cleanly")
+    logger.info("JAG Arctic Legal Intelligence shut down cleanly")
 
 
-app = FastAPI(title="Policy Bot POC", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Arctic Legal Intelligence System", version="1.0.0", lifespan=lifespan)
 
 # GZip compression for large JSON responses (scenario analysis can be 100-500KB)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
-# CORS: use CORS_ORIGINS env var for production (comma-separated), fallback to * in dev
-_cors_origins = os.getenv("CORS_ORIGINS", "*")
+# CORS: use CORS_ORIGINS env var for production (comma-separated), fallback to localhost in dev
+_cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000")
 _cors_origin_list = [o.strip() for o in _cors_origins.split(",") if o.strip()]
 
 app.add_middleware(
@@ -133,18 +133,20 @@ async def auth_and_rate_limit(request: Request, call_next):
     client_ip = request.client.host if request.client else "unknown"
     now = time.time()
     window = 60.0  # 1 minute
+    should_prune = False
     with _rate_lock:
         if client_ip not in _rate_counters:
             _rate_counters[client_ip] = []
-        # Prune old timestamps
+        # Prune old timestamps for this IP only
         _rate_counters[client_ip] = [t for t in _rate_counters[client_ip] if now - t < window]
         if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
             return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly."})
         _rate_counters[client_ip].append(now)
+        should_prune = len(_rate_counters) > 50
 
-        # Prune stale IPs to prevent unbounded memory growth
-        # Runs when tracker exceeds 50 IPs; uses 5-minute idle threshold for aggressive cleanup
-        if len(_rate_counters) > 50:
+    # Prune stale IPs outside the hot path (separate lock acquisition)
+    if should_prune:
+        with _rate_lock:
             prune_threshold = window * 5  # 5 minutes idle = prune
             stale = [ip for ip, ts in _rate_counters.items() if not ts or (now - max(ts)) > prune_threshold]
             for ip in stale:
@@ -224,7 +226,7 @@ async def health():
 
 
 class ChatRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=5000, description="The policy question to answer")
+    question: str = Field(..., min_length=1, max_length=5000, description="The legal question to answer")
     use_web: bool = True
 
 
@@ -509,17 +511,29 @@ def _rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunk
 
 # ── Session store for intermediate parse results (TTL = 10 min) ──
 _SESSION_TTL = 600  # seconds
+_MAX_SESSIONS = 200  # prevent unbounded memory growth
 _scenario_sessions: dict[str, dict] = {}
 _session_lock = threading.Lock()
 
 
 def _prune_sessions():
-    """Remove expired sessions."""
+    """Remove expired sessions, enforce max session limit, and clean stale checkpoints."""
     now = time.time()
     with _session_lock:
         expired = [sid for sid, s in _scenario_sessions.items() if now - s["created_at"] > _SESSION_TTL]
         for sid in expired:
             del _scenario_sessions[sid]
+        # If still over limit, evict oldest sessions
+        if len(_scenario_sessions) > _MAX_SESSIONS:
+            sorted_sessions = sorted(_scenario_sessions.items(), key=lambda x: x[1]["created_at"])
+            excess = len(_scenario_sessions) - _MAX_SESSIONS
+            for sid, _ in sorted_sessions[:excess]:
+                del _scenario_sessions[sid]
+    # Also clean up orphaned checkpoints from crashed runs
+    try:
+        cleanup_old_checkpoints()
+    except Exception:
+        pass
 
 
 class ScenarioRequest(BaseModel):
@@ -996,9 +1010,9 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     if parser_reasoning:
         scenario_reasoning_trace.append({"stage": "Scenario Parsing", "model": PARSER_MODEL, "thoughts": parser_reasoning})
     if reranker_reasoning:
-        scenario_reasoning_trace.append({"stage": "Evidence Reranking", "model": "gpt-5-nano", "thoughts": reranker_reasoning})
+        scenario_reasoning_trace.append({"stage": "Evidence Reranking", "model": VERIFY_MODEL, "thoughts": reranker_reasoning})
     if summarizer_reasoning:
-        scenario_reasoning_trace.append({"stage": "Evidence Summarization", "model": "gpt-5-nano", "thoughts": summarizer_reasoning})
+        scenario_reasoning_trace.append({"stage": "Evidence Summarization", "model": VERIFY_MODEL, "thoughts": summarizer_reasoning})
     if evaluator_reasoning:
         scenario_reasoning_trace.append({"stage": "Objective Evaluation", "model": EVALUATOR_MODEL, "thoughts": evaluator_reasoning})
     composer_reasoning = report.pop("_reasoning", [])
@@ -1018,6 +1032,8 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         "risk": risk.to_dict(),
         "executive_summary": report.get("executive_summary", ""),
         "key_findings": report.get("key_findings", []),
+        "decision_matrix": report.get("decision_matrix", []),
+        "legal_caveats": report.get("legal_caveats", []),
         "stakeholders": stakeholders,
         "citations": sorted(all_cited),
         "citation_details": citation_details,
@@ -1486,6 +1502,8 @@ async def scenario_analyze(req: ScenarioRequest):
         "risk": risk.to_dict(),
         "executive_summary": report.get("executive_summary", ""),
         "key_findings": report.get("key_findings", []),
+        "decision_matrix": report.get("decision_matrix", []),
+        "legal_caveats": report.get("legal_caveats", []),
         "stakeholders": stakeholders,
         "citations": sorted(all_cited),
         "citation_details": citation_details,

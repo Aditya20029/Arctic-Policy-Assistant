@@ -12,12 +12,14 @@ from app.text_utils import sanitize_chunk, safe_truncate, is_garbled
 
 log = logging.getLogger(__name__)
 
-SUMMARIZE_PROMPT = """You are an Arctic policy evidence summarizer.
+SUMMARIZE_PROMPT = """You are an Arctic legal evidence summarizer supporting JAG (Judge Advocate General) analysis.
 Given a set of evidence chunks and a scenario context, produce a concise
-summary of the key policy-relevant facts organized by topic.
+summary of the key legally relevant facts organized by topic.
 
 Rules:
-- Focus on FACTS, POLICIES, LEGAL OBLIGATIONS, and OFFICIAL POSITIONS.
+- Prioritize TREATY OBLIGATIONS, LEGAL AUTHORITIES, JURISDICTIONAL CLAIMS, and OFFICIAL LEGAL POSITIONS.
+- Highlight UNCLOS provisions, bilateral agreements, customary international law, and ROE/LOAC references when present.
+- Also include FACTS, POLICIES, and OFFICIAL POSITIONS relevant to the scenario.
 - Preserve source_id references in [brackets] so the evaluator can cite them.
 - Remove redundant/duplicate information across chunks.
 - Keep the summary under 2000 characters.

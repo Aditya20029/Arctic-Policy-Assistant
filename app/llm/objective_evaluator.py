@@ -8,6 +8,7 @@ import re
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.text_utils import sanitize_chunk, sanitize_text, is_garbled, safe_truncate
+from app.config import EVALUATOR_REASONING_EFFORT
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
@@ -51,23 +52,40 @@ EVAL_SCHEMA = {
     "additionalProperties": False,
 }
 
-EVAL_PROMPT = """You are a strict policy objective evaluator.
-Given a scenario (actions) and government agency objectives with evidence,
-determine how each objective is affected.
+EVAL_PROMPT = """You are a legal compliance evaluator supporting JAG (Judge Advocate General) analysis.
+Given a scenario involving military or diplomatic actions and government agency objectives with evidence,
+determine the legal and policy impact on each objective.
+
+Evaluate through a legal lens:
+- Does the action comply with or violate international legal obligations (UNCLOS, treaties, customary law)?
+- Are there Rules of Engagement (ROE) implications?
+- Does the action respect or infringe upon procedural requirements (consultation, notification, UNSC authorization)?
+- Consider jurisdiction: territorial waters, EEZ, high seas, international straits each have different legal regimes.
+
+CRITICAL DISTINCTION — International law posture vs. policy alignment:
+- International law posture: Is the action lawful, legally contested, or likely unlawful under treaty/customary law?
+- Policy alignment: Does the action support or undermine stated national policy objectives?
+These are NOT the same. A lawful action may undermine policy; a policy-aligned action may be legally contested.
+Your reasoning MUST specify which basis applies. Start reasoning with "[LAW]" if the basis is treaty/customary/statutory law, or "[POLICY]" if it is a national policy objective without binding legal force.
+
+LOAC precision:
+- LOAC applies ONLY if there is an armed conflict (IAC/NIAC). For peacetime scenarios (ADIZ intercepts, FONOPs, fisheries enforcement), the governing frameworks are: law of the sea/air, jus ad bellum, self-defense under UN Charter Art. 51, and applicable peacetime rules.
+- ADIZ declarations do NOT create sovereignty or sovereign rights beyond territorial airspace. Use: "regulatory requirements associated with declared ADIZ" not "ADIZ sovereignty claims."
+- Do NOT invoke LOAC unless the scenario explicitly involves armed hostilities.
 
 Think step-by-step for each objective:
-1. What does this objective require?
+1. Is this objective grounded in binding international law (treaty, customary) or national policy?
 2. Does the scenario action DIRECTLY and CAUSALLY support or contradict it?
 3. Is there specific evidence from the provided chunks supporting your conclusion?
-4. How confident are you?
+4. How confident are you in this assessment?
 
 Verdicts:
-- SATISFIED: Action directly and causally advances this objective. The connection must be specific and concrete, not just thematic overlap. Requires evidence_quote + citations.
-- CONFLICT: Action directly and causally contradicts or undermines this objective. The conflict must be specific — not merely that the topic area is related. Requires evidence_quote + citations.
-- NOT_RELEVANT: The action has no direct causal connection to this objective, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
-- INSUFFICIENT_EVIDENCE: Evidence is ambiguous, conflicting, insufficient, or policy applicability is unclear. Use this when you cannot determine the impact with reasonable confidence. Empty quote.
+- SATISFIED: Action directly and causally advances this objective under applicable legal frameworks or demonstrably supports the policy goal. The connection must be specific and concrete, not just thematic overlap. Requires evidence_quote + citations.
+- CONFLICT: Action directly and causally contradicts or undermines this objective under applicable law or treaty obligations, OR demonstrably undermines the policy goal. The conflict must be specific — not merely that the topic area is related. Requires evidence_quote + citations.
+- NOT_RELEVANT: The action has no direct causal or legal connection to this objective, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
+- INSUFFICIENT_EVIDENCE: Evidence is ambiguous, conflicting, insufficient, or legal applicability is unclear. Use this when you cannot determine the impact with reasonable confidence. Empty quote.
 
-Procedural Rights: If an objective requires consultation or approval, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
+Procedural Rights: If an objective requires consultation, notification, or approval under treaty law, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
 
 Strictness rules:
 - Only mark SATISFIED/CONFLICT when there is a DIRECT causal link between a specific scenario action and the objective.
@@ -141,7 +159,7 @@ async def evaluate_objectives(
             {"role": "system", "content": EVAL_PROMPT},
             {"role": "user", "content": user_text},
         ],
-        reasoning={"effort": "medium"},
+        reasoning={"effort": EVALUATOR_REASONING_EFFORT},
         max_output_tokens=6000,
         text={
             "format": {
@@ -205,21 +223,42 @@ async def evaluate_objectives(
         except (ValueError, TypeError):
             confidence = 0.0
 
-        # Verify evidence_quote actually appears in evidence chunks (fuzzy match)
+        # ── Tier 1.2: 3-anchor quote verification ──────────────────────────────
+        # Require that at least 2 of 3 anchors (start, middle, end) are found
+        # in actual evidence chunk text. This prevents hallucinated quotes from
+        # silently passing as verified when only the opening words match.
         quote_verified = False
+        quote_partial = False  # at least 1 anchor matched (partial credit)
         if eq.strip():
             eq_lower = eq.strip().lower()
-            for c in evidence_chunks:
-                chunk_lower = c.get("text", "").lower()
-                # Check if a significant substring of the quote appears in evidence
-                check_len = min(len(eq_lower), 60)
-                if check_len > 10 and eq_lower[:check_len] in chunk_lower:
-                    quote_verified = True
-                    break
-                # Also try the last part of the quote
-                if check_len > 10 and eq_lower[-check_len:] in chunk_lower:
-                    quote_verified = True
-                    break
+            eq_len = len(eq_lower)
+
+            # Minimum anchor length — skip verification for very short quotes
+            MIN_ANCHOR = 12
+            if eq_len <= MIN_ANCHOR:
+                # Short quotes can't be reliably anchored; treat as unverifiable
+                quote_verified = False
+            else:
+                anchor_len = min(50, eq_len // 3)
+
+                # Build 3 anchors: start, middle, end
+                start_anchor = eq_lower[:anchor_len]
+                mid_start = max(0, eq_len // 2 - anchor_len // 2)
+                mid_anchor = eq_lower[mid_start: mid_start + anchor_len]
+                end_anchor = eq_lower[max(0, eq_len - anchor_len):]
+
+                for c in evidence_chunks:
+                    chunk_lower = c.get("text", "").lower()
+                    anchors_found = sum([
+                        start_anchor in chunk_lower,
+                        mid_anchor in chunk_lower,
+                        end_anchor in chunk_lower,
+                    ])
+                    if anchors_found >= 2:
+                        quote_verified = True
+                        break
+                    if anchors_found == 1:
+                        quote_partial = True  # keep scanning for better match
 
         # Downgrade to INSUFFICIENT_EVIDENCE if SATISFIED/CONFLICT lacks evidence
         if verdict in ("SATISFIED", "CONFLICT"):
@@ -227,10 +266,16 @@ async def evaluate_objectives(
                 verdict = "INSUFFICIENT_EVIDENCE"
                 confidence = 0.0
                 a["reasoning"] = (a.get("reasoning", "") + " [Downgraded: missing evidence or citation]").strip()
-            elif not quote_verified and confidence > 0.5:
-                # Quote not found in evidence — reduce confidence but don't downgrade
-                confidence = min(confidence, 0.5)
-                a["reasoning"] = (a.get("reasoning", "") + " [Quote not verified in evidence]").strip()
+            elif not quote_verified:
+                if quote_partial:
+                    # Only 1 anchor matched — reduce confidence, don't downgrade
+                    confidence = min(confidence, 0.45)
+                    a["reasoning"] = (a.get("reasoning", "") + " [Quote partially verified (1/3 anchors)]").strip()
+                else:
+                    # No anchors matched — downgrade to INSUFFICIENT_EVIDENCE
+                    verdict = "INSUFFICIENT_EVIDENCE"
+                    confidence = 0.0
+                    a["reasoning"] = (a.get("reasoning", "") + " [Downgraded: quote not found in evidence]").strip()
 
         # Truncate reasoning to one sentence
         reasoning = a.get("reasoning", "")
