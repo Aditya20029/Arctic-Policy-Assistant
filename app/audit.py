@@ -28,9 +28,9 @@ def log_run(
     """Log a completed run to the audit_log table. Non-blocking, never raises."""
     if not os.path.exists(CURATED_DB_PATH):
         return
-    con = None
     try:
-        con = sqlite3.connect(CURATED_DB_PATH, timeout=3.0)
+        from app.db_pool import get_connection
+        con = get_connection(CURATED_DB_PATH)
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
                llm_calls, cost_usd, evidence_chunks, assessments, violations,
@@ -54,6 +54,3 @@ def log_run(
         con.commit()
     except Exception as e:
         log.warning("audit log failed: %s", e)
-    finally:
-        if con:
-            con.close()

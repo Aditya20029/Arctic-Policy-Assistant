@@ -8,22 +8,13 @@ import sqlite3
 from dataclasses import dataclass
 from typing import List, Dict, Any
 
-from app.retrievers.curated_sqlite import _expand_query
+from app.query_expansion import expand_query as _expand_query, STOP_WORDS as _STOP_WORDS
 from app.text_utils import sanitize_text
 
 log = logging.getLogger(__name__)
 
 
 _FTS_STRIP = re.compile(r'[^\w\s]', re.UNICODE)
-_STOP_WORDS = {
-    'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
-    'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could',
-    'should', 'may', 'might', 'shall', 'can', 'need', 'to', 'of', 'in',
-    'for', 'on', 'with', 'at', 'by', 'from', 'as', 'into', 'through',
-    'during', 'before', 'after', 'between', 'out', 'off', 'over', 'under',
-    'and', 'or', 'if', 'while', 'about', 'what', 'which', 'who', 'whom',
-    'this', 'that', 'these', 'those', 'it', 'its', 'say', 'says', 'said',
-}
 
 # Query expansion dictionary for domain-specific terms
 _QUERY_EXPANSIONS = {

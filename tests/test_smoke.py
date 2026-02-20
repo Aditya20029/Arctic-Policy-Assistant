@@ -559,3 +559,112 @@ def test_sanitize_text_ligatures():
     from app.text_utils import sanitize_text
     # fi ligature
     assert "fi" in sanitize_text("of\ufb01ce")
+
+
+# ── response_cache tests ──
+
+def test_response_cache_put_get():
+    """response_cache stores and retrieves responses."""
+    import app.response_cache as rc
+    rc.invalidate_all()
+    rc.put("test scenario", ["US"], False, {"status": "ok", "data": 42})
+    result = rc.get("test scenario", ["US"], False)
+    assert result is not None
+    assert result["status"] == "ok"
+    assert result["data"] == 42
+    rc.invalidate_all()
+
+
+def test_response_cache_miss():
+    """response_cache returns None for unknown keys."""
+    import app.response_cache as rc
+    rc.invalidate_all()
+    assert rc.get("nonexistent", ["US"], False) is None
+
+
+def test_response_cache_country_order_independent():
+    """response_cache treats ['US','Russia'] same as ['Russia','US']."""
+    import app.response_cache as rc
+    rc.invalidate_all()
+    rc.put("test", ["US", "Russia"], True, {"status": "ok"})
+    result = rc.get("test", ["Russia", "US"], True)
+    assert result is not None
+    rc.invalidate_all()
+
+
+def test_response_cache_invalidate():
+    """response_cache.invalidate_all clears all entries."""
+    import app.response_cache as rc
+    rc.put("test", [], False, {"status": "ok"})
+    rc.invalidate_all()
+    assert rc.get("test", [], False) is None
+
+
+def test_response_cache_stats():
+    """response_cache.stats returns valid dict."""
+    import app.response_cache as rc
+    rc.invalidate_all()
+    s = rc.stats()
+    assert "entries" in s
+    assert "max" in s
+    assert s["entries"] == 0
+
+
+# ── db_pool tests ──
+
+def test_db_pool_connection(tmp_path):
+    """db_pool returns a usable SQLite connection."""
+    import sqlite3
+    db_path = str(tmp_path / "test.db")
+    sqlite3.connect(db_path).execute("CREATE TABLE t(x TEXT)").connection.close()
+
+    from app.db_pool import get_connection
+    con = get_connection(db_path)
+    con.execute("INSERT INTO t VALUES('hello')")
+    con.commit()
+    result = con.execute("SELECT x FROM t").fetchone()
+    assert result[0] == "hello"
+
+
+def test_db_pool_reuses_connection(tmp_path):
+    """db_pool returns the same connection object on repeated calls."""
+    import sqlite3
+    db_path = str(tmp_path / "test2.db")
+    sqlite3.connect(db_path).close()
+
+    from app.db_pool import get_connection
+    con1 = get_connection(db_path)
+    con2 = get_connection(db_path)
+    assert con1 is con2
+
+
+# ── query_expansion tests ──
+
+def test_query_expansion_thesaurus():
+    """expand_query adds thesaurus synonyms."""
+    from app.query_expansion import expand_query
+    result = expand_query("UNCLOS provisions")
+    assert "law of the sea" in result.lower()
+
+
+def test_query_expansion_country_aliases():
+    """expand_query adds country aliases."""
+    from app.query_expansion import expand_query
+    result = expand_query("Russia Arctic policy")
+    assert "russian" in result.lower()
+
+
+def test_query_expansion_no_expansion():
+    """expand_query returns query unchanged when no matches."""
+    from app.query_expansion import expand_query
+    result = expand_query("random words here")
+    assert result == "random words here"
+
+
+def test_sanitize_fts_query_removes_stop_words():
+    """sanitize_fts_query strips stop words and joins with OR."""
+    from app.query_expansion import sanitize_fts_query
+    result = sanitize_fts_query("the Arctic policy of Norway")
+    assert "the" not in result.split(" OR ")
+    assert "Arctic" in result
+    assert "Norway" in result

@@ -32,10 +32,9 @@ def lookup_relationships(
     placeholders = ','.join('?' for _ in countries)
     norm = [c.strip() for c in countries]
 
-    con = None
     try:
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
+        from app.db_pool import get_connection
+        con = get_connection(db_path)
         rows = con.execute(
             f"""
             SELECT * FROM relationships
@@ -45,9 +44,6 @@ def lookup_relationships(
         ).fetchall()
     except Exception:
         return []
-    finally:
-        if con:
-            con.close()
 
     return [
         Relationship(
