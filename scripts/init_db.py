@@ -17,7 +17,10 @@ CREATE TABLE IF NOT EXISTS sources(
     title       TEXT,
     canonical_url TEXT,
     tier        TEXT,
-    fetched_at  TEXT
+    fetched_at  TEXT,
+    country     TEXT,
+    content_hash TEXT,
+    last_checked TEXT
 );
 
 -- Parent chunks: larger context windows (2048 chars) for LLM reasoning
@@ -25,7 +28,8 @@ CREATE TABLE IF NOT EXISTS parent_chunks(
     chunk_id  TEXT UNIQUE,
     source_id TEXT,
     text      TEXT,
-    location  TEXT
+    location  TEXT,
+    language  TEXT DEFAULT 'en'
 );
 
 -- Child chunks: small retrieval units (512 chars) for precise BM25/vector search

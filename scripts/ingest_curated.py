@@ -167,10 +167,51 @@ def _domain(url: str) -> str:
         return ""
 
 
-def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: str):
+_URL_COUNTRY_PATTERNS = [
+    (re.compile(r'regjeringen\.no|\.no/|barents|svalbard|sysselmesteren|sodir\.no|imr\.no', re.I), 'Norway'),
+    (re.compile(r'\.gc\.ca|canada|cirnac|rcaanc|international\.gc', re.I), 'Canada'),
+    (re.compile(r'kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia', re.I), 'Russia'),
+    (re.compile(r'government\.is|althingi|iceland', re.I), 'Iceland'),
+    (re.compile(r'um\.dk|\.dk/|naalakkersuisut|greenland|paartoq\.gl|stm\.dk', re.I), 'Denmark'),
+    (re.compile(r'\.se/|sweden|umu\.se', re.I), 'Sweden'),
+    (re.compile(r'\.fi/|finland|vttresearch', re.I), 'Finland'),
+    (re.compile(r'arctic\.gov|state\.gov|whitehouse|noaa\.gov|nsf\.gov|doi\.gov|dni\.gov|treasury\.gov|defense\.gov|usni\.org|csis\.org|tedstevens', re.I), 'US'),
+    (re.compile(r'gov\.uk|parliament\.uk|rusi\.org', re.I), 'UK'),
+    (re.compile(r'china|mfa\.gov\.cn|xinhua', re.I), 'China'),
+]
+
+
+def _detect_source_country(url: str) -> str | None:
+    """Detect country from source URL patterns."""
+    for pat, country in _URL_COUNTRY_PATTERNS:
+        if pat.search(url):
+            return country
+    return None
+
+
+def _detect_language(text: str) -> str:
+    """Detect language from text content heuristically."""
+    non_ascii = sum(1 for c in text if ord(c) > 127)
+    ratio = non_ascii / max(len(text), 1)
+    if ratio <= 0.3:
+        return 'en'
+    if any(c in text for c in '\u0430\u0431\u0432\u0433\u0434\u0435\u0436\u0437\u0438\u0439\u043a\u043b\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0444\u0445\u0446\u0447\u0448\u0449\u044a\u044b\u044c\u044d\u044e\u044f'):
+        return 'ru'
+    if any(c in text for c in '\u7684\u662f\u4e86\u4e0d\u5728\u6709\u8fd9\u4e2a\u4eba\u6211'):
+        return 'zh'
+    return 'unknown'
+
+
+def _content_hash(text: str) -> str:
+    """SHA-256 hash of content for freshness tracking."""
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
+
+
+def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = ""):
+    country = _detect_source_country(final_url)
     cur.execute(
-        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at) VALUES(?,?,?,?,?)",
-        (source_id, title or final_url, final_url, "curated", fetched_at),
+        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked) VALUES(?,?,?,?,?,?,?,?)",
+        (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at),
     )
 
 
@@ -185,13 +226,14 @@ def _store_parent_and_children(cur, source_id: str, parent_id: str, parent_text:
     if not clean_parent or len(clean_parent) < 80 or is_garbled(clean_parent):
         return 0
 
-    # Store parent
+    # Store parent with language detection
+    lang = _detect_language(clean_parent)
     cur.execute(
-        "INSERT OR REPLACE INTO parent_chunks(chunk_id, source_id, text, location) VALUES(?,?,?,?)",
-        (parent_id, source_id, clean_parent, loc_repr),
+        "INSERT OR REPLACE INTO parent_chunks(chunk_id, source_id, text, location, language) VALUES(?,?,?,?,?)",
+        (parent_id, source_id, clean_parent, loc_repr, lang),
     )
 
-    # Split into children
+    # Split into children (skip FTS for non-English to avoid polluting search)
     children = _chunk_text(clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS)
     count = 0
     for sub_idx, child_text in enumerate(children, 1):
@@ -203,10 +245,11 @@ def _store_parent_and_children(cur, source_id: str, parent_id: str, parent_text:
             "INSERT INTO chunks(source_id, chunk_id, text, location, parent_chunk_id) VALUES(?,?,?,?,?)",
             (source_id, child_id, child_clean, loc_repr, parent_id),
         )
-        cur.execute(
-            "INSERT INTO chunks_fts(rowid, text) VALUES(last_insert_rowid(), ?)",
-            (child_clean,),
-        )
+        if lang == 'en':
+            cur.execute(
+                "INSERT INTO chunks_fts(rowid, text) VALUES(last_insert_rowid(), ?)",
+                (child_clean,),
+            )
         count += 1
     return count
 
@@ -234,7 +277,8 @@ async def _process_html(
 
     async with stats.lock:
         cur = con.cursor()
-        _store_source(cur, source_id, title, final_url, fetched_at)
+        c_hash = _content_hash(r.text)
+        _store_source(cur, source_id, title, final_url, fetched_at, c_hash)
         parent_idx = 0
         for section in sections:
             for parent_text in _chunk_text(section, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS):
@@ -267,7 +311,8 @@ async def _process_pdf(
 
     async with stats.lock:
         cur = con.cursor()
-        _store_source(cur, source_id, title, final_url, fetched_at)
+        c_hash = _content_hash(r.content.hex())
+        _store_source(cur, source_id, title, final_url, fetched_at, c_hash)
         for page_num, page_text in pages:
             if not page_text.strip():
                 continue
@@ -361,7 +406,21 @@ async def _run_pipeline(
     executor.shutdown(wait=False)
 
 
+def _get_existing_urls(con: sqlite3.Connection) -> set[str]:
+    """Get URLs already ingested in the DB."""
+    try:
+        return {r[0] for r in con.execute("SELECT canonical_url FROM sources").fetchall() if r[0]}
+    except Exception:
+        return set()
+
+
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Ingest curated sources")
+    parser.add_argument("--full", action="store_true", help="Re-ingest all URLs (default: incremental, skip existing)")
+    parser.add_argument("--retry", action="store_true", help="Only retry URLs that failed last time (not in DB)")
+    args = parser.parse_args()
+
     if not os.path.exists(SOURCE_REGISTRY_PATH):
         print(f"ERROR: {SOURCE_REGISTRY_PATH} not found. Run extract_links_from_docx.py first.")
         raise SystemExit(1)
@@ -382,11 +441,38 @@ def main():
         urls = all_urls
         filtered = 0
 
+    # Incremental mode: skip already-ingested URLs (default behavior)
+    if not args.full:
+        existing = _get_existing_urls(con)
+        before = len(urls)
+        urls = [u for u in urls if u not in existing]
+        skipped_existing = before - len(urls)
+        if skipped_existing:
+            print(f"Incremental: skipping {skipped_existing} already-ingested URLs ({len(urls)} new)")
+    else:
+        print("Full mode: re-ingesting all URLs")
+
     print(f"Registry: {len(all_urls)} URLs ({filtered} filtered by allowlist, {len(urls)} to process)")
+
+    if not urls:
+        print("Nothing to ingest — all URLs already in DB. Use --full to re-ingest.")
+        con.close()
+        return
 
     stats = Stats()
     asyncio.run(_run_pipeline(urls, con, stats))
 
+    # Update freshness metadata
+    import time
+    con.execute(
+        "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+        ("last_ingest_run", time.strftime("%Y-%m-%dT%H:%M:%SZ")),
+    )
+    con.execute(
+        "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+        ("last_ingest_new_sources", str(stats.html_ok + stats.pdf_ok)),
+    )
+    con.commit()
     con.close()
     total = stats.html_ok + stats.pdf_ok
     print(f"\nDone: {total} ingested (HTML: {stats.html_ok}, PDF: {stats.pdf_ok}), {stats.skipped} skipped")
