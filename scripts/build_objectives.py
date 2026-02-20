@@ -346,8 +346,14 @@ def heuristic_extract(db_path: str) -> int:
     hinted = sum(1 for v in source_country_hints.values() if v)
     print(f"Source URL hints: {hinted}/{len(source_country_hints)} sources have country hints")
 
-    chunks = cur.execute("SELECT source_id, chunk_id, text, location FROM chunks").fetchall()
-    print(f"Scanning {len(chunks)} chunks for objective statements...")
+    # Read from parent_chunks (2048 chars) for better country/agency context.
+    # Fall back to chunks table if parent_chunks doesn't exist (backward compat).
+    try:
+        chunks = cur.execute("SELECT source_id, chunk_id, text, location FROM parent_chunks").fetchall()
+        print(f"Scanning {len(chunks)} parent chunks for objective statements...")
+    except Exception:
+        chunks = cur.execute("SELECT source_id, chunk_id, text, location FROM chunks").fetchall()
+        print(f"Scanning {len(chunks)} chunks for objective statements...")
 
     count = 0
     seen_text = set()  # Deduplicate by (country, text) to allow same sentence for different countries

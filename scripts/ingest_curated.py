@@ -34,6 +34,12 @@ HTML_WORKERS = 15
 PDF_WORKERS = 6
 FETCH_TIMEOUT = 20.0
 
+# Parent-child chunking: parents for LLM context, children for retrieval
+PARENT_MAX_CHARS = 2048
+PARENT_OVERLAP_CHARS = 400
+CHILD_MAX_CHARS = 512
+CHILD_OVERLAP_CHARS = 100
+
 
 def cid(url: str) -> str:
     h = hashlib.sha256(url.encode("utf-8")).hexdigest()[:10]
@@ -168,20 +174,41 @@ def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: s
     )
 
 
-def _store_chunks(cur, source_id: str, chunks_data: list[tuple[str, str, str]]):
-    for chunk_id, text, loc_repr in chunks_data:
-        # Final sanitization before storage — defense-in-depth
-        clean_text = sanitize_chunk(text)
-        if not clean_text or len(clean_text) < 80 or is_garbled(clean_text):
-            continue  # Skip empty, tiny, or garbled chunks
+def _store_parent_and_children(cur, source_id: str, parent_id: str, parent_text: str, loc_repr: str) -> int:
+    """Store a parent chunk and its child sub-chunks for retrieval.
+
+    Parent (2048 chars) goes into parent_chunks for LLM context.
+    Children (512 chars) go into chunks + chunks_fts for BM25/vector search.
+    Returns the number of child chunks stored.
+    """
+    clean_parent = sanitize_chunk(parent_text)
+    if not clean_parent or len(clean_parent) < 80 or is_garbled(clean_parent):
+        return 0
+
+    # Store parent
+    cur.execute(
+        "INSERT OR REPLACE INTO parent_chunks(chunk_id, source_id, text, location) VALUES(?,?,?,?)",
+        (parent_id, source_id, clean_parent, loc_repr),
+    )
+
+    # Split into children
+    children = _chunk_text(clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS)
+    count = 0
+    for sub_idx, child_text in enumerate(children, 1):
+        child_clean = sanitize_chunk(child_text)
+        if not child_clean or len(child_clean) < 50 or is_garbled(child_clean):
+            continue
+        child_id = f"{parent_id}:S{sub_idx}"
         cur.execute(
-            "INSERT INTO chunks(source_id,chunk_id,text,location) VALUES(?,?,?,?)",
-            (source_id, chunk_id, clean_text, loc_repr),
+            "INSERT INTO chunks(source_id, chunk_id, text, location, parent_chunk_id) VALUES(?,?,?,?,?)",
+            (source_id, child_id, child_clean, loc_repr, parent_id),
         )
         cur.execute(
-            "INSERT INTO chunks_fts(rowid,text) VALUES(last_insert_rowid(),?)",
-            (clean_text,),
+            "INSERT INTO chunks_fts(rowid, text) VALUES(last_insert_rowid(), ?)",
+            (child_clean,),
         )
+        count += 1
+    return count
 
 
 # ── Counters (shared across tasks) ──
@@ -205,18 +232,15 @@ async def _process_html(
     fetched_at = datetime.datetime.now(datetime.UTC).isoformat()
     sections, title = _extract_html_sections(r.text)
 
-    chunks_data = []
-    chunk_idx = 0
-    for section in sections:
-        for part in _chunk_text(section):
-            chunk_idx += 1
-            chunk_id = f"{source_id}:C{chunk_idx}"
-            chunks_data.append((chunk_id, part, repr({"type": "html"})))
-
     async with stats.lock:
         cur = con.cursor()
         _store_source(cur, source_id, title, final_url, fetched_at)
-        _store_chunks(cur, source_id, chunks_data)
+        parent_idx = 0
+        for section in sections:
+            for parent_text in _chunk_text(section, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS):
+                parent_idx += 1
+                parent_id = f"{source_id}:C{parent_idx}"
+                _store_parent_and_children(cur, source_id, parent_id, parent_text, repr({"type": "html"}))
         con.commit()
         stats.html_ok += 1
         print(f"  HTML [{stats.html_ok}] {final_url}")
@@ -241,18 +265,15 @@ async def _process_pdf(
     loop = asyncio.get_running_loop()
     pages, title = await loop.run_in_executor(executor, _extract_pdf_pages, r.content)
 
-    chunks_data = []
-    for page_num, page_text in pages:
-        if not page_text.strip():
-            continue
-        for idx, part in enumerate(_chunk_text(page_text)):
-            chunk_id = f"{source_id}:P{page_num}:C{idx + 1}"
-            chunks_data.append((chunk_id, part, repr({"type": "pdf", "page": page_num})))
-
     async with stats.lock:
         cur = con.cursor()
         _store_source(cur, source_id, title, final_url, fetched_at)
-        _store_chunks(cur, source_id, chunks_data)
+        for page_num, page_text in pages:
+            if not page_text.strip():
+                continue
+            for idx, parent_text in enumerate(_chunk_text(page_text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS)):
+                parent_id = f"{source_id}:P{page_num}:C{idx + 1}"
+                _store_parent_and_children(cur, source_id, parent_id, parent_text, repr({"type": "pdf", "page": page_num}))
         con.commit()
         stats.pdf_ok += 1
         print(f"  PDF  [{stats.pdf_ok}] {final_url}")

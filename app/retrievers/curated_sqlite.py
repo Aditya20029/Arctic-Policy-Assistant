@@ -323,11 +323,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         con = sqlite3.connect(db_path)
         con.row_factory = sqlite3.Row
 
-        # ── BM25 retrieval ──
+        # ── BM25 retrieval (searches child chunks) ──
         bm25_rows = con.execute(
             """
             SELECT s.source_id, s.title, s.canonical_url,
-                   c.chunk_id, c.text, c.location,
+                   c.chunk_id, c.text, c.location, c.parent_chunk_id,
                    bm25(chunks_fts) AS score
             FROM chunks_fts f
             JOIN chunks c ON c.rowid = f.rowid
@@ -390,6 +390,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 "canonical_url": r["canonical_url"], "chunk_id": cid,
                 "text": r["text"], "location": r["location"],
                 "hybrid_score": hybrid,
+                "parent_chunk_id": r["parent_chunk_id"],
             }
 
         # Add vector-only results (not in BM25) — batch fetch to avoid N+1 queries
@@ -399,7 +400,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             if vec_only:
                 placeholders = ','.join('?' for _ in vec_only)
                 rows = con.execute(
-                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location
+                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id
                         FROM chunks c JOIN sources s ON s.source_id = c.source_id
                         WHERE c.chunk_id IN ({placeholders})""",
                     list(vec_only.keys()),
@@ -411,7 +412,41 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         "canonical_url": row["canonical_url"], "chunk_id": cid,
                         "text": row["text"], "location": row["location"],
                         "hybrid_score": 0.4 * vec_only[cid],  # vector-only weight
+                        "parent_chunk_id": row["parent_chunk_id"],
                     }
+
+        # ── Parent-child expansion: deduplicate by parent, fetch parent text ──
+        # Multiple child chunks from the same parent collapse into one entry
+        # with the highest child score. The LLM gets the full parent context.
+        parent_best: dict[str, dict] = {}
+        for cid, entry in merged.items():
+            pid = entry.get("parent_chunk_id") or cid
+            if pid not in parent_best or entry["hybrid_score"] > parent_best[pid]["hybrid_score"]:
+                parent_best[pid] = {**entry, "_parent_id": pid}
+
+        # Batch-fetch parent texts
+        pids_to_fetch = [pid for pid in parent_best]
+        if pids_to_fetch:
+            ph = ','.join('?' for _ in pids_to_fetch)
+            try:
+                p_rows = con.execute(
+                    f"SELECT chunk_id, text FROM parent_chunks WHERE chunk_id IN ({ph})",
+                    pids_to_fetch,
+                ).fetchall()
+                p_texts = {r["chunk_id"]: r["text"] for r in p_rows}
+                for pid, entry in parent_best.items():
+                    if pid in p_texts:
+                        entry["text"] = p_texts[pid]
+                        entry["chunk_id"] = pid
+            except Exception:
+                pass  # Graceful fallback: use child text if parent_chunks table missing
+
+        # Replace merged with parent-level entries
+        merged = {}
+        for entry in parent_best.values():
+            entry.pop("_parent_id", None)
+            entry.pop("parent_chunk_id", None)
+            merged[entry["chunk_id"]] = entry
 
     except Exception as e:
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
