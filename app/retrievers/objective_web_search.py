@@ -10,10 +10,26 @@ import logging
 from collections import defaultdict
 
 from app.evidence import EvidencePack, Source, Chunk, merge_packs
-from app.retrievers.tavily_web import tavily_web_evidence, web_source_id
+from app.retrievers.web_search import web_evidence
+from app.retrievers.web_helpers import web_source_id
 from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
+
+_OBJECTIVE_STOP_WORDS = frozenset({
+    # Modal/auxiliary verbs — no content value in key term extraction
+    "shall", "should", "would", "could", "might",
+    # Prepositions / conjunctions
+    "under", "within", "through", "between", "against", "during",
+    "after", "before", "about", "across", "along", "toward",
+    "without", "beyond", "despite",
+    # Determiners / pronouns
+    "their", "which", "where", "there", "these", "those",
+    "other", "another", "every", "either",
+    # Participle fillers
+    "being", "having", "making", "taking", "including",
+    "using", "based", "given", "ensure", "support",
+})
 
 
 def _find_under_evidenced_objectives(
@@ -34,8 +50,8 @@ def _find_under_evidenced_objectives(
         country = obj.get("country", "")
 
         # Check how many evidence chunks mention key terms from this objective
-        # Extract 3-4 key terms from the objective text
-        words = [w for w in obj_text.split() if len(w) > 4]
+        # Extract content words only — skip common stop words and short tokens
+        words = [w for w in obj_text.split() if len(w) > 4 and w not in _OBJECTIVE_STOP_WORDS]
         key_terms = words[:5]
 
         if not key_terms:
@@ -71,7 +87,7 @@ def _build_objective_query(obj_info: dict) -> str:
     obj_text = sanitize_text(obj.get("objective_text", ""))
 
     # Build a focused query: country + agency + key objective terms
-    # Truncate to 390 chars for Tavily limit
+    # Truncate to 390 chars for search API limit
     query = f"{country} {agency} {safe_truncate(obj_text, 200)} Arctic policy"
     return safe_truncate(query, 390)
 
@@ -82,10 +98,14 @@ async def objective_aware_web_search(
     allowed_domains: list[str],
     api_key: str,
     max_queries: int = 3,
+    per_query_timeout: float = 12.0,
 ) -> EvidencePack:
     """
     Search the web for evidence specifically targeting under-evidenced objectives.
     Returns additional evidence to fill corpus gaps.
+
+    Uses basic search + advanced extract for best quality on supplemental queries.
+    Each query has its own 12s timeout so one slow extract can't kill the whole batch.
     """
     under_evidenced = _find_under_evidenced_objectives(
         objectives, evidence_chunks, max_queries=max_queries
@@ -100,28 +120,31 @@ async def objective_aware_web_search(
     # Build targeted queries
     queries = [_build_objective_query(info) for info in under_evidenced]
 
-    # Execute searches in parallel — use basic depth for speed since these are supplemental
-    coros = [
-        tavily_web_evidence(
-            query,
-            allowed_domains,
-            api_key,
-            max_results=5,
-            fetch_top_n=3,
-            search_depth="basic",
-            chunks_per_source=2,
-        )
-        for query in queries
-    ]
+    # Wrap each query in its own timeout so one slow extract doesn't kill the batch
+    async def _search_with_timeout(query: str, idx: int) -> EvidencePack | None:
+        try:
+            return await asyncio.wait_for(
+                web_evidence(
+                    query,
+                    allowed_domains,
+                    api_key,
+                    max_results=5,
+                    fetch_top_n=2,           # fewer URLs = faster extraction
+                    search_depth="basic",     # fast search (supplemental); router maps to "keyword" for Exa
+                    chunks_per_source=2,
+                ),
+                timeout=per_query_timeout,
+            )
+        except Exception as e:
+            log.info("  ├ Objective-search[%d] %s: %s", idx, type(e).__name__, e)
+            return None
 
-    results = await asyncio.gather(*coros, return_exceptions=True)
+    # Execute searches in parallel — each with independent timeout
+    results = await asyncio.gather(
+        *[_search_with_timeout(q, i) for i, q in enumerate(queries)]
+    )
 
-    packs = []
-    for i, res in enumerate(results):
-        if isinstance(res, Exception):
-            log.info("  ├ Objective-search[%d] failed: %s", i, res)
-        else:
-            packs.append(res)
+    packs = [r for r in results if r is not None and r.chunks]
 
     if not packs:
         return EvidencePack(

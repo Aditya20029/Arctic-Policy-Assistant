@@ -29,7 +29,12 @@ def _safe_float(name: str, default: str) -> float:
 
 
 OPENAI_API_KEY = must_env("OPENAI_API_KEY")
-TAVILY_API_KEY = must_env("TAVILY_API_KEY")
+
+# Web search provider: "tavily" or "exa" — both keys are optional,
+# but the SELECTED provider's key must be set.
+WEB_SEARCH_PROVIDER = os.getenv("WEB_SEARCH_PROVIDER", "tavily").lower()
+TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
+EXA_API_KEY = os.getenv("EXA_API_KEY", "")
 
 ALLOWLIST_PATH = os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml")
 SOURCE_REGISTRY_PATH = os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv")
@@ -49,14 +54,14 @@ MAX_VERIFY_OUTPUT_TOKENS = _safe_int("MAX_VERIFY_OUTPUT_TOKENS", "600")
 
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "low")
 VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
-EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
-COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
+EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "low")
+COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "low")
 
 CURATED_TIMEOUT_S = _safe_float("CURATED_TIMEOUT_S", "2.0")
 WEB_TIMEOUT_S = _safe_float("WEB_TIMEOUT_S", "6.0")
 ANSWER_TIMEOUT_S = _safe_float("ANSWER_TIMEOUT_S", "30.0")
 VERIFY_TIMEOUT_S = _safe_float("VERIFY_TIMEOUT_S", "10.0")
-SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "60.0")
+SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "120.0")
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
@@ -81,13 +86,17 @@ LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 # Retrieval tuning
 CURATED_MAX_CHUNKS = _safe_int("CURATED_MAX_CHUNKS", "12")
 SCENARIO_MAX_CHUNKS = _safe_int("SCENARIO_MAX_CHUNKS", "20")
-MAX_OBJ_PER_COUNTRY = _safe_int("MAX_OBJ_PER_COUNTRY", "16")
+MAX_OBJ_PER_COUNTRY = _safe_int("MAX_OBJ_PER_COUNTRY", "10")
 MIN_CONFIDENCE = _safe_float("MIN_CONFIDENCE", "0.4")
 
-# Web search tuning
+# Web search tuning — Tavily
 TAVILY_MAX_RESULTS = _safe_int("TAVILY_MAX_RESULTS", "12")
 TAVILY_EXTRACT_TIMEOUT_S = _safe_float("TAVILY_EXTRACT_TIMEOUT_S", "25.0")
 MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "3")
+
+# Web search tuning — Exa.ai
+EXA_MAX_RESULTS = _safe_int("EXA_MAX_RESULTS", "12")
+EXA_CONTENTS_TIMEOUT_S = _safe_float("EXA_CONTENTS_TIMEOUT_S", "25.0")
 
 
 _allowlist_cache: list[str] | None = None

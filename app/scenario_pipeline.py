@@ -12,13 +12,14 @@ import time
 from collections import defaultdict
 
 from app.config import (
-    OPENAI_API_KEY, TAVILY_API_KEY, CURATED_DB_PATH,
+    OPENAI_API_KEY, CURATED_DB_PATH,
     EVALUATOR_MODEL, COMPOSER_MODEL,
     COMPOSER_REASONING_EFFORT, EVALUATOR_REASONING_EFFORT,
     SCENARIO_TIMEOUT_S, RERANK_ENABLED,
     EVAL_BATCH_SIZE, SCENARIO_MAX_CHUNKS, MAX_OBJ_PER_COUNTRY, MIN_CONFIDENCE, MAX_WEB_QUERIES,
     load_allowlist_domains, VALID_COUNTRIES, normalize_country,
 )
+from app.retrievers.web_search import get_web_api_key
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.objectives_sqlite import retrieve_objectives
@@ -94,7 +95,12 @@ def build_reasoning_trace(
 def prepare_objectives_by_country(objectives, pack: EvidencePack):
     """Prepare objectives grouped by country with evidence."""
     valid_source_ids = {s.source_id for s in pack.sources} | {obj.source_id for obj in objectives}
-    evidence_chunks_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
+    evidence_chunks_dicts = [{
+        "source_id": c.source_id,
+        "text": sanitize_chunk(c.text),
+        "section_path": c.section_path or "",
+        "heading": c.heading or "",
+    } for c in pack.chunks]
     combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
 
     by_country: dict[str, list[dict]] = defaultdict(list)
@@ -181,24 +187,23 @@ async def retrieve_scenario_evidence(
     except Exception:
         pass
 
-    async def get_curated(q: str, k: int, skip_hyde: bool = False):
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries, skip_hyde)
+    async def get_curated(q: str, k: int):
+        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
 
     main_k = SCENARIO_MAX_CHUNKS
     sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
 
     obj_task = asyncio.create_task(get_objectives())
-    # Main query uses HyDE for best retrieval; sub-queries skip HyDE to save ~2s each
-    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k, skip_hyde=False))]
+    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
     for sq in sub_queries[1:]:
-        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k, skip_hyde=True)))
+        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
 
     web_task = None
     if use_web:
         allowlist = load_allowlist_domains()
         web_task = asyncio.create_task(
             asyncio.wait_for(
-                multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
+                multi_query_web_search(scenario_summary, actions, countries, allowlist, get_web_api_key()),
                 timeout=SCENARIO_TIMEOUT_S * 0.5,
             )
         )
@@ -236,7 +241,7 @@ async def retrieve_scenario_evidence(
             obj_dicts = [{"country": o.country, "agency": o.agency, "objective_text": o.objective_text} for o in objectives]
             ev_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
             obj_web_pack = await asyncio.wait_for(
-                objective_aware_web_search(obj_dicts, ev_dicts, load_allowlist_domains(), TAVILY_API_KEY, max_queries=min(MAX_WEB_QUERIES, 2)),
+                objective_aware_web_search(obj_dicts, ev_dicts, load_allowlist_domains(), get_web_api_key(), max_queries=min(MAX_WEB_QUERIES, 2)),
                 timeout=SCENARIO_TIMEOUT_S * 0.25,
             )
             if obj_web_pack.chunks:
@@ -314,7 +319,11 @@ async def run_scenario_pipeline(
 
     if RERANK_ENABLED:
         try:
-            pack = await asyncio.wait_for(rerank_chunks(OPENAI_API_KEY, search_query, pack), timeout=10.0)
+            country_hint = ", ".join(countries) if countries else None
+            pack = await asyncio.wait_for(
+                rerank_chunks(OPENAI_API_KEY, search_query, pack, country_hint=country_hint),
+                timeout=10.0,
+            )
             reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
         except Exception as e:
             logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
@@ -347,17 +356,37 @@ async def run_scenario_pipeline(
             if reasoning_list:
                 summarizer_reasoning.extend([f"[{country}] {r}" for r in reasoning_list])
 
-    # Evaluate in parallel batches
+    # Evaluate in parallel batches — each with its own timeout
+    EVAL_TIMEOUT_S = 45.0  # per-batch timeout; prevents one slow batch from blocking the pipeline
+
+    async def _eval_with_timeout(batch, country_evidence, batch_label: str):
+        try:
+            return await asyncio.wait_for(
+                evaluate_objectives(OPENAI_API_KEY, EVALUATOR_MODEL, scenario_summary, actions, batch, country_evidence[:15], valid_source_ids),
+                timeout=EVAL_TIMEOUT_S,
+            )
+        except Exception as e:
+            logger.info(f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}")
+            # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch
+            fallback = [{
+                "objective_id": obj["objective_id"], "country": obj["country"],
+                "agency": obj["agency"], "objective_text": obj["objective_text"],
+                "verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.0,
+                "evidence_quote": "", "citations": [],
+                "reasoning": f"Evaluation timed out ({type(e).__name__}).",
+            } for obj in batch]
+            return fallback, []
+
     eval_tasks = []
     for country, country_objs in by_country.items():
         country_evidence = country_evidence_cache.get(country, rank_evidence_for_country(country, combined_evidence))
         for batch_start in range(0, len(country_objs), EVAL_BATCH_SIZE):
             batch = country_objs[batch_start:batch_start + EVAL_BATCH_SIZE]
             eval_tasks.append(
-                evaluate_objectives(OPENAI_API_KEY, EVALUATOR_MODEL, scenario_summary, actions, batch, country_evidence, valid_source_ids)
+                _eval_with_timeout(batch, country_evidence, f"{country}/{batch_start}")
             )
 
-    eval_results = await asyncio.gather(*eval_tasks, return_exceptions=True)
+    eval_results = await asyncio.gather(*eval_tasks)
 
     all_assessments = []
     evaluator_reasoning = []
@@ -407,7 +436,7 @@ async def run_scenario_pipeline(
                 objective_aware_web_search(
                     research_objectives,
                     [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks],
-                    load_allowlist_domains(), TAVILY_API_KEY,
+                    load_allowlist_domains(), get_web_api_key(),
                     max_queries=min(len(insuf_assessments), 3),
                 ),
                 timeout=SCENARIO_TIMEOUT_S * 0.3,
@@ -477,17 +506,20 @@ async def run_scenario_pipeline(
 
     # ── Compose report (with remaining time budget) ──
     t_compose = time.time()
-    remaining_budget = max(10.0, SCENARIO_TIMEOUT_S - (t_compose - t_start))
+    remaining_budget = max(45.0, SCENARIO_TIMEOUT_S - (t_compose - t_start))
     try:
         report = await asyncio.wait_for(
             compose_report(
                 OPENAI_API_KEY, COMPOSER_MODEL, scenario_summary, actions, relevant_assessments,
-                stakeholders, sorted(valid_source_ids), reasoning_effort=COMPOSER_REASONING_EFFORT,
+                stakeholders, sorted(valid_source_ids),
+                structured_conflicts=[c.to_dict() for c in structured_conflicts],
+                reasoning_effort=COMPOSER_REASONING_EFFORT,
+                evidence_chunks=[{"source_id": c.source_id, "text": sanitize_chunk(c.text), "section_path": c.section_path or "", "heading": c.heading or ""} for c in pack.chunks[:15]],
             ),
             timeout=remaining_budget,
         )
     except Exception as e:
-        logger.warning(f"  ├ Report composer failed: {e}")
+        logger.warning(f"  ├ Report composer failed: {type(e).__name__}: {e}", exc_info=True)
         report = {
             "status": "ok",
             "executive_summary": "Report composition failed. Review individual assessments below.",
@@ -497,7 +529,7 @@ async def run_scenario_pipeline(
     compose_ms = round((time.time() - t_compose) * 1000)
 
     all_cross_impacts = report.get("cross_country_impacts", []) + [c.to_dict() for c in structured_conflicts]
-    risk = compute_risk(relevant_assessments, all_cross_impacts, scenario_text=scenario_text)
+    risk = compute_risk(relevant_assessments, all_cross_impacts, scenario_text=scenario_text, actions=actions)
 
     analysis_ms = round((time.time() - t_analysis) * 1000)
     logger.info(f"  ├ Analysis: {len(structured_conflicts)} conflicts, {len(policy_gaps)} gaps, risk={risk.overall.value} ({risk.overall_score:.2f})  ({analysis_ms}ms)")
@@ -528,7 +560,10 @@ async def run_scenario_pipeline(
         "structured_conflicts": [c.to_dict() for c in structured_conflicts],
         "policy_gaps": [g.to_dict() for g in policy_gaps],
         "risk": risk.to_dict(),
+        "bluf": report.get("bluf", ""),
         "executive_summary": report.get("executive_summary", ""),
+        "authorities_and_constraints": report.get("authorities_and_constraints", []),
+        "recommended_actions": report.get("recommended_actions", []),
         "key_findings": report.get("key_findings", []),
         "decision_matrix": report.get("decision_matrix", []),
         "legal_caveats": report.get("legal_caveats", []),

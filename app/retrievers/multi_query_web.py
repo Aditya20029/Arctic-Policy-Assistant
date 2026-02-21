@@ -6,14 +6,16 @@ import asyncio
 import logging
 
 from app.evidence import EvidencePack, merge_packs
-from app.retrievers.tavily_web import tavily_web_evidence
+from app.retrievers.web_search import web_evidence
 from app.text_utils import safe_truncate
+
+log = logging.getLogger(__name__)
 
 
 def _generate_scenario_queries(scenario_summary: str, actions: list[dict], countries: list[str]) -> list[str]:
     """
     Generate multiple targeted queries from scenario to maximize web coverage.
-    Each query is truncated to 390 chars (Tavily limit is 400).
+    Each query is truncated to 390 chars (safety limit for search APIs).
     """
     queries = []
     
@@ -87,7 +89,7 @@ def _generate_scenario_queries(scenario_summary: str, actions: list[dict], count
     if any(term in lower_summary for term in ["working group", "excludes", "exclude", "council"]):
         queries.append("Arctic Council working group Russia exclusion cooperation")
     
-    # Remove duplicates while preserving order, truncate to Tavily limit
+    # Remove duplicates while preserving order, truncate to search API limit
     seen = set()
     unique_queries = []
     for q in queries:
@@ -111,37 +113,38 @@ async def multi_query_web_search(
     Execute multiple web searches with different queries and merge results.
     Provides comprehensive coverage for scenarios with corpus gaps.
     """
-    log = logging.getLogger(__name__)
-
     queries = _generate_scenario_queries(scenario_summary, actions, countries)
     log.info("  ├ Multi-query: %d queries generated", len(queries))
 
-    # Execute all queries in parallel
-    # Main query (first) uses advanced depth; supplementary use basic for speed
-    coros = []
-    for i, query in enumerate(queries):
-        is_main = (i == 0)
-        coros.append(
-            tavily_web_evidence(
-                query,
-                allowed_domains,
-                api_key,
-                max_results=8 if is_main else 5,
-                fetch_top_n=5 if is_main else 3,
-                search_depth="advanced" if is_main else "basic",
-                chunks_per_source=3 if is_main else 2,
+    # Execute all queries in parallel — each with its own timeout
+    # Main query (first) uses advanced depth + longer timeout; supplementary use basic for speed
+    async def _search_with_timeout(query: str, idx: int, is_main: bool) -> EvidencePack | None:
+        try:
+            return await asyncio.wait_for(
+                web_evidence(
+                    query,
+                    allowed_domains,
+                    api_key,
+                    max_results=8 if is_main else 5,
+                    fetch_top_n=5 if is_main else 3,
+                    search_depth="advanced" if is_main else "basic",
+                    chunks_per_source=3 if is_main else 2,
+                ),
+                timeout=25.0 if is_main else 15.0,
             )
-        )
+        except Exception as e:
+            log.info("  ├ Multi-query[%d] %s: %s", idx, type(e).__name__, e)
+            return None
 
-    results = await asyncio.gather(*coros, return_exceptions=True)
+    results = await asyncio.gather(
+        *[_search_with_timeout(q, i, i == 0) for i, q in enumerate(queries)]
+    )
 
     # Collect successful packs
-    packs = []
-    for i, res in enumerate(results):
-        if isinstance(res, Exception):
-            log.info("  ├ Multi-query[%d] failed: %s", i, res)
-        else:
-            packs.append(res)
+    packs = [r for r in results if r is not None]
+    for i, r in enumerate(results):
+        if r is None:
+            log.info("  ├ Multi-query[%d] returned no results", i)
 
     if not packs:
         return EvidencePack(sources=[], chunks=[], diagnostics={"multi_query": "all_failed"})

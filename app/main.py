@@ -13,12 +13,13 @@ import contextvars
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.config import (
-    OPENAI_API_KEY, TAVILY_API_KEY, CURATED_DB_PATH,
+    OPENAI_API_KEY, TAVILY_API_KEY, EXA_API_KEY, CURATED_DB_PATH,
+    WEB_SEARCH_PROVIDER,
     ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
@@ -30,7 +31,7 @@ from app.config import (
 )
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
-from app.retrievers.tavily_web import tavily_web_evidence
+from app.retrievers.web_search import web_evidence, get_web_api_key
 from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
 from app.llm.openai_verify import verify_answer
@@ -158,6 +159,11 @@ async def auth_and_rate_limit(request: Request, call_next):
 _STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(status_code=204)
+
+
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
     index = os.path.join(_STATIC_DIR, "index.html")
@@ -176,10 +182,15 @@ async def health():
         info["openai_key"] = "missing_or_invalid"
         info["status"] = "degraded"
 
+    info["web_search_provider"] = WEB_SEARCH_PROVIDER
     if TAVILY_API_KEY and TAVILY_API_KEY.startswith("tvly-"):
         info["tavily_key"] = "configured"
     else:
         info["tavily_key"] = "missing_or_invalid"
+    if EXA_API_KEY and len(EXA_API_KEY) > 10:
+        info["exa_key"] = "configured"
+    else:
+        info["exa_key"] = "missing_or_invalid"
 
     try:
         if os.path.exists(CURATED_DB_PATH):
@@ -220,6 +231,7 @@ async def health():
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=5000, description="The legal question to answer")
     use_web: bool = True
+    country_filter: list[str] | None = Field(None, description="Optional country context for retrieval and reranking bias (e.g. ['US', 'Norway'])")
 
 
 def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[dict]:
@@ -249,7 +261,8 @@ async def chat(req: ChatRequest):
 
     curated_task = asyncio.create_task(
         asyncio.wait_for(
-            asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, question, CURATED_MAX_CHUNKS),
+            asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, question, CURATED_MAX_CHUNKS,
+                              req.country_filter or None),
             timeout=CURATED_TIMEOUT_S,
         )
     )
@@ -258,7 +271,7 @@ async def chat(req: ChatRequest):
     if req.use_web:
         web_task = asyncio.create_task(
             asyncio.wait_for(
-                tavily_web_evidence(question, allowlist, TAVILY_API_KEY),
+                web_evidence(question, allowlist, get_web_api_key()),
                 timeout=WEB_TIMEOUT_S,
             )
         )
@@ -299,7 +312,11 @@ async def chat(req: ChatRequest):
     # ── Job 2b: Rerank chunks for better relevance ordering ──
     if RERANK_ENABLED:
         try:
-            pack = await asyncio.wait_for(rerank_chunks(OPENAI_API_KEY, question, pack), timeout=10.0)
+            _country_hint = ", ".join(req.country_filter) if req.country_filter else None
+            pack = await asyncio.wait_for(
+                rerank_chunks(OPENAI_API_KEY, question, pack, country_hint=_country_hint),
+                timeout=10.0,
+            )
         except Exception as e:
             logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
 
@@ -511,6 +528,86 @@ def _prune_sessions():
         cleanup_old_checkpoints()
     except Exception:
         pass
+
+
+# ── Provider comparison endpoint ──
+@app.post("/compare")
+async def compare_providers(req: Request):
+    """
+    Run the same query through both Tavily and Exa.ai in parallel.
+    Returns side-by-side comparison of speed, coverage, and content quality.
+    Requires BOTH TAVILY_API_KEY and EXA_API_KEY to be set.
+    """
+    body = await req.json()
+    question = body.get("question", "").strip()
+    if not question:
+        raise HTTPException(400, "Missing 'question' field")
+
+    if not TAVILY_API_KEY:
+        raise HTTPException(400, "TAVILY_API_KEY not set — cannot compare")
+    if not EXA_API_KEY:
+        raise HTTPException(400, "EXA_API_KEY not set — cannot compare")
+
+    try:
+        from app.retrievers.tavily_web import tavily_web_evidence
+    except (ImportError, ModuleNotFoundError):
+        raise HTTPException(400, "tavily-python not installed — cannot compare. Install with: pip install tavily-python")
+    from app.retrievers.exa_web import exa_web_evidence
+
+    allowlist = load_allowlist_domains()
+    question = normalize_question(question)
+
+    async def _run_provider(name, coro):
+        t0 = time.time()
+        try:
+            pack = await asyncio.wait_for(coro, timeout=30.0)
+            elapsed = time.time() - t0
+            return {
+                "provider": name,
+                "latency_ms": round(elapsed * 1000),
+                "sources_count": len(pack.sources),
+                "chunks_count": len(pack.chunks),
+                "sources": [{"title": s.title, "url": s.canonical_url} for s in pack.sources],
+                "sample_chunks": [c.text[:200] + "..." if len(c.text) > 200 else c.text for c in pack.chunks[:8]],
+                "diagnostics": pack.diagnostics,
+                "error": None,
+            }
+        except Exception as e:
+            elapsed = time.time() - t0
+            return {
+                "provider": name,
+                "latency_ms": round(elapsed * 1000),
+                "sources_count": 0,
+                "chunks_count": 0,
+                "sources": [],
+                "sample_chunks": [],
+                "diagnostics": {},
+                "error": f"{type(e).__name__}: {e}",
+            }
+
+    tavily_result, exa_result = await asyncio.gather(
+        _run_provider("tavily", tavily_web_evidence(question, allowlist, TAVILY_API_KEY)),
+        _run_provider("exa", exa_web_evidence(question, allowlist, EXA_API_KEY)),
+    )
+
+    # Build comparison summary
+    comparison = {}
+    if tavily_result["error"] is None and exa_result["error"] is None:
+        comparison["faster"] = "tavily" if tavily_result["latency_ms"] < exa_result["latency_ms"] else "exa"
+        comparison["more_chunks"] = "tavily" if tavily_result["chunks_count"] > exa_result["chunks_count"] else "exa"
+        comparison["more_sources"] = "tavily" if tavily_result["sources_count"] > exa_result["sources_count"] else "exa"
+        comparison["latency_diff_ms"] = abs(tavily_result["latency_ms"] - exa_result["latency_ms"])
+    elif tavily_result["error"]:
+        comparison["note"] = f"Tavily failed: {tavily_result['error']}"
+    elif exa_result["error"]:
+        comparison["note"] = f"Exa failed: {exa_result['error']}"
+
+    return {
+        "query": question,
+        "tavily": tavily_result,
+        "exa": exa_result,
+        "comparison": comparison,
+    }
 
 
 class ScenarioRequest(BaseModel):
