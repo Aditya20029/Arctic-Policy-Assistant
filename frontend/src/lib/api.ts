@@ -71,6 +71,7 @@ export interface RiskData {
 export interface RiskDimension {
   name: string;
   score: number;
+  rationale?: string;
 }
 
 export interface DiagnosticsData {
@@ -113,6 +114,8 @@ export interface Conflict {
 
 export interface PolicyGap {
   description: string;
+  countries_affected?: string[];
+  domain?: string;
 }
 
 export interface Violation {
@@ -125,6 +128,8 @@ export interface Relationship {
   country_a: string;
   country_b: string;
   relationship_type: string;
+  basis_text?: string;
+  citations?: string[];
 }
 
 export interface Citation {
@@ -159,14 +164,18 @@ export interface ChatResponse {
     web_extracted?: number;
     web_error?: string;
     curated?: boolean;
-    verifier?: { ok: boolean; issues?: string[] };
+    verifier?: { ok: boolean; issues?: { severity: string; description: string }[] };
   };
 }
 
 export interface HealthResponse {
   status: string;
-  indexed_authorities?: number;
-  version?: string;
+  answer_model?: string;
+  web_search_provider?: string;
+  curated_chunks?: number;
+  curated_sources?: number;
+  objectives?: number;
+  embeddings?: number;
 }
 
 export async function checkHealth(): Promise<HealthResponse> {

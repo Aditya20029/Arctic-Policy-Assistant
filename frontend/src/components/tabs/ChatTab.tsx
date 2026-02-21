@@ -396,7 +396,13 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
             <div className="mt-2 rounded-lg bg-[var(--yellow)]/5 p-2 text-[10px] text-[var(--yellow)]">
               <strong>Verifier Issues:</strong>
               <ul className="mt-1 list-disc pl-4">
-                {verifier.issues.map((issue, i) => <li key={i}>{issue}</li>)}
+                {verifier.issues.map((issue, i) => (
+                  <li key={i}>
+                    {typeof issue === "string" ? issue : (
+                      <><span className="font-bold">[{issue.severity}]</span> {issue.description}</>
+                    )}
+                  </li>
+                ))}
               </ul>
             </div>
           )}
