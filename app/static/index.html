@@ -1313,7 +1313,7 @@ async function confirmScenario() {
     clearInterval(timerInterval);
     timerEl.textContent = (totalMs / 1000).toFixed(1) + 's';
 
-    // Complete all steps
+    // Complete all steps and stop spinners
     for (let i = 0; i <= Math.min(currentStep, EVAL_STEPS.length - 1); i++) {
       if (!document.getElementById(`step-${i}`)?.classList.contains('completed')) completeStep(i);
     }
@@ -1322,11 +1322,24 @@ async function confirmScenario() {
       await new Promise(r => setTimeout(r, 150));
       completeStep(i);
     }
+    
+    // Stop all spinners and update slow hint to "Task Complete"
+    document.querySelectorAll('.spinner').forEach(s => s.style.display = 'none');
+    document.querySelectorAll('.spinner-small').forEach(s => s.style.display = 'none');
+    const slowHint = document.getElementById('scenarioSlowHint');
+    if (slowHint) {
+      slowHint.innerHTML = '&#9989; Task Complete';
+      slowHint.style.color = 'var(--green, #22c55e)';
+    }
 
     const scenarioReqId = r.headers.get('x-request-id') || '';
     if (!r.ok) {
       const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
       const reqIdLine = scenarioReqId ? `<p class="error-request-id">Request ID: ${escHtml(scenarioReqId)}</p>` : '';
+      // Stop all spinners
+      document.querySelectorAll('.spinner').forEach(s => s.style.display = 'none');
+      document.querySelectorAll('.spinner-small').forEach(s => s.style.display = 'none');
+      
       document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
         <h3 style="color:var(--red);margin-bottom:8px">&#9888; Error ${r.status}</h3>
         <p style="font-size:13px;color:var(--muted)">${escHtml(errMsg)}</p>${reqIdLine}
@@ -1360,7 +1373,10 @@ async function confirmScenario() {
       </div>
     </div>`;
     document.getElementById('streamSummary').innerHTML = summaryHtml;
-    document.getElementById('scenarioStatus').textContent = `Done in ${(totalMs/1000).toFixed(1)}s`;
+    const totalSecs = totalMs / 1000;
+    const mins = Math.floor(totalSecs / 60);
+    const secs = (totalSecs % 60).toFixed(1);
+    document.getElementById('scenarioStatus').textContent = `Done - ${mins}m ${secs}s`;
 
     const vizBadge = document.getElementById('vizBadge');
     vizBadge.textContent = assessCount;
@@ -1384,6 +1400,9 @@ async function confirmScenario() {
     scenarioRunning = false;
     document.getElementById('scenarioBtn').disabled = false;
     _pendingSession = null;
+    // Ensure all spinners are stopped
+    document.querySelectorAll('.spinner').forEach(s => s.style.display = 'none');
+    document.querySelectorAll('.spinner-small').forEach(s => s.style.display = 'none');
   }
 }
 
