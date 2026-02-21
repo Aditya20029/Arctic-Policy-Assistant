@@ -4,9 +4,12 @@ Each objective gets a verdict: SATISFIED / CONFLICT / NOT_RELEVANT / INSUFFICIEN
 Verdicts of SATISFIED or CONFLICT must include an evidence_quote and citations.
 """
 import json
+import logging
 import re
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+
+log = logging.getLogger(__name__)
 from app.text_utils import sanitize_chunk, sanitize_text, is_garbled, safe_truncate
 from app.config import EVALUATOR_REASONING_EFFORT
 
@@ -217,7 +220,11 @@ async def evaluate_objectives(
     validated = []
 
     for a in assessments:
-        obj = obj_map.get(a.get("objective_id", ""), {})
+        obj_id = a.get("objective_id", "")
+        if obj_id not in obj_map:
+            log.warning("Evaluator returned unknown objective_id: %s — skipping", obj_id)
+            continue
+        obj = obj_map[obj_id]
         verdict = a.get("verdict", "INSUFFICIENT_EVIDENCE")
 
         # Strip URLs, sanitize, and enforce 240 char limit on evidence_quote

@@ -31,7 +31,7 @@ OBJECTIVE_MARKERS = re.compile(
     r'|\b(arctic\s+(?:strategy|policy|sovereignty|security|cooperation|council))'
     r'|\b(military\s+(?:presence|exercise|buildup|modernization|patrol))'
     r'|\b(icebreaker|search\s+and\s+rescue|environmental\s+protection)'
-    r'|\b(indigenous\s+(?:rights?|people|self.determination)|reindeer\s+herding)'
+    r'|\b(indigenous\s+(?:rights?|people|self[-\s]determination)|reindeer\s+herding)'
     r'|\b(offshore\s+(?:drilling|exploration|leasing)|moratorium)',
     re.IGNORECASE,
 )

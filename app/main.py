@@ -2,11 +2,9 @@ import asyncio
 import hmac
 import os
 import re
-import sqlite3
 import logging
 import threading
 import time
-from collections import defaultdict
 from contextlib import asynccontextmanager
 
 import uuid
@@ -23,40 +21,30 @@ from app.config import (
     OPENAI_API_KEY, TAVILY_API_KEY, CURATED_DB_PATH,
     ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
-    ANSWER_REASONING_EFFORT, COMPOSER_REASONING_EFFORT,
+    ANSWER_REASONING_EFFORT,
     CURATED_TIMEOUT_S, WEB_TIMEOUT_S, ANSWER_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
     load_allowlist_domains, API_KEY, RATE_LIMIT_PER_MINUTE, ENVIRONMENT,
     VALID_COUNTRIES, normalize_country, normalize_question,
-    RERANK_ENABLED, EVAL_BATCH_SIZE, LOG_LEVEL,
-    CURATED_MAX_CHUNKS, SCENARIO_MAX_CHUNKS, MAX_OBJ_PER_COUNTRY, MIN_CONFIDENCE, MAX_WEB_QUERIES,
+    RERANK_ENABLED, LOG_LEVEL,
+    CURATED_MAX_CHUNKS,
 )
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.tavily_web import tavily_web_evidence
-from app.retrievers.multi_query_web import multi_query_web_search
 from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
 from app.llm.openai_verify import verify_answer
 from app.llm.scenario_parser import parse_scenario
-from app.llm.objective_evaluator import evaluate_objectives
-from app.llm.report_composer import compose_report
-from app.retrievers.objectives_sqlite import retrieve_objectives
-from app.retrievers.relationships import get_allies_opponents, get_relationship_queries
 from app.guardrails.validators import (
     validate_pack_nonempty,
     validate_no_urls,
     validate_citations,
     strip_urls,
 )
-from app.analysis.risk_scoring import compute_risk
-from app.analysis.conflict_detection import detect_cross_country_conflicts, detect_policy_gaps
 from app.llm.cost_tracker import reset_tracker
 from app.audit import log_run
-from app.retrievers.objective_web_search import objective_aware_web_search
-from app.llm.evidence_summarizer import summarize_evidence_for_country
-from app.retrievers.source_quality import boost_evidence_by_source_quality
 from app.text_utils import sanitize_text, sanitize_chunk, safe_truncate
-from app.checkpoint import save_checkpoint, load_checkpoint, delete_checkpoint, cleanup_old_checkpoints
+from app.checkpoint import cleanup_old_checkpoints
 import app.response_cache as response_cache
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s %(levelname)s %(message)s")
@@ -157,7 +145,7 @@ async def auth_and_rate_limit(request: Request, call_next):
     if should_prune:
         with _rate_lock:
             prune_threshold = window * 5  # 5 minutes idle = prune
-            stale = [ip for ip, ts in _rate_counters.items() if not ts or (now - max(ts)) > prune_threshold]
+            stale = [ip for ip, ts in _rate_counters.items() if not ts or (now - ts[-1]) > prune_threshold]
             for ip in stale:
                 del _rate_counters[ip]
 
@@ -195,35 +183,30 @@ async def health():
 
     try:
         if os.path.exists(CURATED_DB_PATH):
-            con = None
+            from app.db_pool import get_connection
+            con = get_connection(CURATED_DB_PATH)
+            row = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
+            sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()
+            info["curated_chunks"] = row[0]
+            info["curated_sources"] = sources[0]
             try:
-                con = sqlite3.connect(CURATED_DB_PATH)
-                row = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
-                sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()
-                info["curated_chunks"] = row[0]
-                info["curated_sources"] = sources[0]
-                try:
-                    obj_count = con.execute("SELECT COUNT(*) FROM objectives").fetchone()
-                    rel_count = con.execute("SELECT COUNT(*) FROM relationships").fetchone()
-                    info["objectives"] = obj_count[0]
-                    info["relationships"] = rel_count[0]
-                except Exception:
-                    info["objectives"] = 0
-                    info["relationships"] = 0
-                # Data freshness check
-                try:
-                    emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
-                    info["embeddings"] = emb_count[0]
-                except Exception:
-                    info["embeddings"] = 0
-                try:
-                    meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
-                    info["ingestion_meta"] = {r[0]: r[1] for r in meta}
-                except Exception:
-                    info["ingestion_meta"] = {}
-            finally:
-                if con:
-                    con.close()
+                obj_count = con.execute("SELECT COUNT(*) FROM objectives").fetchone()
+                rel_count = con.execute("SELECT COUNT(*) FROM relationships").fetchone()
+                info["objectives"] = obj_count[0]
+                info["relationships"] = rel_count[0]
+            except Exception:
+                info["objectives"] = 0
+                info["relationships"] = 0
+            try:
+                emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
+                info["embeddings"] = emb_count[0]
+            except Exception:
+                info["embeddings"] = 0
+            try:
+                meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
+                info["ingestion_meta"] = {r[0]: r[1] for r in meta}
+            except Exception:
+                info["ingestion_meta"] = {}
         else:
             info["curated_chunks"] = 0
             info["curated_sources"] = 0
@@ -500,236 +483,6 @@ async def chat(req: ChatRequest):
 
 
 # ═══════════════════════════════════════════════════════════════════════
-#  SHARED HELPERS FOR SCENARIO ANALYSIS
-# ═══════════════════════════════════════════════════════════════════════
-
-from app.config import COUNTRY_NORMALIZATION
-
-
-def _rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunks: int = 30) -> list[dict]:
-    """Reorder evidence to prioritize chunks relevant to this country.
-    Uses COUNTRY_NORMALIZATION from config as the single source of truth for aliases."""
-    country_lower = country.lower()
-    aliases = {country_lower}
-    for alias, canonical in COUNTRY_NORMALIZATION.items():
-        if canonical.lower() == country_lower or canonical == country:
-            aliases.add(alias)
-    relevant = []
-    other = []
-    for chunk in all_evidence:
-        text_lower = chunk.get("text", "").lower()
-        if any(a in text_lower for a in aliases):
-            relevant.append(chunk)
-        else:
-            other.append(chunk)
-    return (relevant + other)[:max_chunks]
-
-
-def _build_search_query(scenario_summary: str, actions: list[dict]) -> str:
-    """Build a search query from scenario summary + first 3 action terms."""
-    action_terms = " ".join(a.get("action", "") for a in actions[:3])
-    return f"{scenario_summary} {action_terms}"
-
-
-def _build_reasoning_trace(
-    parser_reasoning: list,
-    reranker_reasoning: list,
-    summarizer_reasoning: list,
-    evaluator_reasoning: list,
-    composer_reasoning: list,
-) -> list[dict]:
-    """Assemble the reasoning trace from all LLM pipeline stages."""
-    trace = []
-    if parser_reasoning:
-        trace.append({"stage": "Scenario Parsing", "model": PARSER_MODEL, "thoughts": parser_reasoning})
-    if reranker_reasoning:
-        trace.append({"stage": "Evidence Reranking", "model": VERIFY_MODEL, "thoughts": reranker_reasoning})
-    if summarizer_reasoning:
-        trace.append({"stage": "Evidence Summarization", "model": VERIFY_MODEL, "thoughts": summarizer_reasoning})
-    if evaluator_reasoning:
-        trace.append({"stage": "Objective Evaluation", "model": EVALUATOR_MODEL, "thoughts": evaluator_reasoning})
-    if composer_reasoning:
-        trace.append({"stage": "Report Composition", "model": COMPOSER_MODEL, "thoughts": composer_reasoning})
-    return trace
-
-
-def _collect_cited_sources(
-    relevant_assessments: list[dict],
-    report: dict,
-    stakeholders: dict,
-    structured_conflicts: list,
-    pack: EvidencePack,
-) -> tuple[set, list[dict]]:
-    """Collect all cited source_ids and render citation details."""
-    all_cited = set()
-    for a in relevant_assessments:
-        all_cited.update(a.get("citations", []))
-    for impact in report.get("cross_country_impacts", []):
-        all_cited.update(impact.get("citations", []))
-    for entry in stakeholders.get("allies", []) + stakeholders.get("opponents", []):
-        all_cited.update(entry.get("citations", []))
-    for cf in structured_conflicts:
-        all_cited.update(cf.citations)
-
-    citation_details = _render_citation_details_from_db(sorted(all_cited))
-    db_ids = {cd["source_id"] for cd in citation_details}
-    for s in pack.sources:
-        if s.source_id in all_cited and s.source_id not in db_ids:
-            citation_details.append({"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier})
-
-    return all_cited, citation_details
-
-
-async def _retrieve_scenario_evidence(
-    search_query: str,
-    scenario_summary: str,
-    actions: list[dict],
-    countries: list[str],
-    objectives: list,
-    use_web: bool,
-) -> tuple[list, EvidencePack]:
-    """Shared retrieval pipeline: objectives + curated + web + objective-aware web.
-
-    Uses multi-vector query decomposition: when multiple actions exist,
-    runs separate curated retrievals per action sub-query in parallel,
-    then merges all packs. This prevents a single diluted query from
-    missing action-specific evidence.
-    """
-    async def get_objectives():
-        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
-
-    # ── Multi-vector query decomposition ──
-    # Build sub-queries: one for the full scenario + one per action + relationship queries
-    sub_queries = [search_query]
-    if len(actions) >= 2:
-        for action in actions[:5]:  # cap at 5 to avoid explosion
-            action_text = action.get("action", "")
-            if action_text and len(action_text) > 15:
-                sub_q = f"{scenario_summary} {action_text}"
-                if sub_q != search_query:
-                    sub_queries.append(sub_q)
-
-    # ── Relationship-aware retrieval ──
-    # Generate targeted queries from known bilateral relationships (DISPUTE/ADVERSARY)
-    # between the countries in this scenario. Retrieves evidence about specific friction points.
-    try:
-        rel_queries = get_relationship_queries(CURATED_DB_PATH, countries, max_queries=3)
-        if rel_queries:
-            sub_queries.extend(rel_queries)
-            logger.info(f"  ├ Relationship queries: {len(rel_queries)} added from bilateral relationships")
-    except Exception as e:
-        logger.debug(f"  ├ Relationship queries: skipped ({e})")
-
-    # Run all sub-query retrievals in parallel
-    async def get_curated(q: str, k: int):
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
-
-    # Allocate chunks: main query gets full budget, sub-queries get half each
-    main_k = SCENARIO_MAX_CHUNKS
-    sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
-
-    obj_task = asyncio.create_task(get_objectives())
-    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
-    for sq in sub_queries[1:]:
-        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
-
-    web_task = None
-    if use_web:
-        allowlist = load_allowlist_domains()
-        web_task = asyncio.create_task(
-            asyncio.wait_for(
-                multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
-                timeout=SCENARIO_TIMEOUT_S * 0.75,
-            )
-        )
-
-    try:
-        objectives = await obj_task
-    except Exception as e:
-        logger.warning(f"  ├ Objectives retrieval failed: {e}")
-        objectives = []
-
-    # Gather all curated sub-query results and merge
-    curated_results = await asyncio.gather(*curated_tasks, return_exceptions=True)
-    curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={})
-    for i, result in enumerate(curated_results):
-        if isinstance(result, Exception):
-            logger.warning(f"  ├ Curated sub-query {i} failed: {result}")
-            continue
-        curated_pack = merge_packs(curated_pack, result)
-
-    if len(sub_queries) > 1:
-        logger.info(f"  ├ Multi-query decomposition: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks")
-
-    pack = curated_pack
-    if web_task:
-        try:
-            web_pack = await web_task
-            pack = merge_packs(curated_pack, web_pack)
-            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
-        except Exception as e:
-            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
-
-    # Objective-aware web search for under-evidenced objectives
-    if use_web and objectives and pack.chunks:
-        try:
-            obj_dicts_for_search = [
-                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text}
-                for o in objectives
-            ]
-            ev_dicts_for_search = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
-            obj_web_pack = await asyncio.wait_for(
-                objective_aware_web_search(
-                    obj_dicts_for_search, ev_dicts_for_search,
-                    load_allowlist_domains(), TAVILY_API_KEY, max_queries=MAX_WEB_QUERIES,
-                ),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,
-            )
-            if obj_web_pack.chunks:
-                pack = merge_packs(pack, obj_web_pack)
-                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
-        except Exception as e:
-            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
-
-    return objectives, pack
-
-
-def _prepare_objectives_by_country(objectives: list, pack: EvidencePack) -> tuple[set, list[dict], dict]:
-    """Prepare valid source IDs, evidence dicts, and objectives grouped by country."""
-    valid_source_ids = {s.source_id for s in pack.sources}
-    for obj in objectives:
-        valid_source_ids.add(obj.source_id)
-
-    evidence_chunks_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
-    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
-
-    objectives_dicts = [
-        {
-            "objective_id": o.objective_id, "country": o.country,
-            "agency": o.agency, "objective_text": o.objective_text, "source_id": o.source_id,
-        }
-        for o in objectives
-    ]
-
-    by_country = defaultdict(list)
-    for od in objectives_dicts:
-        country = od["country"]
-        agency = od.get("agency", "")
-        if country in ("Unknown", "", "(unmapped)"):
-            continue
-        if agency in ("(unmapped)", "", "Unknown"):
-            continue
-        by_country[country].append(od)
-    for country in by_country:
-        by_country[country] = by_country[country][:MAX_OBJ_PER_COUNTRY]
-
-    filtered_count = sum(len(v) for v in by_country.values())
-    logger.info(f"  ├ Pre-filtered: {filtered_count} objectives (max {MAX_OBJ_PER_COUNTRY}/country)")
-
-    return valid_source_ids, combined_evidence, dict(by_country)
-
-
-# ═══════════════════════════════════════════════════════════════════════
 #  SCENARIO ANALYSIS — HUMAN-IN-THE-LOOP (2-phase flow)
 # ═══════════════════════════════════════════════════════════════════════
 
@@ -898,10 +651,9 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
     """Look up source metadata from the DB for server-side citation rendering."""
     if not source_ids or not os.path.exists(CURATED_DB_PATH):
         return []
-    con = None
     try:
-        con = sqlite3.connect(CURATED_DB_PATH)
-        con.row_factory = sqlite3.Row
+        from app.db_pool import get_connection
+        con = get_connection(CURATED_DB_PATH)
         placeholders = ','.join('?' for _ in source_ids)
         rows = con.execute(
             f"SELECT source_id, title, canonical_url, tier FROM sources WHERE source_id IN ({placeholders})",
@@ -909,9 +661,6 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
         ).fetchall()
     except Exception:
         return []
-    finally:
-        if con:
-            con.close()
     return [{"source_id": r["source_id"], "title": r["title"], "url": r["canonical_url"], "tier": r["tier"]} for r in rows]
 
 
@@ -1009,9 +758,9 @@ async def submit_feedback(req: FeedbackRequest):
     if not os.path.exists(CURATED_DB_PATH):
         raise HTTPException(500, "Database not initialized.")
 
-    con = None
     try:
-        con = sqlite3.connect(CURATED_DB_PATH)
+        from app.db_pool import get_connection
+        con = get_connection(CURATED_DB_PATH)
         con.execute(
             "INSERT INTO feedback(endpoint, request_text, response_json, rating, comment, created_at) VALUES(?,?,?,?,?,?)",
             (req.endpoint, safe_truncate(sanitize_text(req.request_text), 5000), req.response_json[:50000],
@@ -1021,9 +770,6 @@ async def submit_feedback(req: FeedbackRequest):
     except Exception as e:
         logger.error(f"Feedback save failed: {e}")
         raise HTTPException(500, "Failed to save feedback. Please try again.")
-    finally:
-        if con:
-            con.close()
 
     return {"status": "ok", "message": "Feedback recorded. Thank you."}
 
@@ -1032,10 +778,9 @@ async def submit_feedback(req: FeedbackRequest):
 async def feedback_summary():
     if not os.path.exists(CURATED_DB_PATH):
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
-    con = None
     try:
-        con = sqlite3.connect(CURATED_DB_PATH)
-        con.row_factory = sqlite3.Row
+        from app.db_pool import get_connection
+        con = get_connection(CURATED_DB_PATH)
         total = con.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
         avg = con.execute("SELECT AVG(rating) FROM feedback").fetchone()[0] or 0
         by_ep = con.execute(
@@ -1046,9 +791,6 @@ async def feedback_summary():
         ).fetchall()
     except Exception:
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
-    finally:
-        if con:
-            con.close()
 
     return {
         "total": total,
@@ -1067,9 +809,9 @@ async def data_status():
     if not os.path.exists(CURATED_DB_PATH):
         return {"status": "no_database", "needs_reingest": True}
 
-    con = None
     try:
-        con = sqlite3.connect(CURATED_DB_PATH)
+        from app.db_pool import get_connection
+        con = get_connection(CURATED_DB_PATH)
         chunks = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
         try:
@@ -1086,9 +828,6 @@ async def data_status():
             meta = {}
     except Exception as e:
         return {"status": "error", "error": str(e)}
-    finally:
-        if con:
-            con.close()
 
     needs_objectives = objectives == 0 and chunks > 0
     needs_embeddings = embeddings == 0 and chunks > 0

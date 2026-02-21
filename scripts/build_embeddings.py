@@ -74,7 +74,7 @@ def build_embeddings(db_path: str, batch_size: int = 100):
         # Update ingestion metadata
         con.execute(
             "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
-            ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ")),
+            ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
         )
         con.commit()
         print(f"\nDone: {total} embeddings generated ({EMBED_MODEL})")

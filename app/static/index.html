@@ -421,6 +421,31 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 @keyframes bounce{to{transform:translateY(-6px);opacity:.4}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+
+/* ── Responsive: Tablet ── */
+@media(max-width:768px){
+  .viz-grid{grid-template-columns:1fr!important}
+  .viz-grid-2{grid-template-columns:1fr!important}
+  .viz-stats-row{grid-template-columns:repeat(2,1fr)!important}
+  .summary-grid{grid-template-columns:1fr 1fr!important}
+  .diag-grid{grid-template-columns:1fr 1fr!important}
+  .prompt-grid{grid-template-columns:1fr!important}
+  .assess-table{font-size:11px}
+  .assess-table th:nth-child(5),.assess-table td:nth-child(5),
+  .assess-table th:nth-child(6),.assess-table td:nth-child(6){display:none}
+  .tab-bar{padding:0 12px;overflow-x:auto}
+}
+
+/* ── Responsive: Mobile ── */
+@media(max-width:480px){
+  .viz-stats-row{grid-template-columns:1fr!important}
+  .summary-grid{grid-template-columns:1fr!important}
+  .tab-bar{gap:0;padding:0 8px}
+  .tab-bar button{font-size:11px;padding:10px 8px}
+  .report-card{padding:12px}
+  .report-card h3{font-size:13px}
+  .assess-table th:nth-child(4),.assess-table td:nth-child(4){display:none}
+}
 </style>
 </head>
 <body>
@@ -620,6 +645,8 @@ function escHtml(s) {
 
 function cleanOutput(s) {
   if (!s) return s;
+  // Escape HTML first to prevent XSS from LLM-generated content
+  s = escHtml(s);
   // Remove garbage patterns: repeated # or * with optional brackets
   s = s.replace(/(?:\s*[#*]{2,}\s*)+/g, ' ');
   // Remove orphan bracket references like [1] [2] at end of garbage

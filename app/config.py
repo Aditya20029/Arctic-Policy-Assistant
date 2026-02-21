@@ -12,6 +12,22 @@ def must_env(name: str) -> str:
     return v
 
 
+def _safe_int(name: str, default: str) -> int:
+    raw = os.getenv(name, default)
+    try:
+        return int(raw)
+    except (ValueError, TypeError):
+        raise RuntimeError(f"Invalid integer for {name}: {raw!r}")
+
+
+def _safe_float(name: str, default: str) -> float:
+    raw = os.getenv(name, default)
+    try:
+        return float(raw)
+    except (ValueError, TypeError):
+        raise RuntimeError(f"Invalid float for {name}: {raw!r}")
+
+
 OPENAI_API_KEY = must_env("OPENAI_API_KEY")
 TAVILY_API_KEY = must_env("TAVILY_API_KEY")
 
@@ -28,19 +44,19 @@ PARSER_MODEL = os.getenv("PARSER_MODEL", "gpt-5-nano")
 EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-mini")
 COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
 
-MAX_ANSWER_OUTPUT_TOKENS = int(os.getenv("MAX_ANSWER_OUTPUT_TOKENS", "900"))
-MAX_VERIFY_OUTPUT_TOKENS = int(os.getenv("MAX_VERIFY_OUTPUT_TOKENS", "600"))
+MAX_ANSWER_OUTPUT_TOKENS = _safe_int("MAX_ANSWER_OUTPUT_TOKENS", "900")
+MAX_VERIFY_OUTPUT_TOKENS = _safe_int("MAX_VERIFY_OUTPUT_TOKENS", "600")
 
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "low")
 VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
 EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
 COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
 
-CURATED_TIMEOUT_S = float(os.getenv("CURATED_TIMEOUT_S", "2.0"))
-WEB_TIMEOUT_S = float(os.getenv("WEB_TIMEOUT_S", "6.0"))
-ANSWER_TIMEOUT_S = float(os.getenv("ANSWER_TIMEOUT_S", "30.0"))
-VERIFY_TIMEOUT_S = float(os.getenv("VERIFY_TIMEOUT_S", "10.0"))
-SCENARIO_TIMEOUT_S = float(os.getenv("SCENARIO_TIMEOUT_S", "60.0"))
+CURATED_TIMEOUT_S = _safe_float("CURATED_TIMEOUT_S", "2.0")
+WEB_TIMEOUT_S = _safe_float("WEB_TIMEOUT_S", "6.0")
+ANSWER_TIMEOUT_S = _safe_float("ANSWER_TIMEOUT_S", "30.0")
+VERIFY_TIMEOUT_S = _safe_float("VERIFY_TIMEOUT_S", "10.0")
+SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "60.0")
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
@@ -55,23 +71,23 @@ if not API_KEY:
     _cfg_log.getLogger(__name__).warning(
         "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
     )
-RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
+RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "30")
 
 # Feature flags (operational toggles)
 RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() in ("true", "1", "yes")
-EVAL_BATCH_SIZE = int(os.getenv("EVAL_BATCH_SIZE", "16"))
+EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "16")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Retrieval tuning
-CURATED_MAX_CHUNKS = int(os.getenv("CURATED_MAX_CHUNKS", "12"))
-SCENARIO_MAX_CHUNKS = int(os.getenv("SCENARIO_MAX_CHUNKS", "20"))
-MAX_OBJ_PER_COUNTRY = int(os.getenv("MAX_OBJ_PER_COUNTRY", "16"))
-MIN_CONFIDENCE = float(os.getenv("MIN_CONFIDENCE", "0.4"))
+CURATED_MAX_CHUNKS = _safe_int("CURATED_MAX_CHUNKS", "12")
+SCENARIO_MAX_CHUNKS = _safe_int("SCENARIO_MAX_CHUNKS", "20")
+MAX_OBJ_PER_COUNTRY = _safe_int("MAX_OBJ_PER_COUNTRY", "16")
+MIN_CONFIDENCE = _safe_float("MIN_CONFIDENCE", "0.4")
 
 # Web search tuning
-TAVILY_MAX_RESULTS = int(os.getenv("TAVILY_MAX_RESULTS", "12"))
-TAVILY_EXTRACT_TIMEOUT_S = float(os.getenv("TAVILY_EXTRACT_TIMEOUT_S", "25.0"))
-MAX_WEB_QUERIES = int(os.getenv("MAX_WEB_QUERIES", "3"))
+TAVILY_MAX_RESULTS = _safe_int("TAVILY_MAX_RESULTS", "12")
+TAVILY_EXTRACT_TIMEOUT_S = _safe_float("TAVILY_EXTRACT_TIMEOUT_S", "25.0")
+MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "3")
 
 
 _allowlist_cache: list[str] | None = None

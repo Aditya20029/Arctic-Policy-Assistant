@@ -9,7 +9,7 @@
 - **Cross-country conflict detection**: Identifies contradictions, jurisdiction disputes, and cascading conflicts between national policies
 - **Historical precedent matching**: Contextualizes scenarios with relevant past events
 - **Full audit trail**: SQLite audit log + 5-table analytics warehouse for BI
-- **Dual-LLM architecture**: Cheap extraction (GPT-4o-mini) + strong evaluation (GPT-4o) with retry/backoff
+- **Multi-LLM architecture**: Fast parsing/verification (gpt-5-nano) + evaluation/composition (gpt-5-mini) + escalation (gpt-5.1-chat) with retry/backoff
 - **Embedding cache**: Avoids re-embedding identical queries (saves API cost)
 - **15-layer production pipeline**: Document ingestion → validation → version tracking → embedding → indexing → API → retrieval → conflict detection → risk scoring → evaluation → explainability → audit → analytics → export → dashboard
 

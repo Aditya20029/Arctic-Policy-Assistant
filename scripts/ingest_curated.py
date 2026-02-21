@@ -403,7 +403,7 @@ async def _run_pipeline(
         )
         await asyncio.gather(*all_tasks)
 
-    executor.shutdown(wait=False)
+    executor.shutdown(wait=True)
 
 
 def _get_existing_urls(con: sqlite3.Connection) -> set[str]:
@@ -460,20 +460,22 @@ def main():
         return
 
     stats = Stats()
-    asyncio.run(_run_pipeline(urls, con, stats))
+    try:
+        asyncio.run(_run_pipeline(urls, con, stats))
 
-    # Update freshness metadata
-    import time
-    con.execute(
-        "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
-        ("last_ingest_run", time.strftime("%Y-%m-%dT%H:%M:%SZ")),
-    )
-    con.execute(
-        "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
-        ("last_ingest_new_sources", str(stats.html_ok + stats.pdf_ok)),
-    )
-    con.commit()
-    con.close()
+        # Update freshness metadata
+        import time
+        con.execute(
+            "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+            ("last_ingest_run", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+        )
+        con.execute(
+            "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+            ("last_ingest_new_sources", str(stats.html_ok + stats.pdf_ok)),
+        )
+        con.commit()
+    finally:
+        con.close()
     total = stats.html_ok + stats.pdf_ok
     print(f"\nDone: {total} ingested (HTML: {stats.html_ok}, PDF: {stats.pdf_ok}), {stats.skipped} skipped")
 

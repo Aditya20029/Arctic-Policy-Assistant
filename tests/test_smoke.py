@@ -668,3 +668,75 @@ def test_sanitize_fts_query_removes_stop_words():
     assert "the" not in result.split(" OR ")
     assert "Arctic" in result
     assert "Norway" in result
+
+
+# ── scenario_pipeline helper tests ──
+
+def test_build_search_query():
+    """build_search_query combines summary + first 3 actions."""
+    from app.scenario_pipeline import build_search_query
+    result = build_search_query("Russia deploys icebreakers", [
+        {"action": "deploy naval forces"},
+        {"action": "restrict passage"},
+        {"action": "claim sovereignty"},
+        {"action": "ignored fourth action"},
+    ])
+    assert "Russia deploys icebreakers" in result
+    assert "deploy naval forces" in result
+    assert "restrict passage" in result
+    assert "claim sovereignty" in result
+    assert "ignored fourth action" not in result
+
+
+def test_build_search_query_empty_actions():
+    """build_search_query works with no actions."""
+    from app.scenario_pipeline import build_search_query
+    result = build_search_query("Arctic scenario", [])
+    assert result.strip() == "Arctic scenario"
+
+
+def test_rank_evidence_for_country():
+    """rank_evidence_for_country puts country-relevant chunks first."""
+    from app.scenario_pipeline import rank_evidence_for_country
+    evidence = [
+        {"source_id": "C1", "text": "Sweden has Arctic ambitions"},
+        {"source_id": "C2", "text": "Norway controls the Barents Sea"},
+        {"source_id": "C3", "text": "Norwegian policy on shipping"},
+        {"source_id": "C4", "text": "General Arctic information"},
+    ]
+    result = rank_evidence_for_country("Norway", evidence)
+    # Norway-relevant chunks should come first
+    assert result[0]["source_id"] in ("C2", "C3")
+    assert result[1]["source_id"] in ("C2", "C3")
+    assert len(result) == 4
+
+
+def test_rank_evidence_respects_max_chunks():
+    """rank_evidence_for_country caps output at max_chunks."""
+    from app.scenario_pipeline import rank_evidence_for_country
+    evidence = [{"source_id": f"C{i}", "text": f"chunk {i}"} for i in range(50)]
+    result = rank_evidence_for_country("US", evidence, max_chunks=10)
+    assert len(result) == 10
+
+
+def test_build_reasoning_trace():
+    """build_reasoning_trace assembles trace from pipeline stages."""
+    from app.scenario_pipeline import build_reasoning_trace
+    trace = build_reasoning_trace(
+        parser_reasoning=["parsed scenario"],
+        reranker_reasoning=[],
+        summarizer_reasoning=["summarized evidence"],
+        evaluator_reasoning=["evaluated objectives"],
+        composer_reasoning=[],
+    )
+    assert len(trace) == 3
+    assert trace[0]["stage"] == "Scenario Parsing"
+    assert trace[1]["stage"] == "Evidence Summarization"
+    assert trace[2]["stage"] == "Objective Evaluation"
+
+
+def test_build_reasoning_trace_empty():
+    """build_reasoning_trace returns empty list when no reasoning."""
+    from app.scenario_pipeline import build_reasoning_trace
+    trace = build_reasoning_trace([], [], [], [], [])
+    assert trace == []
