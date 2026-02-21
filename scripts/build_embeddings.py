@@ -58,6 +58,11 @@ def build_embeddings(db_path: str, batch_size: int = 100):
             resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
             elapsed = time.time() - t0
 
+            # Guard against API returning fewer embeddings than inputs (content filtering)
+            if len(resp.data) != len(texts):
+                print(f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch")
+                continue
+
             cur = con.cursor()
             for j, emb_data in enumerate(resp.data):
                 chunk_id = batch[j][0]
@@ -110,6 +115,11 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
             t0 = time.time()
             resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
             elapsed = time.time() - t0
+
+            # Guard against API returning fewer embeddings than inputs (content filtering)
+            if len(resp.data) != len(texts):
+                print(f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch")
+                continue
 
             cur = con.cursor()
             for j, emb_data in enumerate(resp.data):

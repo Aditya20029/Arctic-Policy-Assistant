@@ -4,6 +4,7 @@ Cache key is SHA-256 of (scenario_text, sorted countries, use_web).
 Avoids redundant 21+ LLM calls when the same scenario is re-submitted.
 """
 
+import copy
 import hashlib
 import json
 import logging
@@ -54,7 +55,7 @@ def get(scenario_text: str, countries: list[str], use_web: bool) -> dict | None:
         # Move to end (most recently used)
         _cache.move_to_end(key)
         log.info("response_cache: HIT key=%s age=%.0fs", key[:8], now - ts)
-        return response
+        return copy.deepcopy(response)
 
 
 def put(scenario_text: str, countries: list[str], use_web: bool, response: dict):
@@ -69,7 +70,7 @@ def put(scenario_text: str, countries: list[str], use_web: bool, response: dict)
         # Evict oldest if still full
         while len(_cache) >= _MAX_ENTRIES:
             _cache.popitem(last=False)
-        _cache[key] = (now, response)
+        _cache[key] = (now, copy.deepcopy(response))
     log.info("response_cache: STORE key=%s entries=%d", key[:8], len(_cache))
 
 

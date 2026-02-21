@@ -101,10 +101,15 @@ def expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansion
 
 
 def sanitize_fts_query(query: str, max_tokens: int = 40) -> str:
-    """Strip punctuation, remove stop words, join with OR for broad FTS5 matching."""
+    """Strip punctuation, remove stop words, join with OR for broad FTS5 matching.
+
+    Each token is double-quoted to prevent FTS5 operator interpretation
+    (words like NOT, AND, NEAR, OR are valid in user queries but are FTS5 syntax).
+    """
     clean = _FTS_STRIP.sub(' ', query)
     tokens = [t for t in clean.split() if t.lower() not in STOP_WORDS and len(t) > 1]
     if not tokens:
-        return clean.strip() or 'arctic'
+        clean_stripped = clean.strip() or 'arctic'
+        return f'"{clean_stripped}"'
     tokens = tokens[:max_tokens]
-    return ' OR '.join(tokens)
+    return ' OR '.join(f'"{t}"' for t in tokens)

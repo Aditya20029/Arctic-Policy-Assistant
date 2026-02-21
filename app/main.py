@@ -317,7 +317,7 @@ async def chat(req: ChatRequest):
             "status": "insufficient_evidence",
             "answer": f"Answer generation timed out after {ANSWER_TIMEOUT_S}s. The evidence below was retrieved successfully — try again or review the sources directly.",
             "citations": [],
-            "citation_details": render_citation_details(pack, set()),
+            "citation_details": render_citation_details(pack, []),
             "diagnostics": {**pack.diagnostics, "total_ms": total_ms, "timeout": True, "request_id": _request_id_var.get("")},
         }
     except Exception as e:
@@ -676,16 +676,6 @@ async def scenario_analyze(req: ScenarioRequest):
 
     logger.info(f"▶ SCENARIO  text={scenario_text[:80]}...")
 
-    # ── Stage 0: Check response cache ──
-    # Parse first to get countries (needed for cache key), but use a quick pre-parse cache
-    # that matches on scenario_text alone for exact repeats
-    cached = response_cache.get(scenario_text, [], req.use_web)
-    if cached:
-        logger.info(f"  └ Cache HIT — returning cached result  ({round((time.time()-t_start)*1000)}ms)")
-        cached["diagnostics"]["cached"] = True
-        cached["diagnostics"]["total_ms"] = round((time.time() - t_start) * 1000)
-        return cached
-
     # ── Stage 1: Parse scenario (gpt-5-nano) ──
     t_parse = time.time()
     try:
@@ -719,6 +709,14 @@ async def scenario_analyze(req: ScenarioRequest):
 
     if not countries:
         countries = ["US", "Russia", "Norway"]
+
+    # ── Stage 0: Check response cache (after parsing so countries are known for cache key) ──
+    cached = response_cache.get(scenario_text, countries, req.use_web)
+    if cached:
+        logger.info(f"  └ Cache HIT — returning cached result  ({round((time.time()-t_start)*1000)}ms)")
+        cached["diagnostics"]["cached"] = True
+        cached["diagnostics"]["total_ms"] = round((time.time() - t_start) * 1000)
+        return cached
 
     run_id = uuid.uuid4().hex[:16]
     parser_reasoning = parsed.get("_reasoning", [])

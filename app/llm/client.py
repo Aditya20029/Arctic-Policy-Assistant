@@ -87,7 +87,7 @@ def extract_response_text(resp) -> str:
     when neither is available instead of an opaque IndexError.
     """
     raw = getattr(resp, "output_text", None)
-    if raw:
+    if raw is not None:
         return raw
 
     output = getattr(resp, "output", None) or []

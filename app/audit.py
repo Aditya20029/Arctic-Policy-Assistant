@@ -48,7 +48,7 @@ def log_run(
                 violations,
                 1 if verifier_ok else 0,
                 1 if escalated else 0,
-                time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             ),
         )
         con.commit()

@@ -44,15 +44,15 @@ def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.Inde
     """
     global _faiss_index, _faiss_chunk_ids, _faiss_cache_key
 
-    # Check staleness: cache key includes DB path + embedding count
-    try:
-        emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
-    except Exception:
-        emb_count = 0
-    cache_key = f"{db_path}:{emb_count}"
-
-    # Always acquire lock to prevent returning a reference that's being modified
+    # Always acquire lock to prevent TOCTOU race on cache key check
     with _faiss_lock:
+        # Check staleness: cache key includes DB path + embedding count
+        try:
+            emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
+        except Exception:
+            emb_count = 0
+        cache_key = f"{db_path}:{emb_count}"
+
         # Fast path: return cached if same DB + same embedding count
         if _faiss_index is not None and _faiss_cache_key == cache_key:
             return _faiss_index, _faiss_chunk_ids
@@ -256,11 +256,14 @@ def _generate_hyde_document(query: str) -> str | None:
             max_tokens=200,
             temperature=0.3,
         )
-        hyde_text = resp.choices[0].message.content.strip()
+        hyde_text = (resp.choices[0].message.content or "").strip()
         if hyde_text and len(hyde_text) > 30:
             with _HYDE_CACHE_LOCK:
-                if len(_HYDE_CACHE) > 100:
-                    _HYDE_CACHE.clear()
+                if len(_HYDE_CACHE) >= 100:
+                    # Evict oldest half instead of clearing everything (prevents cache stampede)
+                    keys = list(_HYDE_CACHE.keys())
+                    for old_key in keys[:50]:
+                        del _HYDE_CACHE[old_key]
                 _HYDE_CACHE[cache_key] = hyde_text
             log.info("HyDE generated: %s...", hyde_text[:80])
             return hyde_text
@@ -270,7 +273,7 @@ def _generate_hyde_document(query: str) -> str | None:
     return None
 
 
-def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
+def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None, skip_hyde: bool = False) -> EvidencePack:
     """
     Hybrid BM25 + vector retrieval with query expansion and source diversity.
 
@@ -338,7 +341,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             # ── HyDE: Hypothetical Document Embeddings ──
             # For complex queries (>40 chars), generate a hypothetical answer and
             # embed that for a second vector search pass. Gives a third RRF signal.
-            if len(query) > 40:
+            # skip_hyde=True for sub-queries in scenario pipeline (saves ~2s per query)
+            if not skip_hyde and len(query) > 40:
                 hyde_doc = _generate_hyde_document(query)
                 if hyde_doc:
                     hyde_emb = _get_query_embedding(hyde_doc)
@@ -451,7 +455,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 if alias == c.lower():
                     country_aliases_flat.update(v.lower() for v in variants)
         for cid, entry in merged.items():
-            text_lower = entry["text"].lower()
+            text_lower = (entry.get("text") or "").lower()
             if any(re.search(r'\b' + re.escape(alias) + r'\b', text_lower) for alias in country_aliases_flat if len(alias) > 2):
                 entry["hybrid_score"] = min(1.0, entry["hybrid_score"] + 0.15)
             elif any(alias in text_lower for alias in country_aliases_flat if len(alias) <= 2):

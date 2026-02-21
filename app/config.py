@@ -92,10 +92,11 @@ MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "3")
 
 _allowlist_cache: list[str] | None = None
 _allowlist_cache_mtime: float = 0.0
+_allowlist_lock = __import__("threading").Lock()
 
 
 def load_allowlist_domains() -> list[str]:
-    """Load domain allowlist from YAML, cached until the file changes (by mtime)."""
+    """Load domain allowlist from YAML, cached until the file changes (by mtime). Thread-safe."""
     global _allowlist_cache, _allowlist_cache_mtime
 
     if not os.path.exists(ALLOWLIST_PATH):
@@ -106,18 +107,19 @@ def load_allowlist_domains() -> list[str]:
     except OSError:
         current_mtime = 0.0
 
-    # Return cached if file hasn't changed
-    if _allowlist_cache is not None and current_mtime == _allowlist_cache_mtime:
-        return _allowlist_cache
+    with _allowlist_lock:
+        # Return cached if file hasn't changed
+        if _allowlist_cache is not None and current_mtime == _allowlist_cache_mtime:
+            return _allowlist_cache
 
-    with open(ALLOWLIST_PATH, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f) or {}
-    domains = data.get("domains") or []
-    result = [d.strip().lower() for d in domains if isinstance(d, str) and d.strip()]
+        with open(ALLOWLIST_PATH, "r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        domains = data.get("domains") or []
+        result = [d.strip().lower() for d in domains if isinstance(d, str) and d.strip()]
 
-    _allowlist_cache = result
-    _allowlist_cache_mtime = current_mtime
-    return result
+        _allowlist_cache = result
+        _allowlist_cache_mtime = current_mtime
+        return result
 
 
 # ── Shared country normalization (single source of truth) ──

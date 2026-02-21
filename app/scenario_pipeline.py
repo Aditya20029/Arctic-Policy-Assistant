@@ -181,16 +181,17 @@ async def retrieve_scenario_evidence(
     except Exception:
         pass
 
-    async def get_curated(q: str, k: int):
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
+    async def get_curated(q: str, k: int, skip_hyde: bool = False):
+        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries, skip_hyde)
 
     main_k = SCENARIO_MAX_CHUNKS
     sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
 
     obj_task = asyncio.create_task(get_objectives())
-    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
+    # Main query uses HyDE for best retrieval; sub-queries skip HyDE to save ~2s each
+    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k, skip_hyde=False))]
     for sq in sub_queries[1:]:
-        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
+        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k, skip_hyde=True)))
 
     web_task = None
     if use_web:
@@ -198,7 +199,7 @@ async def retrieve_scenario_evidence(
         web_task = asyncio.create_task(
             asyncio.wait_for(
                 multi_query_web_search(scenario_summary, actions, countries, allowlist, TAVILY_API_KEY),
-                timeout=SCENARIO_TIMEOUT_S * 0.75,
+                timeout=SCENARIO_TIMEOUT_S * 0.5,
             )
         )
 
@@ -228,14 +229,15 @@ async def retrieve_scenario_evidence(
         except Exception as e:
             logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
 
-    # Objective-aware web search
+    # Objective-aware web search — runs AFTER curated+web merge (needs both objectives and evidence)
+    # but with a tighter timeout since it's supplemental
     if use_web and objectives and pack.chunks:
         try:
             obj_dicts = [{"country": o.country, "agency": o.agency, "objective_text": o.objective_text} for o in objectives]
             ev_dicts = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
             obj_web_pack = await asyncio.wait_for(
-                objective_aware_web_search(obj_dicts, ev_dicts, load_allowlist_domains(), TAVILY_API_KEY, max_queries=MAX_WEB_QUERIES),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,
+                objective_aware_web_search(obj_dicts, ev_dicts, load_allowlist_domains(), TAVILY_API_KEY, max_queries=min(MAX_WEB_QUERIES, 2)),
+                timeout=SCENARIO_TIMEOUT_S * 0.25,
             )
             if obj_web_pack.chunks:
                 pack = merge_packs(pack, obj_web_pack)
@@ -303,8 +305,13 @@ async def run_scenario_pipeline(
             "diagnostics": {"total_ms": total_ms, "countries": countries, "evidence_chunks": 0, "objectives_retrieved": 0},
         }
 
-    # ── Rerank ──
+    # ── Rerank + pre-fetch stakeholders in parallel ──
     reranker_reasoning = []
+    # Start stakeholder retrieval early (DB-only, fast) to overlap with LLM work
+    stakeholders_task = asyncio.create_task(
+        asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)
+    )
+
     if RERANK_ENABLED:
         try:
             pack = await asyncio.wait_for(rerank_chunks(OPENAI_API_KEY, search_query, pack), timeout=10.0)
@@ -327,7 +334,7 @@ async def run_scenario_pipeline(
         )
     summarize_countries = list(summarize_tasks.keys())
     summarize_results = await asyncio.gather(
-        *[asyncio.wait_for(summarize_tasks[c], timeout=10.0) for c in summarize_countries],
+        *[asyncio.wait_for(summarize_tasks[c], timeout=8.0) for c in summarize_countries],
         return_exceptions=True,
     )
     for country, result in zip(summarize_countries, summarize_results):
@@ -382,7 +389,11 @@ async def run_scenario_pipeline(
     insuf_assessments = [a for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE"]
     insuf_ratio = len(insuf_assessments) / max(len(relevant_assessments), 1)
 
-    if use_web and insuf_ratio > 0.4 and len(insuf_assessments) >= 3:
+    # Time budget gate: skip re-search if we've already used >60% of total timeout
+    elapsed_so_far = time.time() - t_start
+    time_budget_ok = elapsed_so_far < (SCENARIO_TIMEOUT_S * 0.6)
+
+    if use_web and time_budget_ok and insuf_ratio > 0.5 and len(insuf_assessments) >= 4:
         logger.info(f"  ├ ⟳ Adaptive re-search triggered: {len(insuf_assessments)}/{len(relevant_assessments)} INSUFFICIENT ({insuf_ratio:.0%})")
         t_research = time.time()
 
@@ -397,9 +408,9 @@ async def run_scenario_pipeline(
                     research_objectives,
                     [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks],
                     load_allowlist_domains(), TAVILY_API_KEY,
-                    max_queries=min(len(insuf_assessments), 5),
+                    max_queries=min(len(insuf_assessments), 3),
                 ),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,
+                timeout=SCENARIO_TIMEOUT_S * 0.3,
             )
             if research_pack.chunks:
                 pack = merge_packs(pack, research_pack)
@@ -449,11 +460,7 @@ async def run_scenario_pipeline(
         except Exception as e:
             logger.info(f"  ├ ⟳ Re-search failed: {type(e).__name__}: {e}")
 
-    # ── Stakeholders + Structured analysis (parallel) ──
-    stakeholders_task = asyncio.create_task(
-        asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries)
-    )
-
+    # ── Structured analysis (stakeholders already fetching in background) ──
     t_analysis = time.time()
     violations_by_country = defaultdict(list)
     for a in relevant_assessments:
@@ -468,15 +475,16 @@ async def run_scenario_pipeline(
     except Exception:
         stakeholders = {"allies": [], "opponents": []}
 
-    # ── Compose report ──
+    # ── Compose report (with remaining time budget) ──
     t_compose = time.time()
+    remaining_budget = max(10.0, SCENARIO_TIMEOUT_S - (t_compose - t_start))
     try:
         report = await asyncio.wait_for(
             compose_report(
                 OPENAI_API_KEY, COMPOSER_MODEL, scenario_summary, actions, relevant_assessments,
                 stakeholders, sorted(valid_source_ids), reasoning_effort=COMPOSER_REASONING_EFFORT,
             ),
-            timeout=SCENARIO_TIMEOUT_S,
+            timeout=remaining_budget,
         )
     except Exception as e:
         logger.warning(f"  ├ Report composer failed: {e}")
@@ -559,11 +567,14 @@ async def run_scenario_pipeline(
     )
 
     if include_evidence:
+        # Rebuild from current pack state to ensure consistency after potential re-search
+        evidence_chunks_final = [{"source_id": c.source_id, "text": sanitize_chunk(c.text)} for c in pack.chunks]
+        final_evidence = boost_evidence_by_source_quality(evidence_chunks_final, pack.sources)
         response["evidence_sources"] = [
             {"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier}
             for s in pack.sources
         ]
-        response["evidence_chunks"] = combined_evidence
+        response["evidence_chunks"] = final_evidence
 
     # Cache successful response
     if response.get("status") == "ok":

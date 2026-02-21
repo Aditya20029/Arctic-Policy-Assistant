@@ -31,13 +31,13 @@ class EvidencePack:
 
 
 def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
-    # Deduplicate sources by BOTH source_id and URL to prevent mismatches
+    # Deduplicate sources by source_id only (URL dedup can silently drop
+    # valid source_ids when curated and web sources share the same URL,
+    # causing missing citations downstream)
     by_id: Dict[str, Source] = {}
-    by_url: Dict[str, Source] = {}
     for s in (a.sources + b.sources):
-        if s.source_id not in by_id and s.canonical_url not in by_url:
+        if s.source_id not in by_id:
             by_id[s.source_id] = s
-            by_url[s.canonical_url] = s
 
     merged_diag: Dict[str, Any] = {}
     for k, v in (a.diagnostics or {}).items():

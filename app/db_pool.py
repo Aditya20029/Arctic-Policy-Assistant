@@ -5,6 +5,7 @@ SQLite connections are not thread-safe, so each thread gets its own connection
 via threading.local(). Connections are reused across calls within the same thread.
 """
 
+import hashlib as _hashlib
 import logging
 import os
 import sqlite3
@@ -27,7 +28,7 @@ def get_connection(db_path: str) -> sqlite3.Connection:
     The connection has row_factory=sqlite3.Row for dict-style access
     and WAL mode for concurrent read performance.
     """
-    attr = f"_con_{hash(db_path)}"
+    attr = f"_con_{_hashlib.sha256(db_path.encode()).hexdigest()[:16]}"
 
     con = getattr(_local, attr, None)
     if con is not None:

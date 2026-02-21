@@ -34,6 +34,9 @@ def validate_citations(draft: dict, pack: EvidencePack) -> None:
     if status == "ok":
         if not citations:
             raise ValueError("status=ok requires citations (no-citation = no-claim).")
+
+    # Always validate citation IDs against the evidence pack, regardless of status
+    if citations:
         bad = [c for c in citations if c not in allowed]
         if bad:
             raise ValueError(f"Unknown citation IDs: {bad}. Must cite only source_ids in EvidencePack.")

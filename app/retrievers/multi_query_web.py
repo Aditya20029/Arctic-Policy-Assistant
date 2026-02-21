@@ -97,7 +97,7 @@ def _generate_scenario_queries(scenario_summary: str, actions: list[dict], count
             seen.add(q_lower)
             unique_queries.append(q_truncated)
     
-    return unique_queries[:7]
+    return unique_queries[:5]  # Cap at 5 (was 7) — diminishing returns beyond this
 
 
 async def multi_query_web_search(
@@ -116,20 +116,22 @@ async def multi_query_web_search(
     queries = _generate_scenario_queries(scenario_summary, actions, countries)
     log.info("  ├ Multi-query: %d queries generated", len(queries))
 
-    # Execute all queries in parallel with advanced settings
-    # Accuracy > latency: full coverage for each query
-    coros = [
-        tavily_web_evidence(
-            query,
-            allowed_domains,
-            api_key,
-            max_results=10,
-            fetch_top_n=5,
-            search_depth="advanced",
-            chunks_per_source=3,
+    # Execute all queries in parallel
+    # Main query (first) uses advanced depth; supplementary use basic for speed
+    coros = []
+    for i, query in enumerate(queries):
+        is_main = (i == 0)
+        coros.append(
+            tavily_web_evidence(
+                query,
+                allowed_domains,
+                api_key,
+                max_results=8 if is_main else 5,
+                fetch_top_n=5 if is_main else 3,
+                search_depth="advanced" if is_main else "basic",
+                chunks_per_source=3 if is_main else 2,
+            )
         )
-        for query in queries  # Run all queries — latency is not a concern
-    ]
 
     results = await asyncio.gather(*coros, return_exceptions=True)
 
