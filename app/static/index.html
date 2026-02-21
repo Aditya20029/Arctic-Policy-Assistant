@@ -133,6 +133,17 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 .country-chip:hover{border-color:var(--accent);color:var(--text)}
 .country-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 8px var(--accent-glow)}
 
+/* Chat country filter bar */
+.chat-country-filter{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 16px;border-top:1px solid var(--border);background:var(--surface);flex-wrap:wrap}
+.chat-country-filter-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.4px;white-space:nowrap;flex-shrink:0}
+.chat-country-chip{padding:3px 10px;border-radius:99px;border:1px solid var(--border);background:var(--bg);color:var(--dim);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;font-family:var(--font)}
+.chat-country-chip:hover{border-color:var(--accent);color:var(--text)}
+.chat-country-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 6px var(--accent-glow)}
+.country-pass-badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.4px}
+.country-pass-badge.pass1{background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.3)}
+.country-pass-badge.pass2{background:rgba(212,160,32,.15);color:var(--yellow);border:1px solid rgba(212,160,32,.3)}
+.country-pass-badge.no_filter{background:rgba(255,255,255,.06);color:var(--muted);border:1px solid var(--border)}
+
 /* Action cards */
 .review-actions{display:flex;flex-direction:column;gap:8px}
 .review-action{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;transition:border-color .2s}
@@ -406,7 +417,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
 .history-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;transition:all .2s;position:relative}
 .history-card:hover{border-color:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
 .history-card-date{font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:6px}
-.history-card-summary{font-size:12px;color:var(--text);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.history-card-summary{font-size:12px;color:var(--text);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .history-card-meta{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .history-card-chip{font-size:9px;padding:2px 6px;border-radius:var(--radius-sm);background:var(--bg);color:var(--muted);font-weight:600;border:1px solid var(--border)}
 .history-card-delete{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--dim);font-size:14px;cursor:pointer;opacity:0;transition:opacity .2s;padding:2px 6px;line-height:1}
@@ -550,6 +561,15 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex
         <button class="send-btn" id="sendBtn" onclick="send()" aria-label="Send message">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         </button>
+        <div class="chat-country-filter" title="Optionally scope retrieval to specific countries. Leave all unselected for global search.">
+          <span class="chat-country-filter-label">&#127758; Filter:</span>
+          <button class="chat-country-chip" data-country="US"     onclick="toggleChatChip(this)">US</button>
+          <button class="chat-country-chip" data-country="Russia"  onclick="toggleChatChip(this)">Russia</button>
+          <button class="chat-country-chip" data-country="Norway"  onclick="toggleChatChip(this)">Norway</button>
+          <button class="chat-country-chip" data-country="Canada"  onclick="toggleChatChip(this)">Canada</button>
+          <button class="chat-country-chip" data-country="Denmark" onclick="toggleChatChip(this)">Denmark</button>
+          <button class="chat-country-chip" data-country="China"   onclick="toggleChatChip(this)">China</button>
+        </div>
       </div>
     </div>
     <div class="detail-col" id="detailPanel">
@@ -712,8 +732,20 @@ function copySection(sectionKey, btnEl) {
   if (!d) return;
   let text = '';
 
-  if (sectionKey === 'executive_summary') {
+  if (sectionKey === 'bluf') {
+    text = d.bluf || '';
+  } else if (sectionKey === 'executive_summary') {
     text = d.executive_summary || '';
+  } else if (sectionKey === 'authorities') {
+    (d.authorities_and_constraints || []).forEach(a => {
+      text += a.authority + ' [' + (a.status || '').toUpperCase() + ']\n  Applies because: ' + a.applies_because + '\n  Constraint: ' + a.constraint + '\n\n';
+    });
+  } else if (sectionKey === 'coas') {
+    (d.recommended_actions || []).forEach((c, i) => {
+      text += (i + 1) + '. [' + (c.risk_level || '').toUpperCase() + ' RISK] ' + c.action + '\n   Legal Basis: ' + c.legal_basis + '\n';
+      if (c.considerations) text += '   Considerations: ' + c.considerations + '\n';
+      text += '\n';
+    });
   } else if (sectionKey === 'key_findings') {
     (d.key_findings || []).forEach((f, i) => { text += (i + 1) + '. ' + f + '\n'; });
   } else if (sectionKey === 'risk') {
@@ -769,11 +801,24 @@ function copyFullBrief(btnEl) {
   text += new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + '\n';
   text += '='.repeat(60) + '\n\n';
 
+  if (d.bluf) { text += 'BOTTOM LINE UP FRONT\n' + '-'.repeat(40) + '\n' + d.bluf + '\n\n'; }
   if (d.executive_summary) { text += 'EXECUTIVE SUMMARY\n' + '-'.repeat(40) + '\n' + d.executive_summary + '\n\n'; }
   if (d.key_findings && d.key_findings.length) {
     text += 'KEY LEGAL FINDINGS\n' + '-'.repeat(40) + '\n';
     d.key_findings.forEach((f, i) => { text += (i + 1) + '. ' + f + '\n'; });
     text += '\n';
+  }
+  if ((d.authorities_and_constraints || []).length) {
+    text += 'APPLICABLE AUTHORITIES & CONSTRAINTS\n' + '-'.repeat(40) + '\n';
+    d.authorities_and_constraints.forEach(a => { text += a.authority + ' [' + (a.status || '').toUpperCase() + ']\n  Applies because: ' + a.applies_because + '\n  Constraint: ' + a.constraint + '\n\n'; });
+  }
+  if ((d.recommended_actions || []).length) {
+    text += 'RECOMMENDED COURSES OF ACTION\n' + '-'.repeat(40) + '\n';
+    d.recommended_actions.forEach((c, i) => {
+      text += (i + 1) + '. [' + (c.risk_level || '').toUpperCase() + ' RISK] ' + c.action + '\n   Legal Basis: ' + c.legal_basis + '\n';
+      if (c.considerations) text += '   Considerations: ' + c.considerations + '\n';
+      text += '\n';
+    });
   }
   const r = d.risk || {};
   if (r.overall) {
@@ -2065,11 +2110,16 @@ function renderReport(data) {
   let html = '<div class="report-container">';
   html += `<div class="report-banner">JAG DECISION SUPPORT BRIEF &mdash; ARCTIC LEGAL INTELLIGENCE SYSTEM<br/><span style="font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.5px">${reportDate} &bull; ${(data.diagnostics?.countries || []).length} Nations Assessed &bull; ${(data.assessments || []).length} Obligations Evaluated</span><br/><button class="copy-full-btn" onclick="copyFullBrief(this)">COPY FULL BRIEF</button></div>`;
 
-  // Executive Summary — format SITUATION / LEGAL ANALYSIS / RISK ASSESSMENT as separate paragraphs
+  // BLUF — Bottom Line Up Front (commander reads only this)
+  if (data.bluf) {
+    html += `<div class="report-card" style="border-left:3px solid var(--red);background:rgba(239,68,68,.04)"><h3 style="display:flex;align-items:center">BOTTOM LINE UP FRONT<button class="copy-btn" onclick="event.stopPropagation();copySection('bluf',this)">Copy</button></h3><div style="font-size:13px;font-weight:600;line-height:1.7;color:var(--text);letter-spacing:.2px">${linkCites(escHtml(data.bluf))}</div></div>`;
+  }
+
+  // Executive Summary — format SITUATION / APPLICABLE LAW / LEGAL ANALYSIS / RISK ASSESSMENT as separate paragraphs
   if (data.executive_summary) {
     let sumText = escHtml(data.executive_summary);
     // Insert paragraph breaks before section headers if present
-    sumText = sumText.replace(/(SITUATION:|LEGAL ANALYSIS:|RISK ASSESSMENT:)/g, '</p><p style="margin-top:12px"><strong style="color:var(--accent);font-size:11px;letter-spacing:1px">$1</strong><br/>');
+    sumText = sumText.replace(/(SITUATION:|APPLICABLE LAW:|LEGAL ANALYSIS:|RISK ASSESSMENT:)/g, '</p><p style="margin-top:12px"><strong style="color:var(--accent);font-size:11px;letter-spacing:1px">$1</strong><br/>');
     // Remove leading </p> if summary starts with a section header
     if (sumText.startsWith('</p>')) sumText = sumText.substring(4);
     // Wrap in paragraph if not already
@@ -2083,6 +2133,31 @@ function renderReport(data) {
     html += `<div class="report-card"><h3 style="display:flex;align-items:center">KEY LEGAL FINDINGS<button class="copy-btn" onclick="event.stopPropagation();copySection('key_findings',this)">Copy</button></h3>`;
     data.key_findings.forEach((f, i) => {
       html += `<div class="finding-item"><span class="finding-num">${i + 1}.</span><span>${linkCites(escHtml(f))}</span></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Authorities & Constraints
+  const authorities = data.authorities_and_constraints || [];
+  if (authorities.length) {
+    html += `<div class="report-card" style="border-left:3px solid var(--blue)"><h3 style="display:flex;align-items:center">APPLICABLE AUTHORITIES &amp; CONSTRAINTS<button class="copy-btn" onclick="event.stopPropagation();copySection('authorities',this)">Copy</button></h3>`;
+    authorities.forEach(a => {
+      const statusColors = { established: 'var(--green)', contested: 'var(--yellow)', emerging: 'var(--cyan)' };
+      const sColor = statusColors[a.status] || 'var(--muted)';
+      const statusLabel = (a.status || 'unknown').toUpperCase();
+      html += `<div style="padding:12px 0;border-bottom:1px solid rgba(39,39,42,.2)"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:13px;font-weight:700;color:var(--blue);letter-spacing:.3px">${escHtml(a.authority)}</span><span style="font-size:9px;padding:2px 7px;border-radius:8px;font-weight:700;letter-spacing:.5px;color:${sColor};border:1px solid ${sColor};opacity:.85">${statusLabel}</span></div><div style="font-size:12px;color:var(--text);line-height:1.7;margin-top:6px"><strong style="color:var(--muted);font-size:10px;letter-spacing:.5px">APPLIES BECAUSE:</strong> ${linkCites(escHtml(a.applies_because))}</div><div style="font-size:12px;color:var(--orange);line-height:1.7;margin-top:6px"><strong style="color:var(--muted);font-size:10px;letter-spacing:.5px">OPERATIONAL CONSTRAINT:</strong> ${linkCites(escHtml(a.constraint))}</div></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Recommended Actions (COAs)
+  const coas = data.recommended_actions || [];
+  if (coas.length) {
+    const riskColors = { low: 'var(--green)', medium: 'var(--yellow)', high: 'var(--red)' };
+    html += `<div class="report-card" style="border-left:3px solid var(--green)"><h3 style="display:flex;align-items:center">RECOMMENDED COURSES OF ACTION<button class="copy-btn" onclick="event.stopPropagation();copySection('coas',this)">Copy</button></h3>`;
+    coas.forEach((c, i) => {
+      const rColor = riskColors[c.risk_level] || 'var(--muted)';
+      html += `<div style="padding:12px 0;border-bottom:1px solid rgba(39,39,42,.2);display:flex;gap:12px;align-items:flex-start"><div style="flex-shrink:0;width:32px;height:32px;border-radius:50%;background:${rColor};color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">${i + 1}</div><div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text);line-height:1.6">${linkCites(escHtml(c.action))}</div><div style="font-size:11px;color:var(--muted);margin-top:6px"><strong>Legal Basis:</strong> ${linkCites(escHtml(c.legal_basis))}</div>${c.considerations ? `<div style="font-size:11px;color:var(--dim);margin-top:6px;padding:6px 10px;background:rgba(255,255,255,.03);border-radius:4px;border-left:2px solid ${rColor};line-height:1.6"><strong style="color:var(--muted);font-size:10px;letter-spacing:.3px">CONSIDERATIONS:</strong> ${linkCites(escHtml(c.considerations))}</div>` : ''}<div style="margin-top:6px"><span style="display:inline-block;font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700;letter-spacing:.5px;color:#fff;background:${rColor}">${(c.risk_level || '').toUpperCase()} RISK</span></div></div></div>`;
     });
     html += '</div>';
   }
@@ -2353,16 +2428,19 @@ async function send() {
   addLoading();
 
   const useWeb = document.getElementById('webToggle').checked;
+  const chatCountryFilter = Array.from(document.querySelectorAll('.chat-country-chip.active')).map(b => b.dataset.country);
   const t0 = performance.now();
 
   try {
     const hdrs = { 'Content-Type': 'application/json' };
     const apiKey = localStorage.getItem('arctic_api_key') || '';
     if (apiKey) hdrs['x-api-key'] = apiKey;
+    const payload = { question: q, use_web: useWeb };
+    if (chatCountryFilter.length) payload.country_filter = chatCountryFilter;
     const r = await fetch(`${API}/chat`, {
       method: 'POST',
       headers: hdrs,
-      body: JSON.stringify({ question: q, use_web: useWeb }),
+      body: JSON.stringify(payload),
     });
     const data = await r.json();
     const latency = Math.round(performance.now() - t0);
@@ -2446,6 +2524,11 @@ function renderDetailPanel(data) {
   html += diagItem('Curated Hits', diag.curated_hits ?? '—');
   html += diagItem('Web Sources', diag.web_extracted ?? '—');
   html += diagItem('Verifier', verifier.ok ? '&#10003; Pass' : '&#10007; Fail', verifier.ok);
+  if (diag.country_filter_pass && diag.country_filter_pass !== 'no_filter') {
+    const passLabel = diag.country_filter_pass === 'pass1' ? 'Strict (Pass 1)' : 'Fallback (Pass 2)';
+    const passClass = diag.country_filter_pass;
+    html += diagItem('Country Filter', `<span class="country-pass-badge ${passClass}">${passLabel}</span>`);
+  }
   if (verifier.issues && verifier.issues.length) {
     html += `</div><div style="margin-top:10px;font-size:12px;color:var(--yellow)"><strong>Verifier Issues:</strong><ul style="margin-top:4px;padding-left:16px">${verifier.issues.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul></div>`;
   } else {
@@ -2453,6 +2536,10 @@ function renderDetailPanel(data) {
   }
   html += '</div>';
   content.innerHTML = html;
+}
+
+function toggleChatChip(btn) {
+  btn.classList.toggle('active');
 }
 
 function pipeStep(icon, label, val, active) {

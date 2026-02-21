@@ -25,24 +25,30 @@ CREATE TABLE IF NOT EXISTS sources(
 
 -- Parent chunks: larger context windows (2048 chars) for LLM reasoning
 CREATE TABLE IF NOT EXISTS parent_chunks(
-    chunk_id  TEXT UNIQUE,
-    source_id TEXT,
-    text      TEXT,
-    location  TEXT,
-    language  TEXT DEFAULT 'en'
+    chunk_id            TEXT UNIQUE,
+    source_id           TEXT,
+    text                TEXT,
+    location            TEXT,
+    language            TEXT DEFAULT 'en',
+    section_path        TEXT,
+    heading             TEXT
 );
 
 -- Child chunks: small retrieval units (512 chars) for precise BM25/vector search
 CREATE TABLE IF NOT EXISTS chunks(
-    source_id TEXT,
-    chunk_id  TEXT UNIQUE,
-    text      TEXT,
-    location  TEXT,
-    parent_chunk_id TEXT
+    source_id           TEXT,
+    chunk_id            TEXT UNIQUE,
+    text                TEXT,
+    location            TEXT,
+    parent_chunk_id     TEXT,
+    section_path        TEXT,
+    heading             TEXT,
+    ordinal_in_section  INTEGER
 );
 
+-- Standalone FTS5: stores enriched text (heading | section_path: body) for richer BM25
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
-    USING fts5(text, content='chunks', content_rowid='rowid');
+    USING fts5(text);
 
 -- Objective Registry
 CREATE TABLE IF NOT EXISTS objectives(
@@ -118,7 +124,9 @@ CREATE TABLE IF NOT EXISTS relationships(
 CREATE UNIQUE INDEX IF NOT EXISTS idx_chunks_chunk_id ON chunks(chunk_id);
 CREATE INDEX IF NOT EXISTS idx_chunks_source_id ON chunks(source_id);
 CREATE INDEX IF NOT EXISTS idx_chunks_parent ON chunks(parent_chunk_id);
+CREATE INDEX IF NOT EXISTS idx_chunks_section ON chunks(section_path);
 CREATE INDEX IF NOT EXISTS idx_parent_chunks_source ON parent_chunks(source_id);
+CREATE INDEX IF NOT EXISTS idx_parent_chunks_section ON parent_chunks(section_path);
 CREATE INDEX IF NOT EXISTS idx_objectives_country ON objectives(country);
 CREATE INDEX IF NOT EXISTS idx_objectives_country_agency ON objectives(country, agency);
 """)

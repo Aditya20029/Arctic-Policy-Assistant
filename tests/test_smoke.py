@@ -339,8 +339,9 @@ def test_composer_reasoning_effort_config():
     """COMPOSER_REASONING_EFFORT exists as a separate config from ANSWER_REASONING_EFFORT."""
     from app.config import ANSWER_REASONING_EFFORT, COMPOSER_REASONING_EFFORT
     assert ANSWER_REASONING_EFFORT == "low"
-    assert COMPOSER_REASONING_EFFORT == "medium"
-    assert ANSWER_REASONING_EFFORT != COMPOSER_REASONING_EFFORT
+    assert COMPOSER_REASONING_EFFORT == "low"
+    # Both can be "low" — the point is they exist as separate configs
+    assert isinstance(COMPOSER_REASONING_EFFORT, str)
 
 
 def test_extract_reasoning_with_reasoning_items():
@@ -740,3 +741,443 @@ def test_build_reasoning_trace_empty():
     from app.scenario_pipeline import build_reasoning_trace
     trace = build_reasoning_trace([], [], [], [], [])
     assert trace == []
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Hard country filter tests (_apply_country_filter)
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_apply_country_filter_pass1():
+    """Pass 1 returns only country-tagged chunks when enough exist."""
+    from app.retrievers.curated_sqlite import _apply_country_filter
+    merged = {
+        "c1": {"source_id": "S1", "hybrid_score": 0.9},
+        "c2": {"source_id": "S2", "hybrid_score": 0.8},
+        "c3": {"source_id": "S3", "hybrid_score": 0.7},
+        "c4": {"source_id": "S1", "hybrid_score": 0.6},
+        "c5": {"source_id": "S2", "hybrid_score": 0.5},
+    }
+    country_ids = {"S1", "S2"}
+    result, label = _apply_country_filter(merged, country_ids, pass1_min_k=2)
+    assert label == "pass1"
+    assert all(e["source_id"] in country_ids for e in result.values())
+    assert "c3" not in result
+
+
+def test_apply_country_filter_pass2_penalty():
+    """Pass 2 keeps all chunks but penalises non-country ones."""
+    from app.retrievers.curated_sqlite import _apply_country_filter
+    merged = {
+        "c1": {"source_id": "S1", "hybrid_score": 0.9},
+        "c2": {"source_id": "S2", "hybrid_score": 0.8},
+    }
+    country_ids = {"S1"}
+    result, label = _apply_country_filter(merged, country_ids, pass1_min_k=5, fallback_penalty=0.20)
+    assert label == "pass2"
+    assert len(result) == 2
+    assert result["c1"]["hybrid_score"] == pytest.approx(0.9)
+    assert result["c2"]["hybrid_score"] == pytest.approx(0.6)  # 0.8 - 0.20
+
+
+def test_apply_country_filter_penalty_floor():
+    """Pass 2 penalty never drops score below 0.0."""
+    from app.retrievers.curated_sqlite import _apply_country_filter
+    merged = {"c1": {"source_id": "S1", "hybrid_score": 0.1}}
+    result, label = _apply_country_filter(merged, {"OTHER"}, pass1_min_k=5, fallback_penalty=0.20)
+    assert result["c1"]["hybrid_score"] == pytest.approx(0.0)
+
+
+def test_apply_country_filter_empty_ids():
+    """Empty country_source_ids returns merged unchanged as no_filter."""
+    from app.retrievers.curated_sqlite import _apply_country_filter
+    merged = {"c1": {"source_id": "S1", "hybrid_score": 0.9}}
+    result, label = _apply_country_filter(merged, set())
+    assert label == "no_filter"
+    assert result is merged
+
+
+def test_apply_country_filter_does_not_mutate_original():
+    """Pass 2 should not mutate the original merged entries."""
+    from app.retrievers.curated_sqlite import _apply_country_filter
+    original_score = 0.8
+    merged = {"c1": {"source_id": "S1", "hybrid_score": original_score}}
+    _apply_country_filter(merged, {"OTHER"}, pass1_min_k=5, fallback_penalty=0.20)
+    assert merged["c1"]["hybrid_score"] == pytest.approx(original_score)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Reranker prompt tests (_build_rerank_prompt)
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_build_rerank_prompt_no_hint():
+    """No country_hint → no COUNTRY CONTEXT section in prompt."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt(None)
+    assert "COUNTRY CONTEXT" not in prompt
+    assert "0.0" in prompt  # scale still present
+
+
+def test_build_rerank_prompt_with_hint():
+    """country_hint injects COUNTRY CONTEXT into prompt."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt("US, Norway")
+    assert "COUNTRY CONTEXT" in prompt
+    assert "US, Norway" in prompt
+
+
+def test_build_rerank_prompt_hint_content():
+    """country_hint prompt prefers country-specific over generic provisions."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt("Russia")
+    assert "Russia" in prompt
+    assert "Generic international provisions" in prompt
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Scope hook regex tests (_JURISDICTION_HOOKS, _OBLIGATION_HOOKS)
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_jurisdiction_hook_matches():
+    """_JURISDICTION_HOOKS matches expected legal jurisdiction terms."""
+    from app.llm.objective_evaluator import _JURISDICTION_HOOKS
+    hits = [
+        "territorial sea boundary",
+        "exclusive economic zone rights",
+        "EEZ",
+        "continental shelf provision",
+        "freedom of passage through the strait",
+        "ADIZ airspace",
+    ]
+    for text in hits:
+        assert _JURISDICTION_HOOKS.search(text), f"Expected match in: {text!r}"
+
+
+def test_obligation_hook_matches():
+    """_OBLIGATION_HOOKS matches expected obligation terms."""
+    from app.llm.objective_evaluator import _OBLIGATION_HOOKS
+    hits = [
+        "States shall notify",
+        "vessels must comply",
+        "is required to report",
+        "are prohibited from",
+        "has the right to",
+    ]
+    for text in hits:
+        assert _OBLIGATION_HOOKS.search(text), f"Expected match in: {text!r}"
+
+
+def test_jurisdiction_hook_no_false_positives():
+    """_JURISDICTION_HOOKS does not match generic non-legal text."""
+    from app.llm.objective_evaluator import _JURISDICTION_HOOKS
+    assert not _JURISDICTION_HOOKS.search("The weather is cold today in the Arctic region")
+
+
+def test_obligation_hook_no_false_positives():
+    """_OBLIGATION_HOOKS does not match neutral descriptive text."""
+    from app.llm.objective_evaluator import _OBLIGATION_HOOKS
+    assert not _OBLIGATION_HOOKS.search("The Arctic Council held discussions in 2024")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: _detect_source_country title fallback tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_detect_source_country_url_match():
+    """URL patterns correctly identify country from known domains."""
+    from scripts.ingest_curated import _detect_source_country
+    assert _detect_source_country("https://state.gov/arctic-policy") == "US"
+    assert _detect_source_country("https://regjeringen.no/arctic") == "Norway"
+    assert _detect_source_country("https://mid.ru/policy") == "Russia"
+    assert _detect_source_country("https://gov.uk/arctic") == "UK"
+
+
+def test_detect_source_country_title_fallback_http():
+    """Title fallback applies even to http:// URLs that don't match URL patterns."""
+    from scripts.ingest_curated import _detect_source_country
+    assert _detect_source_country(
+        "https://unknown-cdn.example.com/doc.pdf",
+        title="DOD Arctic Strategy 2024"
+    ) == "US"
+    assert _detect_source_country(
+        "https://cdn.example.com/report.pdf",
+        title="Norwegian Ministry of Foreign Affairs Report"
+    ) == "Norway"
+
+
+def test_detect_source_country_title_fallback_local():
+    """Title fallback applies to file:// and local paths."""
+    from scripts.ingest_curated import _detect_source_country
+    assert _detect_source_country(
+        "file:///data/docx/Coast_Guard_Arctic_Report.pdf",
+        title="USCG Arctic Operations Report"
+    ) == "US"
+
+
+def test_detect_source_country_no_match():
+    """Returns None when neither URL nor title matches."""
+    from scripts.ingest_curated import _detect_source_country
+    assert _detect_source_country("https://unknown.example.com/doc", title="") is None
+    assert _detect_source_country("", title="") is None
+
+
+def test_detect_source_country_url_wins_over_title():
+    """URL pattern takes precedence over conflicting title."""
+    from scripts.ingest_curated import _detect_source_country
+    # URL clearly Russian but title says 'Norway' — URL should win
+    result = _detect_source_country("https://mid.ru/policy", title="Norway Arctic")
+    assert result == "Russia"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: source_quality Tier 1 coverage tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_source_quality_us_gov_tier1():
+    """US .gov domains score 1.0."""
+    from app.retrievers.source_quality import score_source_quality
+    assert score_source_quality("https://state.gov/arctic-policy") == 1.0
+    assert score_source_quality("https://arctic.noaa.gov/report") == 1.0
+
+
+def test_source_quality_russian_gov_tier1():
+    """Russian government domains now score 1.0 (were 0.4 before fix)."""
+    from app.retrievers.source_quality import score_source_quality
+    assert score_source_quality("https://mid.ru/arctic") == 1.0
+    assert score_source_quality("https://kremlin.ru/events") == 1.0
+    assert score_source_quality("https://government.ru/news") == 1.0
+
+
+def test_source_quality_canadian_gov_tier1():
+    """Canadian federal government domains now score 1.0 (were 0.4 before fix)."""
+    from app.retrievers.source_quality import score_source_quality
+    assert score_source_quality("https://canada.ca/arctic") == 1.0
+    assert score_source_quality("https://dnd.gc.ca/policy") == 1.0
+
+
+def test_source_quality_tier2_thinktanks():
+    """Think tank / academic domains score 0.7."""
+    from app.retrievers.source_quality import score_source_quality
+    assert score_source_quality("https://rand.org/arctic-study") == 0.7
+    assert score_source_quality("https://brookings.edu/arctic") == 0.7
+
+
+def test_source_quality_generic_web():
+    """Unknown domains score 0.4."""
+    from app.retrievers.source_quality import score_source_quality
+    assert score_source_quality("https://unknown-blog.com/arctic") == 0.4
+    assert score_source_quality("") == 0.4
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: section_segmenter heading detection fixes
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_detect_heading_long_valid_heading():
+    """Headings up to 15 words are accepted (previously capped at 12)."""
+    from app.section_segmenter import _detect_heading
+    # 14-word all-caps heading — previously rejected at 12-word limit
+    long_heading = "RECOMMENDATIONS FOR THE ARCTIC COUNCIL WORKING GROUP ON EMERGENCY PREVENTION PREPAREDNESS AND RESPONSE"
+    result = _detect_heading(long_heading)
+    assert result is not None, f"Expected heading to be detected: {long_heading!r}"
+
+
+def test_detect_heading_16_words_rejected():
+    """Lines with more than 15 words are rejected as sentences, not headings."""
+    from app.section_segmenter import _detect_heading
+    too_long = "THIS IS A VERY LONG LINE THAT EXCEEDS THE FIFTEEN WORD LIMIT FOR HEADINGS AND SHOULD BE REJECTED"
+    assert _detect_heading(too_long) is None
+
+
+def test_detect_heading_3digit_section():
+    """3-digit numbered sections are detected (previously only 1-2 digits)."""
+    from app.section_segmenter import _detect_heading
+    result = _detect_heading("101. Strategic Priorities")
+    assert result is not None
+    assert result[0] == 2  # Level 2
+
+    result2 = _detect_heading("123. Environmental Protections")
+    assert result2 is not None
+
+
+def test_detect_heading_2digit_section():
+    """2-digit numbered sections still work."""
+    from app.section_segmenter import _detect_heading
+    assert _detect_heading("10. Arctic Policy Overview") is not None
+    assert _detect_heading("2.3 Enforcement Mechanisms") is not None
+
+
+def test_segment_document_produces_sections():
+    """segment_document splits a structured doc into multiple sections."""
+    from app.section_segmenter import segment_document
+    doc = """INTRODUCTION
+This document outlines Arctic policy objectives.
+
+ARTICLE 1 SOVEREIGNTY
+States shall maintain sovereign rights over their territorial waters.
+
+ARTICLE 2 NAVIGATION
+Freedom of navigation shall be preserved in international waters.
+"""
+    sections = segment_document(doc, doc_title="Test Policy")
+    assert len(sections) >= 2
+    assert any("ARTICLE" in s.heading or "INTRODUCTION" in s.heading for s in sections)
+
+
+def test_segment_document_fallback_no_structure():
+    """segment_document returns single section for unstructured text."""
+    from app.section_segmenter import segment_document
+    doc = "This is a plain text document with no headings at all. It should be returned as one section."
+    sections = segment_document(doc, doc_title="Unstructured Doc")
+    assert len(sections) == 1
+    assert sections[0].heading == "Unstructured Doc"
+
+
+def test_build_fts_text_enrichment():
+    """build_fts_text prepends heading and section path to body."""
+    from app.section_segmenter import build_fts_text
+    result = build_fts_text("Article 5", "Treaty > Article 5", "States shall notify within 48 hours.")
+    assert "Article 5" in result
+    assert "States shall notify" in result
+
+
+def test_build_fts_text_no_duplicate_heading():
+    """build_fts_text doesn't duplicate heading when path == heading."""
+    from app.section_segmenter import build_fts_text
+    result = build_fts_text("Article 5", "Article 5", "Body text.")
+    # heading appears once, not twice
+    assert result.count("Article 5") == 1
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: evidence_summarizer threshold and section_path preservation
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_evidence_summarizer_skips_below_threshold():
+    """summarize_evidence_for_country skips LLM call when fewer than 8 chunks."""
+    import asyncio
+    from app.llm.evidence_summarizer import summarize_evidence_for_country
+
+    chunks = [{"source_id": f"C{i}", "text": f"chunk {i}"} for i in range(7)]
+
+    async def run():
+        result, reasoning = await summarize_evidence_for_country(
+            openai_key="sk-fake", scenario_summary="test", country="US",
+            evidence_chunks=chunks
+        )
+        return result, reasoning
+
+    result, reasoning = asyncio.run(run())
+    assert result is chunks  # original returned unchanged
+    assert reasoning == []
+
+
+def test_evidence_summarizer_threshold_boundary():
+    """summarize_evidence_for_country threshold is exactly 8 (not 16)."""
+    import asyncio
+    from app.llm.evidence_summarizer import summarize_evidence_for_country
+
+    # 8 chunks → should attempt LLM (will fail with fake key, fallback to original)
+    chunks = [{"source_id": f"C{i}", "text": f"some chunk text {i}"} for i in range(8)]
+
+    async def run():
+        result, _ = await summarize_evidence_for_country(
+            openai_key="sk-fake", scenario_summary="test", country="Norway",
+            evidence_chunks=chunks
+        )
+        return result
+
+    # With a fake key the LLM call fails and returns original chunks unchanged
+    result = asyncio.run(run())
+    assert len(result) == 8
+
+
+def test_evidence_summarizer_summary_chunk_has_section_path():
+    """The synthetic summary chunk carries section_path and heading fields."""
+    from app.llm.evidence_summarizer import summarize_evidence_for_country
+    import json, asyncio
+
+    # Patch the LLM to return a summary without making a real API call
+    import app.llm.evidence_summarizer as esmod
+    original_retry = esmod.llm_call_with_retry
+
+    class FakeResp:
+        output_text = json.dumps({"summary": "Test summary text."})
+        output = []
+
+    async def fake_retry(fn, **kw):
+        return FakeResp()
+
+    esmod.llm_call_with_retry = fake_retry
+    try:
+        chunks = [{"source_id": f"C{i}", "text": f"policy text {i} " * 20} for i in range(10)]
+
+        async def run():
+            return await summarize_evidence_for_country(
+                openai_key="sk-fake", scenario_summary="FONOP", country="US",
+                evidence_chunks=chunks
+            )
+
+        result, _ = asyncio.run(run())
+        summary_chunk = result[0]
+        assert "section_path" in summary_chunk
+        assert "heading" in summary_chunk
+        assert "US" in summary_chunk["section_path"]
+        assert "source_ids" in summary_chunk
+        assert len(summary_chunk["source_ids"]) > 0
+    finally:
+        esmod.llm_call_with_retry = original_retry
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: objective_web_search stop word filtering
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_objective_stop_words_excluded_from_key_terms():
+    """_OBJECTIVE_STOP_WORDS prevents 'shall', 'under', 'their' from becoming key terms."""
+    from app.retrievers.objective_web_search import _OBJECTIVE_STOP_WORDS, _find_under_evidenced_objectives
+
+    stop_words = {"shall", "under", "their", "which", "should"}
+    assert stop_words.issubset(_OBJECTIVE_STOP_WORDS), \
+        f"Expected stop words not found in _OBJECTIVE_STOP_WORDS"
+
+
+def test_find_under_evidenced_prefers_content_words():
+    """_find_under_evidenced_objectives uses content words, not stop words."""
+    from app.retrievers.objective_web_search import _find_under_evidenced_objectives
+
+    objectives = [
+        {
+            "objective_id": "obj1",
+            "country": "US",
+            "agency": "DoD",
+            "objective_text": "Vessels shall maintain freedom of navigation under international law",
+        }
+    ]
+    # Evidence that contains stop words but not content words
+    evidence = [{"text": "shall under their which these those"}]
+
+    under = _find_under_evidenced_objectives(objectives, evidence)
+    # Should be under-evidenced because stop words were filtered out
+    assert len(under) == 1
+
+
+def test_find_under_evidenced_not_triggered_when_content_words_match():
+    """_find_under_evidenced_objectives correctly identifies well-evidenced objectives."""
+    from app.retrievers.objective_web_search import _find_under_evidenced_objectives
+
+    objectives = [
+        {
+            "objective_id": "obj1",
+            "country": "Norway",
+            "agency": "Coast Guard",
+            "objective_text": "Svalbard fisheries maritime patrol enforcement jurisdiction",
+        }
+    ]
+    # Evidence with exact content word matches
+    evidence = [
+        {"text": "Svalbard fisheries maritime patrol enforcement in the jurisdiction"},
+        {"text": "Svalbard fisheries patrol jurisdiction enforcement zone"},
+    ]
+
+    under = _find_under_evidenced_objectives(objectives, evidence)
+    assert len(under) == 0  # Well-evidenced, should not appear

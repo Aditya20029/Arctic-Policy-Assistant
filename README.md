@@ -14,7 +14,7 @@ The system ingests curated policy sources, retrieves evidence with hybrid search
 ## Core Features
 
 - Hybrid retrieval: SQLite FTS5 (BM25-like) + FAISS vector retrieval
-- Web enrichment via Tavily
+- Web enrichment via Tavily or Exa.ai (configurable via `WEB_SEARCH_PROVIDER`)
 - LLM reranking, answering, verification, and scenario analysis
 - Two scenario modes:
   - Single call: `POST /scenario/analyze`
@@ -33,7 +33,7 @@ The system ingests curated policy sources, retrieves evidence with hybrid search
 
 - Python 3.10+
 - OpenAI API key
-- Tavily API key
+- Tavily API key and/or Exa.ai API key
 
 ## 1. Setup Environment
 
@@ -62,6 +62,8 @@ Edit `.env` and set at least:
 ```env
 OPENAI_API_KEY=sk-...
 TAVILY_API_KEY=tvly-...
+EXA_API_KEY=your-exa-key        # optional, for Exa.ai provider
+WEB_SEARCH_PROVIDER=tavily      # "tavily" or "exa"
 ```
 
 Optional:
@@ -267,7 +269,7 @@ curl http://127.0.0.1:8000/health
 
 ### `Missing env var` on startup
 
-`app/config.py` requires `OPENAI_API_KEY` and `TAVILY_API_KEY`. Set both in `.env`.
+`app/config.py` requires `OPENAI_API_KEY` and at least one of `TAVILY_API_KEY` or `EXA_API_KEY` (depending on `WEB_SEARCH_PROVIDER`). Set them in `.env`.
 
 ### `uvicorn: command not found`
 

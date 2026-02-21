@@ -1,40 +1,66 @@
 # Scripts
 
-## Pipeline Scripts (run in order)
+## Quick Start
+
+```bash
+# First-time setup (creates DB, migrates schema, ingests everything)
+python scripts/full_ingest.py
+
+# Incremental update (skips already-ingested sources)
+python scripts/full_ingest.py
+
+# Full re-ingest from scratch
+python scripts/full_ingest.py --full
+
+# Schema migration + country backfill only (no re-ingest)
+python scripts/full_ingest.py --migrate-only
+
+# Skip expensive steps during development
+python scripts/full_ingest.py --skip-embed --skip-obj
+```
+
+## Pipeline Orchestrator
 
 | Script | Purpose |
 |--------|---------|
-| `init_db.py` | Create/reset the SQLite schema in `data/curated.db` |
-| `full_ingest.py` | Read `data/source_registry.csv` (single source of truth) |
-| `ingest_curated.py` | Fetch URLs, extract text, chunk into parent/child, store in DB. Use `--full` to re-fetch all, default is incremental |
-| `dedup_chunks.py` | Remove duplicate chunks (exact + near-duplicate at 0.85 threshold) |
-| `build_objectives.py` | Extract policy objectives from parent chunks. Use `--mode heuristic` |
-| `build_embeddings.py` | Generate OpenAI embeddings for chunks + objectives. Use `--objectives-only` for just objectives |
-| `load_relationships.py` | Load bilateral relationships from `data/relationship_seed.csv` |
+| `full_ingest.py` | **Single-command orchestrator.** Runs all 5 stages in order: DB init → schema migration → web ingest → local file ingest → embeddings → objectives. Accepts `--full`, `--skip-embed`, `--skip-obj`, `--local-dir`, `--migrate-only`. |
 
-## Typical Full Rebuild
+## Individual Stages (called by full_ingest.py)
 
-```bash
-python scripts/init_db.py
-python scripts/full_ingest.py
-python scripts/ingest_curated.py
-python scripts/dedup_chunks.py
-python scripts/build_objectives.py --mode heuristic
-python scripts/build_embeddings.py
-python scripts/load_relationships.py data/relationship_seed.csv
-```
+| Script | Purpose |
+|--------|---------|
+| `init_db.py` | Create all tables and indexes in `data/curated.db`. Safe to re-run (IF NOT EXISTS). |
+| `migrate_schema.py` | Add structure-aware columns (`section_path`, `heading`, `ordinal_in_section`) to existing DB, rebuild FTS5 index with enriched text, and **backfill `sources.country`** for all NULL rows using URL + title patterns. Safe to re-run. |
+| `ingest_curated.py` | Fetch URLs from `data/source_registry.csv`, extract text, split into parent (2048 chars) + child (512 chars) chunks with section-aware metadata, store in DB. `--full` re-fetches all; default is incremental. |
+| `ingest_local_files.py` | Parse local PDFs/DOCX/TXT/HTML from `data/docx/` (or `--dir`). Detects country from title when URL gives no signal. `--full` re-ingests existing files. |
+| `build_embeddings.py` | Generate `text-embedding-3-small` (1536d) embeddings for all chunks without one. `--objectives-only` to embed only objectives. `--batch-size N` (default 100). |
+| `build_objectives.py` | Heuristic extraction of country policy objectives from parent chunks into the `objectives` table. `--mode heuristic`. |
 
-## Incremental Update (add new sources)
+## Utilities
 
-1. Add URLs to `data/source_registry.csv`
-2. Run `python scripts/ingest_curated.py` (skips existing URLs automatically)
-3. Run `python scripts/build_embeddings.py` (only embeds new chunks)
+| Script | Purpose |
+|--------|---------|
+| `dedup_chunks.py` | Remove duplicate chunks (exact + near-duplicate at 0.85 Jaccard threshold). Run after a full re-ingest. |
+| `load_relationships.py` | Load bilateral country relationships from `data/relationship_seed.csv` into the `relationships` table. |
+| `eval_retrieval.py` | Offline retrieval quality evaluation against labelled queries. |
 
 ## Evaluation
 
 | Script | Purpose |
 |--------|---------|
-| `evaluate_scenarios.py` | Run scenario eval suite from `eval/scenario_eval.jsonl` |
+| `evaluate_scenarios.py` | Run scenario eval suite from `eval/scenario_eval.jsonl` against the live `/scenario/analyze` endpoint. |
+
+## Incremental Update (add new sources)
+
+1. Append rows to `data/source_registry.csv` (for web sources) or drop files in `data/docx/`
+2. `python scripts/full_ingest.py` — incremental by default, only processes new items
+3. No manual embedding step needed — `full_ingest.py` handles it
+
+## Source of Truth
+
+- Web sources: `data/source_registry.csv` — single registry, one URL per row
+- Local docs: `data/docx/` — PDFs, DOCX, TXT, HTML
+- Country tagging: `_URL_COUNTRY_PATTERNS` + `_TITLE_COUNTRY_PATTERNS` in `ingest_curated.py`
 
 ## Legacy Scripts (in `scripts/legacy/`)
 

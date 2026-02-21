@@ -117,6 +117,36 @@ domains:
 - www.usni.org
 - www.voices-ngo.ch
 - www.woodmac.com
+# ── US Military / Defense ──
+- www.uscg.mil
+- www.dco.uscg.mil
+- www.dcms.uscg.mil
+- www.army.mil
+- www.af.mil
+- dod.defense.gov
+- www.dmva.alaska.gov
+# ── US Federal Agencies ──
+- www.gao.gov
+- pubs.usgs.gov
+- www.usgs.gov
+- www.boem.gov
+- www.nsf.gov
+- www.arctic.gov
+- www.federalregister.gov
+- www.cmts.gov
+- www.iarpccollaborations.org
+# ── US Presidential Archives ──
+- trumpwhitehouse.archives.gov
+- bidenwhitehouse.archives.gov
+- www.whitehouse.gov
+- www.presidency.ucsb.edu
+- irp.fas.org
+# ── US Congressional ──
+- www.sullivan.senate.gov
+# ── US Arctic Research / Alaska ──
+- tedstevensarcticcenter.org
+- dot.alaska.gov
+- www.uaf.edu
 # ── UK domains ──
 - www.gov.uk
 - committees.parliament.uk
