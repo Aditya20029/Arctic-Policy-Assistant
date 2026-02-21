@@ -1,0 +1,566 @@
+"use client";
+
+import { useState, useRef, useCallback, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Search, Play, RotateCcw, Globe, Check, X, MapPin, Loader2,
+  AlertTriangle, CheckCircle2, Clock, ChevronRight,
+} from "lucide-react";
+import { useAppStore } from "@/lib/store";
+import { parseScenario, confirmScenario, type ParseResponse, type Action } from "@/lib/api";
+import { escHtml, riskHex, formatMs } from "@/lib/utils";
+
+const SAMPLE_PROMPTS = [
+  "A US Navy destroyer transits the Northern Sea Route without notifying Russia, while a Chinese research vessel conducts seabed mapping in the Lomonosov Ridge area claimed by both Russia and Denmark.",
+  "Canadian Coast Guard intercepts a foreign fishing vessel in disputed waters near Hans Island while Denmark deploys military patrol aircraft overhead.",
+  "Norwegian oil exploration vessel begins drilling in a contested area of the Barents Sea near the Russian maritime boundary.",
+];
+
+const EVAL_STEPS = [
+  { icon: <Search size={14} />, label: "Retrieving Legal Authorities", detail: "Searching treaty and legal authority database" },
+  { icon: <Globe size={14} />, label: "Gathering Open Source Intelligence", detail: "Cross-referencing current legal and geopolitical sources" },
+  { icon: <CheckCircle2 size={14} />, label: "Legal Compliance Assessment", detail: "Evaluating treaty obligations and jurisdictional claims" },
+  { icon: <AlertTriangle size={14} />, label: "Computing Risk Dimensions", detail: "Analyzing escalation, legal exposure, and ROE risk" },
+  { icon: <ChevronRight size={14} />, label: "Composing Legal Brief", detail: "Generating JAG decision support brief" },
+];
+
+export default function ScenarioTab() {
+  const {
+    pendingSession, setPendingSession,
+    scenarioRunning, setScenarioRunning,
+    setScenarioData, setVizBadge, setReportBadge,
+    setActiveTab, saveToHistory,
+  } = useAppStore();
+
+  const [input, setInput] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [useWeb, setUseWeb] = useState(true);
+  const [phase, setPhase] = useState<"idle" | "parsing" | "review" | "evaluating" | "done">("idle");
+
+  // Evaluation progress state
+  const [currentStep, setCurrentStep] = useState(0);
+  const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
+  const [elapsed, setElapsed] = useState(0);
+  const [summaryData, setSummaryData] = useState<{ riskScore: number; riskLevel: string; assessments: number; conflicts: number; violations: number; totalMs: number } | null>(null);
+
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const t0Ref = useRef(0);
+
+  const clearTimers = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    if (stepTimerRef.current) clearInterval(stepTimerRef.current);
+    timerRef.current = null;
+    stepTimerRef.current = null;
+  }, []);
+
+  useEffect(() => () => clearTimers(), [clearTimers]);
+
+  // Phase 1: Parse
+  const handleParse = async () => {
+    if (scenarioRunning || !input.trim()) return;
+    setScenarioRunning(true);
+    setError(null);
+    setPhase("parsing");
+    setStatus("Parsing scenario...");
+
+    try {
+      const data = await parseScenario(input.trim());
+      setPendingSession(data);
+      setPhase("review");
+      setStatus(`Parsed in ${(data.parse_ms / 1000).toFixed(1)}s — review below`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      setError(msg);
+      setPhase("idle");
+      setStatus("Parse failed");
+    } finally {
+      setScenarioRunning(false);
+    }
+  };
+
+  // Phase 2: Confirm
+  const handleConfirm = async (selectedCountries: string[], editedSummary: string, actions: Action[]) => {
+    if (scenarioRunning || !pendingSession) return;
+    if (selectedCountries.length === 0) {
+      alert("Please select at least one country to evaluate.");
+      return;
+    }
+
+    setScenarioRunning(true);
+    setError(null);
+    setPhase("evaluating");
+    setStatus("Evaluating...");
+    setCurrentStep(0);
+    setCompletedSteps(new Set());
+    setSummaryData(null);
+
+    t0Ref.current = performance.now();
+    setElapsed(0);
+
+    timerRef.current = setInterval(() => {
+      setElapsed(performance.now() - t0Ref.current);
+    }, 100);
+
+    let stepIdx = 0;
+    stepTimerRef.current = setInterval(() => {
+      if (stepIdx < EVAL_STEPS.length - 1) {
+        setCompletedSteps((prev) => new Set([...prev, stepIdx]));
+        stepIdx++;
+        setCurrentStep(stepIdx);
+      }
+    }, 25000);
+
+    try {
+      const { data } = await confirmScenario({
+        session_id: pendingSession.session_id,
+        countries: selectedCountries,
+        actions,
+        scenario_summary: editedSummary,
+        use_web: useWeb,
+        include_evidence: false,
+      });
+
+      clearTimers();
+      const totalMs = Math.round(performance.now() - t0Ref.current);
+      setElapsed(totalMs);
+
+      // Mark all steps complete
+      const allSteps = new Set<number>();
+      for (let i = 0; i < EVAL_STEPS.length; i++) allSteps.add(i);
+      setCompletedSteps(allSteps);
+      setCurrentStep(EVAL_STEPS.length);
+
+      const risk = data.risk;
+      const diag = data.diagnostics;
+
+      setSummaryData({
+        riskScore: risk?.overall_score ?? 0,
+        riskLevel: risk?.overall ?? "unknown",
+        assessments: diag?.assessments_total ?? 0,
+        conflicts: diag?.conflicts_count ?? 0,
+        violations: diag?.violations_count ?? 0,
+        totalMs,
+      });
+
+      setScenarioData(data);
+      setVizBadge((data.assessments || []).length);
+      setReportBadge((data.key_findings || []).length);
+      saveToHistory(data);
+
+      const secs = totalMs / 1000;
+      const mins = Math.floor(secs / 60);
+      const rem = (secs % 60).toFixed(1);
+      setStatus(`Done — ${mins}m ${rem}s`);
+      setPhase("done");
+    } catch (err: unknown) {
+      clearTimers();
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      setError(msg);
+      setPhase("idle");
+      setStatus("Evaluation failed");
+    } finally {
+      setScenarioRunning(false);
+      setPendingSession(null);
+    }
+  };
+
+  const handleRetry = () => {
+    setPhase("idle");
+    setError(null);
+    setSummaryData(null);
+    setPendingSession(null);
+    if (input.trim()) handleParse();
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      {/* Input Area */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="glass-card p-5"
+      >
+        <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+          Describe the scenario for legal analysis
+        </label>
+        <textarea
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="e.g. A US Navy destroyer transits the Northern Sea Route without prior notification..."
+          rows={3}
+          className="w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all"
+          disabled={scenarioRunning}
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={handleParse}
+            disabled={scenarioRunning || !input.trim()}
+            className="flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
+          >
+            {scenarioRunning && phase === "parsing" ? (
+              <Loader2 size={14} className="animate-spin" />
+            ) : (
+              <Play size={14} />
+            )}
+            Analyze Scenario
+          </motion.button>
+
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={useWeb}
+              onChange={(e) => setUseWeb(e.target.checked)}
+              className="rounded border-[var(--border-color)]"
+            />
+            <Globe size={12} />
+            Web Search
+          </label>
+
+          {status && (
+            <span className="text-xs font-medium text-[var(--dim)]">{status}</span>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Sample Prompts */}
+      <AnimatePresence>
+        {phase === "idle" && !input.trim() && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="space-y-2"
+          >
+            <p className="text-xs font-semibold text-[var(--dim)] uppercase tracking-wider">
+              Example Scenarios
+            </p>
+            {SAMPLE_PROMPTS.map((prompt, i) => (
+              <motion.button
+                key={i}
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.1 }}
+                onClick={() => {
+                  setInput(prompt);
+                  setTimeout(() => handleParse(), 50);
+                }}
+                className="block w-full rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-4 py-2.5 text-left text-xs text-[var(--muted)] transition-all hover:border-[var(--accent)] hover:text-[var(--text)]"
+              >
+                {prompt}
+              </motion.button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Error */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="rounded-lg border border-[var(--red)]/30 bg-[var(--red)]/5 p-4"
+          >
+            <div className="flex items-start gap-2">
+              <AlertTriangle size={16} className="mt-0.5 text-[var(--red)]" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-[var(--red)]">Error</p>
+                <p className="text-xs text-[var(--muted)]">{error}</p>
+              </div>
+              <button
+                onClick={handleRetry}
+                className="flex items-center gap-1 rounded-lg bg-[var(--surface2)] px-3 py-1 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface3)]"
+              >
+                <RotateCcw size={12} /> Retry
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Review Panel */}
+      <AnimatePresence>
+        {phase === "review" && pendingSession && (
+          <ReviewPanel
+            data={pendingSession}
+            useWeb={useWeb}
+            setUseWeb={setUseWeb}
+            onConfirm={handleConfirm}
+            onRetry={handleRetry}
+            disabled={scenarioRunning}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Evaluation Progress */}
+      <AnimatePresence>
+        {(phase === "evaluating" || phase === "done") && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="glass-card p-5 space-y-4"
+          >
+            {/* Timer */}
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--dim)]">Evaluation Time</p>
+                <p className="font-mono text-lg font-bold text-[var(--accent)]">{formatMs(Math.round(elapsed))}</p>
+              </div>
+              {elapsed > 15000 && phase === "evaluating" && (
+                <div className="flex items-center gap-2 text-xs text-[var(--yellow)]">
+                  <Loader2 size={12} className="animate-spin" />
+                  {elapsed > 120000
+                    ? "Almost done — finalizing legal brief..."
+                    : "Deep legal analysis in progress — typically 2–3 minutes"}
+                </div>
+              )}
+            </div>
+
+            {/* Steps */}
+            <div className="space-y-3">
+              {EVAL_STEPS.map((step, i) => {
+                const isCompleted = completedSteps.has(i);
+                const isActive = currentStep === i && !isCompleted;
+                const isVisible = i <= currentStep;
+
+                return (
+                  <AnimatePresence key={i}>
+                    {isVisible && (
+                      <motion.div
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="flex items-start gap-3"
+                      >
+                        <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 transition-all"
+                          style={{
+                            borderColor: isCompleted ? "var(--green)" : isActive ? "var(--accent)" : "var(--border-color)",
+                            background: isCompleted ? "rgba(34,197,94,0.1)" : "transparent",
+                          }}
+                        >
+                          {isCompleted ? (
+                            <Check size={12} className="text-[var(--green)]" />
+                          ) : isActive ? (
+                            <Loader2 size={12} className="animate-spin text-[var(--accent)]" />
+                          ) : (
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--dim)]" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[var(--accent)]">{step.icon}</span>
+                            <span className={`text-sm font-medium ${isCompleted ? "text-[var(--green)]" : isActive ? "text-[var(--text)]" : "text-[var(--muted)]"}`}>
+                              {step.label}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--dim)]">{step.detail}</p>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                );
+              })}
+            </div>
+
+            {/* Summary */}
+            <AnimatePresence>
+              {summaryData && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="rounded-xl border border-[var(--green)]/20 bg-[var(--green)]/5 p-4"
+                >
+                  <div className="mb-3 flex items-center gap-2">
+                    <CheckCircle2 size={16} className="text-[var(--green)]" />
+                    <span className="text-sm font-bold text-[var(--green)]">Analysis Complete</span>
+                    <span className="text-xs text-[var(--dim)]">
+                      Processed in {formatMs(summaryData.totalMs)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatCard label="Risk Score" value={`${(summaryData.riskScore * 100).toFixed(0)}%`} color={riskHex(summaryData.riskScore)} />
+                    <StatCard label="Assessments" value={String(summaryData.assessments)} color="var(--accent)" />
+                    <StatCard label="Conflicts" value={String(summaryData.conflicts)} color="var(--red)" />
+                    <StatCard label="Violations" value={String(summaryData.violations)} color="var(--orange)" />
+                  </div>
+                  <div className="mt-4 flex gap-2">
+                    <button onClick={() => useAppStore.getState().setActiveTab("visualizations")} className="flex-1 rounded-lg bg-[var(--accent)] py-2 text-xs font-bold text-white hover:opacity-90 transition-opacity">
+                      📊 View Situation Awareness
+                    </button>
+                    <button onClick={() => useAppStore.getState().setActiveTab("report")} className="flex-1 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] py-2 text-xs font-bold text-[var(--text)] hover:bg-[var(--surface2)] transition-colors">
+                      📄 View Legal Brief
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function StatCard({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div className="rounded-lg bg-[var(--surface)] p-3 text-center">
+      <div className="font-mono text-xl font-extrabold" style={{ color }}>{value}</div>
+      <div className="text-[10px] font-medium text-[var(--muted)]">{label}</div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════
+// Review Panel Sub-Component
+// ═══════════════════════════════════════════════════
+function ReviewPanel({
+  data, useWeb, setUseWeb, onConfirm, onRetry, disabled,
+}: {
+  data: ParseResponse;
+  useWeb: boolean;
+  setUseWeb: (v: boolean) => void;
+  onConfirm: (countries: string[], summary: string, actions: Action[]) => void;
+  onRetry: () => void;
+  disabled: boolean;
+}) {
+  const [selectedCountries, setSelectedCountries] = useState<Set<string>>(new Set(data.countries));
+  const [editedSummary, setEditedSummary] = useState(data.scenario_summary);
+  const [actions, setActions] = useState<Action[]>([...data.actions]);
+
+  const toggleCountry = (c: string) => {
+    setSelectedCountries((prev) => {
+      const next = new Set(prev);
+      if (next.has(c)) next.delete(c);
+      else next.add(c);
+      return next;
+    });
+  };
+
+  const removeAction = (idx: number) => {
+    setActions((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -20 }}
+      className="glass-card overflow-hidden"
+    >
+      <div className="border-b border-[var(--border-color)] px-5 py-4">
+        <h3 className="text-sm font-bold text-[var(--text)]">
+          🔍 Review & Confirm Analysis Parameters
+        </h3>
+        <p className="mt-1 text-xs text-[var(--muted)]">
+          The system parsed your scenario for legal analysis. Review the interpretation below — confirm or modify countries and actions before the legal compliance assessment.
+        </p>
+      </div>
+
+      <div className="space-y-4 px-5 py-4">
+        {/* Summary */}
+        <div>
+          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            Scenario Summary
+          </label>
+          <textarea
+            value={editedSummary}
+            onChange={(e) => setEditedSummary(e.target.value)}
+            rows={2}
+            className="w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+          />
+        </div>
+
+        {/* Countries */}
+        <div>
+          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            Nations for Legal Assessment <span className="font-normal normal-case text-[var(--dim)]">(click to toggle)</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {(data.available_countries || []).map((c) => (
+              <motion.button
+                key={c}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => toggleCountry(c)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                  selectedCountries.has(c)
+                    ? "bg-[var(--accent)] text-white shadow-md"
+                    : "border border-[var(--border-color)] bg-[var(--surface2)] text-[var(--muted)] hover:border-[var(--accent)]"
+                }`}
+              >
+                {c}
+              </motion.button>
+            ))}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div>
+          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            Identified Actions
+          </label>
+          <div className="space-y-2">
+            {actions.map((a, i) => (
+              <motion.div
+                key={i}
+                layout
+                className="group rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[var(--accent)]">{a.actor}</span>
+                    <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent)]">
+                      {a.domain || "other"}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => removeAction(i)}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity text-[var(--dim)] hover:text-[var(--red)]"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-[var(--text)]">{a.action}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[var(--dim)]">
+                  <MapPin size={10} /> {a.location || "unspecified"}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div className="flex flex-wrap items-center gap-3 border-t border-[var(--border-color)] px-5 py-3">
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => onConfirm([...selectedCountries], editedSummary, actions)}
+          disabled={disabled || selectedCountries.size === 0}
+          className="flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2 text-sm font-bold text-white transition-opacity disabled:opacity-40"
+        >
+          {disabled ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+          Confirm & Begin Legal Assessment
+        </motion.button>
+        <button
+          onClick={onRetry}
+          className="flex items-center gap-1 rounded-lg border border-[var(--border-color)] px-4 py-2 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface2)] transition-colors"
+        >
+          <RotateCcw size={12} /> Re-analyze
+        </button>
+        <label className="flex items-center gap-2 text-xs text-[var(--muted)] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={useWeb}
+            onChange={(e) => setUseWeb(e.target.checked)}
+            className="rounded border-[var(--border-color)]"
+          />
+          <Globe size={12} /> Web Search
+        </label>
+      </div>
+    </motion.div>
+  );
+}
