@@ -63,6 +63,7 @@ async def tavily_web_evidence(
     fetch_top_n: int = 6,
     search_depth: str = "advanced",
     chunks_per_source: int = 4,
+    extract_depth: str = "advanced",
 ) -> EvidencePack:
     """
     Search the web for evidence using Tavily.
@@ -114,7 +115,7 @@ async def tavily_web_evidence(
         urls=urls,
         query=question,
         chunks_per_source=chunks_per_source,
-        extract_depth="advanced",
+        extract_depth=extract_depth,
         format="markdown",
         timeout=TAVILY_EXTRACT_TIMEOUT_S,
         include_usage=True,

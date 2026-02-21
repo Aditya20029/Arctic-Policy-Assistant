@@ -17,6 +17,11 @@ _TIER1_PATTERNS = [
     r"government\.se$", r"riksdagen\.se$",
     r"government\.no$", r"norden\.org$",
     r"valtioneuvosto\.fi$", r"government\.is$",
+    # Russian government (primary policy sources — must be Tier 1 not default 0.4)
+    r"kremlin\.ru$", r"mid\.ru$", r"mnr\.gov\.ru$", r"arctic\.gov\.ru$",
+    r"government\.ru$", r"mil\.ru$", r"minpromtorg\.gov\.ru$",
+    # Canadian federal government
+    r"gc\.ca$", r"canada\.ca$",
     # Research institutions
     r"npolar\.no$", r"fni\.no$", r"nupi\.no$", r"sipri\.org$",
 ]

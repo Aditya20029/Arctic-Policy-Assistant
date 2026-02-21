@@ -175,10 +175,57 @@ def _dim_rationale(name: str, raw_score: float, hits_text: str, n_conflicts: int
     ).strip()
 
 
+# Default dimension order: [sovereignty, treaty, military, maritime, environmental, diplomatic, economic, cascade]
+_DEFAULT_WEIGHTS = [0.20, 0.15, 0.15, 0.10, 0.05, 0.15, 0.10, 0.10]
+
+_DOMAIN_WEIGHTS: dict[str, list[float]] = {
+    # maritime / naval: maritime + treaty dominate
+    "maritime":    [0.15, 0.15, 0.12, 0.28, 0.05, 0.10, 0.05, 0.10],
+    "naval":       [0.15, 0.15, 0.15, 0.25, 0.05, 0.10, 0.05, 0.10],
+    # military / defense: military + sovereignty dominate
+    "military":    [0.22, 0.12, 0.28, 0.10, 0.03, 0.12, 0.05, 0.08],
+    "defense":     [0.22, 0.12, 0.28, 0.10, 0.03, 0.12, 0.05, 0.08],
+    # economic / sanctions / trade: economic + diplomatic dominate
+    "economic":    [0.10, 0.12, 0.05, 0.08, 0.03, 0.22, 0.30, 0.10],
+    "sanctions":   [0.10, 0.12, 0.05, 0.08, 0.03, 0.22, 0.30, 0.10],
+    "trade":       [0.10, 0.12, 0.05, 0.08, 0.03, 0.20, 0.32, 0.10],
+    # environmental: environmental + treaty dominate
+    "environmental": [0.10, 0.18, 0.05, 0.10, 0.37, 0.10, 0.05, 0.05],
+    "climate":     [0.10, 0.18, 0.05, 0.08, 0.37, 0.10, 0.07, 0.05],
+    # indigenous / cultural: diplomatic + sovereignty dominate
+    "indigenous":  [0.22, 0.10, 0.04, 0.05, 0.12, 0.28, 0.12, 0.07],
+    "cultural":    [0.22, 0.10, 0.04, 0.05, 0.10, 0.30, 0.12, 0.07],
+    # legal / jurisdiction: treaty + sovereignty dominate
+    "legal":       [0.25, 0.28, 0.08, 0.12, 0.05, 0.10, 0.07, 0.05],
+    "jurisdiction":[0.25, 0.28, 0.08, 0.12, 0.05, 0.10, 0.07, 0.05],
+    # diplomatic / political: diplomatic + cascade dominate
+    "diplomatic":  [0.12, 0.12, 0.10, 0.08, 0.05, 0.32, 0.08, 0.13],
+}
+
+
+def _derive_weights(actions: list[dict] | None) -> list[float]:
+    """Return dimension weights adapted to the dominant action domain."""
+    if not actions:
+        return _DEFAULT_WEIGHTS
+    # Collect all domains from actions, lower-cased
+    domains = set()
+    for a in actions:
+        d = (a.get("domain") or "").lower().strip()
+        if d:
+            domains.add(d)
+    # Find first matching domain key (most specific wins)
+    for d in domains:
+        for key, w in _DOMAIN_WEIGHTS.items():
+            if key in d:
+                return w
+    return _DEFAULT_WEIGHTS
+
+
 def compute_risk(
     assessments: list[dict],
     cross_country_impacts: list[dict],
     scenario_text: str = "",
+    actions: list[dict] | None = None,
 ) -> RiskProfile:
     """
     Compute structured risk profile from assessments and cross-country impacts.
@@ -306,8 +353,8 @@ def compute_risk(
         rationale=_dim_rationale("cascade", cas_raw, cas_note, n_conflicts, n_satisfied),
     ))
 
-    # Weighted overall score (dimension weights unchanged)
-    weights = [0.20, 0.15, 0.15, 0.10, 0.05, 0.15, 0.10, 0.10]
+    # Weighted overall score — adaptive to action domains
+    weights = _derive_weights(actions)
     overall_score = sum(d.score * w for d, w in zip(dims, weights))
 
     # Structural boost: scale by average conflict confidence so low-confidence

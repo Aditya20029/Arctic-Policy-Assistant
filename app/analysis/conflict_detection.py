@@ -170,34 +170,84 @@ def detect_cross_country_conflicts(
     return conflicts
 
 
+_GAP_DOMAIN_KEYWORDS: list[tuple[str, list[str]]] = [
+    ("maritime / navigation", ["navigation", "strait", "passage", "nsr", "nwp", "fonop", "eez", "sea route", "transit"]),
+    ("military / security", ["military", "naval", "defense", "defence", "armed", "warship", "patrol"]),
+    ("environmental / climate", ["environment", "climate", "emission", "pollution", "conservation", "oil spill"]),
+    ("economic / sanctions", ["sanction", "trade", "economic", "tariff", "investment", "revenue"]),
+    ("indigenous rights", ["indigenous", "sami", "consultation", "cultural", "reindeer", "traditional"]),
+    ("treaty compliance", ["treaty", "unclos", "convention", "obligation", "ratif", "signatory", "article"]),
+    ("sovereignty / jurisdiction", ["sovereignty", "sovereign", "jurisdiction", "territorial", "continental shelf", "baseline"]),
+    ("fisheries / resources", ["fisheries", "fishing", "quota", "bycatch", "stock", "aquaculture"]),
+]
+
+
+def _classify_gap_domain(text: str) -> str:
+    """Return the domain label that best matches the objective/reasoning text."""
+    lower = text.lower()
+    best_domain = "general"
+    best_count = 0
+    for domain_label, keywords in _GAP_DOMAIN_KEYWORDS:
+        count = sum(1 for kw in keywords if kw in lower)
+        if count > best_count:
+            best_count = count
+            best_domain = domain_label
+    return best_domain
+
+
 def detect_policy_gaps(
     assessments: list[dict],
     actions: list[dict] | None = None,
 ) -> list[PolicyGap]:
     """
     Detect policy gaps: areas where INSUFFICIENT_EVIDENCE is common,
-    suggesting missing or unclear policy coverage.
+    grouped by domain so each gap is specific and actionable.
     """
     gaps: list[PolicyGap] = []
 
-    # Group INSUFFICIENT_EVIDENCE by country
-    insufficient: dict[str, list[dict]] = {}
+    # Group INSUFFICIENT_EVIDENCE by domain keyword cluster
+    insuf_by_domain: dict[str, dict[str, list[dict]]] = {}  # domain → country → list
     for a in assessments:
-        if a.get("verdict") == "INSUFFICIENT_EVIDENCE":
-            country = a.get("country", "")
-            insufficient.setdefault(country, []).append(a)
+        if a.get("verdict") != "INSUFFICIENT_EVIDENCE":
+            continue
+        text = f"{a.get('objective_text','')} {a.get('reasoning','')}"
+        domain = _classify_gap_domain(text)
+        country = a.get("country", "")
+        insuf_by_domain.setdefault(domain, {}).setdefault(country, []).append(a)
 
-    # If 2+ countries lack evidence on similar topics, that's a policy gap
-    if len(insufficient) >= 2:
-        countries_affected = list(insufficient.keys())
-        gaps.append(PolicyGap(
-            description=(
-                f"Multiple countries ({', '.join(countries_affected)}) lack sufficient policy evidence "
-                f"for this scenario, suggesting regulatory gaps in the relevant domain."
-            ),
-            countries_affected=countries_affected,
-            domain="general",
-        ))
+    # Emit one gap per domain where 2+ countries lack evidence
+    for domain, by_country in insuf_by_domain.items():
+        affected = sorted(by_country.keys())
+        total_insuf = sum(len(v) for v in by_country.values())
+        if len(affected) >= 2:
+            sample_objs = []
+            for items in by_country.values():
+                for item in items[:1]:
+                    sample_objs.append(safe_truncate(sanitize_text(item.get("objective_text", "")), 60))
+            sample_str = "; ".join(sample_objs[:2])
+            gaps.append(PolicyGap(
+                description=(
+                    f"{len(affected)} countries ({', '.join(affected)}) lack sufficient policy coverage "
+                    f"on {domain} ({total_insuf} objectives unresolved). "
+                    f"Example objectives: {sample_str}."
+                ),
+                countries_affected=affected,
+                domain=domain,
+            ))
+        elif len(affected) == 1:
+            # Single-country gap: only emit if 3+ objectives are unresolved
+            country = affected[0]
+            items = by_country[country]
+            if len(items) >= 3:
+                sample_str = safe_truncate(sanitize_text(items[0].get("objective_text", "")), 80)
+                gaps.append(PolicyGap(
+                    description=(
+                        f"{country} lacks evidence for {len(items)} {domain} objectives. "
+                        f"Example: {sample_str}."
+                    ),
+                    countries_affected=affected,
+                    domain=domain,
+                ))
 
     # Check for actions with no SATISFIED or CONFLICT assessments (uncovered actors)
     if actions:
@@ -205,13 +255,15 @@ def detect_policy_gaps(
         for a in assessments:
             if a.get("verdict") in ("SATISFIED", "CONFLICT"):
                 covered_countries.add(a.get("country", ""))
-
         for action in actions:
-            domain = action.get("domain", "")
+            domain = action.get("domain", "") or "general"
             actor = action.get("actor", "")
             if actor and actor not in covered_countries:
                 gaps.append(PolicyGap(
-                    description=f"No clear policy assessment for {actor}'s {domain} action: {safe_truncate(sanitize_text(action.get('action', '')), 100)}",
+                    description=(
+                        f"No policy assessment found for {actor}'s {domain} action: "
+                        f"{safe_truncate(sanitize_text(action.get('action', '')), 100)}"
+                    ),
                     countries_affected=[actor],
                     domain=domain,
                 ))

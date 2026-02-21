@@ -21,6 +21,8 @@ class Chunk:
     chunk_id: str
     text: str
     location: Dict[str, Any]  # {"type":"pdf","page":3} or {"type":"html"}
+    section_path: str | None = None   # e.g. "US Arctic Strategy > Chapter II > Article 5"
+    heading: str | None = None        # immediate section heading
 
 
 @dataclass

@@ -34,17 +34,28 @@ RERANK_SCHEMA = {
     "additionalProperties": False,
 }
 
-RERANK_PROMPT = """You are a relevance scorer for Arctic policy retrieval.
+_RERANK_PROMPT_BASE = """You are a relevance scorer for Arctic policy retrieval.
 Given a query and a list of text chunks, score each chunk's relevance to the query.
 
 Score 0.0-1.0:
 - 1.0: Directly answers the query with specific policy details
-- 0.7-0.9: Highly relevant, contains key information
-- 0.4-0.6: Somewhat relevant, related topic
+- 0.7-0.9: Highly relevant, contains key information about the specific actors or jurisdictions in the query
+- 0.4-0.6: Somewhat relevant, related topic but generic or not actor-specific
 - 0.1-0.3: Tangentially related
 - 0.0: Completely irrelevant
 
 Return scores for ALL chunks. Be precise.""".strip()
+
+
+def _build_rerank_prompt(country_hint: str | None = None) -> str:
+    prompt = _RERANK_PROMPT_BASE
+    if country_hint:
+        prompt += (
+            f"\n\nCOUNTRY CONTEXT: Prefer chunks that specifically discuss "
+            f"{country_hint} policies, obligations, or positions. "
+            f"Generic international provisions should score lower than country-specific ones."
+        )
+    return prompt
 
 
 async def rerank_chunks(
@@ -54,11 +65,14 @@ async def rerank_chunks(
     model: str = "gpt-5-nano",
     min_chunks_to_rerank: int = 4,
     top_k: int | None = None,
+    score_threshold: float = 0.25,
+    country_hint: str | None = None,
 ) -> EvidencePack:
     """
     Rerank evidence pack chunks by LLM-judged relevance to query.
     Returns a new EvidencePack with reordered chunks.
     Skips reranking if fewer than min_chunks_to_rerank chunks.
+    Prunes chunks below score_threshold (keeping at least min_chunks_to_rerank).
     """
     if len(pack.chunks) < min_chunks_to_rerank:
         return pack
@@ -77,7 +91,7 @@ async def rerank_chunks(
         resp = await llm_call_with_retry(lambda: client.responses.create(
             model=model,
             input=[
-                {"role": "system", "content": RERANK_PROMPT},
+                {"role": "system", "content": _build_rerank_prompt(country_hint)},
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": "minimal"},
@@ -115,6 +129,17 @@ async def rerank_chunks(
         reranked = [c for _, c in indexed]
         if top_k:
             reranked = reranked[:top_k]
+
+        # Prune chunks below score_threshold, but keep at least min_chunks_to_rerank
+        if score_threshold > 0:
+            threshold_kept = [
+                (orig_i, c) for orig_i, c in indexed
+                if score_map.get(orig_i, 0.0) >= score_threshold
+            ]
+            if len(threshold_kept) >= min_chunks_to_rerank:
+                reranked = [c for _, c in threshold_kept]
+                log.info("reranker: pruned %d chunks below threshold=%.2f",
+                         len(indexed) - len(threshold_kept), score_threshold)
 
         # Rebuild source list to match remaining chunks
         used_sids = {c.source_id for c in reranked}

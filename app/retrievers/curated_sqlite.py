@@ -58,20 +58,11 @@ def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.Inde
             return _faiss_index, _faiss_chunk_ids
 
         try:
-            # Only index English chunks — exclude non-English via parent language tag
-            rows = con.execute("""
-                SELECT ce.chunk_id, ce.embedding
-                FROM chunk_embeddings ce
-                JOIN chunks c ON c.chunk_id = ce.chunk_id
-                LEFT JOIN parent_chunks pc ON pc.chunk_id = c.parent_chunk_id
-                WHERE COALESCE(pc.language, 'en') = 'en'
-            """).fetchall()
+            # Index ALL embeddings — text-embedding-3-small is multilingual,
+            # and non-English chunks are discoverable via their English headings
+            rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
         except Exception:
-            # Fallback: load all embeddings if parent_chunks table missing
-            try:
-                rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
-            except Exception:
-                return None, []
+            return None, []
 
         if not rows:
             return None, []
@@ -221,67 +212,201 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
     return None
 
 
-_HYDE_CACHE: dict[str, str] = {}  # query -> hypothetical doc (small in-memory cache)
-_HYDE_CACHE_LOCK = threading.Lock()
+# ── Legal/policy domain anchors for query rewriting ──
+_LEGAL_ANCHORS: list[tuple[re.Pattern, list[str]]] = [
+    (re.compile(r'\b(sea|ocean|maritime|ship|passage|navigation|shipping|vessel)\b', re.I),
+     ["UNCLOS", "innocent passage", "EEZ", "territorial sea", "freedom of navigation"]),
+    (re.compile(r'\b(zone|economic|continental|shelf|baseline|jurisdiction|boundary)\b', re.I),
+     ["EEZ", "continental shelf", "UNCLOS", "maritime boundary", "baselines"]),
+    (re.compile(r'\b(route|nsr|northeast|northwest|passage|icebreaker|shipping lane)\b', re.I),
+     ["Northern Sea Route", "NSR", "Arctic shipping", "UNCLOS Article 234"]),
+    (re.compile(r'\b(military|defense|nato|exercise|operation|fonop|navy|force)\b', re.I),
+     ["FONOP", "freedom of navigation", "collective defense", "rules of engagement"]),
+    (re.compile(r'\b(sanction|export|import|trade|economy|lng|oil|gas|energy|resource)\b', re.I),
+     ["OFAC sanctions", "export control", "Arctic LNG", "energy security"]),
+    (re.compile(r'\b(indigenous|sami|inuit|people|rights|land|territory|native)\b', re.I),
+     ["indigenous rights", "ILO Convention 169", "UNDRIP", "self-determination"]),
+    (re.compile(r'\b(environment|climate|emission|pollution|protect|conservation|ecosystem)\b', re.I),
+     ["MARPOL", "Arctic Council", "environmental protection", "Paris Agreement"]),
+]
+
+_KW_STOP: set[str] = {
+    "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
+    "have", "has", "had", "do", "does", "did", "will", "would", "could",
+    "should", "may", "might", "shall", "can", "in", "on", "at", "to",
+    "for", "of", "and", "or", "but", "not", "with", "by", "from", "into",
+    "about", "if", "as", "so", "than", "that", "this", "it", "its",
+    "which", "who", "what", "how", "when", "where", "why", "us", "we",
+    "they", "their", "our", "my", "there", "just", "also", "such",
+    "any", "all", "both", "each", "some", "very", "too", "now", "up",
+}
 
 
-def _generate_hyde_document(query: str) -> str | None:
-    """Generate a Hypothetical Document Embedding (HyDE) for complex queries.
+def _keyword_rewrite(query: str) -> str:
+    """Strip stop words, keep entities and domain nouns for precise BM25."""
+    tokens = re.findall(r'\b[a-zA-Z][a-zA-Z0-9\-\']{1,}\b', query)
+    keywords = [t for t in tokens if t.lower() not in _KW_STOP and len(t) > 2]
+    return " ".join(keywords) if keywords else query
 
-    Uses gpt-5-nano to write a short hypothetical passage that would answer
-    the query, then we embed THAT passage instead of the raw query.
-    This dramatically improves semantic retrieval for complex scenario queries
-    like 'What if Russia closes the NSR?' because the hypothetical answer
-    contains domain terms the raw query lacks.
+
+def _legal_anchor_rewrite(query: str) -> str:
+    """Inject relevant legal/policy domain terms based on query content."""
+    extras: list[str] = []
+    for pat, terms in _LEGAL_ANCHORS:
+        if pat.search(query):
+            extras.extend(terms[:2])
+    if not extras:
+        return query
+    unique = list(dict.fromkeys(extras))[:6]
+    return query + " " + " ".join(unique)
+
+
+def _rewrite_queries(query: str) -> list[str]:
     """
-    # Check cache first
-    cache_key = query[:500].strip().lower()
-    with _HYDE_CACHE_LOCK:
-        if cache_key in _HYDE_CACHE:
-            return _HYDE_CACHE[cache_key]
+    Generate up to 3 deterministic query variants for multi-query RRF.
+    No LLM calls — all rewrites are rule-based.
 
+    1. Original (broad semantic + BM25 coverage)
+    2. Keyword-only (entity extraction → precise BM25)
+    3. Legal-anchor (inject domain terms → policy clause recall)
+    """
+    q1 = query
+    q2 = _keyword_rewrite(query)
+    q3 = _legal_anchor_rewrite(query)
+    seen = {q1}
+    queries = [q1]
+    if q2 and q2 not in seen and q2 != query:
+        seen.add(q2)
+        queries.append(q2)
+    if q3 and q3 not in seen:
+        queries.append(q3)
+    return queries
+
+
+def _evidence_pre_gate(
+    rrf_scores: dict[str, float],
+    primary_bm25_ids: list[str],
+    primary_vec_ids: list[str],
+    sorted_merged: list[dict],
+    top_rrf_threshold: float = 0.015,
+    min_sources: int = 2,
+    jaccard_threshold: float = 0.1,
+) -> dict:
+    """
+    3-signal pre-gate: detect weak/narrow evidence before LLM evaluation.
+
+    Signals:
+      1. Score    — top RRF score below threshold (weak retrieval overall)
+      2. Diversity — top-5 results from fewer than min_sources (narrow evidence)
+      3. Agreement — Jaccard(BM25 top-10, vector top-10) below threshold (retrievers disagree)
+
+    Short-circuits to insufficient when: signal_1 AND (signal_2 OR signal_3)
+    This avoids false positives when one strong single source dominates (e.g. a treaty article).
+    """
+    if not rrf_scores:
+        return {"insufficient": True, "signals": {}, "reason": "no_results"}
+
+    top_score = max(rrf_scores.values())
+    score_weak = top_score < top_rrf_threshold
+
+    top5_sources = {r["source_id"] for r in sorted_merged[:5]} if sorted_merged else set()
+    diversity_weak = len(top5_sources) < min_sources
+
+    bm25_set = set(primary_bm25_ids[:10])
+    vec_set = set(primary_vec_ids[:10])
+    union = len(bm25_set | vec_set)
+    jaccard = len(bm25_set & vec_set) / union if union else 0.0
+    agreement_weak = jaccard < jaccard_threshold
+
+    insufficient = score_weak and (diversity_weak or agreement_weak)
+    reasons = (["low_score"] if score_weak else []) + \
+              (["low_diversity"] if diversity_weak else []) + \
+              (["low_agreement"] if agreement_weak else [])
+
+    return {
+        "insufficient": insufficient,
+        "reason": "+".join(reasons) if reasons else "ok",
+        "signals": {
+            "top_rrf_score": round(top_score, 4),
+            "score_weak": score_weak,
+            "top5_sources": len(top5_sources),
+            "diversity_weak": diversity_weak,
+            "bm25_vec_jaccard": round(jaccard, 3),
+            "agreement_weak": agreement_weak,
+        },
+    }
+
+
+def _resolve_country_source_ids(
+    con, country_filter: list[str]
+) -> set[str]:
+    """Return source_ids whose sources.country column matches any of the requested countries.
+
+    Builds a broad alias set (lower-cased) so 'US' matches 'united states', etc.
+    Returns empty set if the sources table has no country data.
+    """
+    if not country_filter:
+        return set()
+    variants: set[str] = set()
+    for c in country_filter:
+        variants.add(c.lower())
+        for alias, aliases in _COUNTRY_ALIASES.items():
+            if alias == c.lower():
+                variants.update(v.lower() for v in aliases)
+    if not variants:
+        return set()
     try:
-        client = _get_sync_openai_client()
-        resp = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role": "system", "content": (
-                    "You are an Arctic policy expert. Write a short factual passage (2-3 sentences, max 150 words) "
-                    "that would directly answer the following query about Arctic geopolitics, international law, "
-                    "or policy. Include specific legal frameworks, treaties, country positions, and domain terminology. "
-                    "Do NOT say 'I think' or hedge — write as if this is from an authoritative policy document."
-                )},
-                {"role": "user", "content": query},
-            ],
-            max_tokens=200,
-            temperature=0.3,
-        )
-        hyde_text = (resp.choices[0].message.content or "").strip()
-        if hyde_text and len(hyde_text) > 30:
-            with _HYDE_CACHE_LOCK:
-                if len(_HYDE_CACHE) >= 100:
-                    # Evict oldest half instead of clearing everything (prevents cache stampede)
-                    keys = list(_HYDE_CACHE.keys())
-                    for old_key in keys[:50]:
-                        del _HYDE_CACHE[old_key]
-                _HYDE_CACHE[cache_key] = hyde_text
-            log.info("HyDE generated: %s...", hyde_text[:80])
-            return hyde_text
-    except Exception as e:
-        log.warning("HyDE generation failed: %s — falling back to raw query embedding", e)
-
-    return None
+        ph = ','.join('?' for _ in variants)
+        rows = con.execute(
+            f"SELECT source_id FROM sources WHERE LOWER(country) IN ({ph})",
+            list(variants),
+        ).fetchall()
+        return {r["source_id"] for r in rows}
+    except Exception as exc:
+        log.warning("_resolve_country_source_ids failed (country_filter=%s): %s", country_filter, exc)
+        return set()
 
 
-def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None, skip_hyde: bool = False) -> EvidencePack:
+def _apply_country_filter(
+    merged: dict[str, dict],
+    country_source_ids: set[str],
+    pass1_min_k: int = 5,
+    fallback_penalty: float = 0.20,
+) -> tuple[dict[str, dict], str]:
+    """Hard country filter with automatic Pass-2 fallback.
+
+    Pass 1 (strict): keep only chunks from country-tagged sources.
+    Pass 2 (fallback): if Pass 1 has < pass1_min_k chunks, keep everything
+    but apply a score penalty to non-country chunks so they rank lower.
+
+    Returns (filtered_merged, pass_label) where pass_label is 'pass1' or 'pass2'.
     """
-    Hybrid BM25 + vector retrieval with query expansion and source diversity.
+    if not country_source_ids:
+        return merged, 'no_filter'
 
-    Uses BM25 (FTS5) as primary retrieval, and cosine similarity over embeddings
-    as secondary. Results are merged with weighted scoring (0.6 BM25 + 0.4 vector).
+    pass1 = {cid: e for cid, e in merged.items() if e["source_id"] in country_source_ids}
+    if len(pass1) >= pass1_min_k:
+        return pass1, 'pass1'
+
+    # Pass 2: penalise non-country chunks
+    result: dict[str, dict] = {}
+    for cid, e in merged.items():
+        entry = {**e}
+        if e["source_id"] not in country_source_ids:
+            entry["hybrid_score"] = max(0.0, entry["hybrid_score"] - fallback_penalty)
+        result[cid] = entry
+    return result, 'pass2'
+
+
+def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
+    """
+    Multi-query hybrid BM25 + vector retrieval with structure-aware ranking.
+
+    Generates 3 deterministic query rewrites (original, keyword-only, legal-anchor)
+    and retrieves BM25 + vector results for each. All ranked lists are fused via RRF.
+    A 3-signal pre-gate (score + diversity + BM25/vector agreement) flags
+    INSUFFICIENT_EVIDENCE before expensive LLM evaluation.
     Falls back to BM25-only if embeddings are not available.
-
-    If country_filter is provided, boosts chunks mentioning those countries by 0.15.
     """
     if not os.path.exists(db_path):
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "db_missing"})
@@ -292,100 +417,84 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     if not query:
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "empty_query"})
 
-    # Run expanded query to get more candidates, then deduplicate
-    expanded = _expand_query(query)
-    fts_q = _sanitize_fts_query(expanded)
-    fetch_k = min(k * 3, 60)  # over-fetch for diversity filtering
+    # Generate 3 deterministic query rewrites for multi-query RRF
+    query_variants = _rewrite_queries(query)
+    fetch_k = min(k * 3, 60)
 
     try:
         from app.db_pool import get_connection
         con = get_connection(db_path)
 
-        # ── BM25 retrieval (searches child chunks) ──
-        bm25_rows = con.execute(
-            """
-            SELECT s.source_id, s.title, s.canonical_url,
-                   c.chunk_id, c.text, c.location, c.parent_chunk_id,
-                   bm25(chunks_fts) AS score
-            FROM chunks_fts f
-            JOIN chunks c ON c.rowid = f.rowid
-            JOIN sources s ON s.source_id = c.source_id
-            WHERE chunks_fts MATCH ?
-            ORDER BY bm25(chunks_fts)
-            LIMIT ?
-            """,
-            (fts_q, fetch_k),
-        ).fetchall()
-
-        # ── Vector retrieval (if embeddings exist) ──
+        # ── Check embeddings availability once ──
         has_embeddings = False
-        vector_scores: dict[str, float] = {}
-        hyde_scores: dict[str, float] = {}
         try:
-            emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
-            has_embeddings = emb_count > 0
+            has_embeddings = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0] > 0
         except Exception:
             pass
 
-        if has_embeddings:
-            q_emb = _get_query_embedding(query)
-            if q_emb is not None:
-                saved_factory = con.row_factory
-                try:
-                    con.row_factory = None
-                    vec_results = _vector_search(con, q_emb, db_path, k=fetch_k)
-                    vector_scores = {cid: score for cid, score in vec_results}
-                finally:
-                    con.row_factory = saved_factory
-
-            # ── HyDE: Hypothetical Document Embeddings ──
-            # For complex queries (>40 chars), generate a hypothetical answer and
-            # embed that for a second vector search pass. Gives a third RRF signal.
-            # skip_hyde=True for sub-queries in scenario pipeline (saves ~2s per query)
-            if not skip_hyde and len(query) > 40:
-                hyde_doc = _generate_hyde_document(query)
-                if hyde_doc:
-                    hyde_emb = _get_query_embedding(hyde_doc)
-                    if hyde_emb is not None:
-                        saved_factory = con.row_factory
-                        try:
-                            con.row_factory = None
-                            hyde_results = _vector_search(con, hyde_emb, db_path, k=fetch_k)
-                            hyde_scores = {cid: score for cid, score in hyde_results}
-                        finally:
-                            con.row_factory = saved_factory
-
-        # ── Reciprocal Rank Fusion (RRF) ──
-        # RRF merges multiple ranked lists without fragile weight tuning.
-        # Score = Σ 1/(k + rank) across each list. k=60 is the standard constant.
+        # ── Multi-query retrieval: BM25 + vector per query variant ──
         RRF_K = 60
         rrf_scores: dict[str, float] = {}
         chunk_data: dict[str, dict] = {}
+        total_bm25_hits = 0
+        total_vec_hits = 0
+        primary_bm25_ids: list[str] = []
+        primary_vec_ids: list[str] = []
 
-        # BM25 ranked list (already sorted by FTS5 bm25() — lower = better)
-        for rank, r in enumerate(bm25_rows):
-            cid = r["chunk_id"]
-            rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
-            chunk_data[cid] = {
-                "source_id": r["source_id"], "title": r["title"],
-                "canonical_url": r["canonical_url"], "chunk_id": cid,
-                "text": r["text"], "location": r["location"],
-                "parent_chunk_id": r["parent_chunk_id"],
-            }
+        for q_idx, q_variant in enumerate(query_variants):
+            expanded = _expand_query(q_variant)
+            fts_q = _sanitize_fts_query(expanded)
 
-        # Vector ranked list (sorted by cosine similarity — higher = better)
-        if vector_scores:
-            vec_sorted = sorted(vector_scores.items(), key=lambda x: -x[1])
-            for rank, (cid, _) in enumerate(vec_sorted[:fetch_k]):
+            # BM25 retrieval
+            try:
+                bm25_rows = con.execute(
+                    """
+                    SELECT s.source_id, s.title, s.canonical_url,
+                           c.chunk_id, c.text, c.location, c.parent_chunk_id
+                    FROM chunks_fts f
+                    JOIN chunks c ON c.rowid = f.rowid
+                    JOIN sources s ON s.source_id = c.source_id
+                    WHERE chunks_fts MATCH ?
+                    ORDER BY bm25(chunks_fts)
+                    LIMIT ?
+                    """,
+                    (fts_q, fetch_k),
+                ).fetchall()
+            except Exception:
+                bm25_rows = []
+
+            total_bm25_hits += len(bm25_rows)
+            for rank, r in enumerate(bm25_rows):
+                cid = r["chunk_id"]
                 rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+                if cid not in chunk_data:
+                    chunk_data[cid] = {
+                        "source_id": r["source_id"], "title": r["title"],
+                        "canonical_url": r["canonical_url"], "chunk_id": cid,
+                        "text": r["text"], "location": r["location"],
+                        "parent_chunk_id": r["parent_chunk_id"],
+                    }
+            if q_idx == 0:
+                primary_bm25_ids = [r["chunk_id"] for r in bm25_rows]
 
-        # HyDE ranked list (third RRF signal from hypothetical document embedding)
-        if hyde_scores:
-            hyde_sorted = sorted(hyde_scores.items(), key=lambda x: -x[1])
-            for rank, (cid, _) in enumerate(hyde_sorted[:fetch_k]):
-                rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+            # Vector retrieval
+            if has_embeddings:
+                q_emb = _get_query_embedding(q_variant)
+                if q_emb is not None:
+                    saved_factory = con.row_factory
+                    try:
+                        con.row_factory = None
+                        vec_results = _vector_search(con, q_emb, db_path, k=fetch_k)
+                    finally:
+                        con.row_factory = saved_factory
+                    total_vec_hits += len(vec_results)
+                    vec_sorted = sorted(vec_results, key=lambda x: -x[1])
+                    for rank, (cid, _) in enumerate(vec_sorted):
+                        rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+                    if q_idx == 0:
+                        primary_vec_ids = [cid for cid, _ in vec_sorted]
 
-        # Batch-fetch any vec-only or hyde-only results not already in chunk_data
+        # Batch-fetch any vector-only results not already in chunk_data
         missing_ids = [cid for cid in rrf_scores if cid not in chunk_data]
         if missing_ids:
             placeholders = ','.join('?' for _ in missing_ids)
@@ -410,31 +519,115 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             if cid in chunk_data:
                 merged[cid] = {**chunk_data[cid], "hybrid_score": score}
 
-        # ── Parent-child expansion: deduplicate by parent, fetch parent text ──
-        # Multiple child chunks from the same parent collapse into one entry
-        # with the highest child score. The LLM gets the full parent context.
+        # ── Hard country filter (Pass 1 strict / Pass 2 fallback) ──
+        country_pass = 'no_filter'
+        if country_filter:
+            country_source_ids = _resolve_country_source_ids(con, country_filter)
+            merged, country_pass = _apply_country_filter(merged, country_source_ids)
+            log.debug("country_filter=%s pass=%s chunks=%d", country_filter, country_pass, len(merged))
+
+        # ── 3-signal evidence pre-gate ──
+        # After country filter, restrict rrf_scores to surviving chunk_ids so the
+        # top-score signal reflects the *filtered* result set, not a removed chunk.
+        filtered_rrf = {cid: s for cid, s in rrf_scores.items() if cid in merged} if country_filter else rrf_scores
+        sorted_for_gate = sorted(merged.values(), key=lambda x: -x["hybrid_score"])
+        gate = _evidence_pre_gate(
+            filtered_rrf, primary_bm25_ids, primary_vec_ids, sorted_for_gate
+        )
+        if gate["insufficient"]:
+            log.info("pre_gate: INSUFFICIENT_EVIDENCE reason=%s signals=%s", gate["reason"], gate["signals"])
+            return EvidencePack(
+                sources=[], chunks=[],
+                diagnostics={
+                    "insufficient_evidence": True,
+                    "gate_reason": gate["reason"],
+                    "gate_signals": gate["signals"],
+                    "query_variants": len(query_variants),
+                },
+            )
+
+        # ── Parent-child expansion: windowed context (heading + best child ± 2 siblings) ──
+        # Better than full parent: stays in the same legal section, avoids importing
+        # unrelated clauses that cause the LLM to misapply adjacent provisions.
+        SIBLING_WINDOW = 2  # chunks either side of the best hit
+
         parent_best: dict[str, dict] = {}
+        # Also track which child_id was the best hit, for windowing
+        parent_best_child: dict[str, str] = {}
         for cid, entry in merged.items():
             pid = entry.get("parent_chunk_id") or cid
             if pid not in parent_best or entry["hybrid_score"] > parent_best[pid]["hybrid_score"]:
                 parent_best[pid] = {**entry, "_parent_id": pid}
+                parent_best_child[pid] = cid
 
-        # Batch-fetch parent texts
-        pids_to_fetch = [pid for pid in parent_best]
+        pids_to_fetch = list(parent_best.keys())
         if pids_to_fetch:
             ph = ','.join('?' for _ in pids_to_fetch)
             try:
+                # ── Step 1: fetch heading/section_path from parent_chunks ──
                 p_rows = con.execute(
-                    f"SELECT chunk_id, text FROM parent_chunks WHERE chunk_id IN ({ph})",
+                    f"SELECT chunk_id, section_path, heading FROM parent_chunks WHERE chunk_id IN ({ph})",
                     pids_to_fetch,
                 ).fetchall()
-                p_texts = {r["chunk_id"]: r["text"] for r in p_rows}
+                p_meta = {r["chunk_id"]: r for r in p_rows}
+
+                # ── Step 2: fetch all sibling chunks ordered by ordinal_in_section ──
+                sib_rows = con.execute(
+                    f"""SELECT chunk_id, text, ordinal_in_section, parent_chunk_id
+                        FROM chunks WHERE parent_chunk_id IN ({ph})
+                        ORDER BY parent_chunk_id, ordinal_in_section""",
+                    pids_to_fetch,
+                ).fetchall()
+
+                # Group siblings by parent
+                siblings_by_parent: dict[str, list] = {}
+                for row in sib_rows:
+                    pid_key = row["parent_chunk_id"]
+                    siblings_by_parent.setdefault(pid_key, []).append(row)
+
                 for pid, entry in parent_best.items():
-                    if pid in p_texts:
-                        entry["text"] = p_texts[pid]
-                        entry["chunk_id"] = pid
+                    # Get heading from parent metadata
+                    pmeta = p_meta.get(pid)
+                    if pmeta:
+                        entry["section_path"] = pmeta["section_path"] or None
+                        entry["heading"] = pmeta["heading"] or None
+
+                    sibs = siblings_by_parent.get(pid, [])
+                    best_child_id = parent_best_child.get(pid)
+
+                    # Windowed expansion: find best child position, take ±SIBLING_WINDOW
+                    windowed = False
+                    if sibs and best_child_id:
+                        # Check ordinals are available (not all docs have structure-aware chunking)
+                        has_ordinals = any(r["ordinal_in_section"] is not None for r in sibs)
+                        if has_ordinals:
+                            # Sort by ordinal, find best child index
+                            sibs_sorted = sorted(sibs, key=lambda r: (r["ordinal_in_section"] or 0))
+                            idx = next((i for i, r in enumerate(sibs_sorted) if r["chunk_id"] == best_child_id), None)
+                            if idx is not None:
+                                lo = max(0, idx - SIBLING_WINDOW)
+                                hi = min(len(sibs_sorted), idx + SIBLING_WINDOW + 1)
+                                window = sibs_sorted[lo:hi]
+                                texts = [sanitize_chunk(r["text"]) for r in window if r["text"]]
+                                texts = [t for t in texts if t]
+                                if texts:
+                                    heading_prefix = f"[{entry['heading']}]\n" if entry.get("heading") else ""
+                                    entry["text"] = heading_prefix + " [...] ".join(texts)
+                                    entry["chunk_id"] = pid
+                                    windowed = True
+
+                    if not windowed:
+                        # Fallback: use full parent text (original behavior)
+                        full_p_rows = con.execute(
+                            "SELECT chunk_id, text FROM parent_chunks WHERE chunk_id = ?", (pid,)
+                        ).fetchall()
+                        if full_p_rows:
+                            row = full_p_rows[0]
+                            entry["text"] = row["text"]
+                            entry["chunk_id"] = pid
+
             except Exception:
-                pass  # Graceful fallback: use child text if parent_chunks table missing
+                pass  # Graceful fallback: use child text if tables missing
 
         # Replace merged with parent-level entries
         merged = {}
@@ -445,23 +638,6 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
 
     except Exception as e:
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
-
-    # Country metadata boost: if country_filter provided, boost chunks mentioning those countries
-    if country_filter:
-        country_aliases_flat = set()
-        for c in country_filter:
-            country_aliases_flat.add(c.lower())
-            for alias, variants in _COUNTRY_ALIASES.items():
-                if alias == c.lower():
-                    country_aliases_flat.update(v.lower() for v in variants)
-        for cid, entry in merged.items():
-            text_lower = (entry.get("text") or "").lower()
-            if any(re.search(r'\b' + re.escape(alias) + r'\b', text_lower) for alias in country_aliases_flat if len(alias) > 2):
-                entry["hybrid_score"] = min(1.0, entry["hybrid_score"] + 0.15)
-            elif any(alias in text_lower for alias in country_aliases_flat if len(alias) <= 2):
-                # Short aliases (us, uk) — only boost if surrounded by non-alpha
-                if any(re.search(r'(?<![a-z])' + re.escape(alias) + r'(?![a-z])', text_lower) for alias in country_aliases_flat if len(alias) <= 2):
-                    entry["hybrid_score"] = min(1.0, entry["hybrid_score"] + 0.15)
 
     # Sort by hybrid score descending
     sorted_results = sorted(merged.values(), key=lambda x: x["hybrid_score"], reverse=True)
@@ -498,13 +674,13 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             loc = json.loads(r["location"]) if r["location"] else {"type": "html"}
         except (ValueError, json.JSONDecodeError):
             loc = {"type": "html"}
-        chunks.append(Chunk(source_id=sid, chunk_id=cid, text=clean_text, location=loc))
+        chunks.append(Chunk(
+            source_id=sid, chunk_id=cid, text=clean_text, location=loc,
+            section_path=r.get("section_path"),
+            heading=r.get("heading"),
+        ))
 
-    retrieval_mode = "hybrid_rrf"
-    if hyde_scores:
-        retrieval_mode = "hybrid_rrf_hyde"
-    elif not vector_scores:
-        retrieval_mode = "bm25_only"
+    retrieval_mode = "multi_query_rrf" if has_embeddings else "multi_query_bm25"
 
     top5 = sorted_results[:5]
     top5_info = [
@@ -513,19 +689,16 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         for r in top5
     ]
     source_contrib = {sid: cnt for sid, cnt in source_counts.items() if cnt > 0}
-    expansion_terms = expanded[len(query):].strip() if expanded != query else ""
+    primary_expansion = _expand_query(query)
+    expansion_terms = primary_expansion[len(query):].strip() if primary_expansion != query else ""
 
     log.info(
-        "curated_retrieve [%s] | query=%r | bm25=%d vec=%d hyde=%d final=%d sources=%d | "
-        "expansion=%r | top5=%s",
-        retrieval_mode,
-        query[:80],
-        len(bm25_rows),
-        len(vector_scores),
-        len(hyde_scores),
-        len(chunks),
-        len(sources_map),
-        expansion_terms[:120] if expansion_terms else "(none)",
+        "curated_retrieve [%s] | query=%r | variants=%d bm25=%d vec=%d final=%d sources=%d | "
+        "gate=%s | top5=%s",
+        retrieval_mode, query[:80],
+        len(query_variants), total_bm25_hits, total_vec_hits,
+        len(chunks), len(sources_map),
+        gate["reason"],
         top5_info,
     )
 
@@ -533,14 +706,16 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         sources=list(sources_map.values()),
         chunks=chunks,
         diagnostics={
-            "curated_hits": len(bm25_rows),
-            "curated_vec_hits": len(vector_scores),
-            "curated_hyde_hits": len(hyde_scores),
+            "curated_hits": total_bm25_hits,
+            "curated_vec_hits": total_vec_hits,
             "curated_final": len(chunks),
             "curated_sources": len(sources_map),
             "retrieval_mode": retrieval_mode,
+            "query_variants": len(query_variants),
             "expansion_terms": expansion_terms[:200] if expansion_terms else "",
             "top_chunks": top5_info,
             "source_contribution": source_contrib,
+            "gate_signals": gate["signals"],
+            "country_filter_pass": country_pass,
         },
     )

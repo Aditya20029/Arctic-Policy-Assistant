@@ -320,19 +320,15 @@ def retrieve_objectives_by_country(
     if not os.path.exists(db_path):
         return []
 
-    con = None
     try:
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
+        from app.db_pool import get_connection
+        con = get_connection(db_path)
         rows = con.execute(
             "SELECT objective_id, country, agency, objective_text, source_id, chunk_id, location FROM objectives WHERE country = ? LIMIT ?",
             (country, k),
         ).fetchall()
     except Exception:
         return []
-    finally:
-        if con:
-            con.close()
 
     return [
         Objective(

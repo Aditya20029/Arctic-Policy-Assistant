@@ -56,7 +56,9 @@ A conclusion logically derived from 2+ pieces of evidence is acceptable. Example
 - Permissible inference: "Russia has significant leverage over Arctic shipping routes"
 - NOT permissible: "Russia plans to block Arctic shipping" (intent not evidenced)
 
-For each citation in the answer, verify it exists in the Evidence Pack AND that the answer's claim about that source is a fair representation (not taken out of context or reversed).
+For each citation in the answer, verify it exists in the VALID SOURCE IDs list printed at the top of the context AND that the answer's claim about that source is a fair representation (not taken out of context or reversed).
+
+CITATION CHECK RULE (critical): Before flagging FABRICATED CITATION, look up the cited ID in the VALID SOURCE IDs list. If the ID is present in that list, it is NOT fabricated — do not flag it as HIGH severity. Only flag FABRICATED CITATION if the cited ID is completely absent from the VALID SOURCE IDs list.
 
 Rules:
 - Set ok=false ONLY if there are HIGH severity issues.
@@ -67,20 +69,34 @@ Return ONLY JSON matching the schema.
 """.strip()
 
 
-def _pack_text(pack: EvidencePack, max_chunks: int = 18) -> str:
-    # Sort for deterministic ordering across runs
-    sorted_sources = sorted(pack.sources, key=lambda s: s.source_id)
-    sorted_chunks = sorted(pack.chunks[:max_chunks], key=lambda c: c.chunk_id)
-    parts = ["EVIDENCE SOURCES:"]
-    for s in sorted_sources:
-        parts.append(f"- {s.source_id} | {s.title}")
+def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
+    source_map = {s.source_id: s for s in pack.sources}
+    # Preserve reranker order — best chunks first (do NOT re-sort alphabetically)
+    top_chunks = pack.chunks[:max_chunks]
+
+    # ── VALID SOURCE IDs (hard list for citation verification) ──
+    valid_ids = sorted(source_map.keys())
+    parts = [f"VALID SOURCE IDs (citations must be from this list): {', '.join(valid_ids)}", ""]
+
+    parts.append("EVIDENCE SOURCES:")
+    for sid in valid_ids:
+        s = source_map[sid]
+        parts.append(f"  {sid} | {s.title}")
     parts.append("")
-    parts.append("EVIDENCE CHUNKS:")
-    for c in sorted_chunks:
+
+    parts.append("EVIDENCE CHUNKS (ordered by relevance, rank 1 = most relevant):")
+    for rank, c in enumerate(top_chunks, start=1):
         clean = sanitize_chunk(c.text)
-        if clean:
-            parts.append(f"[{c.source_id} {c.chunk_id}] {clean}")
-            parts.append("")
+        if not clean:
+            continue
+        section = ""
+        if hasattr(c, "section_path") and c.section_path:
+            section = f" | {c.section_path}"
+        elif hasattr(c, "heading") and c.heading:
+            section = f" | {c.heading}"
+        parts.append(f"[rank:{rank} | SOURCE:{c.source_id}{section}]")
+        parts.append(clean)
+        parts.append("")
     return "\n".join(parts)
 
 

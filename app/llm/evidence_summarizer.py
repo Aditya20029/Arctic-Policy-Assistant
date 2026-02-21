@@ -53,7 +53,7 @@ async def summarize_evidence_for_country(
     - chunks_list: synthetic summary chunk + original chunks
     - reasoning_list: chain-of-thought from the LLM (may be empty)
     """
-    if len(evidence_chunks) < 16:
+    if len(evidence_chunks) < 8:
         # Not enough chunks to benefit from summarization — skip the LLM call
         return evidence_chunks, []
 
@@ -99,11 +99,15 @@ async def summarize_evidence_for_country(
             return evidence_chunks, reasoning
 
         # Create a synthetic "summary chunk" and prepend it
-        # Use source_ids from the original chunks so citations remain valid
-        source_ids = list(set(c["source_id"] for c in evidence_chunks[:10]))
+        # Preserve section_path + heading so scope hooks in the evaluator fire correctly.
+        # Include all contributing source_ids so multi-source citations remain valid.
+        source_ids = list(dict.fromkeys(c["source_id"] for c in evidence_chunks[:10]))
         summary_chunk = {
             "source_id": source_ids[0] if source_ids else "SUMMARY",
+            "source_ids": source_ids,  # full list for multi-source citation grounding
             "text": f"[EVIDENCE SUMMARY FOR {country}]\n{summary_text}",
+            "section_path": f"Evidence Summary > {country}",
+            "heading": f"Evidence Summary for {country}",
         }
 
         # Return summary first, then top original chunks for citation grounding

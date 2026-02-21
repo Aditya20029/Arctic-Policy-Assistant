@@ -15,6 +15,18 @@ from app.config import EVALUATOR_REASONING_EFFORT
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
+_JURISDICTION_HOOKS = re.compile(
+    r'\b(territorial sea|internal waters|eez|exclusive economic zone|'
+    r'contiguous zone|high seas|continental shelf|strait|passage|'
+    r'archipelagic|airspace|adiz|zone|waters|jurisdiction)\b',
+    re.IGNORECASE,
+)
+_OBLIGATION_HOOKS = re.compile(
+    r'\b(shall|must|is required|are required|is obligated|must not|'
+    r'shall not|prohibited|duty|obligation|right to|entitled to)\b',
+    re.IGNORECASE,
+)
+
 EVAL_SCHEMA = {
     "type": "object",
     "properties": {
@@ -145,7 +157,9 @@ def _build_eval_input(
     for c in evidence_chunks:
         clean = sanitize_chunk(c['text'])
         if clean and not is_garbled(clean):
-            parts.append(f"  [{c['source_id']}] {safe_truncate(clean, 1200)}")
+            section = c.get('section_path') or c.get('heading') or ''
+            sec_tag = f" | {section}" if section else ''
+            parts.append(f"  [{c['source_id']}{sec_tag}] {safe_truncate(clean, 1200)}")
     parts.append("")
 
     return "\n".join(parts)
@@ -283,6 +297,29 @@ async def evaluate_objectives(
                     if anchors_found == 1:
                         quote_partial = True  # keep scanning for better match
 
+        # ── Tier 1.3: Scope hook check ─────────────────────────────────────────
+        # Even if the quote is real (anchors verified), the LLM may have applied
+        # a general provision to the wrong actor/zone.  Require at least 1 of 3
+        # "scope hooks" inside the quote so we know it is actually scoped to the
+        # objective's actor or jurisdiction, not just topically related.
+        scope_hook_found = False
+        if eq.strip() and quote_verified:
+            eq_lower_full = eq.lower()
+            # Hook 1: country or agency name from the objective appears in the quote
+            actor_words = set(
+                w.lower() for w in
+                (obj.get("country", "") + " " + obj.get("agency", "")).split()
+                if len(w) > 2
+            )
+            if any(w in eq_lower_full for w in actor_words):
+                scope_hook_found = True
+            # Hook 2: explicit jurisdiction marker
+            if not scope_hook_found and _JURISDICTION_HOOKS.search(eq):
+                scope_hook_found = True
+            # Hook 3: obligation language (shall/must/is required)
+            if not scope_hook_found and _OBLIGATION_HOOKS.search(eq):
+                scope_hook_found = True
+
         # Downgrade to INSUFFICIENT_EVIDENCE if SATISFIED/CONFLICT lacks evidence
         if verdict in ("SATISFIED", "CONFLICT"):
             if not eq.strip() or not cites:
@@ -299,6 +336,11 @@ async def evaluate_objectives(
                     verdict = "INSUFFICIENT_EVIDENCE"
                     confidence = 0.0
                     a["reasoning"] = (a.get("reasoning", "") + " [Downgraded: quote not found in evidence]").strip()
+            elif not scope_hook_found:
+                # Quote is real but has no actor/jurisdiction/obligation anchor
+                # — cap confidence, don't fully downgrade (quote may still be relevant)
+                confidence = min(confidence, 0.50)
+                a["reasoning"] = (a.get("reasoning", "") + " [Scope hook absent: no actor/jurisdiction/obligation anchor in quote]").strip()
 
         # Truncate reasoning to one sentence
         reasoning = a.get("reasoning", "")
