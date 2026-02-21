@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.config import CURATED_DB_PATH, SOURCE_REGISTRY_PATH, ALLOWLIST_PATH
 from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
+from app.section_segmenter import segment_document, build_fts_text
 
 # Concurrency limits
 HTML_WORKERS = 15
@@ -168,24 +169,48 @@ def _domain(url: str) -> str:
 
 
 _URL_COUNTRY_PATTERNS = [
-    (re.compile(r'regjeringen\.no|\.no/|barents|svalbard|sysselmesteren|sodir\.no|imr\.no', re.I), 'Norway'),
-    (re.compile(r'\.gc\.ca|canada|cirnac|rcaanc|international\.gc', re.I), 'Canada'),
-    (re.compile(r'kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia', re.I), 'Russia'),
-    (re.compile(r'government\.is|althingi|iceland', re.I), 'Iceland'),
-    (re.compile(r'um\.dk|\.dk/|naalakkersuisut|greenland|paartoq\.gl|stm\.dk', re.I), 'Denmark'),
-    (re.compile(r'\.se/|sweden|umu\.se', re.I), 'Sweden'),
-    (re.compile(r'\.fi/|finland|vttresearch', re.I), 'Finland'),
-    (re.compile(r'arctic\.gov|state\.gov|whitehouse|noaa\.gov|nsf\.gov|doi\.gov|dni\.gov|treasury\.gov|defense\.gov|usni\.org|csis\.org|tedstevens', re.I), 'US'),
-    (re.compile(r'gov\.uk|parliament\.uk|rusi\.org', re.I), 'UK'),
-    (re.compile(r'china|mfa\.gov\.cn|xinhua', re.I), 'China'),
+    (re.compile(r'regjeringen\.no|\.no/|barents|svalbard|sysselmesteren|sodir\.no|imr\.no|andoyaspace\.no|framsenteret\.no|folkogforsvar\.no|haavind\.no|mosj\.no|amap\.no|fni\.no|forsvaret\.no|domstol\.no', re.I), 'Norway'),
+    (re.compile(r'\.gc\.ca|canada|canadian|cirnac|rcaanc|international\.gc|cigionline|gordonfoundation|opencanada|conferenceboard\.ca', re.I), 'Canada'),
+    (re.compile(r'kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia|russiancouncil', re.I), 'Russia'),
+    (re.compile(r'government\.is|althingi|iceland|icelandic|rannis\.is|lhg\.is|svs\.is|ams\.hi\.is|sjavarklasinn|caff\.is|pame\.is', re.I), 'Iceland'),
+    (re.compile(r'um\.dk|\.dk/|naalakkersuisut|greenland|greenlandic|paartoq\.gl|stm\.dk|geus\.dk|forsvaret\.dk|polsci\.ku\.dk|polarportal\.dk|dmi\.dk|kingdom of denmark|danish', re.I), 'Denmark'),
+    (re.compile(r'\.se/|sweden|swedish|umu\.se|government\.se|riksdag|naturvardsverket|riksrevisionen|domstol\.se|lup\.lub\.lu\.se', re.I), 'Sweden'),
+    (re.compile(r'\.fi/|finland|finnish|vttresearch|valtioneuvosto\.fi|defmin\.fi|eduskunta\.fi|arcticfinland|vtt\.fi|helsinki\.fi|bof\.fi|fiia\.fi|ulapland\.fi|raja\.fi', re.I), 'Finland'),
+    (re.compile(r'arctic\.gov|state\.gov|whitehouse|noaa\.gov|nsf\.gov|doi\.gov|dni\.gov|treasury\.gov|defense\.gov|usni\.org|csis\.org|tedstevens|uscg\.mil|army\.mil|af\.mil|gao\.gov|usgs\.gov|boem\.gov|federalregister\.gov|\.alaska\.gov|cmts\.gov|sullivan\.senate|murkowski\.senate|uaf\.edu|energy\.gov|cisa\.gov|dhs\.gov|cfr\.org|irp\.fas\.org|wilson.*center|belfercenter|truman.*project|iarpccollaborations', re.I), 'US'),
+    (re.compile(r'gov\.uk|parliament\.uk|rusi\.org|bas\.ac\.uk|chathamhouse|ukdefencejournal|mod\.uk', re.I), 'UK'),
+    (re.compile(r'china|chinese|mfa\.gov\.cn|gov\.cn|xinhua|prc', re.I), 'China'),
+]
+
+# Title-based patterns for local docs (file:// URLs) where URL gives no country signal
+_TITLE_COUNTRY_PATTERNS = [
+    (re.compile(r'\bDOD\b|Department of Defense|Air Force|Coast Guard|USCG|U\.S\.|GAO-|NOAA|BOEM|USGS|NSF|Ted Stevens|Alaska|Congress\.gov|NSPD|DHS\b|CMTS|Blue\s*Arctic|IARPC', re.I), 'US'),
+    (re.compile(r'\bRussia|Russian|Moscow|Kremlin', re.I), 'Russia'),
+    (re.compile(r'\bNorway|Norwegian', re.I), 'Norway'),
+    (re.compile(r'\bDenmark|Danish|Greenland', re.I), 'Denmark'),
+    (re.compile(r'\bSweden|Swedish', re.I), 'Sweden'),
+    (re.compile(r'\bFinland|Finnish', re.I), 'Finland'),
+    (re.compile(r'\bIceland|Icelandic', re.I), 'Iceland'),
+    (re.compile(r'\bCanada|Canadian', re.I), 'Canada'),
+    (re.compile(r'\bChina|Chinese|PRC\b|Beijing', re.I), 'China'),
+    (re.compile(r'\bUnited Kingdom|Britain|British|UK\b', re.I), 'UK'),
 ]
 
 
-def _detect_source_country(url: str) -> str | None:
-    """Detect country from source URL patterns."""
+def _detect_source_country(url: str, title: str = "") -> str | None:
+    """Detect country from source URL patterns, falling back to title patterns.
+
+    URL patterns are tried first (highest confidence).  If no URL match is found,
+    title patterns are used as a fallback for ALL sources — not just local files —
+    so web-hosted docs on CDNs or generic domains are tagged when the title is
+    unambiguous (e.g. "NOAA Arctic Strategy" hosted on an unknown domain → US).
+    """
     for pat, country in _URL_COUNTRY_PATTERNS:
         if pat.search(url):
             return country
+    if title:
+        for pat, country in _TITLE_COUNTRY_PATTERNS:
+            if pat.search(title):
+                return country
     return None
 
 
@@ -208,32 +233,41 @@ def _content_hash(text: str) -> str:
 
 
 def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = ""):
-    country = _detect_source_country(final_url)
+    country = _detect_source_country(final_url, title=title or "")
     cur.execute(
         "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked) VALUES(?,?,?,?,?,?,?,?)",
         (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at),
     )
 
 
-def _store_parent_and_children(cur, source_id: str, parent_id: str, parent_text: str, loc_repr: str) -> int:
+def _store_parent_and_children(
+    cur, source_id: str, parent_id: str, parent_text: str, loc_repr: str,
+    section_path: str = "", heading: str = "", ordinal_in_section: int = 0,
+) -> int:
     """Store a parent chunk and its child sub-chunks for retrieval.
 
     Parent (2048 chars) goes into parent_chunks for LLM context.
     Children (512 chars) go into chunks + chunks_fts for BM25/vector search.
+    FTS5 indexes enriched text (heading | section_path: body) for richer BM25.
     Returns the number of child chunks stored.
     """
     clean_parent = sanitize_chunk(parent_text)
     if not clean_parent or len(clean_parent) < 80 or is_garbled(clean_parent):
         return 0
 
-    # Store parent with language detection
+    # Store parent with language detection + section metadata
     lang = _detect_language(clean_parent)
     cur.execute(
-        "INSERT OR REPLACE INTO parent_chunks(chunk_id, source_id, text, location, language) VALUES(?,?,?,?,?)",
-        (parent_id, source_id, clean_parent, loc_repr, lang),
+        "INSERT OR REPLACE INTO parent_chunks"
+        "(chunk_id, source_id, text, location, language, section_path, heading) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (parent_id, source_id, clean_parent, loc_repr, lang, section_path, heading),
     )
 
-    # Split into children (skip FTS for non-English to avoid polluting search)
+    # Split into children — FTS indexes ALL languages.
+    # Non-English body text is indexed with English heading/section_path so BM25
+    # can discover the chunk via its English metadata. The original text is preserved
+    # for the LLM, and vector search already handles multilingual retrieval.
     children = _chunk_text(clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS)
     count = 0
     for sub_idx, child_text in enumerate(children, 1):
@@ -242,13 +276,22 @@ def _store_parent_and_children(cur, source_id: str, parent_id: str, parent_text:
             continue
         child_id = f"{parent_id}:S{sub_idx}"
         cur.execute(
-            "INSERT INTO chunks(source_id, chunk_id, text, location, parent_chunk_id) VALUES(?,?,?,?,?)",
-            (source_id, child_id, child_clean, loc_repr, parent_id),
+            "INSERT OR IGNORE INTO chunks"
+            "(source_id, chunk_id, text, location, parent_chunk_id, section_path, heading, ordinal_in_section) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (source_id, child_id, child_clean, loc_repr, parent_id,
+             section_path, heading, ordinal_in_section + sub_idx - 1),
         )
-        if lang == 'en':
+        if cur.rowcount > 0:
+            # For non-English, index heading/section_path (English metadata) only
+            # so BM25 can discover the chunk; for English, index full enriched text
+            if lang == 'en':
+                fts_text = build_fts_text(heading, section_path, child_clean)
+            else:
+                fts_text = build_fts_text(heading, section_path, "")
             cur.execute(
                 "INSERT INTO chunks_fts(rowid, text) VALUES(last_insert_rowid(), ?)",
-                (child_clean,),
+                (fts_text,),
             )
         count += 1
     return count
@@ -279,12 +322,21 @@ async def _process_html(
         cur = con.cursor()
         c_hash = _content_hash(r.text)
         _store_source(cur, source_id, title, final_url, fetched_at, c_hash)
+        # Join HTML sections into full text then segment by legal/policy structure
+        full_text = '\n\n'.join(sections)
+        doc_sections = segment_document(full_text, title)
         parent_idx = 0
-        for section in sections:
-            for parent_text in _chunk_text(section, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS):
+        for sec in doc_sections:
+            for parent_text in _chunk_text(sec.text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS):
                 parent_idx += 1
                 parent_id = f"{source_id}:C{parent_idx}"
-                _store_parent_and_children(cur, source_id, parent_id, parent_text, repr({"type": "html"}))
+                _store_parent_and_children(
+                    cur, source_id, parent_id, parent_text,
+                    repr({"type": "html", "section": sec.heading[:80] if sec.heading else ""}),
+                    section_path=sec.section_path,
+                    heading=sec.heading,
+                    ordinal_in_section=sec.ordinal,
+                )
         con.commit()
         stats.html_ok += 1
         print(f"  HTML [{stats.html_ok}] {final_url}")
@@ -316,9 +368,20 @@ async def _process_pdf(
         for page_num, page_text in pages:
             if not page_text.strip():
                 continue
-            for idx, parent_text in enumerate(_chunk_text(page_text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS)):
-                parent_id = f"{source_id}:P{page_num}:C{idx + 1}"
-                _store_parent_and_children(cur, source_id, parent_id, parent_text, repr({"type": "pdf", "page": page_num}))
+            # Segment each page by legal/policy structure then chunk within sections
+            page_sections = segment_document(page_text, title)
+            for sec in page_sections:
+                for idx, parent_text in enumerate(
+                    _chunk_text(sec.text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS)
+                ):
+                    parent_id = f"{source_id}:P{page_num}:C{idx + 1}"
+                    _store_parent_and_children(
+                        cur, source_id, parent_id, parent_text,
+                        repr({"type": "pdf", "page": page_num, "section": sec.heading[:80] if sec.heading else ""}),
+                        section_path=sec.section_path,
+                        heading=sec.heading,
+                        ordinal_in_section=sec.ordinal,
+                    )
         con.commit()
         stats.pdf_ok += 1
         print(f"  PDF  [{stats.pdf_ok}] {final_url}")
@@ -414,6 +477,50 @@ def _get_existing_urls(con: sqlite3.Connection) -> set[str]:
         return set()
 
 
+def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
+    """Delete all URL-sourced (non-local) data before a full re-ingest.
+
+    Clears chunks, parent_chunks, chunk_embeddings, chunks_fts, and sources
+    for every source with tier != 'local'. This prevents UNIQUE constraint
+    errors and FTS5 rowid orphans when re-inserting the same chunk_ids.
+    Returns the number of sources cleared.
+    """
+    cur = con.cursor()
+    url_source_ids = [
+        r[0] for r in cur.execute(
+            "SELECT source_id FROM sources WHERE tier != 'local'"
+        ).fetchall()
+    ]
+    if not url_source_ids:
+        return 0
+
+    print(f"  Clearing {len(url_source_ids)} existing URL sources before full re-ingest...")
+    BATCH = 500
+    cleared = 0
+    for i in range(0, len(url_source_ids), BATCH):
+        batch = url_source_ids[i:i + BATCH]
+        ph = ",".join("?" for _ in batch)
+        # Grab chunk rowids for FTS5 cleanup
+        chunk_rowids = [
+            r[0] for r in cur.execute(
+                f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch
+            ).fetchall()
+        ]
+        if chunk_rowids:
+            rph = ",".join("?" for _ in chunk_rowids)
+            cur.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids)
+        cur.execute(f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
+                    f"(SELECT chunk_id FROM chunks WHERE source_id IN ({ph}))", batch)
+        cur.execute(f"DELETE FROM chunks WHERE source_id IN ({ph})", batch)
+        cur.execute(f"DELETE FROM parent_chunks WHERE source_id IN ({ph})", batch)
+        cur.execute(f"DELETE FROM sources WHERE source_id IN ({ph})", batch)
+        cleared += len(batch)
+        con.commit()
+        print(f"  Cleared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources")
+
+    return cleared
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Ingest curated sources")
@@ -450,7 +557,8 @@ def main():
         if skipped_existing:
             print(f"Incremental: skipping {skipped_existing} already-ingested URLs ({len(urls)} new)")
     else:
-        print("Full mode: re-ingesting all URLs")
+        print("Full mode: clearing existing URL sources and re-ingesting all...")
+        _clear_curated_url_sources(con)
 
     print(f"Registry: {len(all_urls)} URLs ({filtered} filtered by allowlist, {len(urls)} to process)")
 
