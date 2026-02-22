@@ -73,9 +73,6 @@ data/archive/
 .env.production
 .env.*.local
 
-# ── Tavily (deprecated — kept locally for /compare, not tracked) ─────
-app/retrievers/tavily_web.py
-
 # ── OS files ──────────────────────────────────────────────────────────
 Thumbs.db
 Desktop.ini

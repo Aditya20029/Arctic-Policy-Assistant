@@ -1,4 +1,5 @@
 import json
+from langfuse import observe
 
 from app.evidence import EvidencePack
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
@@ -100,6 +101,7 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
     return "\n".join(parts)
 
 
+@observe(name="verify-answer")
 async def verify_answer(openai_key: str, model: str, draft: dict, pack: EvidencePack) -> dict:
     client = get_openai_client(openai_key)
     resp = await llm_call_with_retry(lambda: client.responses.create(

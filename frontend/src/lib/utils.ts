@@ -12,11 +12,6 @@ export function escHtml(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
-export function cleanOutput(text: string): string {
-  if (!text) return "";
-  return text.replace(/```[\s\S]*?```/g, "").replace(/\n{3,}/g, "\n\n").trim();
-}
-
 export function verdictLabel(v: string): string {
   switch (v) {
     case "SATISFIED": return "Compliant";
@@ -27,22 +22,11 @@ export function verdictLabel(v: string): string {
   }
 }
 
-export function riskColor(score: number): string {
-  if (score <= 0.25) return "var(--green)";
-  if (score <= 0.5) return "var(--yellow)";
-  if (score <= 0.75) return "var(--orange)";
-  return "var(--red)";
-}
-
 export function riskHex(score: number): string {
   if (score <= 0.25) return "#22c55e";
   if (score <= 0.5) return "#eab308";
   if (score <= 0.75) return "#f97316";
   return "#ef4444";
-}
-
-export function cn(...classes: (string | boolean | undefined | null)[]): string {
-  return classes.filter(Boolean).join(" ");
 }
 
 export function formatMs(ms: number): string {

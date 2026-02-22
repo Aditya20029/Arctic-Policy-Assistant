@@ -11,6 +11,8 @@ import logging
 import time
 from collections import defaultdict
 
+from langfuse import observe
+
 from app.config import (
     OPENAI_API_KEY, CURATED_DB_PATH,
     EVALUATOR_MODEL, COMPOSER_MODEL,
@@ -144,8 +146,8 @@ def collect_cited_sources(relevant_assessments, report, stakeholders, structured
                 sorted(all_cited),
             ).fetchall()
             citation_details = [{"source_id": r["source_id"], "title": r["title"], "url": r["canonical_url"], "tier": r["tier"]} for r in rows]
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Failed to look up citation sources from DB: %s", e)
 
     db_ids = {cd["source_id"] for cd in citation_details}
     for s in pack.sources:
@@ -157,6 +159,7 @@ def collect_cited_sources(relevant_assessments, report, stakeholders, structured
 
 # ── Retrieval ──
 
+@observe(name="retrieve-scenario-evidence")
 async def retrieve_scenario_evidence(
     search_query: str,
     scenario_summary: str,
@@ -255,6 +258,7 @@ async def retrieve_scenario_evidence(
 
 # ── Main Pipeline ──
 
+@observe(name="scenario-pipeline")
 async def run_scenario_pipeline(
     scenario_text: str,
     scenario_summary: str,

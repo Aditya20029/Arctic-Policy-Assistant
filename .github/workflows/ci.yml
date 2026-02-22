@@ -58,9 +58,7 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
           OPENAI_API_KEY: "sk-test-placeholder"
-          TAVILY_API_KEY: "tvly-test-placeholder"
           EXA_API_KEY: "exa-test-placeholder"
-          WEB_SEARCH_PROVIDER: "tavily"
         run: |
           python -m pytest tests/ -v --tb=short
 

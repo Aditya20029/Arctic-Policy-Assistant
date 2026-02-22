@@ -6,6 +6,7 @@ pair for relevance using gpt-5-nano with minimal reasoning, then reorders by sco
 Only used when enough chunks are retrieved to justify the cost.
 """
 import json
+from langfuse import observe
 import logging
 
 from app.llm.client import get_openai_client, extract_response_text, extract_reasoning, record_usage, llm_call_with_retry
@@ -58,6 +59,7 @@ def _build_rerank_prompt(country_hint: str | None = None) -> str:
     return prompt
 
 
+@observe(name="rerank-chunks")
 async def rerank_chunks(
     openai_key: str,
     query: str,

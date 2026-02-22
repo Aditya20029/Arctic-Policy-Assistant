@@ -6,6 +6,7 @@ Verdicts of SATISFIED or CONFLICT must include an evidence_quote and citations.
 import json
 import logging
 import re
+from langfuse import observe
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 
@@ -165,6 +166,7 @@ def _build_eval_input(
     return "\n".join(parts)
 
 
+@observe(name="evaluate-objectives")
 async def evaluate_objectives(
     openai_key: str,
     model: str,

@@ -1,7 +1,6 @@
 import asyncio
 import hmac
 import os
-import re
 import logging
 import threading
 import time
@@ -10,16 +9,15 @@ from contextlib import asynccontextmanager
 import uuid
 import contextvars
 
+from langfuse import observe
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app.config import (
-    OPENAI_API_KEY, TAVILY_API_KEY, EXA_API_KEY, CURATED_DB_PATH,
-    WEB_SEARCH_PROVIDER,
+    OPENAI_API_KEY, EXA_API_KEY, CURATED_DB_PATH,
     ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
@@ -28,6 +26,7 @@ from app.config import (
     VALID_COUNTRIES, normalize_country, normalize_question,
     RERANK_ENABLED, LOG_LEVEL,
     CURATED_MAX_CHUNKS,
+    LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_BASE_URL, LANGFUSE_ENABLED,
 )
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
@@ -44,7 +43,7 @@ from app.guardrails.validators import (
 )
 from app.llm.cost_tracker import reset_tracker
 from app.audit import log_run
-from app.text_utils import sanitize_text, sanitize_chunk, safe_truncate
+from app.text_utils import sanitize_text, safe_truncate
 from app.checkpoint import cleanup_old_checkpoints
 import app.response_cache as response_cache
 
@@ -56,10 +55,26 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     """Startup and shutdown lifecycle for the FastAPI app."""
+    # ── Langfuse LLM observability ──
+    try:
+        if LANGFUSE_ENABLED and LANGFUSE_SECRET_KEY:
+            from langfuse import Langfuse
+            _langfuse = Langfuse()
+            logger.info("Langfuse observability initialized (host=%s)", LANGFUSE_BASE_URL)
+        else:
+            logger.info("Langfuse disabled (no keys configured)")
+    except Exception as e:
+        logger.warning("Langfuse init failed (non-fatal): %s", e)
+
     logger.info("JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s, rerank=%s)",
                 ANSWER_MODEL, VERIFY_MODEL, RERANK_ENABLED)
     yield
     # ── Shutdown cleanup ──
+    try:
+        from langfuse import Langfuse
+        Langfuse().flush()
+    except Exception:
+        pass
     from app.retrievers.curated_sqlite import _faiss_lock
     with _faiss_lock:
         import app.retrievers.curated_sqlite as _csr
@@ -182,11 +197,7 @@ async def health():
         info["openai_key"] = "missing_or_invalid"
         info["status"] = "degraded"
 
-    info["web_search_provider"] = WEB_SEARCH_PROVIDER
-    if TAVILY_API_KEY and TAVILY_API_KEY.startswith("tvly-"):
-        info["tavily_key"] = "configured"
-    else:
-        info["tavily_key"] = "missing_or_invalid"
+    info["web_search_provider"] = "exa"
     if EXA_API_KEY and len(EXA_API_KEY) > 10:
         info["exa_key"] = "configured"
     else:
@@ -245,6 +256,7 @@ def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[di
 
 
 @app.post("/chat")
+@observe(name="chat-pipeline")
 async def chat(req: ChatRequest):
     cost = reset_tracker()
     t_start = time.time()
@@ -530,86 +542,6 @@ def _prune_sessions():
         pass
 
 
-# ── Provider comparison endpoint ──
-@app.post("/compare")
-async def compare_providers(req: Request):
-    """
-    Run the same query through both Tavily and Exa.ai in parallel.
-    Returns side-by-side comparison of speed, coverage, and content quality.
-    Requires BOTH TAVILY_API_KEY and EXA_API_KEY to be set.
-    """
-    body = await req.json()
-    question = body.get("question", "").strip()
-    if not question:
-        raise HTTPException(400, "Missing 'question' field")
-
-    if not TAVILY_API_KEY:
-        raise HTTPException(400, "TAVILY_API_KEY not set — cannot compare")
-    if not EXA_API_KEY:
-        raise HTTPException(400, "EXA_API_KEY not set — cannot compare")
-
-    try:
-        from app.retrievers.tavily_web import tavily_web_evidence
-    except (ImportError, ModuleNotFoundError):
-        raise HTTPException(400, "tavily-python not installed — cannot compare. Install with: pip install tavily-python")
-    from app.retrievers.exa_web import exa_web_evidence
-
-    allowlist = load_allowlist_domains()
-    question = normalize_question(question)
-
-    async def _run_provider(name, coro):
-        t0 = time.time()
-        try:
-            pack = await asyncio.wait_for(coro, timeout=30.0)
-            elapsed = time.time() - t0
-            return {
-                "provider": name,
-                "latency_ms": round(elapsed * 1000),
-                "sources_count": len(pack.sources),
-                "chunks_count": len(pack.chunks),
-                "sources": [{"title": s.title, "url": s.canonical_url} for s in pack.sources],
-                "sample_chunks": [c.text[:200] + "..." if len(c.text) > 200 else c.text for c in pack.chunks[:8]],
-                "diagnostics": pack.diagnostics,
-                "error": None,
-            }
-        except Exception as e:
-            elapsed = time.time() - t0
-            return {
-                "provider": name,
-                "latency_ms": round(elapsed * 1000),
-                "sources_count": 0,
-                "chunks_count": 0,
-                "sources": [],
-                "sample_chunks": [],
-                "diagnostics": {},
-                "error": f"{type(e).__name__}: {e}",
-            }
-
-    tavily_result, exa_result = await asyncio.gather(
-        _run_provider("tavily", tavily_web_evidence(question, allowlist, TAVILY_API_KEY)),
-        _run_provider("exa", exa_web_evidence(question, allowlist, EXA_API_KEY)),
-    )
-
-    # Build comparison summary
-    comparison = {}
-    if tavily_result["error"] is None and exa_result["error"] is None:
-        comparison["faster"] = "tavily" if tavily_result["latency_ms"] < exa_result["latency_ms"] else "exa"
-        comparison["more_chunks"] = "tavily" if tavily_result["chunks_count"] > exa_result["chunks_count"] else "exa"
-        comparison["more_sources"] = "tavily" if tavily_result["sources_count"] > exa_result["sources_count"] else "exa"
-        comparison["latency_diff_ms"] = abs(tavily_result["latency_ms"] - exa_result["latency_ms"])
-    elif tavily_result["error"]:
-        comparison["note"] = f"Tavily failed: {tavily_result['error']}"
-    elif exa_result["error"]:
-        comparison["note"] = f"Exa failed: {exa_result['error']}"
-
-    return {
-        "query": question,
-        "tavily": tavily_result,
-        "exa": exa_result,
-        "comparison": comparison,
-    }
-
-
 class ScenarioRequest(BaseModel):
     scenario_text: str = Field(..., min_length=1, max_length=5000, description="The scenario to analyze")
     use_web: bool = True
@@ -631,6 +563,7 @@ class ScenarioConfirmRequest(BaseModel):
 
 # ── Phase 1: Parse scenario and return for human review ──
 @app.post("/scenario/parse")
+@observe(name="scenario-parse")
 async def scenario_parse(req: ScenarioParseRequest):
     """Parse scenario into actions + countries — fast (~3s). Returns session_id for /scenario/confirm."""
     _prune_sessions()
@@ -701,6 +634,7 @@ async def scenario_parse(req: ScenarioParseRequest):
 
 # ── Phase 2: User confirms/edits, then run full evaluation ──
 @app.post("/scenario/confirm")
+@observe(name="scenario-confirm")
 async def scenario_confirm(req: ScenarioConfirmRequest):
     """Run full evaluation with user-confirmed countries/actions from /scenario/parse."""
     from app.scenario_pipeline import run_scenario_pipeline
@@ -756,12 +690,14 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
             f"SELECT source_id, title, canonical_url, tier FROM sources WHERE source_id IN ({placeholders})",
             source_ids,
         ).fetchall()
-    except Exception:
+    except Exception as e:
+        logger.warning("Failed to render citation details from DB: %s", e)
         return []
     return [{"source_id": r["source_id"], "title": r["title"], "url": r["canonical_url"], "tier": r["tier"]} for r in rows]
 
 
 @app.post("/scenario/analyze")
+@observe(name="scenario-analyze")
 async def scenario_analyze(req: ScenarioRequest):
     cost = reset_tracker()
     t_start = time.time()

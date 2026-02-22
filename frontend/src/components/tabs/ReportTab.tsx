@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FileText, Copy, Check, AlertTriangle, Shield, ChevronDown, ChevronRight, ExternalLink, BookOpen, Brain } from "lucide-react";
+import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, BookOpen } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { escHtml, verdictLabel, riskHex, copyToClipboard } from "@/lib/utils";
+import { verdictLabel, riskHex, copyToClipboard } from "@/lib/utils";
 import type { ScenarioResult, Assessment, Citation } from "@/lib/api";
 
 const cardVariant = {
@@ -243,9 +243,15 @@ function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: Sce
     else if (sectionKey === "risk") text = JSON.stringify(data.risk, null, 2);
     else if (sectionKey === "actions") text = (data.parsed_actions || []).map((a) => `${a.actor}: ${a.action} (${a.domain}, ${a.location})`).join("\n");
     else if (sectionKey === "conflicts") text = (data.structured_conflicts || []).map((c) => `${c.country_a} vs ${c.country_b}: ${c.description}`).join("\n");
+    else if (sectionKey === "gaps") text = (data.policy_gaps || []).map((g) => `${g.description}${g.countries_affected?.length ? ` (${g.countries_affected.join(", ")})` : ""}`).join("\n");
+    else if (sectionKey === "violations") text = Object.entries(data.violations_by_country || {}).map(([country, vs]) => `${country}:\n${vs.map((v) => `  - ${v.agency}: ${v.objective_text}`).join("\n")}`).join("\n\n");
+    else if (sectionKey === "stakeholders") text = [
+      ...(data.stakeholders?.allies || []).map((r) => `ALLY: ${r.country_a} — ${r.country_b} (${r.relationship_type})`),
+      ...(data.stakeholders?.opponents || []).map((r) => `ADVERSARY: ${r.country_a} — ${r.country_b} (${r.relationship_type})`),
+    ].join("\n");
     else text = JSON.stringify(data, null, 2);
 
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
   };
 
   return (
@@ -260,7 +266,7 @@ function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = () => {
     const text = JSON.stringify(data, null, 2);
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
+    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
   };
   return (
     <button onClick={handleCopy} className="mt-2 rounded-md bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm hover:bg-white/20 transition-colors">

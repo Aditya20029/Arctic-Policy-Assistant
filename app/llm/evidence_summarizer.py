@@ -6,6 +6,7 @@ Higher information density = better evaluator decisions with less noise.
 """
 import json
 import logging
+from langfuse import observe
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.text_utils import sanitize_chunk, safe_truncate, is_garbled
@@ -40,6 +41,7 @@ SUMMARIZE_SCHEMA = {
 }
 
 
+@observe(name="summarize-evidence")
 async def summarize_evidence_for_country(
     openai_key: str,
     scenario_summary: str,

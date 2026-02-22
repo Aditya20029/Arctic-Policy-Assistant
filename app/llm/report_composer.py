@@ -9,6 +9,7 @@ Map → Reduce approach:
 import json
 import re
 from collections import Counter
+from langfuse import observe
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.text_utils import sanitize_text, safe_truncate
@@ -287,6 +288,7 @@ def _build_conflicts_section(structured_conflicts: list[dict]) -> str:
     return "\n".join(parts)
 
 
+@observe(name="compose-report")
 async def compose_report(
     openai_key: str,
     model: str,

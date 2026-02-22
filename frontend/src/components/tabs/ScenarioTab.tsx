@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { parseScenario, confirmScenario, type ParseResponse, type Action } from "@/lib/api";
-import { escHtml, riskHex, formatMs } from "@/lib/utils";
+import { riskHex, formatMs } from "@/lib/utils";
 
 const SAMPLE_PROMPTS = [
   "A US Navy destroyer transits the Northern Sea Route without notifying Russia, while a Chinese research vessel conducts seabed mapping in the Lomonosov Ridge area claimed by both Russia and Denmark.",
@@ -57,16 +57,17 @@ export default function ScenarioTab() {
 
   useEffect(() => () => clearTimers(), [clearTimers]);
 
-  // Phase 1: Parse
-  const handleParse = async () => {
-    if (scenarioRunning || !input.trim()) return;
+  // Phase 1: Parse — accepts optional override text for sample prompts
+  const handleParse = async (overrideText?: string) => {
+    const text = overrideText || input;
+    if (scenarioRunning || !text.trim()) return;
     setScenarioRunning(true);
     setError(null);
     setPhase("parsing");
     setStatus("Parsing scenario...");
 
     try {
-      const data = await parseScenario(input.trim());
+      const data = await parseScenario(text.trim());
       setPendingSession(data);
       setPhase("review");
       setStatus(`Parsed in ${(data.parse_ms / 1000).toFixed(1)}s — review below`);
@@ -197,7 +198,7 @@ export default function ScenarioTab() {
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            onClick={handleParse}
+            onClick={() => handleParse()}
             disabled={scenarioRunning || !input.trim()}
             className="flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
           >
@@ -246,7 +247,7 @@ export default function ScenarioTab() {
                 transition={{ delay: i * 0.1 }}
                 onClick={() => {
                   setInput(prompt);
-                  setTimeout(() => handleParse(), 50);
+                  handleParse(prompt);
                 }}
                 className="block w-full rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-4 py-2.5 text-left text-xs text-[var(--muted)] transition-all hover:border-[var(--accent)] hover:text-[var(--text)]"
               >

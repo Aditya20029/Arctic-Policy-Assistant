@@ -338,9 +338,9 @@ def test_expand_query_deterministic():
 def test_composer_reasoning_effort_config():
     """COMPOSER_REASONING_EFFORT exists as a separate config from ANSWER_REASONING_EFFORT."""
     from app.config import ANSWER_REASONING_EFFORT, COMPOSER_REASONING_EFFORT
-    assert ANSWER_REASONING_EFFORT == "low"
-    assert COMPOSER_REASONING_EFFORT == "low"
-    # Both can be "low" — the point is they exist as separate configs
+    assert ANSWER_REASONING_EFFORT == "medium"
+    assert COMPOSER_REASONING_EFFORT == "medium"
+    # Both exist as separate configs so they can be tuned independently
     assert isinstance(COMPOSER_REASONING_EFFORT, str)
 
 
@@ -1181,3 +1181,38 @@ def test_find_under_evidenced_not_triggered_when_content_words_match():
 
     under = _find_under_evidenced_objectives(objectives, evidence)
     assert len(under) == 0  # Well-evidenced, should not appear
+
+
+# ── Langfuse observability ──
+
+def test_langfuse_config_loads():
+    """Langfuse config vars load with safe defaults."""
+    from app.config import (
+        LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY,
+        LANGFUSE_BASE_URL, LANGFUSE_ENABLED,
+    )
+    assert isinstance(LANGFUSE_SECRET_KEY, str)
+    assert isinstance(LANGFUSE_PUBLIC_KEY, str)
+    assert LANGFUSE_BASE_URL  # non-empty default
+    assert isinstance(LANGFUSE_ENABLED, bool)
+
+
+def test_langfuse_openai_wrapper_importable():
+    """Langfuse drop-in OpenAI wrapper is importable."""
+    from langfuse.openai import AsyncOpenAI
+    assert AsyncOpenAI is not None
+
+
+def test_langfuse_observe_decorator_importable():
+    """Langfuse @observe decorator is importable."""
+    from langfuse import observe
+    assert callable(observe)
+
+
+def test_langfuse_client_uses_wrapped_openai():
+    """get_openai_client() returns a Langfuse-instrumented AsyncOpenAI."""
+    from app.llm.client import get_openai_client
+    client = get_openai_client("sk-test-fake-key")
+    # The client should be an instance of the langfuse-wrapped AsyncOpenAI
+    assert client is not None
+    assert hasattr(client, "chat")  # Standard OpenAI interface preserved

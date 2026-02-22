@@ -7,7 +7,7 @@ import logging
 import random
 import threading
 
-from openai import AsyncOpenAI
+from langfuse.openai import AsyncOpenAI
 
 from app.config import OPENAI_API_KEY
 

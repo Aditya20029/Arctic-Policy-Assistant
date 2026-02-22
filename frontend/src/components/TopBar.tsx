@@ -16,7 +16,7 @@ export default function TopBar() {
     setMounted(true);
     loadHistory();
     checkHealth()
-      .then((h) => setHealthStatus({ ok: true, indexed: h.indexed_authorities }))
+      .then((h) => setHealthStatus({ ok: true, indexed: h.curated_sources }))
       .catch(() => setHealthStatus({ ok: false }));
   }, [loadHistory, setHealthStatus]);
 
@@ -58,7 +58,7 @@ export default function TopBar() {
             >
               {healthStatus.ok ? <Wifi size={11} /> : <WifiOff size={11} />}
               {healthStatus.ok
-                ? `Online${healthStatus.indexed ? ` · ${healthStatus.indexed} authorities` : ""}`
+                ? `Online${healthStatus.indexed ? ` · ${healthStatus.indexed} sources` : ""}`
                 : "Offline"}
             </motion.div>
           )}

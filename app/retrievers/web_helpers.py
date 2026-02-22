@@ -1,7 +1,7 @@
 """
-Shared helpers for web evidence retrieval — used by both Exa and Tavily providers.
+Shared helpers for web evidence retrieval.
 
-Extracted so neither provider module depends on the other.
+Provides sentence splitting and source ID generation used by the Exa provider.
 """
 import hashlib
 

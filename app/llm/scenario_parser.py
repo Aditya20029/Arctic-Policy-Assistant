@@ -2,6 +2,7 @@
 Parse a scenario text into structured actions and involved countries using gpt-5-nano.
 """
 import json
+from langfuse import observe
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.text_utils import sanitize_text, safe_truncate
@@ -49,6 +50,7 @@ Only include countries that are clearly relevant to the scenario.
 Return JSON matching the schema.""".strip()
 
 
+@observe(name="parse-scenario")
 async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dict:
     client = get_openai_client(openai_key)
 

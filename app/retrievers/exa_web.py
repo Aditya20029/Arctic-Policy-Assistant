@@ -1,8 +1,8 @@
 """
-Exa.ai web evidence retriever — drop-in alternative to Tavily.
+Exa.ai web evidence retriever.
 
 Uses the Exa Python SDK (exa-py) for two-step search + content extraction.
-Returns the same EvidencePack format as tavily_web.py.
+Returns an EvidencePack with sources and chunks.
 """
 import asyncio
 from urllib.parse import urlparse
@@ -13,7 +13,7 @@ from app.evidence import EvidencePack, Source, Chunk
 from app.config import EXA_MAX_RESULTS, EXA_CONTENTS_TIMEOUT_S
 from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
 
-# Shared helpers (extracted so we don't depend on tavily_web)
+# Shared helpers for sentence splitting and source ID generation
 from app.retrievers.web_helpers import web_source_id, split_sentences
 
 
@@ -33,11 +33,16 @@ async def exa_web_evidence(
     client = AsyncExa(api_key=api_key)
     allowed_set = set(d.lower() for d in (allowed_domains or []))
 
-    # Step 1: Search
-    search_response = await client.search(
-        query=question,
-        num_results=max_results,
-        type=search_type,
+    # Step 1: Search (Exa client is synchronous — run in executor)
+    loop = asyncio.get_running_loop()
+    search_response = await loop.run_in_executor(
+        None,
+        lambda: client.search(
+            query=question,
+            num_results=max_results,
+            type=search_type,
+            contents=False,
+        ),
     )
 
     # Rank results: allowlisted domains first, then general web
@@ -65,9 +70,9 @@ async def exa_web_evidence(
             diagnostics={"web": "no_results", "web_candidates": len(all_results)},
         )
 
-    # Step 2: Get contents with timeout
+    # Step 2: Get contents with timeout (synchronous client — run in executor)
     contents_response = await asyncio.wait_for(
-        client.get_contents(urls=urls, text=True),
+        loop.run_in_executor(None, lambda: client.get_contents(urls=urls, text=True)),
         timeout=EXA_CONTENTS_TIMEOUT_S,
     )
 

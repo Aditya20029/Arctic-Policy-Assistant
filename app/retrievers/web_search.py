@@ -1,16 +1,15 @@
 """
-Web search router — dispatches to Tavily or Exa based on WEB_SEARCH_PROVIDER config.
+Web search router — wraps the Exa.ai provider behind a stable public interface.
 
 All callers import `web_evidence` and `get_web_api_key` from here instead
-of importing provider-specific modules directly.  Switching providers is a
-one-line .env change:  WEB_SEARCH_PROVIDER=exa  (or "tavily", the default).
+of importing exa_web directly.
 
-Every call is timed and logged for comparison.
+Every call is timed and logged for diagnostics.
 """
 import logging
 import time
 
-from app.config import WEB_SEARCH_PROVIDER, TAVILY_API_KEY, EXA_API_KEY
+from app.config import EXA_API_KEY
 from app.evidence import EvidencePack
 from app.text_utils import safe_truncate
 
@@ -18,29 +17,13 @@ log = logging.getLogger(__name__)
 
 
 def get_web_api_key() -> str:
-    """Return the API key for the currently selected web search provider."""
-    if WEB_SEARCH_PROVIDER == "exa":
-        if not EXA_API_KEY:
-            raise RuntimeError("WEB_SEARCH_PROVIDER=exa but EXA_API_KEY is not set")
-        return EXA_API_KEY
-    else:
-        if not TAVILY_API_KEY:
-            raise RuntimeError("WEB_SEARCH_PROVIDER=tavily but TAVILY_API_KEY is not set")
-        return TAVILY_API_KEY
+    """Return the Exa API key."""
+    return EXA_API_KEY
 
 
 def get_provider_name() -> str:
-    """Return the name of the currently configured provider."""
-    return WEB_SEARCH_PROVIDER
-
-
-# ── Parameter mapping ──
-# Tavily uses search_depth="advanced"|"basic"
-# Exa uses search_type="auto"|"keyword"
-_DEPTH_TO_TYPE = {
-    "advanced": "auto",
-    "basic": "keyword",
-}
+    """Return the name of the web search provider."""
+    return "exa"
 
 
 async def web_evidence(
@@ -51,56 +34,34 @@ async def web_evidence(
     fetch_top_n: int = 6,
     search_depth: str = "advanced",
     chunks_per_source: int = 4,
-    extract_depth: str = "advanced",
     **kwargs,
 ) -> EvidencePack:
     """
-    Unified web evidence function — routes to the active provider.
+    Unified web evidence function — delegates to Exa.ai.
 
-    Accepts BOTH Tavily-style params (search_depth, extract_depth) and
-    Exa-style params (search_type).  The router translates as needed.
+    Accepts legacy params (search_depth) for backward compatibility
+    and translates them to Exa-style params (search_type).
     """
     t0 = time.time()
-    provider = WEB_SEARCH_PROVIDER
     error_str = None
 
+    # Map legacy search_depth to Exa search_type
+    _DEPTH_TO_TYPE = {"advanced": "auto", "basic": "fast"}
+    search_type = kwargs.get("search_type") or _DEPTH_TO_TYPE.get(search_depth, "auto")
+
     try:
-        if provider == "exa":
-            from app.retrievers.exa_web import exa_web_evidence
-            from app.config import EXA_MAX_RESULTS
+        from app.retrievers.exa_web import exa_web_evidence
+        from app.config import EXA_MAX_RESULTS
 
-            # Translate Tavily params → Exa params
-            search_type = kwargs.get("search_type") or _DEPTH_TO_TYPE.get(search_depth, "auto")
-            pack = await exa_web_evidence(
-                question=question,
-                allowed_domains=allowed_domains,
-                api_key=api_key,
-                max_results=max_results or EXA_MAX_RESULTS,
-                fetch_top_n=fetch_top_n,
-                search_type=search_type,
-                chunks_per_source=chunks_per_source,
-            )
-        else:
-            try:
-                from app.retrievers.tavily_web import tavily_web_evidence
-            except (ImportError, ModuleNotFoundError):
-                raise RuntimeError(
-                    "WEB_SEARCH_PROVIDER=tavily but tavily-python is not installed. "
-                    "Install it with: pip install tavily-python  — or switch to exa."
-                )
-            from app.config import TAVILY_MAX_RESULTS
-
-            pack = await tavily_web_evidence(
-                question=question,
-                allowed_domains=allowed_domains,
-                api_key=api_key,
-                max_results=max_results or TAVILY_MAX_RESULTS,
-                fetch_top_n=fetch_top_n,
-                search_depth=search_depth,
-                chunks_per_source=chunks_per_source,
-                extract_depth=extract_depth,
-            )
-
+        pack = await exa_web_evidence(
+            question=question,
+            allowed_domains=allowed_domains,
+            api_key=api_key,
+            max_results=max_results or EXA_MAX_RESULTS,
+            fetch_top_n=fetch_top_n,
+            search_type=search_type,
+            chunks_per_source=chunks_per_source,
+        )
         return pack
 
     except Exception as e:
@@ -109,10 +70,8 @@ async def web_evidence(
 
     finally:
         elapsed = time.time() - t0
-
-        # Build log message
         parts = [
-            f"provider={provider}",
+            "provider=exa",
             f'query="{safe_truncate(question, 80)}"',
             f"latency={elapsed:.2f}s",
         ]
