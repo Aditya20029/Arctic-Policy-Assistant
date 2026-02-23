@@ -43,6 +43,15 @@ export interface ConfirmRequest {
   include_evidence: boolean;
 }
 
+export interface EvidenceGap {
+  gap_statement: string;
+  significance: string;
+  resolution_hint: string;
+  source: string;
+  gap_type: string;
+  related_finding_index?: number;
+}
+
 export interface ScenarioResult {
   status?: string;
   bluf?: string;
@@ -52,6 +61,7 @@ export interface ScenarioResult {
   key_findings?: string[];
   decision_matrix?: DecisionRow[];
   legal_caveats?: string[];
+  evidence_gaps?: EvidenceGap[];
   cross_country_impacts?: CrossCountryImpact[];
   risk?: RiskData;
   diagnostics?: DiagnosticsData;

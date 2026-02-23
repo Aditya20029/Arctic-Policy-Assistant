@@ -129,7 +129,7 @@ async def objective_aware_web_search(
                     allowed_domains,
                     api_key,
                     max_results=5,
-                    fetch_top_n=2,           # fewer URLs = faster extraction
+                    keep_top_n=2,            # fewer results = faster
                     search_depth="basic",     # fast search (supplemental); router maps to "keyword" for Exa
                     chunks_per_source=2,
                 ),

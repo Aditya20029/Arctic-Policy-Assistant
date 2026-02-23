@@ -196,6 +196,48 @@ _TITLE_COUNTRY_PATTERNS = [
 ]
 
 
+# ── Document type classification ──
+_DOC_TYPE_PATTERNS = [
+    (re.compile(r'treaty|convention|protocol|agreement|accord', re.I), 'treaty'),
+    (re.compile(r'\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation', re.I), 'legislation'),
+    (re.compile(r'strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security', re.I), 'strategy'),
+    (re.compile(r'journal|review|research|study|working\s*paper|thesis|dissertation', re.I), 'academic'),
+    (re.compile(r'analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony', re.I), 'commentary'),
+    (re.compile(r'news|press|release|statement|announcement|reuters|tass|xinhua', re.I), 'news'),
+]
+
+_INSTRUMENT_PATTERNS = [
+    (re.compile(r'unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos', re.I), 'UNCLOS'),
+    (re.compile(r'\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command', re.I), 'NATO'),
+    (re.compile(r'arctic\s*council|caff|eppr|pame|sdwg|amap', re.I), 'Arctic Council'),
+    (re.compile(r'\bimo\b|marpol|solas|polar\s*code|stcw|mepc', re.I), 'IMO'),
+    (re.compile(r'ilo\s*(convention)?\s*169|indigenous.*convention', re.I), 'ILO 169'),
+    (re.compile(r'svalbard|spitsbergen', re.I), 'Svalbard Treaty'),
+    (re.compile(r'un\s*charter|united\s*nations\s*charter', re.I), 'UN Charter'),
+    (re.compile(r'paris\s*agreement|unfccc|climate\s*convention', re.I), 'Paris Agreement'),
+    (re.compile(r'search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar', re.I), 'SAR Agreement'),
+    (re.compile(r'continental\s*shelf\s*commission|clcs|outer\s*limits', re.I), 'CLCS'),
+]
+
+
+def _classify_doc_type(title: str, url: str) -> str | None:
+    """Classify document type from title and URL patterns."""
+    combined = f"{title} {url}".lower()
+    for pat, doc_type in _DOC_TYPE_PATTERNS:
+        if pat.search(combined):
+            return doc_type
+    return None
+
+
+def _classify_instrument(title: str, url: str, content_preview: str = "") -> str | None:
+    """Classify which legal instrument/framework a document relates to."""
+    combined = f"{title} {url} {content_preview}".lower()
+    for pat, instrument in _INSTRUMENT_PATTERNS:
+        if pat.search(combined):
+            return instrument
+    return None
+
+
 def _detect_source_country(url: str, title: str = "") -> str | None:
     """Detect country from source URL patterns, falling back to title patterns.
 
@@ -232,11 +274,13 @@ def _content_hash(text: str) -> str:
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
 
 
-def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = ""):
+def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = "", content_preview: str = ""):
     country = _detect_source_country(final_url, title=title or "")
+    doc_type = _classify_doc_type(title or "", final_url)
+    instrument = _classify_instrument(title or "", final_url, content_preview)
     cur.execute(
-        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked) VALUES(?,?,?,?,?,?,?,?)",
-        (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at),
+        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked,doc_type,instrument) VALUES(?,?,?,?,?,?,?,?,?,?)",
+        (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at, doc_type, instrument),
     )
 
 
@@ -321,9 +365,9 @@ async def _process_html(
     async with stats.lock:
         cur = con.cursor()
         c_hash = _content_hash(r.text)
-        _store_source(cur, source_id, title, final_url, fetched_at, c_hash)
-        # Join HTML sections into full text then segment by legal/policy structure
         full_text = '\n\n'.join(sections)
+        _store_source(cur, source_id, title, final_url, fetched_at, c_hash, content_preview=full_text[:2000])
+        # Segment by legal/policy structure
         doc_sections = segment_document(full_text, title)
         parent_idx = 0
         for sec in doc_sections:
@@ -364,7 +408,9 @@ async def _process_pdf(
     async with stats.lock:
         cur = con.cursor()
         c_hash = _content_hash(r.content.hex())
-        _store_source(cur, source_id, title, final_url, fetched_at, c_hash)
+        # Build content preview from first few pages for instrument classification
+        pdf_preview = " ".join(text for _, text in pages[:3])[:2000]
+        _store_source(cur, source_id, title, final_url, fetched_at, c_hash, content_preview=pdf_preview)
         for page_num, page_text in pages:
             if not page_text.strip():
                 continue

@@ -20,7 +20,11 @@ CREATE TABLE IF NOT EXISTS sources(
     fetched_at  TEXT,
     country     TEXT,
     content_hash TEXT,
-    last_checked TEXT
+    last_checked TEXT,
+    doc_type    TEXT,
+    instrument  TEXT,
+    authority_tier INTEGER DEFAULT 3,
+    published_year INTEGER
 );
 
 -- Parent chunks: larger context windows (2048 chars) for LLM reasoning
@@ -129,7 +133,29 @@ CREATE INDEX IF NOT EXISTS idx_parent_chunks_source ON parent_chunks(source_id);
 CREATE INDEX IF NOT EXISTS idx_parent_chunks_section ON parent_chunks(section_path);
 CREATE INDEX IF NOT EXISTS idx_objectives_country ON objectives(country);
 CREATE INDEX IF NOT EXISTS idx_objectives_country_agency ON objectives(country, agency);
+CREATE INDEX IF NOT EXISTS idx_sources_doc_type ON sources(doc_type);
+CREATE INDEX IF NOT EXISTS idx_sources_instrument ON sources(instrument);
+CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier);
 """)
+
+# ── Migrations for existing databases ──
+# Add doc_type and instrument columns if they don't exist (safe for re-runs)
+for col in ("doc_type", "instrument"):
+    try:
+        cur.execute(f"ALTER TABLE sources ADD COLUMN {col} TEXT")
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+
+# Add authority_tier and published_year columns (safe for re-runs)
+for col, col_type, default in [
+    ("authority_tier", "INTEGER", "3"),
+    ("published_year", "INTEGER", None),
+]:
+    try:
+        default_clause = f" DEFAULT {default}" if default else ""
+        cur.execute(f"ALTER TABLE sources ADD COLUMN {col} {col_type}{default_clause}")
+    except sqlite3.OperationalError:
+        pass  # Column already exists
 
 con.commit()
 con.close()

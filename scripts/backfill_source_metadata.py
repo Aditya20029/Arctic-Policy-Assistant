@@ -1,0 +1,306 @@
+"""
+Backfill authority_tier, published_year, doc_type, and instrument
+for all existing sources in curated.db.
+
+Idempotent: uses COALESCE to preserve already-populated fields.
+Canonicalizes doc_type values to the standard taxonomy.
+
+Usage: python scripts/backfill_source_metadata.py
+"""
+import datetime
+import os
+import re
+import sqlite3
+import sys
+
+# Allow running from project root
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app.config import CURATED_DB_PATH
+from urllib.parse import urlparse
+
+
+# ── Canonical doc_type mapping ──
+# The ingest classifier emits short labels; we canonicalize to a stable taxonomy
+# so retrieval preferences never silently miss due to label mismatch.
+CANONICAL_DOC_TYPE: dict[str, str] = {
+    "treaty": "treaty_text",
+    "legislation": "statute_regulation",
+    "strategy": "official_policy_strategy",
+    "academic": "analysis_report",
+    "commentary": "analysis_report",
+    "news": "news",
+}
+
+# Valid canonical values (superset — includes types that aren't emitted by
+# the current classifier but may appear after manual edits or future classifiers)
+CANONICAL_DOC_TYPE_SET = frozenset({
+    "treaty_text",
+    "statute_regulation",
+    "official_policy_strategy",
+    "doctrine_manual",
+    "guidance_memo",
+    "press_release_statement",
+    "analysis_report",
+    "news",
+    "web_other",
+    "unknown",
+})
+
+
+def canonicalize_doc_type(raw: str | None) -> str:
+    """Canonicalize a raw doc_type label to the standard taxonomy."""
+    if not raw:
+        return "unknown"
+    raw_lower = raw.strip().lower()
+    # Already canonical?
+    if raw_lower in CANONICAL_DOC_TYPE_SET:
+        return raw_lower
+    # Map from ingest classifier output
+    mapped = CANONICAL_DOC_TYPE.get(raw_lower)
+    if mapped:
+        return mapped
+    return "unknown"
+
+
+# ── Classification patterns (reused from ingest_curated.py) ──
+
+_DOC_TYPE_PATTERNS = [
+    (re.compile(r'treaty|convention|protocol|agreement|accord', re.I), 'treaty'),
+    (re.compile(r'\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation', re.I), 'legislation'),
+    (re.compile(r'strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security', re.I), 'strategy'),
+    (re.compile(r'journal|review|research|study|working\s*paper|thesis|dissertation', re.I), 'academic'),
+    (re.compile(r'analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony', re.I), 'commentary'),
+    (re.compile(r'news|press|release|statement|announcement|reuters|tass|xinhua', re.I), 'news'),
+]
+
+_INSTRUMENT_PATTERNS = [
+    (re.compile(r'unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos', re.I), 'UNCLOS'),
+    (re.compile(r'\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command', re.I), 'NATO'),
+    (re.compile(r'arctic\s*council|caff|eppr|pame|sdwg|amap', re.I), 'Arctic Council'),
+    (re.compile(r'\bimo\b|marpol|solas|polar\s*code|stcw|mepc', re.I), 'IMO'),
+    (re.compile(r'ilo\s*(convention)?\s*169|indigenous.*convention', re.I), 'ILO 169'),
+    (re.compile(r'svalbard|spitsbergen', re.I), 'Svalbard Treaty'),
+    (re.compile(r'un\s*charter|united\s*nations\s*charter', re.I), 'UN Charter'),
+    (re.compile(r'paris\s*agreement|unfccc|climate\s*convention', re.I), 'Paris Agreement'),
+    (re.compile(r'search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar', re.I), 'SAR Agreement'),
+    (re.compile(r'continental\s*shelf\s*commission|clcs|outer\s*limits', re.I), 'CLCS'),
+]
+
+
+def _classify_doc_type(title: str, url: str) -> str | None:
+    """Classify document type from title and URL patterns."""
+    combined = f"{title} {url}".lower()
+    for pat, doc_type in _DOC_TYPE_PATTERNS:
+        if pat.search(combined):
+            return doc_type
+    return None
+
+
+def _classify_instrument(title: str, url: str) -> str | None:
+    """Classify which legal instrument/framework a document relates to."""
+    combined = f"{title} {url}".lower()
+    for pat, instrument in _INSTRUMENT_PATTERNS:
+        if pat.search(combined):
+            return instrument
+    return None
+
+
+# ── Domain trust patterns (reused from source_quality.py) ──
+
+_TRUSTED_TIER1_DOMAINS = re.compile(
+    r'\.gov$|\.gov\.\w+$|\.mil$|'
+    r'imo\.org$|un\.org$|nato\.int$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|'
+    r'regjeringen\.no$|stortinget\.no$|samediggi\.no$|government\.se$|riksdagen\.se$|'
+    r'government\.no$|norden\.org$|valtioneuvosto\.fi$|government\.is$|'
+    r'kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|'
+    r'gc\.ca$|canada\.ca$|npolar\.no$|fni\.no$|nupi\.no$|sipri\.org$'
+)
+
+_TRUSTED_TIER2_DOMAINS = re.compile(
+    r'csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|'
+    r'thearcticinstitute\.org$|highnorthnews\.com$|'
+    r'\.edu$|\.ac\.\w+$|reuters\.com$|bbc\.co\.uk$|bbc\.com$'
+)
+
+
+def _is_trusted_domain(url: str) -> int:
+    """Check domain trust level. Returns 1 (tier1), 2 (tier2), or 0 (unknown)."""
+    if not url:
+        return 0
+    try:
+        domain = urlparse(url).netloc.lower()
+    except Exception:
+        return 0
+    if _TRUSTED_TIER1_DOMAINS.search(domain):
+        return 1
+    if _TRUSTED_TIER2_DOMAINS.search(domain):
+        return 2
+    return 0
+
+
+# ── Authority tier derivation ──
+
+def _derive_authority_tier(doc_type: str | None, tier: str, url: str) -> int:
+    """Derive authority_tier from doc_type + source tier + domain trust.
+
+    Tier 1: Primary law (treaty_text, statute_regulation)
+            OR trusted domain (.gov/.mil/.int) with legal doc type
+    Tier 2: Official policy (official_policy_strategy, doctrine_manual, guidance_memo)
+            AND (curated OR trusted domain)
+    Tier 3: Everything else (analysis_report, news, unknown, web)
+    """
+    canonical = canonicalize_doc_type(doc_type)
+    domain_trust = _is_trusted_domain(url)
+
+    # Tier 1: primary law
+    if canonical in ("treaty_text", "statute_regulation"):
+        return 1
+
+    # Tier 1: trusted domain with strong doc_type signal
+    if domain_trust == 1 and canonical in ("official_policy_strategy", "doctrine_manual", "guidance_memo"):
+        return 1
+
+    # Tier 2: official policy from curated or trusted sources
+    if canonical in ("official_policy_strategy", "doctrine_manual", "guidance_memo"):
+        if tier == "curated" or domain_trust <= 2:
+            return 2
+
+    # Tier 2: curated sources from trusted domains even without strong doc_type
+    if tier == "curated" and domain_trust == 1:
+        return 2
+
+    # Tier 3: everything else
+    return 3
+
+
+# ── Published year extraction ──
+
+_YEAR_PATTERN = re.compile(r'\b(19\d{2}|20\d{2})\b')
+_CURRENT_YEAR = datetime.datetime.now().year
+
+
+def _extract_year(title: str, url: str) -> int | None:
+    """Extract published year from title or URL.
+
+    Checks title first (highest confidence), then URL path.
+    Clamps to 1945–current_year+1 to prevent garbage.
+    """
+    for text in [title or "", url or ""]:
+        match = _YEAR_PATTERN.search(text)
+        if match:
+            year = int(match.group(1))
+            if 1945 <= year <= _CURRENT_YEAR + 1:
+                return year
+    return None
+
+
+# ── Main backfill ──
+
+def backfill(db_path: str):
+    """Backfill metadata for all sources with missing fields.
+
+    Idempotent: uses COALESCE to preserve already-populated values.
+    """
+    if not os.path.exists(db_path):
+        print(f"Database not found: {db_path}")
+        return
+
+    con = sqlite3.connect(db_path)
+    con.row_factory = sqlite3.Row
+
+    # Ensure columns exist (safe migration)
+    for col, col_type, default in [
+        ("doc_type", "TEXT", None),
+        ("instrument", "TEXT", None),
+        ("authority_tier", "INTEGER", "3"),
+        ("published_year", "INTEGER", None),
+    ]:
+        try:
+            default_clause = f" DEFAULT {default}" if default else ""
+            con.execute(f"ALTER TABLE sources ADD COLUMN {col} {col_type}{default_clause}")
+        except sqlite3.OperationalError:
+            pass
+
+    # Ensure index
+    try:
+        con.execute("CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier)")
+    except Exception:
+        pass
+
+    con.commit()
+
+    # Fetch all sources that may need classification
+    rows = con.execute(
+        "SELECT source_id, title, canonical_url, tier, doc_type, instrument, "
+        "authority_tier, published_year FROM sources"
+    ).fetchall()
+
+    updated = 0
+    skipped = 0
+
+    for row in rows:
+        sid = row["source_id"]
+        title = row["title"] or ""
+        url = row["canonical_url"] or ""
+        tier = row["tier"] or "web"
+
+        # Classify
+        raw_doc_type = _classify_doc_type(title, url)
+        canonical_dt = canonicalize_doc_type(raw_doc_type)
+        instrument = _classify_instrument(title, url)
+        authority_tier = _derive_authority_tier(raw_doc_type, tier, url)
+        published_year = _extract_year(title, url)
+
+        # Check if anything needs updating
+        existing_dt = row["doc_type"]
+        existing_inst = row["instrument"]
+        existing_tier = row["authority_tier"]
+        existing_year = row["published_year"]
+
+        needs_update = False
+        if not existing_dt and canonical_dt != "unknown":
+            needs_update = True
+        if not existing_inst and instrument:
+            needs_update = True
+        if existing_tier is None or existing_tier == 3:
+            if authority_tier < 3:
+                needs_update = True
+        if not existing_year and published_year:
+            needs_update = True
+
+        # Also canonicalize existing doc_type if it's in raw form
+        if existing_dt and existing_dt in CANONICAL_DOC_TYPE:
+            canonical_dt = canonicalize_doc_type(existing_dt)
+            needs_update = True
+
+        if not needs_update:
+            skipped += 1
+            continue
+
+        # Update with COALESCE to preserve existing values
+        con.execute(
+            """UPDATE sources SET
+                doc_type = CASE
+                    WHEN doc_type IS NULL OR doc_type = '' THEN ?
+                    WHEN doc_type IN ('treaty','legislation','strategy','academic','commentary','news') THEN ?
+                    ELSE doc_type
+                END,
+                instrument = COALESCE(NULLIF(instrument, ''), ?),
+                authority_tier = CASE
+                    WHEN authority_tier IS NULL OR authority_tier = 3 THEN MIN(COALESCE(authority_tier, 3), ?)
+                    ELSE authority_tier
+                END,
+                published_year = COALESCE(published_year, ?)
+            WHERE source_id = ?""",
+            (canonical_dt, canonical_dt, instrument, authority_tier, published_year, sid),
+        )
+        updated += 1
+
+    con.commit()
+    con.close()
+    print(f"Backfilled {updated} sources ({skipped} already populated, {len(rows)} total)")
+
+
+if __name__ == "__main__":
+    backfill(CURATED_DB_PATH)

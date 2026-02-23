@@ -30,8 +30,19 @@ def _safe_float(name: str, default: str) -> float:
 
 OPENAI_API_KEY = must_env("OPENAI_API_KEY")
 
-# Web search provider (Exa.ai)
-EXA_API_KEY = must_env("EXA_API_KEY")
+# Web search provider selection: "exa" (default) or "tavily"
+WEB_SEARCH_PROVIDER = os.getenv("WEB_SEARCH_PROVIDER", "exa").lower().strip()
+
+# Exa.ai (required if WEB_SEARCH_PROVIDER=exa)
+EXA_API_KEY = os.getenv("EXA_API_KEY", "")
+
+# Tavily (required if WEB_SEARCH_PROVIDER=tavily)
+TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
+
+if WEB_SEARCH_PROVIDER == "exa" and not EXA_API_KEY:
+    raise RuntimeError("WEB_SEARCH_PROVIDER=exa but EXA_API_KEY is not set")
+if WEB_SEARCH_PROVIDER == "tavily" and not TAVILY_API_KEY:
+    raise RuntimeError("WEB_SEARCH_PROVIDER=tavily but TAVILY_API_KEY is not set")
 
 ALLOWLIST_PATH = os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml")
 SOURCE_REGISTRY_PATH = os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv")
@@ -77,6 +88,11 @@ RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "30")
 
 # Feature flags (operational toggles)
 RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() in ("true", "1", "yes")
+QUERY_ROUTING_ENABLED = os.getenv("QUERY_ROUTING_ENABLED", "true").lower() in ("true", "1", "yes")
+METADATA_FILTER_ENABLED = os.getenv("METADATA_FILTER_ENABLED", "true").lower() in ("true", "1", "yes")
+AUTHORITY_FIRST_ENABLED = os.getenv("AUTHORITY_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
+CLAIM_AUDIT_ENABLED = os.getenv("CLAIM_AUDIT_ENABLED", "true").lower() in ("true", "1", "yes")
+CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "12.0")
 EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "16")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
@@ -90,7 +106,10 @@ MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "3")
 
 # Web search tuning — Exa.ai
 EXA_MAX_RESULTS = _safe_int("EXA_MAX_RESULTS", "12")
-EXA_CONTENTS_TIMEOUT_S = _safe_float("EXA_CONTENTS_TIMEOUT_S", "25.0")
+
+# Web search tuning — Tavily
+TAVILY_MAX_RESULTS = _safe_int("TAVILY_MAX_RESULTS", "8")
+TAVILY_EXTRACT_TIMEOUT_S = _safe_float("TAVILY_EXTRACT_TIMEOUT_S", "25.0")
 
 # ── Langfuse LLM Observability ──
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")

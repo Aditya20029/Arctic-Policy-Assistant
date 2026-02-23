@@ -1,3 +1,4 @@
+import functools
 import logging
 import os
 import re
@@ -5,6 +6,7 @@ import sqlite3
 import json
 import struct
 import threading
+import time as _time_module
 from collections import defaultdict
 
 import numpy as np
@@ -261,10 +263,11 @@ def _legal_anchor_rewrite(query: str) -> str:
     return query + " " + " ".join(unique)
 
 
-def _rewrite_queries(query: str) -> list[str]:
+def _rewrite_queries_fallback(query: str) -> list[str]:
     """
     Generate up to 3 deterministic query variants for multi-query RRF.
     No LLM calls — all rewrites are rule-based.
+    Used as fallback when LLM query understanding is unavailable.
 
     1. Original (broad semantic + BM25 coverage)
     2. Keyword-only (entity extraction → precise BM25)
@@ -283,14 +286,152 @@ def _rewrite_queries(query: str) -> list[str]:
     return queries
 
 
+# ── LLM-powered query understanding (HyDE + decomposition in one call) ──
+_QUERY_UNDERSTANDING_PROMPT = """Given this Arctic policy question, provide:
+1. A hypothetical policy document paragraph (150-200 words) that would appear in an official government policy document, treaty, or report answering this question. Use formal policy language, cite specific legal frameworks where relevant. Do NOT say "I" or address the reader.
+2. 3-5 focused search sub-queries targeting different aspects (legal framework, country policy, specific treaty, enforcement mechanism, historical precedent, etc.). Each sub-query should be under 100 words.
+3. Classify the query type:
+   - "legal_provision": Asks about specific legal text, treaty articles, or statutory provisions (e.g., "What does UNCLOS Article 234 say?")
+   - "comparison": Compares policies, positions, or capabilities across countries (e.g., "Compare US and Russia Arctic strategies")
+   - "factual": Asks for specific facts, numbers, dates, or status (e.g., "How many icebreakers does Russia have?")
+   - "analytical": Asks for analysis, implications, risks, or geopolitical assessment (e.g., "What are the geopolitical risks of Arctic militarization?")
+
+Question: {query}
+
+Return JSON: {{"hypothetical_document": "...", "sub_queries": ["...", "..."], "query_type": "..."}}"""
+
+_QUERY_UNDERSTANDING_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "hypothetical_document": {"type": "string"},
+        "sub_queries": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "query_type": {
+            "type": "string",
+            "enum": ["legal_provision", "comparison", "factual", "analytical"],
+        },
+    },
+    "required": ["hypothetical_document", "sub_queries", "query_type"],
+    "additionalProperties": False,
+}
+
+_VALID_QUERY_TYPES = {"legal_provision", "comparison", "factual", "analytical"}
+
+# Cache for query understanding results (avoids redundant LLM calls)
+_query_understanding_cache: dict[str, tuple[float, dict | None]] = {}
+_query_understanding_cache_lock = threading.Lock()
+_QU_CACHE_TTL = 3600.0  # 1 hour
+_QU_CACHE_MAX = 128
+_QU_TIMEOUT = 3.0  # seconds — fast timeout for non-blocking retrieval
+
+
+def _query_understanding(query: str) -> dict | None:
+    """Use gpt-5-nano to generate a HyDE document + decomposed sub-queries in one call.
+
+    Returns dict with keys: hypothetical_document (str), sub_queries (list[str])
+    Returns None on failure (caller falls back to rule-based rewriting).
+    """
+    normalized = query.strip().lower()[:500]
+    now = _time_module.time()
+
+    # Check cache
+    with _query_understanding_cache_lock:
+        if normalized in _query_understanding_cache:
+            ts, result = _query_understanding_cache[normalized]
+            if now - ts < _QU_CACHE_TTL:
+                log.debug("Query understanding cache hit: %s...", query[:40])
+                return result
+            else:
+                del _query_understanding_cache[normalized]
+
+    try:
+        client = _get_sync_openai_client()
+        prompt = _QUERY_UNDERSTANDING_PROMPT.format(query=query[:500])
+
+        resp = client.responses.create(
+            model="gpt-5-nano",
+            input=[
+                {"role": "user", "content": prompt},
+            ],
+            reasoning={"effort": "minimal"},
+            max_output_tokens=600,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "query_understanding",
+                    "strict": True,
+                    "schema": _QUERY_UNDERSTANDING_SCHEMA,
+                }
+            },
+            timeout=_QU_TIMEOUT,
+        )
+
+        raw = getattr(resp, "output_text", None)
+        if not raw:
+            output = getattr(resp, "output", None) or []
+            if output:
+                content = getattr(output[0], "content", None) or []
+                if content:
+                    raw = getattr(content[0], "text", None)
+
+        if not raw:
+            log.warning("Query understanding returned no text")
+            result = None
+        else:
+            parsed = json.loads(raw)
+            hyde_doc = parsed.get("hypothetical_document", "")
+            sub_queries = parsed.get("sub_queries", [])
+
+            # Validate
+            if not hyde_doc or len(hyde_doc) < 50:
+                log.warning("Query understanding: HyDE doc too short (%d chars)", len(hyde_doc))
+                hyde_doc = None
+
+            if not sub_queries or len(sub_queries) < 2:
+                log.warning("Query understanding: too few sub-queries (%d)", len(sub_queries))
+                result = None
+            else:
+                # Cap at 5 sub-queries and ensure they're non-empty strings
+                sub_queries = [q.strip() for q in sub_queries[:5] if q and len(q.strip()) > 10]
+                if len(sub_queries) < 2:
+                    result = None
+                else:
+                    query_type = parsed.get("query_type", "analytical")
+                    if query_type not in _VALID_QUERY_TYPES:
+                        query_type = "analytical"
+
+                    result = {
+                        "hypothetical_document": hyde_doc,
+                        "sub_queries": sub_queries,
+                        "query_type": query_type,
+                    }
+                    log.info("Query understanding: HyDE=%d chars, %d sub-queries, type=%s",
+                             len(hyde_doc) if hyde_doc else 0, len(sub_queries), query_type)
+
+    except Exception as e:
+        log.info("Query understanding failed (%s: %s) — falling back to rule-based", type(e).__name__, e)
+        result = None
+
+    # Cache result (even None to avoid repeated failures)
+    with _query_understanding_cache_lock:
+        if len(_query_understanding_cache) >= _QU_CACHE_MAX:
+            oldest_key = min(_query_understanding_cache, key=lambda k: _query_understanding_cache[k][0])
+            del _query_understanding_cache[oldest_key]
+        _query_understanding_cache[normalized] = (now, result)
+
+    return result
+
+
 def _evidence_pre_gate(
     rrf_scores: dict[str, float],
     primary_bm25_ids: list[str],
     primary_vec_ids: list[str],
     sorted_merged: list[dict],
-    top_rrf_threshold: float = 0.015,
+    top_rrf_threshold: float = 0.030,
     min_sources: int = 2,
-    jaccard_threshold: float = 0.1,
+    jaccard_threshold: float = 0.18,
 ) -> dict:
     """
     3-signal pre-gate: detect weak/narrow evidence before LLM evaluation.
@@ -371,7 +512,7 @@ def _apply_country_filter(
     merged: dict[str, dict],
     country_source_ids: set[str],
     pass1_min_k: int = 5,
-    fallback_penalty: float = 0.20,
+    fallback_penalty: float = 0.35,
 ) -> tuple[dict[str, dict], str]:
     """Hard country filter with automatic Pass-2 fallback.
 
@@ -398,14 +539,255 @@ def _apply_country_filter(
     return result, 'pass2'
 
 
+# ── Instrument/treaty detection for metadata-first filtering ──
+_QUERY_INSTRUMENT_PATTERNS: list[tuple[re.Pattern, str]] = [
+    (re.compile(r'\bunclos\b|law\s+of\s+the\s+sea|montego\s+bay|article\s+\d+.*unclos', re.I), 'UNCLOS'),
+    (re.compile(r'\bnato\b|north\s+atlantic|collective\s+defense', re.I), 'NATO'),
+    (re.compile(r'\barctic\s+council\b|caff|eppr|pame|sdwg|amap', re.I), 'Arctic Council'),
+    (re.compile(r'\bimo\b|polar\s+code|marpol|solas', re.I), 'IMO'),
+    (re.compile(r'\bsvalbard\b|spitsbergen', re.I), 'Svalbard Treaty'),
+    (re.compile(r'\bilo\s*(convention)?\s*169\b|indigenous.*convention', re.I), 'ILO 169'),
+    (re.compile(r'\bun\s+charter\b|united\s+nations\s+charter', re.I), 'UN Charter'),
+    (re.compile(r'\bparis\s+agreement\b|unfccc|climate\s+convention', re.I), 'Paris Agreement'),
+    (re.compile(r'\bsar\s+agreement\b|search\s+and\s+rescue', re.I), 'SAR Agreement'),
+]
+
+_INSTRUMENT_BOOST = 1.3  # 30% RRF score boost for chunks from matching instrument
+
+
+# ── Query-type classification (rule-based fallback) ──
+_LEGAL_PROVISION_PATTERN = re.compile(
+    r'\b(article\s+\d+|section\s+\d+|paragraph\s+\d+|provision|clause|'
+    r'what\s+does\s+.*\s+say|text\s+of|exact\s+wording|stipulate[sd]?|prescribe[sd]?)\b',
+    re.I,
+)
+
+_COMPARISON_PATTERN = re.compile(
+    r'\b(compar[ei]|differ|contrast|versus|vs\.?|between\s+\w+\s+and|'
+    r'similarities|distinction|'
+    r'(?:US|Russia|Norway|Canada|Denmark|China|Sweden|Finland|Iceland)'
+    r'\s+(?:and|vs\.?)\s+'
+    r'(?:US|Russia|Norway|Canada|Denmark|China|Sweden|Finland|Iceland))\b',
+    re.I,
+)
+
+_FACTUAL_PATTERN = re.compile(
+    r'\b(how\s+many|how\s+much|when\s+(?:did|was|is|were)|where\s+is|'
+    r'what\s+(?:is|are|was|were)\s+the\s+(?:number|count|date|status|name|list|size|total)|'
+    r'does\s+\w+\s+have|is\s+there\s+a|how\s+large)\b',
+    re.I,
+)
+
+
+def _classify_query_type_fallback(query: str) -> str:
+    """Rule-based query type classification when LLM is unavailable.
+
+    Returns one of: 'legal_provision', 'comparison', 'factual', 'analytical'.
+    Defaults to 'analytical' (broadest retrieval) when uncertain.
+    """
+    if _LEGAL_PROVISION_PATTERN.search(query):
+        return "legal_provision"
+    if _COMPARISON_PATTERN.search(query):
+        return "comparison"
+    if _FACTUAL_PATTERN.search(query):
+        return "factual"
+    return "analytical"
+
+
+# ── Query-type routing profiles ──
+# Each profile adjusts retrieval behavior for optimal results per query type.
+_QUERY_ROUTING_PROFILES: dict[str, dict] = {
+    "legal_provision": {
+        "k_multiplier": 0.75,        # fewer chunks (precise text)
+        "fetch_k_multiplier": 2,      # but search deeper for exact match
+        "instrument_boost": 1.5,      # 50% boost — instrument match critical
+        "pre_gate_threshold": 0.025,  # slightly lower — legal text may be sparse
+        "max_per_source": 4,
+    },
+    "comparison": {
+        "k_multiplier": 1.5,          # need chunks from multiple countries
+        "fetch_k_multiplier": 4,      # search broadly across sources
+        "instrument_boost": 1.0,      # no instrument boost (cross-cutting)
+        "pre_gate_threshold": 0.020,  # lower — comparison is inherently scattered
+        "max_per_source": 3,          # tighter cap for source diversity
+    },
+    "factual": {
+        "k_multiplier": 0.5,          # fewer chunks needed
+        "fetch_k_multiplier": 2,
+        "instrument_boost": 1.3,      # standard
+        "pre_gate_threshold": 0.035,  # higher — factual needs confident retrieval
+        "max_per_source": 4,
+    },
+    "analytical": {
+        "k_multiplier": 1.0,          # standard (default / current behavior)
+        "fetch_k_multiplier": 3,
+        "instrument_boost": 1.3,      # standard
+        "pre_gate_threshold": 0.030,  # standard
+        "max_per_source": 4,
+    },
+}
+
+
+def _extract_query_constraints(query: str) -> dict:
+    """Extract metadata constraints (instrument/treaty) from query text.
+
+    Returns dict with optional 'instrument' key if a specific legal framework
+    is detected in the query.
+    """
+    constraints = {}
+    for pat, instrument in _QUERY_INSTRUMENT_PATTERNS:
+        if pat.search(query):
+            constraints["instrument"] = instrument
+            break
+    return constraints
+
+
+def _resolve_instrument_source_ids(con, instrument: str) -> set[str]:
+    """Return source_ids whose instrument column matches the target.
+
+    Case-insensitive matching. Returns empty set if instrument column
+    doesn't exist or has no matching data.
+    """
+    try:
+        rows = con.execute(
+            "SELECT source_id FROM sources WHERE LOWER(instrument) = LOWER(?)",
+            (instrument,),
+        ).fetchall()
+        return {r["source_id"] for r in rows}
+    except Exception:
+        return set()
+
+
+def _resolve_doc_type_source_ids(con, doc_types: list[str]) -> set[str]:
+    """Return source_ids whose doc_type matches any of the given canonical types."""
+    if not doc_types:
+        return set()
+    try:
+        ph = ','.join('?' for _ in doc_types)
+        rows = con.execute(
+            f"SELECT source_id FROM sources WHERE LOWER(doc_type) IN ({ph})",
+            [dt.lower() for dt in doc_types],
+        ).fetchall()
+        return {r["source_id"] for r in rows}
+    except Exception:
+        return set()
+
+
+def _resolve_authority_tier_source_ids(con, max_tier: int) -> set[str]:
+    """Return source_ids with authority_tier <= max_tier (lower = more authoritative)."""
+    try:
+        rows = con.execute(
+            "SELECT source_id FROM sources WHERE authority_tier IS NOT NULL AND authority_tier <= ?",
+            (max_tier,),
+        ).fetchall()
+        return {r["source_id"] for r in rows}
+    except Exception:
+        return set()
+
+
+# ── Doc_type preference per query type (uses canonical values from backfill) ──
+_DOC_TYPE_PREFERENCE: dict[str, list[str]] = {
+    "legal_provision": ["treaty_text", "statute_regulation"],
+    "comparison": [],  # all doc_types equally relevant for cross-country comparison
+    "factual": ["official_policy_strategy", "treaty_text", "statute_regulation"],
+    "analytical": ["official_policy_strategy", "analysis_report"],
+}
+
+# RRF rank credit quantum — used for additive metadata boosts to keep
+# semantics consistent across BM25 and vector retrievers.
+# Equivalent to improving rank by N positions in RRF merge.
+_RRF_K = 60  # standard RRF constant (must match the one used in curated_retrieve)
+_RANK_CREDIT_DOC_TYPE = 3  # rank positions improvement for preferred doc_type
+_RANK_CREDIT_TIER1 = 4     # rank positions improvement for Tier 1 authority
+_RANK_CREDIT_TIER2 = 2     # rank positions improvement for Tier 2 authority
+
+# ── Authority-first retrieval mode ──
+# For legal_provision queries with explicit instrument mentions, require primary
+# legal authority sources (tier ≤ 2 + primary doc_types) before falling back to
+# commentary/analysis.  Phase-2 fallback restores the full merged set if the
+# authority set yields fewer than _AUTHORITY_FIRST_MIN_K chunks.
+_AUTHORITY_FIRST_MIN_K = 5
+_AUTHORITY_FIRST_DOC_TYPES = frozenset({
+    "treaty_text", "statute_regulation", "doctrine_manual", "guidance_memo",
+})
+
+
+# ── Conditional expansion heuristics ──
+_EXPANSION_TRIGGERS = re.compile(
+    r'\b(it|its|they|them|their|this|these|those|such|said|the\s+above|aforementioned'
+    r'|herein|thereof|therein|pursuant|provided\s+that|subject\s+to|notwithstanding'
+    r'|paragraph\s+\d+|article\s+\d+|section\s+\d+)\b',
+    re.I,
+)
+
+_TRUNCATION_SIGNALS = re.compile(
+    r'^[a-z]|^\d+\)|^\([a-z]\)|^and\b|^or\b|^but\b|^however\b|^provided\b|^unless\b',
+)
+
+
+def _needs_expansion(chunk_text: str) -> bool:
+    """Check if a chunk has unresolved references or truncated boundaries
+    that would benefit from sibling context.
+
+    Returns True if expansion is recommended (default-safe: expands when in doubt).
+    """
+    if not chunk_text or len(chunk_text) < 50:
+        return True  # Too short — needs context
+
+    # Check for unresolved references (pronouns, legal cross-refs)
+    if _EXPANSION_TRIGGERS.search(chunk_text):
+        return True
+
+    # Check if chunk starts mid-sentence (truncated at boundary)
+    first_line = chunk_text.strip().split('\n')[0].strip()
+    if _TRUNCATION_SIGNALS.match(first_line):
+        return True
+
+    return False
+
+
+_VEC_RRF_WEIGHT = 1.5  # Vector results weighted 1.5x in RRF fusion (Anthropic research validated)
+
+
+def _corrective_reformulate(query: str, gate: dict) -> str | None:
+    """Generate a broader/simpler query when retrieval fails the pre-gate.
+
+    Uses gate signals to pick the reformulation strategy:
+    - agreement_weak → BM25 and vector disagree → broaden with domain keywords
+    - score_weak → weak scores overall → inject legal anchors for better recall
+    - default → append Arctic policy context
+
+    No LLM call — pure rule-based broadening for zero latency.
+    Returns None if no useful reformulation is possible.
+    """
+    signals = gate.get("signals", {})
+
+    if signals.get("agreement_weak"):
+        # BM25 and vector disagree — try broader keyword query with domain context
+        broadened = _keyword_rewrite(query)
+        if broadened and broadened != query:
+            return broadened + " Arctic policy international"
+        return query + " Arctic policy"
+
+    if signals.get("score_weak"):
+        # Weak scores overall — inject legal anchors for better recall
+        anchored = _legal_anchor_rewrite(_keyword_rewrite(query))
+        if anchored and anchored != query:
+            return anchored
+        return _keyword_rewrite(query) + " Arctic international law"
+
+    # Default: broaden with domain context
+    return query + " Arctic international law policy"
+
+
 def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
     """
     Multi-query hybrid BM25 + vector retrieval with structure-aware ranking.
 
-    Generates 3 deterministic query rewrites (original, keyword-only, legal-anchor)
-    and retrieves BM25 + vector results for each. All ranked lists are fused via RRF.
-    A 3-signal pre-gate (score + diversity + BM25/vector agreement) flags
-    INSUFFICIENT_EVIDENCE before expensive LLM evaluation.
+    Uses LLM-powered query understanding (HyDE + decomposition) when available,
+    falling back to rule-based rewrites. All ranked lists are fused via RRF with
+    vector results weighted 1.5x. A 3-signal pre-gate flags INSUFFICIENT_EVIDENCE
+    before expensive LLM evaluation, with one corrective retrieval retry.
     Falls back to BM25-only if embeddings are not available.
     """
     if not os.path.exists(db_path):
@@ -417,9 +799,29 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     if not query:
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "empty_query"})
 
-    # Generate 3 deterministic query rewrites for multi-query RRF
-    query_variants = _rewrite_queries(query)
-    fetch_k = min(k * 3, 60)
+    # ── LLM query understanding (HyDE + decomposition + type classification) or rule-based fallback ──
+    qu_result = _query_understanding(query)
+    hyde_doc = None
+    if qu_result:
+        query_variants = qu_result["sub_queries"]
+        hyde_doc = qu_result.get("hypothetical_document")
+        query_type = qu_result.get("query_type", "analytical")
+        qu_mode = "llm"
+    else:
+        query_variants = _rewrite_queries_fallback(query)
+        query_type = _classify_query_type_fallback(query)
+        qu_mode = "rule_based"
+
+    # ── Apply query-type routing profile ──
+    from app.config import QUERY_ROUTING_ENABLED
+    if QUERY_ROUTING_ENABLED:
+        profile = _QUERY_ROUTING_PROFILES.get(query_type, _QUERY_ROUTING_PROFILES["analytical"])
+    else:
+        profile = _QUERY_ROUTING_PROFILES["analytical"]  # standard behavior
+
+    effective_k = max(4, int(k * profile["k_multiplier"]))
+    fetch_k = min(effective_k * profile["fetch_k_multiplier"], 80)
+    log.debug("query_type=%s k=%d->%d fetch_k=%d", query_type, k, effective_k, fetch_k)
 
     try:
         from app.db_pool import get_connection
@@ -477,9 +879,13 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             if q_idx == 0:
                 primary_bm25_ids = [r["chunk_id"] for r in bm25_rows]
 
-            # Vector retrieval
+            # Vector retrieval — use HyDE embedding when available (first variant only)
             if has_embeddings:
-                q_emb = _get_query_embedding(q_variant)
+                if q_idx == 0 and hyde_doc:
+                    # HyDE: embed the hypothetical document for better semantic matching
+                    q_emb = _get_query_embedding(hyde_doc)
+                else:
+                    q_emb = _get_query_embedding(q_variant)
                 if q_emb is not None:
                     saved_factory = con.row_factory
                     try:
@@ -490,7 +896,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     total_vec_hits += len(vec_results)
                     vec_sorted = sorted(vec_results, key=lambda x: -x[1])
                     for rank, (cid, _) in enumerate(vec_sorted):
-                        rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+                        # Vector results weighted higher (1.5x) — validated by research
+                        rrf_scores[cid] = rrf_scores.get(cid, 0) + _VEC_RRF_WEIGHT / (RRF_K + rank + 1)
                     if q_idx == 0:
                         primary_vec_ids = [cid for cid, _ in vec_sorted]
 
@@ -519,6 +926,15 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             if cid in chunk_data:
                 merged[cid] = {**chunk_data[cid], "hybrid_score": score}
 
+        # Pre-compute query constraints (reused by authority-first, instrument boost/filter)
+        from app.config import AUTHORITY_FIRST_ENABLED, METADATA_FILTER_ENABLED
+        query_constraints = _extract_query_constraints(query)
+
+        # Initialize authority-first diagnostics
+        authority_first_mode = False
+        authority_first_pass = 0   # 0=not eligible, 1=applied, 2=fallback
+        authority_first_reason = "not_eligible"
+
         # ── Hard country filter (Pass 1 strict / Pass 2 fallback) ──
         country_pass = 'no_filter'
         if country_filter:
@@ -526,25 +942,234 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             merged, country_pass = _apply_country_filter(merged, country_source_ids)
             log.debug("country_filter=%s pass=%s chunks=%d", country_filter, country_pass, len(merged))
 
+        # ── Authority-first hard filter (AFTER country filter) ──
+        # For legal_provision queries with explicit instrument mention, restrict to
+        # primary legal authority sources (tier ≤ 2 + primary doc_types).
+        # Falls back to full post-country set if authority-only < _AUTHORITY_FIRST_MIN_K.
+        # Placed after country filter so min_k reflects the actual country-scoped pool.
+        _af_instrument = query_constraints.get("instrument")
+
+        if (AUTHORITY_FIRST_ENABLED and METADATA_FILTER_ENABLED
+                and query_type == "legal_provision" and _af_instrument):
+            authority_first_mode = True
+            # Resolve authority sets
+            af_tier1_ids = _resolve_authority_tier_source_ids(con, 1)
+            af_tier2_ids = _resolve_authority_tier_source_ids(con, 2)
+            af_authority_ids = af_tier1_ids | af_tier2_ids  # tier ≤ 2
+            af_doctype_ids = _resolve_doc_type_source_ids(con, list(_AUTHORITY_FIRST_DOC_TYPES))
+            af_primary_ids = af_authority_ids & af_doctype_ids  # must be BOTH authority AND primary doc_type
+
+            # Further restrict by instrument if detected
+            af_instrument_ids = _resolve_instrument_source_ids(con, _af_instrument)
+            if af_instrument_ids:
+                af_primary_ids = af_primary_ids & af_instrument_ids
+
+            # Phase 1: filter post-country merged to authority-only
+            af_filtered = {cid: e for cid, e in merged.items()
+                           if e["source_id"] in af_primary_ids}
+
+            if len(af_filtered) >= _AUTHORITY_FIRST_MIN_K:
+                merged = af_filtered
+                authority_first_pass = 1
+                authority_first_reason = "applied"
+                log.info("authority_first: APPLIED — %d chunks from %d primary sources (post-country)",
+                         len(af_filtered), len({e["source_id"] for e in af_filtered.values()}))
+            else:
+                # Phase 2: insufficient authority hits — keep post-country merged intact
+                authority_first_pass = 2
+                authority_first_reason = "insufficient_hits"
+                log.info("authority_first: FALLBACK — only %d authority chunks post-country (need %d)",
+                         len(af_filtered), _AUTHORITY_FIRST_MIN_K)
+
+        # ── Metadata filter (instrument/treaty boost) ──
+        # query_constraints already computed above (before authority-first filter)
+        instrument_boosted = False
+        instrument_source_ids = set()
+        if query_constraints.get("instrument"):
+            target_instrument = query_constraints["instrument"]
+            instrument_source_ids = _resolve_instrument_source_ids(con, target_instrument)
+            if instrument_source_ids:
+                for cid, entry in merged.items():
+                    if entry["source_id"] in instrument_source_ids:
+                        entry["hybrid_score"] *= profile["instrument_boost"]
+                instrument_boosted = True
+                log.debug("instrument_boost=%s sources=%d", target_instrument, len(instrument_source_ids))
+
+        # ── Hard instrument filter (legal_provision + explicit mention only) ──
+        instrument_hard_filter = False
+        instrument_hard_filter_reason = "no_instrument"
+        # METADATA_FILTER_ENABLED already imported above
+        if METADATA_FILTER_ENABLED:
+            if not query_constraints.get("instrument"):
+                instrument_hard_filter_reason = "no_instrument"
+            elif query_type != "legal_provision":
+                instrument_hard_filter_reason = "not_legal_provision"
+            elif instrument_boosted and instrument_source_ids:
+                # Count instrument-matching chunks remaining after country filter
+                inst_matching = {cid: e for cid, e in merged.items()
+                                 if e["source_id"] in instrument_source_ids}
+                if len(inst_matching) >= 3:
+                    merged = inst_matching
+                    instrument_hard_filter = True
+                    instrument_hard_filter_reason = "applied"
+                    log.debug("instrument_hard_filter: kept %d chunks", len(merged))
+                else:
+                    instrument_hard_filter_reason = "insufficient_hits"
+
+            # ── Doc_type preference boost (additive rank credit) ──
+            doc_type_boosted = False
+            preferred_doc_types = _DOC_TYPE_PREFERENCE.get(query_type, [])
+            if preferred_doc_types:
+                doc_type_source_ids = _resolve_doc_type_source_ids(con, preferred_doc_types)
+                if doc_type_source_ids:
+                    rank_credit = _RANK_CREDIT_DOC_TYPE / (_RRF_K + 1)
+                    for cid, entry in merged.items():
+                        if entry["source_id"] in doc_type_source_ids:
+                            entry["hybrid_score"] += rank_credit
+                    doc_type_boosted = True
+                    log.debug("doc_type_boost: %s, matching_sources=%d",
+                              preferred_doc_types, len(doc_type_source_ids))
+
+            # ── Authority tier boost (additive rank credit) ──
+            authority_boosted = False
+            tier1_source_ids = _resolve_authority_tier_source_ids(con, 1)
+            tier2_source_ids = _resolve_authority_tier_source_ids(con, 2) - tier1_source_ids
+            if tier1_source_ids or tier2_source_ids:
+                t1_credit = _RANK_CREDIT_TIER1 / (_RRF_K + 1)
+                t2_credit = _RANK_CREDIT_TIER2 / (_RRF_K + 1)
+                for cid, entry in merged.items():
+                    if entry["source_id"] in tier1_source_ids:
+                        entry["hybrid_score"] += t1_credit
+                    elif entry["source_id"] in tier2_source_ids:
+                        entry["hybrid_score"] += t2_credit
+                authority_boosted = True
+                log.debug("authority_boost: tier1=%d tier2=%d sources",
+                          len(tier1_source_ids), len(tier2_source_ids))
+        else:
+            doc_type_boosted = False
+            authority_boosted = False
+
         # ── 3-signal evidence pre-gate ──
         # After country filter, restrict rrf_scores to surviving chunk_ids so the
         # top-score signal reflects the *filtered* result set, not a removed chunk.
         filtered_rrf = {cid: s for cid, s in rrf_scores.items() if cid in merged} if country_filter else rrf_scores
         sorted_for_gate = sorted(merged.values(), key=lambda x: -x["hybrid_score"])
         gate = _evidence_pre_gate(
-            filtered_rrf, primary_bm25_ids, primary_vec_ids, sorted_for_gate
+            filtered_rrf, primary_bm25_ids, primary_vec_ids, sorted_for_gate,
+            top_rrf_threshold=profile["pre_gate_threshold"],
         )
         if gate["insufficient"]:
             log.info("pre_gate: INSUFFICIENT_EVIDENCE reason=%s signals=%s", gate["reason"], gate["signals"])
-            return EvidencePack(
-                sources=[], chunks=[],
-                diagnostics={
-                    "insufficient_evidence": True,
-                    "gate_reason": gate["reason"],
-                    "gate_signals": gate["signals"],
-                    "query_variants": len(query_variants),
-                },
-            )
+
+            # ── Corrective retrieval (CRAG): reformulate and retry once ──
+            corrective_query = _corrective_reformulate(query, gate)
+            corrective_succeeded = False
+
+            if corrective_query and corrective_query.strip().lower() != query.strip().lower():
+                log.info("pre_gate: trying corrective retrieval with: %s", corrective_query[:80])
+                corrective_variants = _rewrite_queries_fallback(corrective_query)
+
+                for cq_idx, cq_variant in enumerate(corrective_variants):
+                    c_expanded = _expand_query(cq_variant)
+                    c_fts_q = _sanitize_fts_query(c_expanded)
+
+                    # Corrective BM25
+                    try:
+                        c_bm25_rows = con.execute(
+                            """
+                            SELECT s.source_id, s.title, s.canonical_url,
+                                   c.chunk_id, c.text, c.location, c.parent_chunk_id
+                            FROM chunks_fts f
+                            JOIN chunks c ON c.rowid = f.rowid
+                            JOIN sources s ON s.source_id = c.source_id
+                            WHERE chunks_fts MATCH ?
+                            ORDER BY bm25(chunks_fts)
+                            LIMIT ?
+                            """,
+                            (c_fts_q, fetch_k),
+                        ).fetchall()
+                    except Exception:
+                        c_bm25_rows = []
+
+                    for rank, r in enumerate(c_bm25_rows):
+                        cid = r["chunk_id"]
+                        rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+                        if cid not in chunk_data:
+                            chunk_data[cid] = {
+                                "source_id": r["source_id"], "title": r["title"],
+                                "canonical_url": r["canonical_url"], "chunk_id": cid,
+                                "text": r["text"], "location": r["location"],
+                                "parent_chunk_id": r["parent_chunk_id"],
+                            }
+
+                    # Corrective vector search
+                    if has_embeddings:
+                        cq_emb = _get_query_embedding(cq_variant)
+                        if cq_emb is not None:
+                            saved_factory = con.row_factory
+                            try:
+                                con.row_factory = None
+                                c_vec_results = _vector_search(con, cq_emb, db_path, k=fetch_k)
+                            finally:
+                                con.row_factory = saved_factory
+                            c_vec_sorted = sorted(c_vec_results, key=lambda x: -x[1])
+                            for rank, (cid, _) in enumerate(c_vec_sorted):
+                                rrf_scores[cid] = rrf_scores.get(cid, 0) + _VEC_RRF_WEIGHT / (RRF_K + rank + 1)
+
+                # Re-fetch missing chunk data after corrective retrieval
+                c_missing = [cid for cid in rrf_scores if cid not in chunk_data]
+                if c_missing:
+                    c_ph = ','.join('?' for _ in c_missing)
+                    c_rows = con.execute(
+                        f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id
+                            FROM chunks c JOIN sources s ON s.source_id = c.source_id
+                            WHERE c.chunk_id IN ({c_ph})""",
+                        c_missing,
+                    ).fetchall()
+                    for row in c_rows:
+                        cid = row["chunk_id"]
+                        chunk_data[cid] = {
+                            "source_id": row["source_id"], "title": row["title"],
+                            "canonical_url": row["canonical_url"], "chunk_id": cid,
+                            "text": row["text"], "location": row["location"],
+                            "parent_chunk_id": row["parent_chunk_id"],
+                        }
+
+                # Rebuild merged with updated RRF scores
+                merged = {}
+                for cid, score in rrf_scores.items():
+                    if cid in chunk_data:
+                        merged[cid] = {**chunk_data[cid], "hybrid_score": score}
+
+                # Re-apply country filter if needed
+                if country_filter:
+                    merged, country_pass = _apply_country_filter(merged, country_source_ids)
+
+                # Re-check pre-gate
+                c_filtered_rrf = {cid: s for cid, s in rrf_scores.items() if cid in merged} if country_filter else rrf_scores
+                c_sorted_for_gate = sorted(merged.values(), key=lambda x: -x["hybrid_score"])
+                gate2 = _evidence_pre_gate(
+                    c_filtered_rrf, primary_bm25_ids, primary_vec_ids, c_sorted_for_gate
+                )
+
+                if not gate2["insufficient"]:
+                    gate = gate2
+                    corrective_succeeded = True
+                    log.info("pre_gate: corrective retrieval SUCCEEDED — continuing with merged results")
+                else:
+                    log.info("pre_gate: corrective retrieval still insufficient")
+
+            if not corrective_succeeded:
+                return EvidencePack(
+                    sources=[], chunks=[],
+                    diagnostics={
+                        "insufficient_evidence": True,
+                        "gate_reason": gate["reason"],
+                        "gate_signals": gate["signals"],
+                        "query_variants": len(query_variants),
+                        "corrective_attempted": bool(corrective_query and corrective_query.strip().lower() != query.strip().lower()),
+                    },
+                )
 
         # ── Parent-child expansion: windowed context (heading + best child ± 2 siblings) ──
         # Better than full parent: stays in the same legal section, avoids importing
@@ -595,9 +1220,16 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     sibs = siblings_by_parent.get(pid, [])
                     best_child_id = parent_best_child.get(pid)
 
-                    # Windowed expansion: find best child position, take ±SIBLING_WINDOW
+                    # Get best child text for conditional expansion check
+                    best_child_text = ""
+                    if best_child_id:
+                        best_child_data = chunk_data.get(best_child_id, {})
+                        best_child_text = best_child_data.get("text", "")
+
+                    # Conditional expansion: only expand if chunk has unresolved references
+                    # or truncated boundaries; self-contained chunks keep their precise text
                     windowed = False
-                    if sibs and best_child_id:
+                    if sibs and best_child_id and _needs_expansion(best_child_text):
                         # Check ordinals are available (not all docs have structure-aware chunking)
                         has_ordinals = any(r["ordinal_in_section"] is not None for r in sibs)
                         if has_ordinals:
@@ -615,6 +1247,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                                     entry["text"] = heading_prefix + " [...] ".join(texts)
                                     entry["chunk_id"] = pid
                                     windowed = True
+                    elif sibs and best_child_id and not _needs_expansion(best_child_text):
+                        # Self-contained chunk — use as-is with heading prefix only
+                        heading_prefix = f"[{entry['heading']}]\n" if entry.get("heading") else ""
+                        entry["text"] = heading_prefix + best_child_text
+                        windowed = True  # Skip fallback to full parent
 
                     if not windowed:
                         # Fallback: use full parent text (original behavior)
@@ -642,15 +1279,15 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     # Sort by hybrid score descending
     sorted_results = sorted(merged.values(), key=lambda x: x["hybrid_score"], reverse=True)
 
-    # Source diversity: max 4 chunks per source to avoid single-source dominance
-    MAX_PER_SOURCE = 4
+    # Source diversity: limit chunks per source to avoid single-source dominance
+    MAX_PER_SOURCE = profile.get("max_per_source", 4)
     source_counts: dict[str, int] = defaultdict(int)
     sources_map: dict[str, Source] = {}
     chunks: list[Chunk] = []
     seen_chunks: set[str] = set()
 
     for r in sorted_results:
-        if len(chunks) >= k:
+        if len(chunks) >= effective_k:
             break
         sid = r["source_id"]
         cid = r["chunk_id"]
@@ -693,12 +1330,13 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     expansion_terms = primary_expansion[len(query):].strip() if primary_expansion != query else ""
 
     log.info(
-        "curated_retrieve [%s] | query=%r | variants=%d bm25=%d vec=%d final=%d sources=%d | "
-        "gate=%s | top5=%s",
-        retrieval_mode, query[:80],
+        "curated_retrieve [%s/%s/%s] | query=%r | variants=%d bm25=%d vec=%d final=%d sources=%d | "
+        "gate=%s | hyde=%s | top5=%s",
+        retrieval_mode, qu_mode, query_type, query[:80],
         len(query_variants), total_bm25_hits, total_vec_hits,
         len(chunks), len(sources_map),
         gate["reason"],
+        "yes" if hyde_doc else "no",
         top5_info,
     )
 
@@ -711,6 +1349,19 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "curated_final": len(chunks),
             "curated_sources": len(sources_map),
             "retrieval_mode": retrieval_mode,
+            "query_understanding": qu_mode,
+            "query_type": query_type,
+            "instrument_detected": query_constraints.get("instrument"),
+            "instrument_hard_filter": instrument_hard_filter,
+            "instrument_hard_filter_reason": instrument_hard_filter_reason,
+            "doc_type_boosted": doc_type_boosted,
+            "authority_boosted": authority_boosted,
+            "authority_first_mode": authority_first_mode,
+            "authority_first_pass": authority_first_pass,
+            "authority_first_reason": authority_first_reason,
+            "query_constraints": query_constraints,
+            "hyde_used": bool(hyde_doc),
+            "vec_rrf_weight": _VEC_RRF_WEIGHT,
             "query_variants": len(query_variants),
             "expansion_terms": expansion_terms[:200] if expansion_terms else "",
             "top_chunks": top5_info,

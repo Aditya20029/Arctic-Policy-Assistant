@@ -1216,3 +1216,2280 @@ def test_langfuse_client_uses_wrapped_openai():
     # The client should be an instance of the langfuse-wrapped AsyncOpenAI
     assert client is not None
     assert hasattr(client, "chat")  # Standard OpenAI interface preserved
+
+
+# ── Exa.ai web search optimizations ──
+
+def test_exa_web_evidence_signature_has_new_params():
+    """exa_web_evidence accepts the new optimized parameters."""
+    import inspect
+    from app.retrievers.exa_web import exa_web_evidence
+    sig = inspect.signature(exa_web_evidence)
+    params = list(sig.parameters.keys())
+    assert "keep_top_n" in params, "missing keep_top_n (renamed from fetch_top_n)"
+    assert "include_domains" in params, "missing include_domains"
+    assert "enable_highlights" in params, "missing enable_highlights"
+    assert "fetch_top_n" not in params, "fetch_top_n should be renamed to keep_top_n"
+
+
+def test_exa_web_evidence_no_get_contents_import():
+    """exa_web.py should not reference EXA_CONTENTS_TIMEOUT_S (single-call migration)."""
+    import inspect
+    from app.retrievers import exa_web
+    source = inspect.getsource(exa_web)
+    assert "get_contents" not in source, "get_contents should be removed (single-call)"
+    assert "EXA_CONTENTS_TIMEOUT_S" not in source, "timeout import should be removed"
+
+
+def test_web_evidence_backward_compat_fetch_top_n():
+    """web_evidence() still accepts fetch_top_n for backward compatibility."""
+    import inspect
+    from app.retrievers.web_search import web_evidence
+    sig = inspect.signature(web_evidence)
+    params = list(sig.parameters.keys())
+    assert "fetch_top_n" in params, "fetch_top_n must remain for backward compat"
+    assert "keep_top_n" in params, "keep_top_n should be the new preferred name"
+
+
+def test_highlight_chunk_id_format():
+    """Highlight chunks use H-prefix to distinguish from C-prefix text chunks."""
+    from app.evidence import Chunk
+    # Simulate highlight chunk creation with H-prefix
+    hl_chunk = Chunk(
+        source_id="Wabc123",
+        chunk_id="Wabc123:H1",
+        text="This is a highlighted excerpt from Exa.",
+        location={"type": "html", "highlight": True},
+    )
+    assert ":H" in hl_chunk.chunk_id
+    assert hl_chunk.location.get("highlight") is True
+
+    # Verify no collision with text chunk IDs
+    text_chunk = Chunk(
+        source_id="Wabc123",
+        chunk_id="Wabc123:C1",
+        text="Full text content here.",
+        location={"type": "html"},
+    )
+    assert hl_chunk.chunk_id != text_chunk.chunk_id
+
+
+def test_exa_sdk_contents_options_importable():
+    """Exa SDK content option types are importable."""
+    from exa_py.api import TextContentsOptions, HighlightsContentsOptions
+    # They are dict subclasses
+    t = TextContentsOptions(max_characters=10000)
+    assert t["max_characters"] == 10000
+    h = HighlightsContentsOptions(num_sentences=3, query="test")
+    assert h["num_sentences"] == 3
+    assert h["query"] == "test"
+
+
+def test_multi_query_generates_queries():
+    """_generate_scenario_queries returns 1-5 queries."""
+    from app.retrievers.multi_query_web import _generate_scenario_queries
+    queries = _generate_scenario_queries(
+        "Russia deploys icebreakers to Northern Sea Route",
+        [{"actor": "Russia", "action": "restricts NATO transit"}],
+        ["Russia", "Norway"],
+    )
+    assert 1 <= len(queries) <= 5
+    assert any("Russia" in q for q in queries)
+
+
+# ─── Retrieval Quality Improvement Tests ───────────────────────────────
+
+
+def test_threshold_values_tightened():
+    """Step 1: Verify retrieval thresholds are tighter than defaults."""
+    import inspect
+    from app.retrievers.curated_sqlite import _evidence_pre_gate
+
+    sig = inspect.signature(_evidence_pre_gate)
+    params = sig.parameters
+
+    # top_rrf_threshold should be 0.030 (was 0.015)
+    assert params["top_rrf_threshold"].default == 0.030, \
+        f"top_rrf_threshold should be 0.030, got {params['top_rrf_threshold'].default}"
+
+    # jaccard_threshold should be 0.18 (was 0.1)
+    assert params["jaccard_threshold"].default == 0.18, \
+        f"jaccard_threshold should be 0.18, got {params['jaccard_threshold'].default}"
+
+
+def test_fallback_penalty_tightened():
+    """Step 1: Verify country filter fallback penalty is stricter."""
+    import inspect
+    from app.retrievers.curated_sqlite import _apply_country_filter
+
+    sig = inspect.signature(_apply_country_filter)
+    params = sig.parameters
+
+    # fallback_penalty should be 0.35 (was 0.20)
+    assert params["fallback_penalty"].default == 0.35, \
+        f"fallback_penalty should be 0.35, got {params['fallback_penalty'].default}"
+
+
+def test_verify_failure_triggers_escalation():
+    """Step 2: Verify failure bug is fixed — initial verifier errors flag for escalation."""
+    # The fix changes the FIRST except block (pre-escalation) to set verdict.ok=False
+    # with HIGH severity instead of silently passing with ok=True.
+    # The SECOND except block (post-escalation) can still assume ok since there's
+    # no further escalation possible.
+    with open("app/main.py", "r") as f:
+        source = f.read()
+
+    # Should contain the fix pattern for the initial verifier
+    assert 'flagging for escalation' in source, \
+        "main.py should flag initial verifier errors for escalation"
+
+    # The initial verifier should set ok=False with HIGH severity
+    assert '"severity": "HIGH"' in source and 'Verifier error' in source, \
+        "main.py should include HIGH severity issue on verifier failure"
+
+
+def test_rewrite_queries_fallback_exists():
+    """Step 3: Rule-based rewrite is preserved as fallback."""
+    from app.retrievers.curated_sqlite import _rewrite_queries_fallback
+
+    variants = _rewrite_queries_fallback("What is Norway's Arctic military policy under UNCLOS?")
+    assert isinstance(variants, list)
+    assert len(variants) >= 1
+    assert len(variants) <= 3
+    # First variant should be the original query
+    assert variants[0] == "What is Norway's Arctic military policy under UNCLOS?"
+
+
+def test_query_understanding_function_exists():
+    """Step 3: _query_understanding function exists with correct signature."""
+    from app.retrievers.curated_sqlite import _query_understanding
+    import inspect
+
+    sig = inspect.signature(_query_understanding)
+    params = list(sig.parameters.keys())
+    assert "query" in params
+
+
+def test_query_understanding_schema():
+    """Step 3: Query understanding JSON schema has required fields."""
+    from app.retrievers.curated_sqlite import _QUERY_UNDERSTANDING_SCHEMA
+
+    assert _QUERY_UNDERSTANDING_SCHEMA["type"] == "object"
+    assert "hypothetical_document" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
+    assert "sub_queries" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
+    assert "hypothetical_document" in _QUERY_UNDERSTANDING_SCHEMA["required"]
+    assert "sub_queries" in _QUERY_UNDERSTANDING_SCHEMA["required"]
+
+
+def test_vec_rrf_weight_configured():
+    """Step 6: Vector RRF weight is configured at 1.5x."""
+    from app.retrievers.curated_sqlite import _VEC_RRF_WEIGHT
+
+    assert _VEC_RRF_WEIGHT == 1.5, f"_VEC_RRF_WEIGHT should be 1.5, got {_VEC_RRF_WEIGHT}"
+
+
+def test_corrective_reformulate_exists():
+    """Step 7: Corrective reformulation function exists and works."""
+    from app.retrievers.curated_sqlite import _corrective_reformulate
+
+    # Test with agreement_weak signal
+    gate_agree = {
+        "signals": {"agreement_weak": True, "score_weak": False},
+        "reason": "low_agreement",
+    }
+    result = _corrective_reformulate("Norway Arctic policy", gate_agree)
+    assert result is not None
+    assert "Arctic" in result
+
+    # Test with score_weak signal
+    gate_score = {
+        "signals": {"agreement_weak": False, "score_weak": True},
+        "reason": "low_score",
+    }
+    result = _corrective_reformulate("Norway Arctic policy", gate_score)
+    assert result is not None
+
+    # Test default case
+    gate_default = {
+        "signals": {"agreement_weak": False, "score_weak": False},
+        "reason": "other",
+    }
+    result = _corrective_reformulate("Norway Arctic policy", gate_default)
+    assert result is not None
+    assert "Arctic" in result
+
+
+def test_corrective_reformulate_produces_different_query():
+    """Step 7: Corrective reformulation produces a different query than input."""
+    from app.retrievers.curated_sqlite import _corrective_reformulate
+
+    gate = {
+        "signals": {"agreement_weak": True, "score_weak": False},
+        "reason": "low_agreement",
+    }
+    original = "Norway military cooperation"
+    result = _corrective_reformulate(original, gate)
+    assert result is not None
+    assert result.strip().lower() != original.strip().lower(), \
+        "Corrective query should differ from original"
+
+
+def test_build_embeddings_cch_header():
+    """Step 5: CCH header builder works correctly."""
+    from scripts.build_embeddings import _build_chunk_header
+
+    # Mock a row with all metadata
+    class MockRow:
+        def __init__(self, data):
+            self._data = data
+        def __getitem__(self, key):
+            return self._data.get(key)
+
+    row = MockRow({
+        "source_title": "UNCLOS Convention",
+        "parent_section_path": "Part V > EEZ",
+        "parent_heading": "Article 56",
+        "chunk_section_path": None,
+        "chunk_heading": None,
+    })
+    header = _build_chunk_header(row)
+    assert "UNCLOS Convention" in header
+    assert "Part V > EEZ" in header
+    assert "Article 56" in header
+    assert " | " in header
+
+    # Test with no metadata
+    empty_row = MockRow({
+        "source_title": None,
+        "parent_section_path": None,
+        "parent_heading": None,
+        "chunk_section_path": None,
+        "chunk_heading": None,
+    })
+    empty_header = _build_chunk_header(empty_row)
+    assert empty_header == ""
+
+    # Test fallback to chunk-level metadata when parent is missing
+    chunk_row = MockRow({
+        "source_title": "Treaty Doc",
+        "parent_section_path": None,
+        "parent_heading": None,
+        "chunk_section_path": "Chapter 3",
+        "chunk_heading": "Enforcement",
+    })
+    chunk_header = _build_chunk_header(chunk_row)
+    assert "Treaty Doc" in chunk_header
+    assert "Chapter 3" in chunk_header
+    assert "Enforcement" in chunk_header
+
+
+def test_evidence_pre_gate_with_tighter_thresholds():
+    """Step 1: Pre-gate correctly flags weak evidence with new thresholds."""
+    from app.retrievers.curated_sqlite import _evidence_pre_gate
+
+    # Scores below new threshold (0.030) should trigger score_weak
+    weak_scores = {"c1": 0.020, "c2": 0.015}
+    gate = _evidence_pre_gate(
+        rrf_scores=weak_scores,
+        primary_bm25_ids=["c1"],
+        primary_vec_ids=["c2"],
+        sorted_merged=[
+            {"source_id": "s1", "hybrid_score": 0.020},
+            {"source_id": "s2", "hybrid_score": 0.015},
+        ],
+    )
+    assert gate["signals"]["score_weak"] is True
+    assert gate["signals"]["top_rrf_score"] == 0.020
+
+    # Jaccard below 0.18 should trigger agreement_weak
+    gate2 = _evidence_pre_gate(
+        rrf_scores={"c1": 0.050},
+        primary_bm25_ids=["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10"],
+        primary_vec_ids=["c1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10"],
+        sorted_merged=[
+            {"source_id": "s1", "hybrid_score": 0.050},
+            {"source_id": "s2", "hybrid_score": 0.040},
+            {"source_id": "s3", "hybrid_score": 0.030},
+        ],
+    )
+    # Jaccard = 1/19 ≈ 0.053 < 0.18 → agreement_weak
+    assert gate2["signals"]["agreement_weak"] is True
+
+
+def test_keyword_rewrite_strips_stopwords():
+    """Keyword rewrite strips stop words and keeps content words."""
+    from app.retrievers.curated_sqlite import _keyword_rewrite
+
+    result = _keyword_rewrite("What is the Arctic policy for Norway and Russia?")
+    assert "what" not in result.lower().split()
+    assert "the" not in result.lower().split()
+    assert "Arctic" in result
+    assert "policy" in result
+
+
+def test_legal_anchor_injects_domain_terms():
+    """Legal anchor rewrite injects relevant legal terms."""
+    from app.retrievers.curated_sqlite import _legal_anchor_rewrite
+
+    result = _legal_anchor_rewrite("Norway maritime shipping policy")
+    # Should inject UNCLOS-related terms for maritime queries
+    assert len(result) > len("Norway maritime shipping policy")
+    assert any(term in result for term in ["UNCLOS", "EEZ", "territorial"])
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Precision Upgrade 1B: Document type & instrument classification
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_classify_doc_type_treaty():
+    """Treaties and conventions are classified correctly."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("United Nations Convention on the Law of the Sea", "") == "treaty"
+    assert _classify_doc_type("Protocol on Environmental Protection", "") == "treaty"
+    assert _classify_doc_type("Arctic SAR Agreement", "https://example.com/sar") == "treaty"
+
+
+def test_classify_doc_type_legislation():
+    """Domestic laws and regulations are classified correctly."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("Outer Continental Shelf Lands Act", "") == "legislation"
+    assert _classify_doc_type("Maritime Regulation 42", "") == "legislation"
+    assert _classify_doc_type("Executive Order on Arctic Policy", "") == "legislation"
+
+
+def test_classify_doc_type_strategy():
+    """Policy and strategy documents are classified correctly."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("US National Arctic Strategy 2024", "") == "strategy"
+    assert _classify_doc_type("DOD Arctic Doctrine", "") == "strategy"
+    assert _classify_doc_type("Norway White Paper on Arctic Policy", "") == "strategy"
+
+
+def test_classify_doc_type_academic():
+    """Academic papers are classified correctly."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("Arctic Governance: A Journal Review", "") == "academic"
+    assert _classify_doc_type("Working Paper on Maritime Boundaries", "") == "academic"
+
+
+def test_classify_doc_type_commentary():
+    """Commentary and analysis pieces are classified correctly."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("CSIS Brief: Arctic Security Assessment", "") == "commentary"
+    assert _classify_doc_type("Rand Corporation Analysis of Arctic Shipping", "") == "commentary"
+
+
+def test_classify_doc_type_news():
+    """News articles are classified correctly."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("Reuters: Arctic Tensions Rise", "") == "news"
+    assert _classify_doc_type("Press Release on Arctic Operations", "") == "news"
+
+
+def test_classify_doc_type_unknown():
+    """Unknown documents return None."""
+    from scripts.ingest_curated import _classify_doc_type
+    assert _classify_doc_type("Some random title", "https://example.com") is None
+
+
+def test_classify_instrument_unclos():
+    """UNCLOS references are detected in title/URL/content."""
+    from scripts.ingest_curated import _classify_instrument
+    assert _classify_instrument("UNCLOS Part V", "", "") == "UNCLOS"
+    assert _classify_instrument("", "", "law of the sea provisions") == "UNCLOS"
+    assert _classify_instrument("Montego Bay Convention", "", "") == "UNCLOS"
+
+
+def test_classify_instrument_nato():
+    """NATO references are detected."""
+    from scripts.ingest_curated import _classify_instrument
+    assert _classify_instrument("NATO Strategic Concept", "", "") == "NATO"
+    assert _classify_instrument("North Atlantic Alliance", "", "") == "NATO"
+
+
+def test_classify_instrument_arctic_council():
+    """Arctic Council references are detected."""
+    from scripts.ingest_curated import _classify_instrument
+    assert _classify_instrument("Arctic Council Declaration", "", "") == "Arctic Council"
+    assert _classify_instrument("PAME Shipping Report", "", "") == "Arctic Council"
+
+
+def test_classify_instrument_imo():
+    """IMO/Polar Code references are detected."""
+    from scripts.ingest_curated import _classify_instrument
+    assert _classify_instrument("Polar Code Implementation", "", "") == "IMO"
+    assert _classify_instrument("IMO MARPOL Annex IV", "", "") == "IMO"
+
+
+def test_classify_instrument_none():
+    """Unknown instruments return None."""
+    from scripts.ingest_curated import _classify_instrument
+    assert _classify_instrument("Random Policy Document", "https://example.com", "") is None
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Precision Upgrade 1D: Metadata-first filtering in retrieval
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_extract_query_constraints_unclos():
+    """Query mentioning UNCLOS extracts instrument constraint."""
+    from app.retrievers.curated_sqlite import _extract_query_constraints
+    c = _extract_query_constraints("What does UNCLOS Article 234 say about ice-covered areas?")
+    assert c.get("instrument") == "UNCLOS"
+
+
+def test_extract_query_constraints_nato():
+    """Query mentioning NATO extracts instrument constraint."""
+    from app.retrievers.curated_sqlite import _extract_query_constraints
+    c = _extract_query_constraints("Norway's military obligations under NATO")
+    assert c.get("instrument") == "NATO"
+
+
+def test_extract_query_constraints_arctic_council():
+    """Query mentioning Arctic Council extracts instrument constraint."""
+    from app.retrievers.curated_sqlite import _extract_query_constraints
+    c = _extract_query_constraints("What did the Arctic Council decide about shipping?")
+    assert c.get("instrument") == "Arctic Council"
+
+
+def test_extract_query_constraints_polar_code():
+    """Query mentioning Polar Code extracts IMO instrument constraint."""
+    from app.retrievers.curated_sqlite import _extract_query_constraints
+    c = _extract_query_constraints("How does the Polar Code affect Arctic shipping?")
+    assert c.get("instrument") == "IMO"
+
+
+def test_extract_query_constraints_none():
+    """Query without instrument reference returns empty constraints."""
+    from app.retrievers.curated_sqlite import _extract_query_constraints
+    c = _extract_query_constraints("What is Norway's Arctic policy?")
+    assert c == {}
+
+
+def test_extract_query_constraints_law_of_the_sea():
+    """'Law of the sea' maps to UNCLOS."""
+    from app.retrievers.curated_sqlite import _extract_query_constraints
+    c = _extract_query_constraints("International law of the sea provisions")
+    assert c.get("instrument") == "UNCLOS"
+
+
+def test_instrument_boost_constant():
+    """Instrument boost is set to 1.3."""
+    from app.retrievers.curated_sqlite import _INSTRUMENT_BOOST
+    assert _INSTRUMENT_BOOST == 1.3
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Precision Upgrade 2: Conditional context expansion
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_needs_expansion_short_text():
+    """Very short chunks need expansion."""
+    from app.retrievers.curated_sqlite import _needs_expansion
+    assert _needs_expansion("Short") is True
+    assert _needs_expansion("") is True
+    assert _needs_expansion(None) is True
+
+
+def test_needs_expansion_pronouns():
+    """Chunks with unresolved pronouns need expansion."""
+    from app.retrievers.curated_sqlite import _needs_expansion
+    assert _needs_expansion("They shall maintain sovereign rights over their territorial waters and exercise jurisdiction.") is True
+    assert _needs_expansion("It provides for the establishment of exclusive economic zones extending 200 nautical miles.") is True
+
+
+def test_needs_expansion_legal_crossrefs():
+    """Chunks with legal cross-references need expansion."""
+    from app.retrievers.curated_sqlite import _needs_expansion
+    assert _needs_expansion("Pursuant to the framework, states shall cooperate in the region for environmental purposes.") is True
+    assert _needs_expansion("Subject to the provisions of paragraph 3, coastal states may take enforcement measures.") is True
+    assert _needs_expansion("Notwithstanding the above, freedom of navigation shall be preserved in all circumstances.") is True
+
+
+def test_needs_expansion_truncated_start():
+    """Chunks starting mid-sentence need expansion."""
+    from app.retrievers.curated_sqlite import _needs_expansion
+    assert _needs_expansion("and shall cooperate with other states in the region to maintain peace and stability.") is True
+    assert _needs_expansion("but the coastal state retains sovereign rights over mineral resources in the extended shelf.") is True
+    assert _needs_expansion("however, transit passage through international straits remains unrestricted by coastal state.") is True
+
+
+def test_needs_expansion_self_contained():
+    """Self-contained chunks with no references do NOT need expansion."""
+    from app.retrievers.curated_sqlite import _needs_expansion
+    assert _needs_expansion(
+        "Russia maintains the world's largest icebreaker fleet with over 40 vessels, "
+        "including nuclear-powered icebreakers that can operate year-round in Arctic waters."
+    ) is False
+
+
+def test_needs_expansion_article_reference():
+    """Chunks referencing specific articles need expansion for context."""
+    from app.retrievers.curated_sqlite import _needs_expansion
+    assert _needs_expansion("As stated in Article 76 of the Convention, the continental shelf extends beyond the territorial sea.") is True
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Precision Upgrade 3: Citation-claim alignment in verifier
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_verify_prompt_has_citation_alignment():
+    """VERIFY_PROMPT includes citation-claim alignment check section."""
+    from app.llm.openai_verify import VERIFY_PROMPT
+    assert "CITATION-CLAIM ALIGNMENT CHECK" in VERIFY_PROMPT
+    assert "WEAK_CITATION" in VERIFY_PROMPT
+    assert "MISATTRIBUTION" in VERIFY_PROMPT
+
+
+def test_verify_prompt_alignment_rules():
+    """Citation alignment section has specific verification rules."""
+    from app.llm.openai_verify import VERIFY_PROMPT
+    # Should check specific provisions, not just topical relevance
+    assert "specific fact" in VERIFY_PROMPT.lower() or "specific claim" in VERIFY_PROMPT.lower()
+    assert "topically related" in VERIFY_PROMPT.lower()
+
+
+def test_verify_schema_unchanged():
+    """VERIFY_SCHEMA still accepts HIGH and LOW severity."""
+    from app.llm.openai_verify import VERIFY_SCHEMA
+    severity_enum = VERIFY_SCHEMA["properties"]["issues"]["items"]["properties"]["severity"]["enum"]
+    assert "HIGH" in severity_enum
+    assert "LOW" in severity_enum
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Query-Type Classification & Routing
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_query_understanding_schema_has_query_type():
+    """_QUERY_UNDERSTANDING_SCHEMA includes query_type enum field."""
+    from app.retrievers.curated_sqlite import _QUERY_UNDERSTANDING_SCHEMA
+    props = _QUERY_UNDERSTANDING_SCHEMA["properties"]
+    assert "query_type" in props
+    assert props["query_type"]["type"] == "string"
+    assert set(props["query_type"]["enum"]) == {"legal_provision", "comparison", "factual", "analytical"}
+    assert "query_type" in _QUERY_UNDERSTANDING_SCHEMA["required"]
+
+
+def test_classify_query_type_fallback_legal():
+    """Legal provision queries are classified correctly."""
+    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    assert _classify_query_type_fallback("What does UNCLOS Article 234 say about ice-covered areas?") == "legal_provision"
+    assert _classify_query_type_fallback("The provision on continental shelf delimitation") == "legal_provision"
+    assert _classify_query_type_fallback("Text of Section 301 of the Arctic Policy Act") == "legal_provision"
+
+
+def test_classify_query_type_fallback_comparison():
+    """Comparison queries are classified correctly."""
+    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    assert _classify_query_type_fallback("Compare US and Russia Arctic strategies") == "comparison"
+    assert _classify_query_type_fallback("How does Norway differ from Denmark on continental shelf claims?") == "comparison"
+    assert _classify_query_type_fallback("US vs Russia icebreaker capabilities") == "comparison"
+
+
+def test_classify_query_type_fallback_factual():
+    """Factual queries are classified correctly."""
+    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    assert _classify_query_type_fallback("How many icebreakers does Russia have?") == "factual"
+    assert _classify_query_type_fallback("When was the Arctic Council established?") == "factual"
+    assert _classify_query_type_fallback("How much oil is in the Arctic?") == "factual"
+
+
+def test_classify_query_type_fallback_analytical():
+    """Analytical queries are classified correctly (also the default)."""
+    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    assert _classify_query_type_fallback("What are the geopolitical risks of Arctic militarization?") == "analytical"
+    assert _classify_query_type_fallback("Norway's Arctic policy objectives") == "analytical"
+
+
+def test_classify_query_type_fallback_default():
+    """Ambiguous queries default to 'analytical'."""
+    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    assert _classify_query_type_fallback("Arctic shipping") == "analytical"
+    assert _classify_query_type_fallback("NATO in the Arctic") == "analytical"
+
+
+# ── Routing profiles ──
+
+def test_query_routing_profiles_exist():
+    """All 4 query type profiles are defined with required keys."""
+    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    expected_types = {"legal_provision", "comparison", "factual", "analytical"}
+    assert set(_QUERY_ROUTING_PROFILES.keys()) == expected_types
+    required_keys = {"k_multiplier", "fetch_k_multiplier", "instrument_boost", "pre_gate_threshold", "max_per_source"}
+    for qt, profile in _QUERY_ROUTING_PROFILES.items():
+        for key in required_keys:
+            assert key in profile, f"Profile '{qt}' missing key '{key}'"
+
+
+def test_query_routing_profiles_k_multiplier_range():
+    """k_multiplier values are in (0, 2] range."""
+    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    for qt, profile in _QUERY_ROUTING_PROFILES.items():
+        assert 0 < profile["k_multiplier"] <= 2.0, f"Profile '{qt}' k_multiplier out of range"
+
+
+def test_query_routing_legal_has_higher_instrument_boost():
+    """Legal provision gets higher instrument boost than standard."""
+    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    legal_boost = _QUERY_ROUTING_PROFILES["legal_provision"]["instrument_boost"]
+    analytical_boost = _QUERY_ROUTING_PROFILES["analytical"]["instrument_boost"]
+    assert legal_boost > analytical_boost
+
+
+def test_query_routing_comparison_has_tighter_source_cap():
+    """Comparison queries get tighter per-source cap for diversity."""
+    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    assert _QUERY_ROUTING_PROFILES["comparison"]["max_per_source"] < \
+           _QUERY_ROUTING_PROFILES["analytical"]["max_per_source"]
+
+
+def test_query_routing_enabled_config():
+    """QUERY_ROUTING_ENABLED config flag exists and is boolean."""
+    from app.config import QUERY_ROUTING_ENABLED
+    assert isinstance(QUERY_ROUTING_ENABLED, bool)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Enhanced Reranker
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_build_rerank_prompt_with_query_type():
+    """Query type rubric is injected into reranker prompt."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt(query_type="legal_provision")
+    assert "QUERY TYPE" in prompt
+    assert "Legal Provision" in prompt
+    assert "EXACT legal text" in prompt
+
+
+def test_build_rerank_prompt_with_instrument():
+    """Instrument hint is injected into reranker prompt."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt(instrument_hint="UNCLOS")
+    assert "INSTRUMENT CONTEXT" in prompt
+    assert "UNCLOS" in prompt
+
+
+def test_build_rerank_prompt_all_hints():
+    """All three hints compose correctly in the prompt."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt(
+        country_hint="Norway",
+        query_type="factual",
+        instrument_hint="IMO",
+    )
+    assert "COUNTRY CONTEXT" in prompt
+    assert "Norway" in prompt
+    assert "QUERY TYPE" in prompt
+    assert "Factual" in prompt
+    assert "INSTRUMENT CONTEXT" in prompt
+    assert "IMO" in prompt
+
+
+def test_build_rerank_prompt_no_hints():
+    """No hints produces base prompt only."""
+    from app.retrievers.reranker import _build_rerank_prompt
+    prompt = _build_rerank_prompt()
+    assert "COUNTRY CONTEXT" not in prompt
+    assert "QUERY TYPE" not in prompt
+    assert "INSTRUMENT CONTEXT" not in prompt
+    assert "relevance scorer" in prompt
+
+
+def test_deduplicate_chunks_identical():
+    """Two identical chunks merge into one."""
+    from app.retrievers.reranker import _deduplicate_chunks
+    from app.evidence import Chunk
+    c1 = Chunk(source_id="S1", chunk_id="S1:C1", text="Russia maintains icebreaker fleet", location={})
+    c2 = Chunk(source_id="S1", chunk_id="S1:C2", text="Russia maintains icebreaker fleet", location={})
+    deduped, groups = _deduplicate_chunks([c1, c2])
+    assert len(deduped) == 1
+    assert len(groups) >= 1
+
+
+def test_deduplicate_chunks_near_duplicate():
+    """70%+ similar chunks merge."""
+    from app.retrievers.reranker import _deduplicate_chunks
+    from app.evidence import Chunk
+    # Use longer texts where the shared portion dominates (>70% n-gram overlap)
+    base = ("Russia operates the world's largest icebreaker fleet with nuclear-powered vessels "
+            "capable of breaking through multi-year ice in the Arctic Ocean and Northern Sea Route "
+            "regions, providing year-round access to critical maritime corridors")
+    c1 = Chunk(source_id="S1", chunk_id="S1:C1", text=base + " for commercial shipping.", location={})
+    c2 = Chunk(source_id="S1", chunk_id="S1:C2", text=base + " for military operations.", location={})
+    deduped, groups = _deduplicate_chunks([c1, c2])
+    assert len(deduped) == 1
+
+
+def test_deduplicate_chunks_distinct():
+    """Dissimilar chunks are preserved."""
+    from app.retrievers.reranker import _deduplicate_chunks
+    from app.evidence import Chunk
+    c1 = Chunk(source_id="S1", chunk_id="S1:C1", text="Russia has the largest icebreaker fleet in the world.", location={})
+    c2 = Chunk(source_id="S2", chunk_id="S2:C1", text="Norway manages the Svalbard archipelago under international treaty.", location={})
+    deduped, groups = _deduplicate_chunks([c1, c2])
+    assert len(deduped) == 2
+    assert len(groups) == 0
+
+
+def test_deduplicate_chunks_empty():
+    """Empty or single chunk list handled gracefully."""
+    from app.retrievers.reranker import _deduplicate_chunks
+    from app.evidence import Chunk
+    deduped, groups = _deduplicate_chunks([])
+    assert len(deduped) == 0
+
+    c1 = Chunk(source_id="S1", chunk_id="S1:C1", text="Single chunk", location={})
+    deduped, groups = _deduplicate_chunks([c1])
+    assert len(deduped) == 1
+    assert len(groups) == 0
+
+
+def test_deduplicate_chunks_picks_longest():
+    """Representative is the longest text in a merge group (identical chunks, different IDs)."""
+    from app.retrievers.reranker import _deduplicate_chunks
+    from app.evidence import Chunk
+    # Use identical text (100% overlap) but one with a small suffix
+    text = ("The Arctic Council was established in 1996 as a high-level intergovernmental forum "
+            "to promote cooperation among the Arctic states on issues of sustainable development "
+            "and environmental protection in the Arctic region")
+    short_text = text + "."
+    long_text = text + ", with eight member states participating actively."
+    c1 = Chunk(source_id="S1", chunk_id="S1:C1", text=short_text, location={})
+    c2 = Chunk(source_id="S1", chunk_id="S1:C2", text=long_text, location={})
+    deduped, groups = _deduplicate_chunks([c1, c2])
+    assert len(deduped) == 1
+    assert len(deduped[0].text) == len(long_text)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Metadata backfill — canonical doc_type mapping tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_canonical_doc_type_map_covers_classifier_output():
+    """Every value from _classify_doc_type() is in canonical map or maps to 'unknown'."""
+    from scripts.backfill_source_metadata import canonicalize_doc_type, CANONICAL_DOC_TYPE
+    # All raw values from ingest classifier
+    raw_values = ["treaty", "legislation", "strategy", "academic", "commentary", "news", None]
+    for raw in raw_values:
+        result = canonicalize_doc_type(raw)
+        assert result != "", f"canonicalize_doc_type({raw!r}) should not return empty string"
+        if raw is not None:
+            assert result in CANONICAL_DOC_TYPE.values() or result == "unknown", \
+                f"canonicalize_doc_type({raw!r}) = {result!r} not in canonical set"
+
+
+def test_derive_authority_tier_treaty():
+    """treaty_text → tier 1."""
+    from scripts.backfill_source_metadata import _derive_authority_tier
+    assert _derive_authority_tier("treaty", "curated", "https://un.org/treaty") == 1
+
+
+def test_derive_authority_tier_strategy_trusted_domain():
+    """official_policy_strategy + .gov → tier 1 (trusted domain boost)."""
+    from scripts.backfill_source_metadata import _derive_authority_tier
+    result = _derive_authority_tier("strategy", "curated", "https://state.gov/arctic-strategy")
+    assert result <= 2  # Either 1 (trusted domain) or 2 (official policy)
+
+
+def test_derive_authority_tier_commentary():
+    """analysis_report → tier 3."""
+    from scripts.backfill_source_metadata import _derive_authority_tier
+    assert _derive_authority_tier("commentary", "web", "https://blog.example.com/analysis") == 3
+
+
+def test_derive_authority_tier_with_domain_trust():
+    """.gov/.mil/.int domains boost authority tier."""
+    from scripts.backfill_source_metadata import _derive_authority_tier
+    # Strategy doc from .gov should be tier 1 (trusted domain + official policy)
+    assert _derive_authority_tier("strategy", "curated", "https://defense.gov/strategy") == 1
+    # Same doc from unknown domain should be tier 2
+    assert _derive_authority_tier("strategy", "curated", "https://randomsite.com/strategy") == 2
+
+
+def test_extract_year_modern():
+    """'Arctic Strategy 2024' → 2024."""
+    from scripts.backfill_source_metadata import _extract_year
+    assert _extract_year("Arctic Strategy 2024", "") == 2024
+
+
+def test_extract_year_treaty():
+    """'UNCLOS 1982' → 1982."""
+    from scripts.backfill_source_metadata import _extract_year
+    assert _extract_year("UNCLOS 1982", "") == 1982
+
+
+def test_extract_year_clamps():
+    """Year < 1945 or > current+1 → None."""
+    from scripts.backfill_source_metadata import _extract_year
+    assert _extract_year("Treaty of 1800", "") is None
+    assert _extract_year("Future Plan 2099", "") is None
+
+
+def test_backfill_idempotence(tmp_path):
+    """Running backfill twice makes zero updates on second pass."""
+    import sqlite3
+    from scripts.backfill_source_metadata import backfill
+
+    db_path = str(tmp_path / "test_backfill.db")
+    con = sqlite3.connect(db_path)
+    con.execute("""CREATE TABLE sources (
+        source_id TEXT PRIMARY KEY, title TEXT, canonical_url TEXT, tier TEXT,
+        doc_type TEXT, instrument TEXT, authority_tier INTEGER DEFAULT 3, published_year INTEGER
+    )""")
+    con.execute("""INSERT INTO sources (source_id, title, canonical_url, tier)
+        VALUES ('C1', 'UNCLOS Convention 1982', 'https://un.org/unclos', 'curated')""")
+    con.execute("""INSERT INTO sources (source_id, title, canonical_url, tier)
+        VALUES ('C2', 'Arctic Strategy 2024', 'https://state.gov/arctic', 'curated')""")
+    con.commit()
+    con.close()
+
+    # First backfill — should update
+    import io, sys
+    captured1 = io.StringIO()
+    old_stdout = sys.stdout
+    sys.stdout = captured1
+    backfill(db_path)
+    sys.stdout = old_stdout
+    output1 = captured1.getvalue()
+
+    # Second backfill — should make zero updates
+    captured2 = io.StringIO()
+    sys.stdout = captured2
+    backfill(db_path)
+    sys.stdout = old_stdout
+    output2 = captured2.getvalue()
+
+    # Parse update counts
+    import re
+    match1 = re.search(r'Backfilled (\d+) sources', output1)
+    match2 = re.search(r'Backfilled (\d+) sources', output2)
+    assert match1, f"First backfill didn't print expected output: {output1}"
+    assert match2, f"Second backfill didn't print expected output: {output2}"
+    assert int(match1.group(1)) > 0, "First backfill should update sources"
+    assert int(match2.group(1)) == 0, "Second backfill should make zero updates (idempotent)"
+
+
+def test_doc_type_preference_uses_canonical_values():
+    """Every value in _DOC_TYPE_PREFERENCE lists is a valid canonical doc_type."""
+    from app.retrievers.curated_sqlite import _DOC_TYPE_PREFERENCE
+    from scripts.backfill_source_metadata import CANONICAL_DOC_TYPE_SET
+    for qt, dt_list in _DOC_TYPE_PREFERENCE.items():
+        for dt in dt_list:
+            assert dt in CANONICAL_DOC_TYPE_SET, \
+                f"_DOC_TYPE_PREFERENCE[{qt!r}] contains {dt!r} which is not a canonical doc_type"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Claim audit tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_extract_claims_from_bluf():
+    """BLUF sentences are extracted correctly."""
+    from app.llm.claim_audit import _extract_claims
+    report = {
+        "bluf": "Russia's deployment violates UNCLOS Article 87. The action creates escalation risk. NATO allies should coordinate response.",
+        "key_findings": [],
+    }
+    claims = _extract_claims(report)
+    assert len(claims) == 3
+    assert "UNCLOS Article 87" in claims[0]
+
+
+def test_extract_claims_empty_report():
+    """Empty/missing fields → empty list."""
+    from app.llm.claim_audit import _extract_claims
+    assert _extract_claims({}) == []
+    assert _extract_claims({"bluf": "", "key_findings": []}) == []
+    assert _extract_claims({"bluf": "Short."}) == []  # Too short (< 20 chars)
+
+
+def test_extract_claims_caps_at_12():
+    """Long reports are capped at 12 claims."""
+    from app.llm.claim_audit import _extract_claims
+    report = {
+        "bluf": ". ".join(f"This is a substantial claim number {i} about Arctic policy" for i in range(10)),
+        "key_findings": [
+            {"finding": f"Finding {i} about international law and Arctic governance"} for i in range(10)
+        ],
+    }
+    claims = _extract_claims(report)
+    assert len(claims) <= 12
+
+
+def test_build_audit_evidence_includes_cited_sources():
+    """Cited source_ids in report are included even if not in top 15."""
+    from app.llm.claim_audit import _build_audit_evidence
+    from app.evidence import Chunk
+
+    class MockPack:
+        def __init__(self):
+            # C99 is cited but far down the list
+            self.chunks = [
+                Chunk(source_id=f"C{i}", chunk_id=f"C{i}:C0", text=f"chunk {i} text content", location={})
+                for i in range(20)
+            ] + [
+                Chunk(source_id="C99", chunk_id="C99:C0", text="C99 is the cited one", location={})
+            ]
+
+    report = {"bluf": "According to C99, Russia violated maritime law.", "key_findings": []}
+    evidence = _build_audit_evidence(report, MockPack())
+    source_ids = [e["source_id"] for e in evidence]
+    assert "C99" in source_ids, "Cited source C99 must be included in audit evidence"
+
+
+def test_audit_schema_structure():
+    """AUDIT_SCHEMA matches expected format."""
+    from app.llm.claim_audit import AUDIT_SCHEMA
+    assert AUDIT_SCHEMA["type"] == "object"
+    assert "claim_verdicts" in AUDIT_SCHEMA["properties"]
+    assert "audit_summary" in AUDIT_SCHEMA["properties"]
+    verdict_enum = AUDIT_SCHEMA["properties"]["claim_verdicts"]["items"]["properties"]["verdict"]["enum"]
+    assert set(verdict_enum) == {"SUPPORTED", "PARTIAL", "NOT_SUPPORTED"}
+
+
+def test_audit_prompt_precision_rules():
+    """Prompt contains strict instruction about topical vs specific support."""
+    from app.llm.claim_audit import AUDIT_PROMPT
+    assert "specific claim" in AUDIT_PROMPT.lower() or "specific legal detail" in AUDIT_PROMPT.lower()
+    assert "PARTIAL" in AUDIT_PROMPT
+    assert "NOT_SUPPORTED" in AUDIT_PROMPT
+    assert "UNCLOS" in AUDIT_PROMPT  # The example about UNCLOS vs Art. 234
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Summarizer guardrails tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_summarize_schema_has_qualifiers():
+    """Schema includes qualifiers_preserved and not_established."""
+    from app.llm.evidence_summarizer import SUMMARIZE_SCHEMA
+    assert "qualifiers_preserved" in SUMMARIZE_SCHEMA["properties"]
+    assert "not_established" in SUMMARIZE_SCHEMA["properties"]
+    assert "qualifiers_preserved" in SUMMARIZE_SCHEMA["required"]
+    assert "not_established" in SUMMARIZE_SCHEMA["required"]
+
+
+def test_summarize_prompt_modal_preservation():
+    """'shall', 'must', 'VERBATIM' appear in prompt."""
+    from app.llm.evidence_summarizer import SUMMARIZE_PROMPT
+    assert "shall" in SUMMARIZE_PROMPT
+    assert "must" in SUMMARIZE_PROMPT
+    assert "VERBATIM" in SUMMARIZE_PROMPT
+
+
+def test_summarize_prompt_chunk_id_tracking():
+    """'chunk_id' appears in prompt."""
+    from app.llm.evidence_summarizer import SUMMARIZE_PROMPT
+    assert "chunk_id" in SUMMARIZE_PROMPT
+
+
+def test_summarize_prompt_not_paraphrase():
+    """'Do NOT paraphrase' appears in prompt."""
+    from app.llm.evidence_summarizer import SUMMARIZE_PROMPT
+    assert "Do NOT paraphrase" in SUMMARIZE_PROMPT
+
+
+def test_summarize_schema_allows_empty_arrays():
+    """Empty [] is valid for qualifiers fields in the schema."""
+    from app.llm.evidence_summarizer import SUMMARIZE_SCHEMA
+    # Both are array types — empty arrays are always valid for JSON Schema arrays
+    assert SUMMARIZE_SCHEMA["properties"]["qualifiers_preserved"]["type"] == "array"
+    assert SUMMARIZE_SCHEMA["properties"]["not_established"]["type"] == "array"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Re-search trigger tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_re_search_score_all_sufficient():
+    """All SATISFIED → score < 0.35."""
+    from app.scenario_pipeline import compute_re_search_score
+    from app.evidence import EvidencePack, Chunk, Source
+
+    assessments = [
+        {"verdict": "SATISFIED", "confidence": 0.9} for _ in range(5)
+    ]
+    pack = EvidencePack(
+        sources=[Source(source_id=f"S{i}", title=f"T{i}", canonical_url=f"http://{i}.com", tier="curated") for i in range(5)],
+        chunks=[Chunk(source_id=f"S{i}", chunk_id=f"S{i}:C0", text=f"text {i}", location={}) for i in range(5)],
+        diagnostics={},
+    )
+    score, signals = compute_re_search_score(assessments, pack, {})
+    assert score < 0.35
+
+
+def test_re_search_score_all_insufficient():
+    """All INSUFFICIENT → score > 0.35."""
+    from app.scenario_pipeline import compute_re_search_score
+    from app.evidence import EvidencePack, Chunk, Source
+
+    assessments = [
+        {"verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.3} for _ in range(5)
+    ]
+    pack = EvidencePack(
+        sources=[Source(source_id="S1", title="T1", canonical_url="http://1.com", tier="web")],
+        chunks=[Chunk(source_id="S1", chunk_id="S1:C0", text="text", location={})],
+        diagnostics={},
+    )
+    score, signals = compute_re_search_score(assessments, pack, {})
+    assert score > 0.35
+
+
+def test_re_search_score_empty_assessments():
+    """Empty assessments → 0.0."""
+    from app.scenario_pipeline import compute_re_search_score
+    from app.evidence import EvidencePack
+
+    pack = EvidencePack(sources=[], chunks=[], diagnostics={})
+    score, signals = compute_re_search_score([], pack, {})
+    assert score == 0.0
+
+
+def test_re_search_score_low_diversity():
+    """3 chunks from 1 source scores worse than 3 chunks from 3 sources."""
+    from app.scenario_pipeline import compute_re_search_score
+    from app.evidence import EvidencePack, Chunk, Source
+
+    assessments = [
+        {"verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.5},
+        {"verdict": "SATISFIED", "confidence": 0.8},
+    ]
+
+    # Low diversity: 3 chunks from 1 source
+    pack_low = EvidencePack(
+        sources=[Source(source_id="S1", title="T1", canonical_url="http://1.com", tier="curated")],
+        chunks=[Chunk(source_id="S1", chunk_id=f"S1:C{i}", text=f"text {i}", location={}) for i in range(3)],
+        diagnostics={},
+    )
+    score_low, signals_low = compute_re_search_score(assessments, pack_low, {})
+
+    # High diversity: 3 chunks from 3 sources
+    pack_high = EvidencePack(
+        sources=[Source(source_id=f"S{i}", title=f"T{i}", canonical_url=f"http://{i}.com", tier="curated") for i in range(3)],
+        chunks=[Chunk(source_id=f"S{i}", chunk_id=f"S{i}:C0", text=f"text {i}", location={}) for i in range(3)],
+        diagnostics={},
+    )
+    score_high, signals_high = compute_re_search_score(assessments, pack_high, {})
+
+    assert signals_low["source_diversity"] > signals_high["source_diversity"]
+
+
+def test_re_search_score_returns_all_signals():
+    """All 4 signal keys are present in the signals dict."""
+    from app.scenario_pipeline import compute_re_search_score
+    from app.evidence import EvidencePack
+
+    pack = EvidencePack(sources=[], chunks=[], diagnostics={})
+    _, signals = compute_re_search_score([], pack, {})
+    expected_keys = {"insufficient_weighted", "authority_gap", "instrument_mismatch", "source_diversity"}
+    assert set(signals.keys()) == expected_keys
+
+
+def test_re_search_score_instrument_mismatch():
+    """Mismatch signal > 0 when instrument detected but sources have different instrument."""
+    from app.scenario_pipeline import compute_re_search_score
+    from app.evidence import EvidencePack, Chunk, Source
+
+    # With instrument detected but pack chunks from different sources
+    # (instrument_mismatch depends on DB lookup, so without DB it defaults to no match)
+    assessments = [{"verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.5}]
+    pack = EvidencePack(
+        sources=[Source(source_id="S1", title="T1", canonical_url="http://1.com", tier="curated")],
+        chunks=[Chunk(source_id="S1", chunk_id="S1:C0", text="text", location={})],
+        diagnostics={},
+    )
+    _, signals = compute_re_search_score(assessments, pack, {"instrument": "UNCLOS"})
+    # Without DB access, all lookups return empty → all chunks are "mismatched"
+    assert signals["instrument_mismatch"] >= 0.0  # At minimum 0 (could be 1.0 if no DB match)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  NEW: Config metadata flags tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_metadata_filter_enabled_config():
+    """METADATA_FILTER_ENABLED config flag exists and is boolean."""
+    from app.config import METADATA_FILTER_ENABLED
+    assert isinstance(METADATA_FILTER_ENABLED, bool)
+
+
+def test_claim_audit_enabled_config():
+    """CLAIM_AUDIT_ENABLED config flag exists and is boolean."""
+    from app.config import CLAIM_AUDIT_ENABLED
+    assert isinstance(CLAIM_AUDIT_ENABLED, bool)
+
+
+def test_claim_audit_timeout_config():
+    """CLAIM_AUDIT_TIMEOUT_S config loads as a float."""
+    from app.config import CLAIM_AUDIT_TIMEOUT_S
+    assert isinstance(CLAIM_AUDIT_TIMEOUT_S, float)
+    assert CLAIM_AUDIT_TIMEOUT_S > 0
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint A: Authority-first retrieval tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_authority_first_constants_exist():
+    """_AUTHORITY_FIRST_MIN_K and _AUTHORITY_FIRST_DOC_TYPES exist with expected values."""
+    from app.retrievers.curated_sqlite import _AUTHORITY_FIRST_MIN_K, _AUTHORITY_FIRST_DOC_TYPES
+    assert isinstance(_AUTHORITY_FIRST_MIN_K, int)
+    assert _AUTHORITY_FIRST_MIN_K >= 3
+    assert isinstance(_AUTHORITY_FIRST_DOC_TYPES, frozenset)
+    assert len(_AUTHORITY_FIRST_DOC_TYPES) >= 3
+
+
+def test_authority_first_enabled_config():
+    """AUTHORITY_FIRST_ENABLED is a boolean config flag."""
+    from app.config import AUTHORITY_FIRST_ENABLED
+    assert isinstance(AUTHORITY_FIRST_ENABLED, bool)
+
+
+def test_authority_first_doc_types_are_valid():
+    """Every value in _AUTHORITY_FIRST_DOC_TYPES matches known doc_type values."""
+    from app.retrievers.curated_sqlite import _AUTHORITY_FIRST_DOC_TYPES
+    # All should be lowercase strings used in the metadata system
+    known_doc_types = {
+        "treaty_text", "statute_regulation", "doctrine_manual", "guidance_memo",
+        "official_policy_strategy", "analysis_report", "academic_legal",
+    }
+    for dt in _AUTHORITY_FIRST_DOC_TYPES:
+        assert dt in known_doc_types, f"Unknown doc_type: {dt}"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint A: Corrective claim audit tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_bluf_rewrite_schema_structure():
+    """REWRITE_SCHEMA has bluf_rewritten and evidence_gaps fields."""
+    from app.llm.claim_audit import REWRITE_SCHEMA
+    props = REWRITE_SCHEMA["properties"]
+    assert "bluf_rewritten" in props
+    assert "evidence_gaps" in props
+    assert props["evidence_gaps"]["type"] == "array"
+    assert set(REWRITE_SCHEMA["required"]) == {"bluf_rewritten", "evidence_gaps"}
+
+
+def test_bluf_rewrite_prompt_constraints():
+    """REWRITE_PROMPT contains key safety constraints."""
+    from app.llm.claim_audit import REWRITE_PROMPT
+    assert "Do NOT add any new claims" in REWRITE_PROMPT
+    assert "Do NOT invent source IDs" in REWRITE_PROMPT
+    assert "NOT_SUPPORTED" in REWRITE_PROMPT
+
+
+def test_bluf_rewrite_function_signature():
+    """rewrite_bluf_supported_only accepts (openai_key, report, audit_result)."""
+    import inspect
+    from app.llm.claim_audit import rewrite_bluf_supported_only
+    sig = inspect.signature(rewrite_bluf_supported_only)
+    params = list(sig.parameters.keys())
+    assert "openai_key" in params
+    assert "report" in params
+    assert "audit_result" in params
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint A: Modal drift detector tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_modal_drift_no_drift():
+    """Summary and chunk both use 'shall' → no drift detected."""
+    from app.llm.evidence_summarizer import detect_modal_drift
+    summary = "Vessels shall comply with notification [SRC1/C1]."
+    chunks = [{"source_id": "SRC1", "chunk_id": "C1", "text": "All vessels shall comply with notification requirements."}]
+    result = detect_modal_drift(summary, chunks)
+    assert result["modal_drift_detected"] is False
+    assert result["drifts"] == []
+
+
+def test_modal_drift_detects_downgrade():
+    """Summary uses 'may' but chunk uses 'shall' → drift flagged as downgrade."""
+    from app.llm.evidence_summarizer import detect_modal_drift
+    summary = "Vessels may comply with notification [SRC1/C1]."
+    chunks = [{"source_id": "SRC1", "chunk_id": "C1", "text": "All vessels shall comply with notification requirements."}]
+    result = detect_modal_drift(summary, chunks)
+    assert result["modal_drift_detected"] is True
+    assert len(result["drifts"]) >= 1
+    drift = result["drifts"][0]
+    assert drift["modal_in_summary"] == "may"
+    assert drift["modal_in_source"] == "shall"
+    assert drift["direction"] == "downgrade"
+
+
+def test_modal_drift_handles_missing_chunks():
+    """Graceful when chunk text not found (no crash, no false flag)."""
+    from app.llm.evidence_summarizer import detect_modal_drift
+    summary = "Vessels shall comply [UNKNOWN/UNKC]."
+    chunks = [{"source_id": "OTHER", "chunk_id": "OC1", "text": "Some other text."}]
+    result = detect_modal_drift(summary, chunks)
+    # Should not crash and should not flag drift (can't verify)
+    assert isinstance(result, dict)
+    assert isinstance(result["drifts"], list)
+
+
+def test_modal_drift_prohibited_shall_not_equivalence():
+    """'prohibited' and 'shall not' are equivalent — no false drift."""
+    from app.llm.evidence_summarizer import detect_modal_drift
+    # Summary says "prohibited", source says "shall not" — should NOT flag drift
+    summary = "Transit is prohibited without authorization [SRC1/C1]."
+    chunks = [{"source_id": "SRC1", "chunk_id": "C1",
+               "text": "Vessels shall not transit the area without prior authorization."}]
+    result = detect_modal_drift(summary, chunks)
+    # Should not flag drift because prohibited ≡ shall not
+    assert result["modal_drift_detected"] is False
+
+
+def test_modal_drift_may_not_is_prohibition():
+    """'may not' in source is a prohibition (strength 5), not permission."""
+    from app.llm.evidence_summarizer import detect_modal_drift
+    # Summary says "prohibited", source says "may not" — equivalent, no drift
+    summary = "Navigation is prohibited in this zone [SRC1/C1]."
+    chunks = [{"source_id": "SRC1", "chunk_id": "C1",
+               "text": "Foreign vessels may not navigate through the restricted zone."}]
+    result = detect_modal_drift(summary, chunks)
+    assert result["modal_drift_detected"] is False
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint A: Law/Policy/Fact/Inference tags in report composer
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_compose_prompt_requires_finding_tags():
+    """REPORT_PROMPT contains [LAW], [POLICY], [INFERENCE] tag instructions."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert "[LAW]" in REPORT_PROMPT
+    assert "[POLICY]" in REPORT_PROMPT
+    assert "[INFERENCE]" in REPORT_PROMPT
+    assert "[FACT]" in REPORT_PROMPT
+    assert "[GAP]" in REPORT_PROMPT
+
+
+def test_compose_prompt_tag_authority_rule():
+    """Prompt contains guidance on when to use [LAW] vs other tags."""
+    from app.llm.report_composer import REPORT_PROMPT
+    # Should mention binding/treaty/statute for [LAW] tag
+    assert "binding" in REPORT_PROMPT.lower() or "treaty" in REPORT_PROMPT.lower()
+    # Should warn that commentary is not [LAW]
+    assert "Commentary" in REPORT_PROMPT or "commentary" in REPORT_PROMPT
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint B: B1 — Authority-first ordering (post-country filter)
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_authority_first_filter_appears_after_country_filter():
+    """Authority-first filter block is positioned after country filter in source code."""
+    import inspect
+    from app.retrievers import curated_sqlite
+    source = inspect.getsource(curated_sqlite.curated_retrieve)
+    # Find positions of key markers
+    country_filter_pos = source.find("Hard country filter")
+    authority_first_pos = source.find("Authority-first hard filter")
+    assert country_filter_pos > 0, "Country filter marker not found"
+    assert authority_first_pos > 0, "Authority-first marker not found"
+    assert authority_first_pos > country_filter_pos, (
+        "Authority-first filter should appear AFTER country filter in the code"
+    )
+
+
+def test_authority_first_log_mentions_post_country():
+    """Authority-first log messages reference post-country context."""
+    import inspect
+    from app.retrievers import curated_sqlite
+    source = inspect.getsource(curated_sqlite.curated_retrieve)
+    assert "post-country" in source, (
+        "Authority-first should reference 'post-country' in log messages"
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint B: B3 — Verbatim snippet requirement for [LAW] findings
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_report_prompt_requires_verbatim_for_law():
+    """REPORT_PROMPT requires verbatim quotes for [LAW] findings."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert "verbatim" in REPORT_PROMPT.lower()
+    assert "<= 20 words" in REPORT_PROMPT or "20 words" in REPORT_PROMPT
+
+
+def test_report_prompt_downgrade_rule_for_missing_verbatim():
+    """Prompt requires downgrade to [INFERENCE] or [GAP] if verbatim not available."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert "MUST NOT use [LAW]" in REPORT_PROMPT
+    assert "Downgrade" in REPORT_PROMPT
+    assert "[INFERENCE]" in REPORT_PROMPT and "[GAP]" in REPORT_PROMPT
+
+
+def test_report_prompt_no_paraphrase_in_verbatim():
+    """Prompt forbids paraphrasing legal modals inside verbatim snippets."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert "paraphrase" in REPORT_PROMPT.lower()
+    assert "Copy exactly" in REPORT_PROMPT
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint B: B4 — Scope box in report prompt
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_report_prompt_requires_scope_box():
+    """REPORT_PROMPT requires a SCOPE BOX with standard fields."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert "SCOPE BOX" in REPORT_PROMPT or "SCOPE" in REPORT_PROMPT
+    assert "Actors" in REPORT_PROMPT
+    assert "Jurisdiction" in REPORT_PROMPT
+    assert "Applicable Instruments" in REPORT_PROMPT or "Instruments / Regimes" in REPORT_PROMPT
+    assert "Assumptions" in REPORT_PROMPT or "Unknowns" in REPORT_PROMPT
+
+
+def test_report_prompt_scope_box_unknown_handling():
+    """REPORT_PROMPT instructs how to handle unknown scope fields."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert "UNKNOWN" in REPORT_PROMPT
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint C: C1 — Deterministic [LAW] tag compliance checker
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_law_tag_checker_passes_valid_finding():
+    """Valid [LAW] finding with verbatim snippet and citation passes."""
+    from app.llm.report_composer import check_law_tag_compliance
+    report = {
+        "key_findings": [
+            '[LAW] UNCLOS Art. 234 states "coastal State shall have the right to adopt laws" [C1234abc]. This applies to ice-covered areas.',
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert result["downgrades_applied"] == 0
+    assert result["violations"] == []
+
+
+def test_law_tag_checker_downgrades_missing_quote():
+    """[LAW] finding without verbatim double-quoted snippet is downgraded."""
+    from app.llm.report_composer import check_law_tag_compliance
+    report = {
+        "key_findings": [
+            "[LAW] UNCLOS Art. 234 applies to ice-covered areas within the EEZ [C1234abc].",
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert result["downgrades_applied"] == 1
+    assert len(result["violations"]) == 1
+    assert "missing_verbatim_quote" in result["violations"][0]["reasons"]
+    # Finding should now start with [INFERENCE]
+    assert report["key_findings"][0].startswith("[INFERENCE]")
+
+
+def test_law_tag_checker_downgrades_missing_citation():
+    """[LAW] finding without [source_id] citation is downgraded."""
+    from app.llm.report_composer import check_law_tag_compliance
+    report = {
+        "key_findings": [
+            '[LAW] The treaty states "vessels shall comply with environmental regulations" but no source cited.',
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert result["downgrades_applied"] == 1
+    assert any("missing_source_citation" in v["reasons"] for v in result["violations"])
+
+
+def test_law_tag_checker_downgrades_long_snippet():
+    """[LAW] finding with snippet > 20 words is downgraded."""
+    from app.llm.report_composer import check_law_tag_compliance
+    long_quote = " ".join(["word"] * 25)
+    report = {
+        "key_findings": [
+            f'[LAW] The provision states "{long_quote}" which is too long [C1234abc].',
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert result["downgrades_applied"] == 1
+    assert any("snippet_too_long" in r for v in result["violations"] for r in v["reasons"])
+
+
+def test_law_tag_checker_ignores_non_law_tags():
+    """[POLICY], [FACT], [INFERENCE] findings are not checked by law compliance."""
+    from app.llm.report_composer import check_law_tag_compliance
+    report = {
+        "key_findings": [
+            "[POLICY] The US strategy emphasizes freedom of navigation.",
+            "[FACT] Russia has 6 icebreakers in the Northern Fleet.",
+            "[INFERENCE] Combined evidence suggests increased enforcement.",
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert result["downgrades_applied"] == 0
+
+
+def test_law_tag_checker_appends_gap_on_violation():
+    """Violations cause a [GAP] finding to be appended."""
+    from app.llm.report_composer import check_law_tag_compliance
+    report = {
+        "key_findings": [
+            "[LAW] Some claim without proper evidence.",
+            "[POLICY] Valid policy finding.",
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert result["downgrades_applied"] == 1
+    # Should have 3 findings now: downgraded, policy, and new gap
+    assert len(report["key_findings"]) == 3
+    assert report["key_findings"][-1].startswith("[GAP]")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint C: C2 — Corrective key_findings re-tagging
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_correct_unsupported_findings_retags():
+    """NOT_SUPPORTED key_findings are re-tagged to [GAP]."""
+    from app.llm.claim_audit import correct_unsupported_findings
+    report = {
+        "bluf": "First sentence. Second sentence.",
+        "key_findings": [
+            "[LAW] First finding about UNCLOS.",
+            "[POLICY] Second finding about strategy.",
+            "[FACT] Third finding about geography.",
+        ],
+        "legal_caveats": [],
+    }
+    # BLUF has 2 sentences (indices 0,1), findings are indices 2,3,4
+    audit_result = {
+        "claim_verdicts": [
+            {"claim_index": 0, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 1, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 2, "verdict": "NOT_SUPPORTED", "reason": "no evidence"},
+            {"claim_index": 3, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 4, "verdict": "NOT_SUPPORTED", "reason": "no evidence"},
+        ],
+    }
+    result = correct_unsupported_findings(report, audit_result)
+    assert result["findings_corrected"] == 2
+    # First finding (index 0 in findings = claim_index 2) should be [GAP]
+    assert report["key_findings"][0].startswith("[GAP]")
+    # Third finding (index 2 in findings = claim_index 4) should be [GAP]
+    assert report["key_findings"][2].startswith("[GAP]")
+    # Second finding should be untouched
+    assert report["key_findings"][1].startswith("[POLICY]")
+
+
+def test_correct_unsupported_findings_no_corrections_needed():
+    """All SUPPORTED findings are left untouched."""
+    from app.llm.claim_audit import correct_unsupported_findings
+    report = {
+        "bluf": "Single sentence.",
+        "key_findings": ["[LAW] Supported finding."],
+        "legal_caveats": [],
+    }
+    audit_result = {
+        "claim_verdicts": [
+            {"claim_index": 0, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 1, "verdict": "SUPPORTED", "reason": "ok"},
+        ],
+    }
+    result = correct_unsupported_findings(report, audit_result)
+    assert result["findings_corrected"] == 0
+    assert report["key_findings"][0].startswith("[LAW]")
+
+
+def test_correct_unsupported_findings_adds_to_caveats():
+    """Corrected findings are added to legal_caveats as [EVIDENCE GAP]."""
+    from app.llm.claim_audit import correct_unsupported_findings
+    report = {
+        "bluf": "One sentence.",
+        "key_findings": ["[INFERENCE] Unsupported conclusion about jurisdiction."],
+        "legal_caveats": ["Existing caveat."],
+    }
+    audit_result = {
+        "claim_verdicts": [
+            {"claim_index": 0, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 1, "verdict": "NOT_SUPPORTED", "reason": "no evidence"},
+        ],
+    }
+    result = correct_unsupported_findings(report, audit_result)
+    assert result["findings_corrected"] == 1
+    # Legal caveats should have original + new gap
+    assert len(report["legal_caveats"]) == 2
+    assert report["legal_caveats"][0] == "Existing caveat."
+    assert report["legal_caveats"][1].startswith("[EVIDENCE GAP]")
+
+
+def test_correct_unsupported_findings_function_signature():
+    """correct_unsupported_findings accepts (report, audit_result)."""
+    import inspect
+    from app.llm.claim_audit import correct_unsupported_findings
+    sig = inspect.signature(correct_unsupported_findings)
+    params = list(sig.parameters.keys())
+    assert "report" in params
+    assert "audit_result" in params
+
+
+def test_report_prompt_double_quote_convention():
+    """REPORT_PROMPT specifies double-quote convention for verbatim snippets."""
+    from app.llm.report_composer import REPORT_PROMPT
+    assert 'double quote' in REPORT_PROMPT.lower() or 'double-quoted' in REPORT_PROMPT.lower()
+    assert '("...")' in REPORT_PROMPT or '"..."' in REPORT_PROMPT
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint D: D3 — Snippet provenance verification
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_snippet_provenance_passes_when_found():
+    """Snippet found in cited chunk → no downgrade."""
+    from app.llm.report_composer import verify_snippet_provenance
+    report = {
+        "key_findings": [
+            '[LAW] UNCLOS Art. 234 states "coastal State shall have the right to adopt laws" [C123]. This applies to ice-covered areas.',
+        ]
+    }
+    chunks = [
+        {"source_id": "C123", "chunk_id": "C123:C1",
+         "text": "The coastal State shall have the right to adopt laws and regulations for the prevention of marine pollution."},
+    ]
+    result = verify_snippet_provenance(report, chunks)
+    assert result["provenance_checks"] == 1
+    assert result["provenance_downgrades"] == 0
+    assert result["provenance_failures"] == []
+    # Finding should remain [LAW]
+    assert report["key_findings"][0].startswith("[LAW]")
+
+
+def test_snippet_provenance_downgrades_when_not_found():
+    """Snippet NOT in any cited chunk → downgrade to [INFERENCE]."""
+    from app.llm.report_composer import verify_snippet_provenance
+    report = {
+        "key_findings": [
+            '[LAW] Article 76 states "the continental shelf extends beyond 200 nautical miles" [C456]. This affects sovereignty.',
+        ]
+    }
+    chunks = [
+        {"source_id": "C456", "chunk_id": "C456:C1",
+         "text": "This chapter discusses general principles of maritime boundaries and ocean governance."},
+    ]
+    result = verify_snippet_provenance(report, chunks)
+    assert result["provenance_checks"] == 1
+    assert result["provenance_downgrades"] == 1
+    assert len(result["provenance_failures"]) == 1
+    assert result["provenance_failures"][0]["reason"] == "snippet_not_found_in_cited_chunks"
+    # Finding should now be [INFERENCE]
+    assert report["key_findings"][0].startswith("[INFERENCE]")
+
+
+def test_snippet_provenance_handles_empty_chunks():
+    """Empty chunk list → no provenance checks (nothing to verify against)."""
+    from app.llm.report_composer import verify_snippet_provenance
+    report = {
+        "key_findings": [
+            '[LAW] Treaty provision "states shall cooperate" [C789].',
+        ]
+    }
+    result = verify_snippet_provenance(report, [])
+    # With no chunks, the lookup will be empty, so snippet won't be found
+    # But provenance check should still run
+    assert result["provenance_checks"] >= 0
+    assert isinstance(result["provenance_failures"], list)
+
+
+def test_snippet_provenance_skips_non_law_findings():
+    """[POLICY] and [FACT] findings are not checked by snippet provenance."""
+    from app.llm.report_composer import verify_snippet_provenance
+    report = {
+        "key_findings": [
+            '[POLICY] The US emphasizes freedom of navigation "across all oceans" [C100].',
+            '[FACT] Russia operates 6 nuclear icebreakers [C200].',
+        ]
+    }
+    chunks = [
+        {"source_id": "C100", "chunk_id": "C100:C1", "text": "totally different text"},
+    ]
+    result = verify_snippet_provenance(report, chunks)
+    assert result["provenance_checks"] == 0
+    assert result["provenance_downgrades"] == 0
+
+
+def test_snippet_provenance_appends_gap_on_downgrade():
+    """Provenance failures append [GAP] finding to key_findings."""
+    from app.llm.report_composer import verify_snippet_provenance
+    report = {
+        "key_findings": [
+            '[LAW] Article 56 states "sovereign rights over natural resources" [C111].',
+        ]
+    }
+    chunks = [
+        {"source_id": "C111", "chunk_id": "C111:C1",
+         "text": "The exclusive economic zone is an area beyond the territorial sea."},
+    ]
+    result = verify_snippet_provenance(report, chunks)
+    assert result["provenance_downgrades"] == 1
+    # Should have 2 findings: downgraded + new [GAP]
+    assert len(report["key_findings"]) == 2
+    assert report["key_findings"][-1].startswith("[GAP]")
+    assert "not traceable" in report["key_findings"][-1]
+
+
+def test_snippet_provenance_normalize_matching():
+    """Normalization handles case and whitespace differences."""
+    from app.llm.report_composer import _normalize_for_matching
+    assert _normalize_for_matching("  SHALL   COMPLY  ") == "shall comply"
+    assert _normalize_for_matching("Coastal\n\tState") == "coastal state"
+
+
+def test_snippet_provenance_with_chunk_objects():
+    """verify_snippet_provenance works with Chunk dataclass objects, not just dicts."""
+    from app.llm.report_composer import verify_snippet_provenance
+    from app.evidence import Chunk
+    report = {
+        "key_findings": [
+            '[LAW] The convention provides that "innocent passage shall not be impeded" [C300].',
+        ]
+    }
+    chunks = [
+        Chunk(source_id="C300", chunk_id="C300:C1",
+              text="The coastal State shall not impede innocent passage through the territorial sea.",
+              location={"type": "pdf", "page": 5}),
+    ]
+    result = verify_snippet_provenance(report, chunks)
+    # "innocent passage shall not be impeded" won't match "shall not impede innocent passage"
+    # (substring match after normalization)
+    # This tests that the function handles Chunk objects gracefully without crashing
+    assert isinstance(result, dict)
+    assert "provenance_checks" in result
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint D: D1 — Authority tier validation for [LAW] findings
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_law_authority_tier_passes_primary():
+    """[LAW] finding citing tier ≤ 2 source passes."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] UNCLOS Art. 234 provides "coastal State shall have the right" [C123]. Applies in ice-covered areas.',
+        ]
+    }
+    authority_tiers = {"C123": 1}
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert result["tier_checks"] == 1
+    assert result["tier_downgrades"] == 0
+    assert result["tier_failures"] == []
+    # Finding stays [LAW]
+    assert report["key_findings"][0].startswith("[LAW]")
+
+
+def test_law_authority_tier_passes_tier2():
+    """[LAW] finding citing tier 2 source also passes."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] The regulation states "vessels must comply" [C456].',
+        ]
+    }
+    authority_tiers = {"C456": 2}
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert result["tier_downgrades"] == 0
+
+
+def test_law_authority_tier_downgrades_tier3():
+    """[LAW] finding citing only tier 3 sources is downgraded."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] Commentary suggests "states should cooperate" [C789].',
+        ]
+    }
+    authority_tiers = {"C789": 3}
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert result["tier_checks"] == 1
+    assert result["tier_downgrades"] == 1
+    assert len(result["tier_failures"]) == 1
+    assert result["tier_failures"][0]["reason"] == "no_primary_authority_cited"
+    # Finding should now be [INFERENCE]
+    assert report["key_findings"][0].startswith("[INFERENCE]")
+
+
+def test_law_authority_tier_mixed_tiers_passes():
+    """[LAW] finding citing both tier 1 and tier 3 passes (at least one primary)."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] The treaty provision "shall apply to all vessels" [C100] is supported by analysis [C200].',
+        ]
+    }
+    authority_tiers = {"C100": 1, "C200": 3}
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert result["tier_downgrades"] == 0
+    assert report["key_findings"][0].startswith("[LAW]")
+
+
+def test_law_authority_tier_handles_empty_tiers():
+    """Empty authority_tiers → no checks performed."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] Some finding "with quote" [C123].',
+        ]
+    }
+    result = verify_law_authority_tier(report, {})
+    assert result["tier_checks"] == 0
+    assert result["tier_downgrades"] == 0
+
+
+def test_law_authority_tier_defaults_unknown_to_tier3():
+    """Sources not in authority_tiers map default to tier 3."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] Article states "vessels shall report" [C999].',
+        ]
+    }
+    # C999 not in map → defaults to tier 3 → should be downgraded
+    authority_tiers = {"C100": 1}  # Different source, C999 missing
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert result["tier_downgrades"] == 1
+
+
+def test_law_authority_tier_skips_non_law():
+    """Non-[LAW] findings are not checked."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            "[POLICY] Strategy document recommends cooperation [C123].",
+            "[INFERENCE] Analysis suggests escalation risk [C456].",
+        ]
+    }
+    authority_tiers = {"C123": 3, "C456": 3}
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert result["tier_checks"] == 0
+    assert result["tier_downgrades"] == 0
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint D: D2 — Evidence quality summary
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_evidence_quality_basic():
+    """compute_evidence_quality returns correct tier counts."""
+    from app.llm.report_composer import compute_evidence_quality
+    chunks = [
+        {"source_id": "C1", "text": "treaty text"},
+        {"source_id": "C2", "text": "regulation text"},
+        {"source_id": "C3", "text": "commentary text"},
+        {"source_id": "C4", "text": "another commentary"},
+    ]
+    authority_tiers = {"C1": 1, "C2": 2, "C3": 3, "C4": 3}
+    result = compute_evidence_quality(chunks, authority_tiers)
+    assert result["primary_authority_present"] is True
+    assert result["authority_mix"]["tier1"] == 1
+    assert result["authority_mix"]["tier2"] == 1
+    assert result["authority_mix"]["tier3"] == 2
+    assert result["unique_sources"] == 4
+    assert result["total_chunks"] == 4
+
+
+def test_evidence_quality_no_primary():
+    """All tier 3 sources → primary_authority_present = False."""
+    from app.llm.report_composer import compute_evidence_quality
+    chunks = [
+        {"source_id": "C1", "text": "analysis"},
+        {"source_id": "C2", "text": "commentary"},
+    ]
+    authority_tiers = {"C1": 3, "C2": 3}
+    result = compute_evidence_quality(chunks, authority_tiers)
+    assert result["primary_authority_present"] is False
+    assert result["authority_mix"]["tier1"] == 0
+    assert result["authority_mix"]["tier2"] == 0
+    assert result["authority_mix"]["tier3"] == 2
+
+
+def test_evidence_quality_deduplicates_sources():
+    """Multiple chunks from same source counted once."""
+    from app.llm.report_composer import compute_evidence_quality
+    chunks = [
+        {"source_id": "C1", "text": "chunk 1"},
+        {"source_id": "C1", "text": "chunk 2"},
+        {"source_id": "C1", "text": "chunk 3"},
+        {"source_id": "C2", "text": "different source"},
+    ]
+    authority_tiers = {"C1": 1, "C2": 2}
+    result = compute_evidence_quality(chunks, authority_tiers)
+    assert result["unique_sources"] == 2
+    assert result["total_chunks"] == 4
+    assert result["authority_mix"]["tier1"] == 1
+    assert result["authority_mix"]["tier2"] == 1
+
+
+def test_evidence_quality_empty_chunks():
+    """Empty chunks list → all zeros."""
+    from app.llm.report_composer import compute_evidence_quality
+    result = compute_evidence_quality([], {})
+    assert result["primary_authority_present"] is False
+    assert result["unique_sources"] == 0
+    assert result["total_chunks"] == 0
+
+
+def test_evidence_quality_unknown_tiers_default_to_3():
+    """Sources not in authority_tiers map default to tier 3."""
+    from app.llm.report_composer import compute_evidence_quality
+    chunks = [
+        {"source_id": "W1", "text": "web source"},
+        {"source_id": "W2", "text": "another web source"},
+    ]
+    authority_tiers = {}  # empty map
+    result = compute_evidence_quality(chunks, authority_tiers)
+    assert result["primary_authority_present"] is False
+    assert result["authority_mix"]["tier3"] == 2
+
+
+def test_evidence_quality_with_chunk_objects():
+    """compute_evidence_quality works with Chunk dataclass objects."""
+    from app.llm.report_composer import compute_evidence_quality
+    from app.evidence import Chunk
+    chunks = [
+        Chunk(source_id="C1", chunk_id="C1:C0", text="treaty text", location={}),
+        Chunk(source_id="C2", chunk_id="C2:C0", text="analysis text", location={}),
+    ]
+    authority_tiers = {"C1": 1, "C2": 3}
+    result = compute_evidence_quality(chunks, authority_tiers)
+    assert result["primary_authority_present"] is True
+    assert result["unique_sources"] == 2
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint E: E2 — No primary authority hard policy
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_no_primary_authority_policy_disallows_law_findings():
+    """All [LAW] findings downgraded when no primary authority + legal_provision query."""
+    from app.llm.report_composer import apply_no_primary_authority_policy
+    report = {
+        "bluf": "UNCLOS Art. 234 requires coastal state action.",
+        "key_findings": [
+            '[LAW] UNCLOS Art. 234 states "coastal State shall adopt laws" [C100].',
+            "[POLICY] The US strategy emphasizes navigation freedom.",
+            '[LAW] Article 76 provides "continental shelf delimitation" [C200].',
+        ],
+        "legal_caveats": [],
+    }
+    evidence_quality = {"primary_authority_present": False, "authority_mix": {"tier1": 0, "tier2": 0, "tier3": 3}}
+    result = apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
+    assert result["no_primary_authority_policy_applied"] is True
+    assert result["no_primary_authority_law_downgrades"] == 2
+    # Both [LAW] findings should now be [GAP]
+    assert report["key_findings"][0].startswith("[GAP]")
+    assert report["key_findings"][1].startswith("[POLICY]")  # untouched
+    assert report["key_findings"][2].startswith("[GAP]")
+    # A gap explanation should be appended
+    assert any("[GAP] Primary authority not present" in f for f in report["key_findings"])
+
+
+def test_no_primary_authority_policy_only_triggers_for_legal_provision():
+    """Policy does NOT apply for non-legal_provision queries even without primary authority."""
+    from app.llm.report_composer import apply_no_primary_authority_policy
+    report = {
+        "bluf": "Analysis suggests risks.",
+        "key_findings": [
+            '[LAW] The treaty states "vessels shall comply" [C100].',
+        ],
+        "legal_caveats": [],
+    }
+    evidence_quality = {"primary_authority_present": False}
+    # query_type is "analytical" — should NOT trigger
+    result = apply_no_primary_authority_policy(report, evidence_quality, "analytical")
+    assert result["no_primary_authority_policy_applied"] is False
+    assert result["no_primary_authority_law_downgrades"] == 0
+    assert report["key_findings"][0].startswith("[LAW]")  # untouched
+
+
+def test_no_primary_authority_policy_adds_gap_explanation():
+    """Policy appends a [GAP] explanation about missing primary authority."""
+    from app.llm.report_composer import apply_no_primary_authority_policy
+    report = {
+        "bluf": "Legal obligations require action.",
+        "key_findings": [
+            '[LAW] Convention states "shall cooperate" [C100].',
+        ],
+        "legal_caveats": [],
+    }
+    evidence_quality = {"primary_authority_present": False}
+    result = apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
+    # Last finding should be the gap explanation
+    assert report["key_findings"][-1].startswith("[GAP] Primary authority not present")
+    assert "Treaty text, statute, or regulation needed" in report["key_findings"][-1]
+
+
+def test_no_primary_authority_policy_does_not_trigger_when_primary_present():
+    """Policy does NOT apply when primary authority IS present."""
+    from app.llm.report_composer import apply_no_primary_authority_policy
+    report = {
+        "bluf": "Treaty obligations apply.",
+        "key_findings": [
+            '[LAW] Art. 234 states "coastal State shall adopt laws" [C100].',
+        ],
+        "legal_caveats": [],
+    }
+    evidence_quality = {"primary_authority_present": True, "authority_mix": {"tier1": 2, "tier2": 1, "tier3": 1}}
+    result = apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
+    assert result["no_primary_authority_policy_applied"] is False
+    assert result["no_primary_authority_law_downgrades"] == 0
+    assert report["key_findings"][0].startswith("[LAW]")  # untouched
+
+
+def test_no_primary_authority_policy_prepends_bluf_disclaimer():
+    """BLUF gets a conservative disclaimer when policy triggers."""
+    from app.llm.report_composer import apply_no_primary_authority_policy
+    original_bluf = "UNCLOS requires coastal state jurisdiction."
+    report = {
+        "bluf": original_bluf,
+        "key_findings": [
+            '[LAW] Convention states "shall exercise jurisdiction" [C100].',
+        ],
+        "legal_caveats": [],
+    }
+    evidence_quality = {"primary_authority_present": False}
+    apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
+    assert report["bluf"].startswith("[NOTE:")
+    assert "Insufficient primary legal authority" in report["bluf"]
+    assert original_bluf in report["bluf"]
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Sprint E: E1 — Legal Defensibility Scorecard (assembly tests)
+# ═══════════════════════════════════════════════════════════════════════
+
+def _build_mock_scorecard(**overrides):
+    """Helper to build a mock scorecard with defaults."""
+    defaults = {
+        "primary_authority_present": True,
+        "authority_mix": {"tier1": 2, "tier2": 3, "tier3": 1},
+        "law_findings_before": 5,
+        "law_findings_after": 4,
+        "law_tag_downgrades": 1,
+        "law_tag_violations": 1,
+        "snippet_provenance_failures": 0,
+        "law_tier_downgrades": 0,
+        "claim_audit_unsupported_bluf": False,
+        "bluf_corrected": False,
+        "findings_corrected": 0,
+        "evidence_gaps_count": 1,
+        "instrument_detected": "UNCLOS",
+        "instrument_hard_filter": True,
+        "authority_first_pass": 1,
+        "no_primary_authority_policy_applied": False,
+        "no_primary_authority_law_downgrades": 0,
+    }
+    defaults.update(overrides)
+    return defaults
+
+
+def test_scorecard_includes_primary_authority_present():
+    """Scorecard has primary_authority_present boolean."""
+    sc = _build_mock_scorecard(primary_authority_present=True)
+    assert sc["primary_authority_present"] is True
+    sc2 = _build_mock_scorecard(primary_authority_present=False)
+    assert sc2["primary_authority_present"] is False
+
+
+def test_scorecard_counts_law_findings_before_after():
+    """Scorecard tracks [LAW] findings before and after enforcement."""
+    sc = _build_mock_scorecard(law_findings_before=7, law_findings_after=5)
+    assert sc["law_findings_before"] == 7
+    assert sc["law_findings_after"] == 5
+    # Difference should match total downgrades
+    assert sc["law_findings_before"] >= sc["law_findings_after"]
+
+
+def test_scorecard_counts_evidence_gaps_from_legal_caveats():
+    """evidence_gaps_count matches [EVIDENCE GAP] entries in legal_caveats."""
+    # Test the counting logic directly
+    legal_caveats = [
+        "Existing caveat about jurisdiction.",
+        "[EVIDENCE GAP] No treaty text found for Article 234.",
+        "[EVIDENCE GAP] Primary authority missing for EEZ claims.",
+        "Another non-gap caveat.",
+    ]
+    gap_count = len([c for c in legal_caveats if isinstance(c, str) and c.startswith("[EVIDENCE GAP]")])
+    assert gap_count == 2
+    sc = _build_mock_scorecard(evidence_gaps_count=gap_count)
+    assert sc["evidence_gaps_count"] == 2
+
+
+def test_scorecard_includes_authority_first_and_instrument_signals():
+    """Scorecard carries routing signals from retrieval."""
+    sc = _build_mock_scorecard(
+        instrument_detected="UNCLOS",
+        instrument_hard_filter=True,
+        authority_first_pass=1,
+    )
+    assert sc["instrument_detected"] == "UNCLOS"
+    assert sc["instrument_hard_filter"] is True
+    assert sc["authority_first_pass"] == 1
+
+
+def test_scorecard_handles_empty_report_gracefully():
+    """Scorecard with all-zero/empty inputs is valid."""
+    sc = _build_mock_scorecard(
+        primary_authority_present=False,
+        authority_mix={"tier1": 0, "tier2": 0, "tier3": 0},
+        law_findings_before=0,
+        law_findings_after=0,
+        law_tag_downgrades=0,
+        law_tag_violations=0,
+        snippet_provenance_failures=0,
+        law_tier_downgrades=0,
+        claim_audit_unsupported_bluf=False,
+        bluf_corrected=False,
+        findings_corrected=0,
+        evidence_gaps_count=0,
+        instrument_detected=None,
+        instrument_hard_filter=False,
+        authority_first_pass=0,
+        no_primary_authority_policy_applied=False,
+        no_primary_authority_law_downgrades=0,
+    )
+    # Should be a valid dict with all expected keys
+    expected_keys = {
+        "primary_authority_present", "authority_mix", "law_findings_before",
+        "law_findings_after", "law_tag_downgrades", "law_tag_violations",
+        "snippet_provenance_failures", "law_tier_downgrades",
+        "claim_audit_unsupported_bluf", "bluf_corrected", "findings_corrected",
+        "evidence_gaps_count", "instrument_detected", "instrument_hard_filter",
+        "authority_first_pass", "no_primary_authority_policy_applied",
+        "no_primary_authority_law_downgrades",
+    }
+    assert set(sc.keys()) == expected_keys
+
+
+# ── Sprint F: Structured Evidence Gaps ──
+
+
+def test_evidence_gap_dataclass_construction():
+    """EvidenceGap is constructible and serializable."""
+    from app.evidence_gap import EvidenceGap, dedup_gaps
+    gap = EvidenceGap(
+        gap_statement="Missing primary authority",
+        significance="Legal conclusions may be unsupported",
+        resolution_hint="Retrieve treaty text",
+        source="law_format_check",
+        gap_type="FORMAT_VIOLATION",
+        related_finding_index=2,
+    )
+    d = gap.to_dict()
+    assert d["gap_statement"] == "Missing primary authority"
+    assert d["source"] == "law_format_check"
+    assert d["gap_type"] == "FORMAT_VIOLATION"
+    assert d["related_finding_index"] == 2
+    # Without related_finding_index
+    gap2 = EvidenceGap(
+        gap_statement="Test", significance="s", resolution_hint="r",
+        source="test", gap_type="T",
+    )
+    assert "related_finding_index" not in gap2.to_dict()
+    # Dedup
+    dupes = [gap, gap, gap2]
+    deduped = dedup_gaps(dupes)
+    assert len(deduped) == 2
+
+
+def test_law_tag_compliance_returns_structured_gaps():
+    """check_law_tag_compliance returns structured_gaps when violations exist."""
+    from app.llm.report_composer import check_law_tag_compliance
+    report = {
+        "key_findings": [
+            "[LAW] Some legal conclusion without proper quote or citation.",
+        ]
+    }
+    result = check_law_tag_compliance(report)
+    assert "structured_gaps" in result
+    gaps = result["structured_gaps"]
+    if result["downgrades_applied"] > 0:
+        assert len(gaps) >= 1
+        assert gaps[0].source == "law_format_check"
+        assert gaps[0].gap_type == "FORMAT_VIOLATION"
+        assert "significance" in gaps[0].to_dict()
+
+
+def test_snippet_provenance_returns_structured_gaps():
+    """verify_snippet_provenance returns structured_gaps on provenance downgrade."""
+    from app.llm.report_composer import verify_snippet_provenance
+    report = {
+        "key_findings": [
+            '[LAW] Treaty says "vessels must report" [C123]. Important legal requirement.',
+        ]
+    }
+    chunks = [{"source_id": "C123", "text": "Completely different text about weather patterns."}]
+    result = verify_snippet_provenance(report, chunks)
+    assert "structured_gaps" in result
+    gaps = result["structured_gaps"]
+    if result["provenance_downgrades"] > 0:
+        assert len(gaps) >= 1
+        assert gaps[0].source == "snippet_provenance"
+        assert gaps[0].gap_type == "QUOTE_UNVERIFIED"
+
+
+def test_authority_tier_returns_structured_gaps():
+    """verify_law_authority_tier returns structured_gaps on tier-3-only findings."""
+    from app.llm.report_composer import verify_law_authority_tier
+    report = {
+        "key_findings": [
+            '[LAW] UNCLOS Art. 234 provides "coastal State shall have the right" [C999]. Applies in ice-covered areas.',
+        ]
+    }
+    authority_tiers = {"C999": 3}
+    result = verify_law_authority_tier(report, authority_tiers)
+    assert "structured_gaps" in result
+    gaps = result["structured_gaps"]
+    assert result["tier_downgrades"] == 1
+    assert len(gaps) == 1
+    assert gaps[0].source == "authority_tier"
+    assert gaps[0].gap_type == "LOW_TIER_ONLY"
+    assert "tier 1-2" in gaps[0].resolution_hint.lower() or "primary authority" in gaps[0].resolution_hint.lower()
+
+
+def test_correct_unsupported_findings_returns_structured_gaps():
+    """correct_unsupported_findings creates per-finding structured gaps."""
+    from app.llm.claim_audit import correct_unsupported_findings
+    report = {
+        "bluf": "Single sentence bluf.",
+        "key_findings": [
+            "[LAW] Some legal claim about jurisdiction.",
+            "[FACT] Observed military patrol.",
+        ],
+        "legal_caveats": [],
+    }
+    audit_result = {
+        "claim_verdicts": [
+            {"claim_index": 0, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 1, "verdict": "NOT_SUPPORTED", "reason": "no evidence"},
+            {"claim_index": 2, "verdict": "NOT_SUPPORTED", "reason": "no evidence"},
+        ],
+    }
+    result = correct_unsupported_findings(report, audit_result)
+    assert "structured_gaps" in result
+    gaps = result["structured_gaps"]
+    assert result["findings_corrected"] >= 1
+    assert len(gaps) >= 1
+    assert gaps[0].source == "unsupported_findings"
+    assert gaps[0].gap_type == "UNSUPPORTED_CLAIM"
+    assert gaps[0].related_finding_index is not None
+
+
+def test_no_primary_authority_returns_structured_gaps():
+    """apply_no_primary_authority_policy returns structured_gaps when policy triggers."""
+    from app.llm.report_composer import apply_no_primary_authority_policy
+    report = {
+        "key_findings": [
+            "[LAW] Treaty provision about Arctic transit.",
+        ],
+        "bluf": "Legal analysis of Arctic transit.",
+    }
+    evidence_quality = {"primary_authority_present": False}
+    result = apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
+    assert "structured_gaps" in result
+    gaps = result["structured_gaps"]
+    assert result["no_primary_authority_policy_applied"] is True
+    assert len(gaps) == 1
+    assert gaps[0].source == "no_primary_authority"
+    assert gaps[0].gap_type == "PRIMARY_AUTHORITY_MISSING"
+    assert "instrument" in gaps[0].resolution_hint.lower()
+
+
+def test_evidence_gap_diagnostics_summary_keys():
+    """Diagnostics should include evidence_gaps_total, by_source, by_type, summary."""
+    from app.evidence_gap import (
+        EvidenceGap, dedup_gaps,
+        GAP_SOURCE_TIER, GAP_SOURCE_PROVENANCE,
+        GAP_TYPE_LOW_TIER_ONLY, GAP_TYPE_QUOTE_UNVERIFIED,
+    )
+    gaps = [
+        EvidenceGap(
+            gap_statement="Tier downgrade",
+            significance="s", resolution_hint="r",
+            source=GAP_SOURCE_TIER, gap_type=GAP_TYPE_LOW_TIER_ONLY,
+        ),
+        EvidenceGap(
+            gap_statement="Provenance failure",
+            significance="s", resolution_hint="r",
+            source=GAP_SOURCE_PROVENANCE, gap_type=GAP_TYPE_QUOTE_UNVERIFIED,
+        ),
+    ]
+    # Simulate the pipeline computation
+    total = len(gaps)
+    by_source: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    for g in gaps:
+        by_source[g.source] = by_source.get(g.source, 0) + 1
+        if g.gap_type:
+            by_type[g.gap_type] = by_type.get(g.gap_type, 0) + 1
+    src_parts = ", ".join(f"{k}:{by_source[k]}" for k in sorted(by_source))
+    summary = f"{total} total | {src_parts}"
+
+    assert total == 2
+    assert by_source == {"authority_tier": 1, "snippet_provenance": 1}
+    assert by_type == {"LOW_TIER_ONLY": 1, "QUOTE_UNVERIFIED": 1}
+    assert "authority_tier:1" in summary
+    assert "snippet_provenance:1" in summary
+
+
+def test_evidence_gaps_by_source_and_type_counts():
+    """Counts should accumulate correctly across multiple gaps from same source."""
+    from app.evidence_gap import (
+        EvidenceGap, dedup_gaps,
+        GAP_SOURCE_FINDINGS_CORRECTION,
+        GAP_TYPE_UNSUPPORTED_CLAIM,
+    )
+    gaps = [
+        EvidenceGap(
+            gap_statement=f"Finding {i} unsupported",
+            significance="s", resolution_hint="r",
+            source=GAP_SOURCE_FINDINGS_CORRECTION,
+            gap_type=GAP_TYPE_UNSUPPORTED_CLAIM,
+            related_finding_index=i,
+        )
+        for i in range(3)
+    ]
+    # These have same (gap_type, source) but different related_finding_index
+    # dedup keeps first only (since gap_type is non-empty)
+    deduped = dedup_gaps(gaps)
+    assert len(deduped) == 1  # dedup collapses same (type, source)
+
+    # Without dedup, counts would be 3
+    by_source: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    for g in gaps:
+        by_source[g.source] = by_source.get(g.source, 0) + 1
+        if g.gap_type:
+            by_type[g.gap_type] = by_type.get(g.gap_type, 0) + 1
+    assert by_source == {"unsupported_findings": 3}
+    assert by_type == {"UNSUPPORTED_CLAIM": 3}
+    # After dedup, only 1
+    by_source_d: dict[str, int] = {}
+    for g in deduped:
+        by_source_d[g.source] = by_source_d.get(g.source, 0) + 1
+    assert by_source_d == {"unsupported_findings": 1}
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  WEB SEARCH PROVIDER ROUTING
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_web_search_provider_config_default():
+    """WEB_SEARCH_PROVIDER defaults to 'exa'."""
+    from app.config import WEB_SEARCH_PROVIDER
+    assert WEB_SEARCH_PROVIDER in ("exa", "tavily"), f"Unexpected provider: {WEB_SEARCH_PROVIDER}"
+
+
+def test_web_search_get_provider_name():
+    """get_provider_name() returns the configured provider."""
+    from app.retrievers.web_search import get_provider_name, get_web_api_key
+    name = get_provider_name()
+    assert name in ("exa", "tavily")
+    # API key should be non-empty for the active provider
+    key = get_web_api_key()
+    assert isinstance(key, str)

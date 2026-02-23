@@ -61,6 +61,17 @@ For each citation in the answer, verify it exists in the VALID SOURCE IDs list p
 
 CITATION CHECK RULE (critical): Before flagging FABRICATED CITATION, look up the cited ID in the VALID SOURCE IDs list. If the ID is present in that list, it is NOT fabricated — do not flag it as HIGH severity. Only flag FABRICATED CITATION if the cited ID is completely absent from the VALID SOURCE IDs list.
 
+CITATION-CLAIM ALIGNMENT CHECK:
+For each citation used in the answer, verify:
+1. The cited source actually contains the specific fact or legal provision mentioned in the claim.
+2. The citation is not just topically related — it must DIRECTLY support the specific claim made.
+3. If the answer says "under UNCLOS Article 56" and cites source X, check that source X actually discusses Article 56 specifically (not just UNCLOS generally).
+4. If the answer attributes a policy to a specific country and cites source Y, verify that source Y actually discusses that country's policy (not a different country's).
+
+If a citation is topically related but doesn't directly support the specific claim:
+- Flag as HIGH severity MISATTRIBUTION if a specific fact is attributed to the wrong source entirely.
+- Flag as LOW severity WEAK_CITATION if the source discusses the general topic but not the specific provision, article, or fact cited. Include the specific claim and what the source actually discusses.
+
 Rules:
 - Set ok=false ONLY if there are HIGH severity issues.
 - Set ok=true if the answer is substantially correct even with LOW severity issues.

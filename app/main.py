@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 from app.config import (
-    OPENAI_API_KEY, EXA_API_KEY, CURATED_DB_PATH,
+    OPENAI_API_KEY, EXA_API_KEY, TAVILY_API_KEY, CURATED_DB_PATH,
     ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
@@ -30,7 +30,7 @@ from app.config import (
 )
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
-from app.retrievers.web_search import web_evidence, get_web_api_key
+from app.retrievers.web_search import web_evidence, get_web_api_key, get_provider_name
 from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
 from app.llm.openai_verify import verify_answer
@@ -197,11 +197,11 @@ async def health():
         info["openai_key"] = "missing_or_invalid"
         info["status"] = "degraded"
 
-    info["web_search_provider"] = "exa"
-    if EXA_API_KEY and len(EXA_API_KEY) > 10:
-        info["exa_key"] = "configured"
+    info["web_search_provider"] = get_provider_name()
+    if get_provider_name() == "exa":
+        info["exa_key"] = "configured" if EXA_API_KEY and len(EXA_API_KEY) > 10 else "missing_or_invalid"
     else:
-        info["exa_key"] = "missing_or_invalid"
+        info["tavily_key"] = "configured" if TAVILY_API_KEY and len(TAVILY_API_KEY) > 10 else "missing_or_invalid"
 
     try:
         if os.path.exists(CURATED_DB_PATH):
@@ -325,8 +325,11 @@ async def chat(req: ChatRequest):
     if RERANK_ENABLED:
         try:
             _country_hint = ", ".join(req.country_filter) if req.country_filter else None
+            _query_type = pack.diagnostics.get("query_type")
+            _instrument_hint = pack.diagnostics.get("instrument_detected")
             pack = await asyncio.wait_for(
-                rerank_chunks(OPENAI_API_KEY, question, pack, country_hint=_country_hint),
+                rerank_chunks(OPENAI_API_KEY, question, pack, country_hint=_country_hint,
+                              query_type=_query_type, instrument_hint=_instrument_hint),
                 timeout=10.0,
             )
         except Exception as e:
@@ -379,8 +382,8 @@ async def chat(req: ChatRequest):
                 timeout=VERIFY_TIMEOUT_S,
             )
         except Exception as e:
-            logger.warning(f"  ├ Verifier failed: {e} — assuming ok")
-            verdict = {"ok": True, "issues": []}
+            logger.warning(f"  ├ Verifier failed: {e} — flagging for escalation")
+            verdict = {"ok": False, "issues": [{"severity": "HIGH", "description": f"Verifier error: {e}"}]}
         logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
     else:
         verdict = {"ok": True, "issues": []}

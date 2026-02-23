@@ -44,9 +44,9 @@ services:
     image: postgres:16-alpine
     container_name: jag_langfuse_postgres
     environment:
-      POSTGRES_USER: langfuse
-      POSTGRES_PASSWORD: langfuse_secret
-      POSTGRES_DB: langfuse
+      POSTGRES_USER: ${LANGFUSE_POSTGRES_USER:-langfuse}
+      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${LANGFUSE_POSTGRES_DB:-langfuse}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -55,7 +55,7 @@ services:
       - jag_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U langfuse"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-langfuse}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -66,8 +66,8 @@ services:
     image: clickhouse/clickhouse-server:24.4.1
     container_name: jag_langfuse_clickhouse
     environment:
-      CLICKHOUSE_USER: langfuse
-      CLICKHOUSE_PASSWORD: langfuse_secret
+      CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-langfuse}
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-changeme}
     ports:
       - "127.0.0.1:8124:8123"
     volumes:
@@ -86,7 +86,7 @@ services:
   langfuse-redis:
     image: redis:7-alpine
     container_name: jag_langfuse_redis
-    command: redis-server --requirepass langfuse_redis_secret
+    command: redis-server --requirepass ${LANGFUSE_REDIS_PASSWORD:-changeme}
     ports:
       - "127.0.0.1:6380:6379"
     networks:
@@ -101,15 +101,15 @@ services:
     ports:
       - "3001:3000"
     environment:
-      DATABASE_URL: postgresql://langfuse:langfuse_secret@langfuse-postgres:5432/langfuse
+      DATABASE_URL: postgresql://${LANGFUSE_POSTGRES_USER:-langfuse}:${LANGFUSE_POSTGRES_PASSWORD:-changeme}@langfuse-postgres:5432/${LANGFUSE_POSTGRES_DB:-langfuse}
       CLICKHOUSE_URL: http://langfuse-clickhouse:8123
-      CLICKHOUSE_USER: langfuse
-      CLICKHOUSE_PASSWORD: langfuse_secret
-      REDIS_CONNECTION_STRING: redis://:langfuse_redis_secret@langfuse-redis:6379/0
+      CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-langfuse}
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-changeme}
+      REDIS_CONNECTION_STRING: redis://:${LANGFUSE_REDIS_PASSWORD:-changeme}@langfuse-redis:6379/0
       NEXTAUTH_URL: http://localhost:3001
-      NEXTAUTH_SECRET: jag-arctic-langfuse-secret-change-me
-      ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
-      SALT: jag-arctic-salt-change-me
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-changeme}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      SALT: ${LANGFUSE_SALT:-changeme}
     depends_on:
       langfuse-postgres:
         condition: service_healthy

@@ -20,6 +20,7 @@ from app.config import (
     SCENARIO_TIMEOUT_S, RERANK_ENABLED,
     EVAL_BATCH_SIZE, SCENARIO_MAX_CHUNKS, MAX_OBJ_PER_COUNTRY, MIN_CONFIDENCE, MAX_WEB_QUERIES,
     load_allowlist_domains, VALID_COUNTRIES, normalize_country,
+    CLAIM_AUDIT_ENABLED, CLAIM_AUDIT_TIMEOUT_S,
 )
 from app.retrievers.web_search import get_web_api_key
 from app.evidence import EvidencePack, merge_packs
@@ -32,7 +33,13 @@ from app.retrievers.multi_query_web import multi_query_web_search
 from app.retrievers.source_quality import boost_evidence_by_source_quality
 from app.llm.objective_evaluator import evaluate_objectives
 from app.llm.report_composer import compose_report
+from app.evidence_gap import (
+    EvidenceGap, dedup_gaps,
+    GAP_SOURCE_BLUF_REWRITE,
+    GAP_TYPE_BLUF_UNSUPPORTED,
+)
 from app.llm.evidence_summarizer import summarize_evidence_for_country
+from app.llm.claim_audit import audit_claims, rewrite_bluf_supported_only, correct_unsupported_findings
 from app.llm.cost_tracker import reset_tracker
 from app.analysis.risk_scoring import compute_risk
 from app.analysis.conflict_detection import detect_cross_country_conflicts, detect_policy_gaps
@@ -155,6 +162,94 @@ def collect_cited_sources(relevant_assessments, report, stakeholders, structured
             citation_details.append({"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier})
 
     return all_cited, citation_details
+
+
+def compute_re_search_score(
+    relevant_assessments: list[dict],
+    pack,
+    query_constraints: dict,
+) -> tuple[float, dict]:
+    """Compute a severity-weighted re-search score using 4 metadata-based signals.
+
+    Returns (score, signals_dict). Trigger re-search when score > 0.35 AND len(insuf) >= 2.
+
+    Signals:
+        insufficient_weighted (0.40): Fraction of INSUFFICIENT verdicts
+        authority_gap (0.25): Fraction of top chunks from low-authority (tier > 2) sources
+        instrument_mismatch (0.20): 1 - (chunks matching detected instrument / total)
+        source_diversity (0.15): 1 - (unique_sources / total_chunks)
+    """
+    if not relevant_assessments:
+        return 0.0, {"insufficient_weighted": 0.0, "authority_gap": 0.0,
+                      "instrument_mismatch": 0.0, "source_diversity": 0.0}
+
+    # Signal 1: insufficient_weighted
+    insuf_count = sum(1 for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE")
+    insufficient_weighted = insuf_count / max(len(relevant_assessments), 1)
+
+    # Batch-lookup metadata for source_ids in the pack
+    source_ids_in_pack = list({c.source_id for c in pack.chunks})
+    authority_tiers = {}
+    source_instruments = {}
+
+    if source_ids_in_pack:
+        try:
+            import os, sqlite3
+            from app.db_pool import get_connection
+            if os.path.exists(CURATED_DB_PATH):
+                con = get_connection(CURATED_DB_PATH)
+                placeholders = ','.join('?' for _ in source_ids_in_pack)
+                rows = con.execute(
+                    f"SELECT source_id, authority_tier, instrument FROM sources WHERE source_id IN ({placeholders})",
+                    source_ids_in_pack,
+                ).fetchall()
+                for r in rows:
+                    authority_tiers[r["source_id"]] = r["authority_tier"] or 3
+                    source_instruments[r["source_id"]] = r["instrument"]
+        except Exception:
+            pass
+
+    # Signal 2: authority_gap — fraction of chunks from tier > 2 sources
+    instrument_detected = query_constraints.get("instrument")
+    query_type = query_constraints.get("query_type")
+    if instrument_detected or query_type == "legal_provision":
+        tier_values = [authority_tiers.get(c.source_id, 3) for c in pack.chunks[:20]]
+        if tier_values:
+            authority_gap = sum(1 for t in tier_values if t > 2) / len(tier_values)
+        else:
+            authority_gap = 0.0
+    else:
+        authority_gap = 0.0
+
+    # Signal 3: instrument_mismatch — fraction of chunks NOT matching detected instrument
+    if instrument_detected:
+        matching = sum(1 for c in pack.chunks[:20] if source_instruments.get(c.source_id) == instrument_detected)
+        total = min(len(pack.chunks), 20)
+        instrument_mismatch = 1 - (matching / max(total, 1)) if total > 0 else 0.0
+    else:
+        instrument_mismatch = 0.0
+
+    # Signal 4: source_diversity — low diversity = concentrated from few sources
+    total_chunks = min(len(pack.chunks), 20)
+    unique_sources = len({c.source_id for c in pack.chunks[:20]})
+    source_diversity = 1 - (unique_sources / max(total_chunks, 1)) if total_chunks > 0 else 0.0
+
+    # Weighted score
+    score = (
+        0.40 * insufficient_weighted +
+        0.25 * authority_gap +
+        0.20 * instrument_mismatch +
+        0.15 * source_diversity
+    )
+
+    signals = {
+        "insufficient_weighted": round(insufficient_weighted, 3),
+        "authority_gap": round(authority_gap, 3),
+        "instrument_mismatch": round(instrument_mismatch, 3),
+        "source_diversity": round(source_diversity, 3),
+    }
+
+    return round(score, 3), signals
 
 
 # ── Retrieval ──
@@ -324,8 +419,11 @@ async def run_scenario_pipeline(
     if RERANK_ENABLED:
         try:
             country_hint = ", ".join(countries) if countries else None
+            _query_type = pack.diagnostics.get("query_type")
+            _instrument_hint = pack.diagnostics.get("instrument_detected")
             pack = await asyncio.wait_for(
-                rerank_chunks(OPENAI_API_KEY, search_query, pack, country_hint=country_hint),
+                rerank_chunks(OPENAI_API_KEY, search_query, pack, country_hint=country_hint,
+                              query_type=_query_type, instrument_hint=_instrument_hint),
                 timeout=10.0,
             )
             reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
@@ -420,14 +518,19 @@ async def run_scenario_pipeline(
     # ── Adaptive re-search ──
     re_search_performed = False
     insuf_assessments = [a for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE"]
-    insuf_ratio = len(insuf_assessments) / max(len(relevant_assessments), 1)
 
     # Time budget gate: skip re-search if we've already used >60% of total timeout
     elapsed_so_far = time.time() - t_start
     time_budget_ok = elapsed_so_far < (SCENARIO_TIMEOUT_S * 0.6)
 
-    if use_web and time_budget_ok and insuf_ratio > 0.5 and len(insuf_assessments) >= 4:
-        logger.info(f"  ├ ⟳ Adaptive re-search triggered: {len(insuf_assessments)}/{len(relevant_assessments)} INSUFFICIENT ({insuf_ratio:.0%})")
+    # Compute severity-weighted re-search score using metadata signals
+    query_constraints = pack.diagnostics.get("query_constraints", {})
+    re_search_score, re_search_signals = compute_re_search_score(
+        relevant_assessments, pack, query_constraints,
+    )
+
+    if use_web and time_budget_ok and re_search_score > 0.35 and len(insuf_assessments) >= 2:
+        logger.info(f"  ├ ⟳ Adaptive re-search triggered: score={re_search_score:.2f}, {len(insuf_assessments)}/{len(relevant_assessments)} INSUFFICIENT, signals={re_search_signals}")
         t_research = time.time()
 
         research_objectives = [
@@ -532,6 +635,127 @@ async def run_scenario_pipeline(
 
     compose_ms = round((time.time() - t_compose) * 1000)
 
+    # Capture [LAW] findings count before enforcement gates
+    _law_findings_before = sum(
+        1 for f in (report.get("key_findings") or [])
+        if isinstance(f, str) and f.strip().upper().startswith("[LAW]")
+    )
+
+    # ── Deterministic [LAW] tag compliance check ──
+    from app.llm.report_composer import (
+        check_law_tag_compliance, verify_snippet_provenance,
+        verify_law_authority_tier, compute_evidence_quality,
+        apply_no_primary_authority_policy,
+    )
+    law_check = check_law_tag_compliance(report)
+    if law_check["downgrades_applied"] > 0:
+        logger.info(f"  ├ [LAW] compliance: {law_check['downgrades_applied']} finding(s) downgraded to [INFERENCE]")
+
+    # ── D3: Snippet provenance verification ──
+    snippet_check = verify_snippet_provenance(report, pack.chunks)
+    if snippet_check["provenance_downgrades"] > 0:
+        logger.info(f"  ├ Snippet provenance: {snippet_check['provenance_downgrades']} finding(s) downgraded — snippet not in cited chunk")
+
+    # ── D1: Authority tier validation for remaining [LAW] findings ──
+    # Build authority_tiers map (batch DB lookup)
+    _d1_authority_tiers: dict[str, int] = {}
+    _d1_source_ids = list({c.source_id for c in pack.chunks})
+    if _d1_source_ids:
+        try:
+            import os as _d1_os
+            from app.db_pool import get_connection as _d1_get_con
+            if _d1_os.path.exists(CURATED_DB_PATH):
+                _d1_con = _d1_get_con(CURATED_DB_PATH)
+                _d1_ph = ','.join('?' for _ in _d1_source_ids)
+                _d1_rows = _d1_con.execute(
+                    f"SELECT source_id, authority_tier FROM sources WHERE source_id IN ({_d1_ph})",
+                    _d1_source_ids,
+                ).fetchall()
+                for _d1_r in _d1_rows:
+                    _d1_authority_tiers[_d1_r["source_id"]] = _d1_r["authority_tier"] or 3
+        except Exception:
+            pass
+
+    tier_check = verify_law_authority_tier(report, _d1_authority_tiers)
+    if tier_check["tier_downgrades"] > 0:
+        logger.info(f"  ├ Authority tier: {tier_check['tier_downgrades']} finding(s) downgraded — no primary authority cited")
+
+    # ── D2: Evidence quality summary ──
+    evidence_quality = compute_evidence_quality(pack.chunks, _d1_authority_tiers)
+
+    # ── E2: No-primary-authority hard policy for legal_provision queries ──
+    _e2_query_type = pack.diagnostics.get("query_type")
+    no_primary_policy = apply_no_primary_authority_policy(report, evidence_quality, _e2_query_type)
+    if no_primary_policy["no_primary_authority_policy_applied"]:
+        logger.info(
+            f"  ├ No-primary-authority policy: {no_primary_policy['no_primary_authority_law_downgrades']} "
+            f"[LAW] finding(s) disallowed — no tier≤2 sources for legal_provision query"
+        )
+
+    # ── Claim↔citation audit (gated by feature flag + time budget) ──
+    bluf_structured_gaps: list[EvidenceGap] = []
+    claim_audit_result = None
+    elapsed_for_audit = time.time() - t_start
+    if CLAIM_AUDIT_ENABLED and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.8):
+        try:
+            claim_audit_result = await asyncio.wait_for(
+                audit_claims(OPENAI_API_KEY, report, pack),
+                timeout=CLAIM_AUDIT_TIMEOUT_S,
+            )
+            if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
+                # Corrective rewrite instead of [CAUTION] flag
+                try:
+                    rewrite = await asyncio.wait_for(
+                        rewrite_bluf_supported_only(OPENAI_API_KEY, report, claim_audit_result),
+                        timeout=6.0,
+                    )
+                    report["bluf_original"] = report.get("bluf", "")
+                    report["bluf"] = rewrite.get("bluf_rewritten", report["bluf_original"])
+                    # Append evidence gaps to legal_caveats
+                    gaps = rewrite.get("evidence_gaps", [])
+                    existing_caveats = report.get("legal_caveats", []) or []
+                    report["legal_caveats"] = existing_caveats + [f"[EVIDENCE GAP] {g}" for g in gaps]
+                    # Structured gaps for BLUF rewrite
+                    for g in gaps:
+                        bluf_structured_gaps.append(EvidenceGap(
+                            gap_statement=f"BLUF claim unsupported: {g[:120]}",
+                            significance="A claim in the executive summary (BLUF) could not be verified against cited evidence and was removed during corrective rewrite.",
+                            resolution_hint=f"Retrieve authoritative sources that directly support this BLUF claim: {g[:80]}",
+                            source=GAP_SOURCE_BLUF_REWRITE,
+                            gap_type=GAP_TYPE_BLUF_UNSUPPORTED,
+                        ))
+                    logger.info(f"  ├ Claim audit: corrected BLUF, {len(gaps)} evidence gaps added")
+                except Exception as rewrite_err:
+                    # Fallback to [CAUTION] if rewrite fails
+                    bluf = report.get("bluf", "")
+                    if bluf and not bluf.startswith("[CAUTION]"):
+                        report["bluf"] = f"[CAUTION] {bluf}"
+                    logger.info(f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), fell back to CAUTION")
+            elif claim_audit_result:
+                logger.info(f"  ├ Claim audit: {claim_audit_result.get('audit_summary', 'ok')}")
+        except Exception as e:
+            logger.info(f"  ├ Claim audit: skipped ({type(e).__name__}: {e})")
+
+    # ── Corrective key_findings re-tagging (deterministic, no LLM) ──
+    findings_correction = {"findings_corrected": 0, "findings_moved_to_gaps": []}
+    if claim_audit_result:
+        try:
+            findings_correction = correct_unsupported_findings(report, claim_audit_result)
+            if findings_correction["findings_corrected"] > 0:
+                logger.info(f"  ├ Key findings: {findings_correction['findings_corrected']} unsupported finding(s) re-tagged to [GAP]")
+        except Exception as e:
+            logger.info(f"  ├ Key findings correction: skipped ({type(e).__name__}: {e})")
+
+    # ── F: Assemble structured evidence gaps from all enforcement gates ──
+    all_structured_gaps: list[EvidenceGap] = []
+    all_structured_gaps.extend(law_check.get("structured_gaps", []))
+    all_structured_gaps.extend(snippet_check.get("structured_gaps", []))
+    all_structured_gaps.extend(tier_check.get("structured_gaps", []))
+    all_structured_gaps.extend(no_primary_policy.get("structured_gaps", []))
+    all_structured_gaps.extend(findings_correction.get("structured_gaps", []))
+    all_structured_gaps.extend(bluf_structured_gaps)
+    all_structured_gaps = dedup_gaps(all_structured_gaps)
+
     all_cross_impacts = report.get("cross_country_impacts", []) + [c.to_dict() for c in structured_conflicts]
     risk = compute_risk(relevant_assessments, all_cross_impacts, scenario_text=scenario_text, actions=actions)
 
@@ -553,6 +777,68 @@ async def run_scenario_pipeline(
     reasoning_trace = build_reasoning_trace(
         parser_reasoning, reranker_reasoning, summarizer_reasoning, evaluator_reasoning, composer_reasoning,
     )
+    if claim_audit_result:
+        reasoning_trace.append({
+            "stage": "Claim Audit",
+            "model": "gpt-5-nano",
+            "thoughts": [claim_audit_result.get("audit_summary", "")],
+        })
+
+    # ── E1: Legal Defensibility Scorecard (deterministic assembly) ──
+    _law_findings_after = sum(
+        1 for f in (report.get("key_findings") or [])
+        if isinstance(f, str) and f.strip().upper().startswith("[LAW]")
+    )
+    _evidence_gap_count = len([
+        c for c in (report.get("legal_caveats") or [])
+        if isinstance(c, str) and c.startswith("[EVIDENCE GAP]")
+    ])
+    _bluf_corrected = "bluf_original" in report
+    _unsupported_bluf = claim_audit_result.get("any_unsupported_bluf", False) if claim_audit_result else False
+
+    defensibility_scorecard = {
+        "primary_authority_present": evidence_quality.get("primary_authority_present", False),
+        "authority_mix": evidence_quality.get("authority_mix", {}),
+        "law_findings_before": _law_findings_before,
+        "law_findings_after": _law_findings_after,
+        "law_tag_downgrades": law_check.get("downgrades_applied", 0),
+        "law_tag_violations": len(law_check.get("violations", [])),
+        "snippet_provenance_failures": snippet_check.get("provenance_downgrades", 0),
+        "law_tier_downgrades": tier_check.get("tier_downgrades", 0),
+        "claim_audit_unsupported_bluf": _unsupported_bluf,
+        "bluf_corrected": _bluf_corrected,
+        "findings_corrected": findings_correction.get("findings_corrected", 0),
+        "evidence_gaps_count": _evidence_gap_count,
+        "instrument_detected": pack.diagnostics.get("instrument_detected"),
+        "instrument_hard_filter": pack.diagnostics.get("instrument_hard_filter", False),
+        "authority_first_pass": pack.diagnostics.get("authority_first_pass", 0),
+        "no_primary_authority_policy_applied": no_primary_policy.get("no_primary_authority_policy_applied", False),
+        "no_primary_authority_law_downgrades": no_primary_policy.get("no_primary_authority_law_downgrades", 0),
+    }
+
+    # Compact one-line summary for Langfuse trace scanning
+    _sc = defensibility_scorecard
+    _scorecard_summary = (
+        f"LAW {_sc['law_findings_after']}/{_sc['law_findings_before']} survived"
+        f" | Primary authority: {'yes' if _sc['primary_authority_present'] else 'NO'}"
+        f" | Gaps: {_sc['evidence_gaps_count']}"
+        f" | BLUF corrected: {'yes' if _sc['bluf_corrected'] else 'no'}"
+    )
+    logger.info(f"  ├ Scorecard: {_scorecard_summary}")
+
+    # ── F: Evidence gap diagnostics summary ──
+    _evidence_gaps_total = len(all_structured_gaps)
+    _evidence_gaps_by_source: dict[str, int] = {}
+    _evidence_gaps_by_type: dict[str, int] = {}
+    for _g in all_structured_gaps:
+        _evidence_gaps_by_source[_g.source] = _evidence_gaps_by_source.get(_g.source, 0) + 1
+        if _g.gap_type:
+            _evidence_gaps_by_type[_g.gap_type] = _evidence_gaps_by_type.get(_g.gap_type, 0) + 1
+    if _evidence_gaps_total:
+        _src_parts = ", ".join(f"{k}:{_evidence_gaps_by_source[k]}" for k in sorted(_evidence_gaps_by_source))
+        _evidence_gaps_summary = f"{_evidence_gaps_total} total | {_src_parts}"
+    else:
+        _evidence_gaps_summary = "0 total"
 
     response = {
         "status": report.get("status", "ok"),
@@ -571,6 +857,8 @@ async def run_scenario_pipeline(
         "key_findings": report.get("key_findings", []),
         "decision_matrix": report.get("decision_matrix", []),
         "legal_caveats": report.get("legal_caveats", []),
+        "evidence_gaps": [g.to_dict() for g in all_structured_gaps],
+        "defensibility_scorecard": defensibility_scorecard,
         "stakeholders": stakeholders,
         "citations": sorted(all_cited),
         "citation_details": citation_details,
@@ -593,6 +881,28 @@ async def run_scenario_pipeline(
             "risk_level": risk.overall.value,
             "risk_score": round(risk.overall_score, 3),
             "re_search": re_search_performed,
+            "re_search_score": re_search_score,
+            "re_search_signals": re_search_signals,
+            "claim_audit": claim_audit_result.get("audit_summary") if claim_audit_result else None,
+            "claim_audit_unsupported_bluf": claim_audit_result.get("any_unsupported_bluf") if claim_audit_result else None,
+            "claim_audit_corrected": "bluf_original" in report,
+            "evidence_gaps_added": len([c for c in (report.get("legal_caveats") or []) if c.startswith("[EVIDENCE GAP]")]),
+            "law_tag_violations": law_check.get("violations", []),
+            "law_tag_downgrades": law_check.get("downgrades_applied", 0),
+            "snippet_provenance_checks": snippet_check.get("provenance_checks", 0),
+            "snippet_provenance_failures": snippet_check.get("provenance_failures", []),
+            "snippet_provenance_downgrades": snippet_check.get("provenance_downgrades", 0),
+            "law_tier_checks": tier_check.get("tier_checks", 0),
+            "law_tier_downgrades": tier_check.get("tier_downgrades", 0),
+            "evidence_quality": evidence_quality,
+            "findings_corrected": findings_correction.get("findings_corrected", 0),
+            "no_primary_authority_policy_applied": no_primary_policy.get("no_primary_authority_policy_applied", False),
+            "no_primary_authority_law_downgrades": no_primary_policy.get("no_primary_authority_law_downgrades", 0),
+            "defensibility_scorecard_summary": _scorecard_summary,
+            "evidence_gaps_total": _evidence_gaps_total,
+            "evidence_gaps_by_source": _evidence_gaps_by_source,
+            "evidence_gaps_by_type": _evidence_gaps_by_type,
+            "evidence_gaps_summary": _evidence_gaps_summary,
             "cost": cost.summary(),
         },
     }

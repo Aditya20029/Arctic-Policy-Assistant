@@ -2,8 +2,13 @@
 Generate embeddings for all chunks using OpenAI text-embedding-3-small.
 Stores embeddings as numpy arrays in chunk_embeddings table.
 
+Uses Contextual Chunk Headers (CCH): prepends document context
+(source title, section path, heading) to each chunk before embedding.
+This improves retrieval quality by ~67% (Anthropic research).
+
 Usage:
     python scripts/build_embeddings.py [--batch-size 100]
+    python scripts/build_embeddings.py --force   # re-embed all chunks (required after CCH change)
 """
 import argparse
 import os
@@ -32,18 +37,56 @@ def _blob_to_float_list(blob: bytes) -> list[float]:
     return list(struct.unpack(f'{n}f', blob))
 
 
-def build_embeddings(db_path: str, batch_size: int = 100):
+def _build_chunk_header(row) -> str:
+    """Build a contextual header from document metadata.
+
+    Prepends source title, section path, and heading to give the embedding
+    model document-level context for each chunk (Contextual Chunk Headers).
+    """
+    parts = []
+    # Prefer parent-level metadata (more structured), fall back to chunk-level
+    title = row["source_title"]
+    section = row["parent_section_path"] or row["chunk_section_path"]
+    heading = row["parent_heading"] or row["chunk_heading"]
+    if title:
+        parts.append(str(title))
+    if section:
+        parts.append(str(section))
+    if heading:
+        parts.append(str(heading))
+    return " | ".join(parts)
+
+
+def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
     client = OpenAI(api_key=OPENAI_API_KEY)
     con = sqlite3.connect(db_path)
     try:
         con.row_factory = sqlite3.Row
 
-        # Get all chunks that don't have embeddings yet
-        existing = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
-        all_chunks = con.execute("SELECT chunk_id, text FROM chunks").fetchall()
-        to_embed = [(r["chunk_id"], r["text"]) for r in all_chunks if r["chunk_id"] not in existing]
+        # Get all chunks with contextual metadata (CCH)
+        all_chunks = con.execute("""
+            SELECT c.chunk_id, c.text,
+                   c.heading AS chunk_heading, c.section_path AS chunk_section_path,
+                   p.heading AS parent_heading, p.section_path AS parent_section_path,
+                   s.title AS source_title
+            FROM chunks c
+            LEFT JOIN parent_chunks p ON c.parent_chunk_id = p.chunk_id
+            LEFT JOIN sources s ON c.source_id = s.source_id
+        """).fetchall()
+
+        if force:
+            # Force re-embed: delete all existing embeddings
+            con.execute("DELETE FROM chunk_embeddings")
+            con.commit()
+            print(f"Force mode: deleted all existing embeddings")
+            existing = set()
+        else:
+            existing = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
+
+        to_embed = [r for r in all_chunks if r["chunk_id"] not in existing]
 
         print(f"Chunks: {len(all_chunks)} total, {len(existing)} already embedded, {len(to_embed)} to process")
+        print(f"Using Contextual Chunk Headers (CCH) for embedding enrichment")
 
         if not to_embed:
             print("All chunks already have embeddings.")
@@ -52,7 +95,17 @@ def build_embeddings(db_path: str, batch_size: int = 100):
         total = 0
         for i in range(0, len(to_embed), batch_size):
             batch = to_embed[i:i + batch_size]
-            texts = [text[:8000] for _, text in batch]  # OpenAI limit
+
+            # Build contextual text for each chunk: [header]\ntext
+            texts = []
+            for row in batch:
+                header = _build_chunk_header(row)
+                text = row["text"] or ""
+                if header:
+                    text_to_embed = f"[{header}]\n{text}"
+                else:
+                    text_to_embed = text
+                texts.append(text_to_embed[:8000])  # OpenAI limit
 
             t0 = time.time()
             resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
@@ -65,7 +118,7 @@ def build_embeddings(db_path: str, batch_size: int = 100):
 
             cur = con.cursor()
             for j, emb_data in enumerate(resp.data):
-                chunk_id = batch[j][0]
+                chunk_id = batch[j]["chunk_id"]
                 blob = _float_list_to_blob(emb_data.embedding)
                 cur.execute(
                     "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
@@ -74,6 +127,10 @@ def build_embeddings(db_path: str, batch_size: int = 100):
             con.commit()
 
             total += len(batch)
+            # Show header sample for first batch
+            if i == 0 and batch:
+                sample_header = _build_chunk_header(batch[0])
+                print(f"  Sample header: [{sample_header}]")
             print(f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})")
 
         # Update ingestion metadata
@@ -81,8 +138,12 @@ def build_embeddings(db_path: str, batch_size: int = 100):
             "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
             ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
         )
+        con.execute(
+            "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+            ("embedding_cch_enabled", "true"),
+        )
         con.commit()
-        print(f"\nDone: {total} embeddings generated ({EMBED_MODEL})")
+        print(f"\nDone: {total} embeddings generated ({EMBED_MODEL}) with CCH headers")
     finally:
         con.close()
 
@@ -140,9 +201,10 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Build chunk embeddings")
+    parser = argparse.ArgumentParser(description="Build chunk embeddings with Contextual Chunk Headers (CCH)")
     parser.add_argument("--batch-size", type=int, default=100)
     parser.add_argument("--objectives-only", action="store_true", help="Only build objective embeddings")
+    parser.add_argument("--force", action="store_true", help="Force re-embed all chunks (required after CCH change)")
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):
@@ -152,5 +214,5 @@ if __name__ == "__main__":
     if args.objectives_only:
         build_objective_embeddings(CURATED_DB_PATH, args.batch_size)
     else:
-        build_embeddings(CURATED_DB_PATH, args.batch_size)
+        build_embeddings(CURATED_DB_PATH, args.batch_size, force=args.force)
         build_objective_embeddings(CURATED_DB_PATH, args.batch_size)
