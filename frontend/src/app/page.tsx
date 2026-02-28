@@ -1,7 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "framer-motion";
 import TopBar from "@/components/TopBar";
 import TabNavigation from "@/components/TabNavigation";
 import HistoryPanel from "@/components/HistoryPanel";
@@ -23,7 +23,14 @@ const tabComponents: Record<string, React.ComponentType> = {
 
 export default function Home() {
   const { activeTab } = useAppStore();
-  const ActiveComponent = tabComponents[activeTab] || ScenarioTab;
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(new Set([activeTab]));
+
+  useEffect(() => {
+    setMountedTabs((prev) => {
+      if (prev.has(activeTab)) return prev;
+      return new Set([...prev, activeTab]);
+    });
+  }, [activeTab]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)]">
@@ -32,17 +39,14 @@ export default function Home() {
 
       <main className="flex-1">
         <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              <ActiveComponent />
-            </motion.div>
-          </AnimatePresence>
+          {Object.entries(tabComponents).map(([id, Component]) => {
+            if (!mountedTabs.has(id)) return null;
+            return (
+              <div key={id} style={{ display: activeTab === id ? "block" : "none" }}>
+                <Component />
+              </div>
+            );
+          })}
         </div>
       </main>
 

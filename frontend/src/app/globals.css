@@ -487,18 +487,12 @@ body {
   transform: scale(1.1);
 }
 
-.arctic-marker-flag {
-  font-size: 16px;
-  line-height: 1;
-  margin-top: -1px;
-}
-
 .arctic-marker-label {
-  font-size: 8px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.5px;
   color: #CBD5E1;
-  margin-top: -2px;
+  line-height: 1;
 }
 
 .arctic-marker-badge {
@@ -540,8 +534,8 @@ body {
 }
 
 .arctic-pulse-ring {
-  width: 60px;
-  height: 60px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   border: 2px solid var(--pulse-color, #EF4444);
   background: color-mix(in srgb, var(--pulse-color, #EF4444) 8%, transparent);
@@ -638,8 +632,23 @@ body {
   border-bottom: 1px solid #1E293B;
 }
 
-.arctic-popup-flag {
-  font-size: 28px;
+.arctic-popup-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+  letter-spacing: 0.5px;
+}
+
+.arctic-popup-body {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #CBD5E1;
 }
 
 .arctic-popup-title {
@@ -764,7 +773,6 @@ body {
 
 /* ── Leaflet Base Overrides ── */
 .leaflet-container {
-  background: #0F172A !important;
   font-family: inherit !important;
 }
 
@@ -823,4 +831,49 @@ body {
 [data-theme="light"] .arctic-map-btn:hover {
   background: #F1F5F9;
   color: #1E293B;
+}
+
+[data-theme="light"] .arctic-map-btn-active {
+  background: #EFF6FF;
+  color: #3B82F6;
+  border-color: #93C5FD;
+}
+
+[data-theme="light"] .arctic-popup-body {
+  color: #334155;
+}
+
+[data-theme="light"] .arctic-popup-subtitle,
+[data-theme="light"] .arctic-popup-stat-label,
+[data-theme="light"] .arctic-popup-agencies-title {
+  color: #64748B;
+}
+
+[data-theme="light"] .arctic-popup-stats {
+  background: rgba(0,0,0,0.02);
+}
+
+[data-theme="light"] .arctic-popup-agency-tag {
+  background: rgba(59,130,246,0.08);
+  color: #3B82F6;
+}
+
+[data-theme="light"] .arctic-tooltip::before {
+  border-top-color: #FFFFFFEE !important;
+}
+
+[data-theme="light"] .arctic-marker-badge {
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+}
+
+[data-theme="light"] .arctic-action-label {
+  text-shadow: 0 1px 4px rgba(255,255,255,0.9);
+}
+
+[data-theme="light"] .arctic-popup-container .leaflet-popup-close-button {
+  color: #94A3B8;
+}
+
+[data-theme="light"] .arctic-popup-container .leaflet-popup-close-button:hover {
+  color: #334155;
 }

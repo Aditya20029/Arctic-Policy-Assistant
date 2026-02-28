@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Globe2, AlertTriangle, Shield, Target, ChevronDown, ChevronUp, X, Layers, ZoomIn, ZoomOut } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useAppStore } from "@/lib/store";
 import { riskHex } from "@/lib/utils";
 import type { ScenarioResult, Assessment, Conflict } from "@/lib/api";
@@ -15,11 +16,11 @@ const COUNTRY_GEO: Record<string, { lat: number; lng: number; label: string; fla
   "US":            { lat: 64.2, lng: -152.5, label: "US", flag: "🇺🇸", fullName: "United States" },
   "Russia":        { lat: 66.5, lng: 94.0, label: "RU", flag: "🇷🇺", fullName: "Russia" },
   "Canada":        { lat: 62.0, lng: -106.3, label: "CA", flag: "🇨🇦", fullName: "Canada" },
-  "Norway":        { lat: 68.0, lng: 16.0, label: "NO", flag: "🇳🇴", fullName: "Norway" },
+  "Norway":        { lat: 71.0, lng: 8.0, label: "NO", flag: "🇳🇴", fullName: "Norway" },
   "Denmark":       { lat: 72.0, lng: -42.0, label: "DK", flag: "🇩🇰", fullName: "Denmark" },
-  "Finland":       { lat: 65.0, lng: 26.0, label: "FI", flag: "🇫🇮", fullName: "Finland" },
-  "Sweden":        { lat: 66.0, lng: 18.5, label: "SE", flag: "🇸🇪", fullName: "Sweden" },
-  "Iceland":       { lat: 64.9, lng: -18.5, label: "IS", flag: "🇮🇸", fullName: "Iceland" },
+  "Finland":       { lat: 64.0, lng: 30.0, label: "FI", flag: "🇫🇮", fullName: "Finland" },
+  "Sweden":        { lat: 61.0, lng: 16.0, label: "SE", flag: "🇸🇪", fullName: "Sweden" },
+  "Iceland":       { lat: 65.0, lng: -19.0, label: "IS", flag: "🇮🇸", fullName: "Iceland" },
   "China":         { lat: 40.0, lng: 116.4, label: "CN", flag: "🇨🇳", fullName: "China" },
   "UK":            { lat: 55.4, lng: -3.4, label: "UK", flag: "🇬🇧", fullName: "United Kingdom" },
 };
@@ -55,6 +56,23 @@ function findLocationGeo(text: string): { lat: number; lng: number } | null {
     if (lower.includes(key)) return coords;
   }
   return null;
+}
+
+// ── Bezier arc between points (arcs northward through Arctic, never crosses antimeridian) ──
+function arcBetweenPoints(lat1: number, lng1: number, lat2: number, lng2: number, n = 40): [number, number][] {
+  const midLng = (lng1 + lng2) / 2;
+  const lngSpan = Math.abs(lng2 - lng1);
+  // Northward bulge proportional to distance, capped near pole
+  const bulge = Math.min(lngSpan * 0.12, 22);
+  const midLat = Math.min(Math.max(lat1, lat2) + bulge, 88);
+  const points: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const lat = (1 - t) * (1 - t) * lat1 + 2 * (1 - t) * t * midLat + t * t * lat2;
+    const lng = (1 - t) * (1 - t) * lng1 + 2 * (1 - t) * t * midLng + t * t * lng2;
+    points.push([lat, lng]);
+  }
+  return points;
 }
 
 // ── Domain colors ──
@@ -153,6 +171,9 @@ export default function ArcticMapTab() {
 function ArcticMapView({ data }: { data: ScenarioResult }) {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const tileRef = useRef<L.TileLayer | null>(null);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme !== "light";
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [showConflicts, setShowConflicts] = useState(true);
   const [showActions, setShowActions] = useState(true);
@@ -194,17 +215,19 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
     const map = L.map(mapContainerRef.current, {
       center: [75, 0],
       zoom: 3,
-      minZoom: 2,
+      minZoom: 3,
       maxZoom: 8,
       zoomControl: false,
       attributionControl: false,
+      maxBounds: [[-85, -200], [90, 200]],
+      maxBoundsViscosity: 1.0,
     });
 
-    // Dark-themed tile layer
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-      subdomains: "abcd",
-      maxZoom: 19,
-    }).addTo(map);
+    // Tile layer — swapped by theme effect below
+    tileRef.current = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
+      { subdomains: "abcd", maxZoom: 19 },
+    ).addTo(map);
 
     // Arctic Circle line
     const arcticCirclePoints: L.LatLngExpression[] = [];
@@ -238,6 +261,17 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
     };
   }, []);
 
+  // Swap tile layer when theme changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const url = isDark
+      ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
+      : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
+    if (tileRef.current) map.removeLayer(tileRef.current);
+    tileRef.current = L.tileLayer(url, { subdomains: "abcd", maxZoom: 19 }).addTo(map);
+  }, [isDark]);
+
   // Add/update country markers
   useEffect(() => {
     const map = mapRef.current;
@@ -261,26 +295,25 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
         const pulseIcon = L.divIcon({
           className: "",
           html: `<div class="arctic-pulse-ring" style="--pulse-color: ${primaryColor}"></div>`,
-          iconSize: [60, 60],
-          iconAnchor: [30, 30],
+          iconSize: [50, 50],
+          iconAnchor: [25, 25],
         });
         L.marker([geo.lat, geo.lng], { icon: pulseIcon, interactive: false }).addTo(layerGroup);
       }
 
       // Main country marker
-      const size = hasViolations ? 44 : 38;
+      const size = hasViolations ? 38 : 32;
       const markerIcon = L.divIcon({
         className: "",
         html: `
           <div class="arctic-country-marker ${selectedCountry === country ? "arctic-marker-selected" : ""}"
                style="--marker-color: ${primaryColor}; width: ${size}px; height: ${size}px;">
-            <span class="arctic-marker-flag">${geo.flag}</span>
             <span class="arctic-marker-label">${geo.label}</span>
             ${hasViolations ? `<span class="arctic-marker-badge" style="background: #EF4444;">${stats.violations || stats.conflict}</span>` : ""}
           </div>
           ${showLabels ? `<div class="arctic-marker-name">${geo.fullName}</div>` : ""}
         `,
-        iconSize: [size, size + 20],
+        iconSize: [size, size + 18],
         iconAnchor: [size / 2, size / 2],
       });
 
@@ -290,7 +323,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       const popupHtml = `
         <div class="arctic-popup">
           <div class="arctic-popup-header" style="border-color: ${primaryColor}40;">
-            <span class="arctic-popup-flag">${geo.flag}</span>
+            <div class="arctic-popup-icon" style="background: ${primaryColor}15; color: ${primaryColor}; border: 1.5px solid ${primaryColor}40;">${geo.label}</div>
             <div>
               <div class="arctic-popup-title">${geo.fullName}</div>
               <div class="arctic-popup-subtitle">${stats.total} objectives assessed</div>
@@ -355,9 +388,10 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#6B7280";
       const weight = c.severity === "high" ? 2.5 : c.severity === "medium" ? 2 : 1.5;
 
+      const arcPoints = arcBetweenPoints(geoA.lat, geoA.lng, geoB.lat, geoB.lng, 40);
       const line = L.polyline(
-        [[geoA.lat, geoA.lng], [geoB.lat, geoB.lng]],
-        { color: sevColor, weight, dashArray: "8 6", opacity: 0.7 },
+        arcPoints,
+        { color: sevColor, weight, dashArray: "8 6", opacity: 0.8 },
       ).addTo(layerGroup);
 
       line.bindTooltip(
@@ -393,7 +427,6 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
             <div class="arctic-action-dot"></div>
             <div class="arctic-action-ring"></div>
           </div>
-          <div class="arctic-action-label" style="color: ${color};">${m.label}</div>
         `,
         iconSize: [24, 24],
         iconAnchor: [12, 12],
@@ -401,6 +434,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
       L.marker([m.lat, m.lng], { icon: actionIcon })
         .addTo(layerGroup)
+        .bindTooltip(m.label, { className: "arctic-tooltip", direction: "top", offset: [0, -10] })
         .bindPopup(
           `<div class="arctic-popup">
             <div class="arctic-popup-header" style="border-color: ${color}40;">
@@ -409,7 +443,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                 <div class="arctic-popup-subtitle" style="color: ${color}; text-transform: capitalize;">${m.domain} domain</div>
               </div>
             </div>
-            <div style="padding: 8px 12px; font-size: 12px; color: #CBD5E1;">
+            <div class="arctic-popup-body">
               <div style="margin-bottom: 4px;"><strong>Actor:</strong> ${m.actor}</div>
               <div><strong>Action:</strong> ${m.action}</div>
             </div>
@@ -473,7 +507,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
           className="relative flex-1 overflow-hidden rounded-2xl"
           style={{ border: "1px solid var(--border-color)", boxShadow: "var(--card-shadow)" }}
         >
-          <div ref={mapContainerRef} className="h-full w-full" style={{ background: "#0F172A" }} />
+          <div ref={mapContainerRef} className="h-full w-full" style={{ background: isDark ? "#0F172A" : "#f8fafc" }} />
 
           {/* Map Controls Overlay */}
           <div className="absolute left-3 top-3 z-[1000] flex flex-col gap-2">
@@ -529,8 +563,9 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
           </div>
 
           {/* Legend */}
-          <div className="absolute bottom-3 left-3 z-[1000] rounded-xl bg-[#0F172AE6] px-3 py-2 backdrop-blur-md" style={{ border: "1px solid #1E293B" }}>
-            <div className="mb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">Legend</div>
+          <div className="absolute bottom-3 left-3 z-[1000] rounded-xl px-3 py-2 backdrop-blur-md"
+            style={{ background: isDark ? "#0F172AE6" : "#ffffffee", border: `1px solid ${isDark ? "#1E293B" : "#e2e8f0"}` }}>
+            <div className="mb-1.5 text-[9px] font-bold uppercase tracking-widest" style={{ color: isDark ? "#94a3b8" : "#64748b" }}>Legend</div>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               <LegendItem color="#22C55E" label="Compliant" />
               <LegendItem color="#EF4444" label="Violation" />
@@ -543,9 +578,12 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
           {/* Scenario Summary Overlay */}
           {data.scenario_summary && (
-            <div className="absolute bottom-3 right-3 z-[1000] max-w-xs rounded-xl bg-[#0F172AE6] px-3 py-2 backdrop-blur-md" style={{ border: "1px solid #1E293B" }}>
-              <div className="mb-1 text-[9px] font-bold uppercase tracking-widest text-slate-400">Scenario</div>
-              <div className="text-[11px] leading-relaxed text-slate-300">{data.scenario_summary}</div>
+            <div className="absolute bottom-3 right-3 z-[1000] max-w-[220px] rounded-xl px-3 py-2 backdrop-blur-md"
+              style={{ background: isDark ? "#0F172AE6" : "#ffffffee", border: `1px solid ${isDark ? "#1E293B" : "#e2e8f0"}` }}>
+              <div className="mb-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: isDark ? "#94a3b8" : "#64748b" }}>Scenario</div>
+              <div className="text-[10px] leading-snug" style={{ color: isDark ? "#cbd5e1" : "#334155" }}>
+                {data.scenario_summary.length > 120 ? data.scenario_summary.substring(0, 120) + "…" : data.scenario_summary}
+              </div>
             </div>
           )}
         </motion.div>
@@ -697,8 +735,10 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
 // ── Legend Item ──
 function LegendItem({ color, label, dashed, dot }: { color: string; label: string; dashed?: boolean; dot?: boolean }) {
+  const { resolvedTheme } = useTheme();
+  const dark = resolvedTheme !== "light";
   return (
-    <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+    <div className="flex items-center gap-1.5 text-[10px]" style={{ color: dark ? "#94a3b8" : "#64748b" }}>
       {dot ? (
         <span className="h-2 w-2 rounded-full" style={{ background: color }} />
       ) : dashed ? (
