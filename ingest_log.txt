@@ -1,0 +1,697 @@
+﻿python : API_KEY not set ΓÇö authentication is disabled. Set API_KEY env var for production.
+At line:1 char:413
++ ... NCODING="utf-8"; python scripts/ingest_curated.py --full 2>&1 | Out-F ...
++                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (API_KEY not set...for production.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Ignoring wrong pointing object 8 0 (offset 0)
+Ignoring wrong pointing object 10 0 (offset 0)
+Ignoring wrong pointing object 12 0 (offset 0)
+Ignoring wrong pointing object 23 0 (offset 0)
+Ignoring wrong pointing object 25 0 (offset 0)
+Ignoring wrong pointing object 27 0 (offset 0)
+Ignoring wrong pointing object 29 0 (offset 0)
+Ignoring wrong pointing object 62 0 (offset 0)
+Ignoring wrong pointing object 68 0 (offset 0)
+Ignoring wrong pointing object 103 0 (offset 0)
+Allowlist: 227 domains
+Full mode: clearing existing URL sources and re-ingesting all...
+  Clearing 408 existing URL sources before full re-ingest...
+  Cleared 408/408 sources
+Registry: 580 URLs (45 filtered by allowlist, 535 to process)
+
+Classifying 535 URLs...
+  HTML: 475  |  PDF: 60
+
+Starting HTML pipeline (15 workers)...
+Starting PDF pipeline  (6 workers)...
+  Skip https://a76.dk/en/main/ -> Client error '403 Forbidden' for url 'https://a76.dk/en/main/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [1] https://2009-2017.state.gov/e/oes/ocns/opa/arc/ac/establishmentarcticcouncil/index.htm
+  HTML [2] https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/arctic/
+  HTML [3] https://2021-2025.state.gov/division-for-counter-threat-finance-and-sanctions/ukraine-and-russia-sanctions/
+  HTML [4] https://2021-2025.state.gov/office-of-the-spokesperson/releases/2025/01/sanctions-to-degrade-russias-energy-sector/
+  HTML [5] https://2021-2025.state.gov/joint-statement-on-arctic-council-cooperation-following-russias-invasion-of-ukraine
+  PDF  [1] https://bidenwhitehouse.archives.gov/wp-content/uploads/2022/10/National-Strategy-for-the-Arctic-Region.pdf
+  PDF  [2] https://bidenwhitehouse.archives.gov/wp-content/uploads/2025/01/NSAR-2022-Implementation-Report-.pdf
+  HTML [6] https://andoyaspace.no
+  Skip https://media.defense.gov/2019/Jun/06/2002141657/-1/-1/1/2019-DOD-ARCTIC-STRATEGY.PDF -> Client error '403 Forbidden' for url 'https://media.defense.gov/2019/Jun/06/2002141657/-1/-1/1/2019-DOD-ARCTIC-STRATEGY.PDF'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://media.defense.gov/2024/Jul/22/2003507411/-1/-1/0/DOD-ARCTIC-STRATEGY-2024.PDF -> Client error '403 Forbidden' for url 'https://media.defense.gov/2024/Jul/22/2003507411/-1/-1/0/DOD-ARCTIC-STRATEGY-2024.PDF'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [7] http://en.kremlin.ru/acts/news/64274
+  HTML [8] http://en.kremlin.ru/acts/news/70593
+  HTML [9] https://ams.hi.is/en/centre-for-arctic-studies/
+  PDF  [3] https://maritime-forum.ec.europa.eu/system/files/2018-02/ILO-C169.pdf
+  HTML [10] http://eu-arctic-forum.org/allgemein/delimitation-agreement-a-new-era-in-the-barents-sea-and-the-arctic/
+  HTML [11] http://eu-arctic-forum.org/publications/arctic-council-kiruna-ministerial-meeting-strengthened-role-of-the-arctic-council-in-a-globalized-arctic-china-in-the-eu-on-hold/
+  PDF  [4] https://english.stm.dk/media/4vgewyoh/gl-selvstyrelov-uk.pdf
+  PDF  [5] https://arcticreview.no/index.php/arctic/article/download/6409/10091/67798
+  HTML [12] https://arcsar.eu/directory/norwegian-coast-guard/
+  PDF  [6] https://oxfordenergy.org/wpcms/wp-content/uploads/2024/10/Arctic-LNG-2.pdf
+  Skip https://researchbriefings.files.parliament.uk/documents/CBP-10234/CBP-10234.pdf -> Client error '403 Forbidden' for url 'https://researchbriefings.files.parliament.uk/documents/CBP-10234/CBP-10234.pdf'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [13] https://arctic-council.org/about/kingdom-of-denmarks-chairship-2025-2027/
+  HTML [14] https://arctic-council.org/about/previous-chairmanships/iceland-chair-2/
+  HTML [15] https://arctic-council.org/about/states/denmark/
+  HTML [16] https://arctic-council.org/news/navigating-the-future-of-arctic-shipping/
+  HTML [17] https://arctic-council.org/about/
+  PDF  [7] https://lup.lub.lu.se/luur/download?func=downloadFile&recordOId=8978149&fileOId=8988440
+  HTML [18] https://arctic-council.org/about/previous-chairmanships/norway-chair-2/
+  HTML [19] https://arctic-council.org/about/states/sweden/
+  HTML [20] https://2025.minexeurope.com/europes-green-transition-paradox-rare-earths-vs-sami-rights-in-swedens-kiruna/
+  PDF  [8] https://data.riksdagen.se/fil/9FFD538C-85BE-4269-92A1-ED2AB5C7626A
+  HTML [21] https://arctic-council.org/news/next-stop-lulea/
+  HTML [22] https://arctic.review/arctic-council/chairmanship/
+  Skip https://arcticcentre.ulapland.fi/news/ -> Client error '404 Not Found' for url 'https://arcticcentre.ulapland.fi/news/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  Skip https://researchbriefings.files.parliament.uk/documents/CDP-2018-0078/CDP-2018-0078.pdf -> Client error '403 Forbidden' for url 'https://researchbriefings.files.parliament.uk/documents/CDP-2018-0078/CDP-2018-0078.pdf'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [23] https://arctic-council.org/news/a-defining-moment-for-arctic-cooperation/
+  HTML [24] https://arctic-council.org/news/interview-with-bjorn-lyrvall-senior-arctic-official-for-sweden/
+  PDF  [9] https://paartoq.gl/wp-content/uploads/2024/03/Greenlands_Foreign_-Security_and_Defense_Policy_2024_2033.pdf
+  HTML [25] https://arctic-council.org/ru/about/states/sweden/
+  HTML [26] https://carnegieendowment.org/2021/03/29/russia-in-arctic-critical-examination-pub-84181
+  HTML [27] https://carnegieendowment.org/research/2024/10/nordic-baltic-defense-cooperation-nato
+  HTML [28] https://arcticportal.org/science/projects-networks/183
+  Skip https://arcticyearbook.com/images/yearbook/2024/Briefing_Notes/BN4_Leander_Nielson_Stra... -> Client error '404 Not Found' for url 'https://arcticyearbook.com/images/yearbook/2024/Briefing_Notes/BN4_Leander_Nielson_Stra...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  Skip https://assets.nationbuilder.com/cdfai/pages/5625/attachments/original/1719270426/Green... -> Client error '403 Forbidden' for url 'https://assets.nationbuilder.com/cdfai/pages/5625/attachments/original/1719270426/Green...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  PDF  [10] https://www.energy.gov/sites/default/files/2022-11/Arctic%20Strategy_1.pdf
+  HTML [29] https://carnegieendowment.org/research?topics%5B0%5D=Arctic&lang=en
+  HTML [30] https://arcticreview.no/index.php/arctic/article/download/1084/2572
+  HTML [31] https://arcticreview.no/index.php/arctic/article/download/2293/4808
+  HTML [32] https://arcticreview.no/index.php/arctic/article/view/3338/6318
+  HTML [33] https://arcticreview.no/index.php/arctic/article/download/2582/4816?inline=1
+  HTML [34] https://arcticparl.org/about/
+  HTML [35] https://arcticeconomiccouncil.com/news/if-we-want-an-energy-transition-we-must-have-more-mining/
+  HTML [36] https://arcticyearbook.com/arctic-yearbook/2020/2020-briefing-notes/368-the-royal-circle-swedish-monarchy-and-the-arctic
+  HTML [37] https://arcticportal.org/arctic-governance/arctic-policies-database
+  HTML [38] https://arcticportal.org/arctic-governance/international-agreements-archive/3429-ilulissat-declaration-2008
+  PDF  [11] https://usnwc.edu/_images/portals/0/NWCDepartments/Russia-Maritime-Studies-Institute/16MAR23_20201026_ENG_RUS_Arctic-Strategy2035_FINAL_16MAR238f95.pdf
+  HTML [39] https://arcticyearbook.com/arctic-yearbook/2024/2024-briefing-notes/538-nothing-about-us-without-us-what-can-we-learn-from-greenland-s-new-arctic-strategy-2024-2033
+  PDF  [12] https://www.europarl.europa.eu/RegData/etudes/BRIE/2025/769527/EPRS_BRI(2025)769527_EN.pdf
+  HTML [40] https://carnegieendowment.org/russia-eurasia/politika/2024/10/russia-arctic-nuclear-threat
+  HTML [41] https://arctic-council.org/news/arctic-council-advances-resumption-of-project-level-work/
+  Skip https://climaterightsdatabase.com/2021/06/15/the-people-vs-arctic-oil -> Client error '429 Too Many Requests' for url 'https://climaterightsdatabase.com/2021/06/15/the-people-vs-arctic-oil'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+  Skip https://committees.parliament.uk/committee/360/arctic-committee/publications/ -> Client error '403 Forbidden' for url 'https://committees.parliament.uk/committee/360/arctic-committee/publications/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  PDF  [13] https://ww2.eagle.org/content/dam/eagle/advisories-and-debriefs/ABS_NSR_Advisory.pdf
+  HTML [42] https://ecfr.eu/publication/the-bear-beneath-the-ice-russias-ambitions-in-the-arctic/
+  HTML [43] https://diplomacybeyond.com/norway-signs-supplementary-defense-cooperation-agreement-with-the-us-allows-unimpeded-access-to-the-us-military-in-agreed-facilities-and-areas/
+  HTML [44] https://carnegieendowment.org/russia-eurasia/politika/2025/02/russia-china-arctic-views?lang=en
+  Skip https://en.wikipedia.org/wiki/Arctic_Council -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Arctic_Council'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://en.wikipedia.org/wiki/Arctic_policy_of_Norway -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Arctic_policy_of_Norway'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://digitalcommons.mainelaw.maine.edu/cgi/viewcontent.cgi -> Client error '404 Not Found' for url 'https://digitalcommons.mainelaw.maine.edu/cgi/viewcontent.cgi'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [45] https://cms.polsci.ku.dk/english/
+  HTML [46] https://en.rannis.is/funding/research/arctic-studies
+  PDF  [14] https://www.dhs.gov/sites/default/files/2024-12/24_1218_scrc_Priorities-for-DHS-Engagement-on-Subsea-Cable-Security-Resilience_18-Dec-24.pdf
+  Skip https://en.wikipedia.org/wiki/Arctic_policy_of_Sweden -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Arctic_policy_of_Sweden'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://en.wikipedia.org/wiki/S%C3%A1mi_people -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/S%C3%A1mi_people'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://en.wikipedia.org/wiki/Kallak_mine -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Kallak_mine'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://en.wikipedia.org/wiki/Russian_shadow_fleet -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Russian_shadow_fleet'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://en.wikipedia.org/wiki/Norwegian_Coast_Guard -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/Norwegian_Coast_Guard'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://en.wikipedia.org/wiki/S%C3%A1mi_Parliament_of_Norway -> Client error '403 Forbidden' for url 'https://en.wikipedia.org/wiki/S%C3%A1mi_Parliament_of_Norway'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://folkogforsvar.no/langtidsplanen-for-forsvaret-til-behandling -> Client error '403 Forbidden' for url 'https://folkogforsvar.no/langtidsplanen-for-forsvaret-til-behandling'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [47] https://gordonfoundation.ca/resource/rethinking-the-top-of-the-world-arctic-public-opinion-survey-vol-2/
+  Skip https://govmin.gl/ -> [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
+  Skip https://govmin.gl/publications -> [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
+  HTML [48] https://gordonfoundation.ca/resources/arctic-security/
+  HTML [49] https://cms.polsci.ku.dk/english/cmsnews/new-cms-report-an-arctic-complex-of-military-strategic-problems
+  HTML [50] https://grist.org/article/sweden-approves-controversial-iron-mine-on-indigenous-sami-land/
+  HTML [51] https://haavind.no/en/norway-has-exclusive-rights-to-continental-shelf-off-svalbard/
+  HTML [52] https://english.www.gov.cn/archive/white_paper/2018/01/26/content_281476026660336.htm
+  HTML [53] https://centerformaritimestrategy.org/publications/keep-the-fires-going-what-the-kingdom-of-denmarks-leadership-means-for-the-arctic-council/
+  HTML [54] https://crd.org/2019/09/11/civil-rights-defenders-criticises-statements-made-by-the-swedish-government-in-the-girjas-case/
+  PDF  [15] https://www.fmn.dk/globalassets/fmn/dokumenter/forlig/-danish-defence-agreement-2024-2033-.pdf
+  HTML [55] https://english.stm.dk/the-prime-ministers-office/the-unity-of-the-realm/greenland/
+  HTML [56] https://europeanleadershipnetwork.org/commentary/from-russia-to-norway-three-scenarios-for-the-arctic-councils-future-after-the-chairmanship-handover/
+  HTML [57] https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52021JC0027
+  HTML [58] https://framsenteret.no
+  PDF  [16] https://www.government.is/media/utanrikisraduneyti-media/media/nordurlandaskrifstofa/A-Parliamentary-Resolution-on-ICE-Arctic-Policy-approved-by-Althingi.pdf
+  HTML [59] https://english.www.gov.cn
+  HTML [60] https://eppr.org/
+  PDF  [17] https://www.government.is/library/01-Ministries/Ministry-for-Foreign-Affairs/PDF-skjol/Arctic%20Policy_WEB.pdf
+  Skip https://eeas.europa.eu/archives/docs/arctic_region/docs/160427_joint-communication-an-i... -> Client error '404 Not Found' for url 'https://www.eeas.europa.eu/archives/docs/arctic_region/docs/160427_joint-communication-an-i...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  Skip https://jamestown.org/program/chinas-arctic-ambitions-in-the-russian-far-north/ -> Client error '403 Forbidden' for url 'https://jamestown.org/program/chinas-arctic-ambitions-in-the-russian-far-north/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://jamestown.org/program/the-military-pillar-of-russias-arctic-policy/ -> Client error '403 Forbidden' for url 'https://jamestown.org/program/the-military-pillar-of-russias-arctic-policy/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://jsis.washington.edu/aic/2017/12/06/the-unique-legal-status-of-an-arctic-archipelago -> [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1032)
+  HTML [61] https://eng.geus.dk/nature-and-climate/sea/delimitation-of-the-continental-shelf
+  PDF  [18] https://www.fmn.dk/globalassets/fmn/dokumenter/2025/-publikation-om-delaftale-2-om-arktis-og-nordatlanten-eng-.pdf
+  HTML [62] https://link.springer.com/chapter/10.1007/978-981-16-9616-9_11
+  HTML [63] https://link.springer.com/article/10.1007/s10584-017-1980-6
+  HTML [64] https://link.springer.com/article/10.1007/s10584-023-03506-3
+  Skip https://julkaisut.valtioneuvosto.fi/handle/10024/164859 -> Client error '403 Forbidden' for url 'https://julkaisut.valtioneuvosto.fi/handle/10024/164859'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://julkaisut.valtioneuvosto.fi/handle/10024/163425 -> Client error '403 Forbidden' for url 'https://julkaisut.valtioneuvosto.fi/handle/10024/163425'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [65] https://lup.lub.lu.se/student-papers/search/publication/8978149
+  PDF  [19] https://www.fmn.dk/globalassets/fmn/dokumenter/-fact-sheet-first-agreement-on-the-arctic-and-north-atlantic-.pdf
+  HTML [66] https://mid.ru/en/foreign_policy/rso/2066032/
+  Skip https://naturalgasintel.com/news/us-treasury-sanctions-ships-companies-involved-in-alleged-russian-shadow-fleet-for-arctic-lng-2/ -> Client error '403 Forbidden' for url 'https://naturalgasintel.com/news/us-treasury-sanctions-ships-companies-involved-in-alleged-russian-shadow-fleet-for-arctic-lng-2/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [67] https://mid.ru/en/foreign_policy/aktual_nyye_voprosy_mezhdunarodnogo_prava_pozitsiya_rossii/2048391/
+  Skip https://normlex.ilo.org/dyn/nrmlx_en/f?p=NORMLEXPUB:12100:0::NO::P12100_ILO_CODE:C169 -> Client error '403 Forbidden' for url 'https://normlex.ilo.org/dyn/nrmlx_en/f?p=NORMLEXPUB:12100:0::NO::P12100_ILO_CODE:C169'
+invalid pdf header: b'\n<!DO'
+EOF marker not found
+invalid pdf header: b'\n<!DO'
+EOF marker not found
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [68] https://mosj.no/en/about-mosj/
+  HTML [69] https://nsm.no/areas-of-expertise/cyber-security/norwegian-national-cyber-security-centre-ncsc/
+  PDF  [20] https://www.government.se/globalassets/government/national-security-strategy.pdf
+  HTML [70] https://education.cfr.org/teach/mini-simulation/us-arctic-policy
+  PDF  [21] https://www.government.se/contentassets/85de9103bbbe4373b55eddd7f71608da/swedens-strategy-for-the-arctic-region-2020.pdf
+  HTML [71] https://home.treasury.gov/news/press-releases/jy2785
+  HTML [72] https://home.treasury.gov/news/press-releases/sb0290
+  HTML [73] https://nsr.rosatom.ru/en/
+  PDF  [22] https://www.ocimf.org/document-libary/94-northern-sea-route-navigation-best-practices-and-challenges-1/file
+  PDF  [23] https://www.regjeringen.no/contentassets/077c7bbef47a4ea4bc756b1703ea9c9d/avtaltetekst-sdca-engelsk.pdf
+  HTML [74] https://home.treasury.gov/news/press-releases/jy2777
+  Skip https://naalakkersuisut.gl/-/media/nyheder/2025/01/3101_ny_raastofstrategi/eng_greenland-mineral-resources-strategy-2025-2029.pdf -> 
+  PDF  [24] https://www.regjeringen.no/contentassets/0faae3f9efcf4c2fa0f43e2a15bfbc1d/en-gb/pdfs/the-norwegian-defence-pledge.pdf
+  PDF  [25] https://www.international.gc.ca/world-monde/assets/pdfs/canada_arctic_foreign_policy-eng.pdf
+  PDF  [26] https://www.regjeringen.no/contentassets/034e4c4d49a44684b5fb59568103702e/230322_ud_ac_programbrosjyre_en_web.pdf
+  PDF  [27] https://www.regjeringen.no/contentassets/a116f209e493471bb26c81cf645152a3/kld_strategi_sirkularokonomi_sammendrag_eng_0507.pdf
+  PDF  [28] https://www.regjeringen.no/contentassets/3750a67cb19f4aac881401c5461773d8/en-gb/pdfs/national_security_strategy.pdf
+  HTML [75] https://natoassociation.ca/tensions-in-the-high-north-the-case-of-svalbard/
+  HTML [76] https://oaarchive.arctic-council.org/items/4e4d237c-9570-49b3-b815-c22b605e8296
+  HTML [77] https://oaarchive.arctic-council.org/items/9c343a3f-cc4b-4e75-bfd3-4b318137f8a2
+  HTML [78] https://oaarchive.arctic-council.org/items/ca2ab467-022b-4fd1-8f6f-d15fe9f49cb1
+  HTML [79] https://oaarchive.arctic-council.org/items/044eb520-b45d-4254-9a2e-b6713fb75f33
+  HTML [80] https://ofac.treasury.gov/recent-actions
+  HTML [81] https://oaarchive.arctic-council.org/communities/37236a4d-5cf6-422a-91fc-d484bd56b01e
+  HTML [82] https://oaarchive.arctic-council.org/handle/11374/529
+  HTML [83] https://ofac.treasury.gov/
+  HTML [84] https://oaarchive.arctic-council.org/handle/11374/1910
+  Skip https://defence-industry.eu/the-norwegian-intelligence-services-assessment-of-current-security-challenges-report -> 
+  Skip https://naalakkersuisut.gl/-/media/nyheder/2025/01/3101_ny_raastofstrategi/eng_greenlan... -> 
+  Skip https://naalakkersuisut.gl/en/Naalakkersuisut/Departments/Udenrigsanliggende/Kongeriget... -> 
+  Skip https://naalakkersuisut.gl/en/Naalakkersuisut/Departments/Udenrigsanliggende/Kongerigets-Arktiske-Strategi -> 
+  PDF  [29] https://www.regjeringen.no/contentassets/3fff99ead75f4f5e8bd751161006bffa/pdfs/stm201220130026000en_pdfs.pdf
+  PDF  [30] https://www.regjeringen.no/contentassets/379f96b0ed574503b47765f0a15622ce/en-gb/pdfs/stm201520160032000engpdfs.pdf
+  PDF  [31] https://www.pst.no/wp-content/uploads/2026/01/National-Threat-Assessment-2024.pdf
+  Skip https://paartoq.gl/wp-content/uploads/2024/03/Greenlands_Foreign_-Security_and_Defense_... -> Client error '429 Too Many Requests' for url 'https://paartoq.gl/wp-content/uploads/2024/03/Greenlands_Foreign_-Security_and_Defense_...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+  HTML [85] https://opencanada.org/re-thinking-sovereignty-and-security-arctic/
+  HTML [86] https://opencanada.org/north-60-shaping-canadas-arctic-policy/
+  PDF  [32] https://www.regjeringen.no/contentassets/c57a0733652f47688294934ffd93fc53/national-cyber-security-strategy-for-norway.pdf
+  Skip https://research.dmi.dk/research/research-topics/arctic/ -> [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'research.dmi.dk'. (_ssl.c:1032)
+  HTML [87] https://oaarchive.arctic-council.org/items/bc9e3845-fb69-40e8-a1da-0b516c4ffbd6
+  HTML [88] https://polarportal.dk/en/
+  HTML [89] https://pame.is/
+  HTML [90] https://www.rusi.org/explore-our-research?search=arctic
+  HTML [91] https://rosatom.ru/en/rosatom-group/the-nuclear-icebreaker-fleet/
+  HTML [92] https://overthecircle.com/2024/07/01/oasis-no-more-svalbard-and-contested-arctic-strategies/
+  PDF  [33] https://www.regjeringen.no/globalassets/upload/ud/vedlegg/folkerett/avtale_engelsk.pdf
+  PDF  [34] https://www.regjeringen.no/contentassets/aaee20cf5a9e468ea97fd51638c42407/en-gb/pdfs/stm202320240014000engpdfs.pdf
+  HTML [93] https://polarjournal.net/norway-pauses-deep-sea-mining-plans-until-2029/
+  HTML [94] https://science.ised-isde.canada.ca/site/science/en/educational-resources/canadas-extended-continental-shelf-program
+  HTML [95] https://sdwg.org/
+  HTML [96] https://polarconnection.org/new-swedish-environmental-policy-arctic/
+  HTML [97] https://polarconnection.org/china-arctic-policy/
+  PDF  [35] https://www.regjeringen.no/contentassets/b5a51f3220474b3197ea21feb260f5b3/en/roadmap-2.0_the-green-industrial-iniative_eng_uu.pdf
+  PDF  [36] https://www.regjeringen.no/globalassets/upload/ud/vedlegg/nordomrc3a5dene/barentssamarbeidet/barentssummitdeclaration2013.pdf
+  HTML [98] https://russiancouncil.ru/en/analytics-and-comments/analytics/sweden-s-arctic-strategy/
+  HTML [99] https://social.desa.un.org/issues/indigenous-peoples/united-nations-declaration-on-the-rights-of-indigenous-peoples
+  HTML [100] https://russiancouncil.ru/en/northernsearoute/
+  PDF  [37] https://www.regjeringen.no/contentassets/c499c3b6c93740bd989c43d886f65924/en-gb/pdfs/digitaliseringsstrategi_eng.pdf
+  HTML [101] https://tc.canada.ca/en/initiatives/oceans-protection-plan/canada-s-oceans-protection-plan
+  HTML [102] https://tc.canada.ca/en/marine-transportation/arctic-shipping/arctic-shipping
+  HTML [103] https://sjavarklasinn.is/en/
+  Skip https://thediplomat.com/tag/china-arctic/ -> Client error '403 Forbidden' for url 'https://thediplomat.com/tag/china-arctic/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [104] https://socialism.com/fso-article/arctic-sami-people-assert-territorial-control/
+  PDF  [38] https://www.regjeringen.no/contentassets/fad46f0404e14b2a9b551ca7359c1000/arctic-strategy.pdf
+  HTML [105] https://ofac.treasury.gov/sanctions-programs-and-country-information/russian-harmful-foreign-activities-sanctions
+  Skip https://um.fi/arctic-policy -> Client error '403 Forbidden' for url 'https://um.fi/arctic-policy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://um.fi/finland-s-strategy-for-arctic-policy -> Client error '403 Forbidden' for url 'https://um.fi/finland-s-strategy-for-arctic-policy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.state.gov/wp-content/uploads/2019/02/04-806-Denmark-Defense.done_.pdf -> Stream has ended unexpectedly
+  Skip https://www.state.gov/wp-content/uploads/2020/02/US_Russia_1990.pdf -> Stream has ended unexpectedly
+  PDF  [39] https://www.un.org/depts/los/LEGISLATIONANDTREATIES/PDFFILES/TREATIES/NOR-RUS2010.PDF
+  HTML [106] https://um.dk/um-en/foreign-policy/the-arctic/
+  HTML [107] https://www.amap.no/publications
+  Skip https://www.aa.com.tr/en/europe/mine-in-swedish-arctic-threatens-indigenous-sami-people/2794272 -> multiple Transfer-Encoding headers
+  PDF  [40] https://www.regjeringen.no/globalassets/upload/ud/vedlegg/strategien.pdf
+  HTML [108] https://www.amap.no/
+  HTML [109] https://www.arcticcircle.org/journal/the-importance-of-indigenous-participation-and-the-ottawa-declaration
+  HTML [110] https://www.arcticcircle.org/journal/reclaiming-truth--a-sami-perspective-on-norways-apology-and-the-path-to-reconciliation
+  Skip https://www.uscg.mil/Portals/0/Images/arctic/Arctic_Strategic_Outlook_APR_2019_FINAL_web.pdf -> [Errno 11002] getaddrinfo failed
+  PDF  [41] https://www.un.org/development/desa/indigenouspeoples/wp-content/uploads/sites/19/2018/11/UNDRIP_E_web.pdf
+  HTML [111] https://www.arcticiceland.is/
+  HTML [112] https://www.arcticiceland.is/arctic-region/arctic-policies
+  HTML [113] https://www.arcticcoastguardforum.com/member-country/norway
+  HTML [114] https://thefishingdaily.com/latest-news/norway-wins-in-dispute-against-latvian-snow-crab-fishing-company/
+  HTML [115] https://site.uit.no/nclos/2024/04/29/norway-formally-opens-the-norwegian-continental-shelf-to-seabed-mining-exploration-activities-rowing-against-the-tide/
+  Skip https://www.arcticfinland.fi/en/Arctic-Finland/Arctic-policy -> Client error '404 Not Found' for url 'https://www.arcticfinland.fi/en/Arctic-Finland/Arctic-policy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [116] https://ofac.treasury.gov/sanctions-programs-and-country-information
+  PDF  [42] https://www.regjeringen.no/globalassets/departementene/nfd/dokumenter/strategier/w-0026-e-blue-opportunities_uu.pdf
+  HTML [117] https://ukdefencejournal.org.uk/arctic-for-aviation-task-force-2/
+  PDF  [43] https://www.un.org/depts/los/convention_agreements/texts/unclos/unclos_e.pdf
+  Skip https://www.atlanticcouncil.org/in-depth-research-reports/report/china-in-the-arctic/ -> Client error '403 Forbidden' for url 'https://www.atlanticcouncil.org/in-depth-research-reports/report/china-in-the-arctic/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.atlanticcouncil.org/in-depth-research-reports/issue-brief/a-new-arctic-strategy-for-sweden -> Client error '403 Forbidden' for url 'https://www.atlanticcouncil.org/in-depth-research-reports/issue-brief/a-new-arctic-strategy-for-sweden'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://media.defense.gov/2021/Jan/05/2002560338/-1/-1/0/ARCTIC-BLUEPRINT-2021-FINAL.PDF -> Client error '403 Forbidden' for url 'https://media.defense.gov/2021/Jan/05/2002560338/-1/-1/0/ARCTIC-BLUEPRINT-2021-FINAL.PDF'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [118] https://www.arcticwwf.org/our-priorities/governance/arctic-council-scorecard-2019/country/sweden/
+  Skip https://www.af.mil/Portals/1/documents/2020SAF/July/ArcticStrategy.pdf -> Client error '403 Forbidden' for url 'https://www.af.mil/Portals/1/documents/2020SAF/July/ArcticStrategy.pdf'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://media.defense.gov/2021/Nov/17/2002894807/-1/-1/0/DOD-TSC-FACT-SHEET-FINAL.PDF -> Client error '403 Forbidden' for url 'https://media.defense.gov/2021/Nov/17/2002894807/-1/-1/0/DOD-TSC-FACT-SHEET-FINAL.PDF'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [119] https://www.bas.ac.uk/about/history/
+  HTML [120] https://www.asil.org/insights/volume/14/issue/34/norway-and-russia-agree-maritime-boundary-barents-sea-and-arctic-ocean
+  HTML [121] https://www.asil.org/insights/volume/11/issue/27/russias-claim-arctic-and-vexing-issue-ridges-unclos
+  HTML [122] https://www.asil.org/insights/volume/24/issue/4/snow-crab-dispute-svalbard
+  HTML [123] https://www.belfercenter.org/publication/new-russian-law-northern-sea-route-navigation-gathering-arctic-storm-or-tempest-teapot
+  HTML [124] https://www.belfercenter.org/research-analysis/explainer-northwest-passages-shipping-potential-legal-status-and-whats-stake
+  HTML [125] https://www.belfercenter.org/publication/russias-arctic-shelf-bid-and-commission-limits-continental-shelf-explained
+  Skip https://www.dmva.alaska.gov/media/5hel1sxi/akom-arctic-strategy-2021.pdf -> [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'www.dmva.alaska.gov'. (_ssl.c:1032)
+  Skip https://dod.defense.gov/Portals/1/Documents/pubs/Tab_A_Arctic_Report_Public.pdf -> Client error '403 Forbidden' for url 'https://dod.defense.gov/Portals/1/Documents/pubs/Tab_A_Arctic_Report_Public.pdf'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  PDF  [44] https://wwwcdn.imo.org/localresources/en/MediaCentre/HotTopics/Documents/POLAR%20CODE%20TEXT%20AS%20ADOPTED.pdf
+  HTML [126] https://oaarchive.arctic-council.org/items/b32baf29-d9d7-4c9e-8598-877db37141da
+  HTML [127] https://www.caff.is/
+  HTML [128] https://www.canada.ca/en/crown-indigenous-relations-northern-affairs.html
+  PDF  [45] https://www.un.org/depts/los/clcs_new/submissions_files/rus01_rev15/2023RusRev1RecSum.pdf
+  HTML [129] https://www.arctictoday.com/arctic-council-nations-to-resume-limited-cooperation-without-russia/
+  HTML [130] https://www.canada.ca/en/department-national-defence/services/operations/military-operations/current-operations/operation-nanook.html
+  HTML [131] https://www.canada.ca/en/department-national-defence/services/procurement/arctic-offshore-patrol-ships.html
+  HTML [132] https://www.canada.ca/en/department-national-defence/corporate/policies-standards/our-north-strong-free-renewed-vision-canada-defence.html
+  HTML [133] https://www.canada.ca/en/department-national-defence/corporate/reports-publications/north-strong-free-2024/annex-c-canada-norad-modernization-plan.html
+  HTML [134] https://www.suomenpankki.fi/en
+  PDF  [46] https://www.uaf.edu/caps/resources/state-of-alaska-policy-documents/aapc-final-report-2015.pdf
+  HTML [135] https://www.canada.ca/en/navy/corporate/what-we-do/vision/arctic-and-northern-strategic-framework.html
+  HTML [136] https://www.canada.ca/en/department-national-defence/services/operations/allies-partners/norad/norad-modernization-project-timelines.html
+  HTML [137] https://www.canada.ca/en/department-national-defence/corporate/reports-publications/canada-defence-policy.html
+  HTML [138] https://www.canada.ca/en/department-national-defence/services/operations/allies-partners/norad/aothr.html
+  PDF  [47] https://www.army.mil/e2/downloads/rv7/about/2021_army_arctic_strategy.pdf
+  HTML [139] https://www.canada.ca/en/environment-climate-change/corporate/international-affairs/partnerships-organizations/law-sea-united-nations-convention.html
+  HTML [140] https://www.canada.ca/en/public-services-procurement/services/acquisitions/defence-marine/national-shipbuilding-strategy/projects/large-vessels/polar-icebreakers.html
+  HTML [141] https://www.canada.ca/en/public-services-procurement/services/acquisitions/defence-marine/icebreaker-collaboration-effort-pact.html
+  HTML [142] https://www.canada.ca/en/global-affairs/news/2019/05/canadas-arctic-ocean-continental-shelf-submission.html
+  HTML [143] https://www.canada.ca/en/global-affairs/news/2022/06/canada-and-the-kingdom-of-denmark-together-with-greenland-reach-historic-agreement-on-long-standing-boundary-disputes.html
+  Skip https://www.conferenceboard.ca/research-centre/cfn/ -> Client error '403 Forbidden' for url 'https://www.conferenceboard.ca/research-centre/cfn/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.chathamhouse.org/topics/arctic -> Client error '403 Forbidden' for url 'https://www.chathamhouse.org/topics/arctic'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.congress.gov/crs-product/R47648 -> Client error '403 Forbidden' for url 'https://www.congress.gov/crs-product/R47648'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.chathamhouse.org/2019/06/russias-military-posture-arctic/3-military-infrastructure-and-logistics-russian-arctic -> Client error '403 Forbidden' for url 'https://www.chathamhouse.org/2019/06/russias-military-posture-arctic/3-military-infrastructure-and-logistics-russian-arctic'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.congress.gov/crs-product/IN12643 -> Client error '403 Forbidden' for url 'https://www.congress.gov/crs-product/IN12643'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.congress.gov/crs-product/R41153 -> Client error '403 Forbidden' for url 'https://www.congress.gov/crs-product/R41153'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.cigionline.org/publications/canadas-arctic-agenda-vortex/ -> Client error '403 Forbidden' for url 'https://www.cigionline.org/publications/canadas-arctic-agenda-vortex/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.csis.org/analysis/russian-arctic-threat-consequences-ukraine-war -> Client error '403 Forbidden' for url 'https://www.csis.org/analysis/russian-arctic-threat-consequences-ukraine-war'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.csis.org/analysis/ice-curtain-russias-arctic-military-presence -> Client error '403 Forbidden' for url 'https://www.csis.org/analysis/ice-curtain-russias-arctic-military-presence'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.cigionline.org/topics/arctic/ -> Client error '403 Forbidden' for url 'https://www.cigionline.org/topics/arctic/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [144] https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience
+  HTML [145] https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience/critical-infrastructure-sectors
+  Skip https://www.congress.gov/crs-product/R48052 -> Client error '403 Forbidden' for url 'https://www.congress.gov/crs-product/R48052'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [146] https://www.dfo-mpo.gc.ca/regions/arctic-arctique/index-eng.html
+  HTML [147] https://www.dfo-mpo.gc.ca/international/arctic-arctique-eng.htm
+  HTML [148] https://www.cov.com/en/news-and-insights/insights/2025/01/new-us-and-uk-sanctions-including-related-to-russias-energy-sector
+  Skip https://www.cfr.org/backgrounder/china-and-arctic -> Client error '404 Not Found' for url 'https://www.cfr.org/backgrounders/china-and-arctic'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [149] https://www.change.org/p/stop-sweden-s-oppression-of-the-s%C3%A1mi-ratify-ilo-169/exp/cl_/cl_sharecopy_33007852_en-US/7/29660426
+  HTML [150] https://www.doi.gov/ppa/office-policy-analysis-activities-related-arctic
+  HTML [151] https://www.diis.dk/en/region/arctic
+  Skip https://www.diis.dk/en/research/greenland-in-arctic-security-independence-climate-chang... -> Client error '404 Not Found' for url 'https://www.diis.dk/en/research/greenland-in-arctic-security-independence-climate-chang...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [152] https://www.dhs.gov/publication/strategic-approach-arctic-homeland-security
+  Skip https://www.defmin.fi/en/topical/arctic_security -> Client error '404 Not Found' for url 'https://defmin.fi/en/topical/arctic_security'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [153] https://www.dhs.gov/archive/news/2021/01/13/dhs-releases-new-arctic-strategic-approach-advance-us-interests-region
+  HTML [154] https://www.doi.gov/pressreleases/biden-harris-administration-takes-major-steps-protect-arctic-lands-and-wildlife-alaska
+  HTML [155] https://www.eeas.europa.eu/eeas/joint-communication-stronger-eu-engagement-peaceful-sustainable-and-prosperous-arctic_en
+  HTML [156] https://www.dhs.gov/publication/priorities-dhs-engagement-subsea-cable-security-resilience
+  Skip https://www.eurasiareview.com/23062023-swedens-changing-military-strategy-in-high-north-and-implications-for-arctic-geopolitics-analysis -> Client error '403 Forbidden' for url 'https://www.eurasiareview.com/23062023-swedens-changing-military-strategy-in-high-north-and-implications-for-arctic-geopolitics-analysis'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [157] https://www.fisheries.noaa.gov/feature-story/us-signs-agreement-prevent-unregulated-commercial-fishing-high-seas-central-arctic
+  HTML [158] https://www.domstol.no/en/supremecourt/rulings/2021/supreme-court-civil-cases/hr-2021-1975-s
+  Skip https://www.domstol.se/en/supreme-court/news-archive/a-decision-on-cancellation-of-real-estate-sales-agreements -> Client error '404 Not Found' for url 'https://www.domstol.se/en/supreme-court/news-archive/a-decision-on-cancellation-of-real-estate-sales-agreements/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [159] https://www.domstol.no/en/supremecourt/rulings/2023/supreme-court-civil-cases/HR-2023-491-P
+  HTML [160] https://www.earthisland.org/journal/index.php/articles/entry/indigenous-sami-win-landmark-case-against-wind-power
+  Skip https://www.forskningsradet.no/en/svalbard-science-forum/ssf-info/news/ny-alesund-has-its-first-research-strategy -> Client error '404 Not Found' for url 'https://www.forskningsradet.no/en/svalbard-science-forum/ssf-info/news/ny-alesund-has-its-first-research-strategy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [161] https://www.eduskunta.fi/EN/search/Pages/results.aspx?k=arctic
+  HTML [162] https://www.fni.no/projects/managing-uncertainty-the-role-of-coast-guards-in-maritime-boundary-disputes
+  Skip https://www.fmn.dk/globalassets/fmn/dokumenter/-fact-sheet-first-agreement-on-the-arcti... -> Client error '404 Not Found' for url 'https://www.fmn.dk/globalassets/fmn/dokumenter/-fact-sheet-first-agreement-on-the-arcti...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [163] https://fiia.fi/en/news/publication-by-juha-jokela-on-the-finnish-approach-to-external-crisis-and-conflict-management?keyword=arctic
+  Skip https://www.eeas.europa.eu/sites/default/files/documents/Joint%20Communication%20on%20a... -> Client error '404 Not Found' for url 'https://www.eeas.europa.eu/sites/default/files/documents/Joint%20Communication%20on%20a...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [164] https://www.forskningsradet.no/en/svalbard-science-forum/ssf-tools-and-funding-schemes/arctic-field-grant-afg/
+  HTML [165] https://www.forsvaret.no/en
+  HTML [166] https://www.mfa.gov.cn/web/system/index_17321.shtml
+  Skip https://www.fmn.dk/globalassets/fmn/dokumenter/2025/-publikation-om-delaftale-2-om-arkt... -> Client error '404 Not Found' for url 'https://www.fmn.dk/globalassets/fmn/dokumenter/2025/-publikation-om-delaftale-2-om-arkt...'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [167] https://www.cryopolitics.com/2013/05/16/asian-states-admitted-to-arctic-council-eu-forced-to-wait-and-greenland-boycotts/
+  HTML [168] https://www.forsvaret.no/aktuelt-og-presse/publikasjoner/forsvarets-langtidsplan
+  Skip https://www.gov.uk/government/collections/uk-and-the-arctic -> Client error '404 Not Found' for url 'https://www.gov.uk/government/collections/uk-and-the-arctic'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [169] https://www.gov.uk/government/publications/adapting-to-change-uk-policy-towards-the-arctic
+  Skip https://www.gov.uk/government/publications/the-arctic-environment-protection-and-resources -> Client error '404 Not Found' for url 'https://www.gov.uk/government/publications/the-arctic-environment-protection-and-resources'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [170] https://www.defensenews.com/global/europe/2025/11/26/finland-seeks-to-secure-arctic-footprint-in-new-defense-strategy/
+  Skip https://www.gc.noaa.gov/gcil_arctic_shipping.html -> Client error '404 Not Found' for url 'https://www.gc.noaa.gov/gcil_arctic_shipping.html'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  Skip https://www.gov.uk/government/publications/global-ocean-alliance-30-by-30-initiative -> Client error '404 Not Found' for url 'https://www.gov.uk/government/publications/global-ocean-alliance-30-by-30-initiative'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  Skip https://www.gov.uk/government/publications/defence-arctic-strategy -> Client error '404 Not Found' for url 'https://www.gov.uk/government/publications/defence-arctic-strategy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [171] https://www.gov.uk/government/publications/beyond-the-ice-uk-policy-towards-the-arctic
+  HTML [172] https://www.gov.uk/government/publications/national-shipbuilding-strategy
+  HTML [173] https://www.gov.uk/government/publications/integrated-review-refresh-2023-responding-to-a-more-contested-and-volatile-world
+  Skip https://www.gov.uk/government/publications/the-uk-and-the-arctic-framework-for-collaboration -> Client error '404 Not Found' for url 'https://www.gov.uk/government/publications/the-uk-and-the-arctic-framework-for-collaboration'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [174] https://www.forsvaret.dk/en/organisation/joint-arctic-command/
+  HTML [175] https://www.forsvaret.dk/en/organisation/joint-arctic-command/search-and-rescue-greenland/
+  HTML [176] https://www.gov.uk/government/publications/uk-climate-change-risk-assessment-2022
+  HTML [177] https://www.government.is/diplomatic-missions/embassy-article/2024/10/18/Joint-Statement-on-Arctic-Security-and-Defence/
+  Skip https://www.gov.uk/government/speeches/the-uks-arctic-policy -> Client error '404 Not Found' for url 'https://www.gov.uk/government/speeches/the-uks-arctic-policy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [178] https://www.government.is/topics/environment-climate-and-nature-protection/climate-change/
+  HTML [179] https://www.government.is/topics/foreign-affairs/arctic-region/
+  Skip https://www.government.se/articles/2024/07/swedens-national-security--for-a-safer-and-more-secure-sweden-in-uncertain-times -> Client error '403 Forbidden' for url 'https://www.government.se/articles/2024/07/swedens-national-security--for-a-safer-and-more-secure-sweden-in-uncertain-times'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/press-releases/2024/10/new-total-defence-resolution-for-a-stronger-sweden -> Client error '403 Forbidden' for url 'https://www.government.se/press-releases/2024/10/new-total-defence-resolution-for-a-stronger-sweden'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/international-development-cooperation-strategies/2011/10/swedens-strategy-for-the-arctic-region -> Client error '403 Forbidden' for url 'https://www.government.se/international-development-cooperation-strategies/2011/10/swedens-strategy-for-the-arctic-region'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.is/topics/foreign-affairs/arctic-region/icelands-chairmanship-in-the-arctic-council-2019-2021/together-towards-a-sustainable-arctic/ -> Client error '404 Not Found' for url 'https://www.government.is/topics/foreign-affairs/arctic-region/icelands-chairmanship-in-the-arctic-council-2019-2021/together-towards-a-sustainable-arctic/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [180] https://www.government.is/topics/foreign-affairs/arctic-region/arctic-affairs/
+  Skip https://www.government.se/government-policy/efforts-to-strengthen-swedens-security -> Client error '403 Forbidden' for url 'https://www.government.se/government-policy/efforts-to-strengthen-swedens-security'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/contentassets/85de9103bbbe4373b55eddd7f71608da/swedens-strategy-for-the-arctic-region -> Client error '403 Forbidden' for url 'https://www.government.se/contentassets/85de9103bbbe4373b55eddd7f71608da/swedens-strategy-for-the-arctic-region'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/press-releases/2026/02/sweden-contributes-to-nato-operation-arctic-sentry -> Client error '403 Forbidden' for url 'https://www.government.se/press-releases/2026/02/sweden-contributes-to-nato-operation-arctic-sentry'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/reports/2016/01/new-swedish-environmental-policy-for-the-arctic -> Client error '403 Forbidden' for url 'https://www.government.se/reports/2016/01/new-swedish-environmental-policy-for-the-arctic'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/reports/2013/06/swedens-minerals-strategy-for-sustainable-use-of-swedens-mineral-resources-that-creates-growth-throughout-the-country -> Client error '403 Forbidden' for url 'https://www.government.se/reports/2013/06/swedens-minerals-strategy-for-sustainable-use-of-swedens-mineral-resources-that-creates-growth-throughout-the-country'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/speeches/2025/02/statement-of-foreign-policy-2025 -> Client error '403 Forbidden' for url 'https://www.government.se/speeches/2025/02/statement-of-foreign-policy-2025'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.government.se/speeches/2025/12/speech-given-by-minister-for-foreign-affairs-maria-malmer-stenergard-during-her-visit-to-the-swedish-defence-university-on-8-december -> Client error '403 Forbidden' for url 'https://www.government.se/speeches/2025/12/speech-given-by-minister-for-foreign-affairs-maria-malmer-stenergard-during-her-visit-to-the-swedish-defence-university-on-8-december'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [181] https://www.greenpeace.org/international/story/79276/greenpeace-vs-norway-two-climate-decisions-that-could-change-europe/
+  HTML [182] https://www.government.is/topics/foreign-affairs/national-security/
+  HTML [183] https://www.government.is/diplomatic-missions/permanent-delegation-of-iceland-to-nato/iceland-and-nato/
+  Skip https://www.hi.no/hi/nettrapporter/rapport-fra-havforskningen-en-2023-15 -> Client error '429 Too Many Requests' for url 'https://www.hi.no/hi/nettrapporter/rapport-fra-havforskningen-en-2023-15'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+  Skip https://www.hi.no/en/hi/forskning/research-programmes/the-barents-sea-and-arctic-ocean-ecosystems -> Client error '429 Too Many Requests' for url 'https://www.hi.no/en/hi/forskning/research-programmes/the-barents-sea-and-arctic-ocean-ecosystems'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+  Skip https://www.ilo.org/media/340331/download -> Client error '403 Forbidden' for url 'https://www.ilo.org/media/340331/download'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [184] https://www.hi.no/en/hi/nettrapporter/imr-pinro-en-2025-8
+  Skip https://www.helsinki.fi/en/researchgroups/arctic-interactions -> Client error '404 Not Found' for url 'https://www.helsinki.fi/en/researchgroups/arctic-interactions'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [185] https://www.energy.gov/arctic/arctic-energy-office
+  Skip https://www.hi.no/en/hi/nettrapporter/imr-pinro-en-2025-3 -> Client error '404 Not Found' for url 'https://www.hi.no/en/hi/nettrapporter/imr-pinro-en-2025-3'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  Skip https://www.iiss.org/research-paper/2023/01/chinas-arctic-strategy/ -> Server error '500 Internal Server Error' for url 'https://www.iiss.org/research-paper/2023/01/chinas-arctic-strategy/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500
+  Skip https://www.jstor.org/stable/resrep10788 -> Client error '403 Forbidden' for url 'https://www.jstor.org/stable/resrep10788'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [186] https://en.highnorthnews.com/arne-o-holm-says/now-the-swedes-also-fear-increased-militarization-of-the-arctic/182629
+  HTML [187] https://en.highnorthnews.com/politics/victory-for-the-norwegian-state-in-the-case-of-snow-crab-fishing-off-svalbard/164158
+  HTML [188] https://en.highnorthnews.com/business/eu-yes-to-contested-snow-crab-fisheries-near-svalbard/183608
+  HTML [189] https://en.highnorthnews.com/politics/sweden-finland-urge-eu-to-tighten-screws-on-russian-arctic-shipping-with-insurance-port-bans/1090110
+  HTML [190] https://en.highnorthnews.com/business/novatek-denies-involvement-with-arctic-shadow-fleet-official-records-suggest-otherwise/164825
+  HTML [191] https://en.highnorthnews.com/politics/sweden-launches-new-arctic-strategy/114387
+  HTML [192] https://www.nato.int/en/what-we-do/deterrence-and-defence/arctic-security
+  Skip https://www.marinetraffic.com/en/maritime-news/34/risk-and%20compliance/2024/11337/us-slaps-sanctions-on-russias-arctic-lng-2-project -> Client error '403 Forbidden' for url 'https://www.marinetraffic.com/en/maritime-news/34/risk-and%20compliance/2024/11337/us-slaps-sanctions-on-russias-arctic-lng-2-project'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://tc.canada.ca/en/marine-transportation/arctic-shipping/arctic-shipping-pollution-prevention-regulations-asppr -> 
+  HTML [193] https://www.international.gc.ca/world-monde/international_relations-relations_internationales/arctic_council-conseil_arctique/index.aspx?lang=eng
+  Skip https://www.maritime.dot.gov/ -> Client error '403 Forbidden' for url 'https://www.maritime.dot.gov/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [194] https://www.imo.org/en/ourwork/safety/pages/polar-code.aspx
+  Skip https://www.nbr.org/publication/the-new-ice-curtain-chinas-strategic-interests-in-the-arctic/ -> Client error '403 Forbidden' for url 'https://www.nbr.org/publication/the-new-ice-curtain-chinas-strategic-interests-in-the-arctic/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [195] https://www.jus.uio.no/english/services/library/treaties/01/1-11/svalbard-treaty.html
+  HTML [196] https://www.nefco.int/news/the-founding-and-present-work-of-the-arctic-council-secretariat/
+  HTML [197] https://www.lhg.is/en/
+  Skip https://www.noaa.gov/gc-international-section/arctic-shipping-issues -> Client error '403 Forbidden' for url 'https://www.noaa.gov/gc-international-section/arctic-shipping-issues'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [198] https://www.neafc.org/
+  HTML [199] https://www.neafc.org/managing_fisheries/measures/current
+  Skip https://www.ohchr.org/en/press-releases/2025/12/un-committee-elimination-racial-discrimination-publishes-findings-burundi -> Client error '403 Forbidden' for url 'https://www.ohchr.org/en/press-releases/2025/12/un-committee-elimination-racial-discrimination-publishes-findings-burundi'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [200] https://www.murkowski.senate.gov/press/release/arctic-shipping-legislation-advances-in-us-senate
+  Skip https://www.ospar.org/convention -> Client error '403 Forbidden' for url 'https://www.ospar.org/convention'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [201] https://www.nature.com/articles/s41467-025-64437-4
+  Skip https://www.lapland.fi/business/arctic-strategy/ -> Client error '404 Not Found' for url 'https://www.lapland.fi/business/arctic-strategy/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [202] https://www.mfa.gov.cn/web/system/index_17321.shtml
+  HTML [203] https://international.canada.ca/en/global-affairs/corporate/reports/arctic-policy-2024
+  Skip https://tc.canada.ca/en/marine-transportation/arctic-shipping/zone-date-system-z-ds -> 
+  Skip https://tc.canada.ca/en/marine-transportation/arctic-shipping/arctic-waters-pollution-prevention-act-awppa -> 
+  Skip https://www.pame.is/283-pame-reports -> Client error '404 Not Found' for url 'https://www.pame.is/283-pame-reports'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [204] https://www.sodir.no/en/whats-new/publications//reports/resource-report/resource-report-2017/resource-accounts
+  Skip https://www.npd.no/en/facts/publications/reports2/report-archive/barents-sea-north-2017/geological-assessment-of-petroleum-resources-in-eastern-parts-of-barents-sea-north-2017/resource-evaluation -> Client error '404 Not Found' for url 'https://www.sodir.no/en/whats-new/publications//reports2/report-archive/barents-sea-north-2017/geological-assessment-of-petroleum-resources-in-eastern-parts-of-barents-sea-north-2017/resource-evaluation'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [205] https://www.rcaanc-cirnac.gc.ca/eng/1562782976772/1562783551358
+  HTML [206] https://www.naturvardsverket.se/en/international/cooperation/multilateral/arctic-council
+  HTML [207] https://www.regjeringen.no/en/whats-new/norway-and-usa-agree-on-additional-agreed-facilities-and-areas-under-the-sdca/id3023830/
+  HTML [208] https://www.rcaanc-cirnac.gc.ca/eng/1560523306861/1560523330587
+  HTML [209] https://www.rcaanc-cirnac.gc.ca/eng/1562867415721/1562867459588
+  HTML [210] https://www.rcaanc-cirnac.gc.ca/eng/1562939617400/1562939658000
+  HTML [211] https://www.regjeringen.no/en/dep/fd/id380/
+  HTML [212] https://www.regjeringen.no/en/dep/jd/id463/
+  HTML [213] https://www.regjeringen.no/en/whats-new/norway-in-the-high-north-arctic-policy-for-a-new-reality/id3116990/
+  HTML [214] https://raja.fi/en/frontpage
+  HTML [215] https://www.regjeringen.no/en/dep/kld/id668/
+  HTML [216] https://www.regjeringen.no/en/dep/nfd/id709/
+  HTML [217] https://www.regjeringen.no/en/documents/meld.-st.-21-20232024/id3032474/
+  HTML [218] https://www.nhri.no/en/2023/about-the-wind-farms-on-fosen-and-the-supreme-court-judgment/
+  HTML [219] https://www.regjeringen.no/en/documents/meld.-st.-32-20142015/id2415997/
+  HTML [220] https://www.regjeringen.no/en/documents/meld.-st.-9-20242025/id3082364/
+  HTML [221] https://www.regjeringen.no/en/documents/meld.-st.-7-20112012/id663433/
+  HTML [222] https://www.regjeringen.no/en/documents/arctic_policy/id2830120/
+  HTML [223] https://www.regjeringen.no/en/documents/meld.-st.-29-20202021/id2843433/
+  HTML [224] https://www.regjeringen.no/en/documents/meld.-st.-26-20232024/id3041130/
+  HTML [225] https://www.regjeringen.no/en/documents/national-security-strategy/id3099304/
+  HTML [226] https://www.regjeringen.no/en/documents/meld.-st.-26-20222023/id2985027/
+  HTML [227] https://www.regjeringen.no/en/documents/north_blocks/id548803/
+  HTML [228] https://www.regjeringen.no/en/documents/meld.-st.-35-20232024/id3054780/
+  HTML [229] https://www.regjeringen.no/en/documents/meld.-st.-22-2008-2009/id554877/
+  HTML [230] https://www.regjeringen.no/en/documents/report_summary/id2076191/
+  HTML [231] https://www.regjeringen.no/en/dep/kd/organisation/kunnskapsdepartementets-etater-og-virksomheter/Subordinate-agencies-2/the-research-council-of-norway/id426571/
+  HTML [232] https://www.regjeringen.no/en/documents/meld.-st.-20-20192020/id2699370/
+  HTML [233] https://www.regjeringen.no/en/documents/meld.-st.-13-20202021/id2827405/
+  HTML [234] https://www.regjeringen.no/en/documents/strategy-for-the-high-north/id448697/
+  HTML [235] https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/urfolk/the-ilo-convention-on-the-rights-of-indi/id487963/
+  HTML [236] https://www.regjeringen.no/en/documents/meld.-st.-32-20152016/id2499962/
+  HTML [237] https://www.regjeringen.no/en/documents/meld.-st.-22-20162017/id2544710/
+  HTML [238] https://www.regjeringen.no/en/whats-new/norway-in-the-high-north-arctic-policy-for-a-new-reality/id3116990/
+  HTML [239] https://www.regjeringen.no/en/documents/meld.-st.-33-20122013/id725930/
+  HTML [240] https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/nordisk-samisk-samarbeid/on-nordic-sami-cooperation/id87011/
+  HTML [241] https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/id1403/
+  HTML [242] https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/id1403/
+  HTML [243] https://www.regjeringen.no/en/whats-new/announcement-of-apa-2025/id3099709/
+  HTML [244] https://www.regjeringen.no/en/whats-new/new-norwegian-long-term-plan-on-defence-a-historic-plan/id3032878/
+  Skip https://www.researchgate.net/publication/361638643_Consistency_and_Adaptability_New_Aspects_of_the_Arctic_Policy_of_Sweden -> Client error '403 Forbidden' for url 'https://www.researchgate.net/publication/361638643_Consistency_and_Adaptability_New_Aspects_of_the_Arctic_Policy_of_Sweden'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.researchgate.net/publication/373038272_Sweden's_Approach_to_Arctic_Policy_Balancing_Economic_Interests_Security_Concerns_and_Indigenous_Rights -> Client error '403 Forbidden' for url 'https://www.researchgate.net/publication/373038272_Sweden's_Approach_to_Arctic_Policy_Balancing_Economic_Interests_Security_Concerns_and_Indigenous_Rights'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [245] https://www.regjeringen.no/no/aktuelt/enighet-om-regjeringens-langtidsplan/id3043564/
+  Skip https://www.researchgate.net/publication/397495229_The_Arctic_as_a_Strategic_Space_The_Role_of_the_High_North_in_Transforming_Sweden'sForeign_and_Security_Policy -> Client error '403 Forbidden' for url 'https://www.researchgate.net/publication/397495229_The_Arctic_as_a_Strategic_Space_The_Role_of_the_High_North_in_Transforming_Sweden'sForeign_and_Security_Policy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [246] https://www.regjeringen.no/en/documents/nordkloden/id2076193/
+  HTML [247] https://www.regjeringen.no/no/dokumenter/meld.-st.-25-20222023/id2985856/
+  Skip https://www.reuters.com/markets/commodities/us-imposes-sanctions-companies-vessels-linked-arctic-lng-2-2024-09-05/ -> Client error '401 HTTP Forbidden' for url 'https://www.reuters.com/markets/commodities/us-imposes-sanctions-companies-vessels-linked-arctic-lng-2-2024-09-05/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401
+  Skip https://www.russiamatters.org/analysis/military-assets-arctic-russia-west-correlation-forces -> Client error '403 Forbidden' for url 'https://www.russiamatters.org/analysis/military-assets-arctic-russia-west-correlation-forces'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.royalnavy.mod.uk/news-and-latest-activity/operations/arctic -> Client error '403 Forbidden' for url 'https://www.royalnavy.mod.uk/news-and-latest-activity/operations/arctic'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [248] https://www.regjeringen.no/no/dokumenter/meld.-st.-36-20162017/id2549828/
+  Skip https://www.russiamatters.org/analysis/russias-military-posture-arctic-managing-hard-power-low-tension-environment -> Client error '403 Forbidden' for url 'https://www.russiamatters.org/analysis/russias-military-posture-arctic-managing-hard-power-low-tension-environment'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.russiamatters.org/russian-strategic-documents -> Client error '403 Forbidden' for url 'https://www.russiamatters.org/russian-strategic-documents'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.scup.com/doi/10.18261/issn.1504-2936-2020-01-02 -> Client error '403 Forbidden' for url 'https://www.scup.com/doi/10.18261/issn.1504-2936-2020-01-02'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [249] https://www.regjeringen.no/no/documents/arctic_policy/id2830120/
+  HTML [250] https://www.regjeringen.no/no/dokumenter/nordomradesatsingen---status-oktober-201/id620374/
+  HTML [251] https://www.regjeringen.no/no/dokumenter/prop.-14-s-20202021/id2770783/
+  HTML [252] https://www.regjeringen.no/no/dokumenter/strategi_nord/id2550081/
+  HTML [253] https://www.regjeringen.no/no/dokumenter/stmeld-nr-30-2004-2005-/id407537/
+  Skip https://www.sciencedirect.com/science/article/abs/pii/S1361920920307926 -> Client error '403 Forbidden' for url 'https://www.sciencedirect.com/science/article/abs/pii/S1361920920307926'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.sciencedirect.com/science/article/abs/pii/S026483771931419X -> Client error '403 Forbidden' for url 'https://www.sciencedirect.com/science/article/abs/pii/S026483771931419X'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.sciencedirect.com/science/article/pii/S0160791X24001118 -> Client error '403 Forbidden' for url 'https://www.sciencedirect.com/science/article/pii/S0160791X24001118'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [254] https://www.sodir.no/en/whats-new/publications/reports/resource-report/resource-report-2022/1-introduction-and-summary
+  HTML [255] https://www.sodir.no/en/whats-new/publications/reports/resource-report/resource-report-2024
+  HTML [256] https://www.regjeringen.no/no/dokumenter/nordomradene-visjon-og-virkemidler---en-/id664906/
+  HTML [257] https://www.sodir.no/en/regulations/regulations/petroleum-activities/
+  HTML [258] https://www.riksrevisionen.se/granskningar/granskningsrapporter/2013/sverige-i-arktiska-radet---effektivt-utbyte-av-medlemskapet.html
+  HTML [259] https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/Sami-people/nordisk-samisk-samarbeid/nordic-sami-convention/id86937/
+  HTML [260] https://www.sodir.no/en/facts/seabed-minerals
+  HTML [261] https://www.regjeringen.no/en/whats-new/national-transport-plan-summary/id3072524/
+  HTML [262] https://www.sipri.org/commentary/essay/2020/russias-new-arctic-policy-document-signals-continuity-rather-change
+  HTML [263] https://www.sodir.no/en/
+  HTML [264] https://www.regjeringen.no/en/topics/high-north/barents-cooperation/id2008480/
+  HTML [265] https://www.sodir.no/en/whats-new/news/general-news/2023/the-gas-bank-in-the-barents-sea
+  Skip https://www.stimson.org/2023/chinas-role-in-the-arctic/ -> Client error '404 Not Found' for url 'https://www.stimson.org/2023/chinas-role-in-the-arctic/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404
+  HTML [266] https://www.state.gov/u-s-norway-supplementary-defense-cooperation-agreement-sdca
+  Skip https://www.tandfonline.com/doi/full/10.1080/1088937X.2011.597887 -> Client error '403 Forbidden' for url 'https://www.tandfonline.com/doi/full/10.1080/1088937X.2011.597887'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.tandfonline.com/doi/abs/10.1080/00908320.2018.1479358 -> Client error '403 Forbidden' for url 'https://www.tandfonline.com/doi/abs/10.1080/00908320.2018.1479358'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [267] https://www.sipri.org/publications/search?search_api_fulltext=arctic+china
+  Skip https://www.tandfonline.com/doi/full/10.1080/00908320.2024.2414811 -> Client error '403 Forbidden' for url 'https://www.tandfonline.com/doi/full/10.1080/00908320.2024.2414811'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.tandfonline.com/doi/full/10.1080/1088937X.2024.2399775 -> Client error '403 Forbidden' for url 'https://www.tandfonline.com/doi/full/10.1080/1088937X.2024.2399775'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [268] https://www.thearcticinstitute.org/2022-russian-maritime-doctrine-implications-nato-future-great-power-competition-arctic/
+  HTML [269] https://www.sipri.org/commentary/topical-backgrounder/2025/legislative-route-combat-sabotage-undersea-cables
+  Skip https://www.tandfonline.com/doi/full/10.1080/2154896X.2024.2342122 -> Client error '403 Forbidden' for url 'https://www.tandfonline.com/doi/full/10.1080/2154896X.2024.2342122'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.tandfonline.com/doi/full/10.1080/2154896X.2021.1911043 -> Client error '403 Forbidden' for url 'https://www.tandfonline.com/doi/full/10.1080/2154896X.2021.1911043'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [270] https://www.thearcticinstitute.org/arctic-2023-russian-foreign-policy-concept/
+  HTML [271] https://www.sysselmesteren.no/en/news/2024/02/amendments-to-environmental-regulations-in-svalbard
+  HTML [272] https://www.sysselmesteren.no/en/laws-and-regulations
+  HTML [273] https://www.thearcticinstitute.org/arctic-week-take-five-week-1-december-2025/
+  HTML [274] https://www.sysselmesteren.no/en
+  HTML [275] https://www.sysselmesteren.no/en/news/2024/05/amendments-to-the-svalbard-environment-protection-act-adopted
+  HTML [276] https://www.sysselmesteren.no/en/news/2024/12/new-environmental-regulations-enters-into-force-on-1-january
+  Skip https://www.stortinget.no/no/Saker-og-publikasjoner/Vedtak/Vedtak/Sak -> Server error '500 Internal Server Error' for url 'https://www.stortinget.no/Error500/?aspxerrorpath=/no/Saker-og-publikasjoner/Vedtak/Vedtak/Sak'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500
+  HTML [277] https://www.thearcticinstitute.org/country-backgrounders/sweden/
+  HTML [278] https://www.svs.is/en
+  HTML [279] https://www.thearcticinstitute.org/arctic-week-take-five-week-12-january-2026/
+  HTML [280] https://www.thearcticinstitute.org/russias-arctic-strategy-aimed-conflict-cooperation-part-one/
+  Skip https://www.tearline.mil/public_page/russias-arctic-lng-infrastructure-development-and-operational-analysis -> Client error '429 Too Many Requests' for url 'https://www.tearline.mil/public_page/russias-arctic-lng-infrastructure-development-and-operational-analysis'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429
+  HTML [281] https://www.thearcticinstitute.org/geopolitics-subsea-cables-arctic/
+  HTML [282] https://www.thearcticinstitute.org/future-northern-sea-route-golden-waterway-niche/
+  HTML [283] https://www.swp-berlin.org/10.18449/2020C57/
+  HTML [284] https://www.thearcticinstitute.org/press-release-arctic-council-observers/
+  HTML [285] https://www.thearcticinstitute.org/russias-arctic-military-posture-context-war-against-ukraine/
+  HTML [286] https://www.thearcticinstitute.org/rethinking-swedens-arctic-reluctance/
+  HTML [287] https://www.thearcticinstitute.org/swedens-strategic-shift-navigating-nato-membership-path-forward/
+  HTML [288] https://www.thearcticinstitute.org/sweden-new-arctic-strategy-change-continuity-face-rising-global-uncertainty/
+  HTML [289] https://www.thearcticinstitute.org/militarization-nordic-arctic-demographic-economic-environmental-implications/
+  HTML [290] https://www.thearcticinstitute.org/greenlands-arctic-advantage/
+  HTML [291] https://www.un.org/depts/los/clcs_new/clcs_home.htm
+  HTML [292] https://www.un.org/depts/los/clcs_new/submissions_files/submission_dnk_68_2013.htm
+  HTML [293] https://www.un.org/Depts/los/LEGISLATIONANDTREATIES/STATEFILES/ISL.htm
+  HTML [294] https://www.un.org/depts/los/clcs_new/commission_submissions.htm
+  HTML [295] https://www.un.org/depts/los/convention_agreements/texts/unclos/part6.htm
+  HTML [296] https://www.thearcticinstitute.org/country-backgrounders/sweden/
+  HTML [297] https://www.thearcticinstitute.org/country-backgrounders/china/
+  HTML [298] https://www.thearcticinstitute.org/sweden-arctic-strategy-overview/
+  HTML [299] https://www.un.org/depts/los/convention_agreements/texts/unclos/part5.htm
+  HTML [300] https://www.un.org/depts/los/clcs_new/submissions_files/submission_dnk_76_2014.htm
+  HTML [301] https://www.un.org/depts/los/clcs_new/submissions_files/submission_isl_rev2021.htm
+  HTML [302] https://www.un.org/depts/los/convention_agreements/texts/unclos/part12.htm
+  HTML [303] https://www.un.org/depts/los/clcs_new/submissions_files/submission_isl_27_2009.htm
+  HTML [304] https://www.trumanproject.org/truman-view-blog/the-silent-war-beneath-the-arctic-seas
+  Skip https://www.usni.org/magazines/proceedings/2024/may/lessons-norwegian-coast-guard -> Client error '403 Forbidden' for url 'https://www.usni.org/magazines/proceedings/2024/may/lessons-norwegian-coast-guard'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.uscg.mil/Arctic/ -> [Errno 11002] getaddrinfo failed
+  HTML [305] https://www.wilsoncenter.org/article/swedens-arctic-advantages-critical-minerals-space-and-data
+  HTML [306] https://www.wilsoncenter.org/blog-post/no-17-arctic-component-russias-new-maritime-doctrine
+  Skip https://www.af.mil/News/Article-Display/Article/2281305/department-of-the-air-force-introduces-arctic-strategy/ -> [Errno 11002] getaddrinfo failed
+  HTML [307] https://www.wilsoncenter.org/program/polar-institute
+  HTML [308] https://www.wilsoncenter.org/article/partner-ally-swedens-first-year-nato
+  Skip https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Surface-Programs/Polar-Icebreaker/ -> Client error '403 Forbidden' for url 'https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Surface-Programs/Polar-Icebreaker/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [309] https://www.army.mil/article/244261/army_announces_release_of_arctic_strategy
+  Skip https://www.gao.gov/products/gao-25-107910 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-25-107910'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Marine-Transportation-Systems-CG-5PW/Arctic-Policy-Office/ -> Client error '403 Forbidden' for url 'https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Marine-Transportation-Systems-CG-5PW/Arctic-Policy-Office/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/u.s.-arctic-interests -> Client error '403 Forbidden' for url 'https://www.gao.gov/u.s.-arctic-interests'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/products/gao-25-106822 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-25-106822'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/products/gao-23-106002 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-23-106002'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/products/gao-23-106411 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-23-106411'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/products/gao-24-106491 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-24-106491'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/products/gao-22-104241 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-22-104241'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.gao.gov/products/gao-16-453 -> Client error '403 Forbidden' for url 'https://www.gao.gov/products/gao-16-453'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [310] https://www.nsf.gov/geo/opp/arc
+  HTML [311] https://www.wilsoncenter.org/article/swedens-defense-overhaul-prioritizing-nato-baltic-security-and-space-capabilities
+  HTML [312] https://www.boem.gov/regions/alaska-ocs-region/alaska-environmental-studies
+  HTML [313] https://www.nsf.gov/funding/opportunities/arctic-research-opportunities
+  HTML [314] https://www.umu.se/en/news/the-governments-strategy-for-the-arctic-region_9666350/
+  HTML [315] https://www.wilsoncenter.org/publication/polar-perspectives-no-11-new-arctic-zone-peaceful-competition
+  HTML [316] https://www.woodmac.com/news/opinion/the-us-broadens-sanctions-against-arctic-lng-2/
+  HTML [317] https://www.arctic.gov
+  HTML [318] https://www.arctic.gov/publications/
+  HTML [319] https://www.arctic.gov/goals-and-objectives/
+  HTML [320] https://www.boem.gov/oil-gas-energy/leasing/lease-sales-209-212-217-and-221
+  HTML [321] https://tedstevensarcticcenter.org/
+  HTML [322] https://tedstevensarcticcenter.org/journal-of-arctic-security/
+  Skip https://www.presidency.ucsb.edu/documents/directive-arctic-region-policy -> Client error '403 Forbidden' for url 'https://www.presidency.ucsb.edu/documents/directive-arctic-region-policy'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [323] https://irp.fas.org/offdocs/nspd/nspd-66.htm
+  HTML [324] https://pubs.usgs.gov/fs/2008/3049/
+  HTML [325] https://unblock.federalregister.gov
+  HTML [326] https://unblock.federalregister.gov
+  HTML [327] https://www.whitehouse.gov/presidential-actions/2025/01/unleashing-alaskas-extraordinary-resource-potential/
+  HTML [328] https://trumpwhitehouse.archives.gov/presidential-actions/memorandum-safeguarding-u-s-national-interests-arctic-antarctic-regions/
+  HTML [329] https://www.whitehouse.gov/presidential-actions/2025/10/construction-of-arctic-security-cutters/
+  HTML [330] https://www.vttresearch.com/fi
+  HTML [331] https://www.boem.gov/regions/alaska-ocs-region
+  Skip https://www.congress.gov/crs-product/TE10084 -> Client error '403 Forbidden' for url 'https://www.congress.gov/crs-product/TE10084'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.congress.gov/bill/98th-congress/senate-bill/373 -> Client error '403 Forbidden' for url 'https://www.congress.gov/bill/98th-congress/senate-bill/373'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  Skip https://www.cmts.gov/Topics-Projects/Arctic-Transportation/ -> Client error '403 Forbidden' for url 'https://www.cmts.gov/Topics-Projects/Arctic-Transportation/'
+For more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403
+  HTML [332] https://www.iarpccollaborations.org/plan/index.html
+  HTML [333] https://www.voices-ngo.ch/en/publications/case-studies/fosen-vind/
+  HTML [334] https://dot.alaska.gov/stwdmno/ports/arctic.shtml
+  HTML [335] https://tedstevensarcticcenter.org/research-reports/
+  HTML [336] https://www.sullivan.senate.gov/newsroom/press-releases/senate-passes-fy-2024-defense-authorization-with-25-sullivan-provisions
+  HTML [337] https://www.usgs.gov/international-programs/arctic-region
+  HTML [338] https://www.nsf.gov/funding/opportunities/nna-navigating-new-arctic/505594/nsf22-520
+  HTML [339] https://www.usgs.gov/regions/alaska/science/usgs-arctic-research
+  HTML [340] https://www.usgs.gov/centers/alaska-science-center/science/changing-arctic-ecosystems
+  Skip https://www.international.gc.ca/world-monde/international_relations-relations_internationales/arctic-arctique/declaration_ac-declaration_ca.aspx?lang=eng -> 
+
+Done: 387 ingested (HTML: 340, PDF: 47), 148 skipped
