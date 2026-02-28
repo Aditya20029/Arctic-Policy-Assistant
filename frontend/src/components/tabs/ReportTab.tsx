@@ -27,7 +27,11 @@ export default function ReportTab() {
 
   const data = scenarioData;
   const citeTitleMap: Record<string, string> = {};
-  (data.citation_details || []).forEach((c) => { citeTitleMap[c.source_id] = c.title || ""; });
+  const citeUrlMap: Record<string, string> = {};
+  (data.citation_details || []).forEach((c) => {
+    citeTitleMap[c.source_id] = c.title || "";
+    if (c.url) citeUrlMap[c.source_id] = c.url;
+  });
 
   const reportDate = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
@@ -51,7 +55,7 @@ export default function ReportTab() {
       {/* Executive Summary */}
       {data.executive_summary && (
         <ReportCard title="EXECUTIVE SUMMARY" idx={1} accentBorder="var(--accent)" copyKey="executive_summary" data={data} citeTitleMap={citeTitleMap}>
-          <FormattedSummary text={data.executive_summary} citeTitleMap={citeTitleMap} />
+          <FormattedSummary text={data.executive_summary} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} />
         </ReportCard>
       )}
 
@@ -62,7 +66,7 @@ export default function ReportTab() {
             {data.key_findings.map((f, i) => (
               <div key={i} className="flex gap-3">
                 <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[10px] font-bold text-[var(--accent)]">{i + 1}</span>
-                <span className="text-xs leading-relaxed text-[var(--text)]"><CiteLinked text={f} citeTitleMap={citeTitleMap} /></span>
+                <span className="text-xs leading-relaxed text-[var(--text)]"><CiteLinked text={f} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} /></span>
               </div>
             ))}
           </div>
@@ -159,7 +163,7 @@ export default function ReportTab() {
       )}
 
       {/* Country Assessments */}
-      <CountryAssessments assessments={data.assessments || []} citeTitleMap={citeTitleMap} />
+      <CountryAssessments assessments={data.assessments || []} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} />
 
       {/* Cross-Country Tensions */}
       {(data.structured_conflicts || []).length > 0 && (
@@ -275,7 +279,7 @@ function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
   );
 }
 
-function FormattedSummary({ text, citeTitleMap }: { text: string; citeTitleMap: Record<string, string> }) {
+function FormattedSummary({ text, citeTitleMap, citeUrlMap }: { text: string; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string> }) {
   const sections = text.split(/(SITUATION:|LEGAL ANALYSIS:|RISK ASSESSMENT:)/);
   return (
     <div className="space-y-3 text-xs leading-relaxed text-[var(--text)]">
@@ -283,21 +287,21 @@ function FormattedSummary({ text, citeTitleMap }: { text: string; citeTitleMap: 
         if (["SITUATION:", "LEGAL ANALYSIS:", "RISK ASSESSMENT:"].includes(part)) {
           return <p key={i} className="mt-2 text-[11px] font-bold tracking-widest text-[var(--accent)]">{part}</p>;
         }
-        if (part.trim()) return <p key={i}><CiteLinked text={part.trim()} citeTitleMap={citeTitleMap} /></p>;
+        if (part.trim()) return <p key={i}><CiteLinked text={part.trim()} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} /></p>;
         return null;
       })}
     </div>
   );
 }
 
-function CiteLinked({ text, citeTitleMap }: { text: string; citeTitleMap: Record<string, string> }) {
+function CiteLinked({ text, citeTitleMap, citeUrlMap = {} }: { text: string; citeTitleMap: Record<string, string>; citeUrlMap?: Record<string, string> }) {
   const parts = text.split(/(\[[A-Za-z0-9_]+\])/g);
   return (
     <>
       {parts.map((part, i) => {
         const match = part.match(/^\[([A-Za-z0-9_]+)\]$/);
         if (match && citeTitleMap[match[1]] !== undefined) {
-          return <span key={i} className="cite-tag" title={citeTitleMap[match[1]] || match[1]}>{match[1]}</span>;
+          return <CiteBadge key={i} sourceId={match[1]} title={citeTitleMap[match[1]]} url={citeUrlMap[match[1]]} />;
         }
         return <span key={i}>{part}</span>;
       })}
@@ -305,7 +309,44 @@ function CiteLinked({ text, citeTitleMap }: { text: string; citeTitleMap: Record
   );
 }
 
-function CountryAssessments({ assessments, citeTitleMap }: { assessments: Assessment[]; citeTitleMap: Record<string, string> }) {
+function buildHighlightUrl(url: string, evidenceQuote?: string): string {
+  if (!evidenceQuote) return url;
+  const cleaned = evidenceQuote.replace(/^[""\u201C\u201D]|[""\u201C\u201D]$/g, "").trim();
+  if (!cleaned) return url;
+  const words = cleaned.split(/\s+/);
+  const startSnippet = words.slice(0, 6).join(" ");
+  const endSnippet = words.length > 8 ? words.slice(-4).join(" ") : "";
+  const fragment = endSnippet
+    ? `${encodeURIComponent(startSnippet)},${encodeURIComponent(endSnippet)}`
+    : encodeURIComponent(startSnippet);
+  return `${url}#:~:text=${fragment}`;
+}
+
+function CiteBadge({ sourceId, title, url, evidenceQuote }: {
+  sourceId: string; title?: string; url?: string; evidenceQuote?: string;
+}) {
+  const handleClick = () => {
+    if (!url) return;
+    window.open(buildHighlightUrl(url, evidenceQuote), "_blank", "noopener,noreferrer");
+  };
+
+  if (url) {
+    return (
+      <button
+        className="cite-tag cite-tag-link"
+        title={`${title || sourceId}\nClick to open source`}
+        onClick={handleClick}
+      >
+        {sourceId}
+        <ExternalLink size={7} className="ml-0.5 inline opacity-60" />
+      </button>
+    );
+  }
+
+  return <span className="cite-tag" title={title || sourceId}>{sourceId}</span>;
+}
+
+function CountryAssessments({ assessments, citeTitleMap, citeUrlMap }: { assessments: Assessment[]; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string> }) {
   const byCountry: Record<string, Assessment[]> = {};
   assessments.forEach((a) => { (byCountry[a.country] = byCountry[a.country] || []).push(a); });
 
@@ -316,15 +357,15 @@ function CountryAssessments({ assessments, citeTitleMap }: { assessments: Assess
         const conflicts = items.filter((a) => a.verdict === "CONFLICT").length;
 
         return (
-          <CountrySection key={country} country={country} items={items} satisfied={satisfied} conflicts={conflicts} idx={7 + idx} citeTitleMap={citeTitleMap} />
+          <CountrySection key={country} country={country} items={items} satisfied={satisfied} conflicts={conflicts} idx={7 + idx} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} />
         );
       })}
     </>
   );
 }
 
-function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMap }: {
-  country: string; items: Assessment[]; satisfied: number; conflicts: number; idx: number; citeTitleMap: Record<string, string>;
+function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMap, citeUrlMap }: {
+  country: string; items: Assessment[]; satisfied: number; conflicts: number; idx: number; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string>;
 }) {
   const [expanded, setExpanded] = useState(true);
 
@@ -369,7 +410,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                         ) : <span className="text-[var(--dim)]">—</span>}
                         {a.citations && a.citations.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1">
-                            {a.citations.map((c) => <span key={c} className="cite-tag" title={citeTitleMap[c] || c}>{c}</span>)}
+                            {a.citations.map((c) => <CiteBadge key={c} sourceId={c} title={citeTitleMap[c]} url={citeUrlMap[c]} evidenceQuote={a.evidence_quote} />)}
                           </div>
                         )}
                       </td>
