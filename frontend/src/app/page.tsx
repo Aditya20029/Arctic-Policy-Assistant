@@ -9,12 +9,14 @@ import { useAppStore } from "@/lib/store";
 
 const ScenarioTab = dynamic(() => import("@/components/tabs/ScenarioTab"), { ssr: false });
 const VisualizationsTab = dynamic(() => import("@/components/tabs/VisualizationsTab"), { ssr: false });
+const ArcticMapTab = dynamic(() => import("@/components/tabs/ArcticMapTab"), { ssr: false });
 const ReportTab = dynamic(() => import("@/components/tabs/ReportTab"), { ssr: false });
 const ChatTab = dynamic(() => import("@/components/tabs/ChatTab"), { ssr: false });
 
 const tabComponents: Record<string, React.ComponentType> = {
   scenario: ScenarioTab,
   visualizations: VisualizationsTab,
+  arcticmap: ArcticMapTab,
   report: ReportTab,
   chat: ChatTab,
 };

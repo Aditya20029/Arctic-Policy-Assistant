@@ -1,0 +1,712 @@
+"use client";
+
+import { useEffect, useRef, useState, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Globe2, AlertTriangle, Shield, Target, ChevronDown, ChevronUp, X, Layers, ZoomIn, ZoomOut } from "lucide-react";
+import { useAppStore } from "@/lib/store";
+import { riskHex } from "@/lib/utils";
+import type { ScenarioResult, Assessment, Conflict } from "@/lib/api";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+
+// ── Arctic nation coordinates (lat/lng) ──
+const COUNTRY_GEO: Record<string, { lat: number; lng: number; label: string; flag: string; fullName: string }> = {
+  "United States": { lat: 64.2, lng: -152.5, label: "US", flag: "🇺🇸", fullName: "United States" },
+  "US":            { lat: 64.2, lng: -152.5, label: "US", flag: "🇺🇸", fullName: "United States" },
+  "Russia":        { lat: 66.5, lng: 94.0, label: "RU", flag: "🇷🇺", fullName: "Russia" },
+  "Canada":        { lat: 62.0, lng: -106.3, label: "CA", flag: "🇨🇦", fullName: "Canada" },
+  "Norway":        { lat: 68.0, lng: 16.0, label: "NO", flag: "🇳🇴", fullName: "Norway" },
+  "Denmark":       { lat: 72.0, lng: -42.0, label: "DK", flag: "🇩🇰", fullName: "Denmark" },
+  "Finland":       { lat: 65.0, lng: 26.0, label: "FI", flag: "🇫🇮", fullName: "Finland" },
+  "Sweden":        { lat: 66.0, lng: 18.5, label: "SE", flag: "🇸🇪", fullName: "Sweden" },
+  "Iceland":       { lat: 64.9, lng: -18.5, label: "IS", flag: "🇮🇸", fullName: "Iceland" },
+  "China":         { lat: 40.0, lng: 116.4, label: "CN", flag: "🇨🇳", fullName: "China" },
+  "UK":            { lat: 55.4, lng: -3.4, label: "UK", flag: "🇬🇧", fullName: "United Kingdom" },
+};
+
+// ── Known Arctic locations ──
+const LOCATION_GEO: Record<string, { lat: number; lng: number }> = {
+  "northern sea route":  { lat: 72.0, lng: 120.0 },
+  "northwest passage":   { lat: 74.0, lng: -95.0 },
+  "lomonosov ridge":     { lat: 88.0, lng: 140.0 },
+  "hans island":         { lat: 80.8, lng: -66.5 },
+  "svalbard":            { lat: 78.2, lng: 15.6 },
+  "barents sea":         { lat: 75.0, lng: 38.0 },
+  "beaufort sea":        { lat: 72.0, lng: -137.0 },
+  "bering strait":       { lat: 65.8, lng: -169.0 },
+  "arctic ocean":        { lat: 85.0, lng: 0.0 },
+  "north pole":          { lat: 90.0, lng: 0.0 },
+  "greenland":           { lat: 72.0, lng: -42.0 },
+  "kara sea":            { lat: 74.0, lng: 71.0 },
+  "laptev sea":          { lat: 76.0, lng: 126.0 },
+  "east siberian sea":   { lat: 73.0, lng: 160.0 },
+  "chukchi sea":         { lat: 70.0, lng: -171.0 },
+  "norwegian sea":       { lat: 67.0, lng: 2.0 },
+  "davis strait":        { lat: 67.0, lng: -58.0 },
+  "hudson bay":          { lat: 60.0, lng: -85.0 },
+  "franz josef land":    { lat: 80.7, lng: 52.6 },
+  "novaya zemlya":       { lat: 74.0, lng: 56.0 },
+  "murmansk":            { lat: 68.9, lng: 33.1 },
+};
+
+function findLocationGeo(text: string): { lat: number; lng: number } | null {
+  const lower = text.toLowerCase();
+  for (const [key, coords] of Object.entries(LOCATION_GEO)) {
+    if (lower.includes(key)) return coords;
+  }
+  return null;
+}
+
+// ── Domain colors ──
+const DOMAIN_COLORS: Record<string, string> = {
+  military: "#EF4444",
+  maritime: "#3B82F6",
+  diplomatic: "#8B5CF6",
+  environmental: "#22C55E",
+  economic: "#F59E0B",
+  scientific: "#22D3EE",
+  other: "#6B7280",
+};
+
+const VERDICT_COLORS: Record<string, string> = {
+  SATISFIED: "#22C55E",
+  CONFLICT: "#EF4444",
+  NOT_RELEVANT: "#6B7280",
+  INSUFFICIENT_EVIDENCE: "#EAB308",
+};
+
+// ── Country stats computation ──
+interface CountryStats {
+  satisfied: number;
+  conflict: number;
+  notRelevant: number;
+  insufficient: number;
+  total: number;
+  violations: number;
+  topAgencies: string[];
+  avgConfidence: number;
+}
+
+function computeCountryStats(
+  country: string,
+  assessments: Assessment[],
+  violations: Record<string, unknown[]>,
+): CountryStats {
+  const ca = assessments.filter((a) => a.country === country);
+  const agencies: Record<string, number> = {};
+  let confSum = 0;
+
+  const stats: CountryStats = {
+    satisfied: 0, conflict: 0, notRelevant: 0, insufficient: 0,
+    total: ca.length, violations: 0, topAgencies: [], avgConfidence: 0,
+  };
+
+  ca.forEach((a) => {
+    if (a.verdict === "SATISFIED") stats.satisfied++;
+    else if (a.verdict === "CONFLICT") stats.conflict++;
+    else if (a.verdict === "NOT_RELEVANT") stats.notRelevant++;
+    else stats.insufficient++;
+    confSum += a.confidence || 0;
+    const ag = a.agency || "Unknown";
+    agencies[ag] = (agencies[ag] || 0) + 1;
+  });
+
+  stats.avgConfidence = ca.length ? confSum / ca.length : 0;
+  stats.violations = (violations[country] as unknown[] || []).length;
+  stats.topAgencies = Object.entries(agencies)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([name]) => name);
+
+  return stats;
+}
+
+// ═══════════════════════════════════════════════════
+// Main Component
+// ═══════════════════════════════════════════════════
+export default function ArcticMapTab() {
+  const { scenarioData } = useAppStore();
+
+  if (!scenarioData) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="flex flex-col items-center justify-center py-32 text-center"
+      >
+        <div className="mb-6 rounded-2xl bg-[var(--surface)] p-6" style={{ boxShadow: "var(--card-shadow)" }}>
+          <Globe2 size={40} className="text-[var(--accent)]" strokeWidth={1.5} />
+        </div>
+        <p className="text-base font-semibold text-[var(--muted)]" style={{ letterSpacing: "-0.02em" }}>No Map Data</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">Run a scenario to visualize results on the Arctic map</p>
+      </motion.div>
+    );
+  }
+
+  return <ArcticMapView data={scenarioData} />;
+}
+
+// ═══════════════════════════════════════════════════
+// Map View (separated to avoid Leaflet SSR issues)
+// ═══════════════════════════════════════════════════
+function ArcticMapView({ data }: { data: ScenarioResult }) {
+  const mapRef = useRef<L.Map | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+  const [showConflicts, setShowConflicts] = useState(true);
+  const [showActions, setShowActions] = useState(true);
+  const [showLabels, setShowLabels] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
+
+  const assessments = data.assessments || [];
+  const conflicts = data.structured_conflicts || [];
+  const violations = data.violations_by_country || {};
+  const actions = data.parsed_actions || [];
+  const countries = data.diagnostics?.countries || [];
+  const risk = data.risk;
+
+  // Compute per-country stats
+  const countryStats = useMemo(() => {
+    const stats: Record<string, CountryStats> = {};
+    countries.forEach((c) => {
+      stats[c] = computeCountryStats(c, assessments, violations);
+    });
+    return stats;
+  }, [countries, assessments, violations]);
+
+  // Action markers with geo coordinates
+  const actionMarkers = useMemo(() => {
+    return actions
+      .map((a) => {
+        if (!a.location) return null;
+        const coords = findLocationGeo(a.location);
+        if (!coords) return null;
+        return { ...coords, label: a.location, domain: a.domain || "other", actor: a.actor, action: a.action };
+      })
+      .filter(Boolean) as { lat: number; lng: number; label: string; domain: string; actor: string; action: string }[];
+  }, [actions]);
+
+  // Initialize Leaflet map
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [75, 0],
+      zoom: 3,
+      minZoom: 2,
+      maxZoom: 8,
+      zoomControl: false,
+      attributionControl: false,
+    });
+
+    // Dark-themed tile layer
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      subdomains: "abcd",
+      maxZoom: 19,
+    }).addTo(map);
+
+    // Arctic Circle line
+    const arcticCirclePoints: L.LatLngExpression[] = [];
+    for (let lng = -180; lng <= 180; lng += 2) {
+      arcticCirclePoints.push([66.56, lng]);
+    }
+    L.polyline(arcticCirclePoints, {
+      color: "#3B82F680",
+      weight: 1.5,
+      dashArray: "8 6",
+    }).addTo(map);
+
+    // North Pole marker
+    L.circleMarker([90, 0], {
+      radius: 6,
+      fillColor: "#3B82F6",
+      fillOpacity: 0.3,
+      color: "#3B82F6",
+      weight: 1,
+    }).addTo(map).bindTooltip("North Pole", {
+      permanent: false,
+      direction: "bottom",
+      className: "arctic-tooltip",
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Add/update country markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const layerGroup = L.layerGroup().addTo(map);
+
+    countries.forEach((country) => {
+      const geo = COUNTRY_GEO[country];
+      if (!geo) return;
+
+      const stats = countryStats[country];
+      if (!stats) return;
+
+      const hasViolations = stats.violations > 0 || stats.conflict > 0;
+      const primaryColor = hasViolations ? "#EF4444" : "#22C55E";
+      const compliancePct = stats.total > 0 ? Math.round((stats.satisfied / stats.total) * 100) : 0;
+
+      // Outer pulse ring for violation countries
+      if (hasViolations) {
+        const pulseIcon = L.divIcon({
+          className: "",
+          html: `<div class="arctic-pulse-ring" style="--pulse-color: ${primaryColor}"></div>`,
+          iconSize: [60, 60],
+          iconAnchor: [30, 30],
+        });
+        L.marker([geo.lat, geo.lng], { icon: pulseIcon, interactive: false }).addTo(layerGroup);
+      }
+
+      // Main country marker
+      const size = hasViolations ? 44 : 38;
+      const markerIcon = L.divIcon({
+        className: "",
+        html: `
+          <div class="arctic-country-marker ${selectedCountry === country ? "arctic-marker-selected" : ""}"
+               style="--marker-color: ${primaryColor}; width: ${size}px; height: ${size}px;">
+            <span class="arctic-marker-flag">${geo.flag}</span>
+            <span class="arctic-marker-label">${geo.label}</span>
+            ${hasViolations ? `<span class="arctic-marker-badge" style="background: #EF4444;">${stats.violations || stats.conflict}</span>` : ""}
+          </div>
+          ${showLabels ? `<div class="arctic-marker-name">${geo.fullName}</div>` : ""}
+        `,
+        iconSize: [size, size + 20],
+        iconAnchor: [size / 2, size / 2],
+      });
+
+      const marker = L.marker([geo.lat, geo.lng], { icon: markerIcon }).addTo(layerGroup);
+
+      // Popup content
+      const popupHtml = `
+        <div class="arctic-popup">
+          <div class="arctic-popup-header" style="border-color: ${primaryColor}40;">
+            <span class="arctic-popup-flag">${geo.flag}</span>
+            <div>
+              <div class="arctic-popup-title">${geo.fullName}</div>
+              <div class="arctic-popup-subtitle">${stats.total} objectives assessed</div>
+            </div>
+          </div>
+          <div class="arctic-popup-stats">
+            <div class="arctic-popup-stat">
+              <div class="arctic-popup-stat-value" style="color: #22C55E;">${stats.satisfied}</div>
+              <div class="arctic-popup-stat-label">Compliant</div>
+            </div>
+            <div class="arctic-popup-stat">
+              <div class="arctic-popup-stat-value" style="color: #EF4444;">${stats.conflict}</div>
+              <div class="arctic-popup-stat-label">Violations</div>
+            </div>
+            <div class="arctic-popup-stat">
+              <div class="arctic-popup-stat-value" style="color: #3B82F6;">${compliancePct}%</div>
+              <div class="arctic-popup-stat-label">Compliance</div>
+            </div>
+            <div class="arctic-popup-stat">
+              <div class="arctic-popup-stat-value" style="color: #F59E0B;">${Math.round(stats.avgConfidence * 100)}%</div>
+              <div class="arctic-popup-stat-label">Confidence</div>
+            </div>
+          </div>
+          ${stats.topAgencies.length > 0 ? `
+            <div class="arctic-popup-agencies">
+              <div class="arctic-popup-agencies-title">Key Agencies</div>
+              ${stats.topAgencies.map((ag) => `<span class="arctic-popup-agency-tag">${ag}</span>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+
+      marker.bindPopup(popupHtml, {
+        className: "arctic-popup-container",
+        maxWidth: 320,
+        minWidth: 260,
+      });
+
+      marker.on("click", () => {
+        setSelectedCountry(country);
+      });
+    });
+
+    return () => {
+      layerGroup.clearLayers();
+      map.removeLayer(layerGroup);
+    };
+  }, [countries, countryStats, selectedCountry, showLabels]);
+
+  // Add conflict lines
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !showConflicts) return;
+
+    const layerGroup = L.layerGroup().addTo(map);
+
+    conflicts.forEach((c) => {
+      const geoA = COUNTRY_GEO[c.country_a];
+      const geoB = COUNTRY_GEO[c.country_b];
+      if (!geoA || !geoB) return;
+
+      const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#6B7280";
+      const weight = c.severity === "high" ? 2.5 : c.severity === "medium" ? 2 : 1.5;
+
+      const line = L.polyline(
+        [[geoA.lat, geoA.lng], [geoB.lat, geoB.lng]],
+        { color: sevColor, weight, dashArray: "8 6", opacity: 0.7 },
+      ).addTo(layerGroup);
+
+      line.bindTooltip(
+        `<div class="arctic-conflict-tooltip">
+          <div style="font-weight:700;margin-bottom:2px;">${c.country_a} ↔ ${c.country_b}</div>
+          <div style="color:${sevColor};font-weight:600;text-transform:uppercase;font-size:10px;">${c.severity} tension</div>
+          <div style="font-size:11px;margin-top:4px;opacity:0.85;">${c.description?.substring(0, 120) || c.tension_type}${(c.description?.length || 0) > 120 ? "…" : ""}</div>
+        </div>`,
+        { sticky: true, className: "arctic-tooltip" },
+      );
+    });
+
+    return () => {
+      layerGroup.clearLayers();
+      map.removeLayer(layerGroup);
+    };
+  }, [conflicts, showConflicts]);
+
+  // Add action location markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !showActions) return;
+
+    const layerGroup = L.layerGroup().addTo(map);
+
+    actionMarkers.forEach((m) => {
+      const color = DOMAIN_COLORS[m.domain] || "#6B7280";
+
+      const actionIcon = L.divIcon({
+        className: "",
+        html: `
+          <div class="arctic-action-marker" style="--action-color: ${color};">
+            <div class="arctic-action-dot"></div>
+            <div class="arctic-action-ring"></div>
+          </div>
+          <div class="arctic-action-label" style="color: ${color};">${m.label}</div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+
+      L.marker([m.lat, m.lng], { icon: actionIcon })
+        .addTo(layerGroup)
+        .bindPopup(
+          `<div class="arctic-popup">
+            <div class="arctic-popup-header" style="border-color: ${color}40;">
+              <div>
+                <div class="arctic-popup-title">${m.label}</div>
+                <div class="arctic-popup-subtitle" style="color: ${color}; text-transform: capitalize;">${m.domain} domain</div>
+              </div>
+            </div>
+            <div style="padding: 8px 12px; font-size: 12px; color: #CBD5E1;">
+              <div style="margin-bottom: 4px;"><strong>Actor:</strong> ${m.actor}</div>
+              <div><strong>Action:</strong> ${m.action}</div>
+            </div>
+          </div>`,
+          { className: "arctic-popup-container", maxWidth: 300 },
+        );
+    });
+
+    return () => {
+      layerGroup.clearLayers();
+      map.removeLayer(layerGroup);
+    };
+  }, [actionMarkers, showActions]);
+
+  // Helper to fly to country
+  const flyToCountry = (country: string) => {
+    const geo = COUNTRY_GEO[country];
+    if (geo && mapRef.current) {
+      mapRef.current.flyTo([geo.lat, geo.lng], 5, { duration: 1.2 });
+      setSelectedCountry(country);
+    }
+  };
+
+  const riskScore = Math.round((risk?.overall_score || 0) * 100);
+  const riskLevel = (risk?.overall || "N/A").toUpperCase();
+
+  return (
+    <div className="mx-auto max-w-[1440px] space-y-4">
+      {/* ── Header Stats Bar ── */}
+      <motion.div
+        initial={{ opacity: 0, y: -12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-wrap items-center gap-3"
+      >
+        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
+          <Target size={14} style={{ color: riskHex(risk?.overall_score || 0) }} />
+          <span className="text-xs font-semibold text-[var(--muted)]">Risk:</span>
+          <span className="font-mono text-sm font-bold" style={{ color: riskHex(risk?.overall_score || 0) }}>{riskScore}% {riskLevel}</span>
+        </div>
+        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
+          <Shield size={14} className="text-[#3B82F6]" />
+          <span className="text-xs font-semibold text-[var(--muted)]">{assessments.length} assessments</span>
+        </div>
+        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
+          <AlertTriangle size={14} className="text-[#EF4444]" />
+          <span className="text-xs font-semibold text-[var(--muted)]">{conflicts.length} tensions</span>
+        </div>
+        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
+          <Globe2 size={14} className="text-[#22D3EE]" />
+          <span className="text-xs font-semibold text-[var(--muted)]">{countries.length} nations</span>
+        </div>
+      </motion.div>
+
+      {/* ── Map + Side Panel ── */}
+      <div className="relative flex gap-4" style={{ height: "calc(100vh - 240px)", minHeight: 500 }}>
+        {/* Map Container */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="relative flex-1 overflow-hidden rounded-2xl"
+          style={{ border: "1px solid var(--border-color)", boxShadow: "var(--card-shadow)" }}
+        >
+          <div ref={mapContainerRef} className="h-full w-full" style={{ background: "#0F172A" }} />
+
+          {/* Map Controls Overlay */}
+          <div className="absolute left-3 top-3 z-[1000] flex flex-col gap-2">
+            <button
+              onClick={() => mapRef.current?.zoomIn()}
+              className="arctic-map-btn"
+              title="Zoom In"
+            >
+              <ZoomIn size={16} />
+            </button>
+            <button
+              onClick={() => mapRef.current?.zoomOut()}
+              className="arctic-map-btn"
+              title="Zoom Out"
+            >
+              <ZoomOut size={16} />
+            </button>
+            <button
+              onClick={() => mapRef.current?.flyTo([75, 0], 3, { duration: 1 })}
+              className="arctic-map-btn"
+              title="Reset View"
+            >
+              <Globe2 size={16} />
+            </button>
+          </div>
+
+          {/* Layer Toggle Overlay */}
+          <div className="absolute right-3 top-3 z-[1000] flex flex-col gap-1.5">
+            <button
+              onClick={() => setShowConflicts(!showConflicts)}
+              className={`arctic-map-btn ${showConflicts ? "arctic-map-btn-active" : ""}`}
+              title="Toggle Conflict Lines"
+            >
+              <AlertTriangle size={14} />
+              <span className="text-[10px]">Tensions</span>
+            </button>
+            <button
+              onClick={() => setShowActions(!showActions)}
+              className={`arctic-map-btn ${showActions ? "arctic-map-btn-active" : ""}`}
+              title="Toggle Action Markers"
+            >
+              <Target size={14} />
+              <span className="text-[10px]">Actions</span>
+            </button>
+            <button
+              onClick={() => setShowLabels(!showLabels)}
+              className={`arctic-map-btn ${showLabels ? "arctic-map-btn-active" : ""}`}
+              title="Toggle Labels"
+            >
+              <Layers size={14} />
+              <span className="text-[10px]">Labels</span>
+            </button>
+          </div>
+
+          {/* Legend */}
+          <div className="absolute bottom-3 left-3 z-[1000] rounded-xl bg-[#0F172AE6] px-3 py-2 backdrop-blur-md" style={{ border: "1px solid #1E293B" }}>
+            <div className="mb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-400">Legend</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              <LegendItem color="#22C55E" label="Compliant" />
+              <LegendItem color="#EF4444" label="Violation" />
+              <LegendItem color="#F59E0B" dashed label="Med. Tension" />
+              <LegendItem color="#EF4444" dashed label="High Tension" />
+              <LegendItem color="#3B82F6" dot label="Action" />
+              <LegendItem color="#3B82F680" dashed label="Arctic Circle" />
+            </div>
+          </div>
+
+          {/* Scenario Summary Overlay */}
+          {data.scenario_summary && (
+            <div className="absolute bottom-3 right-3 z-[1000] max-w-xs rounded-xl bg-[#0F172AE6] px-3 py-2 backdrop-blur-md" style={{ border: "1px solid #1E293B" }}>
+              <div className="mb-1 text-[9px] font-bold uppercase tracking-widest text-slate-400">Scenario</div>
+              <div className="text-[11px] leading-relaxed text-slate-300">{data.scenario_summary}</div>
+            </div>
+          )}
+        </motion.div>
+
+        {/* ── Side Panel ── */}
+        <AnimatePresence>
+          {panelOpen && (
+            <motion.div
+              initial={{ opacity: 0, x: 20, width: 0 }}
+              animate={{ opacity: 1, x: 0, width: 320 }}
+              exit={{ opacity: 0, x: 20, width: 0 }}
+              transition={{ duration: 0.3 }}
+              className="flex-shrink-0 overflow-hidden rounded-2xl"
+              style={{ border: "1px solid var(--border-color)", boxShadow: "var(--card-shadow)", width: 320 }}
+            >
+              <div className="flex h-full flex-col bg-[var(--surface)]">
+                {/* Panel Header */}
+                <div className="flex items-center justify-between border-b border-[var(--border-color)] px-4 py-3">
+                  <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
+                    Country Intel
+                  </h3>
+                  <button onClick={() => setPanelOpen(false)} className="text-[var(--dim)] hover:text-[var(--muted)]">
+                    <X size={14} />
+                  </button>
+                </div>
+
+                {/* Country List */}
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                  {countries.map((country) => {
+                    const stats = countryStats[country];
+                    const geo = COUNTRY_GEO[country];
+                    if (!stats || !geo) return null;
+
+                    const hasViolations = stats.violations > 0 || stats.conflict > 0;
+                    const primaryColor = hasViolations ? "#EF4444" : "#22C55E";
+                    const compliancePct = stats.total > 0 ? Math.round((stats.satisfied / stats.total) * 100) : 0;
+                    const isSelected = selectedCountry === country;
+
+                    return (
+                      <motion.button
+                        key={country}
+                        onClick={() => flyToCountry(country)}
+                        className={`w-full rounded-xl p-3 text-left transition-all ${
+                          isSelected
+                            ? "ring-1"
+                            : "hover:bg-[var(--bg)]"
+                        }`}
+                        style={{
+                          background: isSelected ? `${primaryColor}08` : "transparent",
+                          border: `1px solid ${isSelected ? `${primaryColor}40` : "var(--border-color)"}`,
+                          boxShadow: isSelected ? `0 0 0 1px ${primaryColor}` : undefined,
+                        }}
+                        whileHover={{ scale: 1.01 }}
+                        whileTap={{ scale: 0.99 }}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-lg">{geo.flag}</span>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-bold text-[var(--text)]">{geo.fullName}</div>
+                            <div className="text-[10px] text-[var(--dim)]">{stats.total} objectives</div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-mono text-sm font-bold" style={{ color: primaryColor }}>
+                              {compliancePct}%
+                            </div>
+                            <div className="text-[9px] text-[var(--dim)]">compliance</div>
+                          </div>
+                        </div>
+
+                        {/* Mini bar */}
+                        <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-[var(--bg)]">
+                          {stats.satisfied > 0 && (
+                            <div style={{ width: `${(stats.satisfied / stats.total) * 100}%`, background: "#22C55E" }} />
+                          )}
+                          {stats.conflict > 0 && (
+                            <div style={{ width: `${(stats.conflict / stats.total) * 100}%`, background: "#EF4444" }} />
+                          )}
+                          {(stats.notRelevant + stats.insufficient) > 0 && (
+                            <div style={{ width: `${((stats.notRelevant + stats.insufficient) / stats.total) * 100}%`, background: "#6B7280" }} />
+                          )}
+                        </div>
+
+                        {/* Stats row */}
+                        <div className="mt-2 flex gap-3 text-[9px]">
+                          <span style={{ color: "#22C55E" }}>✓ {stats.satisfied}</span>
+                          <span style={{ color: "#EF4444" }}>✗ {stats.conflict}</span>
+                          {stats.violations > 0 && (
+                            <span style={{ color: "#F59E0B" }}>⚠ {stats.violations} violations</span>
+                          )}
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+
+                  {/* Conflicts Section */}
+                  {conflicts.length > 0 && (
+                    <div className="mt-4">
+                      <div className="mb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--dim)]">
+                        Cross-Country Tensions
+                      </div>
+                      {conflicts.map((c, i) => {
+                        const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#6B7280";
+                        return (
+                          <div
+                            key={i}
+                            className="mb-1.5 rounded-lg p-2.5"
+                            style={{ background: `${sevColor}08`, border: `1px solid ${sevColor}20` }}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold" style={{ color: sevColor }}>
+                                {c.severity?.toUpperCase()}
+                              </span>
+                              <span className="text-[10px] font-semibold text-[var(--muted)]">
+                                {c.country_a} ↔ {c.country_b}
+                              </span>
+                            </div>
+                            <div className="mt-1 text-[10px] leading-relaxed text-[var(--dim)]">
+                              {c.description?.substring(0, 100) || c.tension_type}
+                              {(c.description?.length || 0) > 100 ? "…" : ""}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Toggle panel button when closed */}
+        {!panelOpen && (
+          <motion.button
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            onClick={() => setPanelOpen(true)}
+            className="absolute right-3 top-1/2 z-[1000] -translate-y-1/2 rounded-xl bg-[var(--surface)] p-2 shadow-lg"
+            style={{ border: "1px solid var(--border-color)" }}
+            title="Show Country Panel"
+          >
+            <ChevronDown size={16} className="rotate-90 text-[var(--muted)]" />
+          </motion.button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Legend Item ──
+function LegendItem({ color, label, dashed, dot }: { color: string; label: string; dashed?: boolean; dot?: boolean }) {
+  return (
+    <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+      {dot ? (
+        <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+      ) : dashed ? (
+        <span className="h-0 w-4" style={{ borderTop: `2px dashed ${color}` }} />
+      ) : (
+        <span className="h-2.5 w-2.5 rounded-sm" style={{ background: `${color}30`, border: `1.5px solid ${color}` }} />
+      )}
+      {label}
+    </div>
+  );
+}

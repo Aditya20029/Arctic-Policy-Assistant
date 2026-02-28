@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { ScenarioResult, ParseResponse, ChatResponse } from "./api";
 
-export type TabId = "scenario" | "visualizations" | "report" | "chat";
+export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "chat";
 
 interface HistoryEntry {
   id: string;
@@ -32,6 +32,9 @@ interface AppState {
 
   reportBadge: number;
   setReportBadge: (n: number) => void;
+
+  mapBadge: number;
+  setMapBadge: (n: number) => void;
 
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
@@ -99,6 +102,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   reportBadge: 0,
   setReportBadge: (n) => set({ reportBadge: n }),
+
+  mapBadge: 0,
+  setMapBadge: (n) => set({ mapBadge: n }),
 
   historyOpen: false,
   setHistoryOpen: (open) => set({ historyOpen: open }),

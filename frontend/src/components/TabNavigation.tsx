@@ -1,20 +1,21 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Crosshair, BarChart3, FileText, MessageSquare } from "lucide-react";
+import { Crosshair, BarChart3, Globe2, FileText, MessageSquare } from "lucide-react";
 import { useAppStore, type TabId } from "@/lib/store";
 
-const tabs: { id: TabId; label: string; icon: React.ReactNode; badgeKey?: "vizBadge" | "reportBadge" }[] = [
+const tabs: { id: TabId; label: string; icon: React.ReactNode; badgeKey?: "vizBadge" | "reportBadge" | "mapBadge" }[] = [
   { id: "scenario", label: "Scenario Analysis", icon: <Crosshair size={15} /> },
   { id: "visualizations", label: "Situation Awareness", icon: <BarChart3 size={15} />, badgeKey: "vizBadge" },
+  { id: "arcticmap", label: "Arctic Map", icon: <Globe2 size={15} />, badgeKey: "mapBadge" },
   { id: "report", label: "Legal Brief", icon: <FileText size={15} />, badgeKey: "reportBadge" },
   { id: "chat", label: "Legal Research", icon: <MessageSquare size={15} /> },
 ];
 
 export default function TabNavigation() {
-  const { activeTab, setActiveTab, vizBadge, reportBadge } = useAppStore();
+  const { activeTab, setActiveTab, vizBadge, reportBadge, mapBadge } = useAppStore();
 
-  const badges: Record<string, number> = { vizBadge, reportBadge };
+  const badges: Record<string, number> = { vizBadge, reportBadge, mapBadge };
 
   return (
     <nav className="sticky top-14 z-40 border-b border-[var(--border-color)] bg-[var(--bg)]/90 backdrop-blur-lg">

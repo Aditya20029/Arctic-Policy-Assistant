@@ -28,7 +28,7 @@ export default function ScenarioTab() {
   const {
     pendingSession, setPendingSession,
     scenarioRunning, setScenarioRunning,
-    setScenarioData, setVizBadge, setReportBadge,
+    setScenarioData, setVizBadge, setReportBadge, setMapBadge,
     setActiveTab, saveToHistory,
   } = useAppStore();
 
@@ -147,6 +147,7 @@ export default function ScenarioTab() {
 
       setScenarioData(data);
       setVizBadge((data.assessments || []).length);
+      setMapBadge((data.diagnostics?.countries || []).length);
       setReportBadge((data.key_findings || []).length);
       saveToHistory(data);
 
