@@ -419,6 +419,10 @@ async def run_scenario_pipeline(
     if RERANK_ENABLED:
         try:
             country_hint = ", ".join(countries) if countries else None
+            if not country_hint:
+                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+                if _qu_actors:
+                    country_hint = ", ".join(_qu_actors[:4])
             _query_type = pack.diagnostics.get("query_type")
             _instrument_hint = pack.diagnostics.get("instrument_detected")
             pack = await asyncio.wait_for(

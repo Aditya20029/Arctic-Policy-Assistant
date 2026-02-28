@@ -47,6 +47,21 @@ data/outputs/*
 data/external/*
 data/interim/*
 
+# ── Document files ────────────────────────────────────────────────────
+data/*.pdf
+data/*.docx
+data/*.xlsx
+data/*.xls
+data/*.doc
+data/docx/*.pdf
+data/docx/*.docx
+data/docx/*.xlsx
+data/docx/*.xls
+data/docx/*.htm
+data/docx/*.html
+data/docx/*.txt
+data/docx/*.csv
+
 # ── Keep directory structure ──────────────────────────────────────────
 !**/.gitkeep
 

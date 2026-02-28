@@ -66,7 +66,8 @@ _QUERY_TYPE_RUBRICS: dict[str, str] = {
         "\nPrioritize chunks containing country-SPECIFIC policies, positions, or actions."
         "\nScore chunks on how useful they are for drawing contrasts between countries."
         "\nGeneric international provisions without country-specific content should score 0.2-0.4."
-        "\nA chunk about one of the compared countries should still score well (0.6-0.8)."
+        "\nA chunk about ONE of the compared countries should score 0.5-0.7."
+        "\nA chunk that DIRECTLY compares or contrasts multiple countries should score 0.8-1.0."
     ),
     "factual": (
         "\n\nQUERY TYPE: Factual/Data Query"
@@ -175,6 +176,84 @@ def _deduplicate_chunks(
                 deduped.append(c)
 
     return deduped, merge_groups
+
+
+# ── Comparison entity diversity enforcement ──
+
+def _enforce_entity_diversity(
+    ranked_chunks: list[Chunk],
+    entities: list[str],
+    score_map: dict[int, float],
+    original_chunks: list[Chunk],
+    min_per_entity: int = 2,
+) -> list[Chunk]:
+    """Ensure minimum chunk representation per compared entity.
+
+    For comparison queries, the top-k might be dominated by one entity.
+    This function promotes under-represented entities' best chunks to ensure
+    balanced coverage.
+
+    Args:
+        ranked_chunks: Already score-sorted chunks (best first).
+        entities: List of canonical entity names to balance.
+        score_map: {original_index: rerank_score} for all chunks.
+        original_chunks: Full original chunk list (pre-sort).
+        min_per_entity: Minimum chunks required per entity.
+
+    Returns:
+        Rebalanced chunk list (may be larger than input; caller applies top_k).
+    """
+    from app.query_expansion import COUNTRY_ALIASES
+
+    # Build alias sets for each entity (lowercased for matching)
+    entity_aliases: dict[str, set[str]] = {}
+    for entity in entities:
+        aliases = {entity.lower()}
+        el = entity.lower()
+        if el in COUNTRY_ALIASES:
+            for v in COUNTRY_ALIASES[el]:
+                aliases.add(v.lower())
+        # Also add common adjective forms
+        if el == "united states":
+            aliases.update({"us", "u.s.", "american", "america"})
+        entity_aliases[entity] = aliases
+
+    def _chunk_covers(chunk_text: str, aliases: set[str]) -> bool:
+        text_lower = chunk_text[:2000].lower()
+        return any(a in text_lower for a in aliases if len(a) > 1)
+
+    # Count coverage in current ranked list
+    ranked_set = set(id(c) for c in ranked_chunks)
+    entity_in_ranked: dict[str, int] = {e: 0 for e in entities}
+    for chunk in ranked_chunks:
+        for entity, aliases in entity_aliases.items():
+            if _chunk_covers(chunk.text, aliases):
+                entity_in_ranked[entity] += 1
+
+    # Find under-represented entities
+    promotions: list[Chunk] = []
+    for entity in entities:
+        deficit = min_per_entity - entity_in_ranked[entity]
+        if deficit <= 0:
+            continue
+
+        # Find best-scoring chunks for this entity NOT already in ranked list
+        candidates = []
+        for orig_i, chunk in enumerate(original_chunks):
+            if id(chunk) not in ranked_set and _chunk_covers(chunk.text, entity_aliases[entity]):
+                candidates.append((orig_i, chunk, score_map.get(orig_i, 0.0)))
+
+        # Sort by score descending, promote up to deficit
+        candidates.sort(key=lambda x: -x[2])
+        for _, chunk, _ in candidates[:deficit]:
+            promotions.append(chunk)
+            ranked_set.add(id(chunk))
+
+    if promotions:
+        log.info("reranker: entity diversity promoted %d chunks for under-represented entities", len(promotions))
+        return ranked_chunks + promotions
+
+    return ranked_chunks
 
 
 @observe(name="rerank-chunks")
@@ -310,6 +389,19 @@ async def rerank_chunks(
         indexed.sort(key=lambda x: (-score_map.get(x[0], 0.0), x[0]))
 
         reranked = [c for _, c in indexed]
+
+        # ── Comparison entity diversity enforcement ──
+        if query_type == "comparison":
+            from app.retrievers.curated_sqlite import _extract_comparison_entities
+            comp_entities = _extract_comparison_entities(query)
+            if len(comp_entities) >= 2:
+                target_k = top_k or len(reranked)
+                min_per = max(2, target_k // len(comp_entities))
+                reranked = _enforce_entity_diversity(
+                    reranked, comp_entities, score_map, original_chunks,
+                    min_per_entity=min_per,
+                )
+
         if top_k:
             reranked = reranked[:top_k]
 
@@ -344,6 +436,35 @@ async def rerank_chunks(
                 f"[{idx}] {score:.2f}" for idx, score in sorted_scores[-3:]
             )
 
+        # ── Grounding contract: compute must_cite_source_ids + must_cite_chunk_ids ──
+        must_cite_source_ids: list[str] = []
+        must_cite_chunk_ids: list[str] = []  # Internal: for linter/verifier quotation enforcement
+        if query_type == "legal_provision":
+            # For legal queries: must cite top curated (primary) sources
+            # Prefer sources identified as legal anchors by retrieval
+            anchor_cids = set(pack.diagnostics.get("legal_anchor_anchor_chunk_ids", []))
+            if anchor_cids:
+                # Map anchor chunk_ids → source_ids (preserving rank order)
+                seen_sids: set[str] = set()
+                for c in reranked:
+                    if c.chunk_id in anchor_cids and c.source_id not in seen_sids:
+                        must_cite_source_ids.append(c.source_id)
+                        must_cite_chunk_ids.append(c.chunk_id)
+                        seen_sids.add(c.source_id)
+                        if len(must_cite_source_ids) >= 3:
+                            break
+            if not must_cite_source_ids:
+                # Fallback: top curated sources from reranked list
+                seen_sids = set()
+                for c in reranked[:6]:
+                    src = next((s for s in filtered_sources if s.source_id == c.source_id), None)
+                    if src and src.tier == "curated" and c.source_id not in seen_sids:
+                        must_cite_source_ids.append(c.source_id)
+                        must_cite_chunk_ids.append(c.chunk_id)
+                        seen_sids.add(c.source_id)
+                        if len(must_cite_source_ids) >= 2:
+                            break
+
         return EvidencePack(
             sources=filtered_sources,
             chunks=reranked,
@@ -357,6 +478,8 @@ async def rerank_chunks(
                 "rerank_dedup_count": dedup_count,
                 "rerank_query_type": query_type,
                 "reranker_reasoning": reasoning,
+                "must_cite_source_ids": must_cite_source_ids,
+                "must_cite_chunk_ids": must_cite_chunk_ids,
             },
         )
 

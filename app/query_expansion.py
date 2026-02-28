@@ -28,27 +28,84 @@ STOP_WORDS = {
 
 # Arctic-domain thesaurus: bidirectional synonym/abbreviation expansion
 THESAURUS: dict[str, list[str]] = {
+    # ── Routes & passages ──
     "nsr": ["northern sea route"],
-    "northern sea route": ["nsr"],
+    "northern sea route": ["nsr", "northeast passage"],
+    "northeast passage": ["northern sea route", "nsr"],
     "nwp": ["northwest passage"],
     "northwest passage": ["nwp"],
+    # ── Military / navigation ──
     "fonop": ["freedom of navigation", "freedom of navigation operation"],
     "freedom of navigation": ["fonop"],
+    "northern fleet": ["russian arctic military", "kola fleet"],
+    "kola fleet": ["northern fleet"],
+    "a2ad": ["anti-access area denial", "bastion defense"],
+    "anti-access area denial": ["a2ad"],
+    "giuk": ["greenland iceland uk gap"],
+    "giuk gap": ["giuk"],
+    # ── Legal frameworks ──
     "unclos": ["united nations convention on the law of the sea", "law of the sea"],
     "law of the sea": ["unclos"],
+    "article 234": ["ice-covered areas", "arctic shipping regulation"],
+    "ice-covered areas": ["article 234", "unclos"],
+    "article 76": ["continental shelf", "clcs"],
     "eez": ["exclusive economic zone"],
     "exclusive economic zone": ["eez"],
+    "innocent passage": ["right of innocent passage"],
+    # ── Treaties & agreements ──
+    "spitsbergen": ["svalbard", "spitsbergen treaty"],
+    "svalbard": ["spitsbergen"],
+    "svalbard treaty": ["spitsbergen treaty"],
+    "spitsbergen treaty": ["svalbard treaty"],
+    "bbnj": ["biodiversity beyond national jurisdiction", "high seas treaty"],
+    "biodiversity beyond national jurisdiction": ["bbnj"],
+    # ── Organizations ──
     "imo": ["international maritime organization"],
-    "sar": ["search and rescue"],
-    "sloc": ["sea line of communication", "sea lines of communication"],
     "nato": ["north atlantic treaty organization"],
     "norad": ["north american aerospace defense"],
+    "icc": ["inuit circumpolar council"],
+    "inuit circumpolar council": ["icc"],
+    "isa": ["international seabed authority"],
+    "international seabed authority": ["isa"],
+    # ── Shipping & maritime ──
     "polar code": ["international code for ships operating in polar waters"],
+    "hfo": ["heavy fuel oil", "bunker fuel"],
+    "heavy fuel oil": ["hfo"],
+    "sar": ["search and rescue"],
+    "sloc": ["sea line of communication", "sea lines of communication"],
+    # ── Geopolitical features ──
     "continental shelf": ["article 76", "clcs"],
     "clcs": ["commission on the limits of the continental shelf", "continental shelf"],
+    "lomonosov ridge": ["arctic continental shelf claim", "seabed claim"],
+    "lomonosov": ["lomonosov ridge"],
+    # ── Icebreakers & programs ──
     "icebreaker": ["ice breaker", "ice-breaker"],
+    "polar security cutter": ["psc", "icebreaker program", "heavy icebreaker"],
+    "psc": ["polar security cutter"],
+    # ── Indigenous & rights ──
+    "fpic": ["free prior and informed consent"],
+    "free prior and informed consent": ["fpic"],
     "sovereignty": ["territorial claim", "sovereign rights"],
-    "innocent passage": ["right of innocent passage"],
+    # ── US Policy ──
+    "nspd-66": ["national security presidential directive", "homeland security presidential directive", "arctic policy directive"],
+    "nspd 66": ["national security presidential directive", "homeland security presidential directive"],
+    "national security presidential directive": ["nspd-66", "nspd 66"],
+    # ── Arctic Council ──
+    "ottawa declaration": ["arctic council", "1996"],
+    "arctic council": ["ottawa declaration"],
+    # ── Environmental ──
+    "black carbon": ["soot", "particulate emissions"],
+    "permafrost": ["frozen ground", "permafrost thaw"],
+    "nuclear waste": ["radioactive waste", "nuclear contamination"],
+    "radioactive": ["nuclear waste", "nuclear contamination"],
+    # ── Resources ──
+    "rare earth": ["rare earth minerals", "critical minerals"],
+    "critical minerals": ["rare earth"],
+    "deep-sea mining": ["seabed mining", "deep sea mining"],
+    "seabed mining": ["deep-sea mining", "deep sea mining"],
+    # ── Climate ──
+    "tipping point": ["tipping element", "climate threshold"],
+    "methane": ["methane release", "methane emissions", "greenhouse gas"],
 }
 
 # Country name aliases (adjectival forms, abbreviations, common variants)
@@ -74,12 +131,12 @@ COUNTRY_ALIASES: dict[str, list[str]] = {
 }
 
 
-def expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansions: int = 10) -> str:
+def expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansions: int = 15) -> str:
     """
     Expand query with Arctic-domain synonyms and country aliases.
 
     Both thesaurus and country alias expansions are capped per term
-    (max_synonyms_per_term=2) and globally (max_total_expansions=10) to prevent
+    (max_synonyms_per_term=2) and globally (max_total_expansions=15) to prevent
     query explosion that degrades FTS5 relevance ranking.
     """
     lower = query.lower()

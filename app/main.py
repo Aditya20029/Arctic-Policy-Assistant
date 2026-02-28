@@ -28,7 +28,7 @@ from app.config import (
     CURATED_MAX_CHUNKS,
     LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_BASE_URL, LANGFUSE_ENABLED,
 )
-from app.evidence import EvidencePack, merge_packs
+from app.evidence import EvidencePack, merge_packs, detect_tier_overlap, prepare_conflict_sniff_input, CONFLICT_SNIFF_SCHEMA, CONFLICT_SNIFF_PROMPT
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.web_search import web_evidence, get_web_api_key, get_provider_name
 from app.retrievers.reranker import rerank_chunks
@@ -49,6 +49,26 @@ import app.response_cache as response_cache
 
 logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
+
+
+# ── Latency tracker (bounded ring buffer for p50/p95) ──
+import collections as _collections
+_LATENCY_BUFFER_SIZE = 200
+_latency_buffer: _collections.deque[float] = _collections.deque(maxlen=_LATENCY_BUFFER_SIZE)
+_latency_lock = threading.Lock()
+
+
+def _record_latency(ms: float) -> dict:
+    """Record latency and return current p50/p95 stats."""
+    with _latency_lock:
+        _latency_buffer.append(ms)
+        if len(_latency_buffer) < 5:
+            return {"p50_ms": round(ms), "p95_ms": round(ms), "sample_size": len(_latency_buffer)}
+        sorted_buf = sorted(_latency_buffer)
+        n = len(sorted_buf)
+        p50 = sorted_buf[n // 2]
+        p95 = sorted_buf[int(n * 0.95)]
+        return {"p50_ms": round(p50), "p95_ms": round(p95), "sample_size": n}
 
 
 # ── Lifespan (must be defined before FastAPI() constructor) ──
@@ -236,6 +256,18 @@ async def health():
             info["relationships"] = 0
     except Exception as e:
         info["curated_error"] = str(e)
+
+    # ── Latency percentiles ──
+    with _latency_lock:
+        if _latency_buffer:
+            sorted_buf = sorted(_latency_buffer)
+            n = len(sorted_buf)
+            info["latency"] = {
+                "p50_ms": round(sorted_buf[n // 2]),
+                "p95_ms": round(sorted_buf[int(n * 0.95)]),
+                "sample_size": n,
+            }
+
     return info
 
 
@@ -253,6 +285,105 @@ def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[di
         if s:
             out.append({"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier})
     return out
+
+
+import re as _re_main
+
+# ── Deterministic citation linter (cheap pre-verify check) ──
+_CITATION_PATTERN = _re_main.compile(r'[CW][a-f0-9]{8,}')  # Matches source_id patterns
+
+
+def _chunk_text_overlap(answer_text: str, chunk_text: str, min_ngram: int = 5) -> float:
+    """Check if the answer contains phrases from a specific chunk (quotation match).
+
+    Returns overlap ratio: fraction of chunk 5-grams found in answer.
+    A ratio > 0.05 suggests the answer directly uses content from this chunk.
+    """
+    if not answer_text or not chunk_text:
+        return 0.0
+    # Normalize: lowercase, collapse whitespace
+    a_norm = _re_main.sub(r'\s+', ' ', answer_text.lower().strip())
+    c_norm = _re_main.sub(r'\s+', ' ', chunk_text.lower().strip())
+    # Extract word n-grams from chunk
+    c_words = c_norm.split()
+    if len(c_words) < min_ngram:
+        return 0.0
+    chunk_ngrams = set()
+    for i in range(len(c_words) - min_ngram + 1):
+        chunk_ngrams.add(" ".join(c_words[i:i + min_ngram]))
+    if not chunk_ngrams:
+        return 0.0
+    # Count how many chunk n-grams appear in answer
+    found = sum(1 for ng in chunk_ngrams if ng in a_norm)
+    return found / len(chunk_ngrams)
+
+
+def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
+    """Deterministic pre-verify grounding check. Returns lint result with issues.
+
+    Checks:
+    1. must_cite_source_ids all cited
+    2. must_cite_chunk_ids: answer actually references content from anchor chunks (quotation match)
+    3. Legal provision queries have at least one quote
+    4. Sentences without any citation pattern flagged (informational)
+
+    Returns: {"passed": bool, "issues": [str], "must_cite_missing": [str], "chunk_overlap": {}}
+    """
+    issues: list[str] = []
+    must_cite = pack.diagnostics.get("must_cite_source_ids", [])
+    must_cite_chunks = pack.diagnostics.get("must_cite_chunk_ids", [])
+    cited = set(draft.get("citations") or [])
+    answer_text = draft.get("answer", "")
+    query_type = pack.diagnostics.get("query_type")
+
+    # Check 1: must_cite_source_ids coverage
+    must_cite_missing = [sid for sid in must_cite if sid not in cited]
+    if must_cite_missing:
+        issues.append(f"MUST_CITE_MISSING: Required sources not cited: {', '.join(must_cite_missing)}")
+
+    # Check 2: must_cite_chunk_ids quotation match (internal — close presence-vs-quotation loophole)
+    chunk_overlap: dict[str, float] = {}
+    if must_cite_chunks and answer_text:
+        chunk_map = {c.chunk_id: c for c in pack.chunks}
+        for cid in must_cite_chunks:
+            chunk = chunk_map.get(cid)
+            if chunk:
+                overlap = _chunk_text_overlap(answer_text, chunk.text)
+                chunk_overlap[cid] = round(overlap, 3)
+        # Flag if NO must_cite chunks have any overlap with the answer
+        if chunk_overlap and all(v < 0.02 for v in chunk_overlap.values()):
+            issues.append(
+                f"ANCHOR_NOT_QUOTED: Answer cites the right sources but doesn't reference content "
+                f"from anchor chunks {must_cite_chunks}. Overlap scores: {chunk_overlap}"
+            )
+
+    # Check 3: legal_provision needs a quote
+    if query_type == "legal_provision" and answer_text:
+        has_quote = '"' in answer_text or '\u201c' in answer_text  # straight or curly quotes
+        if not has_quote:
+            issues.append("LEGAL_NO_QUOTE: Legal provision answer contains no direct quote from primary text")
+
+    # Check 4: Count sentences without any inline citation reference (informational only)
+    uncited_info = None
+    if answer_text and cited:
+        sentences = _re_main.split(r'(?<=[.!?])\s+', answer_text)
+        uncited_count = 0
+        for sent in sentences:
+            if len(sent.strip()) < 20:
+                continue
+            if not _CITATION_PATTERN.search(sent) and not any(sid in sent for sid in cited):
+                uncited_count += 1
+        total_meaningful = sum(1 for s in sentences if len(s.strip()) >= 20)
+        if total_meaningful > 0 and uncited_count == total_meaningful:
+            uncited_info = f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
+
+    return {
+        "passed": len(issues) == 0,
+        "issues": issues,
+        "must_cite_missing": must_cite_missing,
+        "chunk_overlap": chunk_overlap,
+        "info": uncited_info,
+    }
 
 
 @app.post("/chat")
@@ -321,10 +452,67 @@ async def chat(req: ChatRequest):
             "diagnostics": pack.diagnostics,
         }
 
+    # ── Staleness analysis (cheap, deterministic) ──
+    try:
+        from app.temporal import compute_staleness
+        source_dicts = [
+            {"source_id": s.source_id, "title": s.title, "publish_date": s.publish_date, "fetched_at": s.fetched_at}
+            for s in pack.sources
+        ]
+        staleness_warnings, recency_score = compute_staleness(source_dicts)
+        pack.diagnostics["staleness_warnings"] = staleness_warnings
+        pack.diagnostics["recency_score"] = recency_score
+        if staleness_warnings:
+            logger.info(f"  ├ Staleness: {len(staleness_warnings)} stale sources (recency={recency_score})")
+    except Exception as e:
+        logger.warning(f"  ├ Staleness analysis failed: {e}")
+
+    # ── Tier overlap / conflict detection ──
+    conflict_sniff_task = None
+    try:
+        tier_overlap = detect_tier_overlap(pack)
+        pack.diagnostics["tier_overlap"] = tier_overlap
+        if tier_overlap.get("has_overlap"):
+            logger.info(f"  ├ Tier overlap: curated+web discuss {tier_overlap['overlap_topics'][:3]}")
+            # Launch async conflict sniff (nano, cheap — runs in parallel with reranking)
+            sniff_input = prepare_conflict_sniff_input(pack)
+            if sniff_input:
+                async def _sniff_conflicts():
+                    try:
+                        from app.llm.client import get_openai_client, extract_response_text, llm_call_with_retry
+                        import json as _json
+                        client = get_openai_client(OPENAI_API_KEY)
+                        user_msg = (
+                            f"CURATED EVIDENCE (authoritative baseline):\n{sniff_input['curated_text']}\n\n"
+                            f"WEB EVIDENCE (recent):\n{sniff_input['web_text']}"
+                        )
+                        resp = await llm_call_with_retry(lambda: client.responses.create(
+                            model="gpt-5-nano",
+                            input=[
+                                {"role": "system", "content": CONFLICT_SNIFF_PROMPT},
+                                {"role": "user", "content": user_msg},
+                            ],
+                            reasoning={"effort": "minimal"},
+                            max_output_tokens=400,
+                            text={"format": {"type": "json_schema", "name": "conflict_sniff", "strict": True, "schema": CONFLICT_SNIFF_SCHEMA}},
+                        ))
+                        raw = extract_response_text(resp)
+                        return _json.loads(raw)
+                    except Exception as e:
+                        logger.warning(f"  ├ Conflict sniff failed: {e}")
+                        return {"conflict_detected": False, "conflicts": []}
+                conflict_sniff_task = asyncio.create_task(asyncio.wait_for(_sniff_conflicts(), timeout=8.0))
+    except Exception as e:
+        logger.warning(f"  ├ Tier overlap detection failed: {e}")
+
     # ── Job 2b: Rerank chunks for better relevance ordering ──
     if RERANK_ENABLED:
         try:
             _country_hint = ", ".join(req.country_filter) if req.country_filter else None
+            if not _country_hint:
+                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+                if _qu_actors:
+                    _country_hint = ", ".join(_qu_actors[:4])
             _query_type = pack.diagnostics.get("query_type")
             _instrument_hint = pack.diagnostics.get("instrument_detected")
             pack = await asyncio.wait_for(
@@ -334,6 +522,17 @@ async def chat(req: ChatRequest):
             )
         except Exception as e:
             logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
+
+    # ── Collect conflict sniff result (launched in parallel with reranking) ──
+    if conflict_sniff_task:
+        try:
+            conflict_result = await conflict_sniff_task
+            pack.diagnostics["conflict_sniff"] = conflict_result
+            if conflict_result.get("conflict_detected"):
+                logger.info(f"  ├ Conflict detected: {len(conflict_result.get('conflicts', []))} contradictions")
+        except Exception as e:
+            logger.warning(f"  ├ Conflict sniff timed out: {e}")
+            pack.diagnostics["conflict_sniff"] = {"conflict_detected": False, "conflicts": []}
 
     # ── Job 3a: Answer LLM ──
     t_llm = time.time()
@@ -372,6 +571,35 @@ async def chat(req: ChatRequest):
     if draft.get("status") == "ok" and not draft.get("citations"):
         draft["status"] = "insufficient_evidence"
         logger.warning("  ├ Downgraded status to insufficient_evidence (no valid citations)")
+
+    # ── Citation linter (deterministic pre-verify check) ──
+    lint_result = {"passed": True, "issues": [], "must_cite_missing": []}
+    if draft.get("status") == "ok":
+        lint_result = lint_grounding(draft, pack)
+        if not lint_result["passed"]:
+            logger.warning(f"  ├ Grounding lint failed: {lint_result['issues']}")
+            # Retry once with stronger grounding hint if must_cite sources missing
+            if lint_result["must_cite_missing"]:
+                logger.info("  ├ Retrying answer with grounding fix prompt...")
+                try:
+                    draft = await asyncio.wait_for(
+                        generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                        timeout=ANSWER_TIMEOUT_S,
+                    )
+                    # Re-validate
+                    answer_text, had_urls = strip_urls(draft.get("answer", ""))
+                    if had_urls:
+                        draft["answer"] = answer_text
+                    try:
+                        validate_citations(draft, pack)
+                    except Exception:
+                        draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+                    if draft.get("status") == "ok" and not draft.get("citations"):
+                        draft["status"] = "insufficient_evidence"
+                    lint_result = lint_grounding(draft, pack)
+                    logger.info(f"  ├ Retry lint: passed={lint_result['passed']}")
+                except Exception as e:
+                    logger.warning(f"  ├ Grounding retry failed: {e}")
 
     # ── Job 3b: Verifier LLM (skip for non-ok answers — saves ~40% of verify costs) ──
     t_ver = time.time()
@@ -412,7 +640,53 @@ async def chat(req: ChatRequest):
                 return True  # Old format — treat all as high
         return False
 
-    # Escalate only when verifier finds HIGH severity issues
+    # ── Evidence rescue: on verifier failure, try targeted retrieval for unsupported claims ──
+    evidence_rescued = False
+    if not verdict.get("ok", False) and _has_high_severity(verdict):
+        retrieval_hints = [
+            i.get("retrieval_hint", "") for i in verdict.get("issues", [])
+            if isinstance(i, dict) and i.get("severity") == "HIGH" and i.get("retrieval_hint")
+        ]
+        elapsed_so_far = time.time() - t_start
+        if retrieval_hints and elapsed_so_far < 40:  # Only rescue if we have time budget left
+            rescue_query = " ".join(retrieval_hints[:2])[:200]
+            logger.info(f"  ├ Evidence rescue: targeted retrieval for: {rescue_query[:80]}...")
+            try:
+                rescue_pack = await asyncio.wait_for(
+                    asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, rescue_query, 6, req.country_filter or None),
+                    timeout=CURATED_TIMEOUT_S,
+                )
+                if rescue_pack.chunks:
+                    # Merge rescue chunks into pack (may add the missing evidence)
+                    from app.evidence import merge_packs as _merge
+                    pack = _merge(pack, rescue_pack)
+                    evidence_rescued = True
+                    logger.info(f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks")
+                    # Re-answer with enriched evidence
+                    try:
+                        draft = await asyncio.wait_for(
+                            generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                            timeout=ANSWER_TIMEOUT_S,
+                        )
+                        answer_text, had_urls = strip_urls(draft.get("answer", ""))
+                        if had_urls:
+                            draft["answer"] = answer_text
+                        try:
+                            validate_citations(draft, pack)
+                        except Exception:
+                            draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+                        # Re-verify
+                        verdict = await asyncio.wait_for(
+                            verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+                            timeout=VERIFY_TIMEOUT_S,
+                        )
+                        logger.info(f"  ├ Evidence rescue verify: ok={verdict.get('ok')}")
+                    except Exception as e:
+                        logger.warning(f"  ├ Evidence rescue re-answer failed: {e}")
+            except Exception as e:
+                logger.warning(f"  ├ Evidence rescue retrieval failed: {e}")
+
+    # Escalate only when verifier finds HIGH severity issues (after rescue attempt)
     should_escalate = not verdict.get("ok", False) and _has_high_severity(verdict)
     if should_escalate:
         logger.info(f"  ├ Escalating to {ESCALATE_MODEL}...")
@@ -473,11 +747,12 @@ async def chat(req: ChatRequest):
                     "verifier_warnings": _verifier_warnings(verdict),
                     "citation_details": render_citation_details(pack, cited_ids),
                     "reasoning_trace": early_reasoning_trace,
-                    "diagnostics": {**pack.diagnostics, "verifier": verdict, "total_ms": total_ms, "escalated": True},
+                    "diagnostics": {**pack.diagnostics, "verifier": verdict, "grounding_lint": lint_result, "evidence_rescued": evidence_rescued, "total_ms": total_ms, "escalated": True},
                 }
 
     total_ms = round((time.time() - t_start) * 1000)
-    logger.info(f"  └ Done  {total_ms}ms  citations={len(draft.get('citations', []))}")
+    latency_stats = _record_latency(total_ms)
+    logger.info(f"  └ Done  {total_ms}ms  citations={len(draft.get('citations', []))}  p50={latency_stats['p50_ms']}ms p95={latency_stats['p95_ms']}ms")
 
     cost_info = cost.summary()
     log_run(
@@ -510,7 +785,16 @@ async def chat(req: ChatRequest):
         **draft,
         "citation_details": render_citation_details(pack, cited_ids),
         "reasoning_trace": reasoning_trace,
-        "diagnostics": {**pack.diagnostics, "verifier": verdict, "total_ms": total_ms, "cost": cost_info, "request_id": _request_id_var.get("")},
+        "diagnostics": {
+            **pack.diagnostics,
+            "verifier": verdict,
+            "grounding_lint": lint_result,
+            "evidence_rescued": evidence_rescued,
+            "total_ms": total_ms,
+            "latency_percentiles": latency_stats,
+            "cost": cost_info,
+            "request_id": _request_id_var.get(""),
+        },
     }
 
 

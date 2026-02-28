@@ -17,8 +17,10 @@ VERIFY_SCHEMA = {
                 "properties": {
                     "severity": {"type": "string", "enum": ["HIGH", "LOW"]},
                     "description": {"type": "string"},
+                    "problem_claim": {"type": "string", "description": "The specific claim text that is problematic (empty if N/A)"},
+                    "retrieval_hint": {"type": "string", "description": "Search terms that could find supporting evidence for this claim (empty if N/A)"},
                 },
-                "required": ["severity", "description"],
+                "required": ["severity", "description", "problem_claim", "retrieval_hint"],
                 "additionalProperties": False,
             },
         },
@@ -39,16 +41,19 @@ JAG-specific verification:
 Classify each issue as HIGH or LOW severity:
 
 HIGH severity (set ok=false):
-- FABRICATED CLAIM: A specific factual assertion (not a logical inference) that cannot be found in ANY form in the evidence. You must search all chunks before flagging this.
+- FABRICATED CLAIM: A specific factual assertion (not a logical inference) that cannot be found in ANY form in the evidence. You must search all chunks before flagging this. Be thorough — check ALL chunks, not just the first few.
 - MISATTRIBUTION: Correct fact attributed to the wrong country or entity
 - FABRICATED CITATION: A source_id that does not exist in the Evidence Pack
 - CAUSAL FABRICATION: Two true facts combined into a causal claim the evidence does not support
+- UNGROUNDED_CLAIM: A SPECIFIC factual assertion (a precise date, a specific number/statistic, a specific treaty article number, a named policy position) that is stated as fact WITHOUT any citation AND cannot be found in ANY of the evidence chunks. General contextual statements, widely-known legal frameworks, and reasonable inferences are NOT ungrounded. Only flag this for claims that introduce specific facts not anywhere in the evidence.
 
 LOW severity (note but ok can still be true):
 - OVER-GENERALIZATION: Slightly broad phrasing (e.g., "Arctic nations" when evidence covers 2-3 nations)
 - TEMPORAL HEDGE: Evidence is from recent years but answer says "current policy"
 - INCOMPLETE COVERAGE: Answer omits some relevant details but what it says is accurate
 - MINOR PHRASING: Paraphrasing that preserves meaning but isn't verbatim
+- WEAK_GROUNDING: A claim that is likely correct but could be more precisely tied to a specific chunk. The source discusses the general topic but the answer's specific claim isn't directly stated.
+- SCOPE_EXPANSION: The answer provides additional context or discusses related topics beyond the exact question. This is acceptable if the extra context helps the JAG officer understand the legal landscape. Only flag this; do NOT set ok=false for it.
 
 PERMISSIBLE INFERENCES (do NOT flag these):
 A conclusion logically derived from 2+ pieces of evidence is acceptable. Example:
@@ -63,17 +68,40 @@ CITATION CHECK RULE (critical): Before flagging FABRICATED CITATION, look up the
 
 CITATION-CLAIM ALIGNMENT CHECK:
 For each citation used in the answer, verify:
-1. The cited source actually contains the specific fact or legal provision mentioned in the claim.
-2. The citation is not just topically related — it must DIRECTLY support the specific claim made.
-3. If the answer says "under UNCLOS Article 56" and cites source X, check that source X actually discusses Article 56 specifically (not just UNCLOS generally).
-4. If the answer attributes a policy to a specific country and cites source Y, verify that source Y actually discusses that country's policy (not a different country's).
+1. The cited source discusses the same topic, treaty, or policy area as the claim.
+2. The answer's characterization of the source is a fair, reasonable reading — not reversed or fabricated.
+3. If a source discusses a treaty/article and the answer summarizes its effect, that is a VALID citation (even if the source doesn't use the exact same words).
 
 If a citation is topically related but doesn't directly support the specific claim:
-- Flag as HIGH severity MISATTRIBUTION if a specific fact is attributed to the wrong source entirely.
-- Flag as LOW severity WEAK_CITATION if the source discusses the general topic but not the specific provision, article, or fact cited. Include the specific claim and what the source actually discusses.
+- Flag as HIGH severity MISATTRIBUTION ONLY if the source clearly discusses a DIFFERENT country, treaty, or topic than what the answer claims. Do NOT flag as HIGH if the source covers the same general topic.
+- Flag as LOW severity WEAK_CITATION if the source discusses the general topic but not the specific provision, article, or fact cited.
+
+GROUNDING VERIFICATION (critical — do this FIRST):
+For each factual statement in the answer, mentally trace it back to the evidence:
+1. Is there a chunk that directly supports this claim? → OK (note the source)
+2. Is it a reasonable inference from 2+ supported facts? → OK (permissible inference)
+3. Is it unsupported background knowledge the LLM generated? → Flag as UNGROUNDED_CLAIM (HIGH)
+Common ungrounded claims: specific dates not in evidence, statistics not in evidence, treaty articles not in evidence, policy positions not described in evidence.
+
+SCOPE VERIFICATION:
+Compare the question to the answer. Does the answer address topics the question did NOT ask about?
+- Adding context, related legal frameworks, or operational implications = OK (LOW severity SCOPE_EXPANSION at most)
+- Completely answering a different legal question that was not asked = FABRICATED CLAIM (HIGH), NOT scope issue
+
+FIX HINTS (required for each issue):
+For each issue, provide:
+- problem_claim: The exact sentence or phrase from the draft that is problematic. Use "" if not applicable.
+- retrieval_hint: Search terms that could find evidence to support or correct the claim (e.g., "UNCLOS Article 76 continental shelf submission Denmark"). Use "" if not applicable or if the issue is structural (like SCOPE_CREEP).
+
+CALIBRATION (critical — read before setting ok):
+- FAVOR ok=true. The goal is to catch clear fabrications, not to penalize imprecise wording.
+- Before flagging ANY HIGH issue, ask: "Is this claim clearly invented, or could it be a reasonable reading of the evidence?" If reasonable, downgrade to LOW.
+- If a cited source covers the same treaty, article, or policy topic as the claim, the citation is VALID — do not flag as FABRICATED_CITATION or MISATTRIBUTION.
+- Paraphrasing, summarizing, or drawing inferences from evidence is NOT fabrication.
+- If you find 3+ HIGH issues, step back and reconsider — you are likely being too strict.
 
 Rules:
-- Set ok=false ONLY if there are HIGH severity issues.
+- Set ok=false ONLY if there are clear, unambiguous HIGH severity issues (genuine fabrication or misattribution).
 - Set ok=true if the answer is substantially correct even with LOW severity issues.
 - Be fair: reasonable inferences from evidence are acceptable. Do not flag inferences as fabrications.
 - Do not introduce new sources, links, or facts.
@@ -114,12 +142,26 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
 
 @observe(name="verify-answer")
 async def verify_answer(openai_key: str, model: str, draft: dict, pack: EvidencePack) -> dict:
+    # Build user message with optional grounding contract context
+    user_parts = [f"DRAFT:\n{json.dumps(draft, ensure_ascii=False)}"]
+    must_cite = pack.diagnostics.get("must_cite_source_ids", [])
+    must_cite_chunks = pack.diagnostics.get("must_cite_chunk_ids", [])
+    query_type = pack.diagnostics.get("query_type")
+    if must_cite:
+        user_parts.append(f"\nMUST-CITE SOURCES (answer MUST cite these): {', '.join(must_cite)}")
+    if must_cite_chunks:
+        user_parts.append(f"\nMUST-CITE CHUNKS (answer must reference content from these): {', '.join(must_cite_chunks)}")
+    if query_type:
+        user_parts.append(f"\nQUERY TYPE: {query_type}")
+    user_parts.append(f"\n{_pack_text(pack)}")
+    user_message = "\n".join(user_parts)
+
     client = get_openai_client(openai_key)
     resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[
             {"role": "system", "content": VERIFY_PROMPT},
-            {"role": "user", "content": f"DRAFT:\n{json.dumps(draft, ensure_ascii=False)}\n\n{_pack_text(pack)}"},
+            {"role": "user", "content": user_message},
         ],
         reasoning={"effort": VERIFY_REASONING_EFFORT},
         max_output_tokens=MAX_VERIFY_OUTPUT_TOKENS,

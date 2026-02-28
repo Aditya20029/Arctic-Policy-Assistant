@@ -244,6 +244,69 @@ _KW_STOP: set[str] = {
 }
 
 
+# ── Canonical country names for entity extraction ──
+_CANONICAL_COUNTRIES: dict[str, str] = {
+    "us": "United States", "u.s.": "United States", "united states": "United States",
+    "america": "United States", "american": "United States",
+    "russia": "Russia", "russian": "Russia", "russian federation": "Russia", "moscow": "Russia",
+    "norway": "Norway", "norwegian": "Norway",
+    "canada": "Canada", "canadian": "Canada",
+    "denmark": "Denmark", "danish": "Denmark",
+    "greenland": "Greenland", "greenlandic": "Greenland",
+    "china": "China", "chinese": "China", "prc": "China", "beijing": "China",
+    "sweden": "Sweden", "swedish": "Sweden",
+    "finland": "Finland", "finnish": "Finland",
+    "iceland": "Iceland", "icelandic": "Iceland",
+    "uk": "United Kingdom", "united kingdom": "United Kingdom",
+    "britain": "United Kingdom", "british": "United Kingdom",
+    "japan": "Japan", "south korea": "South Korea", "india": "India",
+    "germany": "Germany", "france": "France", "italy": "Italy",
+    "poland": "Poland", "singapore": "Singapore",
+}
+
+# Comparison keyword pattern for stripping from topic extraction
+_COMPARISON_WORDS = re.compile(
+    r'\b(compare|comparing|comparison|differ|differences?|contrast|versus|vs\.?|'
+    r'between|similarities|distinction|distinctions)\b', re.I,
+)
+
+
+def _extract_comparison_entities(query: str) -> list[str]:
+    """Extract country/entity names from a comparison query.
+
+    Returns de-duplicated list of canonical country names found in the query,
+    matched longest-first to avoid partial matches (e.g., "United States" before "us").
+    """
+    lower = query.lower()
+    found: list[str] = []
+    seen_canonical: set[str] = set()
+    # Sort by length descending so "united states" matches before "us"
+    for alias in sorted(_CANONICAL_COUNTRIES, key=len, reverse=True):
+        if re.search(r'\b' + re.escape(alias) + r'\b', lower):
+            canonical = _CANONICAL_COUNTRIES[alias]
+            if canonical not in seen_canonical:
+                found.append(canonical)
+                seen_canonical.add(canonical)
+    return found
+
+
+def _extract_comparison_topic(query: str, entities: list[str]) -> str:
+    """Extract the topic portion of a comparison query by stripping entity names and comparison words."""
+    result = query
+    for entity in entities:
+        # Remove all alias forms of this entity
+        for alias, canon in _CANONICAL_COUNTRIES.items():
+            if canon == entity:
+                result = re.sub(r'\b' + re.escape(alias) + r'\b', '', result, flags=re.I)
+    # Remove comparison words
+    result = _COMPARISON_WORDS.sub('', result)
+    # Clean up whitespace and punctuation
+    result = re.sub(r'[,;:\?\.]', ' ', result)
+    result = re.sub(r'\s{2,}', ' ', result).strip()
+    # If nothing left, use generic Arctic topic
+    return result if len(result) > 5 else "Arctic policy strategy"
+
+
 def _keyword_rewrite(query: str) -> str:
     """Strip stop words, keep entities and domain nouns for precise BM25."""
     tokens = re.findall(r'\b[a-zA-Z][a-zA-Z0-9\-\']{1,}\b', query)
@@ -265,13 +328,18 @@ def _legal_anchor_rewrite(query: str) -> str:
 
 def _rewrite_queries_fallback(query: str) -> list[str]:
     """
-    Generate up to 3 deterministic query variants for multi-query RRF.
+    Generate deterministic query variants for multi-query RRF.
     No LLM calls — all rewrites are rule-based.
     Used as fallback when LLM query understanding is unavailable.
 
-    1. Original (broad semantic + BM25 coverage)
-    2. Keyword-only (entity extraction → precise BM25)
-    3. Legal-anchor (inject domain terms → policy clause recall)
+    Base variants:
+      1. Original (broad semantic + BM25 coverage)
+      2. Keyword-only (entity extraction → precise BM25)
+      3. Legal-anchor (inject domain terms → policy clause recall)
+
+    Comparison enhancement:
+      If comparison pattern detected, appends per-entity sub-queries
+      to ensure all compared entities get dedicated retrieval passes.
     """
     q1 = query
     q2 = _keyword_rewrite(query)
@@ -283,22 +351,42 @@ def _rewrite_queries_fallback(query: str) -> list[str]:
         queries.append(q2)
     if q3 and q3 not in seen:
         queries.append(q3)
+        seen.add(q3)
+
+    # ── Comparison enhancement: per-entity sub-queries ──
+    if _COMPARISON_PATTERN.search(query):
+        entities = _extract_comparison_entities(query)
+        if len(entities) >= 2:
+            topic = _extract_comparison_topic(query, entities)
+            for entity in entities:
+                entity_q = f"{entity} Arctic {topic}"
+                if entity_q not in seen:
+                    seen.add(entity_q)
+                    queries.append(entity_q)
+
     return queries
 
 
 # ── LLM-powered query understanding (HyDE + decomposition in one call) ──
 _QUERY_UNDERSTANDING_PROMPT = """Given this Arctic policy question, provide:
 1. A hypothetical policy document paragraph (150-200 words) that would appear in an official government policy document, treaty, or report answering this question. Use formal policy language, cite specific legal frameworks where relevant. Do NOT say "I" or address the reader.
-2. 3-5 focused search sub-queries targeting different aspects (legal framework, country policy, specific treaty, enforcement mechanism, historical precedent, etc.). Each sub-query should be under 100 words.
+   ANCHORING RULE: The hypothetical document MUST include ALL entity names (countries, organizations) and legal instruments explicitly mentioned in the question. It MUST NOT introduce new countries, organizations, or treaties that are not referenced or directly implied by the question.
+2. 3-5 focused search sub-queries targeting different aspects (legal framework, country policy, specific treaty, enforcement mechanism, historical precedent, etc.). Each sub-query should be under 100 words. IMPORTANT: For comparison queries, ensure at least one sub-query targets EACH compared entity/country separately (e.g., "Russia Arctic strategy", "Canada Arctic policy").
 3. Classify the query type:
-   - "legal_provision": Asks about specific legal text, treaty articles, or statutory provisions (e.g., "What does UNCLOS Article 234 say?")
-   - "comparison": Compares policies, positions, or capabilities across countries (e.g., "Compare US and Russia Arctic strategies")
-   - "factual": Asks for specific facts, numbers, dates, or status (e.g., "How many icebreakers does Russia have?")
-   - "analytical": Asks for analysis, implications, risks, or geopolitical assessment (e.g., "What are the geopolitical risks of Arctic militarization?")
+   - "legal_provision": Asks about specific legal text, treaty articles, or statutory provisions
+   - "comparison": Compares policies, positions, or capabilities across countries
+   - "factual": Asks for specific facts, numbers, dates, or status
+   - "analytical": Asks for analysis, implications, risks, or geopolitical assessment
+4. Your confidence in the type classification: "high" if clearly one type, "medium" if partially fits two, "low" if ambiguous.
+5. Extract structured constraints:
+   - instrument: specific legal instrument/treaty mentioned (e.g., "UNCLOS"), or null
+   - actors: list of countries/organizations explicitly mentioned (e.g., ["Russia", "Norway"]), empty if none
+   - timeframe: temporal scope if mentioned (e.g., "post-2022", "1996-present"), or null
+   - jurisdiction: specific jurisdictional context (e.g., "Northern Sea Route", "continental shelf"), or null
 
 Question: {query}
 
-Return JSON: {{"hypothetical_document": "...", "sub_queries": ["...", "..."], "query_type": "..."}}"""
+Return JSON matching the schema exactly."""
 
 _QUERY_UNDERSTANDING_SCHEMA = {
     "type": "object",
@@ -312,8 +400,26 @@ _QUERY_UNDERSTANDING_SCHEMA = {
             "type": "string",
             "enum": ["legal_provision", "comparison", "factual", "analytical"],
         },
+        "type_confidence": {
+            "type": "string",
+            "enum": ["high", "medium", "low"],
+        },
+        "constraints": {
+            "type": "object",
+            "properties": {
+                "instrument": {"type": ["string", "null"]},
+                "actors": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                },
+                "timeframe": {"type": ["string", "null"]},
+                "jurisdiction": {"type": ["string", "null"]},
+            },
+            "required": ["instrument", "actors", "timeframe", "jurisdiction"],
+            "additionalProperties": False,
+        },
     },
-    "required": ["hypothetical_document", "sub_queries", "query_type"],
+    "required": ["hypothetical_document", "sub_queries", "query_type", "type_confidence", "constraints"],
     "additionalProperties": False,
 }
 
@@ -324,7 +430,7 @@ _query_understanding_cache: dict[str, tuple[float, dict | None]] = {}
 _query_understanding_cache_lock = threading.Lock()
 _QU_CACHE_TTL = 3600.0  # 1 hour
 _QU_CACHE_MAX = 128
-_QU_TIMEOUT = 3.0  # seconds — fast timeout for non-blocking retrieval
+_QU_TIMEOUT = 8.0  # seconds — timeout for LLM query understanding (expanded schema needs more time)
 
 
 def _query_understanding(query: str) -> dict | None:
@@ -402,13 +508,34 @@ def _query_understanding(query: str) -> dict | None:
                     if query_type not in _VALID_QUERY_TYPES:
                         query_type = "analytical"
 
+                    # ── NEW: Extract type_confidence ──
+                    type_confidence = parsed.get("type_confidence", "medium")
+                    if type_confidence not in ("high", "medium", "low"):
+                        type_confidence = "medium"
+
+                    # ── NEW: Extract constraints ──
+                    raw_constraints = parsed.get("constraints", {})
+                    constraints = {
+                        "instrument": raw_constraints.get("instrument") or None,
+                        "actors": [a.strip() for a in (raw_constraints.get("actors") or [])
+                                   if a and a.strip()],
+                        "timeframe": raw_constraints.get("timeframe") or None,
+                        "jurisdiction": raw_constraints.get("jurisdiction") or None,
+                    }
+
                     result = {
                         "hypothetical_document": hyde_doc,
                         "sub_queries": sub_queries,
                         "query_type": query_type,
+                        "type_confidence": type_confidence,
+                        "constraints": constraints,
                     }
-                    log.info("Query understanding: HyDE=%d chars, %d sub-queries, type=%s",
-                             len(hyde_doc) if hyde_doc else 0, len(sub_queries), query_type)
+                    log.info("Query understanding: HyDE=%d chars, %d sub-queries, "
+                             "type=%s (confidence=%s), actors=%s, instrument=%s",
+                             len(hyde_doc) if hyde_doc else 0, len(sub_queries),
+                             query_type, type_confidence,
+                             constraints.get("actors", []),
+                             constraints.get("instrument"))
 
     except Exception as e:
         log.info("Query understanding failed (%s: %s) — falling back to rule-based", type(e).__name__, e)
@@ -464,6 +591,22 @@ def _evidence_pre_gate(
               (["low_diversity"] if diversity_weak else []) + \
               (["low_agreement"] if agreement_weak else [])
 
+    # ── Gate calibration metrics: score distribution stats ──
+    all_scores = sorted(rrf_scores.values(), reverse=True)
+    n = len(all_scores)
+    p25 = all_scores[n // 4] if n >= 4 else (all_scores[-1] if all_scores else 0)
+    p50 = all_scores[n // 2] if n >= 2 else (all_scores[0] if all_scores else 0)
+    p75 = all_scores[n * 3 // 4] if n >= 4 else (all_scores[0] if all_scores else 0)
+    score_distribution = {
+        "count": n,
+        "max": round(all_scores[0], 4) if all_scores else 0,
+        "p75": round(p75, 4),
+        "p50_median": round(p50, 4),
+        "p25": round(p25, 4),
+        "min": round(all_scores[-1], 4) if all_scores else 0,
+        "mean": round(sum(all_scores) / n, 4) if n else 0,
+    }
+
     return {
         "insufficient": insufficient,
         "reason": "+".join(reasons) if reasons else "ok",
@@ -475,6 +618,70 @@ def _evidence_pre_gate(
             "bm25_vec_jaccard": round(jaccard, 3),
             "agreement_weak": agreement_weak,
         },
+        "score_distribution": score_distribution,
+    }
+
+
+# ── Type-aware acceptance bands (derived from observed distributions) ──
+# These define what "healthy" retrieval looks like per query type.
+# Used for diagnostics: is this retrieval within the expected range?
+_TYPE_ACCEPTANCE_BANDS: dict[str, dict] = {
+    "legal_provision": {
+        "min_top_score": 0.03,     # Higher — anchors should be strong matches
+        "min_jaccard": 0.20,       # BM25 and vector should agree on legal text
+        "min_diversity": 2,        # At least 2 sources (treaty + commentary)
+        "expected_median": 0.025,  # Median score typically around here
+    },
+    "comparison": {
+        "min_top_score": 0.02,     # Lower — comparison is inherently scattered
+        "min_jaccard": 0.10,       # Looser — different countries hit different chunks
+        "min_diversity": 3,        # More sources needed for balanced coverage
+        "expected_median": 0.020,
+    },
+    "factual": {
+        "min_top_score": 0.04,     # Highest — factual needs confident top hits
+        "min_jaccard": 0.15,
+        "min_diversity": 2,
+        "expected_median": 0.030,
+    },
+    "analytical": {
+        "min_top_score": 0.03,     # Standard
+        "min_jaccard": 0.12,
+        "min_diversity": 2,
+        "expected_median": 0.025,
+    },
+}
+
+
+def _gate_quality_assessment(gate: dict, query_type: str | None) -> dict:
+    """Compare gate signals against type-aware acceptance bands.
+
+    Returns a quality assessment: within_band (bool), deviations list.
+    """
+    bands = _TYPE_ACCEPTANCE_BANDS.get(query_type or "analytical", _TYPE_ACCEPTANCE_BANDS["analytical"])
+    signals = gate.get("signals", {})
+    dist = gate.get("score_distribution", {})
+
+    deviations: list[str] = []
+    top_score = signals.get("top_rrf_score", 0)
+    jaccard = signals.get("bm25_vec_jaccard", 0)
+    diversity = signals.get("top5_sources", 0)
+    median = dist.get("p50_median", 0)
+
+    if top_score < bands["min_top_score"]:
+        deviations.append(f"top_score={top_score:.4f} < expected {bands['min_top_score']}")
+    if jaccard < bands["min_jaccard"]:
+        deviations.append(f"jaccard={jaccard:.3f} < expected {bands['min_jaccard']}")
+    if diversity < bands["min_diversity"]:
+        deviations.append(f"diversity={diversity} < expected {bands['min_diversity']}")
+    if median < bands["expected_median"] * 0.5:
+        deviations.append(f"median={median:.4f} < expected_min {bands['expected_median'] * 0.5:.4f}")
+
+    return {
+        "within_band": len(deviations) == 0,
+        "query_type": query_type or "analytical",
+        "deviations": deviations,
+        "bands_used": bands,
     }
 
 
@@ -594,6 +801,137 @@ def _classify_query_type_fallback(query: str) -> str:
     return "analytical"
 
 
+# ── Rule-based constraint extraction fallback ──
+_TIMEFRAME_PATTERN = re.compile(
+    r'(?:(?:post|pre|since|before|after|from|until)[\s\-]*)(\d{4})'
+    r'|(\d{4})\s*[-–]\s*(\d{4}|present|today|now)'
+    r'|(\d{4})',
+    re.I,
+)
+_JURISDICTION_PATTERNS: list[tuple[re.Pattern, str]] = [
+    (re.compile(r'\bnorthern\s+sea\s+route\b|\bnsr\b', re.I), 'Northern Sea Route'),
+    (re.compile(r'\bnorthwest\s+passage\b|\bnwp\b', re.I), 'Northwest Passage'),
+    (re.compile(r'\bcontinental\s+shelf\b', re.I), 'continental shelf'),
+    (re.compile(r'\beez\b|\bexclusive\s+economic\s+zone\b', re.I), 'EEZ'),
+    (re.compile(r'\bhigh\s+seas\b', re.I), 'high seas'),
+    (re.compile(r'\bsvalbard\b|\bspitsbergen\b', re.I), 'Svalbard'),
+    (re.compile(r'\bbarents\b', re.I), 'Barents Sea'),
+    (re.compile(r'\bbering\b', re.I), 'Bering Strait'),
+    (re.compile(r'\bbeaufort\b', re.I), 'Beaufort Sea'),
+    (re.compile(r'\blomonosov\b', re.I), 'Lomonosov Ridge'),
+    (re.compile(r'\bgiuk\b', re.I), 'GIUK Gap'),
+]
+
+
+def _extract_constraints_fallback(query: str) -> dict:
+    """Rule-based constraint extraction when LLM query understanding fails.
+
+    Reuses existing helpers:
+    - _QUERY_INSTRUMENT_PATTERNS for instrument detection
+    - _extract_comparison_entities() for actors (canonical country names)
+    - _TIMEFRAME_PATTERN for temporal scope
+    - _JURISDICTION_PATTERNS for jurisdictional context
+
+    Returns dict with keys: instrument, actors, timeframe, jurisdiction.
+    """
+    # Instrument: reuse existing 9-pattern detection
+    instrument = None
+    for pat, inst_name in _QUERY_INSTRUMENT_PATTERNS:
+        if pat.search(query):
+            instrument = inst_name
+            break
+
+    # Actors: reuse comparison entity extraction (handles all countries + aliases)
+    actors = _extract_comparison_entities(query)
+
+    # Timeframe: extract year ranges or relative temporal markers
+    timeframe = None
+    tf_match = _TIMEFRAME_PATTERN.search(query)
+    if tf_match:
+        if tf_match.group(2) and tf_match.group(3):
+            # Range: "1996-present", "2014-2022"
+            timeframe = f"{tf_match.group(2)}-{tf_match.group(3)}"
+        elif tf_match.group(1):
+            # Relative: "post-2022", "since 2014"
+            prefix = query[max(0, tf_match.start() - 10):tf_match.start()].strip().split()[-1] if tf_match.start() > 0 else ""
+            if prefix.lower() in ('post', 'since', 'after', 'from'):
+                timeframe = f"post-{tf_match.group(1)}"
+            elif prefix.lower() in ('pre', 'before', 'until'):
+                timeframe = f"pre-{tf_match.group(1)}"
+            else:
+                timeframe = tf_match.group(1)
+        elif tf_match.group(4):
+            timeframe = tf_match.group(4)
+
+    # Jurisdiction: match known Arctic jurisdictional areas
+    jurisdiction = None
+    for pat, jur_name in _JURISDICTION_PATTERNS:
+        if pat.search(query):
+            jurisdiction = jur_name
+            break
+
+    return {
+        "instrument": instrument,
+        "actors": actors,
+        "timeframe": timeframe,
+        "jurisdiction": jurisdiction,
+    }
+
+
+# ── HyDE drift detection ──
+def _check_hyde_drift(hyde_doc: str, query: str, query_constraints: dict) -> tuple[bool, list[str]]:
+    """Deterministic post-check for HyDE document drift.
+
+    Compares entities/instruments in the HyDE document against those in the query
+    and query_constraints. If HyDE introduces NEW countries, organizations, or
+    treaties not present in the query, drift is detected.
+
+    Returns:
+        (drift_detected: bool, new_entities: list[str])
+    """
+    if not hyde_doc:
+        return False, []
+
+    # Extract entities from the query
+    query_actors = set(a.lower() for a in _extract_comparison_entities(query))
+    # Include LLM-extracted actors too (already normalized)
+    constraint_actors = set(a.lower() for a in (query_constraints.get("actors") or []))
+    all_query_actors = query_actors | constraint_actors
+
+    # Extract instruments from the query
+    query_instruments: set[str] = set()
+    for pat, inst_name in _QUERY_INSTRUMENT_PATTERNS:
+        if pat.search(query):
+            query_instruments.add(inst_name.lower())
+
+    # Also add LLM-extracted instrument
+    qi = query_constraints.get("instrument")
+    if qi:
+        query_instruments.add(qi.lower())
+
+    # Extract entities from the HyDE document
+    hyde_actors = set(a.lower() for a in _extract_comparison_entities(hyde_doc))
+
+    # Extract instruments from HyDE
+    hyde_instruments: set[str] = set()
+    for pat, inst_name in _QUERY_INSTRUMENT_PATTERNS:
+        if pat.search(hyde_doc):
+            hyde_instruments.add(inst_name.lower())
+
+    # Check for NEW entities/instruments in HyDE not in query
+    new_actors = hyde_actors - all_query_actors
+    new_instruments = hyde_instruments - query_instruments
+
+    # Filter out "Arctic Council" as it's a domain-generic term that often appears
+    new_actors.discard("arctic council")
+
+    new_entities = sorted(new_actors | new_instruments)
+
+    if new_entities:
+        return True, new_entities
+    return False, []
+
+
 # ── Query-type routing profiles ──
 # Each profile adjusts retrieval behavior for optimal results per query type.
 _QUERY_ROUTING_PROFILES: dict[str, dict] = {
@@ -626,6 +964,15 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "max_per_source": 4,
     },
 }
+
+# ── Dual-profile routing: secondary type for low-confidence classifications ──
+_SECONDARY_TYPE: dict[str, str] = {
+    "legal_provision": "analytical",
+    "analytical": "factual",
+    "comparison": "analytical",
+    "factual": "analytical",
+}
+_SECONDARY_RRF_WEIGHT = 0.5  # secondary profile contributes at 50% weight
 
 
 def _extract_query_constraints(query: str) -> dict:
@@ -746,6 +1093,163 @@ def _needs_expansion(chunk_text: str) -> bool:
     return False
 
 
+# ── Legal anchor detection for legal_provision queries ──
+_LEGAL_REF_PATTERN = re.compile(
+    r'\b(?:articles?|art\.?)\s+(\d+(?:\s*[\(\)a-z0-9,]+)*)'
+    r'|\b(?:sections?|sec\.?)\s+(\d+(?:\.\d+)*(?:\s*[\(\)a-z0-9,]+)*)'
+    r'|\b(?:paragraphs?|para\.?)\s+(\d+(?:\.\d+)*)',
+    re.I,
+)
+_LEGAL_REF_MULTI = re.compile(
+    r'\b(?:articles?|art\.?)\s+(\d+)\s+(?:and|,)\s+(\d+)',
+    re.I,
+)
+# Flexible matching: "article 234" matches "Art. 234", "Article 234", etc.
+_LEGAL_REF_FLEXIBLE = re.compile(
+    r'(?:articles?|art\.?)\s*\.?\s*{ref}|(?:sections?|sec\.?)\s*\.?\s*{ref}|(?:paragraphs?|para\.?)\s*\.?\s*{ref}',
+    re.I,
+)
+
+
+def _extract_legal_references(text: str) -> list[str]:
+    """Extract legal article/section/paragraph references from text.
+
+    Normalizes to base refs: "article 234(1)(a)" → "article 234".
+    Handles "Articles 56 and 58" → ["article 56", "article 58"].
+    Returns de-duplicated list of normalized reference strings.
+    """
+    refs: list[str] = []
+    seen: set[str] = set()
+
+    # Handle "Articles X and Y" patterns first
+    for m in _LEGAL_REF_MULTI.finditer(text):
+        for num in (m.group(1), m.group(2)):
+            ref = f"article {num}"
+            if ref not in seen:
+                refs.append(ref)
+                seen.add(ref)
+
+    # Handle individual references
+    for m in _LEGAL_REF_PATTERN.finditer(text):
+        if m.group(1):
+            # Article reference — extract base number
+            base_num = re.match(r'(\d+)', m.group(1))
+            if base_num:
+                ref = f"article {base_num.group(1)}"
+        elif m.group(2):
+            base_num = re.match(r'(\d+(?:\.\d+)*)', m.group(2))
+            if base_num:
+                ref = f"section {base_num.group(1)}"
+        elif m.group(3):
+            base_num = re.match(r'(\d+(?:\.\d+)*)', m.group(3))
+            if base_num:
+                ref = f"paragraph {base_num.group(1)}"
+        else:
+            continue
+        if ref not in seen:
+            refs.append(ref)
+            seen.add(ref)
+
+    return refs
+
+
+def _chunk_has_legal_ref(chunk_text: str, ref: str) -> bool:
+    """Check if a chunk text contains a legal reference using flexible matching.
+
+    "article 234" matches "Art. 234", "Article 234", "art 234", etc.
+    """
+    # Parse ref into type + number
+    parts = ref.split(maxsplit=1)
+    if len(parts) != 2:
+        return False
+    ref_num = re.escape(parts[1])
+    # Build flexible pattern
+    pat = re.compile(
+        rf'\b(?:articles?|art\.?)\s*\.?\s*{ref_num}\b'
+        if parts[0].startswith('article') else
+        rf'\b(?:sections?|sec\.?)\s*\.?\s*{ref_num}\b'
+        if parts[0].startswith('section') else
+        rf'\b(?:paragraphs?|para\.?)\s*\.?\s*{ref_num}\b',
+        re.I,
+    )
+    return bool(pat.search(chunk_text))
+
+
+_PRIMARY_SOURCE_DOC_TYPES = frozenset({"treaty_text", "statute_regulation"})
+
+
+def _has_legal_anchor(
+    query: str,
+    sorted_merged: list[dict],
+    con,
+    top_k: int = 10,
+) -> dict:
+    """Check if top-k retrieved chunks contain the actual legal text for referenced articles.
+
+    Returns structured result:
+        {
+            "applicable": bool,       # False if no legal refs in query
+            "refs_found": [...],       # refs with at least one primary-source hit
+            "refs_missing": [...],     # refs without primary-source hit
+            "anchor_found": bool,      # True if ALL refs have at least one hit
+        }
+    """
+    legal_refs = _extract_legal_references(query)
+    if not legal_refs:
+        return {
+            "applicable": False,
+            "refs_found": [],
+            "refs_missing": [],
+            "anchor_found": True,  # Not applicable = pass
+        }
+
+    # Resolve primary source IDs (treaty_text, statute_regulation)
+    primary_source_ids = _resolve_doc_type_source_ids(con, list(_PRIMARY_SOURCE_DOC_TYPES))
+
+    top_chunks = sorted_merged[:top_k]
+    refs_found: list[str] = []
+    refs_missing: list[str] = []
+    anchor_chunk_ids: list[str] = []  # chunk_ids containing primary-source legal text
+
+    for ref in legal_refs:
+        found = False
+        for chunk in top_chunks:
+            if chunk.get("source_id") in primary_source_ids:
+                if _chunk_has_legal_ref(chunk.get("text", ""), ref):
+                    found = True
+                    cid = chunk.get("chunk_id", "")
+                    if cid and cid not in anchor_chunk_ids:
+                        anchor_chunk_ids.append(cid)
+                    break
+        if found:
+            refs_found.append(ref)
+        else:
+            refs_missing.append(ref)
+
+    return {
+        "applicable": True,
+        "refs_found": refs_found,
+        "refs_missing": refs_missing,
+        "anchor_found": len(refs_missing) == 0,
+        "anchor_chunk_ids": anchor_chunk_ids,
+    }
+
+
+def _build_anchor_corrective_query(instrument: str | None, missed_refs: list[str]) -> str:
+    """Build targeted BM25 query for missing legal references.
+
+    Examples:
+        ("UNCLOS", ["article 234", "article 76"]) → "UNCLOS article 234 article 76 text"
+        (None, ["article 234"]) → "article 234 text"
+    """
+    parts: list[str] = []
+    if instrument:
+        parts.append(instrument)
+    parts.extend(missed_refs)
+    parts.append("text")
+    return " ".join(parts)
+
+
 _VEC_RRF_WEIGHT = 1.5  # Vector results weighted 1.5x in RRF fusion (Anthropic research validated)
 
 
@@ -802,18 +1306,39 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
     # ── LLM query understanding (HyDE + decomposition + type classification) or rule-based fallback ──
     qu_result = _query_understanding(query)
     hyde_doc = None
+    type_confidence = "medium"
+    qu_constraints = {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None}
     if qu_result:
         query_variants = qu_result["sub_queries"]
         hyde_doc = qu_result.get("hypothetical_document")
         query_type = qu_result.get("query_type", "analytical")
+        type_confidence = qu_result.get("type_confidence", "medium")
+        qu_constraints = qu_result.get("constraints", qu_constraints)
         qu_mode = "llm"
     else:
         query_variants = _rewrite_queries_fallback(query)
         query_type = _classify_query_type_fallback(query)
         qu_mode = "rule_based"
 
+    # ── Constraint extraction: UNION LLM + rule-based actors, merge other fields ──
+    regex_constraints = _extract_constraints_fallback(query)
+    full_constraints = {
+        # LLM takes precedence for instrument/timeframe/jurisdiction; regex as fallback
+        "instrument": qu_constraints.get("instrument") or regex_constraints.get("instrument"),
+        "timeframe": qu_constraints.get("timeframe") or regex_constraints.get("timeframe"),
+        "jurisdiction": qu_constraints.get("jurisdiction") or regex_constraints.get("jurisdiction"),
+        # Actors: UNION of LLM + regex, deduplicated
+        "actors": sorted(
+            set(a.strip() for a in (qu_constraints.get("actors") or []) if a and a.strip())
+            | set(regex_constraints.get("actors") or [])
+        ),
+    }
+
+    if type_confidence == "low":
+        log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
+
     # ── Apply query-type routing profile ──
-    from app.config import QUERY_ROUTING_ENABLED
+    from app.config import QUERY_ROUTING_ENABLED, DUAL_PROFILE_ENABLED
     if QUERY_ROUTING_ENABLED:
         profile = _QUERY_ROUTING_PROFILES.get(query_type, _QUERY_ROUTING_PROFILES["analytical"])
     else:
@@ -842,6 +1367,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         total_vec_hits = 0
         primary_bm25_ids: list[str] = []
         primary_vec_ids: list[str] = []
+        hyde_drift_detected = False
+        hyde_drift_entities: list[str] = []
 
         for q_idx, q_variant in enumerate(query_variants):
             expanded = _expand_query(q_variant)
@@ -852,7 +1379,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 bm25_rows = con.execute(
                     """
                     SELECT s.source_id, s.title, s.canonical_url,
-                           c.chunk_id, c.text, c.location, c.parent_chunk_id
+                           c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
                     FROM chunks_fts f
                     JOIN chunks c ON c.rowid = f.rowid
                     JOIN sources s ON s.source_id = c.source_id
@@ -875,9 +1402,20 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         "canonical_url": r["canonical_url"], "chunk_id": cid,
                         "text": r["text"], "location": r["location"],
                         "parent_chunk_id": r["parent_chunk_id"],
+                        "published_year": r["published_year"],
+                        "fetched_at": r["fetched_at"],
                     }
             if q_idx == 0:
                 primary_bm25_ids = [r["chunk_id"] for r in bm25_rows]
+
+            # ── HyDE drift check (first variant only, before vector embedding) ──
+            if q_idx == 0 and hyde_doc:
+                hyde_drift_detected, hyde_drift_entities = _check_hyde_drift(
+                    hyde_doc, query, full_constraints)
+                if hyde_drift_detected:
+                    log.warning("hyde_drift: new entities %s — falling back to query embedding",
+                                hyde_drift_entities)
+                    hyde_doc = None  # Fall back to embedding the original question
 
             # Vector retrieval — use HyDE embedding when available (first variant only)
             if has_embeddings:
@@ -906,7 +1444,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         if missing_ids:
             placeholders = ','.join('?' for _ in missing_ids)
             rows = con.execute(
-                f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id
+                f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
                     FROM chunks c JOIN sources s ON s.source_id = c.source_id
                     WHERE c.chunk_id IN ({placeholders})""",
                 missing_ids,
@@ -918,7 +1456,100 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     "canonical_url": row["canonical_url"], "chunk_id": cid,
                     "text": row["text"], "location": row["location"],
                     "parent_chunk_id": row["parent_chunk_id"],
+                    "published_year": row["published_year"],
+                    "fetched_at": row["fetched_at"],
                 }
+
+        # ── Dual-profile secondary retrieval (low confidence → try secondary type) ──
+        dual_profile_used = False
+        secondary_type = None
+        secondary_added_candidates = 0
+
+        if (DUAL_PROFILE_ENABLED and QUERY_ROUTING_ENABLED
+                and type_confidence == "low"
+                and query_type in _SECONDARY_TYPE):
+            secondary_type = _SECONDARY_TYPE[query_type]
+            sec_profile = _QUERY_ROUTING_PROFILES.get(secondary_type, _QUERY_ROUTING_PROFILES["analytical"])
+            sec_fetch_k = min(max(4, int(k * sec_profile["fetch_k_multiplier"])), 80)
+            log.info("dual_profile: confidence=%s, primary=%s, secondary=%s, sec_fetch_k=%d",
+                     type_confidence, query_type, secondary_type, sec_fetch_k)
+
+            # Run BM25 + vector with secondary profile's fetch_k, 0.5x RRF weight
+            for sq_idx, sq_variant in enumerate(query_variants[:3]):  # cap at 3 variants
+                s_expanded = _expand_query(sq_variant)
+                s_fts_q = _sanitize_fts_query(s_expanded)
+                try:
+                    s_bm25_rows = con.execute(
+                        """SELECT s.source_id, s.title, s.canonical_url,
+                                  c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
+                           FROM chunks_fts f
+                           JOIN chunks c ON c.rowid = f.rowid
+                           JOIN sources s ON s.source_id = c.source_id
+                           WHERE chunks_fts MATCH ?
+                           ORDER BY bm25(chunks_fts)
+                           LIMIT ?""",
+                        (s_fts_q, sec_fetch_k),
+                    ).fetchall()
+                except Exception:
+                    s_bm25_rows = []
+
+                for rank, r in enumerate(s_bm25_rows):
+                    cid = r["chunk_id"]
+                    rrf_scores[cid] = rrf_scores.get(cid, 0) + _SECONDARY_RRF_WEIGHT / (RRF_K + rank + 1)
+                    if cid not in chunk_data:
+                        chunk_data[cid] = {
+                            "source_id": r["source_id"], "title": r["title"],
+                            "canonical_url": r["canonical_url"], "chunk_id": cid,
+                            "text": r["text"], "location": r["location"],
+                            "parent_chunk_id": r["parent_chunk_id"],
+                        "published_year": r["published_year"],
+                        "fetched_at": r["fetched_at"],
+                        }
+                        secondary_added_candidates += 1
+
+                if has_embeddings:
+                    s_emb = _get_query_embedding(sq_variant)
+                    if s_emb is not None:
+                        saved_factory = con.row_factory
+                        try:
+                            con.row_factory = None
+                            s_vec_results = _vector_search(con, s_emb, db_path, k=sec_fetch_k)
+                        finally:
+                            con.row_factory = saved_factory
+                        s_vec_sorted = sorted(s_vec_results, key=lambda x: -x[1])
+                        for rank, (cid, _) in enumerate(s_vec_sorted):
+                            rrf_scores[cid] = rrf_scores.get(cid, 0) + (
+                                _SECONDARY_RRF_WEIGHT * _VEC_RRF_WEIGHT / (RRF_K + rank + 1)
+                            )
+
+            # Re-fetch any new chunk_data from secondary retrieval
+            s_missing = [cid for cid in rrf_scores if cid not in chunk_data]
+            if s_missing:
+                s_ph = ','.join('?' for _ in s_missing)
+                s_rows = con.execute(
+                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
+                        FROM chunks c JOIN sources s ON s.source_id = c.source_id
+                        WHERE c.chunk_id IN ({s_ph})""",
+                    s_missing,
+                ).fetchall()
+                for row in s_rows:
+                    cid = row["chunk_id"]
+                    chunk_data[cid] = {
+                        "source_id": row["source_id"], "title": row["title"],
+                        "canonical_url": row["canonical_url"], "chunk_id": cid,
+                        "text": row["text"], "location": row["location"],
+                        "parent_chunk_id": row["parent_chunk_id"],
+                    "published_year": row["published_year"],
+                    "fetched_at": row["fetched_at"],
+                    }
+                    secondary_added_candidates += 1
+
+            # Use max(primary_k, secondary_k) for final effective_k
+            sec_effective_k = max(4, int(k * sec_profile["k_multiplier"]))
+            effective_k = max(effective_k, sec_effective_k)
+            dual_profile_used = True
+            log.info("dual_profile: added %d new candidates, effective_k=%d",
+                     secondary_added_candidates, effective_k)
 
         # Build merged dict with RRF hybrid scores
         merged: dict[str, dict] = {}
@@ -926,9 +1557,9 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             if cid in chunk_data:
                 merged[cid] = {**chunk_data[cid], "hybrid_score": score}
 
-        # Pre-compute query constraints (reused by authority-first, instrument boost/filter)
+        # Use full_constraints (LLM + regex union) — backward-compatible "instrument" key
         from app.config import AUTHORITY_FIRST_ENABLED, METADATA_FILTER_ENABLED
-        query_constraints = _extract_query_constraints(query)
+        query_constraints = full_constraints
 
         # Initialize authority-first diagnostics
         authority_first_mode = False
@@ -1078,7 +1709,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         c_bm25_rows = con.execute(
                             """
                             SELECT s.source_id, s.title, s.canonical_url,
-                                   c.chunk_id, c.text, c.location, c.parent_chunk_id
+                                   c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
                             FROM chunks_fts f
                             JOIN chunks c ON c.rowid = f.rowid
                             JOIN sources s ON s.source_id = c.source_id
@@ -1100,6 +1731,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                                 "canonical_url": r["canonical_url"], "chunk_id": cid,
                                 "text": r["text"], "location": r["location"],
                                 "parent_chunk_id": r["parent_chunk_id"],
+                        "published_year": r["published_year"],
+                        "fetched_at": r["fetched_at"],
                             }
 
                     # Corrective vector search
@@ -1121,7 +1754,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 if c_missing:
                     c_ph = ','.join('?' for _ in c_missing)
                     c_rows = con.execute(
-                        f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id
+                        f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
                             FROM chunks c JOIN sources s ON s.source_id = c.source_id
                             WHERE c.chunk_id IN ({c_ph})""",
                         c_missing,
@@ -1133,6 +1766,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                             "canonical_url": row["canonical_url"], "chunk_id": cid,
                             "text": row["text"], "location": row["location"],
                             "parent_chunk_id": row["parent_chunk_id"],
+                    "published_year": row["published_year"],
+                    "fetched_at": row["fetched_at"],
                         }
 
                 # Rebuild merged with updated RRF scores
@@ -1159,6 +1794,62 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 else:
                     log.info("pre_gate: corrective retrieval still insufficient")
 
+            # ── Place 1: Anchor corrective rescue (last chance before insufficient_evidence) ──
+            if not corrective_succeeded and query_type == "legal_provision":
+                anchor_refs = _extract_legal_references(query)
+                if anchor_refs:
+                    anchor_instrument = full_constraints.get("instrument")
+                    anchor_query = _build_anchor_corrective_query(anchor_instrument, anchor_refs)
+                    anchor_fts = _sanitize_fts_query(anchor_query)
+                    log.info("anchor_rescue: trying BM25 corrective with: %s", anchor_query[:80])
+                    try:
+                        anchor_rows = con.execute(
+                            """SELECT s.source_id, s.title, s.canonical_url,
+                                      c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
+                               FROM chunks_fts f
+                               JOIN chunks c ON c.rowid = f.rowid
+                               JOIN sources s ON s.source_id = c.source_id
+                               WHERE chunks_fts MATCH ?
+                               ORDER BY bm25(chunks_fts)
+                               LIMIT ?""",
+                            (anchor_fts, fetch_k),
+                        ).fetchall()
+                    except Exception:
+                        anchor_rows = []
+
+                    if anchor_rows:
+                        for rank, r in enumerate(anchor_rows):
+                            cid = r["chunk_id"]
+                            rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+                            if cid not in chunk_data:
+                                chunk_data[cid] = {
+                                    "source_id": r["source_id"], "title": r["title"],
+                                    "canonical_url": r["canonical_url"], "chunk_id": cid,
+                                    "text": r["text"], "location": r["location"],
+                                    "parent_chunk_id": r["parent_chunk_id"],
+                        "published_year": r["published_year"],
+                        "fetched_at": r["fetched_at"],
+                                }
+                        # Rebuild merged
+                        merged = {}
+                        for cid, score in rrf_scores.items():
+                            if cid in chunk_data:
+                                merged[cid] = {**chunk_data[cid], "hybrid_score": score}
+                        if country_filter:
+                            merged, country_pass = _apply_country_filter(merged, country_source_ids)
+                        # Re-check pre-gate
+                        a_filtered_rrf = {cid: s for cid, s in rrf_scores.items() if cid in merged} if country_filter else rrf_scores
+                        a_sorted = sorted(merged.values(), key=lambda x: -x["hybrid_score"])
+                        gate3 = _evidence_pre_gate(
+                            a_filtered_rrf, primary_bm25_ids, primary_vec_ids, a_sorted
+                        )
+                        if not gate3["insufficient"]:
+                            gate = gate3
+                            corrective_succeeded = True
+                            log.info("anchor_rescue: SUCCEEDED — continuing with merged results")
+                        else:
+                            log.info("anchor_rescue: still insufficient after anchor corrective")
+
             if not corrective_succeeded:
                 return EvidencePack(
                     sources=[], chunks=[],
@@ -1170,6 +1861,57 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         "corrective_attempted": bool(corrective_query and corrective_query.strip().lower() != query.strip().lower()),
                     },
                 )
+
+        # ── Place 2: Anchor post-gate quality check (legal_provision with article refs) ──
+        legal_anchor_result = {"applicable": False, "refs_found": [], "refs_missing": [], "anchor_found": True}
+        legal_anchor_corrective = False
+        if query_type == "legal_provision":
+            sorted_for_anchor = sorted(merged.values(), key=lambda x: -x["hybrid_score"])
+            legal_anchor_result = _has_legal_anchor(query, sorted_for_anchor, con, top_k=10)
+            if legal_anchor_result["applicable"] and not legal_anchor_result["anchor_found"]:
+                # Missing anchor: run targeted BM25 corrective for missing refs
+                missed_refs = legal_anchor_result["refs_missing"]
+                anchor_instrument = full_constraints.get("instrument")
+                anchor_q = _build_anchor_corrective_query(anchor_instrument, missed_refs)
+                anchor_fts = _sanitize_fts_query(anchor_q)
+                log.info("anchor_postgate: missing refs=%s, corrective query=%s", missed_refs, anchor_q[:80])
+                try:
+                    a2_rows = con.execute(
+                        """SELECT s.source_id, s.title, s.canonical_url,
+                                  c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at
+                           FROM chunks_fts f
+                           JOIN chunks c ON c.rowid = f.rowid
+                           JOIN sources s ON s.source_id = c.source_id
+                           WHERE chunks_fts MATCH ?
+                           ORDER BY bm25(chunks_fts)
+                           LIMIT ?""",
+                        (anchor_fts, fetch_k),
+                    ).fetchall()
+                except Exception:
+                    a2_rows = []
+
+                if a2_rows:
+                    for rank, r in enumerate(a2_rows):
+                        cid = r["chunk_id"]
+                        rrf_scores[cid] = rrf_scores.get(cid, 0) + 1.0 / (RRF_K + rank + 1)
+                        if cid not in chunk_data:
+                            chunk_data[cid] = {
+                                "source_id": r["source_id"], "title": r["title"],
+                                "canonical_url": r["canonical_url"], "chunk_id": cid,
+                                "text": r["text"], "location": r["location"],
+                                "parent_chunk_id": r["parent_chunk_id"],
+                        "published_year": r["published_year"],
+                        "fetched_at": r["fetched_at"],
+                            }
+                    # Rebuild merged
+                    merged = {}
+                    for cid, score in rrf_scores.items():
+                        if cid in chunk_data:
+                            merged[cid] = {**chunk_data[cid], "hybrid_score": score}
+                    if country_filter:
+                        merged, country_pass = _apply_country_filter(merged, country_source_ids)
+                    legal_anchor_corrective = True
+                    log.info("anchor_postgate: added %d corrective chunks", len(a2_rows))
 
         # ── Parent-child expansion: windowed context (heading + best child ± 2 siblings) ──
         # Better than full parent: stays in the same legal section, avoids importing
@@ -1303,9 +2045,16 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
 
         seen_chunks.add(cid)
         source_counts[sid] += 1
+        # Build publish_date from published_year (integer) → "YYYY-07-01" (mid-year estimate)
+        _pub_year = r.get("published_year")
+        _pub_date = f"{_pub_year}-07-01" if _pub_year else None
+        _fetched = r.get("fetched_at")
         sources_map.setdefault(
             sid,
-            Source(source_id=sid, title=r["title"], canonical_url=r["canonical_url"], tier="curated"),
+            Source(
+                source_id=sid, title=r["title"], canonical_url=r["canonical_url"],
+                tier="curated", publish_date=_pub_date, fetched_at=_fetched,
+            ),
         )
         try:
             loc = json.loads(r["location"]) if r["location"] else {"type": "html"}
@@ -1351,6 +2100,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "retrieval_mode": retrieval_mode,
             "query_understanding": qu_mode,
             "query_type": query_type,
+            "type_confidence": type_confidence,
             "instrument_detected": query_constraints.get("instrument"),
             "instrument_hard_filter": instrument_hard_filter,
             "instrument_hard_filter_reason": instrument_hard_filter_reason,
@@ -1361,12 +2111,27 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "authority_first_reason": authority_first_reason,
             "query_constraints": query_constraints,
             "hyde_used": bool(hyde_doc),
+            "hyde_drift_detected": hyde_drift_detected,
+            "hyde_drift_entities": hyde_drift_entities,
             "vec_rrf_weight": _VEC_RRF_WEIGHT,
             "query_variants": len(query_variants),
             "expansion_terms": expansion_terms[:200] if expansion_terms else "",
             "top_chunks": top5_info,
             "source_contribution": source_contrib,
+            "gate_reason": gate["reason"],
             "gate_signals": gate["signals"],
+            "gate_score_distribution": gate.get("score_distribution", {}),
+            "gate_quality": _gate_quality_assessment(gate, query_type),
             "country_filter_pass": country_pass,
+            "dual_profile_used": dual_profile_used,
+            "secondary_type": secondary_type,
+            "secondary_added_candidates": secondary_added_candidates,
+            "secondary_weight": _SECONDARY_RRF_WEIGHT if dual_profile_used else None,
+            "legal_anchor_applicable": legal_anchor_result.get("applicable", False),
+            "legal_anchor_found": legal_anchor_result.get("anchor_found", True),
+            "legal_anchor_refs_found": legal_anchor_result.get("refs_found", []),
+            "legal_anchor_refs_missing": legal_anchor_result.get("refs_missing", []),
+            "legal_anchor_anchor_chunk_ids": legal_anchor_result.get("anchor_chunk_ids", []),
+            "legal_anchor_corrective": legal_anchor_corrective,
         },
     )
