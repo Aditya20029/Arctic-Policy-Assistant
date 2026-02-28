@@ -69,7 +69,9 @@ CURATED_TIMEOUT_S = _safe_float("CURATED_TIMEOUT_S", "2.0")
 WEB_TIMEOUT_S = _safe_float("WEB_TIMEOUT_S", "6.0")
 ANSWER_TIMEOUT_S = _safe_float("ANSWER_TIMEOUT_S", "30.0")
 VERIFY_TIMEOUT_S = _safe_float("VERIFY_TIMEOUT_S", "10.0")
-SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "120.0")
+SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "300.0")
+EVAL_TIMEOUT_S = _safe_float("EVAL_TIMEOUT_S", "180.0")
+EVAL_CONCURRENCY = _safe_int("EVAL_CONCURRENCY", "3")
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
@@ -93,7 +95,7 @@ METADATA_FILTER_ENABLED = os.getenv("METADATA_FILTER_ENABLED", "true").lower() i
 AUTHORITY_FIRST_ENABLED = os.getenv("AUTHORITY_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
 CLAIM_AUDIT_ENABLED = os.getenv("CLAIM_AUDIT_ENABLED", "true").lower() in ("true", "1", "yes")
 CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "12.0")
-EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "16")
+EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "4")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Retrieval tuning

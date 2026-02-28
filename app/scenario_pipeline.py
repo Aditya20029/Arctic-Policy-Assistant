@@ -17,7 +17,7 @@ from app.config import (
     OPENAI_API_KEY, CURATED_DB_PATH,
     EVALUATOR_MODEL, COMPOSER_MODEL,
     COMPOSER_REASONING_EFFORT, EVALUATOR_REASONING_EFFORT,
-    SCENARIO_TIMEOUT_S, RERANK_ENABLED,
+    SCENARIO_TIMEOUT_S, RERANK_ENABLED, EVAL_TIMEOUT_S, EVAL_CONCURRENCY,
     EVAL_BATCH_SIZE, SCENARIO_MAX_CHUNKS, MAX_OBJ_PER_COUNTRY, MIN_CONFIDENCE, MAX_WEB_QUERIES,
     load_allowlist_domains, VALID_COUNTRIES, normalize_country,
     CLAIM_AUDIT_ENABLED, CLAIM_AUDIT_TIMEOUT_S,
@@ -458,26 +458,28 @@ async def run_scenario_pipeline(
             if reasoning_list:
                 summarizer_reasoning.extend([f"[{country}] {r}" for r in reasoning_list])
 
-    # Evaluate in parallel batches — each with its own timeout
-    EVAL_TIMEOUT_S = 45.0  # per-batch timeout; prevents one slow batch from blocking the pipeline
+    # Evaluate in batches — semaphore limits concurrency to avoid API rate-limit cascades
+    logger.info(f"  ├ Eval config: batch_size={EVAL_BATCH_SIZE}, concurrency={EVAL_CONCURRENCY}, timeout={EVAL_TIMEOUT_S}s, countries={len(by_country)}")
+    eval_semaphore = asyncio.Semaphore(EVAL_CONCURRENCY)
 
     async def _eval_with_timeout(batch, country_evidence, batch_label: str):
-        try:
-            return await asyncio.wait_for(
-                evaluate_objectives(OPENAI_API_KEY, EVALUATOR_MODEL, scenario_summary, actions, batch, country_evidence[:15], valid_source_ids),
-                timeout=EVAL_TIMEOUT_S,
-            )
-        except Exception as e:
-            logger.info(f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}")
-            # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch
-            fallback = [{
-                "objective_id": obj["objective_id"], "country": obj["country"],
-                "agency": obj["agency"], "objective_text": obj["objective_text"],
-                "verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.0,
-                "evidence_quote": "", "citations": [],
-                "reasoning": f"Evaluation timed out ({type(e).__name__}).",
-            } for obj in batch]
-            return fallback, []
+        async with eval_semaphore:
+            try:
+                return await asyncio.wait_for(
+                    evaluate_objectives(OPENAI_API_KEY, EVALUATOR_MODEL, scenario_summary, actions, batch, country_evidence[:15], valid_source_ids),
+                    timeout=EVAL_TIMEOUT_S,
+                )
+            except Exception as e:
+                logger.info(f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}")
+                # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch
+                fallback = [{
+                    "objective_id": obj["objective_id"], "country": obj["country"],
+                    "agency": obj["agency"], "objective_text": obj["objective_text"],
+                    "verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.0,
+                    "evidence_quote": "", "citations": [],
+                    "reasoning": f"Evaluation timed out ({type(e).__name__}).",
+                } for obj in batch]
+                return fallback, []
 
     eval_tasks = []
     for country, country_objs in by_country.items():
