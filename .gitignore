@@ -58,6 +58,8 @@ hs_err_*.log
 
 # ── Database / index files ───────────────────────────────────────────
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 *.faiss
@@ -65,6 +67,8 @@ hs_err_*.log
 eval_runs/
 policy-bot-eval-poc/
 data/archive/
+data/gdrive_db/
+data/gdrive_docs/
 
 # ── Secrets ───────────────────────────────────────────────────────────
 *.pem
