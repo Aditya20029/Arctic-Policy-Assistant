@@ -210,22 +210,28 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
   // Initialize Leaflet map
   useEffect(() => {
-    if (!mapContainerRef.current || mapRef.current) return;
+    const container = mapContainerRef.current;
+    if (!container) return;
 
-    const map = L.map(mapContainerRef.current, {
-      center: [75, 0],
+    // Clean up prior Leaflet instance (React strict-mode double-mount safety)
+    if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
+    delete (container as any)._leaflet_id;
+
+    const map = L.map(container, {
+      center: [72, 0],
       zoom: 3,
-      minZoom: 3,
+      minZoom: 2,
       maxZoom: 8,
       zoomControl: false,
       attributionControl: false,
+      worldCopyJump: false,
       maxBounds: [[-85, -200], [90, 200]],
       maxBoundsViscosity: 1.0,
     });
 
     // Tile layer — swapped by theme effect below
     tileRef.current = L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",
+      "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
       { subdomains: "abcd", maxZoom: 19 },
     ).addTo(map);
 
@@ -255,7 +261,16 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
     mapRef.current = map;
 
+    // Ensure correct sizing after DOM layout settles
+    const rafId = requestAnimationFrame(() => {
+      if (mapRef.current === map) {
+        map.invalidateSize();
+        map.setView([72, 0], 3);
+      }
+    });
+
     return () => {
+      cancelAnimationFrame(rafId);
       map.remove();
       mapRef.current = null;
     };
@@ -266,11 +281,20 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
     const map = mapRef.current;
     if (!map) return;
     const url = isDark
-      ? "https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png"
-      : "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
+      ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
     if (tileRef.current) map.removeLayer(tileRef.current);
     tileRef.current = L.tileLayer(url, { subdomains: "abcd", maxZoom: 19 }).addTo(map);
+    map.invalidateSize();
   }, [isDark]);
+
+  // Resize map when side panel opens/closes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const timer = setTimeout(() => map.invalidateSize(), 350);
+    return () => clearTimeout(timer);
+  }, [panelOpen]);
 
   // Add/update country markers
   useEffect(() => {
@@ -526,7 +550,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
               <ZoomOut size={16} />
             </button>
             <button
-              onClick={() => mapRef.current?.flyTo([75, 0], 3, { duration: 1 })}
+              onClick={() => mapRef.current?.flyTo([72, 0], 3, { duration: 1 })}
               className="arctic-map-btn"
               title="Reset View"
             >
@@ -592,12 +616,12 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
         <AnimatePresence>
           {panelOpen && (
             <motion.div
-              initial={{ opacity: 0, x: 20, width: 0 }}
-              animate={{ opacity: 1, x: 0, width: 320 }}
-              exit={{ opacity: 0, x: 20, width: 0 }}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.3 }}
-              className="flex-shrink-0 overflow-hidden rounded-2xl"
-              style={{ border: "1px solid var(--border-color)", boxShadow: "var(--card-shadow)", width: 320 }}
+              className="w-[300px] flex-shrink-0 overflow-hidden rounded-2xl"
+              style={{ border: "1px solid var(--border-color)", boxShadow: "var(--card-shadow)" }}
             >
               <div className="flex h-full flex-col bg-[var(--surface)]">
                 {/* Panel Header */}
