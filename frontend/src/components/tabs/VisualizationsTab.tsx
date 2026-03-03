@@ -353,53 +353,64 @@ export default function VisualizationsTab() {
       <div className="grid gap-6 lg:grid-cols-3">
         <VizCard title="Top Agencies" icon={<Building2 size={15} strokeWidth={1.5} />} badge={`${Object.keys(agencyStats).length} total`} idx={8}>
           {topAgencies.length > 0 ? (
-            <>
-              <div className="flex items-end gap-2" style={{ height: 150 }}>
-                {topAgencies.map(([name, s], ai) => (
+            <div className="flex flex-col gap-2.5">
+              {topAgencies.map(([name, s], ai) => {
+                const satW = (s.sat / maxAgency) * 100;
+                const conW = (s.con / maxAgency) * 100;
+                const othW = (s.other / maxAgency) * 100;
+                return (
                   <motion.div
                     key={name}
-                    className="group flex flex-1 flex-col items-center gap-1 h-full"
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: ai * 0.05, duration: 0.4, ease: EASE }}
+                    className="group flex items-center gap-3"
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: ai * 0.04, duration: 0.4, ease: EASE }}
                   >
-                    <span className="font-mono text-[9px] font-bold text-[var(--dim)] transition-colors group-hover:text-[var(--muted)]">{s.total}</span>
-                    <div className="flex flex-1 w-full flex-col justify-end gap-px rounded-t-md overflow-hidden">
-                      {s.other > 0 && (
+                    <span className="w-[110px] flex-shrink-0 truncate text-right text-[10px] font-medium text-[var(--dim)] transition-colors group-hover:text-[var(--muted)]" title={name}>
+                      {name}
+                    </span>
+                    <div className="flex flex-1 items-center gap-px overflow-hidden rounded-md" style={{ height: 16, background: "var(--glass-bg)" }}>
+                      {s.sat > 0 && (
                         <motion.div
-                          initial={{ height: 0 }}
-                          animate={{ height: `${(s.other / maxAgency * 100).toFixed(0)}%` }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${satW}%` }}
                           transition={{ duration: 0.6, delay: ai * 0.04, ease: EASE }}
-                          className="rounded-t-md"
-                          style={{ background: "#6B7280", minHeight: 2 }}
+                          className="h-full"
+                          style={{ background: "linear-gradient(90deg, #22C55E, #16A34A)", minWidth: 3 }}
                         />
                       )}
                       {s.con > 0 && (
                         <motion.div
-                          initial={{ height: 0 }}
-                          animate={{ height: `${(s.con / maxAgency * 100).toFixed(0)}%` }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${conW}%` }}
                           transition={{ duration: 0.6, delay: ai * 0.04 + 0.05, ease: EASE }}
-                          style={{ background: "linear-gradient(180deg, #EF4444, #DC2626)", minHeight: 2 }}
+                          className="h-full"
+                          style={{ background: "linear-gradient(90deg, #EF4444, #DC2626)", minWidth: 3 }}
                         />
                       )}
-                      {s.sat > 0 && (
+                      {s.other > 0 && (
                         <motion.div
-                          initial={{ height: 0 }}
-                          animate={{ height: `${(s.sat / maxAgency * 100).toFixed(0)}%` }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${othW}%` }}
                           transition={{ duration: 0.6, delay: ai * 0.04 + 0.1, ease: EASE }}
-                          className="rounded-b-md"
-                          style={{ background: "linear-gradient(180deg, #22C55E, #16A34A)", minHeight: 2 }}
+                          className="h-full"
+                          style={{ background: "#6B7280", minWidth: 3 }}
                         />
                       )}
                     </div>
-                    <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-center text-[8px] text-[var(--dim)]" title={name}>
-                      {name.length > 14 ? name.substring(0, 12) + ".." : name}
-                    </span>
+                    <span className="w-6 flex-shrink-0 text-right font-mono text-[9px] font-bold text-[var(--dim)]">{s.total}</span>
                   </motion.div>
+                );
+              })}
+              <div className="mt-1 flex items-center justify-center gap-5">
+                {[{ color: "#22C55E", label: "Compliant" }, { color: "#EF4444", label: "Violation" }, { color: "#6B7280", label: "Other" }].map((item) => (
+                  <div key={item.label} className="flex items-center gap-1.5 text-[10px] text-[var(--dim)]">
+                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
+                    {item.label}
+                  </div>
                 ))}
               </div>
-              <Legend items={[{ color: "#22C55E", label: "Compliant" }, { color: "#EF4444", label: "Violation" }, { color: "#6B7280", label: "Other" }]} />
-            </>
+            </div>
           ) : <EmptyState text="No agency data" />}
         </VizCard>
 
@@ -606,10 +617,11 @@ function ConfidenceHistogram({ buckets, maxBucket }: { buckets: number[]; maxBuc
   const labels = ["0-10", "10-20", "20-30", "30-40", "40-50", "50-60", "60-70", "70-80", "80-90", "90-100"];
   const colors = ["#EF4444", "#EF4444", "#F97316", "#F97316", "#F59E0B", "#F59E0B", "#22C55E", "#22C55E", "#3B82F6", "#3B82F6"];
 
+  const barAreaH = 100;
   return (
-    <div className="flex items-end gap-1.5" style={{ height: 130 }}>
+    <div className="flex items-end gap-1.5" style={{ height: 140 }}>
       {buckets.map((count, i) => {
-        const h = maxBucket > 0 ? (count / maxBucket) * 100 : 0;
+        const barH = maxBucket > 0 ? (count / maxBucket) * barAreaH : 0;
         const isHovered = hoveredIdx === i;
         return (
           <div
@@ -623,10 +635,10 @@ function ConfidenceHistogram({ buckets, maxBucket }: { buckets: number[]; maxBuc
               style={{ color: isHovered ? colors[i] : "var(--dim)" }}>
               {count || ""}
             </span>
-            <div className="flex w-full flex-1 items-end justify-center">
+            <div className="flex w-full items-end justify-center" style={{ height: barAreaH }}>
               <motion.div
                 initial={{ height: 0 }}
-                animate={{ height: `${Math.max(h, 4)}%` }}
+                animate={{ height: Math.max(barH, count > 0 ? 6 : 2) }}
                 transition={{ duration: 0.6, delay: i * 0.04, ease: [0.4, 0, 0.2, 1] }}
                 className="w-full rounded-t-md transition-all"
                 style={{
@@ -648,50 +660,75 @@ function ConfidenceHistogram({ buckets, maxBucket }: { buckets: number[]; maxBuc
 }
 
 function HeatmapTable({ countries, sevMap }: { countries: string[]; sevMap: Record<string, number> }) {
+  const sevConfig = {
+    3: { bg: "rgba(239,68,68,.25)", border: "rgba(239,68,68,.4)", fg: "#FCA5A5", label: "HIGH" },
+    2: { bg: "rgba(245,158,11,.2)", border: "rgba(245,158,11,.35)", fg: "#FDE68A", label: "MED" },
+    1: { bg: "rgba(59,130,246,.18)", border: "rgba(59,130,246,.3)", fg: "#93C5FD", label: "LOW" },
+    0: { bg: "transparent", border: "transparent", fg: "var(--dim)", label: "—" },
+  } as const;
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-center text-[10px]">
-        <thead>
-          <tr>
-            <th className="p-1.5" />
-            {countries.map((c) => (
-              <th key={c} className="p-1.5 font-semibold text-[var(--muted)]">{c}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {countries.map((row) => (
-            <tr key={row} className="transition-colors hover:bg-[var(--glass-bg)]">
-              <td className="p-1.5 text-right font-semibold text-[var(--muted)]">{row}</td>
-              {countries.map((col) => {
-                if (row === col) return <td key={col} className="p-1.5"><span className="text-[var(--dim)]">--</span></td>;
-                const sev = sevMap[`${row}|${col}`] || 0;
-                const bg = sev === 3 ? "linear-gradient(135deg, rgba(239,68,68,.4), rgba(185,28,28,.3))"
-                  : sev === 2 ? "linear-gradient(135deg, rgba(245,158,11,.3), rgba(217,119,6,.2))"
-                  : sev === 1 ? "linear-gradient(135deg, rgba(59,130,246,.25), rgba(37,99,235,.15))"
-                  : "var(--surface2)";
-                const fg = sev === 3 ? "#FCA5A5" : sev === 2 ? "#FDE68A" : sev === 1 ? "#93C5FD" : "var(--dim)";
-                const label = sev === 3 ? "HIGH" : sev === 2 ? "MED" : sev === 1 ? "LOW" : "";
-                return (
-                  <td key={col} className="p-1.5">
-                    <span
-                      className="inline-block rounded-lg px-2 py-1 text-[9px] font-bold tracking-wide"
-                      style={{
-                        background: bg,
-                        color: fg,
-                        animation: sev === 3 ? "tension-pulse 2s ease-in-out infinite" : undefined,
-                      }}
-                    >
-                      {label}
-                    </span>
-                  </td>
-                );
-              })}
+    <div className="flex flex-col gap-3">
+      <div className="overflow-x-auto rounded-lg" style={{ border: "1px solid var(--border-color)" }}>
+        <table className="w-full border-collapse text-center text-[10px]">
+          <thead>
+            <tr style={{ background: "var(--glass-bg)" }}>
+              <th className="px-3 py-2" />
+              {countries.map((c) => (
+                <th key={c} className="px-3 py-2 text-[10px] font-bold tracking-wide text-[var(--muted)]">{c}</th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <Legend items={[{ color: "#EF4444", label: "High" }, { color: "#F59E0B", label: "Medium" }, { color: "#3B82F6", label: "Low" }]} />
+          </thead>
+          <tbody>
+            {countries.map((row, ri) => (
+              <tr key={row} className="transition-colors hover:bg-[var(--glass-bg)]"
+                style={{ borderTop: "1px solid var(--border-color)" }}>
+                <td className="px-3 py-2.5 text-right text-[10px] font-bold tracking-wide text-[var(--muted)]">{row}</td>
+                {countries.map((col) => {
+                  if (row === col) {
+                    return (
+                      <td key={col} className="px-3 py-2.5">
+                        <span className="inline-block h-5 w-5 rounded-full text-[8px] leading-5 text-[var(--dim)]"
+                          style={{ background: "var(--glass-bg)" }}>·</span>
+                      </td>
+                    );
+                  }
+                  const sev = (sevMap[`${row}|${col}`] || 0) as 0 | 1 | 2 | 3;
+                  const cfg = sevConfig[sev];
+                  return (
+                    <td key={col} className="px-3 py-2.5">
+                      <span
+                        className="inline-block rounded-md px-2.5 py-1 text-[9px] font-bold tracking-wider"
+                        style={{
+                          background: cfg.bg,
+                          border: `1px solid ${cfg.border}`,
+                          color: cfg.fg,
+                          minWidth: 40,
+                          animation: sev === 3 ? "tension-pulse 2s ease-in-out infinite" : undefined,
+                        }}
+                      >
+                        {cfg.label}
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex items-center justify-center gap-5">
+        {([
+          { color: "#EF4444", label: "High" },
+          { color: "#F59E0B", label: "Medium" },
+          { color: "#3B82F6", label: "Low" },
+        ] as const).map((item) => (
+          <div key={item.label} className="flex items-center gap-1.5 text-[10px] text-[var(--dim)]">
+            <span className="inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
+            {item.label}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -707,38 +744,48 @@ function ComplianceMatrix({ assessments, byCountry }: { assessments: { country: 
   const maxCell = Math.max(...Object.values(matrix), 1);
 
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-lg" style={{ border: "1px solid var(--border-color)" }}>
       <table className="w-full border-collapse text-center text-[10px]">
         <thead>
-          <tr>
-            <th className="p-1.5" />
+          <tr style={{ background: "var(--glass-bg)" }}>
+            <th className="px-3 py-2" />
             {verdictTypes.map((v) => (
-              <th key={v} className="p-1.5 font-semibold" style={{ color: verdictColors[v] }}>{verdictLabels[v]}</th>
+              <th key={v} className="px-3 py-2 text-[10px] font-bold tracking-wide" style={{ color: verdictColors[v] }}>{verdictLabels[v]}</th>
             ))}
+            <th className="px-3 py-2 text-[10px] font-bold tracking-wide text-[var(--muted)]">Total</th>
           </tr>
         </thead>
         <tbody>
-          {countryNames.map((country) => (
-            <tr key={country} className="transition-colors hover:bg-[var(--glass-bg)]">
-              <td className="p-1.5 text-right font-semibold text-[var(--muted)]">{country}</td>
-              {verdictTypes.map((v) => {
-                const count = matrix[`${country}|${v}`] || 0;
-                const intensity = count > 0 ? 0.15 + (count / maxCell) * 0.55 : 0;
-                return (
-                  <td key={v} className="p-1.5">
-                    <span className="inline-block rounded-lg px-2.5 py-0.5 font-mono font-bold transition-all"
-                      style={{
-                        background: count > 0 ? `linear-gradient(135deg, ${verdictColors[v]}${Math.round(intensity * 255).toString(16).padStart(2, '0')}, ${verdictColors[v]}${Math.round(intensity * 0.6 * 255).toString(16).padStart(2, '0')})` : "var(--surface2)",
-                        color: count > 0 ? "#fff" : "var(--dim)",
-                        boxShadow: count > 0 ? `0 0 8px ${verdictColors[v]}20` : "none",
-                      }}>
-                      {count || "--"}
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {countryNames.map((country) => {
+            const cs = byCountry[country];
+            return (
+              <tr key={country} className="transition-colors hover:bg-[var(--glass-bg)]"
+                style={{ borderTop: "1px solid var(--border-color)" }}>
+                <td className="px-3 py-2.5 text-right text-[10px] font-bold tracking-wide text-[var(--muted)]">{country}</td>
+                {verdictTypes.map((v) => {
+                  const count = matrix[`${country}|${v}`] || 0;
+                  const intensity = count > 0 ? 0.2 + (count / maxCell) * 0.5 : 0;
+                  const hex = Math.round(intensity * 255).toString(16).padStart(2, "0");
+                  return (
+                    <td key={v} className="px-3 py-2.5">
+                      <span className="inline-block rounded-md px-2.5 py-1 font-mono text-[9px] font-bold tracking-wider"
+                        style={{
+                          minWidth: 36,
+                          background: count > 0 ? `${verdictColors[v]}${hex}` : "transparent",
+                          border: count > 0 ? `1px solid ${verdictColors[v]}40` : "1px solid transparent",
+                          color: count > 0 ? "#fff" : "var(--dim)",
+                        }}>
+                        {count || "—"}
+                      </span>
+                    </td>
+                  );
+                })}
+                <td className="px-3 py-2.5">
+                  <span className="font-mono text-[10px] font-bold text-[var(--muted)]">{cs.total}</span>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

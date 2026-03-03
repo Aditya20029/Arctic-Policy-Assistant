@@ -458,6 +458,11 @@ body {
    ARCTIC MAP — Leaflet Overrides & Custom Markers
    ═══════════════════════════════════════════════════ */
 
+/* Clip Leaflet marker panes so markers don't overflow map container */
+.leaflet-container {
+  overflow: hidden !important;
+}
+
 /* ── Country Markers ── */
 .arctic-country-marker {
   display: flex;

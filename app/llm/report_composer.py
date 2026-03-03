@@ -782,6 +782,12 @@ async def compose_report(
     valid_ids_line = f"\nVALID SOURCE IDS: {', '.join(valid_source_ids[:20])}"
     user_text = base_text + ("\n" + conflicts_section if conflicts_section else "") + valid_ids_line
 
+    # Safeguard: truncate input if too large (prevent context window overflow)
+    MAX_INPUT_CHARS = 40000  # ~10k tokens, leaves room for system prompt + 8k output
+    if len(user_text) > MAX_INPUT_CHARS:
+        _rc_logger.warning(f"Compose input too large ({len(user_text)} chars), truncating to {MAX_INPUT_CHARS}")
+        user_text = user_text[:MAX_INPUT_CHARS] + "\n\n[INPUT TRUNCATED — generate report from available data]"
+
     resp = await llm_call_with_retry(lambda: client.responses.create(
         model=model,
         input=[

@@ -1,8 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Globe2, AlertTriangle, Shield, Target, ChevronDown, ChevronUp, X, Layers, ZoomIn, ZoomOut } from "lucide-react";
+import { Globe2, AlertTriangle, Shield, Target, ChevronDown, ChevronUp, X, Layers, ZoomIn, ZoomOut, ExternalLink } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAppStore } from "@/lib/store";
 import { riskHex } from "@/lib/utils";
@@ -142,7 +143,7 @@ function computeCountryStats(
 // ═══════════════════════════════════════════════════
 // Main Component
 // ═══════════════════════════════════════════════════
-export default function ArcticMapTab() {
+function ArcticMapTab() {
   const { scenarioData } = useAppStore();
 
   if (!scenarioData) {
@@ -165,6 +166,9 @@ export default function ArcticMapTab() {
   return <ArcticMapView data={scenarioData} />;
 }
 
+// Export with SSR disabled to prevent hydration errors with Leaflet
+export default dynamic(() => Promise.resolve(ArcticMapTab), { ssr: false });
+
 // ═══════════════════════════════════════════════════
 // Map View (separated to avoid Leaflet SSR issues)
 // ═══════════════════════════════════════════════════
@@ -179,6 +183,8 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
   const [showActions, setShowActions] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [expandedConflicts, setExpandedConflicts] = useState<Set<number>>(new Set());
+  const [scenarioExpanded, setScenarioExpanded] = useState(false);
 
   const assessments = data.assessments || [];
   const conflicts = data.structured_conflicts || [];
@@ -186,6 +192,14 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
   const actions = data.parsed_actions || [];
   const countries = data.diagnostics?.countries || [];
   const risk = data.risk;
+
+  // Build citation lookup maps
+  const citeTitleMap: Record<string, string> = {};
+  const citeUrlMap: Record<string, string> = {};
+  (data.citation_details || []).forEach((c) => {
+    citeTitleMap[c.source_id] = c.title || "";
+    if (c.url) citeUrlMap[c.source_id] = c.url;
+  });
 
   // Compute per-country stats
   const countryStats = useMemo(() => {
@@ -246,13 +260,14 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       dashArray: "8 6",
     }).addTo(map);
 
-    // North Pole marker
+    // North Pole marker (small, subtle)
     L.circleMarker([90, 0], {
-      radius: 6,
+      radius: 3,
       fillColor: "#3B82F6",
-      fillOpacity: 0.3,
+      fillOpacity: 0.15,
       color: "#3B82F6",
-      weight: 1,
+      weight: 0.5,
+      opacity: 0.3,
     }).addTo(map).bindTooltip("North Pole", {
       permanent: false,
       direction: "bottom",
@@ -261,16 +276,23 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
     mapRef.current = map;
 
-    // Ensure correct sizing after DOM layout settles
-    const rafId = requestAnimationFrame(() => {
+    // ResizeObserver to handle container sizing after dynamic import
+    const observer = new ResizeObserver(() => {
+      if (mapRef.current === map) map.invalidateSize();
+    });
+    observer.observe(container);
+
+    // Fallback: force correct view after layout settles
+    const timerId = setTimeout(() => {
       if (mapRef.current === map) {
         map.invalidateSize();
         map.setView([72, 0], 3);
       }
-    });
+    }, 250);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      clearTimeout(timerId);
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
     };
@@ -285,16 +307,8 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
     if (tileRef.current) map.removeLayer(tileRef.current);
     tileRef.current = L.tileLayer(url, { subdomains: "abcd", maxZoom: 19 }).addTo(map);
-    map.invalidateSize();
+    setTimeout(() => map.invalidateSize(), 50);
   }, [isDark]);
-
-  // Resize map when side panel opens/closes
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const timer = setTimeout(() => map.invalidateSize(), 350);
-    return () => clearTimeout(timer);
-  }, [panelOpen]);
 
   // Add/update country markers
   useEffect(() => {
@@ -441,7 +455,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
     const layerGroup = L.layerGroup().addTo(map);
 
-    actionMarkers.forEach((m) => {
+    actionMarkers.filter((m) => m.lat <= 85).forEach((m) => {
       const color = DOMAIN_COLORS[m.domain] || "#6B7280";
 
       const actionIcon = L.divIcon({
@@ -602,11 +616,23 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
           {/* Scenario Summary Overlay */}
           {data.scenario_summary && (
-            <div className="absolute bottom-3 right-3 z-[1000] max-w-[220px] rounded-xl px-3 py-2 backdrop-blur-md"
-              style={{ background: isDark ? "#0F172AE6" : "#ffffffee", border: `1px solid ${isDark ? "#1E293B" : "#e2e8f0"}` }}>
+            <div className={`absolute bottom-3 right-3 z-[1000] rounded-xl px-3 py-2 backdrop-blur-md ${scenarioExpanded ? "max-w-[340px]" : "max-w-[220px]"}`}
+              style={{ background: isDark ? "#0F172AE6" : "#ffffffee", border: `1px solid ${isDark ? "#1E293B" : "#e2e8f0"}`, transition: "max-width 0.2s ease" }}>
               <div className="mb-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: isDark ? "#94a3b8" : "#64748b" }}>Scenario</div>
               <div className="text-[10px] leading-snug" style={{ color: isDark ? "#cbd5e1" : "#334155" }}>
-                {data.scenario_summary.length > 120 ? data.scenario_summary.substring(0, 120) + "…" : data.scenario_summary}
+                {scenarioExpanded
+                  ? data.scenario_summary
+                  : (data.scenario_summary.length > 120 ? data.scenario_summary.substring(0, 120) : data.scenario_summary)}
+                {data.scenario_summary.length > 120 && !scenarioExpanded && "… "}
+                {data.scenario_summary.length > 120 && (
+                  <button
+                    onClick={() => setScenarioExpanded(!scenarioExpanded)}
+                    className="ml-0.5 font-semibold hover:underline"
+                    style={{ color: "var(--accent)", cursor: "pointer", background: "none", border: "none", padding: 0, fontSize: "10px" }}
+                  >
+                    {scenarioExpanded ? "…less" : "…more"}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -710,6 +736,16 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                       </div>
                       {conflicts.map((c, i) => {
                         const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#6B7280";
+                        const isLong = (c.description?.length || 0) > 100;
+                        const isExpanded = expandedConflicts.has(i);
+                        const toggleExpand = () => {
+                          setExpandedConflicts((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(i)) next.delete(i);
+                            else next.add(i);
+                            return next;
+                          });
+                        };
                         return (
                           <div
                             key={i}
@@ -725,9 +761,77 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                               </span>
                             </div>
                             <div className="mt-1 text-[10px] leading-relaxed text-[var(--dim)]">
-                              {c.description?.substring(0, 100) || c.tension_type}
-                              {(c.description?.length || 0) > 100 ? "…" : ""}
+                              {isExpanded
+                                ? c.description || c.tension_type
+                                : (c.description?.substring(0, 100) || c.tension_type)}
+                              {isLong && !isExpanded && "… "}
+                              {isLong && (
+                                <button
+                                  onClick={toggleExpand}
+                                  className="ml-0.5 font-semibold hover:underline"
+                                  style={{ color: sevColor, cursor: "pointer", background: "none", border: "none", padding: 0, fontSize: "10px" }}
+                                >
+                                  {isExpanded ? "…less" : "…more"}
+                                </button>
+                              )}
                             </div>
+                            {c.citations && c.citations.length > 0 && (
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {c.citations.map((citeId) => {
+                                  const title = citeTitleMap[citeId];
+                                  const url = citeUrlMap[citeId];
+                                  const handleCiteClick = () => {
+                                    if (!url) return;
+                                    // Find the actual evidence quote from assessments that cite this source
+                                    const match = assessments.find((a) =>
+                                      (a.country === c.country_a || a.country === c.country_b) &&
+                                      a.citations?.includes(citeId) &&
+                                      a.evidence_quote
+                                    );
+                                    const quote = match?.evidence_quote || "";
+                                    if (!quote) {
+                                      window.open(url, "_blank", "noopener,noreferrer");
+                                      return;
+                                    }
+                                    const cleaned = quote.replace(/["']/g, "").trim();
+                                    const words = cleaned.split(/\s+/);
+                                    const start = words.slice(0, 6).join(" ");
+                                    const end = words.length > 8 ? words.slice(-4).join(" ") : "";
+                                    const frag = end
+                                      ? `${encodeURIComponent(start)},${encodeURIComponent(end)}`
+                                      : encodeURIComponent(start);
+                                    window.open(`${url}#:~:text=${frag}`, "_blank", "noopener,noreferrer");
+                                  };
+                                  return url ? (
+                                    <button
+                                      key={citeId}
+                                      onClick={handleCiteClick}
+                                      className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-semibold transition-opacity hover:opacity-100"
+                                      style={{
+                                        background: `${sevColor}15`,
+                                        color: sevColor,
+                                        border: `1px solid ${sevColor}30`,
+                                        cursor: "pointer",
+                                        opacity: 0.8,
+                                      }}
+                                      title={`${title || citeId}\nClick to open source`}
+                                    >
+                                      {citeId}
+                                      <ExternalLink size={7} />
+                                    </button>
+                                  ) : (
+                                    <span
+                                      key={citeId}
+                                      className="inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold"
+                                      style={{ background: "rgba(255,255,255,.06)", color: "var(--dim)" }}
+                                      title={title || citeId}
+                                    >
+                                      {citeId}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         );
                       })}

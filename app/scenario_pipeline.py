@@ -128,6 +128,105 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
     return valid_source_ids, combined_evidence, by_country
 
 
+def _build_fallback_report(scenario_summary, assessments, structured_conflicts, stakeholders, actions):
+    """Build a deterministic report when the LLM composer fails."""
+    from collections import Counter
+
+    by_country = {}
+    for a in assessments:
+        by_country.setdefault(a["country"], []).append(a)
+
+    verdict_counts = Counter(a["verdict"] for a in assessments)
+    n_satisfied = verdict_counts.get("SATISFIED", 0)
+    n_conflict = verdict_counts.get("CONFLICT", 0)
+    n_insuff = verdict_counts.get("INSUFFICIENT_EVIDENCE", 0)
+    n_total = len(assessments)
+    countries_list = sorted(by_country.keys())
+
+    # Build executive summary
+    exec_parts = [f"SITUATION: {scenario_summary}"]
+    exec_parts.append(
+        f"ASSESSMENT: Across {n_total} objectives evaluated for {len(countries_list)} countries "
+        f"({', '.join(countries_list)}), {n_satisfied} were satisfied, {n_conflict} showed conflicts, "
+        f"and {n_insuff} had insufficient evidence."
+    )
+    if n_conflict > 0:
+        conflict_countries = set()
+        for a in assessments:
+            if a["verdict"] == "CONFLICT":
+                conflict_countries.add(a["country"])
+        exec_parts.append(
+            f"RISK: Conflicts were identified involving {', '.join(sorted(conflict_countries))}. "
+            "Review the detailed assessments below for specific legal authorities and operational constraints."
+        )
+    executive_summary = "\n\n".join(exec_parts)
+
+    # Build BLUF
+    if n_conflict > 0:
+        bluf = (
+            f"This scenario raises legal concerns across {len(countries_list)} Arctic nations. "
+            f"Of {n_total} objectives assessed, {n_conflict} show potential conflicts requiring attention. "
+            "Commanders should review the country-specific assessments for applicable legal authorities and constraints."
+        )
+    else:
+        bluf = (
+            f"This scenario appears largely compliant across {len(countries_list)} Arctic nations. "
+            f"Of {n_total} objectives assessed, {n_satisfied} were satisfied. "
+            "Continue monitoring for changes in the operational environment."
+        )
+
+    # Build key findings from top conflict assessments
+    key_findings = []
+    for a in assessments:
+        if a["verdict"] == "CONFLICT" and a.get("reasoning"):
+            finding = f"[FACT] {a['country']} — {a['agency']}: {a['reasoning'][:200]}"
+            key_findings.append(finding)
+            if len(key_findings) >= 6:
+                break
+    if not key_findings:
+        key_findings.append("[FACT] No significant legal conflicts were identified in this scenario.")
+
+    # Build cross-country impacts from structured conflicts
+    cross_country_impacts = []
+    for cf in structured_conflicts:
+        cross_country_impacts.append({
+            "description": cf.description if hasattr(cf, 'description') else cf.get("description", ""),
+            "countries_affected": [
+                cf.country_a if hasattr(cf, 'country_a') else cf.get("country_a", ""),
+                cf.country_b if hasattr(cf, 'country_b') else cf.get("country_b", ""),
+            ],
+            "citations": (cf.citations if hasattr(cf, 'citations') else cf.get("citations", []))[:3],
+        })
+
+    # Build basic decision matrix
+    decision_matrix = []
+    for a in assessments:
+        if a["verdict"] == "CONFLICT" and a.get("reasoning"):
+            decision_matrix.append({
+                "condition": f"{a['country']} — {a['agency']}",
+                "legal_regime": a.get("objective_text", "")[:120],
+                "action_required": "Review and ensure compliance with stated objective",
+                "risk_if_violated": a.get("reasoning", "")[:150],
+            })
+            if len(decision_matrix) >= 6:
+                break
+
+    return {
+        "status": "ok",
+        "bluf": bluf,
+        "executive_summary": executive_summary,
+        "authorities_and_constraints": [],
+        "recommended_actions": [],
+        "cross_country_impacts": cross_country_impacts,
+        "key_findings": key_findings,
+        "decision_matrix": decision_matrix,
+        "legal_caveats": [
+            "This report was generated deterministically due to a report composition failure. "
+            "It may lack detailed legal analysis. Re-run the scenario for a full AI-composed report."
+        ],
+    }
+
+
 def collect_cited_sources(relevant_assessments, report, stakeholders, structured_conflicts, pack):
     """Collect all cited source_ids and render citation details."""
     import os, sqlite3
@@ -619,7 +718,9 @@ async def run_scenario_pipeline(
 
     # ── Compose report (with remaining time budget) ──
     t_compose = time.time()
-    remaining_budget = max(45.0, SCENARIO_TIMEOUT_S - (t_compose - t_start))
+    elapsed_so_far = t_compose - t_start
+    remaining_budget = max(90.0, SCENARIO_TIMEOUT_S - elapsed_so_far)
+    logger.info(f"  ├ Composing report (budget={remaining_budget:.0f}s, elapsed={elapsed_so_far:.0f}s, assessments={len(relevant_assessments)}, chunks={min(len(pack.chunks), 15)})")
     try:
         report = await asyncio.wait_for(
             compose_report(
@@ -631,13 +732,17 @@ async def run_scenario_pipeline(
             ),
             timeout=remaining_budget,
         )
+    except asyncio.TimeoutError:
+        logger.warning(f"  ├ Report composer TIMED OUT after {remaining_budget:.0f}s (pipeline elapsed={time.time()-t_start:.0f}s)")
+        report = _build_fallback_report(
+            scenario_summary, relevant_assessments, structured_conflicts, stakeholders, actions,
+        )
     except Exception as e:
         logger.warning(f"  ├ Report composer failed: {type(e).__name__}: {e}", exc_info=True)
-        report = {
-            "status": "ok",
-            "executive_summary": "Report composition failed. Review individual assessments below.",
-            "cross_country_impacts": [], "key_findings": [],
-        }
+        # Build a deterministic fallback report from the assessment data
+        report = _build_fallback_report(
+            scenario_summary, relevant_assessments, structured_conflicts, stakeholders, actions,
+        )
 
     compose_ms = round((time.time() - t_compose) * 1000)
 
