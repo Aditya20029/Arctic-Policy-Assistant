@@ -1,0 +1,1632 @@
+
+
+
+<!DOCTYPE html>
+<html lang="en-US" data-lang="en-US" crm-lang="en-US" dir="ltr" crm-lcid="1033" same-site-mode="Lax">
+<head>
+		
+		<meta charset="utf-8"><meta name="viewport" content="width=device-width,&#32;initial-scale=1.0"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+		<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+				
+        </script>
+	<title>
+	
+		Document Site Page
+		
+</title>
+		
+		<script src="/_portal/e7c66360-da45-400e-ac89-918d0e3fa6dd/Resources/ResourceManager?lang=en-US"></script>
+	
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+        // Refresh all powerBI Iframes on Login in one Iframe
+        window.addEventListener('message', function (event) {
+            if (event && event.data && event.data == 'refreshPowerBI') {
+                $("iframe.powerbi").each(function () {
+                    this.src = this.src;
+                });
+            }
+        });
+
+        // Fix for incorrect viewport width setting in IE 10 on Windows Phone 8.
+        if (navigator.userAgent.match(/IEMobile\/10\.0/)) {
+            var msViewportStyle = document.createElement("style");
+            msViewportStyle.appendChild(document.createTextNode("@-ms-viewport{width:auto!important}"));
+            document.getElementsByTagName("head")[0].appendChild(msViewportStyle);
+        }
+    </script>
+		
+	
+		
+		<link href="/bootstrap.min.css" rel="stylesheet">
+
+		<link href="https://gov.content.powerapps.us/resource/powerappsportal/dist/font-awesome.BootstrapV5.bundle-2ce6efb497.css" onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;link&#32;=&#32;document.createElement(&#39;link&#39;);&#32;link.crossOrigin&#32;=&#32;target.crossOrigin;&#32;link.href&#32;=&#32;&#39;/dist/font-awesome.BootstrapV5.bundle-2ce6efb497.css&#39;;&#32;link.rel&#32;=&#32;&#39;stylesheet&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,link);" rel="stylesheet">
+
+				<link href="https://gov.content.powerapps.us/resource/powerappsportal/dist/preform.BootstrapV5.bundle-a79c3ca7cf.css" onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;link&#32;=&#32;document.createElement(&#39;link&#39;);&#32;link.crossOrigin&#32;=&#32;target.crossOrigin;&#32;link.href&#32;=&#32;&#39;/dist/preform.BootstrapV5.bundle-a79c3ca7cf.css&#39;;&#32;link.rel&#32;=&#32;&#39;stylesheet&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,link);" rel="stylesheet">
+
+
+		
+			
+
+
+		
+		<link href="/select2-custom.css" rel="stylesheet">
+<link href="/usa.css" rel="stylesheet">
+<link href="/theme.css" rel="stylesheet">
+<link href="/navmenu.css" rel="stylesheet">
+<link href="/portalbasictheme.css" rel="stylesheet">
+
+		<style type="text/css">@media (max-width: 600px) {
+    table,
+    table thead,
+    table tbody,
+    table tr,
+    table th,
+    table td {
+        display: revert !important;
+    }
+
+    table thead {
+        display: table-header-group !important;
+    }
+
+    table tbody tr {
+        display: tbale-row !important;
+    }
+
+    table th,
+    table tr {
+        white-space: nowrap;
+    }
+
+    table td::before {
+        content: none !important;
+    }
+  }</style>
+		
+		
+		
+		
+	
+		
+		<link href="https://gov.content.powerapps.us/resource/powerappsportal/dist/pwa-style.bundle-55718a4c0d.css" onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;link&#32;=&#32;document.createElement(&#39;link&#39;);&#32;link.crossOrigin&#32;=&#32;target.crossOrigin;&#32;link.href&#32;=&#32;&#39;/dist/pwa-style.bundle-55718a4c0d.css&#39;;&#32;link.rel&#32;=&#32;&#39;stylesheet&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,link);" rel="stylesheet">
+
+		</head>
+<body data-sitemap-state="/Documents/:/" data-dateformat="M/d/yyyy" data-timeformat="h:mm tt" data-datetimeformat="M/d/yyyy h:mm tt" data-app-path="/" data-ckeditor-basepath="/js/BaseHtmlContentDesigner/Libs/msdyncrm_/libs/ckeditor/" data-case-deflection-url="/_services/search/e7c66360-da45-400e-ac89-918d0e3fa6dd">
+
+
+	
+		<link href="https://gov.content.powerapps.us/resource/powerappsportal/dist/pcf-style.bundle-373a0f4982.css" onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;link&#32;=&#32;document.createElement(&#39;link&#39;);&#32;link.crossOrigin&#32;=&#32;target.crossOrigin;&#32;link.href&#32;=&#32;&#39;/dist/pcf-style.bundle-373a0f4982.css&#39;;&#32;link.rel&#32;=&#32;&#39;stylesheet&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,link);" rel="stylesheet">
+
+			
+	
+		
+
+	<div id="offlineNotificationBar" class="displayNone">
+		<img alt="web" class="col-3" id="web" onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;img&#32;=&#32;document.createElement(&#39;img&#39;);&#32;img.src&#32;=&#32;&#39;/css/images/web.png&#39;;&#32;img.alt&#32;=&#32;&#39;web&#39;;&#32;img.id&#32;=&#32;&#39;web&#39;&#32;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,img);&#32;target.remove();" src="https://gov.content.powerapps.us/resource/powerappsportal/img/web.png">
+		<div id="message">You&#8217;re offline. This is a read only version of the page.</div>
+		<div id="close" onclick="this.parentElement.style.display='none';"><img alt="close" class="col-3" onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;img&#32;=&#32;document.createElement(&#39;img&#39;);&#32;img.src&#32;=&#32;&#39;/css/images/close.png&#39;;&#32;img.alt&#32;=&#32;&#39;close&#39;;&#32;img.id&#32;=&#32;&#39;&#39;&#32;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,img);&#32;target.remove();" src="https://gov.content.powerapps.us/resource/powerappsportal/img/close.png"></div>
+	</div>
+
+	
+
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+        window.DisableCkEditor = window.DisableCkEditor || {};
+		DisableCkEditor.Value = 'False';
+    </script>
+
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+        var enableOmniChannelWidgetWithSiteCopilot = 'False';
+        if (enableOmniChannelWidgetWithSiteCopilot === "True" || enableOmniChannelWidgetWithSiteCopilot === "true") {
+            const authUrl = window.location.origin + "/_services/auth/portalusertoken";
+            const fetchWithRetries = async (url, options, retries) => {
+                try {
+                    const authResponse = await fetch(url, options);
+                    const token = await authResponse.text();
+                    sessionStorage['c2Token'] = token;
+                } catch (err) {
+                    if (retries === 1) throw err;
+                    return await fetchWithRetries(url, options, retries - 1);
+                }
+            };
+            fetchWithRetries(authUrl, { method: "POST" }, 4);
+        }
+    </script>
+
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+		var isPvaBotAuthenticated = sessionStorage['isPvaBotAuthenticated'];
+		var isPortalUserLoggedIn = 'False';
+
+        if ((isPvaBotAuthenticated != null || isPvaBotAuthenticated != undefined) && isPvaBotAuthenticated != isPortalUserLoggedIn) {
+			sessionStorage['triggerPvaBotSignOut'] = true;
+			sessionStorage.removeItem('c2Token');
+            sessionStorage.removeItem('directLinetoken');
+            sessionStorage.removeItem('conversation_Id');
+
+			sessionStorage.removeItem('bot_c2Token');
+			sessionStorage.removeItem('botdirectLinetoken');
+            sessionStorage.removeItem('botconversation_Id');
+		}
+		sessionStorage['isPvaBotAuthenticated'] = isPortalUserLoggedIn;
+    </script>
+
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+		window["CSPSettings"] = window["CSPSettings"] || {};
+		window["CSPSettings"].nonce = 'y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=';
+        window["FabricConfig"] = window["FabricConfig"] || {};
+        window["FabricConfig"].mergeStyles = window["FabricConfig"].mergeStyles || {};
+		window["FabricConfig"].mergeStyles.cspSettings = window["CSPSettings"];
+        window["Microsoft"] = window["Microsoft"] || {};
+		window["Microsoft"].Dynamic365 = {
+			Portal: {
+				
+				User: {
+					userName: '',
+					firstName: '',
+					lastName: '',
+					email: '',
+					contactId: '',
+					userRoles: [],
+				},
+				
+				version: '9.8.1.37',
+				type: 'PowerPages_BlankTemplate_V2',
+				id: '5cdc5977-e29b-47f7-be57-624c52f0d8ee', 
+				geo: 'GCC2', 
+				tenant: '0693b5ba-4b18-4d7b-9341-f32f400a5494', 
+				correlationId: 'eefd0209-f091-4ffc-ba10-95c8031e9518',
+                orgEnvironmentId: '1d534674-568b-ece8-8957-e9cba72ade44',
+                orgId: 'bf856a4c-1edc-f011-872c-001dd80292b7',
+                portalProductionOrTrialType: 'Production',
+                isTelemetryEnabled: 'True',
+                InstrumentationSettings: {
+                    instrumentationKey: '47d84c9b995341e19219d73ab0c6bcd2-e951660d-d17d-4de3-83c3-6a766bd23de8-7007',
+                    collectorEndpoint: 'https://tb.events.data.microsoft.com/OneCollector/1.0/'
+                },
+                timerProfileForBatching: 'NEAR_REAL_TIME',
+                activeLanguages: ["en-US"],
+                isClientApiEnabled: 'True'
+            }
+        };
+
+		window["Microsoft"].Dynamic365.Portal.onPagesClientApiReady = (callback) => {
+			return new Promise((resolve, reject) => {
+				let isComplete = false;
+				let timeoutId;
+				const timeoutInterval = 10000;
+		
+				function handleReady() {
+					if (!isComplete && window.$pages) {
+						isComplete = true;
+						clearTimeout(timeoutId);
+						try {
+							if (typeof callback === "function") {
+								callback(window.$pages);
+							}
+						} catch (e) {
+							console.error("onPagesClientApiReady callback error:", e);
+						}
+						resolve(window.$pages); // should we reject if callback throws an error
+					}
+				}
+		
+				if (window.$pages) {
+					handleReady();
+					return;
+				}
+		
+				function sdkListener() {
+					handleReady();
+					window.removeEventListener('pagesSDKInitialized', sdkListener);
+				}
+		
+				window.addEventListener('pagesSDKInitialized', sdkListener);
+		
+				timeoutId = setTimeout(() => {
+					if (!isComplete) {
+						window.removeEventListener('pagesSDKInitialized', sdkListener);
+						if (window.$pages) {
+							handleReady();
+						} else {
+							isComplete = true;
+							reject(new Error('window.$pages not available.'));
+						}
+					}
+				}, timeoutInterval);
+			});
+		};
+
+        // Mark request not cacheable if Dynamics365PortalAnalytics cookie is being refreshed by the server or if the cookie in request header is invalid
+		
+
+        // For client side telemetry intializing Dynamics365PortalAnalytics cookie object
+		
+        window["Microsoft"].Dynamic365.Portal.dynamics365PortalAnalytics = '1WKzQZXbWjpYpOCOtEWhsRJszix-Ac_ugOuOvi3yhtobXVtOGjpfWfzJALcgf4qh5EAH-9rypaRDHLhxs-sagz3LJjDPQ0u60x2npdVFwjBNgPHw8aJsm9VM-8Egj9eQrRFwX6hsjFqqkeRcdZ0BQA2'; // CodeQL [SM00430] False Positive: only alphanumeric chars allowed, for non-alphanumeric char it will return INVALID_CHARACTERS_IN_COOKIE 
+		
+
+	</script>
+	
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+
+		
+    </script>
+
+	
+		<head>
+<!--    <link rel="stylesheet" href="https://org8fe11d82.crm9.dynamics.com/WebResources/blm_usa?preview=1">
+    <link rel="stylesheet" href="https://org8fe11d82.crm9.dynamics.com/WebResources/blm_NavMenu?preview=1">
+-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+<style>
+    #edit-submit-desktop {
+        background: #155b73;
+        border-color: #155b73;
+        color: white;
+    }
+
+    #edit-submit-desktop:focus {
+        background: #692C18;
+        border-color: #692C18;
+        color: white;
+    }
+
+    #edit-submit-desktop:hover {
+        background: #692C18;
+        border-color: #692C18;
+        color: white;
+    }
+    .bi-search::before {
+        font-size: 2rem;
+    }
+</style>
+<meta name="viewport" content="width=device-width">
+</head>
+
+<div class="region region-banner"> 
+<div id="block-govbanner" class="gov-banner block block-govbanner">
+<div class="field contact-block -body"><section class="usa-banner" aria-label="Official government website">
+  <div class="usa-accordion">
+    <header class="usa-banner__header">
+      <div class="usa-banner__inner">
+        <div class="grid-col-auto">
+          <img class="usa-banner__header-flag" src="/us_flag_small.png" alt="U.S. flag">
+        </div>
+        <div class="grid-col-fill tablet:grid-col-auto">
+          <p class="usa-banner__header-text">An official website of the United States government</p>
+          <p class="usa-banner__header-action" aria-hidden="true">Here’s how you know</p>           
+        </div>
+        <button class="usa-accordion__button usa-banner__button" aria-expanded="false" aria-controls="gov-banner" onclick="toggleUSABanner()">
+          <span class="usa-banner__button-text">Here’s how you know</span>
+          <img src="/chevron_down_12_regular.svg" alt="Chevron down">
+        </button>
+      </div>
+    </header>
+    <div class="usa-banner__content usa-accordion__content" id="gov-banner" hidden="">
+      <div class="grid-row grid-gap-lg">
+        <div class="usa-banner__guidance tablet:grid-col-6">
+          <img class="usa-banner__icon usa-media-block__img" src="/icon_dot_gov.svg" role="presentation" alt="Dot gov">
+          <div class="usa-media-block__body">
+            <p>
+              <strong>
+                Official websites use .gov
+              </strong>
+              <br>
+              A <strong>.gov</strong> website belongs to an official government organization in the United States.
+            </p>
+          </div>
+        </div>
+        <div class="usa-banner__guidance tablet:grid-col-6">
+          <img class="usa-banner__icon usa-media-block__img" src="/icon_https.svg" role="presentation" alt="Https">
+          <div class="usa-media-block__body">
+            <p>
+              <strong>
+                Secure .gov websites use HTTPS
+              </strong>
+              <br>
+              A <strong>lock</strong> (
+<span class="icon-lock"><svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewbox="0 0 52 64" class="usa-banner__lock-image" role="img" aria-labelledby="banner-lock-title banner-lock-description"><title id="banner-lock-title">Lock</title><desc id="banner-lock-description">A locked padlock</desc><path fill="#000000" fill-rule="evenodd" d="M26 0c10.493 0 19 8.507 19 19v9h3a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V32a4 4 0 0 1 4-4h3v-9C7 8.507 15.507 0 26 0zm0 8c-5.979 0-10.843 4.77-10.996 10.712L15 19v9h22v-9c0-6.075-4.925-11-11-11z"></path></svg></span>
+) or <strong>https://</strong> means you’ve safely connected to the .gov website. Share sensitive information only on official, secure websites.
+
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section></div>      
+</div>
+<div id="block-blm-d9-22-sitealertglobal" class="container-fluid px-0 block block-blm-d9-22-sitealertglobal"></div>
+</div>
+<header id="framework-header" role="banner">
+    <div id="masthead" class="mx-xl-auto">
+        <div class="container-fluid px-4 px-xl-0">
+            <div class="row align-items-stretch">
+                <div class="col-9 col-md-6 col-lg-3 py-2">
+                    <div class="region region-header">
+                        <div id="block-blm-d9-22-branding" class="block block-blm-d9-22-branding">
+                            <div class="row align-items-start">
+                                <a href="https://www.blm.gov" target="_blank" rel="home">Bureau of Land Management Home Page</a>
+                                <div class="col pr-0 logo">
+                                    <img src="/blm_logo.svg" alt="Home">
+                                </div>
+                                <div class="col title-and-slogan">
+                                    <div class="slogan">U.S. Department of the Interior</div>
+                                    <div class="title">Bureau of Land Management</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-3 col-md-6 d-lg-none">
+                    <div class="region region-header_center d-flex justify-content-end align-items-center">
+                        <div id="block-mobilesearchbutton-2" class="block block-mobilesearchbutton-2">
+                            <div class="field contact-block -body">
+                                <p><a target="_blank" href="#" id="mobile-search-button">Open Search</a></p>
+                            </div>
+                        </div>
+                        <div id="block-blm-d9-22-accessibilitytoggle-mobile" class="block block-blm-d9-22-accessibilitytoggle-mobile">
+                            <ul class="nav a11y-accessibility" data-once="a11y">
+                                <li class="nav-item a11y-dropdown">
+                                    <button class="nav-link a11y-dropdown-toggle" data-toggle="a11y-dropdown" title="Accessibility Tools"><span>Accessibility Tools</span></button>
+                                    <div class="a11y-dropdown-menu">
+                                        <button class="a11y-dropdown-item a11y-font-size-toggle" title="Toggle Font Size">Toggle Font Size</button>
+                                        <button class="a11y-dropdown-item a11y-opendyslexic-toggle" title="Toggle OpenDyslexic">Toggle OpenDyslexic</button>
+                                        <button class="a11y-dropdown-item a11y-dyslexia-color-scheme-toggle" title="Toggle Dyslexia-friendly black-on-creme color scheme">Toggle Dyslexia-friendly black-on-creme color scheme</button>
+                                        <a target="_blank" class="a11y-dropdown-item a11y-contact-us-link" href="/office/national-office" title="Contact Us">Contact Us</a>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                        <div id="block-mobilemenubutton-2" class="block block-mobilemenubutton-2">
+                            <div class="field contact-block -body">
+                                <p><a target="_blank" href="#" id="mobile-menu-button" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar" aria-label="Open menu"><span class="icon">&nbsp;</span><span class="visually-hidden">Mobile Menu</span></a></p>
+                                <div class="offcanvas offcanvas-end border-bottom" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel" data-bs-scroll="false" data-bs-backdrop="true">
+  <div class="offcanvas-header border-bottom">
+    <div class="offcanvas-title fw-bold fs-1" id="mobileSidebarLabel">BLM National NEPA Register</div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column">
+    <div class="list-group list-group-flush">
+        <div class="d-flex border-bottom ">
+          <div id="mobile-search-bar-input-group" class="input-group input-group-lg mb-3" style="height: 4rem;">
+            <input id="mobile-site-search" type="text" class="form-control" placeholder="Site Search" aria-label="Site Search" aria-describedby="mobile-site-search-btn" style="height: inherit;">
+            <button class="btn-primary" type="button" id="mobile-site-search-btn" style="height: inherit; padding: 0.7rem 1.25rem 0.5rem 1.25rem;"><i class="bi bi-search"></i></button>
+          </div>
+        </div>
+      <a href="/" class="list-group-item list-group-item-action px-0 navbar-items-font">Home</a>
+      <button class="list-group-item list-group-item-action px-0 text-start navbar-items-font" data-bs-toggle="collapse" data-bs-target="#linksDropdown" aria-expanded="false" aria-controls="linksDropdown">
+        Links
+      </button>
+      <div class="collapse ps-3" id="linksDropdown">
+        <strong style="white-space: pre-line;">Explore links for the National Environmental Policy Act
+        </strong>
+          <ul class="mobile-header-unorder-list">
+            <li>
+              <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/what-informs-our-plans/nepa" class="d-block py-1 text-decoration-none link-body-emphasis" title="Find places to visit on BLM-managed public lands">
+                BLM NEPA
+              </a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.doi.gov/" class="d-block py-1 text-decoration-none link-body-emphasis">DOI Web Page</a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.blm.gov/sites/blm.gov/files/Services_CADRCooperatingAgencyGuide.pdf" class="d-block py-1 text-decoration-none link-body-emphasis">Cooperating Agency Info</a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.whitehouse.gov/ceq/" title="Camping on BLM-managed public lands" class="d-block py-1 text-decoration-none link-body-emphasis">Council on Environmental Quality</a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.blm.gov/ " class="d-block py-1 text-decoration-none link-body-emphasis">BLM Web Page</a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.federalregister.gov/documents/search?conditions%5Btype%5D=NOTICE&order=newest" class="d-block py-1 text-decoration-none link-body-emphasis">
+                Federal Register Notices
+              </a>
+            </li>
+          </ul>
+      </div>
+      <button class="list-group-item list-group-item-action px-0 text-start navbar-items-font" data-bs-toggle="collapse" data-bs-target="#planningDropdown" aria-expanded="false" aria-controls="planningDropdown">
+        Planning
+      </button>
+      <div class="collapse ps-3" id="planningDropdown">
+        <strong>Explore planning for the National Environmental Policy Act</strong>
+        <ul class="mobile-header-unorder-list">
+          <li>
+            <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/planning-101" class="d-block py-1 text-decoration-none link-body-emphasis" title="Find places to visit on BLM-managed public lands">
+                Land Use Planning Information
+            </a>  
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/what-informs-our-plans" class="d-block py-1 text-decoration-none link-body-emphasis">Planning Policy and Guidance</a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/planning-101/how-plans-are-updated" class="d-block py-1 text-decoration-none link-body-emphasis">Land Use Plan Revisions</a>
+          </li>
+        </ul>
+      </div>
+      <button class="list-group-item list-group-item-action px-0 text-start navbar-items-font" data-bs-toggle="collapse" data-bs-target="#officesDropdown" aria-expanded="false" aria-controls="officesDropdown">
+        Find a BLM Office
+      </button>
+      <div class="collapse ps-3" id="officesDropdown">
+        <ul class="mobile-header-unorder-list">
+          <li>
+            <a target="_blank" href="https://www.blm.gov/alaska" class="d-block py-1 text-decoration-none link-body-emphasis">
+                Alaska
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/california" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                California
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/eastern-states" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Eastern States
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/montana-dakotas" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Montana/Dakotas
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/new-mexico" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                New Mexico
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/utah" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Utah
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/wyoming" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Wyoming
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/arizona" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Arizona
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/colorado" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Colorado
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/idaho" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Idaho
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/nevada" class="d-block py-1 text-decoration-none link-body-emphasis  ">
+                Nevada
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/oregon-washington" class="d-block py-1 text-decoration-none link-body-emphasis">
+                Oregon/Washington
+            </a>
+          </li>
+          <li>
+            <a target="_blank" href="https://www.blm.gov/" class="d-block py-1 text-decoration-none link-body-emphasis">
+                BLM Headquarters
+            </a>
+          </li>
+        </ul>
+      </div>
+      <button class="list-group-item list-group-item-action px-0 text-start navbar-items-font" type="button" data-bs-toggle="collapse" data-bs-target="#helpDropdown" aria-expanded="false" aria-controls="helpDropdown">
+        Help
+      </button>
+      <div class="collapse ps-3" id="helpDropdown">
+        <strong style="white-space: pre-line;">Helpful links
+        </strong>
+          <ul class="mobile-header-unorder-list">
+            <li>
+              <a target="_blank" href="https://phd.blm.gov/" class="d-block py-1 text-decoration-none link-body-emphasis">Public Help Desk</a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.youtube.com/watch?v=KBG5jfG8lJM" class="d-block py-1 text-decoration-none link-body-emphasis">How to Navigate the NEPA Register</a>
+            </li>
+            <li>
+              <a target="_blank" href="https://www.youtube.com/watch?v=XTGJe16A144" class="d-block py-1 text-decoration-none link-body-emphasis">How to Participate on a NEPA Project</a>
+            </li>
+          </ul>
+      </div>
+    </div>
+  </div>
+</div>
+<!--
+<style>
+  .navbar-toggler-icon {
+    background-image: var(--bs-navbar-toggler-icon-bg);
+    display: inline-block; width: 1.5em; height: 1.5em; background-size: 100% 100%;
+  }
+  @media (max-width: 575.98px) { .offcanvas-end { width: 100%; } }
+  .offcanvas .list-group-item { border: 0; }
+
+  .navbar-items-font {
+    font-size: large;
+  }
+  .mobile-header-unorder-list {
+    list-style-type: none;
+  }
+</style>
+<script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+    $(document).ready(function () {
+        const mobileSiteSearchBar = $('#mobile-search-bar-input-group');
+        const mobileSiteSearchBarPopover = new bootstrap.Popover(mobileSiteSearchBar, {
+            container   : 'body',
+            placement   : 'bottom',
+            title       : 'Field cannot be empty',
+            trigger     : 'manual'
+        });
+
+        $('#mobile-site-search-btn').on('click', function () {
+            const projectId = $('#mobile-site-search').val().trim();
+            const queryParams = new URLSearchParams();
+            if (projectId) { 
+                queryParams.append('projectid', projectId);
+                window.location.href = `/Search?q=${queryParams.toString()}`
+            } else {
+                if ( !(!!$('#site-search-bar-input-group').attr('aria-describedby')) ) {
+                    mobileSiteSearchBarPopover.show();
+                    setTimeout(() => { mobileSiteSearchBarPopover.hide(); }, 1500);
+                }
+            }
+        });
+        $('#mobile-site-search').keydown(function(event) {
+            if (event.keyCode === 13) {
+                const projectId = $('#mobile-site-search').val().trim();
+                const queryParams = new URLSearchParams();
+                if (projectId) {
+                    queryParams.append('projectid', projectId);
+                    window.location.href = `/Search?q=${queryParams.toString()}`
+                } else {
+                    if ( !(!!$('#site-search-bar-input-group').attr('aria-describedby')) ) {
+                        mobileSiteSearchBarPopover.show();
+                        setTimeout(() => { mobileSiteSearchBarPopover.hide(); }, 1500);
+                    }
+                }
+            }
+        });
+    });
+</script>
+-->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="d-none d-lg-block col-lg-9">
+                    <div class="row h-100">
+                        <div class="col-12">
+                            <div class="row">
+                                <div class="col-12 d-flex" style="justify-items:stretch;">
+                                    <div style="margin-top:10px">
+                                        <span style="font-weight:600;font-size:28px">BLM National NEPA Register</span>
+                                    </div>
+                                    <div id="block-blm-d9-22-usagovsearchdesktop" class="usagovsearch desktop block block-blm-d9-22-usagovsearchdesktop" style="margin-top:15px; padding-left:20%">
+                                        <div class="field contact-block -body">
+                                            <!-- Old action attribute https://search.usa.gov/search% -->
+                                            <div class="d-flex">
+                                              <div id="site-search-bar-input-group" class="input-group input-group-lg" style="height: 4rem; flex-wrap: nowrap !important;">
+                                                <input id="site-search" type="text" class="form-control" placeholder="Site Search" aria-label="Site Search" aria-describedby="site-search-btn" style="font-size: 1.5rem; height: inherit; background-color: #e9ecef !important;">
+                                                <button class="btn-primary" type="button" id="site-search-btn" style="height: inherit; padding: 5px 5px 5px 5px; width: 4rem;"><i class="bi bi-search"></i></button>
+                                              </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 align-self-end">
+                                <div id="full-menu" class="justify-content-end">
+                                    <div class="region region-primary_menu">
+                                        <div id="block-mainnavigation" class="block-primary-menu-region-main-menu block block-mainnavigation">
+                                            <nav class="tbm tbm-main tbm-no-arrows" id="tbm-main" data-breakpoint="991" aria-label="main navigation" data-initialized="true">
+                                                <button class="tbm-button" type="button" aria-expanded="false">
+                                                    <span class="tbm-button-container">
+                                                        <span></span>
+                                                        <span></span>
+                                                        <span></span>
+                                                        <span></span>
+                                                    </span>
+                                                </button>
+                                                <div class="tbm-collapse  always-show">
+                                                    <ul class="tbm-nav level-0 items-5" role="list" style="background-color: white">
+                                                        <li class="tbm-item level-1" aria-level="1">
+                                                            <div class="tbm-link-container">
+                                                                <a href="/" class="tbm-link level-1 navBarSection" style="margin-left: 0 !important; padding-left:0 !important; font-weight: 700 !important;padding-right:20px !important; border-bottom: 5px solid white;">Home</a>
+                                                            </div>
+                                                        </li>
+                                                        <li class="tbm-item level-1 tbm-justify tbm-item--has-dropdown active active-trail" onmouseover="showHideSection('hiddenLinkSection')" onmouseout="showHideSection('hiddenLinkSection')">
+                                                            <div class="tbm-link-container">
+                                                                <a target="_blank" id="hiddenLinkSection_selected" class="tbm-link level-1 tbm-toggle active-trail navBarSection" style="font-weight: 700 !important;padding-right:20px !important; cursor: default; border-bottom: 5px solid white;">Links</a>
+                                                                <button class="tbm-submenu-toggle" aria-expanded="false">
+                                                                    <span class="visually-hidden">Toggle submenu</span></button>
+                                                            </div>
+                                                            <div id="hiddenLinkSection" class="tbm-submenu tbm-item-child hiddenSection" role="list">
+                                                                <div class="tbm-row hiddenSection">
+                                                                    <div class="tbm-column span8 hiddenSection"><strong>Explore links for the National Environmental Policy Act</strong></div>
+                                                                </div>
+                                                                <div class="tbm-row hiddenSection">                                                                    
+                                                                    <div class="tbm-column span4 hiddenSection">
+                                                                        <div class="tbm-column-inne hiddenSection">
+                                                                            <ul class="tbm-subnav level-1 items-3 hiddenSection" role="list">
+                                                                                <li class="tbm-item level-2 hiddenSection" aria-level="2">
+                                                                                    <div class="tbm-link-container hiddenSection">
+                                                                                        <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/what-informs-our-plans/nepa" class="tbm-link level-2 hiddenSection" title="Find places to visit on BLM-managed public lands">
+                                                                                            BLM NEPA
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.doi.gov/" class="tbm-link level-2 hiddenSection">DOI Web Page</a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/sites/blm.gov/files/Services_CADRCooperatingAgencyGuide.pdf" class="tbm-link level-2 hiddenSection">Cooperating Agency Info</a>
+                                                                                    </div>
+                                                                                </li>
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <ul class="tbm-subnav level-1 items-3" role="list">
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.whitehouse.gov/ceq/" title="Camping on BLM-managed public lands" class="tbm-link level-2 hiddenSection">Council on Environmental Quality</a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/ " class="tbm-link level-2 hiddenSection">BLM Web Page</a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.federalregister.gov/documents/search?conditions%5Btype%5D=NOTICE&order=newest" class="tbm-link level-2 hiddenSection">
+                                                                                            Federal Register Notices
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <img src="/organ_mtns.jpg" alt="The Organ Mountains-Desert Peaks National Monument">
+                                                                            <span style="font-size:14px"><strong>The Organ Mountains-Desert Peaks National Monument</strong> in New Mexico was established on May 21, 2014, by Presidential Proclamation, and is managed by the Bureau of Land Management.</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </li>
+
+                                                        <li class="tbm-item level-1 tbm-justify tbm-item--has-dropdown" aria-level="1" onmouseover="showHideSection('hiddenPlanningSection')" onmouseout="showHideSection('hiddenPlanningSection')">
+                                                            <div class="tbm-link-container">
+                                                                <a target="_blank" id="hiddenPlanningSection_selected" class="tbm-link level-1 tbm-toggle navBarSection" style="font-weight: 700 !important;padding-right:20px !important; cursor: default; border-bottom: 5px solid white; ">
+                                                                    Planning
+                                                                </a>
+                                                                <button class="tbm-submenu-toggle" aria-expanded="false"><span class="visually-hidden">Toggle submenu</span></button>
+                                                            </div>
+                                                            <div id="hiddenPlanningSection" class="tbm-submenu tbm-item-child hiddenSection" role="list">
+                                                                <div class="tbm-row hiddenSection">
+                                                                    <div class="tbm-column span8 hiddenSection"><strong>Explore planning for the National Environmental Policy Act</strong></div>
+                                                                </div>
+                                                                <div class="tbm-row hiddenSection">                                                                    
+                                                                    <div class="tbm-column span4 hiddenSection">
+                                                                        <div class="tbm-column-inner hiddenSection">
+                                                                            <ul class="tbm-subnav level-1 items-3 hiddenSection" role="list">
+                                                                                <li class="tbm-item level-2 hiddenSection" aria-level="2">
+                                                                                    <div class="tbm-link-container hiddenSection">
+                                                                                        <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/planning-101" class="tbm-link level-2 hiddenSection" title="Find places to visit on BLM-managed public lands">
+                                                                                            Land Use Planning Information
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/what-informs-our-plans" class="tbm-link level-2 hiddenSection">Planning Policy and Guidance</a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/programs/planning-and-nepa/planning-101/how-plans-are-updated" class="tbm-link level-2 hiddenSection">Land Use Plan Revisions</a>
+                                                                                    </div>
+                                                                                </li>
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <ul class="tbm-subnav level-1 items-3" role="list">
+                                                                                
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <img src="/delta_wsr.jpg" alt="The Delta Wild and Scenic River Watershed">
+                                                                            <span style="font-size:14px"><strong>The Delta Wild and Scenic River Watershed</strong> originates south of the Denali Highway and includes all of the Upper and Lower Tangle Lakes, the Tangle River, and the Delta River. The Delta River drains north through the Alaska Range, eventually joining the Tanana River and emptying into the Yukon River.</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </li>
+
+                                                        <li class="tbm-item level-1 tbm-justify tbm-item--has-dropdown" aria-level="1" onmouseover="showHideSection('hiddenBLMSection')" onmouseout="showHideSection('hiddenBLMSection')">
+                                                            <div class="tbm-link-container">
+                                                                <a target="_blank" id="hiddenBLMSection_selected" class="tbm-link level-1 tbm-toggle navBarSection" style="font-weight: 700 !important;padding-right:20px !important; cursor: default; border-bottom: 5px solid white;">
+                                                                    Find a BLM Office
+                                                                </a>
+                                                                <button class="tbm-submenu-toggle" aria-expanded="false"><span class="visually-hidden">Toggle submenu</span></button>
+                                                            </div>
+                                                            <div id="hiddenBLMSection" class="tbm-submenu tbm-item-child hiddenSection" role="list">
+                                                                <div class="tbm-row">
+                                                                    <div class="tbm-column span8 hiddenSection"><strong>Find a BLM Office</strong></div>
+                                                                </div>
+                                                                <div class="tbm-row">
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <ul class="tbm-subnav level-1 items-5" role="list">
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/alaska" class="tbm-link level-2 hiddenSection">
+                                                                                            Alaska
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/california" class="tbm-link level-2 hiddenSection">
+                                                                                            California
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/eastern-states" class="tbm-link level-2 hiddenSection">
+                                                                                            Eastern States
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/montana-dakotas" class="tbm-link level-2 hiddenSection">
+                                                                                            Montana/Dakotas
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/new-mexico" class="tbm-link level-2 hiddenSection">
+                                                                                            New Mexico
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                 <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/utah" class="tbm-link level-2 hiddenSection">
+                                                                                            Utah
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                 <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/wyoming" class="tbm-link level-2 hiddenSection">
+                                                                                            Wyoming
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <ul class="tbm-subnav level-1 items-7" role="list">
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/arizona" class="tbm-link level-2 hiddenSection">
+                                                                                            Arizona
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/colorado" class="tbm-link level-2 hiddenSection">
+                                                                                            Colorado
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/idaho" class="tbm-link level-2 hiddenSection">
+                                                                                            Idaho
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/nevada" class="tbm-link level-2 hiddenSection">
+                                                                                            Nevada
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/oregon-washington" class="tbm-link level-2 hiddenSection">
+                                                                                            Oregon/Washington
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.blm.gov/" class="tbm-link level-2 hiddenSection">
+                                                                                            BLM Headquarters
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <img src="/sonoran_desert.jpg">
+                                                                            <span style="font-size:14px">Just beyond the glow of the City lights of Phoenix, the <strong>Sonoran Desert National Monument</strong> offers great dark skies to the south, where the Milky Way arcs across the sky.</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </li>
+
+                                                        <li class="tbm-item level-1 tbm-justify tbm-item--has-dropdown" aria-level="1" onmouseover="showHideSection('hiddenHelpSection')" onmouseout="showHideSection('hiddenHelpSection')">
+                                                            <div class="tbm-link-container">
+                                                                <a id="hiddenHelpSection_selected" class="tbm-link level-1 tbm-toggle navBarSection" style="font-weight: 700 !important;padding-right:20px !important; cursor: default; border-bottom: 5px solid white;"> 
+                                                                    Help
+                                                                </a>
+                                                                <button class="tbm-submenu-toggle" aria-expanded="false"><span class="visually-hidden">Toggle submenu</span></button>
+                                                            </div>
+                                                            <div id="hiddenHelpSection" class="tbm-submenu tbm-item-child hiddenSection" role="list">
+                                                                <div class="tbm-row">
+                                                                    <div class="tbm-column span8 hiddenSection"><strong>Helpful links</strong></div>
+                                                                </div>
+                                                                <div class="tbm-row">
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <ul class="tbm-subnav level-1 items-4" role="list">
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://phd.blm.gov/" class="tbm-link level-2 hiddenSection">
+                                                                                            Public Help Desk
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.youtube.com/watch?v=KBG5jfG8lJM" class="tbm-link level-2 hiddenSection">
+                                                                                            How to Navigate the NEPA Register
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                                <li class="tbm-item level-2" aria-level="2">
+                                                                                    <div class="tbm-link-container">
+                                                                                        <a target="_blank" href="https://www.youtube.com/watch?v=XTGJe16A144" class="tbm-link level-2 hiddenSection">
+                                                                                            How to Participate on a NEPA Project
+                                                                                        </a>
+                                                                                    </div>
+                                                                                </li>
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <ul class="tbm-subnav level-1 items-4" role="list">
+                                                                                
+                                                                            </ul>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div class="tbm-column span4">
+                                                                        <div class="tbm-column-inner">
+                                                                            <img src="/vermilion cliffs.jpg" alt="Vermilion Cliffs National Monument">
+                                                                            <span style="font-size:14px">Located on the Colorado Plateau in northern Arizona, <strong>Vermilion Cliffs National Monument</strong> includes the Paria Canyon-Vermilion Cliffs Wilderness. The Monument borders Kaibab National Forest to the west and Glen Canyon National Recreation Area to the east.</span>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </li>
+                                                    </ul>
+                                                </div>
+                                            </nav>
+                                            <script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+                                                if (window.matchMedia("(max-width: 991px)").matches) {
+                                                    document.getElementById("tbm-main").classList.add('tbm--mobile');
+                                                }
+                                            </script>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+<!--
+
+
+
+
+
+  
+
+
+-->
+<script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=" type="text/javascript">
+    window.onload = function() {
+        if (window.navigator.appName == "Microsoft Internet Explorer" || window.navigator.userAgent.indexOf("Trident") > 0) {
+            var searchElement = document.getElementById("search");
+            if (searchElement != null) searchElement.setAttribute("href", "");
+        }
+        
+        const siteSearchBar = $('#site-search-bar-input-group');
+        const siteSearchBarPopover = new bootstrap.Popover(siteSearchBar, {
+            container   : 'body',
+            placement   : 'bottom',
+            title       : 'Field cannot be empty',
+            trigger     : 'manual'
+        });
+
+        $('#site-search-btn').on('click', function () {
+            const searchBar = $('#site-search').val().trim();
+            const queryParams = new URLSearchParams();
+            if (searchBar) { 
+                queryParams.append('search_bar', searchBar);
+                window.location.href = `/Search/?${queryParams.toString()}`
+            } else {
+                if ( !(!!$('#site-search-bar-input-group').attr('aria-describedby')) ) {
+                    siteSearchBarPopover.show();
+                    setTimeout(() => { siteSearchBarPopover.hide(); }, 1500);
+                }
+            }
+        });
+        $('#site-search').keydown(function(event) {
+            if (event.keyCode === 13) {
+                const searchBar = $('#site-search').val().trim();
+                const queryParams = new URLSearchParams();
+                if (searchBar) {
+                    queryParams.append('search_bar', searchBar);
+                    window.location.href = `/Search?${queryParams.toString()}`
+                } else {
+                    if ( !(!!$('#site-search-bar-input-group').attr('aria-describedby')) ) {
+                        siteSearchBarPopover.show();
+                        setTimeout(() => { siteSearchBarPopover.hide(); }, 1500);
+                    }
+                }
+            }
+        });
+        const pageNotFound = document.getElementById("pageNotFoundContainer");
+        const redirect = document.getElementById("redirectContainer");
+        const fullPath = window.location.pathname;
+        if (fullPath.includes('public_projects') && fullPath.length > 17) {
+            pageNotFound.hidden = true;
+            redirect.hidden = false;
+            const docPath = fullPath.replace("/public_projects/","");
+            const redirectUrl = "/public_projects/?doc=" + docPath;
+            window.location.assign(redirectUrl);            
+        } else if (fullPath.includes('eplanning-ui/project')) {
+            pageNotFound.hidden = true;
+            redirect.hidden = false;
+            const legacyPath = fullPath.replace("eplanning-ui/project/","");
+            const pageTemplate = legacyPath.lastIndexOf('/');
+            const legacyID = legacyPath.slice(1,pageTemplate);
+            const redirectUrl = "/eplanning-ui/?legacyId=" + legacyID;
+            window.location.assign(redirectUrl);
+        }
+        const mobileSiteSearchBar = $('#mobile-search-bar-input-group');
+        const mobileSiteSearchBarPopover = new bootstrap.Popover(mobileSiteSearchBar, {
+            container   : 'body',
+            placement   : 'bottom',
+            title       : 'Field cannot be empty',
+            trigger     : 'manual'
+        });
+
+        $('#mobile-site-search-btn').on('click', function () {
+            const projectId = $('#mobile-site-search').val().trim();
+            const queryParams = new URLSearchParams();
+            if (projectId) { 
+                queryParams.append('projectid', projectId);
+                window.location.href = `/Search?q=${queryParams.toString()}`
+            } else {
+                if ( !(!!$('#site-search-bar-input-group').attr('aria-describedby')) ) {
+                    mobileSiteSearchBarPopover.show();
+                    setTimeout(() => { mobileSiteSearchBarPopover.hide(); }, 1500);
+                }
+            }
+        });
+        $('#mobile-site-search').keydown(function(event) {
+            if (event.keyCode === 13) {
+                const projectId = $('#mobile-site-search').val().trim();
+                const queryParams = new URLSearchParams();
+                if (projectId) {
+                    queryParams.append('projectid', projectId);
+                    window.location.href = `/Search?q=${queryParams.toString()}`
+                } else {
+                    if ( !(!!$('#site-search-bar-input-group').attr('aria-describedby')) ) {
+                        mobileSiteSearchBarPopover.show();
+                        setTimeout(() => { mobileSiteSearchBarPopover.hide(); }, 1500);
+                    }
+                }
+            }
+        });
+    };
+
+    function toggleUSABanner() {
+        try {
+            var banner = document.getElementById('gov-banner');
+            if (banner) {
+                if (window.getComputedStyle(banner).display === "none") {
+                    banner.removeAttribute("hidden");
+                } else {
+                    banner.setAttribute("hidden","");
+                }
+            }
+       } catch (error) {
+
+       }
+    }
+
+    function search() {
+        const newUrl = new URLSearchParams();
+        searchBar = $('#query-desktop').val().trim();
+        if(searchBar) {
+            newUrl.append('search_bar', searchBar);
+            window.location.href = `/Search/?${newUrl.toString()}`;
+        }
+    }
+
+    function setHeight() {
+        var windowHeight = window.innerHeight - 140;
+        var navbar = document.getElementById("navbar");
+        if (navbar) {
+            navbar.style.maxHeight = windowHeight + "px";
+        }
+    }
+
+    function showHideSection(linkID) {
+        var windowHeight = window.innerHeight - 140;
+        var linksSection = document.getElementById("hiddenLinkSection");
+        var linksTab = document.getElementById("hiddenLinkSection_selected");
+        var planningSection = document.getElementById("hiddenPlanningSection");
+        var planningTab = document.getElementById("hiddenPlanningSection_selected");
+        var blmSection = document.getElementById("hiddenBLMSection");
+        var blmTab = document.getElementById("hiddenBLMSection_selected");
+        var helpSection = document.getElementById("hiddenHelpSection");
+        var helpTab = document.getElementById("hiddenHelpSection_selected");
+        var sectionSelected = document.getElementById(linkID);
+        var sectionTab = document.getElementById(linkID + "_selected");
+
+        if (sectionSelected) {
+            if (sectionSelected.style.display == "block") {
+                sectionSelected.style.display = "none";
+                sectionTab.style.borderBottom = "5px solid white";
+            } else {
+                sectionSelected.style.display = "block";
+                sectionSelected.style.maxHeight = windowHeight + "px";
+                sectionTab.style.borderBottom = "5px solid #005A70";
+                if (sectionSelected != linksSection && linksSection.style.display == "block") {
+                    linksSection.style.display = "none";
+                    linksTab.style.borderBottom = "5px solid white";
+                }
+                if (sectionSelected != planningSection && planningSection.style.display == "block") {
+                    planningSection.style.display = "none";
+                    planningTab.style.borderBottom = "5px solid white";
+                }
+                if (sectionSelected != blmSection && blmSection.style.display == "block") {
+                    blmSection.style.display = "none";
+                    blmTab.style.borderBottom = "5px solid white";
+                }
+                if (sectionSelected != helpSection && helpSection.style.display == "block") {
+                    helpSection.style.display = "none";
+                    helpTab.style.borderBottom = "5px solid white";
+                }
+            }            
+        }
+    }
+    
+    window.addEventListener('resize', function(event) {
+        setHeight();
+    });
+</script>
+<style>
+    .hiddenSection {
+        background-color: #005a70 !important; 
+        color: white !important;
+    }
+    .navbar-toggler-icon {
+        background-image: var(--bs-navbar-toggler-icon-bg);
+        display: inline-block; width: 1.5em; height: 1.5em; background-size: 100% 100%;
+    }
+    @media (max-width: 575.98px) { 
+        .offcanvas-end { 
+            width: 100%; 
+        } 
+    }
+    .offcanvas .list-group-item { 
+        border: 0; 
+    }
+    .navbar-items-font {
+        font-size: large;
+    }
+    .mobile-header-unorder-list {
+        list-style-type: none;
+    }
+</style>
+	
+
+	<!-- add anti-forgery token-->
+	<div id="antiforgerytoken" data-url="/_layout/tokenhtml"></div>
+
+	
+			<!-- Client Telemetry init if telemetry enabled-->
+			<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/client-telemetry.bundle-bc57c05e4b.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/client-telemetry.bundle-bc57c05e4b.js" type="text/javascript"></script>
+
+		
+	
+		<!-- Client Telemetry Wrapper init -->
+		<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/client-telemetry-wrapper.bundle-633e70f51b.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/client-telemetry-wrapper.bundle-633e70f51b.js" type="text/javascript"></script>
+
+		<script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+			window.clientLogWrapper = new ClientLogWrapper();
+		</script>
+		<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/preform.BootstrapV5.moment_2_29_4.bundle-cf8e0fd942.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/preform.BootstrapV5.moment_2_29_4.bundle-cf8e0fd942.js" type="text/javascript"></script>
+
+		
+
+		<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/pcf-dependency.bundle-805a1661b7.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/pcf-dependency.bundle-805a1661b7.js" type="text/javascript"></script>
+
+							   <script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/pcf.bundle-b48d7dca38.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/pcf.bundle-b48d7dca38.js" type="text/javascript"></script>
+
+							   <script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/pcf-extended.bundle-b0e01b5622.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/pcf-extended.bundle-b0e01b5622.js" type="text/javascript"></script>
+
+						
+	<!-- Default studio template. Please do not modify -->
+<div id="mainContent" class="wrapper-body" role="main">
+    <div class="page-copy">
+      <div class="xrm-editable-html&#32;xrm-attribute"><div class="xrm-attribute-value">Liquid error: Value cannot be null.
+Parameter name: key
+
+    <script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+        window.location.href = "/page-not-found/";
+    </script>
+</div></div>
+    </div>
+</div>
+
+
+	<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/pcf-loader.bundle-f4a0e619b8.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/pcf-loader.bundle-f4a0e619b8.js" type="text/javascript"></script>
+
+		
+		
+	
+
+	
+		<div id="pp-native-controls-react-root"></div>
+<script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">window._nativeControlConfig = { "publicPath":"https://gov.content.powerapps.us/resource/powerappsportal/controls", "versions": {"pcf_loader":"0.0.44","pcf_controls":"3.22.7","mf_shared":"0.2.25","host":"0.13.3","data_grid":"1.11.9","controls_fluent_v9":"0.0.47"} }</script>
+<script defer="defer" src="https://gov.content.powerapps.us/resource/powerappsportal/controls/host/main.b1a931c657.chunk.js"></script>
+		
+	
+	
+		<head>
+<!--    <link rel="stylesheet" href="https://org8fe11d82.crm9.dynamics.com/WebResources/blm_usa?preview=1">
+    <link rel="stylesheet" href="https://org8fe11d82.crm9.dynamics.com/WebResources/blm_NavMenu?preview=1">-->
+<style>
+ .footer-link {
+    text-decoration: underline !important;
+    font-size: inherit;
+    font-weight: 600;
+}
+</style>
+</head>
+
+<footer class="container-fluid">
+    <div class="footer-inner row">
+        <div class="col-lg-4">
+            <div class="region region-footer_one">
+                <div id="block-sitebranding-4" class="block block-sitebranding-4">
+                    <div class="row align-items-start">
+                        <a class="footer-link" href="/" rel="home">Bureau of Land Management Home Page</a>
+                        <div class="col pr-0 logo">
+                            <img src="/blm_logo.svg" alt="Home">
+                        </div>
+                        <div class="col title-and-slogan">
+                            <div class="slogan">U.S. Department of the Interior</div>
+                            <div class="title">Bureau of Land Management</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="d-none d-lg-block">
+                <div class="region region-footer_three">
+                    <div class="block block-headersocial">
+                        <div class="field contact-block -body">
+                            <div class="follow-links">
+                                <a aria-label="BLM's X account." class="bi x-logo" href="https://x.com/blmnational">
+                                    <span class="hidden">Twitter</span></a>
+                                <a aria-label="BLM's YouTube account." class="bi youtube-logo" href="https://www.youtube.com/BLMNational">
+                                    <span class="hidden">YouTube</span></a>
+                                <a aria-label="BLM's Facebook account." class="bi facebook-logo" href="https://www.facebook.com/BLMNational">
+                                    <span class="hidden">Facebook</span></a>
+                                <a aria-label="BLM's Instragram account." class="bi instagram-logo" href="https://instagram.com/mypubliclands">
+                                    <span class="hidden">Instagram</span></a>
+                                <a aria-label="BLM's Flickr account." class="bi flickr-logo" href="https://www.flickr.com/photos/mypubliclands/">
+                                    <span class="hidden">Flickr</span></a>
+                                <a aria-label="BLM's LinkedIn account." class="bi linkedin-logo" href="https://www.linkedin.com/company/bureau-of-land-management">
+                                    <span class="hidden">LinkedIn</span></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="region region-footer_two">
+                <nav role="navigation" aria-labelledby="block-footerutility-menu" id="block-footerutility">
+                    <h2 class="visually-hidden" id="block-footerutility-menu">Footer Utility</h2>
+                    <ul>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/about" data-drupal-link-system-path="node/98">About BLM</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/careers" data-drupal-link-system-path="node/16023">Careers</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/office/national-office" data-drupal-link-system-path="node/51">Contact Us</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/maps" data-drupal-link-system-path="node/3131">Maps</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/media" data-drupal-link-system-path="node/3410">Information Center</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/info/notices" data-drupal-link-system-path="node/13941">Website Disclaimers</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/feedback" data-drupal-link-system-path="webform/feedback">Feedback</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/programs/law-enforcement/report-misconduct" data-drupal-link-system-path="node/411389">Report Misconduct</a>
+                        </li>
+                        <li>
+                            <a class="footer-link" href="https://www.blm.gov/services/office-of-civil-rights" data-drupal-link-system-path="node/18828">Office
+                                of Civil Rights</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+        <div class="d-lg-none">
+            <div class="region region-footer_three">
+                <div class="block block-headersocial">
+                    <div class="field contact-block -body">
+                        <div class="follow-links">
+                            <a aria-label="BLM's X account." class="bi bi-x-logo pr-menu-switch-3" href="https://x.com/blmnational">
+                                <span class="hidden">Twitter</span></a>
+                            <a aria-label="BLM's YouTube account." class="bi bi-youtube pr-menu-switch-3" href="https://www.youtube.com/BLMNational">
+                                <span class="hidden">YouTube</span></a>
+                            <a aria-label="BLM's Facebook account." class="bi bi-facebook pr-menu-switch-3" href="https://www.facebook.com/BLMNational">
+                                <span class="hidden">Facebook</span></a>
+                            <a aria-label="BLM's Instragram account." class="bi bi-instagram pr-menu-switch-3" href="https://instagram.com/mypubliclands">
+                                <span class="hidden">Instagram</span></a>
+                            <a aria-label="BLM's Flickr account." class="bi bi-flickr pr-menu-switch-3" href="https://www.flickr.com/photos/mypubliclands/">
+                                <span class="hidden">Flickr</span></a>
+                            <a aria-label="BLM's LinkedIn account." class="bi bi-linkedin" href="https://www.linkedin.com/company/bureau-of-land-management">
+                                <span class="hidden">LinkedIn</span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-12">
+            <div class="region region-identity">
+                <div id="block-blm-d9-22-blmcsshotfix" class="block block-blm-d9-22-blmcsshotfix">
+                    <div class="field contact-block -body">
+                        <style>
+                            .info-center-views #press-release-accordion article[about="/press-release/blm-usda-forest-service-announce-2025-grazing-fees"] .info-center-region {
+                                visibility: hidden;
+                            }
+
+                            .info-center-views #press-release-accordion article[about="/press-release/blm-usda-forest-service-announce-2025-grazing-fees"] .info-center-region:before {
+                                content: 'National Office';
+                                visibility: visible;
+                            }
+
+                            nav.side-nav-menu .contextual .trigger {
+                                display: none;
+                            }
+                        </style>
+                    </div>
+                </div>
+
+
+
+                <div id="block-siteidentity" class="block block-siteidentity">
+                    <div class="field contact-block -body">
+                        <div class="usa-identifier">
+                            <hr class="mt-lg-5">
+                            <section aria-label="Agency identifier,," class="usa-identifier__section usa-identifier__section--masthead">
+                                <div class="usa-identifier__container">
+                                    <section aria-label="Agency description,," class="usa-identifier__identity">
+                                        <p class="usa-identifier__identity-domain">blm.gov</p>
+
+                                        <p class="usa-identifier__identity-disclaimer" id="disclamierFooterText">An official website of the <a id="disclamierFooterTextAnchor" class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/">Department of the Interior</a></p>
+                                    </section>
+                                </div>
+                            </section>
+
+                            <nav aria-label="Important links,," class="usa-identifier__section usa-identifier__section--required-links">
+                                <div class="usa-identifier__container">
+                                    <ul class="usa-identifier__required-links-list">
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/about">About DOI.gov</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/accessibility">Accessibility statement</a>
+                                        </li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.blm.gov/about/foia">FOIA requests</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/pmb/eeo/no-fear-act">No FEAR Act data</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doioig.gov/">Office of the Inspector General</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/bpp">Budget &amp; performance reports</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/pfm/afr">Agency financial reports</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/disclaimer">Disclaimer</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/privacy">Privacy policy</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" data-entity-substitution="canonical" data-entity-type="node" data-entity-uuid="fdb6cd62-3ebe-4231-8547-68f3d0888f2c" href="https://bugcrowd.com/engagements/blm-vdp">Vulnerability disclosure
+                                                policy</a></li>
+                                        <li class="usa-identifier__required-links-item"><a class="usa-identifier__required-link usa-link footer-link" href="https://www.doi.gov/cummings-act-notices">Cummings Act notices</a>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </nav>
+
+                            <section aria-label="U.S. government information and services,," class="usa-identifier__section usa-identifier__section--usagov">
+                                <div class="usa-identifier__container">
+                                    <div class="usa-identifier__usagov-description">Looking for U.S. government information and services? 
+                                        <a class="usa-link ms-3 footer-link" href="https://www.usa.gov/">Visit USA.gov</a>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                </div>
+                <div id="block-siteimprovetrafficanalyticsembed" class="block block-siteimprovetrafficanalyticsembed">
+                    <div class="field contact-block -body">
+                        <script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=" async="" src="https://siteimproveanalytics.com/js/siteanalyze_88289.js"></script>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<style>
+    #disclamierFoterTextAnchor {
+        font-weight: bold;
+    }
+
+    #disclamierFooterText {
+        color: white;
+        font-weight: 100;
+    }
+
+    .x-logo {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg width='32' height='32' viewBox='0 0 1200 1227' fill='%23596f31' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M714.163 519.284L1160.89 0H1055.03L667.137 450.887L357.328 0H0L468.492 681.821L0 1226.37H105.866L515.491 750.218L842.672 1226.37H1200L714.137 519.284H714.163ZM569.165 687.828L521.697 619.934L144.011 79.6944H306.615L611.412 515.685L658.88 583.579L1055.08 1150.3H892.476L569.165 687.854V687.828Z' fill='%23596f31'/%3E%3C/svg%3E");
+        background-repeat: no-repeat no-repeat;
+        background-position: bottom 45% right 45%;
+        background-size: 43%;
+        background-color: #fff;
+        border-radius: 50%;
+        font-size: 1.7rem;
+        text-align: center;
+        padding-top: 3px;
+        width: 32px;
+        height: 32px
+    }
+    .youtube-logo {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='%23596f31' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M8.051 1.999h.089c.822.003 4.987.033 6.11.335a2.01 2.01 0 0 1 1.415 1.42c.101.38.172.883.22 1.402l.01.104.022.26.008.104c.065.914.073 1.77.074 1.957v.075c-.001.194-.01 1.108-.082 2.06l-.008.105-.009.104c-.05.572-.124 1.14-.235 1.558a2.01 2.01 0 0 1-1.415 1.42c-1.16.312-5.569.334-6.18.335h-.142c-.309 0-1.587-.006-2.927-.052l-.17-.006-.087-.004-.171-.007-.171-.007c-1.11-.049-2.167-.128-2.654-.26a2.01 2.01 0 0 1-1.415-1.419c-.111-.417-.185-.986-.235-1.558L.09 9.82l-.008-.104A31 31 0 0 1 0 7.68v-.123c.002-.215.01-.958.064-1.778l.007-.103.003-.052.008-.104.022-.26.01-.104c.048-.519.119-1.023.22-1.402a2.01 2.01 0 0 1 1.415-1.42c.487-.13 1.544-.21 2.654-.26l.17-.007.172-.006.086-.003.171-.007A100 100 0 0 1 7.858 2zM6.4 5.209v4.818l4.157-2.408z' fill='%23596f31'/%3E%3C/svg%3E");
+        background-repeat: no-repeat no-repeat;
+        background-position: bottom 45% right 45%;
+        background-size: 50%;
+        background-color: #fff;
+        border-radius: 50%;
+        font-size: 1.7rem;
+        text-align: center;
+        padding-top: 3px;
+        width: 32px;
+        height: 32px
+    }
+    .facebook-logo {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='%23596f31' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M16 8.049c0-4.446-3.582-8.05-8-8.05C3.58 0-.002 3.603-.002 8.05c0 4.017 2.926 7.347 6.75 7.951v-5.625h-2.03V8.05H6.75V6.275c0-2.017 1.195-3.131 3.022-3.131.876 0 1.791.157 1.791.157v1.98h-1.009c-.993 0-1.303.621-1.303 1.258v1.51h2.218l-.354 2.326H9.25V16c3.824-.604 6.75-3.934 6.75-7.951' fill='%23596f31'/%3E%3C/svg%3E");
+        background-repeat: no-repeat no-repeat;
+        background-position: bottom 45% right 45%;
+        background-size: 50%;
+        background-color: #fff;
+        border-radius: 50%;
+        font-size: 1.7rem;
+        text-align: center;
+        padding-top: 3px;
+        width: 32px;
+        height: 32px
+    }
+    .instagram-logo {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='%23596f31' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M8 0C5.829 0 5.556.01 4.703.048 3.85.088 3.269.222 2.76.42a3.9 3.9 0 0 0-1.417.923A3.9 3.9 0 0 0 .42 2.76C.222 3.268.087 3.85.048 4.7.01 5.555 0 5.827 0 8.001c0 2.172.01 2.444.048 3.297.04.852.174 1.433.372 1.942.205.526.478.972.923 1.417.444.445.89.719 1.416.923.51.198 1.09.333 1.942.372C5.555 15.99 5.827 16 8 16s2.444-.01 3.298-.048c.851-.04 1.434-.174 1.943-.372a3.9 3.9 0 0 0 1.416-.923c.445-.445.718-.891.923-1.417.197-.509.332-1.09.372-1.942C15.99 10.445 16 10.173 16 8s-.01-2.445-.048-3.299c-.04-.851-.175-1.433-.372-1.941a3.9 3.9 0 0 0-.923-1.417A3.9 3.9 0 0 0 13.24.42c-.51-.198-1.092-.333-1.943-.372C10.443.01 10.172 0 7.998 0zm-.717 1.442h.718c2.136 0 2.389.007 3.232.046.78.035 1.204.166 1.486.275.373.145.64.319.92.599s.453.546.598.92c.11.281.24.705.275 1.485.039.843.047 1.096.047 3.231s-.008 2.389-.047 3.232c-.035.78-.166 1.203-.275 1.485a2.5 2.5 0 0 1-.599.919c-.28.28-.546.453-.92.598-.28.11-.704.24-1.485.276-.843.038-1.096.047-3.232.047s-2.39-.009-3.233-.047c-.78-.036-1.203-.166-1.485-.276a2.5 2.5 0 0 1-.92-.598 2.5 2.5 0 0 1-.6-.92c-.109-.281-.24-.705-.275-1.485-.038-.843-.046-1.096-.046-3.233s.008-2.388.046-3.231c.036-.78.166-1.204.276-1.486.145-.373.319-.64.599-.92s.546-.453.92-.598c.282-.11.705-.24 1.485-.276.738-.034 1.024-.044 2.515-.045zm4.988 1.328a.96.96 0 1 0 0 1.92.96.96 0 0 0 0-1.92m-4.27 1.122a4.109 4.109 0 1 0 0 8.217 4.109 4.109 0 0 0 0-8.217m0 1.441a2.667 2.667 0 1 1 0 5.334 2.667 2.667 0 0 1 0-5.334' fill='%23596f31'/%3E%3C/svg%3E");
+        background-repeat: no-repeat no-repeat;
+        background-position: bottom 45% right 45%;
+        background-size: 50%;
+        background-color: #fff;
+        border-radius: 50%;
+        font-size: 1.7rem;
+        text-align: center;
+        padding-top: 3px;
+        width: 32px;
+        height: 32px
+    }
+    .flickr-logo {
+        content: "";
+        background-image: url("data:image/svg+xml,%3C%3Fxml version='1.0' encoding='iso-8859-1'%3F%3E%3C!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools --%3E%3Csvg version='1.1' id='Layer_1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 362.68 362.68' xml:space='preserve'%3E%3Cg%3E%3Ccircle style='fill:%23596f31;' cx='85.8' cy='181.34' r='85.8'/%3E%3Ccircle style='fill:%23596f31;' fill-opacity='0.7' cx='276.88' cy='181.34' r='85.8'/%3E%3C/g%3E%3C/svg%3E");
+        background-repeat: no-repeat no-repeat;
+        background-position: bottom 45% right 45%;
+        background-size: 50%;
+        background-color: #fff;
+        border-radius: 50%;
+        font-size: 1.7rem;
+        text-align: center;
+        padding-top: 3px;
+        width: 32px;
+        height: 32px
+    }
+    .linkedin-logo {
+        content: "";
+        background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='%23596f31' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854zm4.943 12.248V6.169H2.542v7.225zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248S2.4 3.226 2.4 3.934c0 .694.521 1.248 1.327 1.248zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016l.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225z' fill='%23596f31'/%3E%3C/svg%3E");
+        background-repeat: no-repeat no-repeat;
+        background-position: bottom 45% right 45%;
+        background-size: 50%;
+        background-color: #fff;
+        border-radius: 50%;
+        font-size: 1.7rem;
+        text-align: center;
+        padding-top: 3px;
+        width: 32px;
+        height: 32px
+    }
+</style>
+	
+
+	<script type="text/javascript" nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+
+		function trackCopilotCustomUsage(botSchema) {
+			const request = {
+				botSchemaName: botSchema
+			}
+			var json = JSON.stringify(request);
+			shell.ajaxSafePost({
+				type: "POST",
+				contentType: "application/json",
+				url: "/_services/copilot/TrackUsage",
+				data: json
+			}).done(function () {
+			}).fail(function (jqXhr) {
+			});
+		}
+
+		function findAndLogCustomCopilotUsage() {
+			const pageSource = document.documentElement.outerHTML;
+			const customPvaBotWebchatRegex = /api\.(preprod\.|test\.)?powerplatform\.(com|us|cn|appsplatform\.us)\/powervirtualagents\/botsbyschema\/([^/]+)\/directline\/token/;
+			const customPvaBotIframeRegex = /powerva\.microsoft\.com\/environments\/([0-9a-fA-F\-]+)\/bots\/([^/]+)\/webchat/;
+			const omniChannelRegex = /livechatwidget\/scripts\/LiveChatBootstrapper\.js/;
+
+			const matchPvaBotWebchat = pageSource.match(customPvaBotWebchatRegex);
+			if (matchPvaBotWebchat && matchPvaBotWebchat[3]) {
+				trackCopilotCustomUsage(matchPvaBotWebchat[3]);
+			}
+
+			const matchPvaBotIframe = pageSource.match(customPvaBotIframeRegex);
+			if (matchPvaBotIframe && matchPvaBotIframe[2]) {
+				trackCopilotCustomUsage(matchPvaBotIframe[2]);
+			}
+
+			const matchOmniChannel = pageSource.match(omniChannelRegex);
+			if (matchOmniChannel && matchOmniChannel[0]) {
+				trackCopilotCustomUsage("omnichannelWidget");
+			}
+		}
+
+		window.addEventListener("load", function () {
+			findAndLogCustomCopilotUsage();
+		});
+	</script>
+
+		
+			
+			
+			
+			
+		
+	<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/bootstrap.BootstrapV5.bundle-be8391e97d.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/bootstrap.BootstrapV5.bundle-be8391e97d.js" type="text/javascript"></script>
+
+	<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/postpreform.BootstrapV5.bundle-11a5a91493.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/postpreform.BootstrapV5.bundle-11a5a91493.js" type="text/javascript"></script>
+
+	<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/app.BootstrapV5.bundle-2010696351.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/app.BootstrapV5.bundle-2010696351.js" type="text/javascript"></script>
+
+	<script onerror="javascript:&#32;var&#32;target&#32;=&#32;event.target;&#32;var&#32;script&#32;=&#32;document.createElement(&#39;script&#39;);&#32;script.crossOrigin&#32;=&#32;target.crossOrigin;&#32;script.src&#32;=&#32;&#39;/dist/default-1033.moment_2_29_4.bundle-eda4e638fd.js&#39;;&#32;script.type&#32;=&#32;&#39;text/javascript&#39;;&#32;target.insertAdjacentElement(&#39;afterend&#39;,script);" src="https://gov.content.powerapps.us/resource/powerappsportal/dist/default-1033.moment_2_29_4.bundle-eda4e638fd.js" type="text/javascript"></script>
+
+	
+
+	
+	
+	
+	<script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+        //this event will update the title of the page based on active breadcrumb
+        $('.breadcrumb').ready(function () {
+            if ($('.breadcrumb').is(':visible')) {
+                document.querySelector('title').innerHTML = ($('.breadcrumb > li.active').text() + "");
+            }
+        });
+
+        function GoToNewEditor() {
+            var editCmsUrlSegment = "EditInCms";
+            var currentUrl = window.location.href;
+            if (currentUrl.indexOf('?') > -1) {
+                var urlSegments = currentUrl.split("?");
+                window.location.href = window.location.origin + '/' + editCmsUrlSegment + window.location.pathname + '?' + urlSegments[1];
+            }
+            else {
+                window.location.href = window.location.origin + '/' + editCmsUrlSegment + window.location.pathname;
+            }
+        }
+    </script>
+	
+		
+		
+	
+		
+				<script nonce="y4B1lP0kVUBHraa0N5BZ1sF+Kr2b6FWPvb33OJ/TRZw=">
+					if ('serviceWorker' in navigator) {
+						navigator.serviceWorker.getRegistrations().then(function (registrations) {
+							for (let registration of registrations) {
+								registration.unregister();
+							}
+						}).catch(function (err) {
+							console.log('Service Worker unregister action failed: ', err);
+						});
+					}
+				</script>
+			
+	
+		
+	<!--Start Show Session Expire Warning Popup here -->
+    
+		
+</body>
+</html>
+<!-- Generated at 2/14/2026 8:45:24 PM -->
+<!-- Page OK -->

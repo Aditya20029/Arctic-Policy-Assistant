@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+	<meta charset="UTF-8" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<link rel="pingback" href="https://www.arctic.gov/xmlrpc.php" />
+
+	<script type="text/javascript">
+		document.documentElement.className = 'js';
+	</script>
+	
+	<style id="et-builder-googlefonts-cached-inline">/* Original: https://fonts.googleapis.com/css?family=Poppins:100,100italic,200,200italic,300,300italic,regular,italic,500,500italic,600,600italic,700,700italic,800,800italic,900,900italic|Roboto:100,100italic,300,300italic,regular,italic,500,500italic,700,700italic,900,900italic|Playfair+Display:regular,500,600,700,800,900,italic,500italic,600italic,700italic,800italic,900italic|Oswald:200,300,regular,500,600,700|Montserrat:100,200,300,regular,500,600,700,800,900,100italic,200italic,300italic,italic,500italic,600italic,700italic,800italic,900italic|Cormorant+Garamond:300,300italic,regular,italic,500,500italic,600,600italic,700,700italic|PT+Sans:regular,italic,700,700italic|Lato:100,100italic,300,300italic,regular,italic,700,700italic,900,900italic|Open+Sans:300,regular,500,600,700,800,300italic,italic,500italic,600italic,700italic,800italic&#038;subset=latin,latin-ext&#038;display=swap *//* User Agent: Mozilla/5.0 (Unknown; Linux x86_64) AppleWebKit/538.1 (KHTML, like Gecko) Safari/538.1 Daum/4.1 */@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5rDD-htM5.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd58jD-htM5.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5wDD-htM5.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5LDf-htM5.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5FTf-htM5.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_qE6KnrOjw.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_v86KnrOjw.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_s06KnrOjw.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_iE9KnrOjw.ttf) format('truetype');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_hg9KnrOjw.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u-w4BMUTPHjxsIPx-mPCc.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI9w2_FQfo.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u8w4BMUTPHjxsAUi-v.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI5wq_FQfo.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI3wi_FQfo.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u8w4BMUTPHh30AUi-v.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh7USSwaPHA.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6uyw4BMUTPHjxAwWw.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh6UVSwaPHA.ttf) format('truetype');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh50XSwaPHA.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq6R8WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqyR9WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq_p9WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq6R9WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq5Z9WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq3p6WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq0N6WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqyR6WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqw16WXZ0ow.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Xw3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvr6Hw3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCs16Hw3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Hw3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtZ6Hw3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCu173w3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCuM73w3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvr73w3aX8.ttf) format('truetype');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvC73w3aX8.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk5hkWV4exQ.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk8ZkWV4exQ.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk_RkWV4exQ.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 600;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0RkxhjWV4exQ.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0RkyFjWV4exQ.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 800;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk0ZjWV4exQ.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsiH0B4uaVc.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsjZ0B4uaVc.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsjr0B4uaVc.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 600;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsgH1x4uaVc.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsg-1x4uaVc.ttf) format('truetype');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 800;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgshZ1x4uaVc.ttf) format('truetype');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs13FvsUhiYA.ttf) format('truetype');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs169vsUhiYA.ttf) format('truetype');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUhiYA.ttf) format('truetype');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs18NvsUhiYA.ttf) format('truetype');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs1y9osUhiYA.ttf) format('truetype');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs1xZosUhiYA.ttf) format('truetype');}@font-face {font-family: 'PT Sans';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizYRExUiTo99u79D0e0ycmN.ttf) format('truetype');}@font-face {font-family: 'PT Sans';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizdRExUiTo99u79D0e8fOydIRUY.ttf) format('truetype');}@font-face {font-family: 'PT Sans';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizaRExUiTo99u79D0yEwA.ttf) format('truetype');}@font-face {font-family: 'PT Sans';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizfRExUiTo99u79B_mh0OCtKA.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_qiTXt_A_A.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_pqTXt_A_A.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_naUXt_A_A.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_k-UXt_A_A.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_iiUXt_A_A.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_gGUXt_A_A.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKdFvXDZbtY.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKd3vXDZbtY.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKebunDZbtY.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKeiunDZbtY.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfFunDZbtY.ttf) format('truetype');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfsunDZbtY.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiAyp8kv8JHgFVrJJLmE0tMMPc.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmv1pVGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLm21lVGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiGyp8kv8JHgFVrJJLufntF.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmg1hVGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmr19VGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmy15VGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLm111VGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLm81xVGdeL.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiGyp8kv8JHgFVrLPTufntF.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLFj_Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLDz8Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrJJnedw.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLGT9Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLEj6Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLCz7Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLDD4Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLBT5Z1JlEA.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 100;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLoHRuAb-lg.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLt_QuAb-lg.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLoHQuAb-lg.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLrPQuAb-lg.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLmbXuAb-lg.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 900;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLijXuAb-lg.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 100;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbFmaiA8.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuaabVmaiA8.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbVmaiA8.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWub2bVmaiA8.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjalmaiA8.ttf) format('truetype');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 900;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuZtalmaiA8.ttf) format('truetype');}/* User Agent: Mozilla/5.0 (Windows NT 6.1; WOW64; rv:27.0) Gecko/20100101 Firefox/27.0 */@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5rDD-htM6&skey=e666f2218a05acfc&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd58jD-htM6&skey=e666f2218a05acfc&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5wDD-htM6&skey=e666f2218a05acfc&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5LDf-htM6&skey=e666f2218a05acfc&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5FTf-htM6&skey=e666f2218a05acfc&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_qE6KnrOjA&skey=a863d1376a24bd7a&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_v86KnrOjA&skey=a863d1376a24bd7a&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_s06KnrOjA&skey=a863d1376a24bd7a&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_iE9KnrOjA&skey=a863d1376a24bd7a&v=v21) format('woff');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_hg9KnrOjA&skey=a863d1376a24bd7a&v=v21) format('woff');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u-w4BMUTPHjxsIPx-mPCQ&skey=3404b88e33a27f67&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u_w4BMUTPHjxsI9w2_FQfr&skey=8107d606b7e3d38e&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u8w4BMUTPHjxsAUi-s&skey=51512958f8cff7a8&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u_w4BMUTPHjxsI5wq_FQfr&skey=5334e9c0b67702e2&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u_w4BMUTPHjxsI3wi_FQfr&skey=4066143815f8bfc2&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u8w4BMUTPHh30AUi-s&skey=cfa1ba7b04a1ba34&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u9w4BMUTPHh7USSwaPHw&skey=91f32e07d083dd3a&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6uyw4BMUTPHjxAwWA&skey=2d58b92a99e1c086&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u9w4BMUTPHh6UVSwaPHw&skey=3480a19627739c0d&v=v25) format('woff');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=S6u9w4BMUTPHh50XSwaPHw&skey=d01acf708cb3b73b&v=v25) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq6R8WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqyR9WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq_p9WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq6R9WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq5Z9WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq3p6WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq0N6WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqyR6WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqw16WXZ0oA&skey=2d3c1187d5eede0f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Xw3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvr6Hw3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCs16Hw3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Hw3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtZ6Hw3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCu173w3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCuM73w3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvr73w3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvC73w3aXw&skey=7bc19f711c0de8f&v=v31) format('woff');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk5hkWV4exg&skey=743457fe2cc29280&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk8ZkWV4exg&skey=743457fe2cc29280&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk_RkWV4exg&skey=743457fe2cc29280&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 600;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0RkxhjWV4exg&skey=743457fe2cc29280&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0RkyFjWV4exg&skey=743457fe2cc29280&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 800;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk0ZjWV4exg&skey=743457fe2cc29280&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsiH0B4uaVQ&skey=62c1cbfccc78b4b2&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsjZ0B4uaVQ&skey=62c1cbfccc78b4b2&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsjr0B4uaVQ&skey=62c1cbfccc78b4b2&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 600;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsgH1x4uaVQ&skey=62c1cbfccc78b4b2&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsg-1x4uaVQ&skey=62c1cbfccc78b4b2&v=v44) format('woff');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 800;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgshZ1x4uaVQ&skey=62c1cbfccc78b4b2&v=v44) format('woff');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=TK3_WkUHHAIjg75cFRf3bXL8LICs13FvsUhiYw&skey=653237e53512d0de&v=v57) format('woff');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=TK3_WkUHHAIjg75cFRf3bXL8LICs169vsUhiYw&skey=653237e53512d0de&v=v57) format('woff');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUhiYw&skey=653237e53512d0de&v=v57) format('woff');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=TK3_WkUHHAIjg75cFRf3bXL8LICs18NvsUhiYw&skey=653237e53512d0de&v=v57) format('woff');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=TK3_WkUHHAIjg75cFRf3bXL8LICs1y9osUhiYw&skey=653237e53512d0de&v=v57) format('woff');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=TK3_WkUHHAIjg75cFRf3bXL8LICs1xZosUhiYw&skey=653237e53512d0de&v=v57) format('woff');}@font-face {font-family: 'PT Sans';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=jizYRExUiTo99u79D0e0ycmO&skey=cef7fd018888390e&v=v18) format('woff');}@font-face {font-family: 'PT Sans';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=jizdRExUiTo99u79D0e8fOydIRUb&skey=2b38b88a40bdc8ec&v=v18) format('woff');}@font-face {font-family: 'PT Sans';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=jizaRExUiTo99u79D0yEww&skey=fd0b32f0f3e6a1fc&v=v18) format('woff');}@font-face {font-family: 'PT Sans';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=jizfRExUiTo99u79B_mh0OCtKw&skey=a45e760d002c9b10&v=v18) format('woff');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_qiTXt_A_w&skey=f57a6d1e6bccdd9c&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_pqTXt_A_w&skey=f57a6d1e6bccdd9c&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_naUXt_A_w&skey=f57a6d1e6bccdd9c&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_k-UXt_A_w&skey=f57a6d1e6bccdd9c&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_iiUXt_A_w&skey=f57a6d1e6bccdd9c&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_gGUXt_A_w&skey=f57a6d1e6bccdd9c&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKdFvXDZbtU&skey=f3b68f0152604ed9&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKd3vXDZbtU&skey=f3b68f0152604ed9&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKebunDZbtU&skey=f3b68f0152604ed9&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKeiunDZbtU&skey=f3b68f0152604ed9&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfFunDZbtU&skey=f3b68f0152604ed9&v=v40) format('woff');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfsunDZbtU&skey=f3b68f0152604ed9&v=v40) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiAyp8kv8JHgFVrJJLmE0tMMPQ&skey=14913f5d70e4915e&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLmv1pVGdeI&skey=e6f64e60fb8d9268&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLm21lVGdeI&skey=b60188e8ecc47dee&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiGyp8kv8JHgFVrJJLufntG&skey=f21d6e783fa43c88&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLmg1hVGdeI&skey=b0aa19767d34da85&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLmr19VGdeI&skey=7fbc556774b13ef0&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLmy15VGdeI&skey=29c3bd833a54ba8c&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLm111VGdeI&skey=6ea139488603f28c&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiDyp8kv8JHgFVrJJLm81xVGdeI&skey=846b48b4eada095a&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiGyp8kv8JHgFVrLPTufntG&skey=57be0781cfb72ecd&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLFj_Z1JlEw&skey=1bdc08fe61c3cc9e&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLDz8Z1JlEw&skey=4aabc5055a39e031&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiEyp8kv8JHgFVrJJnedA&skey=87759fb096548f6d&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLGT9Z1JlEw&skey=d4526a9b64c21b87&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLEj6Z1JlEw&skey=ce7ef9d62ca89319&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLCz7Z1JlEw&skey=cea76fe63715a67a&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLDD4Z1JlEw&skey=f01e006f58df81ac&v=v24) format('woff');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=pxiByp8kv8JHgFVrLBT5Z1JlEw&skey=6c361c40a830b323&v=v24) format('woff');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 100;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLoHRuAb-lQ&skey=c608c610063635f9&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLt_QuAb-lQ&skey=c608c610063635f9&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLoHQuAb-lQ&skey=c608c610063635f9&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLrPQuAb-lQ&skey=c608c610063635f9&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLmbXuAb-lQ&skey=c608c610063635f9&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 900;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLijXuAb-lQ&skey=c608c610063635f9&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 100;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbFmaiAw&skey=a0a0114a1dcab3ac&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuaabVmaiAw&skey=a0a0114a1dcab3ac&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbVmaiAw&skey=a0a0114a1dcab3ac&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWub2bVmaiAw&skey=a0a0114a1dcab3ac&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjalmaiAw&skey=a0a0114a1dcab3ac&v=v50) format('woff');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 900;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/l/font?kit=KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuZtalmaiAw&skey=a0a0114a1dcab3ac&v=v50) format('woff');}/* User Agent: Mozilla/5.0 (Windows NT 6.3; rv:39.0) Gecko/20100101 Firefox/39.0 */@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5rDD-htM8.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd58jD-htM8.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5wDD-htM8.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5LDf-htM8.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3smX5slCNuHLi8bLeY9MK7whWMhyjYrGFEsdtdc62E6zd5FTf-htM8.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_qE6KnrOig.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_v86KnrOig.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_s06KnrOig.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_iE9KnrOig.woff2) format('woff2');}@font-face {font-family: 'Cormorant Garamond';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_hg9KnrOig.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u-w4BMUTPHjxsIPx-mPCI.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI9w2_FQft.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u8w4BMUTPHjxsAUi-q.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI5wq_FQft.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI3wi_FQft.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u8w4BMUTPHh30AUi-q.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh7USSwaPGQ.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6uyw4BMUTPHjxAwXg.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh6UVSwaPGQ.woff2) format('woff2');}@font-face {font-family: 'Lato';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh50XSwaPGQ.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq6R8WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqyR9WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq_p9WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq6R9WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq5Z9WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq3p6WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jq0N6WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqyR6WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUFjIg1_i6t8kCHKm459Wx7xQYXK0vOoz6jqw16WXZ0pg.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Xw3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvr6Hw3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCs16Hw3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Hw3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtZ6Hw3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCu173w3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCuM73w3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvr73w3aXo.woff2) format('woff2');}@font-face {font-family: 'Montserrat';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCvC73w3aXo.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk5hkWV4ewA.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk8ZkWV4ewA.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk_RkWV4ewA.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 600;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0RkxhjWV4ewA.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0RkyFjWV4ewA.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: italic;font-weight: 800;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memQYaGs126MiZpBA-UFUIcVXSCEkx2cmqvXlWq8tWZ0Pw86hd0Rk0ZjWV4ewA.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsiH0B4uaVI.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsjZ0B4uaVI.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsjr0B4uaVI.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 600;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsgH1x4uaVI.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgsg-1x4uaVI.woff2) format('woff2');}@font-face {font-family: 'Open Sans';font-style: normal;font-weight: 800;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/opensans/v44/memSYaGs126MiZpBA-UvWbX2vVnXBbObj2OVZyOOSr4dVJWUgshZ1x4uaVI.woff2) format('woff2');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs13FvsUhiZQ.woff2) format('woff2');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs169vsUhiZQ.woff2) format('woff2');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs1_FvsUhiZQ.woff2) format('woff2');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs18NvsUhiZQ.woff2) format('woff2');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs1y9osUhiZQ.woff2) format('woff2');}@font-face {font-family: 'Oswald';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/oswald/v57/TK3_WkUHHAIjg75cFRf3bXL8LICs1xZosUhiZQ.woff2) format('woff2');}@font-face {font-family: 'PT Sans';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizYRExUiTo99u79D0e0ycmI.woff2) format('woff2');}@font-face {font-family: 'PT Sans';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizdRExUiTo99u79D0e8fOydIRUd.woff2) format('woff2');}@font-face {font-family: 'PT Sans';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizaRExUiTo99u79D0yExQ.woff2) format('woff2');}@font-face {font-family: 'PT Sans';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/ptsans/v18/jizfRExUiTo99u79B_mh0OCtLQ.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_qiTXt_A-Q.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_pqTXt_A-Q.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_naUXt_A-Q.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_k-UXt_A-Q.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_iiUXt_A-Q.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_gGUXt_A-Q.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKdFvXDZbtM.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKd3vXDZbtM.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKebunDZbtM.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKeiunDZbtM.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfFunDZbtM.woff2) format('woff2');}@font-face {font-family: 'Playfair Display';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfsunDZbtM.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiAyp8kv8JHgFVrJJLmE0tMMPI.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmv1pVGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLm21lVGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiGyp8kv8JHgFVrJJLufntA.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmg1hVGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmr19VGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLmy15VGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLm111VGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: italic;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiDyp8kv8JHgFVrJJLm81xVGdeO.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 100;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiGyp8kv8JHgFVrLPTufntA.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 200;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLFj_Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 300;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLDz8Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 400;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrJJnecg.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 500;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLGT9Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 600;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLEj6Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 700;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLCz7Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 800;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLDD4Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Poppins';font-style: normal;font-weight: 900;font-display: swap;src: url(https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLBT5Z1JlFQ.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 100;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLoHRuAb-kw.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLt_QuAb-kw.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLoHQuAb-kw.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLrPQuAb-kw.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLmbXuAb-kw.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: italic;font-weight: 900;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOKCnqEu92Fr1Mu53ZEC9_Vu3r1gIhOszmOClHrs6ljXfMMLijXuAb-kw.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 100;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbFmaiAo.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 300;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuaabVmaiAo.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 400;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWubEbVmaiAo.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 500;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWub2bVmaiAo.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 700;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuYjalmaiAo.woff2) format('woff2');}@font-face {font-family: 'Roboto';font-style: normal;font-weight: 900;font-stretch: normal;font-display: swap;src: url(https://fonts.gstatic.com/s/roboto/v50/KFOMCnqEu92Fr1ME7kSn66aGLdTylUAMQXC89YmC2DPNWuZtalmaiAo.woff2) format('woff2');}</style><meta name='robots' content='index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' />
+<script type="text/javascript">
+			let jqueryParams=[],jQuery=function(r){return jqueryParams=[...jqueryParams,r],jQuery},$=function(r){return jqueryParams=[...jqueryParams,r],$};window.jQuery=jQuery,window.$=jQuery;let customHeadScripts=!1;jQuery.fn=jQuery.prototype={},$.fn=jQuery.prototype={},jQuery.noConflict=function(r){if(window.jQuery)return jQuery=window.jQuery,$=window.jQuery,customHeadScripts=!0,jQuery.noConflict},jQuery.ready=function(r){jqueryParams=[...jqueryParams,r]},$.ready=function(r){jqueryParams=[...jqueryParams,r]},jQuery.load=function(r){jqueryParams=[...jqueryParams,r]},$.load=function(r){jqueryParams=[...jqueryParams,r]},jQuery.fn.ready=function(r){jqueryParams=[...jqueryParams,r]},$.fn.ready=function(r){jqueryParams=[...jqueryParams,r]};</script>
+	<!-- This site is optimized with the Yoast SEO plugin v26.8 - https://yoast.com/product/yoast-seo-wordpress/ -->
+	<title>Annual Reports - US Arctic Research Commission</title><link rel="preload" data-rocket-preload as="image" href="https://www.arctic.gov/uploads/2020/10/pattern3.jpg" fetchpriority="high">
+	<link rel="canonical" href="https://www.arctic.gov/annual-reports/" />
+	<meta property="og:locale" content="en_US" />
+	<meta property="og:type" content="article" />
+	<meta property="og:title" content="Annual Reports - US Arctic Research Commission" />
+	<meta property="og:url" content="https://www.arctic.gov/annual-reports/" />
+	<meta property="og:site_name" content="US Arctic Research Commission" />
+	<meta property="article:modified_time" content="2023-08-24T16:39:16+00:00" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:label1" content="Est. reading time" />
+	<meta name="twitter:data1" content="13 minutes" />
+	<script type="application/ld+json" class="yoast-schema-graph">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://www.arctic.gov/annual-reports/","url":"https://www.arctic.gov/annual-reports/","name":"Annual Reports - US Arctic Research Commission","isPartOf":{"@id":"https://www.arctic.gov/#website"},"datePublished":"2020-09-28T22:44:20+00:00","dateModified":"2023-08-24T16:39:16+00:00","breadcrumb":{"@id":"https://www.arctic.gov/annual-reports/#breadcrumb"},"inLanguage":"en-US","potentialAction":[{"@type":"ReadAction","target":["https://www.arctic.gov/annual-reports/"]}]},{"@type":"BreadcrumbList","@id":"https://www.arctic.gov/annual-reports/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.arctic.gov/"},{"@type":"ListItem","position":2,"name":"Annual Reports"}]},{"@type":"WebSite","@id":"https://www.arctic.gov/#website","url":"https://www.arctic.gov/","name":"US Arctic Research Commission","description":"An Independent Agency of the US Government","publisher":{"@id":"https://www.arctic.gov/#organization"},"potentialAction":[{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://www.arctic.gov/?s={search_term_string}"},"query-input":{"@type":"PropertyValueSpecification","valueRequired":true,"valueName":"search_term_string"}}],"inLanguage":"en-US"},{"@type":"Organization","@id":"https://www.arctic.gov/#organization","name":"US Arctic Research Commission","alternateName":"USARC","url":"https://www.arctic.gov/","logo":{"@type":"ImageObject","inLanguage":"en-US","@id":"https://www.arctic.gov/#/schema/logo/image/","url":"/uploads/assets/usarc-logo.png","contentUrl":"/uploads/assets/usarc-logo.png","width":900,"height":900,"caption":"US Arctic Research Commission"},"image":{"@id":"https://www.arctic.gov/#/schema/logo/image/"}}]}</script>
+	<!-- / Yoast SEO plugin. -->
+
+
+
+<link rel="alternate" type="application/rss+xml" title="US Arctic Research Commission &raquo; Feed" href="https://www.arctic.gov/feed/" />
+<link rel="alternate" type="application/rss+xml" title="US Arctic Research Commission &raquo; Comments Feed" href="https://www.arctic.gov/comments/feed/" />
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://www.arctic.gov/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.arctic.gov%2Fannual-reports%2F" />
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://www.arctic.gov/wp-json/oembed/1.0/embed?url=https%3A%2F%2Fwww.arctic.gov%2Fannual-reports%2F&#038;format=xml" />
+<meta content="Divi v.4.27.5" name="generator"/><link rel='stylesheet' id='ctf_styles-css' href='https://www.arctic.gov/wp-content/plugins/custom-twitter-feeds/css/ctf-styles.min.css?ver=2.3.1' type='text/css' media='all' />
+<link rel='stylesheet' id='mhmm-styles-css' href='https://www.arctic.gov/wp-content/plugins/mhmm_3_4_2/styles/style.min.css?ver=1.0.0' type='text/css' media='all' />
+<link data-minify="1" rel='stylesheet' id='divi-style-css' href='https://www.arctic.gov/wp-content/cache/min/1/wp-content/themes/Divi/style-static.min.css?ver=1755192733' type='text/css' media='all' />
+<script type="text/javascript" src="https://www.arctic.gov/wp-includes/js/jquery/jquery.min.js?ver=3.7.1" id="jquery-core-js"></script>
+<script type="text/javascript" src="https://www.arctic.gov/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.4.1" id="jquery-migrate-js"></script>
+<script type="text/javascript" id="jquery-js-after">
+/* <![CDATA[ */
+jqueryParams.length&&$.each(jqueryParams,function(e,r){if("function"==typeof r){var n=String(r);n.replace("$","jQuery");var a=new Function("return "+n)();$(document).ready(a)}});
+//# sourceURL=jquery-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" id="mhmm-menu-layout-js-extra">
+/* <![CDATA[ */
+var mhmm_menu_layout = {"ajaxurl":"https://www.arctic.gov/wp-admin/admin-ajax.php","layouts":{"2226":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_0 et_pb_with_background et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_0\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_4_4 et_pb_column_0  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_0  et_pb_text_align_center et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch1\u003EHallelujah it works!\u003C/h1\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"fade","background":"","close":"","close_color":"","close_background_color":""},"2228":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_1 et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_2_3 et_pb_column_1  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_video et_pb_video_0\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_video_box\"\u003E\u003Ciframe title=\"Divi. The Ultimate WordPress Theme And Visual Page Builder\" width=\"1080\" height=\"608\" src=\"https://www.youtube.com/embed/FkQuawiGWUw?feature=oembed\"  allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen\u003E\u003C/iframe\u003E\u003C/div\u003E\n\t\t\t\t\u003Cdiv style=\"background-image:url(/uploads/2020/08/guitar.jpg)\" class=\"et_pb_video_overlay\"\u003E\u003Cdiv class=\"et_pb_video_overlay_hover\"\u003E\u003Ca href=\"#\" class=\"et_pb_video_play\"\u003E\u003C/a\u003E\u003C/div\u003E\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_2  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_1  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003ELearn the Guitar\u003C/h2\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_2  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003ELorem ipsum dolor sit amet, consectetur adipiscing elit. Nulla accumsan eros nec sem tempus scelerisque.\r\n\r\nDonec at vehicula risus. Cras vel sollicitudin ipsum. Etiam tincidunt placerat enim, a rhoncus eros sodales ut.\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_0_wrapper  et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_0 et_hover_enabled et_pb_bg_layout_dark\" href=\"#\" target=\"_blank\"\u003EGet Started\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_row et_pb_row_2 et_pb_row_fullwidth et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_4_4 et_pb_column_3  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_3  et_pb_text_align_center et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003ESave 25% Today with code \"Rockstar\"\u003C/h2\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"fade","background":"","close":"","close_color":"","close_background_color":""},"2229":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_2 et_pb_with_background et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_3 et_pb_row_fullwidth et_pb_equal_columns et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_2 et_pb_column_4  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_4  et_pb_text_align_center et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EMen\u003C/h2\u003E\r\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Curabitur tincidunt mollis ante non volutpat. Nam consequat diam nec leo rutrum tempus.\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_1_wrapper et_pb_button_alignment_center et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_1 et_hover_enabled et_pb_bg_layout_dark\" href=\"#\"\u003EShop Now\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_2 et_pb_column_5  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_5  et_pb_text_align_center et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EWomen\u003C/h2\u003E\r\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Curabitur tincidunt mollis ante non volutpat. Nam consequat diam nec leo rutrum tempus.\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_2_wrapper et_pb_button_alignment_center et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_2 et_hover_enabled et_pb_bg_layout_dark\" href=\"#\"\u003EShop Now\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"slide","background":"","close":"","close_color":"","close_background_color":""},"1089":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_3 et_pb_with_background et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_4 et_pb_row_fullwidth et_pb_equal_columns et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_6  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_image et_pb_image_0\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cspan class=\"et_pb_image_wrap has-box-shadow-overlay\"\u003E\u003Cdiv class=\"box-shadow-overlay\"\u003E\u003C/div\u003E\u003Cimg src=\"/uploads/2020/08/team.jpg\" alt=\"\" title=\"\" /\u003E\u003C/span\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_6  et_pb_text_align_left et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EEasy Mega Menus\u003C/h2\u003E\r\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Curabitur tincidunt mollis ante non volutpat.\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_3_wrapper  et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_3 et_hover_enabled et_pb_bg_layout_dark\" href=\"#\" target=\"_blank\"\u003EGet Started\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_7  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_7  et_pb_text_align_left et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch4\u003ESample Menu\u003C/h4\u003E\r\n\u003Cul\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n\u003C/ul\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_8  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_8  et_pb_text_align_left et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch4\u003ESample Menu\u003C/h4\u003E\r\n\u003Cul\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n \t\u003Cli\u003EMenu Item\u003C/li\u003E\r\n\u003C/ul\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"fade","background":"","close":"","close_color":"","close_background_color":""},"2231":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_4 et_pb_with_background et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_5 et_pb_row_fullwidth et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_4_4 et_pb_column_9  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_9  et_pb_text_align_center et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003ECrafted &amp; Delicious\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_10  et_pb_text_align_center et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EMenus\u003C/h2\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_row et_pb_row_6 et_pb_row_fullwidth et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_10  et_pb_css_mix_blend_mode_passthrough et_pb_column_empty\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_11  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_11 megaMenuMenus  et_pb_text_align_center et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch3\u003E\u003Ca href=\"/\"\u003EHome\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/#features\"\u003EFeatures\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/faqs\"\u003EFAQs\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/tutorials\"\u003ETutorials\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"#\" target=\"_blank\" rel=\"noopener noreferrer\"\u003EBuy Now\u003C/a\u003E\u003C/h3\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_12  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_12 megaMenuMenus  et_pb_text_align_center et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch3\u003E\u003Ca href=\"/demo-1/\"\u003EDemo 1\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-2/\"\u003EDemo 2\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-3/\"\u003EDemo 3\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-4/\"\u003EDemo 4\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-5/\"\u003EDemo 5\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-6/\"\u003EDemo 6\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-7/\"\u003EDemo 7\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-8/\"\u003EDemo 8\u003C/a\u003E\u003C/h3\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_13  et_pb_css_mix_blend_mode_passthrough et-last-child et_pb_column_empty\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_row et_pb_row_7 et_pb_row_fullwidth et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_4_4 et_pb_column_14  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_4_wrapper et_pb_button_alignment_center et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_4 et_pb_bg_layout_dark\" href=\"\"\u003EBook Reservation\u003C/a\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_code et_pb_code_0\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_code_inner\"\u003E\u003Cstyle\u003E\n.megaMenuMenus a {\ntransition: all .3s ease-in-out;\n}\n.megaMenuMenus a:hover {\ncolor: #ff7864;\n}\n.et_pb_button_module_wrapper {\nmargin-bottom: 20px !important;\n}\n\u003C/style\u003E\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_section et_pb_section_5 et_pb_with_background et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_8 et_pb_row_fullwidth et_animated et_pb_gutters1\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_2 et_pb_column_15  et_pb_css_mix_blend_mode_passthrough et_pb_column_empty\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_2 et_pb_column_16  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_13 et_animated  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003EFeatured Meal Plan\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_14  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EA Guide to Breakfast, Lunch &amp; Dinner\u003C/h2\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_15  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003ELorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut .labore et dolore magna aliqua. Ut enim ad minim veniam.\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_5_wrapper et_pb_button_alignment_left et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_5 et_pb_bg_layout_dark\" href=\"\"\u003ELearn More\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"fade","background":"","close":"","close_color":"","close_background_color":""},"1362":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_6 et_pb_with_background et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_9\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_17  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_16 megaMenuMenus  et_pb_text_align_left et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EMenu\u003C/h2\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/\"\u003EHome\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/#features\"\u003EFeatures\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/faqs\"\u003EFAQs\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/tutorials\"\u003ETutorials\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"#\" target=\"_blank\" rel=\"noopener noreferrer\"\u003EBuy Now\u003C/a\u003E\u003C/h3\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_18  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_17 megaMenuMenus  et_pb_text_align_left et_pb_bg_layout_dark\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EDemos\u003C/h2\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-1/\"\u003EDemo 1\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-2/\"\u003EDemo 2\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-3/\"\u003EDemo 3\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-4/\"\u003EDemo 4\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-5/\"\u003EDemo 5\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-6/\"\u003EDemo 6\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-7/\"\u003EDemo 7\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-8/\"\u003EDemo 8\u003C/a\u003E\u003C/h3\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_2 et_pb_column_19  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_with_border et_pb_module et_pb_signup_0 et_pb_newsletter_layout_left_right et_pb_newsletter et_pb_subscribe clearfix  et_pb_text_align_center et_pb_bg_layout_light et_pb_with_focus_border\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_newsletter_description\"\u003E\u003Ch2 class=\"et_pb_module_header\"\u003EStart Your Trial!\u003C/h2\u003E\u003Cdiv\u003ELorem ipsum dolor sit amet, consectetur adipiscing elit sed do \u003C/div\u003E\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_newsletter_form\"\u003E\n\t\t\t\t\t\u003Cform method=\"post\"\u003E\n\t\t\t\t\t\t\u003Cdiv class=\"et_pb_newsletter_result et_pb_newsletter_error\"\u003E\u003C/div\u003E\n\t\t\t\t\t\t\u003Cdiv class=\"et_pb_newsletter_result et_pb_newsletter_success\"\u003E\n\t\t\t\t\t\t\t\u003Ch2\u003ESuccess!\u003C/h2\u003E\n\t\t\t\t\t\t\u003C/div\u003E\n\t\t\t\t\t\t\u003Cdiv class=\"et_pb_newsletter_fields\"\u003E\n\t\t\t\t\t\t\t\n\t\t\t\t\t\u003Cp class=\"et_pb_newsletter_field et_pb_contact_field_last et_pb_contact_field_last_tablet et_pb_contact_field_last_phone\"\u003E\n\t\t\t\t\t\t\u003Clabel class=\"et_pb_contact_form_label\" for=\"et_pb_signup_firstname\" style=\"display: none;\"\u003EFirst Name\u003C/label\u003E\n\t\t\t\t\t\t\u003Cinput id=\"et_pb_signup_firstname\" class=\"input\" type=\"text\" placeholder=\"First Name\" name=\"et_pb_signup_firstname\"\u003E\n\t\t\t\t\t\u003C/p\u003E\n\t\t\t\t\t\t\t\n\t\t\t\t\t\u003Cp class=\"et_pb_newsletter_field et_pb_contact_field_last et_pb_contact_field_last_tablet et_pb_contact_field_last_phone\"\u003E\n\t\t\t\t\t\t\u003Clabel class=\"et_pb_contact_form_label\" for=\"et_pb_signup_lastname\" style=\"display: none;\"\u003ELast Name\u003C/label\u003E\n\t\t\t\t\t\t\u003Cinput id=\"et_pb_signup_lastname\" class=\"input\" type=\"text\" placeholder=\"Last Name\" name=\"et_pb_signup_lastname\"\u003E\n\t\t\t\t\t\u003C/p\u003E\n\t\t\t\t\t\t\t\n\t\t\t\t\t\u003Cp class=\"et_pb_newsletter_field et_pb_contact_field_last et_pb_contact_field_last_tablet et_pb_contact_field_last_phone\"\u003E\n\t\t\t\t\t\t\u003Clabel class=\"et_pb_contact_form_label\" for=\"et_pb_signup_email\" style=\"display: none;\"\u003EEmail\u003C/label\u003E\n\t\t\t\t\t\t\u003Cinput id=\"et_pb_signup_email\" class=\"input\" type=\"text\" placeholder=\"Email\" name=\"et_pb_signup_email\"\u003E\n\t\t\t\t\t\u003C/p\u003E\n\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\n\t\t\t\t\t\u003Cp class=\"et_pb_newsletter_button_wrap\"\u003E\n\t\t\t\t\t\t\u003Ca class=\"et_pb_newsletter_button et_pb_button\" href=\"#\" data-icon=\"\"\u003E\n\t\t\t\t\t\t\t\u003Cspan class=\"et_subscribe_loader\"\u003E\u003C/span\u003E\n\t\t\t\t\t\t\t\u003Cspan class=\"et_pb_newsletter_button_text\"\u003ECreate Account\u003C/span\u003E\n\t\t\t\t\t\t\u003C/a\u003E\n\t\t\t\t\t\u003C/p\u003E\n\t\t\t\t\t\t\t\n\t\t\t\t\t\t\u003C/div\u003E\n\t\t\t\t\t\t\n\t\t\t\t\t\t\u003Cinput type=\"hidden\" value=\"mailchimp\" name=\"et_pb_signup_provider\" /\u003E\n\t\t\t\t\t\t\u003Cinput type=\"hidden\" value=\"null\" name=\"et_pb_signup_list_id\" /\u003E\n\t\t\t\t\t\t\u003Cinput type=\"hidden\" value=\"\" name=\"et_pb_signup_account_name\" /\u003E\n\t\t\t\t\t\t\u003Cinput type=\"hidden\" value=\"true\" name=\"et_pb_signup_ip_address\" /\u003E\u003Cinput type=\"hidden\" value=\"5d003d0233459b6f85def76e972bb722\" name=\"et_pb_signup_checksum\" /\u003E\n\t\t\t\t\t\u003C/form\u003E\n\t\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_code et_pb_code_1\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_code_inner\"\u003E\u003Cstyle\u003E\n.megaMenuMenus a {\ntransition: all .3s ease-in-out;\n}\n.megaMenuMenus a:hover {\ncolor: #2C3653;\n}\n@media (min-width: 981px) {\n header#mhmm .et_pb_column_1_2 .et_pb_mhmm_menu_layout .et_pb_column_1_4 {\n width: 20.875%;\n margin-right: 5.5%;\n }\n}\n\u003C/style\u003E\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_row et_pb_row_10\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_20  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_blurb et_pb_blurb_0  et_pb_text_align_center  et_pb_blurb_position_top et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_blurb_content\"\u003E\n\t\t\t\t\t\u003Cdiv class=\"et_pb_main_blurb_image\"\u003E\u003Cspan class=\"et_pb_image_wrap et_pb_only_image_mode_wrap\"\u003E\u003Cimg src=\"/uploads/2020/08/finiance-icon-03.png\" alt=\"\" class=\"et-waypoint et_pb_animation_off et_pb_animation_off_tablet et_pb_animation_off_phone\" /\u003E\u003C/span\u003E\u003C/div\u003E\n\t\t\t\t\t\u003Cdiv class=\"et_pb_blurb_container\"\u003E\n\t\t\t\t\t\t\u003Ch4 class=\"et_pb_module_header\"\u003E\u003Cspan\u003ESend Money Instantly\u003C/span\u003E\u003C/h4\u003E\n\t\t\t\t\t\t\u003Cdiv class=\"et_pb_blurb_description\"\u003EEtiam magna arcu, ullamcorper ut pulvinar et, ornare sit amet ligula. Aliquam vitae bibendum lorem.\r\u003C/div\u003E\n\t\t\t\t\t\u003C/div\u003E\n\t\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_6_wrapper et_pb_button_alignment_center et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_6 et_pb_bg_layout_light\" href=\"\"\u003Eread more\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_21  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_blurb et_pb_blurb_1  et_pb_text_align_center  et_pb_blurb_position_top et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_blurb_content\"\u003E\n\t\t\t\t\t\u003Cdiv class=\"et_pb_main_blurb_image\"\u003E\u003Cspan class=\"et_pb_image_wrap et_pb_only_image_mode_wrap\"\u003E\u003Cimg src=\"/uploads/2020/08/finiance-icon-02.png\" alt=\"\" class=\"et-waypoint et_pb_animation_off et_pb_animation_off_tablet et_pb_animation_off_phone\" /\u003E\u003C/span\u003E\u003C/div\u003E\n\t\t\t\t\t\u003Cdiv class=\"et_pb_blurb_container\"\u003E\n\t\t\t\t\t\t\u003Ch4 class=\"et_pb_module_header\"\u003E\u003Cspan\u003EPurchase Protection\u003C/span\u003E\u003C/h4\u003E\n\t\t\t\t\t\t\u003Cdiv class=\"et_pb_blurb_description\"\u003EEtiam magna arcu, ullamcorper ut pulvinar et, ornare sit amet ligula. Aliquam vitae bibendum lorem.\r\u003C/div\u003E\n\t\t\t\t\t\u003C/div\u003E\n\t\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_7_wrapper et_pb_button_alignment_center et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_7 et_pb_bg_layout_light\" href=\"\"\u003Eread more\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_3 et_pb_column_22  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_blurb et_pb_blurb_2  et_pb_text_align_center  et_pb_blurb_position_top et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_blurb_content\"\u003E\n\t\t\t\t\t\u003Cdiv class=\"et_pb_main_blurb_image\"\u003E\u003Cspan class=\"et_pb_image_wrap et_pb_only_image_mode_wrap\"\u003E\u003Cimg src=\"/uploads/2020/08/finiance-icon-01.png\" alt=\"\" class=\"et-waypoint et_pb_animation_off et_pb_animation_off_tablet et_pb_animation_off_phone\" /\u003E\u003C/span\u003E\u003C/div\u003E\n\t\t\t\t\t\u003Cdiv class=\"et_pb_blurb_container\"\u003E\n\t\t\t\t\t\t\u003Ch4 class=\"et_pb_module_header\"\u003E\u003Cspan\u003EInnovative security\u003C/span\u003E\u003C/h4\u003E\n\t\t\t\t\t\t\u003Cdiv class=\"et_pb_blurb_description\"\u003EEtiam magna arcu, ullamcorper ut pulvinar et, ornare sit amet ligula. Aliquam vitae bibendum lorem.\r\u003C/div\u003E\n\t\t\t\t\t\u003C/div\u003E\n\t\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_8_wrapper et_pb_button_alignment_center et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_8 et_pb_bg_layout_light\" href=\"\"\u003Eread more\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"fade","background":"","close":"","close_color":"","close_background_color":""},"2234":{"content":"\u003Cdiv class=\"et_pb_section et_pb_section_7 et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_11\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_4_4 et_pb_column_23  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_image et_pb_image_1\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Ca href=\"/\"\u003E\u003Cspan class=\"et_pb_image_wrap \"\u003E\u003Cimg src=\"/uploads/2020/08/whiteLogo.png\" alt=\"\" title=\"\" /\u003E\u003C/span\u003E\u003C/a\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_section et_pb_section_8 et_section_regular\" \u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_row et_pb_row_12 et_pb_gutters2\"\u003E\n\t\t\t\t\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_24  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_18 menu  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EMenu\u003C/h2\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/\"\u003EHome\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/#features\"\u003EFeatures\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/faqs\"\u003EFAQs\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/tutorials\"\u003ETutorials\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"#\" target=\"_blank\" rel=\"noopener noreferrer\"\u003EBuy Now\u003C/a\u003E\u003C/h3\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_4 et_pb_column_25  et_pb_css_mix_blend_mode_passthrough\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_19 menu  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch2\u003EDemos\u003C/h2\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-1/\"\u003EDemo 1\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-2/\"\u003EDemo 2\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-3/\"\u003EDemo 3\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-4/\"\u003EDemo 4\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-5/\"\u003EDemo 5\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-6/\"\u003EDemo 6\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-7/\"\u003EDemo 7\u003C/a\u003E\u003C/h3\u003E\r\n\u003Ch3\u003E\u003Ca href=\"/demo-8/\"\u003EDemo 8\u003C/a\u003E\u003C/h3\u003E\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_column et_pb_column_1_2 et_pb_column_26  et_pb_css_mix_blend_mode_passthrough et-last-child\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_module et_pb_image et_pb_image_2\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cspan class=\"et_pb_image_wrap has-box-shadow-overlay\"\u003E\u003Cdiv class=\"box-shadow-overlay\"\u003E\u003C/div\u003E\u003Cimg src=\"/uploads/2020/08/produce-07.jpg\" alt=\"\" title=\"\" /\u003E\u003C/span\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_text et_pb_text_20  et_pb_text_align_left et_pb_bg_layout_light\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_text_inner\"\u003E\u003Ch3\u003ELatest Blog Post\u003C/h3\u003E\r\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Curabitur tincidunt mollis ante non volutpat. Nam consequat diam nec leo rutrum tempus. Nulla accumsan eros nec sem tempus scelerisque. Morbi tincidunt risus magna, posuere lobortis felis.\r\u003C/div\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_button_module_wrapper et_pb_button_9_wrapper  et_pb_module \"\u003E\n\t\t\t\t\u003Ca class=\"et_pb_button et_pb_button_9 et_hover_enabled et_pb_bg_layout_light\" href=\"\"\u003ERead More\u003C/a\u003E\n\t\t\t\u003C/div\u003E\u003Cdiv class=\"et_pb_module et_pb_code et_pb_code_2\"\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\u003Cdiv class=\"et_pb_code_inner\"\u003E\u003Cstyle\u003E\n.menu a {\ntransition: all .3s ease-in-out;\n}\n.menu a:hover {\ncolor: #90e08c;\n}\n\u003C/style\u003E\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E\n\t\t\t\t\n\t\t\t\t\n\t\t\t\u003C/div\u003E","transition":"fade","background":"","close":"","close_color":"","close_background_color":""}}};
+//# sourceURL=mhmm-menu-layout-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://www.arctic.gov/wp-content/plugins/mhmm_3_4_2/js/mhmm-menu-layout.min.js?ver=3.4.2" id="mhmm-menu-layout-js"></script>
+<script type="text/javascript" src="https://www.arctic.gov/wp-content/plugins/mhmm_3_4_2/scripts/mhmm.min.js?ver=3.4.2" id="mhmm-js"></script>
+<script type="text/javascript" src="https://www.arctic.gov/wp-content/plugins/mhmm_3_4_2/scripts/divi-stop-stacking.min.js?ver=3.4.2" id="stop-stacking-js"></script>
+<link rel="https://api.w.org/" href="https://www.arctic.gov/wp-json/" /><link rel="alternate" title="JSON" type="application/json" href="https://www.arctic.gov/wp-json/wp/v2/pages/9478" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://www.arctic.gov/xmlrpc.php?rsd" />
+<meta name="generator" content="WordPress 6.9.1" />
+<link rel='shortlink' href='https://www.arctic.gov/?p=9478' />
+
+		<!-- GA Google Analytics @ https://m0n.co/ga -->
+		<script async src="https://www.googletagmanager.com/gtag/js?id=G-ETDDJ2WHKD"></script>
+		<script>
+			window.dataLayer = window.dataLayer || [];
+			function gtag(){dataLayer.push(arguments);}
+			gtag('js', new Date());
+			gtag('config', 'G-ETDDJ2WHKD');
+		</script>
+
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" /><link data-minify="1" rel="stylesheet" href="https://www.arctic.gov/wp-content/cache/min/1/uploads/uswds/css/index.css?ver=1755192733">
+<!-- Corrections for USWDS regressions -->
+<style>
+	h1 { margin: inherit; }
+	sup {top: inherit; }
+	sub, sup {font-size: inherit; }
+</style>
+<!-- End Corrections -->
+
+<link rel="preload" href="/wp-content/themes/Divi/core/admin/fonts/modules/all/modules.ttf" as="font" type="font/ttf" crossorigin="anonymous">
+<script src="/uploads/uswds/js/uswds-init.min.js"></script>
+<script data-minify="1" src="https://www.arctic.gov/wp-content/cache/min/1/Universal-Federated-Analytics-Min.js?ver=1755192733" async="" defer="" id="_fed_an_ua_tag"></script><link rel="icon" href="/uploads/2020/11/cropped-usarc-logo-circle-32x32.png" sizes="32x32" />
+<link rel="icon" href="/uploads/2020/11/cropped-usarc-logo-circle-192x192.png" sizes="192x192" />
+<link rel="apple-touch-icon" href="/uploads/2020/11/cropped-usarc-logo-circle-180x180.png" />
+<meta name="msapplication-TileImage" content="/uploads/2020/11/cropped-usarc-logo-circle-270x270.png" />
+<style id="et-critical-inline-css">body,.et_pb_column_1_2 .et_quote_content blockquote cite,.et_pb_column_1_2 .et_link_content a.et_link_main_url,.et_pb_column_1_3 .et_quote_content blockquote cite,.et_pb_column_3_8 .et_quote_content blockquote cite,.et_pb_column_1_4 .et_quote_content blockquote cite,.et_pb_blog_grid .et_quote_content blockquote cite,.et_pb_column_1_3 .et_link_content a.et_link_main_url,.et_pb_column_3_8 .et_link_content a.et_link_main_url,.et_pb_column_1_4 .et_link_content a.et_link_main_url,.et_pb_blog_grid .et_link_content a.et_link_main_url,body .et_pb_bg_layout_light .et_pb_post p,body .et_pb_bg_layout_dark .et_pb_post p{font-size:16px}.et_pb_slide_content,.et_pb_best_value{font-size:18px}body{color:#424242}body{line-height:1.6em}#et_search_icon:hover,.mobile_menu_bar:before,.mobile_menu_bar:after,.et_toggle_slide_menu:after,.et-social-icon a:hover,.et_pb_sum,.et_pb_pricing li a,.et_pb_pricing_table_button,.et_overlay:before,.entry-summary p.price ins,.et_pb_member_social_links a:hover,.et_pb_widget li a:hover,.et_pb_filterable_portfolio .et_pb_portfolio_filters li a.active,.et_pb_filterable_portfolio .et_pb_portofolio_pagination ul li a.active,.et_pb_gallery .et_pb_gallery_pagination ul li a.active,.wp-pagenavi span.current,.wp-pagenavi a:hover,.nav-single a,.tagged_as a,.posted_in a{color:#004a7c}.et_pb_contact_submit,.et_password_protected_form .et_submit_button,.et_pb_bg_layout_light .et_pb_newsletter_button,.comment-reply-link,.form-submit .et_pb_button,.et_pb_bg_layout_light .et_pb_promo_button,.et_pb_bg_layout_light .et_pb_more_button,.et_pb_contact p input[type="checkbox"]:checked+label i:before,.et_pb_bg_layout_light.et_pb_module.et_pb_button{color:#004a7c}.footer-widget h4{color:#004a7c}.et-search-form,.nav li ul,.et_mobile_menu,.footer-widget li:before,.et_pb_pricing li:before,blockquote{border-color:#004a7c}.et_pb_counter_amount,.et_pb_featured_table .et_pb_pricing_heading,.et_quote_content,.et_link_content,.et_audio_content,.et_pb_post_slider.et_pb_bg_layout_dark,.et_slide_in_menu_container,.et_pb_contact p input[type="radio"]:checked+label i:before{background-color:#004a7c}.container,.et_pb_row,.et_pb_slider .et_pb_container,.et_pb_fullwidth_section .et_pb_title_container,.et_pb_fullwidth_section .et_pb_title_featured_container,.et_pb_fullwidth_header:not(.et_pb_fullscreen) .et_pb_fullwidth_header_container{max-width:1280px}.et_boxed_layout #page-container,.et_boxed_layout.et_non_fixed_nav.et_transparent_nav #page-container #top-header,.et_boxed_layout.et_non_fixed_nav.et_transparent_nav #page-container #main-header,.et_fixed_nav.et_boxed_layout #page-container #top-header,.et_fixed_nav.et_boxed_layout #page-container #main-header,.et_boxed_layout #page-container .container,.et_boxed_layout #page-container .et_pb_row{max-width:1440px}a{color:#005c99}#main-header,#main-header .nav li ul,.et-search-form,#main-header .et_mobile_menu{background-color:#163a5d}.nav li ul{border-color:rgba(229,164,0,0)}.et_secondary_nav_enabled #page-container #top-header{background-color:#000000!important}#et-secondary-nav li ul{background-color:#000000}.et_header_style_centered .mobile_nav .select_page,.et_header_style_split .mobile_nav .select_page,.et_nav_text_color_light #top-menu>li>a,.et_nav_text_color_dark #top-menu>li>a,#top-menu a,.et_mobile_menu li a,.et_nav_text_color_light .et_mobile_menu li a,.et_nav_text_color_dark .et_mobile_menu li a,#et_search_icon:before,.et_search_form_container input,span.et_close_search_field:after,#et-top-navigation .et-cart-info{color:#ffffff}.et_search_form_container input::-moz-placeholder{color:#ffffff}.et_search_form_container input::-webkit-input-placeholder{color:#ffffff}.et_search_form_container input:-ms-input-placeholder{color:#ffffff}#top-menu li a{font-size:15px}body.et_vertical_nav .container.et_search_form_container .et-search-form input{font-size:15px!important}#top-menu li a,.et_search_form_container input{font-weight:normal;font-style:normal;text-transform:uppercase;text-decoration:none}.et_search_form_container input::-moz-placeholder{font-weight:normal;font-style:normal;text-transform:uppercase;text-decoration:none}.et_search_form_container input::-webkit-input-placeholder{font-weight:normal;font-style:normal;text-transform:uppercase;text-decoration:none}.et_search_form_container input:-ms-input-placeholder{font-weight:normal;font-style:normal;text-transform:uppercase;text-decoration:none}#top-menu li.current-menu-ancestor>a,#top-menu li.current-menu-item>a,#top-menu li.current_page_item>a{color:#6bd7ff}#main-footer{background-color:#163a5d}.footer-widget,.footer-widget li,.footer-widget li a,#footer-info{font-size:15px}.footer-widget .et_pb_widget div,.footer-widget .et_pb_widget ul,.footer-widget .et_pb_widget ol,.footer-widget .et_pb_widget label{line-height:1.7em}#footer-widgets .footer-widget li:before{top:9.75px}#et-footer-nav .bottom-nav li.current-menu-item a{color:#2ea3f2}#footer-bottom{background-color:rgba(2,68,122,0)}.et-fixed-header#main-header{box-shadow:none!important}body .et_pb_bg_layout_light.et_pb_button:hover,body .et_pb_bg_layout_light .et_pb_button:hover,body .et_pb_button:hover{border-radius:0px}@media only screen and (min-width:981px){.et_header_style_left #et-top-navigation,.et_header_style_split #et-top-navigation{padding:60px 0 0 0}.et_header_style_left #et-top-navigation nav>ul>li>a,.et_header_style_split #et-top-navigation nav>ul>li>a{padding-bottom:60px}.et_header_style_split .centered-inline-logo-wrap{width:119px;margin:-119px 0}.et_header_style_split .centered-inline-logo-wrap #logo{max-height:119px}.et_pb_svg_logo.et_header_style_split .centered-inline-logo-wrap #logo{height:119px}.et_header_style_centered #top-menu>li>a{padding-bottom:21px}.et_header_style_slide #et-top-navigation,.et_header_style_fullscreen #et-top-navigation{padding:51px 0 51px 0!important}.et_header_style_centered #main-header .logo_container{height:119px}.et_header_style_centered #logo{max-height:78%}.et_pb_svg_logo.et_header_style_centered #logo{height:78%}.et_header_style_centered.et_hide_primary_logo #main-header:not(.et-fixed-header) .logo_container,.et_header_style_centered.et_hide_fixed_logo #main-header.et-fixed-header .logo_container{height:21.42px}.et_fixed_nav #page-container .et-fixed-header#top-header{background-color:#000000!important}.et_fixed_nav #page-container .et-fixed-header#top-header #et-secondary-nav li ul{background-color:#000000}.et-fixed-header#main-header,.et-fixed-header#main-header .nav li ul,.et-fixed-header .et-search-form{background-color:rgba(1,65,112,0.89)}.et-fixed-header #top-menu a,.et-fixed-header #et_search_icon:before,.et-fixed-header #et_top_search .et-search-form input,.et-fixed-header .et_search_form_container input,.et-fixed-header .et_close_search_field:after,.et-fixed-header #et-top-navigation .et-cart-info{color:#ffffff!important}.et-fixed-header .et_search_form_container input::-moz-placeholder{color:#ffffff!important}.et-fixed-header .et_search_form_container input::-webkit-input-placeholder{color:#ffffff!important}.et-fixed-header .et_search_form_container input:-ms-input-placeholder{color:#ffffff!important}.et-fixed-header #top-menu li.current-menu-ancestor>a,.et-fixed-header #top-menu li.current-menu-item>a,.et-fixed-header #top-menu li.current_page_item>a{color:#0ec6ef!important}}@media only screen and (min-width:1600px){.et_pb_row{padding:32px 0}.et_pb_section{padding:64px 0}.single.et_pb_pagebuilder_layout.et_full_width_page .et_post_meta_wrapper{padding-top:96px}.et_pb_fullwidth_section{padding:0}}@media only screen and (max-width:980px){#main-header,#main-header .nav li ul,.et-search-form,#main-header .et_mobile_menu{background-color:rgba(1,65,112,0.89)}body,.et_pb_column_1_2 .et_quote_content blockquote cite,.et_pb_column_1_2 .et_link_content a.et_link_main_url,.et_pb_column_1_3 .et_quote_content blockquote cite,.et_pb_column_3_8 .et_quote_content blockquote cite,.et_pb_column_1_4 .et_quote_content blockquote cite,.et_pb_blog_grid .et_quote_content blockquote cite,.et_pb_column_1_3 .et_link_content a.et_link_main_url,.et_pb_column_3_8 .et_link_content a.et_link_main_url,.et_pb_column_1_4 .et_link_content a.et_link_main_url,.et_pb_blog_grid .et_link_content a.et_link_main_url{font-size:15px}.et_pb_slider.et_pb_module .et_pb_slides .et_pb_slide_content,.et_pb_best_value{font-size:17px}}@media only screen and (max-width:767px){h1{font-size:22px}h2,.product .related h2,.et_pb_column_1_2 .et_quote_content blockquote p{font-size:18px}h3{font-size:16px}h4,.et_pb_circle_counter h3,.et_pb_number_counter h3,.et_pb_column_1_3 .et_pb_post h2,.et_pb_column_1_4 .et_pb_post h2,.et_pb_blog_grid h2,.et_pb_column_1_3 .et_quote_content blockquote p,.et_pb_column_3_8 .et_quote_content blockquote p,.et_pb_column_1_4 .et_quote_content blockquote p,.et_pb_blog_grid .et_quote_content blockquote p,.et_pb_column_1_3 .et_link_content h2,.et_pb_column_3_8 .et_link_content h2,.et_pb_column_1_4 .et_link_content h2,.et_pb_blog_grid .et_link_content h2,.et_pb_column_1_3 .et_audio_content h2,.et_pb_column_3_8 .et_audio_content h2,.et_pb_column_1_4 .et_audio_content h2,.et_pb_blog_grid .et_audio_content h2,.et_pb_column_3_8 .et_pb_audio_module_content h2,.et_pb_column_1_3 .et_pb_audio_module_content h2,.et_pb_gallery_grid .et_pb_gallery_item h3,.et_pb_portfolio_grid .et_pb_portfolio_item h2,.et_pb_filterable_portfolio_grid .et_pb_portfolio_item h2{font-size:13px}.et_pb_slider.et_pb_module .et_pb_slides .et_pb_slide_description .et_pb_slide_title{font-size:33px}.et_pb_gallery_grid .et_pb_gallery_item h3,.et_pb_portfolio_grid .et_pb_portfolio_item h2,.et_pb_filterable_portfolio_grid .et_pb_portfolio_item h2,.et_pb_column_1_4 .et_pb_audio_module_content h2{font-size:11px}h5{font-size:11px}h6{font-size:10px}}	h1,h2,h3,h4,h5,h6{font-family:'Poppins',Helvetica,Arial,Lucida,sans-serif}body,input,textarea,select{font-family:'Open Sans',Helvetica,Arial,Lucida,sans-serif}#main-header,#et-top-navigation{font-family:'Poppins',Helvetica,Arial,Lucida,sans-serif}</style>
+<link rel="preload" as="style" id="et-core-unified-tb-23666-deferred-9478-cached-inline-styles" href="https://www.arctic.gov/wp-content/et-cache/9478/et-core-unified-tb-23666-deferred-9478.min.css?ver=1767804840" onload="this.onload=null;this.rel='stylesheet';" /><style id='global-styles-inline-css' type='text/css'>
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgb(255, 255, 255), 6px 6px rgb(0, 0, 0);--wp--preset--shadow--crisp: 6px 6px 0px rgb(0, 0, 0);}:root { --wp--style--global--content-size: 823px;--wp--style--global--wide-size: 1080px; }:where(body) { margin: 0; }.wp-site-blocks > .alignleft { float: left; margin-right: 2em; }.wp-site-blocks > .alignright { float: right; margin-left: 2em; }.wp-site-blocks > .aligncenter { justify-content: center; margin-left: auto; margin-right: auto; }:where(.is-layout-flex){gap: 0.5em;}:where(.is-layout-grid){gap: 0.5em;}.is-layout-flow > .alignleft{float: left;margin-inline-start: 0;margin-inline-end: 2em;}.is-layout-flow > .alignright{float: right;margin-inline-start: 2em;margin-inline-end: 0;}.is-layout-flow > .aligncenter{margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > .alignleft{float: left;margin-inline-start: 0;margin-inline-end: 2em;}.is-layout-constrained > .alignright{float: right;margin-inline-start: 2em;margin-inline-end: 0;}.is-layout-constrained > .aligncenter{margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > :where(:not(.alignleft):not(.alignright):not(.alignfull)){max-width: var(--wp--style--global--content-size);margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > .alignwide{max-width: var(--wp--style--global--wide-size);}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}body{padding-top: 0px;padding-right: 0px;padding-bottom: 0px;padding-left: 0px;}:root :where(.wp-element-button, .wp-block-button__link){background-color: #32373c;border-width: 0;color: #fff;font-family: inherit;font-size: inherit;font-style: inherit;font-weight: inherit;letter-spacing: inherit;line-height: inherit;padding-top: calc(0.667em + 2px);padding-right: calc(1.333em + 2px);padding-bottom: calc(0.667em + 2px);padding-left: calc(1.333em + 2px);text-decoration: none;text-transform: inherit;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}
+/*# sourceURL=global-styles-inline-css */
+</style>
+
+<meta name="generator" content="WP Rocket 3.18.3" data-wpr-features="wpr_minify_js wpr_oci wpr_image_dimensions wpr_minify_css wpr_preload_links wpr_host_fonts_locally wpr_desktop" /></head>
+<body class="wp-singular page-template-default page page-id-9478 wp-theme-Divi et-tb-has-template et-tb-has-header locale-en-us et_pb_button_helper_class et_pb_footer_columns4 et_cover_background et_pb_gutter linux et_pb_gutters3 et_pb_pagebuilder_layout et_smooth_scroll et_no_sidebar et_divi_theme et-db mhmm-basic">
+	<div  id="page-container">
+<div  id="et-boc" class="et-boc">
+			
+		<header  class="et-l et-l--header">
+			<div class="et_builder_inner_content et_pb_gutters3">
+		<div class="et_pb_section et_pb_section_0_tb_header et_pb_fullwidth_section et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_fullwidth_code et_pb_fullwidth_code_0_tb_header">
+				
+				
+				
+				
+				<div class="et_pb_code_inner"><script src="/uploads/uswds/js/uswds.min.js"></script>
+	<section class="usa-banner" aria-label="Official government website">
+	  <div class="usa-accordion">
+		<header class="usa-banner__header">
+		  <div class="usa-banner__inner">
+			<div class="grid-col-auto">
+			  <img width="16" height="11"
+				class="usa-banner__header-flag"
+				src="/uploads/uswds/img/us_flag_small.png"
+				alt="U.S. flag"
+			  />
+			</div>
+			<div class="grid-col-fill tablet:grid-col-auto">
+			  <p class="usa-banner__header-text" style="padding-bottom:0">
+				An official website of the United States government
+			  </p> 
+			  <p class="usa-banner__header-action" aria-hidden="true">
+				Here’s how you know
+			  </p> 
+			</div>
+			<button
+			  class="usa-accordion__button usa-banner__button"
+			  aria-expanded="false"
+			  aria-controls="gov-banner-default"
+			>
+			  <span class="usa-banner__button-text">Here’s how you know</span>
+			</button>
+		  </div>
+		</header>
+		<div class="usa-banner__content usa-accordion__content" id="gov-banner-default" hidden>
+		  <div class="grid-row grid-gap-lg">
+			<div class="usa-banner__guidance tablet:grid-col-6">
+			  <img width="64" height="64"
+				class="usa-banner__icon usa-media-block__img"
+				src="/uploads/uswds/img/icon-dot-gov.svg"
+				role="img"
+				alt=""
+				aria-hidden="true"
+			  />
+			  <div class="usa-media-block__body">
+				<p>
+				  <strong> Official websites use .gov </strong>
+				  <br />
+				  A <strong>.gov</strong> website belongs to an official government
+				  organization in the United States.
+				</p> 
+			  </div>
+			</div>
+			<div class="usa-banner__guidance tablet:grid-col-6">
+			  <img width="64" height="64"
+				class="usa-banner__icon usa-media-block__img"
+				src="/uploads/uswds/img/icon-https.svg"
+				role="img"
+				alt=""
+				aria-hidden="true"
+			  />
+			  <div class="usa-media-block__body">
+				<p>
+				  <strong> Secure .gov websites use HTTPS </strong>
+				  <br />
+				  A <strong>lock</strong> (
+				  <span class="icon-lock"
+					><svg
+					  xmlns="http://www.w3.org/2000/svg"
+					  width="52"
+					  height="64"
+					  viewBox="0 0 52 64"
+					  class="usa-banner__lock-image"
+					  role="img"
+					  aria-labelledby="banner-lock-title-default banner-lock-description-default"
+					  focusable="false"
+					>
+					  <title id="banner-lock-title-default">Lock</title>
+					  <desc id="banner-lock-description-default">A locked padlock</desc>
+					  <path
+						fill="#000000"
+						fill-rule="evenodd"
+						d="M26 0c10.493 0 19 8.507 19 19v9h3a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V32a4 4 0 0 1 4-4h3v-9C7 8.507 15.507 0 26 0zm0 8c-5.979 0-10.843 4.77-10.996 10.712L15 19v9h22v-9c0-6.075-4.925-11-11-11z"
+					  /></svg
+				  ></span>
+				  ) or <strong>https://</strong> means you’ve safely connected to
+				  the .gov website. Share sensitive information only on official,
+				  secure websites.
+				</p> 
+			  </div>
+			</div>
+		  </div>
+		</div>
+	  </div>
+	</section>
+</div>
+			</div>
+				
+				
+			</div><div class="et_pb_section et_pb_section_1_tb_header et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_0_tb_header">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_0_tb_header  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_0_tb_header et_pb_image_sticky">
+				
+				
+				
+				
+				<a href="/home/"><span class="et_pb_image_wrap "><img fetchpriority="high" decoding="async" width="1607" height="226" src="/uploads/2024/07/usarc-logo-header-new2.png" alt="" title="usarc-logo-header-new2" srcset="/uploads/2024/07/usarc-logo-header-new2.png 1607w, /uploads/2024/07/usarc-logo-header-new2-1280x180.png 1280w, /uploads/2024/07/usarc-logo-header-new2-980x138.png 980w, /uploads/2024/07/usarc-logo-header-new2-480x68.png 480w" sizes="(min-width: 0px) and (max-width: 480px) 480px, (min-width: 481px) and (max-width: 980px) 980px, (min-width: 981px) and (max-width: 1280px) 1280px, (min-width: 1281px) 1607px, 100vw" class="wp-image-26721" /></span></a>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_with_border et_pb_row et_pb_row_1_tb_header twoColumnSwitch et_pb_row_fullwidth et_pb_gutters1">
+				<div class="et_pb_column et_pb_column_1_5 et_pb_column_1_tb_header  et_pb_css_mix_blend_mode_passthrough et_pb_column_empty">
+				
+				
+				
+				
+				
+			</div><div class="et_pb_column et_pb_column_3_5 et_pb_column_2_tb_header  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_mhmm_inline_menu et_pb_mhmm_inline_menu_0_tb_header">
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_module_inner">
+					<div class="inline-menu-block " ><nav class="mhmm-inline-menu show-parent-icon transition-fade"><ul id = "menu-main-menu" class = "menu"><li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1606"><a href="https://www.arctic.gov/about/">About</a>
+<ul class="sub-menu">
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1412"><a href="https://www.arctic.gov/about-usarc/">About USARC</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-381"><a href="https://www.arctic.gov/science-agreement/">Science Agreement</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1411"><a href="https://www.arctic.gov/contact/">Contact</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1410"><a href="https://www.arctic.gov/people/">People ></a>
+	<ul class="sub-menu">
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1489"><a href="https://www.arctic.gov/commissioners/">Commissioners</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1488"><a href="https://www.arctic.gov/representative/">Representative</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1487"><a href="https://www.arctic.gov/advisors/">Advisors</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1486"><a href="https://www.arctic.gov/staff/">Staff</a></li>
+	</ul>
+</li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1409"><a href="https://www.arctic.gov/testimony/">Testimony</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1408"><a href="https://www.arctic.gov/legislation/">Legislation</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1407"><a href="https://www.arctic.gov/policies-and-forms/">Policies &#038; Forms ></a>
+	<ul class="sub-menu">
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9577"><a href="https://www.arctic.gov/policies/">Policies</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9578"><a href="https://www.arctic.gov/travel-forms/">Travel Forms</a></li>
+	</ul>
+</li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1406"><a href="https://www.arctic.gov/logo/">Logo</a></li>
+</ul>
+</li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current_page_ancestor menu-item-has-children menu-item-1427"><a href="https://www.arctic.gov/publications/">Publications</a>
+<ul class="sub-menu">
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1464"><a href="https://www.arctic.gov/arctic-update/">Arctic Update</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9215"><a href="https://www.arctic.gov/goals-and-objectives/">Goals and Objectives</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current-menu-parent current_page_parent current_page_ancestor menu-item-has-children menu-item-1461"><a href="https://www.arctic.gov/reports/">Reports ></a>
+	<ul class="sub-menu">
+		<li class="menu-item menu-item-type-post_type menu-item-object-page current-menu-item page_item page-item-9478 current_page_item menu-item-9495"><a href="https://www.arctic.gov/annual-reports/" aria-current="page">Annual Reports</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9494"><a href="https://www.arctic.gov/white-papers/">White Papers</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9493"><a href="https://www.arctic.gov/special-reports/">Special Reports</a></li>
+	</ul>
+</li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1456"><a href="https://www.arctic.gov/brochures/">Brochures</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1454"><a href="https://www.arctic.gov/maps/">Maps</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1453"><a href="https://www.arctic.gov/related-pubs/">Related Publications</a></li>
+</ul>
+</li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1423"><a href="https://www.arctic.gov/working-groups/">Working Groups</a>
+<ul class="sub-menu">
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1520"><a href="https://www.arctic.gov/arwswg-about/">Alaska Rural Water and Sanitation</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1538"><a href="https://www.arctic.gov/arewg-about/">Arctic Renewable Energy</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1541"><a href="https://www.arctic.gov/amhwg-about/">Arctic Mental Health (Archive)</a></li>
+</ul>
+</li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1428"><a href="https://www.arctic.gov/news-and-events/">News &#038; Events</a></li>
+</ul></nav></div>
+				</div>
+			</div>
+			</div><div class="et_pb_column et_pb_column_1_5 et_pb_column_3_tb_header  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_1_tb_header et_pb_image_sticky">
+				
+				
+				
+				
+				<a href="/search-2/"><span class="et_pb_image_wrap "><img decoding="async" width="100" height="100" src="/uploads/2020/10/search2.png" alt="" title="search2" class="wp-image-15079" /></span></a>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_with_border et_pb_row et_pb_row_2_tb_header twoColumnSwitch et_pb_row_fullwidth et_pb_gutters1">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_4_tb_header  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_2_tb_header et_pb_image_sticky">
+				
+				
+				
+				
+				<a href="/search-2/"><span class="et_pb_image_wrap "><img decoding="async" width="100" height="100" src="/uploads/2020/10/search2.png" alt="" title="search2" class="wp-image-15079" /></span></a>
+			</div><div class="et_pb_module et_pb_mhmm_inline_menu et_pb_mhmm_inline_menu_1_tb_header">
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_module_inner">
+					<div class="inline-menu-block " ><nav class="mhmm-inline-menu show-parent-icon transition-fade"><ul id = "menu-main-menu-1" class = "menu"><li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1606"><a href="https://www.arctic.gov/about/">About</a>
+<ul class="sub-menu">
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1412"><a href="https://www.arctic.gov/about-usarc/">About USARC</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-381"><a href="https://www.arctic.gov/science-agreement/">Science Agreement</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1411"><a href="https://www.arctic.gov/contact/">Contact</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1410"><a href="https://www.arctic.gov/people/">People ></a>
+	<ul class="sub-menu">
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1489"><a href="https://www.arctic.gov/commissioners/">Commissioners</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1488"><a href="https://www.arctic.gov/representative/">Representative</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1487"><a href="https://www.arctic.gov/advisors/">Advisors</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1486"><a href="https://www.arctic.gov/staff/">Staff</a></li>
+	</ul>
+</li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1409"><a href="https://www.arctic.gov/testimony/">Testimony</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1408"><a href="https://www.arctic.gov/legislation/">Legislation</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1407"><a href="https://www.arctic.gov/policies-and-forms/">Policies &#038; Forms ></a>
+	<ul class="sub-menu">
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9577"><a href="https://www.arctic.gov/policies/">Policies</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9578"><a href="https://www.arctic.gov/travel-forms/">Travel Forms</a></li>
+	</ul>
+</li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1406"><a href="https://www.arctic.gov/logo/">Logo</a></li>
+</ul>
+</li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current_page_ancestor menu-item-has-children menu-item-1427"><a href="https://www.arctic.gov/publications/">Publications</a>
+<ul class="sub-menu">
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1464"><a href="https://www.arctic.gov/arctic-update/">Arctic Update</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9215"><a href="https://www.arctic.gov/goals-and-objectives/">Goals and Objectives</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current-menu-parent current_page_parent current_page_ancestor menu-item-has-children menu-item-1461"><a href="https://www.arctic.gov/reports/">Reports ></a>
+	<ul class="sub-menu">
+		<li class="menu-item menu-item-type-post_type menu-item-object-page current-menu-item page_item page-item-9478 current_page_item menu-item-9495"><a href="https://www.arctic.gov/annual-reports/" aria-current="page">Annual Reports</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9494"><a href="https://www.arctic.gov/white-papers/">White Papers</a></li>
+		<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-9493"><a href="https://www.arctic.gov/special-reports/">Special Reports</a></li>
+	</ul>
+</li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1456"><a href="https://www.arctic.gov/brochures/">Brochures</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1454"><a href="https://www.arctic.gov/maps/">Maps</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1453"><a href="https://www.arctic.gov/related-pubs/">Related Publications</a></li>
+</ul>
+</li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-1423"><a href="https://www.arctic.gov/working-groups/">Working Groups</a>
+<ul class="sub-menu">
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1520"><a href="https://www.arctic.gov/arwswg-about/">Alaska Rural Water and Sanitation</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1538"><a href="https://www.arctic.gov/arewg-about/">Arctic Renewable Energy</a></li>
+	<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1541"><a href="https://www.arctic.gov/amhwg-about/">Arctic Mental Health (Archive)</a></li>
+</ul>
+</li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1428"><a href="https://www.arctic.gov/news-and-events/">News &#038; Events</a></li>
+</ul></nav></div>
+				</div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div><div class="et_pb_section et_pb_section_2_tb_header et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_3_tb_header et_pb_gutters1">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_5_tb_header  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_3_tb_header et_pb_image_sticky">
+				
+				
+				
+				
+				<a href="/home/"><span class="et_pb_image_wrap "><img decoding="async" width="900" height="900" src="/uploads/assets/usarc-logo.png" alt="" title="usarc-logo" srcset="/uploads/assets/usarc-logo.png 900w, /uploads/assets/usarc-logo-480x480.png 480w" sizes="(min-width: 0px) and (max-width: 480px) 480px, (min-width: 481px) 900px, 100vw" class="wp-image-26636" /></span></a>
+			</div><div class="et_pb_module et_pb_mhmm_menu et_pb_mhmm_menu_0_tb_header">
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_module_inner">
+					<div class="et_pb_mhmm_menu et_pb_mhmm_menu_0_tb_header menu-style-full submenu-style-panels menu-button-align-right menu-button-align-tablet- menu-button-align-mobile-" ><a class="menu-button mhmm-hb-animation-none" href="#"><div></div><span>menu</span></a><a class="menu-button-close" href="#"></a><div class="menu-overlay"></div><nav data-back-text="Back"><ul id = "menu-main-menu-for-phone" class = "menu"><li id="menu-item-22705" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-22705"><a href="https://www.arctic.gov/about/">About</a>
+<ul class="sub-menu">
+	<li id="menu-item-22706" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22706"><a href="https://www.arctic.gov/about-usarc/">About USARC</a></li>
+	<li id="menu-item-22704" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22704"><a href="https://www.arctic.gov/science-agreement/">Science Agreement</a></li>
+	<li id="menu-item-22707" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22707"><a href="https://www.arctic.gov/contact/">Contact</a></li>
+	<li id="menu-item-22701" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-22701"><a href="https://www.arctic.gov/people/">People</a>
+	<ul class="sub-menu">
+		<li id="menu-item-23813" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23813"><a href="https://www.arctic.gov/commissioners/">Commissioners</a></li>
+		<li id="menu-item-23810" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23810"><a href="https://www.arctic.gov/representative/">Representative</a></li>
+		<li id="menu-item-23812" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23812"><a href="https://www.arctic.gov/advisors/">Advisors</a></li>
+		<li id="menu-item-23811" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23811"><a href="https://www.arctic.gov/staff/">Staff</a></li>
+	</ul>
+</li>
+	<li id="menu-item-22703" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22703"><a href="https://www.arctic.gov/testimony/">Testimony</a></li>
+	<li id="menu-item-22699" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22699"><a href="https://www.arctic.gov/legislation/">Legislation</a></li>
+	<li id="menu-item-22702" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-22702"><a href="https://www.arctic.gov/policies-and-forms/">Policies &#038; Forms</a>
+	<ul class="sub-menu">
+		<li id="menu-item-23816" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23816"><a href="https://www.arctic.gov/policies/">Policies</a></li>
+		<li id="menu-item-23817" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23817"><a href="https://www.arctic.gov/travel-forms/">Travel Forms</a></li>
+	</ul>
+</li>
+	<li id="menu-item-22700" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22700"><a href="https://www.arctic.gov/logo/">Logo</a></li>
+</ul>
+</li>
+<li id="menu-item-22714" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current_page_ancestor menu-item-has-children menu-item-22714"><a href="https://www.arctic.gov/publications/">Publications</a>
+<ul class="sub-menu">
+	<li id="menu-item-22708" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22708"><a href="https://www.arctic.gov/arctic-update/">Arctic Update</a></li>
+	<li id="menu-item-22709" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22709"><a href="https://www.arctic.gov/goals-and-objectives/">Goals and Objectives</a></li>
+	<li id="menu-item-22711" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current-menu-parent current_page_parent current_page_ancestor menu-item-has-children menu-item-22711"><a href="https://www.arctic.gov/reports/">Reports</a>
+	<ul class="sub-menu">
+		<li id="menu-item-23818" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-item page_item page-item-9478 current_page_item menu-item-23818"><a href="https://www.arctic.gov/annual-reports/" aria-current="page">Annual Reports</a></li>
+		<li id="menu-item-23820" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23820"><a href="https://www.arctic.gov/white-papers/">White Papers</a></li>
+		<li id="menu-item-23819" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23819"><a href="https://www.arctic.gov/special-reports/">Special Reports</a></li>
+	</ul>
+</li>
+	<li id="menu-item-22712" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22712"><a href="https://www.arctic.gov/brochures/">Brochures</a></li>
+	<li id="menu-item-22710" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22710"><a href="https://www.arctic.gov/maps/">Maps</a></li>
+	<li id="menu-item-22713" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22713"><a href="https://www.arctic.gov/related-pubs/">Related Publications</a></li>
+</ul>
+</li>
+<li id="menu-item-22715" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-22715"><a href="https://www.arctic.gov/working-groups/">Working Groups</a>
+<ul class="sub-menu">
+	<li id="menu-item-22719" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22719"><a href="https://www.arctic.gov/arwswg-about/">Alaska Rural Water and Sanitation</a></li>
+	<li id="menu-item-22717" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22717"><a href="https://www.arctic.gov/arewg-about/">Arctic Renewable Energy</a></li>
+	<li id="menu-item-22716" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22716"><a href="https://www.arctic.gov/amhwg-about/">Arctic Mental Health (Archive)</a></li>
+</ul>
+</li>
+<li id="menu-item-22720" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-22720"><a href="https://www.arctic.gov/news-and-events/">News &#038; Events</a></li>
+<li id="menu-item-23889" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-23889"><a href="https://www.arctic.gov/search-2/">Search</a></li>
+</ul></nav></div>
+				</div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div>		</div>
+	</header>
+	<div  id="et-main-area">
+	
+<div id="main-content">
+
+
+			
+				<article id="post-9478" class="post-9478 page type-page status-publish hentry">
+
+				
+					<div class="entry-content">
+					<div class="et-l et-l--post">
+			<div class="et_builder_inner_content et_pb_gutters3">
+		<div class="et_pb_with_border et_pb_section et_pb_section_9 et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_13">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_27  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_21  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h1>Annual Reports</h1></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div><div class="et_pb_section et_pb_section_10 et_section_specialty" >
+				
+				
+				
+				
+				
+				<div class="et_pb_row">
+				<div class="et_pb_column et_pb_column_1_3 et_pb_column_28    et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_with_border et_pb_module et_pb_image et_pb_image_3 et_animated et-waypoint">
+				
+				
+				
+				
+				<a href="/uploads/assets/usarc_annual_2007.pdf" target="_blank"><span class="et_pb_image_wrap "><img loading="lazy" decoding="async" width="612" height="792" src="/uploads/2020/09/usarc_annual_2007.jpg" alt="" title="usarc_annual_2007" srcset="/uploads/2020/09/usarc_annual_2007.jpg 612w, /uploads/2020/09/usarc_annual_2007-480x621.jpg 480w" sizes="(min-width: 0px) and (max-width: 480px) 480px, (min-width: 481px) 612px, 100vw" class="wp-image-9410" /></span></a>
+			</div>
+			</div><div class="et_pb_column et_pb_column_2_3 et_pb_column_29   et_pb_specialty_column  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_row_inner et_pb_row_inner_0">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_inner et_pb_column_inner_0 et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_22  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><p><em>Based on the Paper-Reduction Act of 1980, the USARC is not required to publish annual reports. Nevertheless, a few such reports were released. </em></p>
+<p>USARC annual reports describe the activities and accomplishments of the Commission during the preceding fiscal year. The reports include discussion of major research priorities, meetings minutes, highlights of significant actions, and other information as appropriate.</p></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_row_inner et_pb_row_inner_1">
+				<div class="et_pb_column et_pb_column_2_9 et_pb_column_inner et_pb_column_inner_1">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_23  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><p><a href="/uploads/assets/usarc_annual_2007.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2007</strong> (909 KB pdf)</a><a href="/uploads/assets/usarc_annual_2006.pdf" target="_blank" rel="noopener noreferrer"><strong></strong></a></p>
+<p><a href="/uploads/assets/usarc_annual_2006.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2006</strong> (542 KB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2005.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2005</strong> (1 MB pdf)</a></p></div>
+			</div>
+			</div><div class="et_pb_column et_pb_column_2_9 et_pb_column_inner et_pb_column_inner_2">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_24  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><p><a href="/uploads/assets/usarc_annual_2004.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2004</strong> (4.8 MB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2003.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2003</strong> (1.3 MB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2003.pdf" target="_blank" rel="noopener noreferrer"></a><a href="/uploads/assets/usarc_annual_2002.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2002</strong> (542 KB pdf)</a></p></div>
+			</div>
+			</div><div class="et_pb_column et_pb_column_2_9 et_pb_column_inner et_pb_column_inner_3 et-last-child et_pb_column_empty">
+				
+				
+				
+				
+				
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_row_inner et_pb_row_inner_2">
+				<div class="et_pb_column et_pb_column_2_9 et_pb_column_inner et_pb_column_inner_4">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_25  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><p><a href="/uploads/assets/usarc_annual_2007.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2007</strong> (909 KB pdf)</a><a href="/uploads/assets/usarc_annual_2006.pdf" target="_blank" rel="noopener noreferrer"><strong></strong></a></p>
+<p><a href="/uploads/assets/usarc_annual_2006.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2006</strong> (542 KB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2005.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2005</strong> (1 MB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2004.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2004</strong> (4.8 MB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2003.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2003</strong> (1.3 MB pdf)</a></p>
+<p><a href="/uploads/assets/usarc_annual_2003.pdf" target="_blank" rel="noopener noreferrer"></a><a href="/uploads/assets/usarc_annual_2002.pdf" target="_blank" rel="noopener noreferrer"><strong>FY 2002</strong> (542 KB pdf)</a></p></div>
+			</div>
+			</div><div class="et_pb_column et_pb_column_2_9 et_pb_column_inner et_pb_column_inner_5 et_pb_column_empty">
+				
+				
+				
+				
+				
+			</div><div class="et_pb_column et_pb_column_2_9 et_pb_column_inner et_pb_column_inner_6 et-last-child et_pb_column_empty">
+				
+				
+				
+				
+				
+			</div>
+				
+				
+				
+				
+			</div>
+			</div>
+				</div>
+				
+			</div><div class="et_pb_section et_pb_section_12 et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_with_border et_pb_row et_pb_row_14 et_pb_equal_columns et_pb_gutters2">
+				<div class="et_pb_column et_pb_column_3_5 et_pb_column_30  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_4">
+				
+				
+				
+				
+				<a href="https://www.arctic.gov/"><span class="et_pb_image_wrap "><img loading="lazy" decoding="async" width="1607" height="226" src="/uploads/2024/07/usarc-logo-header-new2.png" alt="" title="usarc-logo-header-new2" srcset="/uploads/2024/07/usarc-logo-header-new2.png 1607w, /uploads/2024/07/usarc-logo-header-new2-1280x180.png 1280w, /uploads/2024/07/usarc-logo-header-new2-980x138.png 980w, /uploads/2024/07/usarc-logo-header-new2-480x68.png 480w" sizes="(min-width: 0px) and (max-width: 480px) 480px, (min-width: 481px) and (max-width: 980px) 980px, (min-width: 981px) and (max-width: 1280px) 1280px, (min-width: 1281px) 1607px, 100vw" class="wp-image-26721" /></span></a>
+			</div>
+			</div><div class="et_pb_column et_pb_column_1_5 et_pb_column_31  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_with_border et_pb_module et_pb_text et_pb_text_26  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h2>Connect</h2></div>
+			</div><ul class="et_pb_module et_pb_social_media_follow et_pb_social_media_follow_0 clearfix  et_pb_text_align_right et_pb_bg_layout_light">
+				
+				
+				
+				
+				<li
+            class='et_pb_social_media_follow_network_0 et_pb_social_icon et_pb_social_network_link  et-social-facebook'><a
+              href='https://www.facebook.com/arcticresearchcommission'
+              class='icon et_pb_with_border'
+              title='Follow on Facebook'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li><li
+            class='et_pb_social_media_follow_network_1 et_pb_social_icon et_pb_social_network_link  et-social-twitter'><a
+              href='https://twitter.com/US_ARC'
+              class='icon et_pb_with_border'
+              title='Follow on X'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li>
+			</ul>
+			</div><div class="et_pb_column et_pb_column_1_5 et_pb_column_32  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_27  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h3>703-525-0111</h3>
+<h3><span><a href="mailto:%20info@arctic.gov">info@arctic.gov</a></span></h3>
+<h3><a href="/contact/">Locations</a></h3></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_with_border et_pb_row et_pb_row_15 et_pb_gutters1">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_33  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_with_border et_pb_module et_pb_text et_pb_text_28  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h3><a href="/home/">Home</a>  |  <a href="/about/">About</a>  |  <a href="/publications/">Publications</a>  |  <a href="/working-groups/">Working Groups</a>  |  <a href="/news-and-events/">News &amp; Events</a>  |  <a href="/policies/">Policies</a>  |  <a href="/photo-credits/">Photo Credits</a>  |  <a href="/privacy">Privacy</a></h3></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_row et_pb_row_16">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_34  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_29  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><p style="text-align: center;">Looking for U.S. government information and services? Visit <a href="http://usa.gov/">USA.gov</a></p></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_with_border et_pb_row et_pb_row_17 et_pb_equal_columns et_pb_gutters2">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_35  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_5">
+				
+				
+				
+				
+				<a href="https://www.arctic.gov/"><span class="et_pb_image_wrap "><img loading="lazy" decoding="async" width="900" height="900" src="/uploads/assets/usarc-logo.png" alt="" title="usarc-logo" srcset="/uploads/assets/usarc-logo.png 900w, /uploads/assets/usarc-logo-480x480.png 480w" sizes="(min-width: 0px) and (max-width: 480px) 480px, (min-width: 481px) 900px, 100vw" class="wp-image-26636" /></span></a>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_with_border et_pb_row et_pb_row_18 et_pb_equal_columns et_pb_gutters2">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_36  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_with_border et_pb_module et_pb_text et_pb_text_30  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h2>Connect</p>
+</h2></div>
+			</div><ul class="et_pb_module et_pb_social_media_follow et_pb_social_media_follow_1 clearfix  et_pb_text_align_center et_pb_bg_layout_light">
+				
+				
+				
+				
+				<li
+            class='et_pb_social_media_follow_network_2 et_pb_social_icon et_pb_social_network_link  et-social-facebook'><a
+              href='https://www.facebook.com/arcticresearchcommission'
+              class='icon et_pb_with_border'
+              title='Follow on Facebook'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li><li
+            class='et_pb_social_media_follow_network_3 et_pb_social_icon et_pb_social_network_link  et-social-twitter'><a
+              href='https://twitter.com/US_ARC'
+              class='icon et_pb_with_border'
+              title='Follow on X'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li>
+			</ul><div class="et_pb_module et_pb_text et_pb_text_31  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h3>703-525-0111</h3>
+<h3><span><a href="mailto:%20info@arctic.gov">info@arctic.gov</a></span></h3>
+<h3><a href="/contact/">Locations</a></h3></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_with_border et_pb_row et_pb_row_19 et_pb_gutters1">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_37  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_with_border et_pb_module et_pb_text et_pb_text_32  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h3><a href="/home/">Home</a></h3>
+<h3><a href="/about/">About</a></h3>
+<h3><a href="/publications/">Publications</a></h3>
+<h3><a href="/working-groups/">Working Groups</a></h3>
+<h3><a href="/news-and-events/">News &amp; Events</a></h3>
+<h3><a href="/policies/">Policies</a></h3>
+<h3><a href="/photo-credits/">Photo Credits</a></h3>
+<h3><a href="/privacy">Privacy</a></h3></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_row et_pb_row_20">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_38  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_33  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><p style="text-align: center;">Looking for U.S. government information and services? Visit <a href="http://usa.gov/">USA.gov</a></p></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div>		</div>
+	</div>
+						</div>
+
+				
+				</article>
+
+			
+
+</div>
+
+	
+	<span class="et_pb_scroll_top et-pb-icon"></span>
+
+	<footer id="main-footer">
+		
+		
+		<div id="footer-bottom">
+			<div class="container clearfix">
+							</div>
+		</div>
+	</footer>
+	</div>
+
+			
+		</div>
+		</div>
+
+			<script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/wp-*.php","/wp-admin/*","/uploads/*","/wp-content/*","/wp-content/plugins/*","/wp-content/themes/Divi/*","/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+	<script type="text/javascript">
+				var et_animation_data = [{"class":"et_pb_row_8","style":"fade","repeat":"once","duration":"1000ms","delay":"0ms","intensity":"50%","starting_opacity":"0%","speed_curve":"ease-in-out"},{"class":"et_pb_text_13","style":"fade","repeat":"once","duration":"1000ms","delay":"0ms","intensity":"50%","starting_opacity":"0%","speed_curve":"ease-in-out"},{"class":"et_pb_image_3","style":"slideLeft","repeat":"once","duration":"1000ms","delay":"0ms","intensity":"50%","starting_opacity":"0%","speed_curve":"ease-in-out"}];
+				</script>
+	<script type="text/javascript">!function(t,e){"use strict";function n(){if(!a){a=!0;for(var t=0;t<d.length;t++)d[t].fn.call(window,d[t].ctx);d=[]}}function o(){"complete"===document.readyState&&n()}t=t||"docReady",e=e||window;var d=[],a=!1,c=!1;e[t]=function(t,e){return a?void setTimeout(function(){t(e)},1):(d.push({fn:t,ctx:e}),void("complete"===document.readyState||!document.attachEvent&&"interactive"===document.readyState?setTimeout(n,1):c||(document.addEventListener?(document.addEventListener("DOMContentLoaded",n,!1),window.addEventListener("load",n,!1)):(document.attachEvent("onreadystatechange",o),window.attachEvent("onload",n)),c=!0)))}}("wpBruiserDocReady",window);
+			(function(){var wpbrLoader = (function(){var g=document,b=g.createElement('script'),c=g.scripts[0];b.async=1;b.src='https://www.arctic.gov/?gdbc-client=3.1.43-'+(new Date()).getTime();c.parentNode.insertBefore(b,c);});wpBruiserDocReady(wpbrLoader);window.onunload=function(){};window.addEventListener('pageshow',function(event){if(event.persisted){(typeof window.WPBruiserClient==='undefined')?wpbrLoader():window.WPBruiserClient.requestTokens();}},false);})();
+</script><script type="text/javascript" id="wpel-front-js-extra">
+/* <![CDATA[ */
+var wp_external_links = {"background":null,"title":null,"title_color":null,"title_background":null,"title_size":null,"text":"","text_color":null,"text_size":null,"popup_width":null,"popup_height":null,"overlay":null,"overlay_color":null,"button_background":null,"button_color":null,"button_text":null,"button_size":null};
+//# sourceURL=wpel-front-js-extra
+/* ]]> */
+</script>
+<script data-minify="1" type="text/javascript" src="https://www.arctic.gov/wp-content/cache/min/1/wp-content/plugins/wp-external-links/public/js/wpel-front.js?ver=1755192733" id="wpel-front-js"></script>
+<script type="text/javascript" id="rocket-browser-checker-js-after">
+/* <![CDATA[ */
+"use strict";var _createClass=function(){function defineProperties(target,props){for(var i=0;i<props.length;i++){var descriptor=props[i];descriptor.enumerable=descriptor.enumerable||!1,descriptor.configurable=!0,"value"in descriptor&&(descriptor.writable=!0),Object.defineProperty(target,descriptor.key,descriptor)}}return function(Constructor,protoProps,staticProps){return protoProps&&defineProperties(Constructor.prototype,protoProps),staticProps&&defineProperties(Constructor,staticProps),Constructor}}();function _classCallCheck(instance,Constructor){if(!(instance instanceof Constructor))throw new TypeError("Cannot call a class as a function")}var RocketBrowserCompatibilityChecker=function(){function RocketBrowserCompatibilityChecker(options){_classCallCheck(this,RocketBrowserCompatibilityChecker),this.passiveSupported=!1,this._checkPassiveOption(this),this.options=!!this.passiveSupported&&options}return _createClass(RocketBrowserCompatibilityChecker,[{key:"_checkPassiveOption",value:function(self){try{var options={get passive(){return!(self.passiveSupported=!0)}};window.addEventListener("test",null,options),window.removeEventListener("test",null,options)}catch(err){self.passiveSupported=!1}}},{key:"initRequestIdleCallback",value:function(){!1 in window&&(window.requestIdleCallback=function(cb){var start=Date.now();return setTimeout(function(){cb({didTimeout:!1,timeRemaining:function(){return Math.max(0,50-(Date.now()-start))}})},1)}),!1 in window&&(window.cancelIdleCallback=function(id){return clearTimeout(id)})}},{key:"isDataSaverModeOn",value:function(){return"connection"in navigator&&!0===navigator.connection.saveData}},{key:"supportsLinkPrefetch",value:function(){var elem=document.createElement("link");return elem.relList&&elem.relList.supports&&elem.relList.supports("prefetch")&&window.IntersectionObserver&&"isIntersecting"in IntersectionObserverEntry.prototype}},{key:"isSlowConnection",value:function(){return"connection"in navigator&&"effectiveType"in navigator.connection&&("2g"===navigator.connection.effectiveType||"slow-2g"===navigator.connection.effectiveType)}}]),RocketBrowserCompatibilityChecker}();
+//# sourceURL=rocket-browser-checker-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" id="rocket-preload-links-js-extra">
+/* <![CDATA[ */
+var RocketPreloadLinksConfig = {"excludeUris":"/(?:.+/)?feed(?:/(?:.+/?)?)?$|/(?:.+/)?embed/|/(index.php/)?(.*)wp-json(/.*|$)|/refer/|/go/|/recommend/|/recommends/","usesTrailingSlash":"1","imageExt":"jpg|jpeg|gif|png|tiff|bmp|webp|avif|pdf|doc|docx|xls|xlsx|php","fileExt":"jpg|jpeg|gif|png|tiff|bmp|webp|avif|pdf|doc|docx|xls|xlsx|php|html|htm","siteUrl":"https://www.arctic.gov","onHoverDelay":"100","rateThrottle":"3"};
+//# sourceURL=rocket-preload-links-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" id="rocket-preload-links-js-after">
+/* <![CDATA[ */
+(function() {
+"use strict";var r="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(e){return typeof e}:function(e){return e&&"function"==typeof Symbol&&e.constructor===Symbol&&e!==Symbol.prototype?"symbol":typeof e},e=function(){function i(e,t){for(var n=0;n<t.length;n++){var i=t[n];i.enumerable=i.enumerable||!1,i.configurable=!0,"value"in i&&(i.writable=!0),Object.defineProperty(e,i.key,i)}}return function(e,t,n){return t&&i(e.prototype,t),n&&i(e,n),e}}();function i(e,t){if(!(e instanceof t))throw new TypeError("Cannot call a class as a function")}var t=function(){function n(e,t){i(this,n),this.browser=e,this.config=t,this.options=this.browser.options,this.prefetched=new Set,this.eventTime=null,this.threshold=1111,this.numOnHover=0}return e(n,[{key:"init",value:function(){!this.browser.supportsLinkPrefetch()||this.browser.isDataSaverModeOn()||this.browser.isSlowConnection()||(this.regex={excludeUris:RegExp(this.config.excludeUris,"i"),images:RegExp(".("+this.config.imageExt+")$","i"),fileExt:RegExp(".("+this.config.fileExt+")$","i")},this._initListeners(this))}},{key:"_initListeners",value:function(e){-1<this.config.onHoverDelay&&document.addEventListener("mouseover",e.listener.bind(e),e.listenerOptions),document.addEventListener("mousedown",e.listener.bind(e),e.listenerOptions),document.addEventListener("touchstart",e.listener.bind(e),e.listenerOptions)}},{key:"listener",value:function(e){var t=e.target.closest("a"),n=this._prepareUrl(t);if(null!==n)switch(e.type){case"mousedown":case"touchstart":this._addPrefetchLink(n);break;case"mouseover":this._earlyPrefetch(t,n,"mouseout")}}},{key:"_earlyPrefetch",value:function(t,e,n){var i=this,r=setTimeout(function(){if(r=null,0===i.numOnHover)setTimeout(function(){return i.numOnHover=0},1e3);else if(i.numOnHover>i.config.rateThrottle)return;i.numOnHover++,i._addPrefetchLink(e)},this.config.onHoverDelay);t.addEventListener(n,function e(){t.removeEventListener(n,e,{passive:!0}),null!==r&&(clearTimeout(r),r=null)},{passive:!0})}},{key:"_addPrefetchLink",value:function(i){return this.prefetched.add(i.href),new Promise(function(e,t){var n=document.createElement("link");n.rel="prefetch",n.href=i.href,n.onload=e,n.onerror=t,document.head.appendChild(n)}).catch(function(){})}},{key:"_prepareUrl",value:function(e){if(null===e||"object"!==(void 0===e?"undefined":r(e))||!1 in e||-1===["http:","https:"].indexOf(e.protocol))return null;var t=e.href.substring(0,this.config.siteUrl.length),n=this._getPathname(e.href,t),i={original:e.href,protocol:e.protocol,origin:t,pathname:n,href:t+n};return this._isLinkOk(i)?i:null}},{key:"_getPathname",value:function(e,t){var n=t?e.substring(this.config.siteUrl.length):e;return n.startsWith("/")||(n="/"+n),this._shouldAddTrailingSlash(n)?n+"/":n}},{key:"_shouldAddTrailingSlash",value:function(e){return this.config.usesTrailingSlash&&!e.endsWith("/")&&!this.regex.fileExt.test(e)}},{key:"_isLinkOk",value:function(e){return null!==e&&"object"===(void 0===e?"undefined":r(e))&&(!this.prefetched.has(e.href)&&e.origin===this.config.siteUrl&&-1===e.href.indexOf("?")&&-1===e.href.indexOf("#")&&!this.regex.excludeUris.test(e.href)&&!this.regex.images.test(e.href))}}],[{key:"run",value:function(){"undefined"!=typeof RocketPreloadLinksConfig&&new n(new RocketBrowserCompatibilityChecker({capture:!0,passive:!0}),RocketPreloadLinksConfig).init()}}]),n}();t.run();
+}());
+
+//# sourceURL=rocket-preload-links-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" id="divi-custom-script-js-extra">
+/* <![CDATA[ */
+var DIVI = {"item_count":"%d Item","items_count":"%d Items"};
+var et_builder_utils_params = {"condition":{"diviTheme":true,"extraTheme":false},"scrollLocations":["app","top"],"builderScrollLocations":{"desktop":"app","tablet":"app","phone":"app"},"onloadScrollLocation":"app","builderType":"fe"};
+var et_frontend_scripts = {"builderCssContainerPrefix":"#et-boc","builderCssLayoutPrefix":"#et-boc .et-l"};
+var et_pb_custom = {"ajaxurl":"https://www.arctic.gov/wp-admin/admin-ajax.php","images_uri":"https://www.arctic.gov/wp-content/themes/Divi/images","builder_images_uri":"https://www.arctic.gov/wp-content/themes/Divi/includes/builder/images","et_frontend_nonce":"edacef508a","subscription_failed":"Please, check the fields below to make sure you entered the correct information.","et_ab_log_nonce":"a5f529bae8","fill_message":"Please, fill in the following fields:","contact_error_message":"Please, fix the following errors:","invalid":"Invalid email","captcha":"Captcha","prev":"Prev","previous":"Previous","next":"Next","wrong_captcha":"You entered the wrong number in captcha.","wrong_checkbox":"Checkbox","ignore_waypoints":"no","is_divi_theme_used":"1","widget_search_selector":".widget_search","ab_tests":[],"is_ab_testing_active":"","page_id":"9478","unique_test_id":"","ab_bounce_rate":"5","is_cache_plugin_active":"yes","is_shortcode_tracking":"","tinymce_uri":"https://www.arctic.gov/wp-content/themes/Divi/includes/builder/frontend-builder/assets/vendors","accent_color":"#004a7c","waypoints_options":[]};
+var et_pb_box_shadow_elements = [];
+//# sourceURL=divi-custom-script-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://www.arctic.gov/wp-content/themes/Divi/js/scripts.min.js?ver=4.27.5" id="divi-custom-script-js"></script>
+<script data-minify="1" type="text/javascript" src="https://www.arctic.gov/wp-content/cache/min/1/wp-content/themes/Divi/js/smoothscroll.js?ver=1755192733" id="smoothscroll-js"></script>
+<script type="text/javascript" src="https://www.arctic.gov/wp-content/plugins/mhmm_3_4_2/scripts/frontend-bundle.min.js?ver=1.0.0" id="mhmm-frontend-bundle-js"></script>
+<script data-minify="1" type="text/javascript" src="https://www.arctic.gov/wp-content/cache/min/1/wp-content/themes/Divi/core/admin/js/common.js?ver=1755192733" id="et-core-common-js"></script>
+<script data-minify="1" type="text/javascript" src="https://www.arctic.gov/wp-content/cache/min/1/wp-content/themes/Divi/includes/builder/feature/dynamic-assets/assets/js/jquery.fitvids.js?ver=1755192733" id="fitvids-js"></script>
+	
+			<span class="et_pb_scroll_top et-pb-icon"></span>
+	</body>
+</html>
+<!--
+Performance optimized by Redis Object Cache. Learn more: https://wprediscache.com
+
+Retrieved 7641 objects (4 MB) from Redis using PhpRedis (v5.3.7).
+-->
+
+<!-- This website is like a Rocket, isn't it? Performance optimized by WP Rocket. Learn more: https://wp-rocket.me - Debug: cached@1771086175 -->

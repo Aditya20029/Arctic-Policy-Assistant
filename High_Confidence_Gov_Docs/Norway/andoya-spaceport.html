@@ -1,0 +1,507 @@
+<!DOCTYPE html><html lang="en" dir="ltr" class="2xl:text-[20px] light"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><!-- Update to reference the custom sitemap endpoint --><link rel="sitemap" href="/sitemap.xml"><link rel="shortcut icon" href="/_astro/favicon.BOIEt86W.ico"><!-- <link rel="icon" type="image/svg+xml" href={favIconSvg.src} /> --><!-- <link rel="mask-icon" href={favIconSvg.src} color="#8D46E7" /> --><!-- <link rel="apple-touch-icon" sizes="180x180" href={appleTouchIcon.src} /> --><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5"><style is:global>
+  :root {
+    /* Dark Primary Color (International Orange) */
+    --color-primary: #ba160c; /* International Orange Engineering */
+    --color-primary-light: #e01a0e; /* Lighter shade of International Orange Engineering */
+    --color-primary-dark: #860f08; /* Darker shade of International Orange Engineering */
+
+    /* Light Theme Colors */
+    --color-light-background: #f9f9f9; /* Extremely light background */
+    --color-light-surface: #ffffff; /* White surface color */
+    --color-light-surface-alt: #eaeaea; /* Light gray surface */
+    --color-light-border: #d1d1d1; /* Light gray border */
+    --color-light-card-background: #ffffff; /* White card background */
+    --color-light-card-header: #2f2f2f; /* Light gray card header */
+    --color-light-card-border: #e0e0e0; /* Very light gray card border */
+    --color-light-input-background: #ffffff; /* White input background */
+    --color-light-input-border: #cccccc; /* Light gray input border */
+
+    /* Text Colors for Light Theme */
+    --color-light-text-primary: #2f2f2f; /* Dark gray for primary text */
+    --color-light-text-secondary: #595959; /* Medium gray for secondary text */
+    --color-light-text-accent: #ba160c; /* International Orange for accents */
+    --color-light-text-muted: #7c7c7c; /* Light gray for muted text */
+
+    /* Navigation for Light Theme */
+    --color-light-nav-background: #ffffff; /* White navigation background */
+    --color-light-nav-text: #2f2f2f; /* Dark gray for navigation text */
+
+    /* Dark Theme Colors */
+    --color-dark-background: #1f1f1f; /* Dark gray background */
+    --color-dark-surface: #3a3a3a; /* Medium dark gray surface */
+    --color-dark-surface-alt: #2f2f2f; /* Dark gray surface */
+    --color-dark-border: #3a3a3a; /* Steel gray border */
+    --color-dark-card-background: #2f2f2f; /* Darker gray card background */
+    --color-dark-card-header: #606060; /* Light gray card header */
+    --color-dark-card-border: #666666; /* Steel gray card border */
+    --color-dark-input-background: #4a4a4a; /* Gray input background */
+    --color-dark-input-border: #5c5c5c; /* Steel gray input border */
+
+    /* Text Colors for Dark Theme */
+    --color-dark-text-primary: #e0e0e0; /* Light gray for primary text */
+    --color-dark-text-secondary: #b0b0b0; /* Lighter gray for secondary text */
+    --color-dark-text-accent: #ff2827; /* International Orange Engineering for accents */
+    --color-dark-text-muted: #6b6b6b; /* Medium gray for muted text */
+
+    /* Navigation for Dark Theme */
+    --color-dark-nav-background: #1f1f1f; /* Very dark gray navigation background */
+    --color-dark-nav-text: #e0e0e0; /* Light gray for navigation text */
+
+    /* Status Colors (Same for both themes) */
+    --color-success: #27ae60; /* Green for success */
+    --color-warning: #f39c12; /* Amber for warning */
+    --color-error: #e74c3c; /* Red for error */
+    --color-info: #3498db; /* Blue for info */
+
+    /* Grayscale Shades (Same for both themes) */
+    --color-gray-100: #f9f9f9; /* Very light gray */
+    --color-gray-200: #e0e0e0; /* Light gray */
+    --color-gray-300: #c0c0c0; /* Medium light gray */
+    --color-gray-400: #a8a8a8; /* Medium gray */
+    --color-gray-500: #909090; /* Medium dark gray */
+    --color-gray-600: #787878; /* Dark gray */
+    --color-gray-700: #606060; /* Darker gray */
+    --color-gray-800: #484848; /* Very dark gray */
+    --color-gray-900: #303030; /* Almost black */
+
+    --aw-font-sans: var(--fontFamilyLight);
+    --aw-font-serif: var(--fontFamilyMono);
+    --aw-font-heading: var(--aw-font-sans);
+
+    --colorIntOrange: #ff4f00;
+    --colorIntOrangeHighlight: #ff6000;
+    --colorIntOrangeEng: #ba160c;
+
+    --SurfaceColorTransparent: rgba(var(--colorPrimaryLighten4), 0.8);
+    --SurfaceSelectedColor: var(--colorPrimaryDarken3);
+
+    --InteractiveColor: var(--colorIntOrange);
+    --InteractiveHoverColor: var(--colorIntOrangeHighlight);
+    --InteractiveMutedColor: var(--colorGray);
+
+    --InverseColor: var(--colorGrayDarken4);
+    --InverseColorMutted: var(--colorGrayDarken3);
+    --PlaceholderColor: var(--Grey500Color);
+    --PrimaryColor: var(--colorGrayLighten4);
+    --SecondaryColor: #ffffff;
+    --FocusLight: var(--colorTag1);
+    --FocusDark: var(--colorTag3);
+
+    --aw-color-primary: var(--colorQuaternaryDarken4);
+    --aw-color-secondary: var(--colorQuaternaryDarken3);
+    --aw-color-accent: var(--colorQuaternaryDarken);
+    --color-excel: #107b40;
+    --color-word: #134eb3;
+    --color-plot: #3c3c43;
+
+    --aw-color-text-heading: #51555b;
+    --aw-color-text-default: #292a2d;
+    --aw-color-text-light: #ffffff;
+    --aw-color-text-muted: #7b8089;
+    --tw-shadow-color: rgba(0, 0, 0, 0.1);
+  }
+
+  .shadow-md {
+    --tw-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 0px 3px 3px rgb(0 0 0 / 0.1) !important;
+  }
+
+  /* Light Theme */
+  .light {
+    background-color: var(--color-light-background);
+
+    --color-background: var(--color-light-background);
+    --color-surface: var(--color-light-surface);
+    --color-surface-alt: var(--color-light-surface-alt);
+    --color-border: var(--color-light-border);
+    --color-card-background: var(--color-light-card-background);
+    --color-card-header: var(--color-light-card-header);
+    --color-card-border: var(--color-light-card-border);
+    --color-input-background: var(--color-light-input-background);
+    --color-input-border: var(--color-light-input-border);
+    --color-text-primary: var(--color-light-text-primary);
+    --color-text-inverse: var(--color-dark-text-primary);
+    --color-text-secondary: var(--color-light-text-secondary);
+    --color-text-accent: var(--color-light-text-accent);
+    --color-text-muted: var(--color-light-text-muted);
+    --color-nav-background: var(--color-light-nav-background);
+    --color-nav-border: #eaeaea;
+    --color-nav-text: var(--color-light-nav-text);
+  }
+
+  /* Dark Theme */
+  .dark {
+    background-color: var(--color-dark-background);
+
+    --color-background: var(--color-dark-background);
+    --color-surface: var(--color-dark-surface);
+    --color-surface-alt: var(--color-dark-surface-alt);
+    --color-border: var(--color-dark-border);
+    --color-card-background: var(--color-dark-card-background);
+    --color-card-header: var(--color-dark-card-header);
+    --color-card-border: var(--color-dark-card-border);
+    --color-input-background: var(--color-dark-input-background);
+    --color-input-border: var(--color-dark-input-border);
+    --color-text-primary: var(--color-dark-text-primary);
+    --color-text-inverse: var(--color-light-text-primary);
+    --color-text-secondary: var(--color-dark-text-secondary);
+    --color-text-accent: var(--color-dark-text-accent);
+    --color-text-muted: var(--color-dark-text-muted);
+    --color-nav-background: var(--color-dark-nav-background);
+    --color-nav-border: var(--color-dark-surface);
+    --color-nav-text: var(--color-dark-nav-text);
+  }
+
+  .card {
+    background: var(--color-card-background);
+    border: 1px solid var(--color-card-border);
+    border-radius: 5px;
+    box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
+  }
+
+  .x-button:hover svg {
+    color: #000;
+  }
+
+  .reddit-button:hover svg {
+    color: #ff4500;
+  }
+
+  .discord-button:hover svg {
+    color: #5865f2;
+  }
+
+  .facebook-button:hover svg {
+    color: #1877f2;
+  }
+
+  .linkedin-button:hover svg {
+    color: #0a66c2;
+  }
+
+  .whatsapp-button:hover svg {
+    color: #25d366;
+  }
+
+  .github-button:hover svg {
+    color: #6e5494;
+  }
+
+  .mail-button:hover svg {
+    color: #0072b1;
+  }
+
+  .rss-button:hover svg {
+    color: #ff6600;
+  }
+
+  .icon-spin {
+    transition: transform 0.5s ease-in-out;
+  }
+
+  .icon-spin:hover {
+    transform: rotate(360deg);
+  }
+
+  @media (max-width: 1024px) {
+    .nav {
+      background-color: var(--color-nav-background);
+      color: var(--color-nav-text);
+    }
+  }
+
+  .ml-form-embedWrapper {
+    background-color: var(--color-primary) !important;
+  }
+
+  .ml-button-horizontal {
+    background-color: var(--color-primary) !important;
+  }
+
+  #map-menu {
+    margin: 0;
+    /* Workaround to keep dots aligned and antarctica white */
+    color: white;
+    z-index: 10;
+  }
+
+  @font-face {
+    font-family: 'nasalization';
+    font-style: normal;
+    font-weight: 400;
+    src:
+      url('/fonts/nasalization-rg.woff2') format('woff2'),
+      url('/fonts/nasalization-rg.woff') format('woff'),
+      url('/fonts/nasalization-rg.ttf') format('truetype');
+  }
+
+  .map-look {
+    width: 12px;
+    height: 12px;
+    border-radius: 20%;
+    cursor: pointer;
+  }
+
+  #map-sensor {
+    display: none;
+    position: absolute;
+    z-index: 15;
+    width: 25px;
+    height: 25px;
+  }
+
+  #map-sat {
+    display: block;
+    position: absolute;
+    z-index: 15;
+    width: 25px;
+    height: 25px;
+  }
+
+  .map-item {
+    position: absolute;
+    z-index: 11;
+  }
+</style><title>Andøya Spaceport - KeepTrack</title>
+<meta name="description" content="Europe&#39;s Arctic gateway to orbit. How Norway&#39;s Andøya Spaceport is positioning itself as the continent&#39;s answer to launch congestion - and what the failed Isar Aerospace test flight means for the road ahead.">
+<meta name="robots" content="index,nofollow">
+<link rel="canonical" href="https://keeptrack.space/deep-dive/andoya-spaceport">
+<meta property="og:title" content="Andøya Spaceport">
+<meta property="og:description" content="Europe&#39;s Arctic gateway to orbit. How Norway&#39;s Andøya Spaceport is positioning itself as the continent&#39;s answer to launch congestion - and what the failed Isar Aerospace test flight means for the road ahead.">
+<meta property="og:url" content="https://keeptrack.space/deep-dive/andoya-spaceport">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://keeptrack.space/cdn-cgi/image/onerror=redirect,width=2560,height=1706,format=webp/_astro/andoya-spaceport.DQm10uRI.png">
+
+<meta property="og:locale" content="en">
+<meta property="og:site_name" content="KeepTrack">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="KeepTrack"> <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"KeepTrack","url":"https://keeptrack.space","logo":"https://keeptrack.space/favicon.ico","description":"Free, open source space visualization and satellite tracking tools","sameAs":["https://github.com/thkruz","https://www.linkedin.com/company/keeptrackspace"]}</script><meta name="google-site-verification" content="Wkzft__fExMfvo8g093LhLI--cq6Xd10yBql4HWr2PY"><link rel="stylesheet" href="/_astro/privacy.M6-KBucM.css">
+<style>.attention-grabber-wrapper[data-astro-cid-uez37jau]{perspective:1000px;overflow:visible}.attention-grabber[data-astro-cid-uez37jau]{position:relative;transform:translateY(50px) translate(0);opacity:0;transition:transform calc(var(--duration) * 1s) ease calc(var(--delay) * 1s),opacity calc(var(--duration) * 1s) ease calc(var(--delay) * 1s);animation:float 6s ease-in-out infinite;will-change:transform}.attention-grabber[data-astro-cid-uez37jau].in-view{transform:translateY(0) translate(0);opacity:1}.glow[data-astro-cid-uez37jau]{position:absolute;top:50%;left:50%;width:calc(100% + var(--glowSize) * 1px);height:calc(100% + var(--glowSize) * 1px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(var(--glowColor),var(--glowOpacity)),rgba(var(--glowColor),0) 70%);filter:blur(calc(var(--glowSize) * .5px));opacity:0;transition:opacity calc(var(--duration) * 1s) ease calc(var(--delay) * 1s);pointer-events:none;z-index:-1}.attention-grabber[data-astro-cid-uez37jau].in-view .glow[data-astro-cid-uez37jau]{opacity:1;animation:pulse 4s ease-in-out infinite}@keyframes float{0%,to{transform:translateY(0) translate(0)}50%{transform:translate(calc(var(--floatAmountX) * -1px)) translateY(calc(var(--floatAmountY) * -1px))}}@keyframes pulse{0%,to{opacity:var(--glowOpacity);transform:translate(-50%,-50%) scale(.5)}50%{opacity:calc(var(--glowOpacity) * 1.5);transform:translate(-50%,-50%) scale(var(--glowSize))}}
+</style>
+<link rel="stylesheet" href="/_astro/privacy.YHK5cC_u.css">
+<style>.members-only-banner[data-astro-cid-2ayv64a3]{background:var(--color-background, #f9f9f9);border:1px solid var(--color-border, #d1d1d1);padding:2rem;text-align:center;border-radius:8px;margin:2rem 0;color:var(--color-text-primary, #2f2f2f)}.members-only-banner[data-astro-cid-2ayv64a3] h2[data-astro-cid-2ayv64a3]{margin-bottom:.5rem;color:var(--color-text-accent, #ba160c);font-family:var(--aw-font-heading, sans-serif)}.members-only-banner[data-astro-cid-2ayv64a3] p[data-astro-cid-2ayv64a3]{color:var(--color-text-secondary, #595959)}.members-only-banner[data-astro-cid-2ayv64a3] .signup-btn[data-astro-cid-2ayv64a3]{display:inline-block;margin-top:1rem;padding:.75rem 1.5rem;background:var(--color-primary, #ba160c);border-radius:4px;text-decoration:none;font-weight:700;transition:background .2s;font-family:var(--aw-font-sans, sans-serif);border:none;box-shadow:0 2px 8px var(--tw-shadow-color, rgba(0,0,0,.1))}.members-only-banner[data-astro-cid-2ayv64a3]{color:var(--color-text-primary)}.signup-btn[data-astro-cid-2ayv64a3]{color:#fff}.members-only-banner[data-astro-cid-2ayv64a3] .signup-btn[data-astro-cid-2ayv64a3]:hover{background:var(--color-primary-dark, #860f08);cursor:pointer}
+</style></head> <body class="antialiased text-default tracking-tight">   <div class="text-sm bg-header hidden lg:block overflow-hidden px-3 py-2 relative text-ellipsis whitespace-nowrap" style="background: #5865f2;"> <span class="bg-white/40 text-light font-semibold px-1 py-0.5 text-xs mr-0.5 rtl:mr-0 rtl:ml-0.5 inline-block">NEW</span> <a href="https://discord.gg/G4tJfSkmzx" class="text-light hover:underline font-medium pl-2 pr-2" target="_blank">Discord channel is live! Join the conversation here »</a> <a target="_blank" rel="noopener" title="If you like KeepTrack, give us a star." href="https://github.com/thkruz/keeptrack.space" class="relative inline-block top-1"> <div class="attention-grabber-wrapper" data-astro-cid-uez37jau style="--delay: 0;--duration: 1;--floatAmountX: 8;--floatAmountY: 0;--glowColor: 255,255,255;--glowOpacity: 0.7;--glowSize: 2;"> <div class="attention-grabber" data-astro-cid-uez37jau style="--delay: 0;--duration: 1;--floatAmountX: 8;--floatAmountY: 0;--glowColor: 255,255,255;--glowOpacity: 0.7;--glowSize: 2;">  <img width="88" height="20" src="https://img.shields.io/github/stars/thkruz/keeptrack.space.svg?style=social&label=Stars&maxAge=86400" alt="Follow @thkruz" loading="lazy">  <div class="glow" data-astro-cid-uez37jau style="--delay: 0;--duration: 1;--floatAmountX: 8;--floatAmountY: 0;--glowColor: 255,255,255;--glowOpacity: 0.7;--glowSize: 2;"></div> </div> </div>  <script type="module">function e(){const r=new IntersectionObserver(t=>{t.forEach(n=>{n.isIntersecting&&(n.target.classList.add("in-view"),r.unobserve(n.target))})},{threshold:.1});document.querySelectorAll(".attention-grabber").forEach(t=>r.observe(t))}document.addEventListener("DOMContentLoaded",e);document.addEventListener("astro:after-swap",e);document.readyState==="loading"?document.addEventListener("DOMContentLoaded",e):e();</script> </a> </div>   <header style="top: -1px;" class="sticky bg-[var(--color-nav-background)] z-40 flex-none mx-auto w-full border-b-4 border-[var(--color-nav-border)] transition-[opacity] ease-in-out" id="header"> <div class="absolute inset-0"></div> <div class="relative text-default py-0 px-1 mx-auto w-full sm:px-0 lg:px-5 xl:px-20 lg:flex lg:justify-between"> <div class="flex justify-between"> <div class="flex items-center lg:hidden"> <button class="flex flex-col h-12 w-12 rounded justify-center items-center cursor-pointer group" aria-label="Toggle Menu" data-aw-toggle-menu> <span class="sr-only">Toggle Menu</span>  <span aria-hidden="true" class="h-0.5 w-6 my-1 rounded-full bg-black dark:bg-white transition ease transform duration-200 opacity-80 group-[.expanded]:rotate-45 group-[.expanded]:translate-y-2.5"></span> <span aria-hidden="true" class="h-0.5 w-6 my-1 rounded-full bg-black dark:bg-white transition ease transform duration-200 opacity-80 group-[.expanded]:opacity-0"></span> <span aria-hidden="true" class="h-0.5 w-6 my-1 rounded-full bg-black dark:bg-white transition ease transform duration-200 opacity-80 group-[.expanded]:-rotate-45 group-[.expanded]:-translate-y-2.5"></span>  </button> </div> <a class="flex items-center" href="/"> <span class="self-center ml-2 rtl:ml-0 rtl:mr-2 text-2xl md:text-xl font-bold text-gray-900 whitespace-nowrap dark:text-white relative"> <img src="/_astro/keeptrack-text-side-by-side-dark-sm.BKrzjtQQ.png" class="w-40 max-w-full h-auto inline-block transition-all duration-300 block dark:hidden" id="orangeName"> <img src="/_astro/keeptrack-text-side-by-side-white-sm.D21vBeoJ.png" class="w-40 max-w-full h-auto inline-block transition-all duration-300 hidden dark:block" id="grayName"> </span> </a> <div class="flex items-center lg:hidden pr-4"> <img id="profileImageUrl" src="/icons/person-gray.png" alt="Profile Icon" width="35" height="35" class="profile-avatar" style="cursor:pointer;" onclick="openProfileMenu()" data-astro-cid-lozmup37> <script type="module">window.openProfileMenu=()=>{document.querySelector(".profile-backdrop").classList.add("open"),document.querySelector(".profile-dialog").classList.add("open"),window.keeptrackUser?(document.querySelector("#profileMenuListLoggedIn").classList.remove("!hidden"),document.querySelector("#profileMenuListLoggedOut").classList.add("!hidden")):(document.querySelector("#profileMenuListLoggedIn").classList.add("!hidden"),document.querySelector("#profileMenuListLoggedOut").classList.remove("!hidden"))};</script> </div> </div> <nav class="items-center w-full max-h-[calc(100vh-5rem)] lg:w-auto hidden lg:flex text-default overflow-y-auto overflow-x-hidden lg:overflow-y-visible lg:overflow-x-auto lg:mx-5" aria-label="Main navigation"> <ul class="flex flex-col bg-[var(--color-surface)] h-[100vh] lg:h-auto lg:bg-transparent lg:flex-row lg:self-center w-full lg:w-auto text-xl lg:text-[0.8rem] tracking-[0.01rem] font-medium py-0 items-center text-center"> <li class="dropdown"> <div class="lg:block"> <button class="flex items-center justify-center hover:text-link px-4 py-3 w-full lg:cursor-pointer" ontouchstart="const ul = this.parentElement.querySelector('ul'); if (ul.classList.contains('!hidden') || ul.classList.contains('hidden')) { ul.classList.remove('!hidden', 'hidden'); ul.classList.add('block'); } else { ul.classList.remove('block'); ul.classList.add('!hidden'); }"> Data  <svg width="1em" height="1em" class="w-3.5 h-3.5 ml-0.5 rtl:ml-0 rtl:mr-0.5" data-icon="tabler:chevron-down">   <symbol id="ai:tabler:chevron-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9l6 6l6-6"/></symbol><use href="#ai:tabler:chevron-down"></use>  </svg> </button> <ul class="dropdown-menu lg:backdrop-blur-md rounded lg:absolute lg:pl-0 hidden font-medium lg:bg-surface lg:min-w-[200px] drop-shadow-xl"> <li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/satellite/search"> Satellites </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/launches"> Launches </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/api"> API </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/trivia"> Trivia </a> </li> </ul> </div> </li><li class="dropdown"> <div class="lg:block"> <button class="flex items-center justify-center hover:text-link px-4 py-3 w-full lg:cursor-pointer" ontouchstart="const ul = this.parentElement.querySelector('ul'); if (ul.classList.contains('!hidden') || ul.classList.contains('hidden')) { ul.classList.remove('!hidden', 'hidden'); ul.classList.add('block'); } else { ul.classList.remove('block'); ul.classList.add('!hidden'); }"> Articles  <svg width="1em" height="1em" viewBox="0 0 24 24" class="w-3.5 h-3.5 ml-0.5 rtl:ml-0 rtl:mr-0.5" data-icon="tabler:chevron-down">   <use href="#ai:tabler:chevron-down"></use>  </svg> </button> <ul class="dropdown-menu lg:backdrop-blur-md rounded lg:absolute lg:pl-0 hidden font-medium lg:bg-surface lg:min-w-[200px] drop-shadow-xl"> <li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/announcements"> Announcements </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/space-brief"> Space Brief </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/deep-dive"> Deep Dive </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/resources"> Resources </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/today-in-space-history"> Today in Space History </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/x-report"> X Report </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/category/space-terms"> Space Terms </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/articles"> All Articles </a> </li> </ul> </div> </li><li class="block lg:hidden xl:block">  <span class="hidden lg:flex text-center px-4 py-3 items-center justify-center"> <a class="hover:text-link" href="/projects"> Projects </a> </span> <span class="lg:hidden text-center px-4 py-3 flex items-center"> <a class="hover:text-link" href="/projects"> Projects </a> </span>  </li><li>  <span class="hidden lg:flex text-center px-4 py-3 items-center justify-center"> <a class="hover:text-link" href="https://docs.keeptrack.space"> Documentation </a> </span> <span class="lg:hidden text-center px-4 py-3 flex items-center"> <a class="hover:text-link" href="https://docs.keeptrack.space"> Documentation </a> </span>  </li><li class="dropdown"> <div class="lg:block"> <button class="flex items-center justify-center hover:text-link px-4 py-3 w-full lg:cursor-pointer" ontouchstart="const ul = this.parentElement.querySelector('ul'); if (ul.classList.contains('!hidden') || ul.classList.contains('hidden')) { ul.classList.remove('!hidden', 'hidden'); ul.classList.add('block'); } else { ul.classList.remove('block'); ul.classList.add('!hidden'); }"> Support  <svg width="1em" height="1em" viewBox="0 0 24 24" class="w-3.5 h-3.5 ml-0.5 rtl:ml-0 rtl:mr-0.5" data-icon="tabler:chevron-down">   <use href="#ai:tabler:chevron-down"></use>  </svg> </button> <ul class="dropdown-menu lg:backdrop-blur-md rounded lg:absolute lg:pl-0 hidden font-medium lg:bg-surface lg:min-w-[200px] drop-shadow-xl"> <li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/contact-us"> Contact </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/about"> About </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="https://github.com/thkruz/keeptrack.space/issues"> Report Issues </a> </li><li> <a class="first:rounded-t last:rounded-b lg:hover:bg-color-primary lg:hover:text-white hover:text-link py-2 px-5 block whitespace-no-wrap w-[100vw] lg:w-[unset] bg-[var(--color-surface-alt)]" href="/server-status"> Server Status </a> </li> </ul> </div> </li><li>  <span class="hidden lg:flex text-center px-4 py-3 items-center justify-center"> <a class="hover:text-link" href="https://shop.keeptrack.space"> Shop </a> </span> <span class="lg:hidden text-center px-4 py-3 flex items-center"> <a class="hover:text-link" href="https://shop.keeptrack.space"> Shop </a> </span>  </li> </ul> </nav> <div class="nav hide lg:show lg:self-center hidden lg:flex items-center lg:mb-0 fixed w-full lg:w-auto lg:static justify-end left-0 rtl:left-auto rtl:right-0 bottom-0 p-3 lg:p-0"> <div class="items-center flex justify-between w-full lg:w-auto hidden lg:block"> <img id="profileImageUrl" src="/icons/person-gray.png" alt="Profile Icon" width="35" height="35" class="profile-avatar" style="cursor:pointer;" onclick="openProfileMenu()" data-astro-cid-lozmup37>   </div> </div> </div> </header> <div id="toast" class="fixed top-4 right-4 z-50 max-w-sm w-full bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200 border rounded-lg shadow-lg transform transition-all duration-300 ease-in-out opacity-0 translate-y-2 pointer-events-none" role="alert" aria-live="assertive" aria-atomic="true" data-duration="5000" data-dismissible="true" data-astro-cid-oozri3xh> <div class="p-4" data-astro-cid-oozri3xh> <div class="flex" data-astro-cid-oozri3xh> <div class="ml-3 w-0 flex-1" data-astro-cid-oozri3xh>   </div> <div class="ml-4 flex-shrink-0 flex" data-astro-cid-oozri3xh> <button type="button" style="height: 1.5rem; width: 1.5rem;" class="inline-flex text-blue-800 dark:text-blue-200 hover:opacity-75 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-transparent focus:ring-current rounded-md" data-toast-dismiss data-astro-cid-oozri3xh> <span class="sr-only" data-astro-cid-oozri3xh>Close</span> <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-oozri3xh> <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" data-astro-cid-oozri3xh></path> </svg> </button> </div> </div> </div> </div> <script type="module">class s{static instance;container;toasts=new Set;constructor(){this.container=document.body,this.init()}static getInstance(){return s.instance||(s.instance=new s),s.instance}init(){document.addEventListener("click",t=>{const e=t.target;if(e.matches("[data-toast-dismiss]")||e.closest("[data-toast-dismiss]")){const o=e.closest('[role="alert"]');o&&this.hide(o)}})}show(t){const e=parseInt(t.dataset.duration||"5000");this.toasts.add(t),requestAnimationFrame(()=>{t.classList.remove("opacity-0","translate-y-2","pointer-events-none"),t.classList.add("opacity-100","translate-y-0","pointer-events-auto")}),e>0&&setTimeout(()=>{this.toasts.has(t)&&this.hide(t)},e)}hide(t){this.toasts.has(t)&&(t.classList.remove("opacity-100","translate-y-0"),t.classList.add("opacity-0","translate-y-2","pointer-events-none"),setTimeout(()=>{this.toasts.delete(t),t.parentNode&&t.parentNode.removeChild(t)},300))}create(t){const{type:e="info",title:o,message:a,duration:d=5e3,dismissible:i=!0,position:l="top-right"}=t,r=document.createElement("div");return r.className=this.getToastClasses(e,l),r.setAttribute("role","alert"),r.setAttribute("aria-live","assertive"),r.setAttribute("aria-atomic","true"),r.dataset.duration=d.toString(),r.dataset.dismissible=i.toString(),r.innerHTML=this.getToastHTML(e,o,a,i),document.body.appendChild(r),this.show(r),r}getToastClasses(t,e){const o={success:"bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 text-green-800 dark:text-green-200",error:"bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200",warning:"bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800 text-yellow-800 dark:text-yellow-200",info:"bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200"};return`fixed ${{"top-right":"top-4 right-4","top-left":"top-4 left-4","bottom-right":"bottom-4 right-4","bottom-left":"bottom-4 left-4","top-center":"top-4 left-1/2 transform -translate-x-1/2","bottom-center":"bottom-4 left-1/2 transform -translate-x-1/2"}[e]} z-50 max-w-sm w-full ${o[t]} border rounded-lg shadow-lg transform transition-all duration-300 ease-in-out opacity-0 translate-y-2 pointer-events-none`}getToastHTML(t,e,o,a=!0){return`
+        <div class="p-4">
+          <div class="flex">
+            <div class="ml-3 w-0 flex-1">
+              ${e?`<p class="text-sm font-medium">${e}</p>`:""}
+              ${o?`<p class="text-sm ${e?"mt-1":""}">${o}</p>`:""}
+            </div>
+            ${a?`
+              <div class="ml-4 flex-shrink-0 flex">
+                <button
+                  type="button"
+                  style="height: 1rem; width: 1rem;"
+                  class="inline-flex hover:opacity-75 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-transparent focus:ring-current rounded-md"
+                  data-toast-dismiss
+                >
+                  <span class="sr-only">Close</span>
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                  </svg>
+                </button>
+              </div>
+            `:""}
+          </div>
+        </div>
+      `}}window.toast={show:n=>s.getInstance().create(n),success:(n,t,e)=>s.getInstance().create({type:"success",message:n,title:t,...e}),error:(n,t,e)=>s.getInstance().create({type:"error",message:n,title:t,...e}),warning:(n,t,e)=>s.getInstance().create({type:"warning",message:n,title:t,...e}),info:(n,t,e)=>s.getInstance().create({type:"info",message:n,title:t,...e})};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>{s.getInstance()}):s.getInstance();</script> <div id="profileMenuBackdrop" class="profile-backdrop" onclick="closeProfileMenu()" data-astro-cid-kqurxzu3> <aside class="profile-dialog" onclick="event.stopPropagation()" data-astro-cid-kqurxzu3> <div class="profile-header" data-astro-cid-kqurxzu3> <img id="profileImageUrlMenu" src="/icons/person-gray.png" alt="Avatar" class="profile-avatar" data-astro-cid-kqurxzu3> <div class="profile-names" data-astro-cid-kqurxzu3> <div class="profile-username" data-astro-cid-kqurxzu3>Anonymous</div> <div class="profile-fullname" data-astro-cid-kqurxzu3>Mystery User</div> </div> <button class="profile-close-btn" onclick="closeProfileMenu()" aria-label="Close" data-astro-cid-kqurxzu3>&times;</button> </div> <ul id="profileMenuListLoggedIn" class="profile-menu-list" data-astro-cid-kqurxzu3> <li data-astro-cid-kqurxzu3> <a class="profile-menu-link" href="/profile" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <!-- person icon --> <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" data-astro-cid-kqurxzu3><path d="M10.561 8.073a6.005 6.005 0 0 1 3.432 5.142.75.75 0 1 1-1.498.07 4.5 4.5 0 0 0-8.99 0 .75.75 0 0 1-1.498-.07 6.004 6.004 0 0 1 3.431-5.142 3.999 3.999 0 1 1 5.123 0ZM10.5 5a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z" data-astro-cid-kqurxzu3></path></svg> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Your profile</span> </a> </li> <li data-astro-cid-kqurxzu3> <a class="profile-menu-link" href="/achievements" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <!-- star icon --> <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" data-astro-cid-kqurxzu3><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z" data-astro-cid-kqurxzu3></path></svg> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Your achievements</span> </a> </li> <li data-astro-cid-kqurxzu3> <button class="profile-menu-btn" id="toggle-theme-btn" type="button" data-aw-toggle-color-scheme data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <!-- theme icon (moon/sun) --> <svg id="theme-icon" viewBox="0 0 16 16" width="18" height="18" fill="currentColor" data-astro-cid-kqurxzu3> <path d="M8 2.5a5.5 5.5 0 1 0 5.48 6.25.75.75 0 0 0-.97-.97A4 4 0 1 1 8 4a.75.75 0 0 0 0-1.5Z" data-astro-cid-kqurxzu3></path> </svg> </span> <span class="profile-menu-label" id="theme-label" data-astro-cid-kqurxzu3>Toggle theme</span> </button> </li> <hr class="profile-menu-divider" data-astro-cid-kqurxzu3> <li data-astro-cid-kqurxzu3> <a class="profile-menu-link" href="/logout" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <!-- sign-out icon --> <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" data-astro-cid-kqurxzu3><path d="M2 2.75C2 1.784 2.784 1 3.75 1h2.5a.75.75 0 0 1 0 1.5h-2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 2 13.25Zm10.44 4.5-1.97-1.97a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l3.25 3.25a.75.75 0 0 1 0 1.06l-3.25 3.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.97-1.97H6.75a.75.75 0 0 1 0-1.5Z" data-astro-cid-kqurxzu3></path></svg> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Sign out</span> </a> </li> </ul> <ul id="profileMenuListLoggedOut" class="profile-menu-list" data-astro-cid-kqurxzu3> <li data-astro-cid-kqurxzu3> <div class="email-auth-container" data-astro-cid-kqurxzu3> <form id="email-auth-form" class="email-auth-form" data-astro-cid-kqurxzu3> <input type="email" id="auth-email" class="email-auth-input" placeholder="Email" required autocomplete="email" data-astro-cid-kqurxzu3> <input type="password" id="auth-password" class="email-auth-input" placeholder="Password" minlength="6" required autocomplete="current-password" data-astro-cid-kqurxzu3> <button type="submit" id="auth-submit-btn" class="email-auth-submit" data-astro-cid-kqurxzu3>
+Sign In
+</button> </form> <p class="auth-toggle" data-astro-cid-kqurxzu3> <span id="auth-toggle-text" data-astro-cid-kqurxzu3>Don't have an account?</span> <a href="#" id="auth-toggle-link" class="auth-toggle-link" data-astro-cid-kqurxzu3>Sign up</a> </p> </div> </li> <li data-astro-cid-kqurxzu3> <div class="auth-divider" data-astro-cid-kqurxzu3> <span data-astro-cid-kqurxzu3>or continue with</span> </div> </li> <li class="px-8 pt-4" data-astro-cid-kqurxzu3> <button id="github-login" class="p-2  btn-oauth github" type="button" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <img src="/icons/github-white.png" alt="GitHub" width="18" height="18" data-astro-cid-kqurxzu3> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Continue with GitHub</span> </button> </li> <li class="px-8 pt-4" data-astro-cid-kqurxzu3> <button id="google-login" class=" btn-oauth google" type="button" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <img src="/icons/google.png" alt="Google" width="18" height="18" data-astro-cid-kqurxzu3> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Continue with Google</span> </button> </li> <li class="px-8 pt-4" data-astro-cid-kqurxzu3> <button id="linkedin-login" class=" btn-oauth linkedin" type="button" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <img src="/icons/linkedin.png" alt="LinkedIn" width="18" height="18" data-astro-cid-kqurxzu3> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Continue with LinkedIn</span> </button> </li> <li class="px-8 pt-4" data-astro-cid-kqurxzu3> <button id="facebook-login" class=" btn-oauth facebook" type="button" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <img src="/icons/facebook-white.png" alt="Facebook" width="18" height="18" data-astro-cid-kqurxzu3> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Continue with Facebook</span> </button> </li> <li class="px-8 pt-4" data-astro-cid-kqurxzu3> <button id="discord-login" class=" btn-oauth discord" type="button" data-astro-cid-kqurxzu3> <span class="profile-menu-icon" data-astro-cid-kqurxzu3> <img src="/icons/discord-white.png" alt="Discord" width="18" height="18" data-astro-cid-kqurxzu3> </span> <span class="profile-menu-label" data-astro-cid-kqurxzu3>Continue with Discord</span> </button> </li> </ul> </aside> </div> <script type="module" src="/_astro/ProfileMenu.astro_astro_type_script_index_0_lang.BnJZtQ22.js"></script>  <main class="pt-12">  <style is:global>
+        img {
+          display: block;
+          margin-left: auto !important;
+          margin-right: auto !important;
+        }
+      </style><section class="pt-0 mx-auto"><article><div class="kt-reading-progress" id="reading-progress"> <div class="kt-progress-bar kt-progress-gradient" id="reading-progress-bar"></div> <span class="kt-progress-percent" id="reading-progress-percent">0%</span> </div> <script type="module">function o(){const r=document.getElementById("reading-progress-bar"),s=document.getElementById("reading-progress-percent"),e=document.getElementById("reading-progress");if(!r||!e)return;const l=document.querySelector("article")||document.querySelector(".prose")||document.body;function i(){const d=l.getBoundingClientRect(),c=d.top+window.scrollY,a=d.height,g=window.innerHeight,u=window.scrollY-c+g;let n=Math.max(0,Math.min(100,u/a*100));window.scrollY<c&&(n=0),r.style.width=`${n}%`,s&&(s.textContent=`${Math.round(n)}%`),window.scrollY>100?e.classList.add("visible"):e.classList.remove("visible")}let t=!1;window.addEventListener("scroll",()=>{t||(window.requestAnimationFrame(()=>{i(),t=!1}),t=!0)}),i()}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",o):o();document.addEventListener("astro:page-load",o);</script><header class><div class="flex justify-between flex-col sm:flex-row max-w-5xl mx-auto mt-0 mb-2 px-4 sm:px-6 sm:items-center"><p><svg width="1em" height="1em" class="w-4 h-4 inline-block -mt-0.5 text-muted" data-icon="tabler:clock">   <symbol id="ai:tabler:clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0"/><path d="M12 7v5l3 3"/></g></symbol><use href="#ai:tabler:clock"></use>  </svg><time datetime="Wed Dec 10 2025 08:00:00 GMT+0000 (Coordinated Universal Time)" class="inline-block pl-2">Dec 10, 2025</time> 
+· <a class="capitalize hover:underline inline-block" href="/category/deep-dive">deep dive</a> · 8 min read</p></div><div class="flex flex-row items-center max-w-5xl mx-auto mt-0 mb-2 px-4 sm:px-6 sm:items-center"><svg width="1em" height="1em" class="w-4 h-4 inline-block -mt-0.5 text-muted" data-icon="tabler:user">   <symbol id="ai:tabler:user" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></symbol><use href="#ai:tabler:user"></use>  </svg><span class="inline-block pl-2">Theodore Kruczek</span></div><h1 class="px-4 sm:px-6 max-w-5xl mx-auto text-4xl md:text-3xl font-bold leading-tighter tracking-tighter font-heading">Andøya Spaceport</h1><p class="max-w-5xl mx-auto mt-4 mb-8 px-4 sm:px-6 text-lg md:text-lg text-muted text-justify">Europe&#39;s Arctic gateway to orbit. How Norway&#39;s Andøya Spaceport is positioning itself as the continent&#39;s answer to launch congestion - and what the failed Isar Aerospace test flight means for the road ahead.</p><div class="max-w-5xl mx-auto px-4 sm:px-6"><img src="/_astro/andoya-spaceport.DQm10uRI.png" width="1220" height="600" sizes="(max-width: 1210px) 290px, 790px, 1110px" style="object-fit: cover; object-position: center; max-width: 1220px; max-height: 600px; aspect-ratio: 2.033333333333333; width: 100%;filter: drop-shadow(0px 0px 7px rgba(0,0,0,0.3));" class="max-w-5xl mx-auto mb-6 sm:rounded-md bg-surface border-4 border-muted" alt="Europe's Arctic gateway to orbit. How Norway's Andøya Spaceport is positioning itself as the continent's answer to launch congestion - and what the failed Isar Aerospace test flight means for the road ahead." loading="eager" decoding="async"></div></header><div class="mx-auto px-6 sm:px-6 max-w-5xl prose prose-lg lg:prose-lg xl:prose-base 2xl:prose-base dark:prose-invert prose-md prose-headings:font-heading prose-headings:leading-tighter prose-headings:tracking-tighter prose-headings:font-bold prose-a:text-accent prose-img:rounded-md prose-img:shadow-lg mt-8 prose-headings:scroll-mt-[80px]"><p>On March 30, 2025, something historic happened 200 kilometers north of the Arctic Circle: Europe’s first orbital launch attempt from mainland continental Europe. About 30 seconds later, Isar Aerospace’s Spectrum rocket was deliberately terminated, falling back to earth in an explosive conclusion to what everyone involved is still calling “a great success.” Welcome to the high-stakes, high-latitude world of Andøya Spaceport.</p>
+<p>The thing about rocket failures is that they’re rarely failures in the traditional sense. Isar’s test flight generated mountains of telemetry data, validated ground infrastructure, and proved that Norway’s brand-new orbital launch site works exactly as designed. The rocket didn’t make it to orbit, but the spaceport passed its real-world exam with flying colors.</p>
+<p>This is normal rocket development. Everyone forgets how many times SpaceX failed before becoming routinely successful - Falcon 1 failed three times before reaching orbit, and early Falcon 9 landing attempts produced spectacular fireballs that now seem quaint. Isar is walking the same path every successful launch company has walked. A subsequent investigation identified an unintended vent valve opening and loss of attitude control during the roll maneuver as the culprits. The March termination does raise questions about whether they’ll meet their 2028 contract deadline with the Norwegian Space Agency, but that’s a scheduling concern, not an existential one.</p>
+<h2 id="geography-as-destiny">Geography as Destiny</h2>
+<p>Andøya’s pitch starts with a map. Sitting at 69° north latitude on Norway’s Vesterålen archipelago, the spaceport offers something genuinely valuable: direct, efficient access to polar orbits without overflying populated areas. Launch north, and your rocket travels over the Arctic Ocean and Norwegian Sea. No inhabited islands to dodge, no complex trajectory adjustments burning fuel, no diplomatic headaches.</p>
+<p>For Earth observation satellites, reconnaissance birds, and weather monitoring constellations, polar orbits are essential. Currently, most European operators either launch from French Guiana and accept the orbital mechanics penalties, or queue up at increasingly congested American facilities. Andøya promises a European alternative purpose-built for these mission profiles.</p>
+<div class="kt-keyfact-grid kt-keyfact-grid-4"> <div class="kt-keyfact"> <span class="kt-keyfact-icon"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:world">   <symbol id="ai:tabler:world" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0m.6-3h16.8M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18m1-18a17 17 0 0 1 0 18"/></g></symbol><use href="#ai:tabler:world"></use>  </svg> </span> <div class="kt-keyfact-value">  <span class="kt-keyfact-number">69</span> <span class="kt-keyfact-suffix">°N</span> </div> <div class="kt-keyfact-label">Latitude</div> <div class="kt-keyfact-context">Among the world&#39;s northernmost orbital sites</div> </div><div class="kt-keyfact"> <span class="kt-keyfact-icon"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:rocket">   <symbol id="ai:tabler:rocket" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3-5a9 9 0 0 0 6-8a3 3 0 0 0-3-3a9 9 0 0 0-8 6a6 6 0 0 0-5 3"/><path d="M7 14a6 6 0 0 0-3 6a6 6 0 0 0 6-3m4-8a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></g></symbol><use href="#ai:tabler:rocket"></use>  </svg> </span> <div class="kt-keyfact-value">  <span class="kt-keyfact-number">1,500</span> <span class="kt-keyfact-suffix"> kg</span> </div> <div class="kt-keyfact-label">Payload Capacity</div> <div class="kt-keyfact-context">To low Earth orbit</div> </div><div class="kt-keyfact"> <span class="kt-keyfact-icon"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:planet">   <symbol id="ai:tabler:planet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M18.816 13.58c2.292 2.138 3.546 4 3.092 4.9c-.745 1.46-5.783-.259-11.255-3.838c-5.47-3.579-9.304-7.664-8.56-9.123c.464-.91 2.926-.444 5.803.805"/><path d="M5 12a7 7 0 1 0 14 0a7 7 0 1 0-14 0"/></g></symbol><use href="#ai:tabler:planet"></use>  </svg> </span> <div class="kt-keyfact-value">  <span class="kt-keyfact-number">90-110.6</span> <span class="kt-keyfact-suffix">°</span> </div> <div class="kt-keyfact-label">Inclinations</div> <div class="kt-keyfact-context">Direct polar access</div> </div><div class="kt-keyfact"> <span class="kt-keyfact-icon"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:calendar">   <symbol id="ai:tabler:calendar" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm12-4v4M8 3v4m-4 4h16m-9 4h1m0 0v3"/></symbol><use href="#ai:tabler:calendar"></use>  </svg> </span> <div class="kt-keyfact-value">  <span class="kt-keyfact-number">30</span> <span class="kt-keyfact-suffix">/year</span> </div> <div class="kt-keyfact-label">Launch Target</div> <div class="kt-keyfact-context">At full operational capacity</div> </div> </div>
+<p>That’s not SpaceX-level throughput, but it’s meaningful capacity for a continent that’s been struggling with launch availability.</p>
+<h2 id="six-decades-of-practice">Six Decades of Practice</h2>
+<p>Unlike many new spaceport ventures, Andøya brings genuine operational heritage to the table. The facility has been launching sounding rockets since 1962 - over 1,200 of them. NASA, ESA, JAXA, and DLR have all conducted campaigns from Andøya.</p>
+<p>This matters. Andøya isn’t learning to be a launch facility; it’s learning to be an <em>orbital</em> launch facility. The ground infrastructure, range safety protocols, and institutional knowledge accumulated over six decades provides a foundation that greenfield spaceports simply don’t have. The staff know how to run launch campaigns. They understand weather patterns, logistics, and the thousand small details that determine whether a mission succeeds.</p>
+<div class="kt-timeline"> <div class="kt-timeline-event kt-timeline-event-milestone"> <div class="kt-timeline-marker"> <span class="kt-timeline-icon"> <svg width="1em" height="1em" class="w-4 h-4" data-icon="tabler:star-filled">   <symbol id="ai:tabler:star-filled" viewBox="0 0 24 24"><path fill="currentColor" d="m8.243 7.34l-6.38.925l-.113.023a1 1 0 0 0-.44 1.684l4.622 4.499l-1.09 6.355l-.013.11a1 1 0 0 0 1.464.944l5.706-3l5.693 3l.1.046a1 1 0 0 0 1.352-1.1l-1.091-6.355l4.624-4.5l.078-.085a1 1 0 0 0-.633-1.62l-6.38-.926l-2.852-5.78a1 1 0 0 0-1.794 0z"/></symbol><use href="#ai:tabler:star-filled"></use>  </svg> </span> <div class="kt-timeline-line"></div> </div> <div class="kt-timeline-content"> <time class="kt-timeline-date">1962</time> <h4 class="kt-timeline-title">Ferdinand 1 Launch</h4> <p class="kt-timeline-description">Norway&#39;s first rocket reaches 102 km altitude from Andøya</p> </div> </div><div class="kt-timeline-event kt-timeline-event-milestone"> <div class="kt-timeline-marker"> <span class="kt-timeline-icon"> <svg width="1em" height="1em" viewBox="0 0 24 24" class="w-4 h-4" data-icon="tabler:star-filled">   <use href="#ai:tabler:star-filled"></use>  </svg> </span> <div class="kt-timeline-line"></div> </div> <div class="kt-timeline-content"> <time class="kt-timeline-date">1994</time> <h4 class="kt-timeline-title">ALOMAR Observatory Opens</h4> <p class="kt-timeline-description">Arctic Lidar Observatory for Middle Atmosphere Research begins operations</p> </div> </div><div class="kt-timeline-event kt-timeline-event-milestone"> <div class="kt-timeline-marker"> <span class="kt-timeline-icon"> <svg width="1em" height="1em" viewBox="0 0 24 24" class="w-4 h-4" data-icon="tabler:star-filled">   <use href="#ai:tabler:star-filled"></use>  </svg> </span> <div class="kt-timeline-line"></div> </div> <div class="kt-timeline-content"> <time class="kt-timeline-date">2024-08</time> <h4 class="kt-timeline-title">Operator License Granted</h4> <p class="kt-timeline-description">Andøya becomes formal Launch Site Operator under Norwegian law</p> </div> </div><div class="kt-timeline-event kt-timeline-event-incident"> <div class="kt-timeline-marker"> <span class="kt-timeline-icon"> <svg width="1em" height="1em" class="w-4 h-4" data-icon="tabler:alert-triangle-filled">   <symbol id="ai:tabler:alert-triangle-filled" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.67c.955 0 1.845.467 2.39 1.247l.105.16l8.114 13.548a2.914 2.914 0 0 1-2.307 4.363l-.195.008H3.882a2.914 2.914 0 0 1-2.582-4.2l.099-.185l8.11-13.538A2.91 2.91 0 0 1 12 1.67M12.01 15l-.127.007a1 1 0 0 0 0 1.986L12 17l.127-.007a1 1 0 0 0 0-1.986zM12 8a1 1 0 0 0-.993.883L11 9v4l.007.117a1 1 0 0 0 1.986 0L13 13V9l-.007-.117A1 1 0 0 0 12 8"/></symbol><use href="#ai:tabler:alert-triangle-filled"></use>  </svg> </span> <div class="kt-timeline-line"></div> </div> <div class="kt-timeline-content"> <time class="kt-timeline-date">2025-03</time> <h4 class="kt-timeline-title">First Orbital Attempt</h4> <p class="kt-timeline-description">Isar Aerospace Spectrum rocket terminated after ~30 seconds; infrastructure validated</p> </div> </div><div class="kt-timeline-event kt-timeline-event-launch"> <div class="kt-timeline-marker"> <span class="kt-timeline-icon"> <svg width="1em" height="1em" viewBox="0 0 24 24" class="w-4 h-4" data-icon="tabler:rocket">   <use href="#ai:tabler:rocket"></use>  </svg> </span>  </div> <div class="kt-timeline-content"> <time class="kt-timeline-date">2028</time> <h4 class="kt-timeline-title">AOS Satellite Contract</h4> <p class="kt-timeline-description">Target date for Norwegian Space Agency Arctic Ocean Surveillance launches</p> </div> </div> </div>
+<p>When Andøya received its operator license in August 2024, becoming a formal Launch Site Operator under Norwegian law, it wasn’t starting from scratch. The orbital capability is new; the launch expertise isn’t.</p>
+<h2 id="the-isar-partnership">The Isar Partnership</h2>
+<p>German rocket developer Isar Aerospace is Andøya’s anchor tenant, with exclusive access to the first orbital launch pad under a 20-year agreement signed in 2021. The relationship makes strategic sense for both parties. Isar gets a launch site purpose-built to their specifications, avoiding the traffic jam at American facilities. Andøya gets a funded, committed customer with a two-stage liquid rocket designed for exactly the missions the spaceport was built to serve.</p>
+<p>The March 2025 test flight, despite its abbreviated duration, demonstrated this partnership in action. Isar’s Spectrum rocket lifted off, flew for approximately 30 seconds before losing attitude control during a roll maneuver, and was terminated by Andøya Spaceport’s range safety systems. Both organizations emphasized the data gathered and the validation of integrated operations. The launch pad emerged unscathed.</p>
+<figure class="kt-video"> <div class="kt-video-wrapper kt-video-16-9"> <iframe src="https://www.youtube-nocookie.com/embed/yAxzKhxqdWg?rel=0" title="Isar Aerospace Spectrum First Launch Attempt" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe> </div>  </figure>
+<p>Isar still needs to achieve orbit, and the test failure creates legitimate timeline pressure. But the Norwegian Space Agency’s contract for Arctic Ocean Surveillance satellites by 2028 suggests continued confidence. That timeline acknowledges remaining development work while maintaining commitment to the partnership.</p>
+<h2 id="broadening-the-customer-base">Broadening the Customer Base</h2>
+<p>Andøya isn’t putting all its eggs in one German basket. In August 2025, the spaceport signed a term sheet with Astrobotic, the American lunar logistics company. Astrobotic plans to conduct Xodiac lander campaigns from Andøya starting in 2026, bringing reusable rocket operations to Norway for the first time.</p>
+<p>The Astrobotic partnership signals Andøya’s ambition to become more than a single-tenant facility. Troels Sandreid, who took over as the spaceport’s president in June 2025, has emphasized the “strategic importance” of serving both commercial and government customers. A partnership with Exolaunch for satellite integration services, announced in March 2025, adds another capability layer - Exolaunch’s expertise will help design a state-of-the-art satellite processing facility in the Spaceport Village at Nordmela.</p>
+<aside class="kt-aside kt-aside-info"> <div class="kt-aside-header"> <span class="kt-aside-icon"> <svg width="1em" height="1em" class="w-5 h-5" data-icon="tabler:info-circle-filled">   <symbol id="ai:tabler:info-circle-filled" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c5.523 0 10 4.477 10 10a10 10 0 0 1-19.995.324L2 12l.004-.28C2.152 6.327 6.57 2 12 2m0 9h-1l-.117.007a1 1 0 0 0 0 1.986L11 13v3l.007.117a1 1 0 0 0 .876.876L12 17h1l.117-.007a1 1 0 0 0 .876-.876L14 16l-.007-.117a1 1 0 0 0-.764-.857l-.112-.02L13 15v-3l-.007-.117a1 1 0 0 0-.876-.876zm.01-3l-.127.007a1 1 0 0 0 0 1.986L12 10l.127-.007a1 1 0 0 0 0-1.986z"/></symbol><use href="#ai:tabler:info-circle-filled"></use>  </svg> </span> <div class="kt-aside-header-text"> <p class="kt-aside-title">The Diversification Play</p>  </div> </div> <div class="kt-aside-content"> <p>Single-tenant facilities are vulnerable to their anchor customer’s fortunes. Multi-tenant operations create redundancy and revenue stability. Andøya is clearly pursuing the latter model, even while Isar remains the primary orbital launch customer.</p> </div> </aside>
+<h2 id="the-competitive-landscape">The Competitive Landscape</h2>
+<p>Norway isn’t the only European country building Arctic launch capability. Several northern European facilities are competing for the same market segment.</p>
+<div class="kt-comparison"> <h3 class="kt-comparison-title">Northern European Spaceports</h3> <div class="kt-comparison-scroll"> <table class="kt-comparison-table"> <thead> <tr> <th class="kt-comparison-header-empty"></th> <th class="kt-comparison-header kt-comparison-highlight">  <span class="kt-comparison-name">Andøya</span>  </th><th class="kt-comparison-header">  <span class="kt-comparison-name">Esrange</span>  </th><th class="kt-comparison-header">  <span class="kt-comparison-name">SaxaVord</span>  </th><th class="kt-comparison-header">  <span class="kt-comparison-name">Santa Maria</span>  </th> </tr> </thead> <tbody> <tr class="kt-comparison-row"> <td class="kt-comparison-spec-name">Location</td> <td class="kt-comparison-value kt-comparison-highlight"> Norway (69°N) </td><td class="kt-comparison-value"> Sweden (68°N) </td><td class="kt-comparison-value"> UK Shetlands (60°N) </td><td class="kt-comparison-value"> Portugal Azores (37°N) </td> </tr><tr class="kt-comparison-row"> <td class="kt-comparison-spec-name">Anchor Tenant</td> <td class="kt-comparison-value kt-comparison-highlight"> Isar Aerospace </td><td class="kt-comparison-value"> Firefly/Perigee </td><td class="kt-comparison-value"> Multiple providers </td><td class="kt-comparison-value"> TBD </td> </tr><tr class="kt-comparison-row"> <td class="kt-comparison-spec-name">Status</td> <td class="kt-comparison-value kt-comparison-highlight"> First orbital attempt Mar 2025 </td><td class="kt-comparison-value"> Orbital capability in development </td><td class="kt-comparison-value"> First launch pending </td><td class="kt-comparison-value"> Early development </td> </tr><tr class="kt-comparison-row"> <td class="kt-comparison-spec-name">Advantage</td> <td class="kt-comparison-value kt-comparison-highlight"> 6+ decades sounding rocket heritage </td><td class="kt-comparison-value"> TSA signed with US (June 2025) </td><td class="kt-comparison-value"> Multi-tenant model </td><td class="kt-comparison-value"> Mid-Atlantic positioning </td> </tr> </tbody> </table> </div> </div>
+<p>This raises uncomfortable questions about market fragmentation. Europe has historically supported one orbital launch site - French Guiana. Can it sustain multiple competing facilities in its northern regions?</p>
+<aside class="kt-aside kt-aside-perspective"> <div class="kt-aside-header"> <span class="kt-aside-icon"> <svg width="1em" height="1em" class="w-5 h-5" data-icon="tabler:eye-filled">   <symbol id="ai:tabler:eye-filled" viewBox="0 0 24 24"><path fill="currentColor" d="M12 4c4.29 0 7.863 2.429 10.665 7.154l.22.379l.045.1l.03.083l.014.055l.014.082l.011.1v.11l-.014.111a1 1 0 0 1-.026.11l-.039.108l-.036.075l-.016.03c-2.764 4.836-6.3 7.38-10.555 7.499L12 20c-4.396 0-8.037-2.549-10.868-7.504a1 1 0 0 1 0-.992C3.963 6.549 7.604 4 12 4m0 5a3 3 0 1 0 0 6a3 3 0 0 0 0-6"/></symbol><use href="#ai:tabler:eye-filled"></use>  </svg> </span> <div class="kt-aside-header-text"> <p class="kt-aside-title">The Indicator to Watch</p>  </div> </div> <div class="kt-aside-content"> <p>The key indicator for which northern European spaceport pulls ahead will be which one establishes foreign launch contracts first. There almost certainly won’t be enough local demand for the next few years. If only one facility attracts significant international partners, expect that site to be the only one still standing by 2035. France and Italy - both with significant space programs - could either develop domestic launch capabilities or partner with their northern neighbors. Their decisions will significantly shape demand for facilities like Andøya.</p> </div> </aside>
+<p>Andøya’s advantages in this competition include government backing (90% ownership by Norway’s Ministry of Trade, Industry and Fisheries, with the remaining 10% held by Kongsberg Defence &amp; Aerospace), established infrastructure, and the Isar partnership. Its disadvantages include weather constraints inherent to Arctic operations and the lingering uncertainty around when regular orbital flights will actually begin.</p>
+<h2 id="the-nato-angle">The NATO Angle</h2>
+<p>Sweden’s March 2024 NATO membership adds a strategic dimension that pure commercial logic can’t capture. NATO allies want responsive launch capabilities for military satellites, and relying entirely on American facilities creates obvious dependencies.</p>
+<p>The U.S. Space Force demonstrated what rapid response can look like in September 2023, when Firefly Aerospace deployed a satellite on 24-hour notice from Vandenberg Space Force Base in California. That kind of capability from European soil would be valuable for NATO operations, potentially justifying higher costs that commercial customers might reject.</p>
+<p>Defense is one of the biggest satellite use cases, but predicting which NATO countries will use northern European sites versus developing their own capabilities is difficult. The question is whether military demand alone can sustain a launch facility. Defense contracts provide stability but limited growth potential. Andøya will need commercial success to reach the scale necessary for long-term viability.</p>
+<h2 id="what-observers-should-watch">What Observers Should Watch</h2>
+<p>For those tracking European launch traffic, Andøya represents several considerations worth monitoring.</p>
+<p>Launches from 69° north will use flight corridors we haven’t tracked regularly before. Initial trajectories heading over the Norwegian Sea require different sensor coverage than equatorial or mid-latitude launches. Range instrumentation at Andøya will contribute data, but external tracking assets will need to adjust.</p>
+<aside class="kt-aside kt-aside-tip"> <div class="kt-aside-header"> <span class="kt-aside-icon"> <svg width="1em" height="1em" class="w-5 h-5" data-icon="tabler:bulb-filled">   <symbol id="ai:tabler:bulb-filled" viewBox="0 0 24 24"><path fill="currentColor" d="M4 11a1 1 0 0 1 .117 1.993L4 13H3a1 1 0 0 1-.117-1.993L3 11zm8-9a1 1 0 0 1 .993.883L13 3v1a1 1 0 0 1-1.993.117L11 4V3a1 1 0 0 1 1-1m9 9a1 1 0 0 1 .117 1.993L21 13h-1a1 1 0 0 1-.117-1.993L20 11zM4.893 4.893a1 1 0 0 1 1.32-.083l.094.083l.7.7a1 1 0 0 1-1.32 1.497l-.094-.083l-.7-.7a1 1 0 0 1 0-1.414m12.8 0a1 1 0 0 1 1.497 1.32l-.083.094l-.7.7a1 1 0 0 1-1.497-1.32l.083-.094zM14 18a1 1 0 0 1 1 1a3 3 0 0 1-6 0a1 1 0 0 1 .883-.993L10 18zM12 6a6 6 0 0 1 3.6 10.8a1 1 0 0 1-.471.192L15 17H9a1 1 0 0 1-.6-.2A6 6 0 0 1 12 6"/></symbol><use href="#ai:tabler:bulb-filled"></use>  </svg> </span> <div class="kt-aside-header-text"> <p class="kt-aside-title">The Arctic Tracking Challenge</p>  </div> </div> <div class="kt-aside-content"> <p>The most interesting issue Andøya creates from a tracking perspective is that launches head toward the north pole early in flight. There are limited tracking assets that far north, and ice makes it impossible at certain times of year to position offshore tracking platforms. This isn’t unprecedented - it’s similar to Russian launches from Plesetsk Cosmodrome - but it does require coordination with existing Arctic-capable assets and acceptance of coverage gaps during certain seasonal windows.</p> </div> </aside>
+<p>Andøya’s stated goal of 30 missions per year at maturity would meaningfully increase European launch traffic. That’s probably optimistic for the 2025-2028 timeframe, but even 5-10 annual missions would represent significant new activity.</p>
+<p>The Isar test flight termination means orbital operations are delayed, but by how long? Track announcements carefully. The Norwegian Space Agency’s AOS satellite contract suggests 2028 as a hard deadline, but earlier attempts seem likely. And weather windows matter - Arctic operations mean weather sensitivity. Expect launch delays and compressed windows, particularly during winter months.</p>
+<h2 id="the-2028-horizon">The 2028 Horizon</h2>
+<p>Andøya’s near-term trajectory is reasonably clear. Isar will attempt another Spectrum flight, hopefully reaching orbit. Additional suborbital and technology demonstration missions will continue building operational experience. The Astrobotic campaigns will bring international customers and reusability testing. Infrastructure expansion, including additional launch pads, will proceed as demand materializes.</p>
+<p>By 2028, we should have answers to the key questions: Can Isar achieve reliable orbital access? Will Andøya attract the customer diversity needed for sustainability? Does northern European geography create enough competitive advantage to justify multiple regional spaceports?</p>
+<p>The Norwegian government is clearly betting yes on all three. They’ve invested heavily in infrastructure and regulatory frameworks - including a Technology Safeguards Agreement with the United States signed in January 2025. They’re positioning Andøya as critical NATO-relevant capability, not just commercial infrastructure. And they’re patient enough to accept early setbacks as learning experiences rather than failures.</p>
+<p>That patience matters. Andøya isn’t going away regardless of individual mission outcomes. The question is how quickly it becomes a routine contributor to global launch traffic. The answer is probably “slower than announced, but faster than skeptics expect.”</p>
+<p>That’s usually how these things go.</p>
+<details class="kt-refs kt-refs-collapsible"><summary class="kt-refs-header"><svg width="1em" height="1em" class="kt-refs-icon" data-icon="tabler:book">   <symbol id="ai:tabler:book" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6v13m9-13v13m9-13v13"/></symbol><use href="#ai:tabler:book"></use>  </svg><span>References</span><span class="kt-refs-count">(7)</span><svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-chevron" data-icon="tabler:chevron-down">   <use href="#ai:tabler:chevron-down"></use>  </svg></summary><ol class="kt-refs-list kt-refs-numbered"><li class="kt-refs-item"><a href="https://europeanspaceflight.com/inaugural-isar-aerospace-spectrum-flight-ends-in-failure/" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Inaugural Isar Aerospace Spectrum Flight Ends in Failure - European Spaceflight<svg width="1em" height="1em" class="kt-refs-external" data-icon="tabler:external-link">   <symbol id="ai:tabler:external-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6m-7 1l9-9m-5 0h5v5"/></symbol><use href="#ai:tabler:external-link"></use>  </svg></a></li><li class="kt-refs-item"><a href="https://spacenews.com/isar-aerospaces-first-spectrum-launch-fails/" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Isar Aerospace&#39;s First Spectrum Launch Fails - SpaceNews<svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-external" data-icon="tabler:external-link">   <use href="#ai:tabler:external-link"></use>  </svg></a></li><li class="kt-refs-item"><a href="https://spacenews.com/isar-aerospace-wins-norwegian-space-agency-launch-contract/" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Isar Aerospace Wins Norwegian Space Agency Launch Contract - SpaceNews<svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-external" data-icon="tabler:external-link">   <use href="#ai:tabler:external-link"></use>  </svg></a></li><li class="kt-refs-item"><a href="https://www.astrobotic.com/andoya-space-astrobotic-partnering-for-reusable-rocket-launches/" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Andøya Space &amp; Astrobotic Partnership Announcement<svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-external" data-icon="tabler:external-link">   <use href="#ai:tabler:external-link"></use>  </svg></a></li><li class="kt-refs-item"><a href="https://www.exolaunch.com/news_123.html" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Andøya Spaceport and Exolaunch Strategic Partnership<svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-external" data-icon="tabler:external-link">   <use href="#ai:tabler:external-link"></use>  </svg></a></li><li class="kt-refs-item"><a href="https://europeanspaceflight.com/norways-andoya-spaceport-receives-launch-site-operator-license/" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Norway&#39;s Andøya Spaceport Receives Launch Site Operator License - European Spaceflight<svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-external" data-icon="tabler:external-link">   <use href="#ai:tabler:external-link"></use>  </svg></a></li><li class="kt-refs-item"><a href="https://en.wikipedia.org/wiki/And%C3%B8ya_Space" target="_blank" rel="noopener noreferrer" class="kt-refs-link">Andøya Space - Wikipedia<svg width="1em" height="1em" viewBox="0 0 24 24" class="kt-refs-external" data-icon="tabler:external-link">   <use href="#ai:tabler:external-link"></use>  </svg></a></li></ol></details></div><hr class="max-w-5xl mx-auto my-8 border-t border-muted"><div class="flex justify-between flex-col max-w-5xl mx-auto mt-0 mb-2 px-4 sm:px-6 items-center space-y-4"> <div class="inline-flex items-center justify-center overflow-hidden rounded-full border-2 h-24 w-24 text-xl bg-gray-100 border-gray-200 inline-block ml-2 rtl:ml-0 rtl:mr-2"> <img src="/_astro/tkruczek.CzgoqbRA.jpg" alt class="h-full w-full object-cover object-center" onerror="this.style.display='none'">   </div> <h1 class="px-4 sm:px-6 max-w-5xl mx-auto text-3xl md:text-2xl font-bold leading-tighter tracking-tighter font-heading"> Theodore Kruczek </h1> <p> </p><div>Theodore 'TK' Kruczek is a radar analyst and former Air Force Major specializing in Space Operations. He is passionate about open-source projects, coding, craft beer, and writing. TK is the creator of KeepTrack.Space and has developed tools like the <a href="https://github.com/thkruz/ootk" class="text-accent" target="_blank">Orbital Object Toolkit</a> and <a href="https://github.com/thkruz/signalrange" class="text-accent" target="_blank">SignalRange</a>.</div>
+        
+       </div><div class="mx-auto px-6 sm:px-6 max-w-5xl mt-8 flex justify-between flex-col sm:flex-row"><ul class="mr-5 rtl:mr-0 rtl:ml-5"><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/andoya-spaceport" class="text-white">andoya-spaceport</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/norway" class="text-white">norway</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/isar-aerospace" class="text-white">isar-aerospace</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/orbital-launch" class="text-white">orbital-launch</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/european-space" class="text-white">european-space</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/spectrum-rocket" class="text-white">spectrum-rocket</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/polar-orbit" class="text-white">polar-orbit</a></li><li class="bg-color-primary hover:bg-color-primary-highlight inline-block mr-2 rtl:mr-0 rtl:ml-2 mb-2 py-0.5 px-2 lowercase font-medium"><a href="/tag/nato" class="text-white">nato</a></li></ul><div class="mt-5 sm:mt-1 align-middle text-muted"> <span class="align-super font-bold text-muted">Share:</span> <button class="ml-2 rtl:ml-0 rtl:mr-2 x-button icon-spin" title="Twitter Share" data-aw-social-share="twitter" data-aw-url="https://keeptrack.space/deep-dive/andoya-spaceport" data-aw-text="Andøya Spaceport"><svg width="1em" height="1em" class="w-6 h-6 text-muted hover:text-accent" data-icon="tabler:brand-x">   <symbol id="ai:tabler:brand-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m4 4l11.733 16H20L8.267 4zm0 16l6.768-6.768m2.46-2.46L20 4"/></symbol><use href="#ai:tabler:brand-x"></use>  </svg> </button> <button class="ml-2 rtl:ml-0 rtl:mr-2 reddit-button icon-spin" title="Reddit Share" data-aw-social-share="reddit" data-aw-url="https://keeptrack.space/deep-dive/andoya-spaceport" data-aw-text="Andøya Spaceport"><svg width="1em" height="1em" class="w-6 h-6 text-muted hover:text-accent" data-icon="tabler:brand-reddit">   <symbol id="ai:tabler:brand-reddit" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 8c2.648 0 5.028.826 6.675 2.14a2.5 2.5 0 0 1 2.326 4.36c0 3.59-4.03 6.5-9 6.5c-4.875 0-8.845-2.8-9-6.294l-1-.206a2.5 2.5 0 0 1 2.326-4.36C5.973 8.827 8.353 8 11.001 8zm0 0l1-5l6 1"/><path d="M18 4a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><circle cx="9" cy="13" r=".5" fill="currentColor"/><circle cx="15" cy="13" r=".5" fill="currentColor"/><path d="M10 17q1 .5 2 .5c1 0 1.333-.167 2-.5"/></g></symbol><use href="#ai:tabler:brand-reddit"></use>  </svg> </button> <button class="ml-2 rtl:ml-0 rtl:mr-2 facebook-button icon-spin" title="Facebook Share" data-aw-social-share="facebook" data-aw-url="https://keeptrack.space/deep-dive/andoya-spaceport"><svg width="1em" height="1em" class="w-6 h-6 text-muted hover:text-accent" data-icon="tabler:brand-facebook">   <symbol id="ai:tabler:brand-facebook" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 10v4h3v7h4v-7h3l1-4h-4V8a1 1 0 0 1 1-1h3V3h-3a5 5 0 0 0-5 5v2z"/></symbol><use href="#ai:tabler:brand-facebook"></use>  </svg> </button> <button class="ml-2 rtl:ml-0 rtl:mr-2 linkedin-button icon-spin" title="Linkedin Share" data-aw-social-share="linkedin" data-aw-url="https://keeptrack.space/deep-dive/andoya-spaceport" data-aw-text="Andøya Spaceport"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 text-muted hover:text-accent" data-icon="tabler:brand-linkedin">   <use href="#ai:tabler:brand-linkedin"></use>  </svg> </button> <button class="ml-2 rtl:ml-0 rtl:mr-2 whatsapp-button icon-spin" title="Whatsapp Share" data-aw-social-share="whatsapp" data-aw-url="https://keeptrack.space/deep-dive/andoya-spaceport" data-aw-text="Andøya Spaceport"><svg width="1em" height="1em" class="w-6 h-6 text-muted hover:text-accent" data-icon="tabler:brand-whatsapp">   <symbol id="ai:tabler:brand-whatsapp" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m3 21l1.65-3.8a9 9 0 1 1 3.4 2.9z"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0za5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/></g></symbol><use href="#ai:tabler:brand-whatsapp"></use>  </svg> </button> <button class="ml-2 rtl:ml-0 rtl:mr-2 mail-button icon-spin" title="Email Share" data-aw-social-share="mail" data-aw-url="https://keeptrack.space/deep-dive/andoya-spaceport" data-aw-text="Andøya Spaceport"><svg width="1em" height="1em" class="w-6 h-6 text-muted hover:text-accent" data-icon="tabler:mail">   <symbol id="ai:tabler:mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m3 7l9 6l9-6"/></g></symbol><use href="#ai:tabler:mail"></use>  </svg> </button> </div></div></article></section>  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7959721517633179" crossorigin="anonymous"></script> <ins id="googleAdFooter" class="adsbygoogle" style="display: flex; justify-content: center; height: auto !important; max-height: fit-content;" data-ad-format="autorelaxed" data-ad-client="ca-pub-7959721517633179" data-ad-slot="9674193857"></ins> <script type="module">(window.adsbygoogle=window.adsbygoogle||[]).push({});setTimeout(()=>{const o=document.getElementById("googleAdFooter"),e=o?.firstChild;o&&e&&e.offsetHeight<50&&(o.style.height="auto")},2e3);</script>  <section class="relative not-prose scroll-mt-[100px]"> <div class="absolute inset-0 pointer-events-none -z-[1]" aria-hidden="true">  <div class="absolute inset-0">  </div>  </div> <div class="relative mx-auto max-w-6xl px-4 md:px-6 py-12 md:py-16 lg:py-16 text-default"> <div class="flex flex-col lg:flex-row mb-8 lg:justify-between justify-center items-center"><div class="md:max-w-sm"><h2 class="text-3xl font-bold tracking-tight sm:text-4xl sm:leading-none group font-heading mb-2">Related Posts</h2><a class="text-muted  hover:text-primary transition ease-in duration-200 block mb-6 lg:mb-0" href="/articles">View All Posts »
+</a></div><p class="text-muted  lg:text-sm lg:max-w-md">Learn more about the topic</p></div><div class="grid gap-6 row-gap-5 md:grid-cols-2 lg:grid-cols-4 -mb-6 "> <article class="mb-6 transition"> <div class="relative md:h-40 bg-gray-400 dark:bg-[var(--colorGrayDarken3)] rounded shadow-lg mb-6"> <a href="/x-report/spacex-brief-2025-04-02"> <img src="/_astro/31.C0Vegeqi.jpg" width="400" height="266" srcset="/cdn-cgi/image/onerror=redirect,width=400,height=267,format=webp/_astro/31.C0Vegeqi.jpg 400w, /cdn-cgi/image/onerror=redirect,width=900,height=600,format=webp/_astro/31.C0Vegeqi.jpg 900w" sizes="(max-width: 900px) 400px, 900px" style="object-fit: cover; object-position: center; max-width: 100%; max-height: 100%;filter: drop-shadow(0px 0px 7px rgba(0,0,0,0.3));" class="w-full md:h-full rounded border-muted border-4" alt="X Report 2 Apr 2025" loading="lazy" decoding="async"> </a> </div>  <h3 class="mb-2 text-lg font-bold leading-tight sm:text-xl font-heading"> <a href="/x-report/spacex-brief-2025-04-02" class="hover:text-primary dark:hover:text-slate-300  transition ease-in duration-200"> X Report 2 Apr 2025 </a> </h3> <p class="text-muted text-md">SpaceX&#39;s Fram2 mission marks a historic first in polar orbit travel, while DARPA unexpectedly detects Falcon 9 reentry using atmospheric listening.</p> </article><article class="mb-6 transition"> <div class="relative md:h-40 bg-gray-400 dark:bg-[var(--colorGrayDarken3)] rounded shadow-lg mb-6"> <a href="/space-brief/space-brief-2025-03-24"> <img src="/_astro/image-2024-11-01.MWHdhHYd.jpeg" width="400" height="266" srcset="/cdn-cgi/image/onerror=redirect,width=400,height=267,format=webp/_astro/image-2024-11-01.MWHdhHYd.jpeg 400w, /cdn-cgi/image/onerror=redirect,width=900,height=600,format=webp/_astro/image-2024-11-01.MWHdhHYd.jpeg 900w" sizes="(max-width: 900px) 400px, 900px" style="object-fit: cover; object-position: center; max-width: 100%; max-height: 100%;filter: drop-shadow(0px 0px 7px rgba(0,0,0,0.3));" class="w-full md:h-full rounded border-muted border-4" alt="Space Brief 24 Mar 2025" loading="lazy" decoding="async"> </a> </div>  <h3 class="mb-2 text-lg font-bold leading-tight sm:text-xl font-heading"> <a href="/space-brief/space-brief-2025-03-24" class="hover:text-primary dark:hover:text-slate-300  transition ease-in duration-200"> Space Brief 24 Mar 2025 </a> </h3> <p class="text-muted text-md">Historic launches mark a transformative week in aerospace, with major milestones achieved by Isar Aerospace, SpaceX, and Botswana&#39;s entry into space. Significant advancements in reusability and European capabilities highlight key developments.</p> </article><article class="mb-6 transition"> <div class="relative md:h-40 bg-gray-400 dark:bg-[var(--colorGrayDarken3)] rounded shadow-lg mb-6"> <a href="/x-report/spacex-brief-2025-04-05"> <img src="/_astro/34.B1KkyiAP.jpg" width="400" height="266" srcset="/cdn-cgi/image/onerror=redirect,width=400,height=267,format=webp/_astro/34.B1KkyiAP.jpg 400w, /cdn-cgi/image/onerror=redirect,width=900,height=600,format=webp/_astro/34.B1KkyiAP.jpg 900w" sizes="(max-width: 900px) 400px, 900px" style="object-fit: cover; object-position: center; max-width: 100%; max-height: 100%;filter: drop-shadow(0px 0px 7px rgba(0,0,0,0.3));" class="w-full md:h-full rounded border-muted border-4" alt="X Report 5 Apr 2025" loading="lazy" decoding="async"> </a> </div>  <h3 class="mb-2 text-lg font-bold leading-tight sm:text-xl font-heading"> <a href="/x-report/spacex-brief-2025-04-05" class="hover:text-primary dark:hover:text-slate-300  transition ease-in duration-200"> X Report 5 Apr 2025 </a> </h3> <p class="text-muted text-md">SpaceX secures major U.S. military contracts, Fram2 concludes historic mission, and preparations for another Starlink launch.</p> </article><article class="mb-6 transition"> <div class="relative md:h-40 bg-gray-400 dark:bg-[var(--colorGrayDarken3)] rounded shadow-lg mb-6"> <a href="/deep-dive/saxavord-spaceport"> <img src="/_astro/saxavord-spaceport.nDhtVCJJ.jpg" width="400" height="299" srcset="/cdn-cgi/image/onerror=redirect,width=400,height=300,format=webp/_astro/saxavord-spaceport.nDhtVCJJ.jpg 400w, /cdn-cgi/image/onerror=redirect,width=900,height=674,format=webp/_astro/saxavord-spaceport.nDhtVCJJ.jpg 900w" sizes="(max-width: 900px) 400px, 900px" style="object-fit: cover; object-position: center; max-width: 100%; max-height: 100%;filter: drop-shadow(0px 0px 7px rgba(0,0,0,0.3));" class="w-full md:h-full rounded border-muted border-4" alt="SaxaVord Spaceport" loading="lazy" decoding="async"> </a> </div>  <h3 class="mb-2 text-lg font-bold leading-tight sm:text-xl font-heading"> <a href="/deep-dive/saxavord-spaceport" class="hover:text-primary dark:hover:text-slate-300  transition ease-in duration-200"> SaxaVord Spaceport </a> </h3> <p class="text-muted text-md">The UK&#39;s orbital ambitions rest on a remote Shetland island. How SaxaVord became Europe&#39;s first fully licensed vertical launch spaceport - and why, despite being ready for years, it&#39;s still waiting for a rocket that works.</p> </article> </div> </div> </section>  </main>  <footer class="relative border-0 not-prose"> <div class="bg-surface-alt absolute inset-0 pointer-events-none" aria-hidden="true"></div> <div class="relative max-w-7xl mx-auto px-4 sm:px-6"> <div class="grid grid-cols-12 gap-4 gap-y-8 sm:gap-8 py-8 md:py-12"> <div class="col-span-12 lg:col-span-4"> <div class="mb-2"> <a class="inline-block font-bold text-xl" href="/">KeepTrack</a> </div> <div class="text-sm text-muted"> <div> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" style="cursor: pointer;" href="/server-status">Server Status</a> </div><div> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" style="cursor: pointer;" href="/sitemap-index.xml">Sitemap</a> </div><div> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" style="cursor: pointer;" href="/privacy">Privacy Policy</a> </div><div> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" style="cursor: pointer;" onclick="window.zaraz?.showConsentModal()">Cookie Settings</a> </div> </div> </div> <div class="col-span-6 md:col-span-3 lg:col-span-2"> <div class="font-medium mb-2">Platform</div> <ul class="text-sm"> <li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="https://app.keeptrack.space/"> KeepTrack </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/satellite/search"> Satellite Data </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/launches"> Launch Data </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/api"> API Access </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="https://docs.keeptrack.space"> Documentation </a> </li> </ul> </div><div class="col-span-6 md:col-span-3 lg:col-span-2"> <div class="font-medium mb-2">Learn</div> <ul class="text-sm"> <li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/features"> Getting Started </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/articles"> All Articles </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/category/space-brief"> Space Brief </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/category/deep-dive"> Deep Dive </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/category/today-in-space-history"> Space History </a> </li> </ul> </div><div class="col-span-6 md:col-span-3 lg:col-span-2"> <div class="font-medium mb-2">Use Cases</div> <ul class="text-sm"> <li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/features#operations-centers"> Operations Centers </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/features#education"> Education </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/features#outreach"> Public Outreach </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/projects"> Real Examples </a> </li> </ul> </div><div class="col-span-6 md:col-span-3 lg:col-span-2"> <div class="font-medium mb-2">Company</div> <ul class="text-sm"> <li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/about"> About Us </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/contact-us"> Contact </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="https://shop.keeptrack.space"> Shop </a> </li><li class="mb-2"> <a class="text-muted hover:text-accent hover:underline transition duration-150 ease-in-out" href="/server-status"> Server Status </a> </li> </ul> </div> </div> <div class="md:flex md:items-center md:justify-between py-6 md:py-8"> <ul class="flex mb-4 md:order-1 -ml-2 md:ml-4 md:mb-0 rtl:ml-0 rtl:-mr-2 rtl:md:ml-0 rtl:md:mr-4"> <li> <a class="text-muted focus:outline-none focus:ring-4 focus:ring-accent rounded-lg text-sm p-2.5 inline-flex items-center rss-button icon-spin" aria-label="RSS Feed" href="/rss.xml"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:rss">   <symbol id="ai:tabler:rss" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/></symbol><use href="#ai:tabler:rss"></use>  </svg>  </a> </li><li> <a class="text-muted focus:outline-none focus:ring-4 focus:ring-accent rounded-lg text-sm p-2.5 inline-flex items-center discord-button icon-spin" aria-label="Discord" href="https://discord.gg/G4tJfSkmzx"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:brand-discord">   <symbol id="ai:tabler:brand-discord" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 12a1 1 0 1 0 2 0a1 1 0 0 0-2 0m6 0a1 1 0 1 0 2 0a1 1 0 0 0-2 0"/><path d="M15.5 17c0 1 1.5 3 2 3c1.5 0 2.833-1.667 3.5-3c.667-1.667.5-5.833-1.5-11.5c-1.457-1.015-3-1.34-4.5-1.5l-.972 1.923a11.9 11.9 0 0 0-4.053 0L9 4c-1.5.16-3.043.485-4.5 1.5c-2 5.667-2.167 9.833-1.5 11.5c.667 1.333 2 3 3.5 3c.5 0 2-2 2-3"/><path d="M7 16.5c3.5 1 6.5 1 10 0"/></g></symbol><use href="#ai:tabler:brand-discord"></use>  </svg>  </a> </li><li> <a class="text-muted focus:outline-none focus:ring-4 focus:ring-accent rounded-lg text-sm p-2.5 inline-flex items-center linkedin-button icon-spin" aria-label="LinkedIn" href="https://www.linkedin.com/company/keeptrackspace"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:brand-linkedin">   <symbol id="ai:tabler:brand-linkedin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M8 11v5m0-8v.01M12 16v-5m4 5v-3a2 2 0 1 0-4 0"/><path d="M3 7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/></g></symbol><use href="#ai:tabler:brand-linkedin"></use>  </svg>  </a> </li><li> <a class="text-muted focus:outline-none focus:ring-4 focus:ring-accent rounded-lg text-sm p-2.5 inline-flex items-center github-button icon-spin" aria-label="Github" href="https://github.com/thkruz"> <svg width="1em" height="1em" class="w-6 h-6" data-icon="tabler:brand-github">   <symbol id="ai:tabler:brand-github" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2c2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2a4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6c-.6.6-.6 1.2-.5 2V21"/></symbol><use href="#ai:tabler:brand-github"></use>  </svg>  </a> </li> </ul> <div class="text-sm mr-4"> 
+    Made by <a class="text-accent hover:underline" href="https://github.com/thkruz/"> Theodore Kruczek</a> · All rights reserved.
+   </div> </div> </div> </footer>   <script type="module" src="/_astro/BasicScripts.astro_astro_type_script_index_0_lang.DHOk8w1V.js"></script> <script>(function(){const defaultTheme = "system";
+
+  function applyTheme(theme) {
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    } else {
+      document.documentElement.classList.add('light');
+      document.documentElement.classList.remove('dark');
+    }
+  }
+
+  if (
+    (defaultTheme && defaultTheme.endsWith(':only')) ||
+    (!localStorage.theme && defaultTheme !== 'system')
+  ) {
+    applyTheme(defaultTheme.replace(':only', ''));
+  } else if (
+    localStorage.theme === 'dark' ||
+    (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  ) {
+    applyTheme('dark');
+  } else if (defaultTheme === 'system' && !localStorage.theme) {
+    applyTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  } else {
+    applyTheme('light');
+  }
+
+  function attachEvent(selector, event, fn) {
+    const matches = typeof selector === 'string' ? document.querySelectorAll(selector) : selector;
+    if (matches && matches.length) {
+      matches.forEach((elem) => {
+        elem.addEventListener(event, (e) => fn(e, elem), false);
+      });
+    }
+  }
+
+  window.onload = function () {
+    let lastKnownScrollPosition = window.scrollY;
+    let ticking = true;
+
+    attachEvent('#header nav ul', 'click', function (e) {
+      // If it is a button then do nothing
+      if (e.target.closest('button')) return;
+
+      document.querySelector('[data-aw-toggle-menu]')?.classList.remove('expanded');
+      document.body.classList.remove('overflow-hidden');
+      document.getElementById('header')?.classList.remove('h-screen');
+      document.getElementById('header')?.classList.remove('expanded');
+      document.getElementById('header')?.classList.remove('bg-page');
+      document.querySelector('#header nav')?.classList.add('hidden');
+      document.querySelector('#header > div > div:last-child')?.classList.add('hidden');
+    });
+
+    attachEvent('[data-aw-toggle-menu], button[data-aw-toggle-menu]', 'click', function (_, elem) {
+      elem.classList.toggle('expanded');
+      document.body.classList.toggle('overflow-hidden');
+      document.getElementById('header')?.classList.toggle('h-screen');
+      document.getElementById('header')?.classList.toggle('expanded');
+      document.getElementById('header')?.classList.toggle('bg-page');
+      document.querySelector('#header nav')?.classList.toggle('hidden');
+      document.querySelector('#header > div > div:last-child')?.classList.toggle('hidden');
+    });
+
+    attachEvent('[data-aw-toggle-color-scheme]', 'click', function () {
+      if (defaultTheme.endsWith(':only')) {
+        return;
+      }
+      document.documentElement.classList.toggle('dark');
+      document.documentElement.classList.toggle('light');
+      localStorage.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    });
+
+    attachEvent('[data-aw-social-share]', 'click', function (_, elem) {
+      const network = elem.getAttribute('data-aw-social-share');
+      const url = encodeURIComponent(elem.getAttribute('data-aw-url'));
+      const text = encodeURIComponent(elem.getAttribute('data-aw-text'));
+
+      let href;
+      switch (network) {
+        case 'facebook':
+          href = `https://www.facebook.com/sharer.php?u=${url}`;
+          break;
+        case 'reddit':
+          href = `https://new.reddit.com/r/space/submit?url=${url}&title=${text}`;
+          break;
+        case 'twitter':
+          href = `https://twitter.com/intent/tweet?url=${url}&text=${text}`;
+          break;
+        case 'linkedin':
+          href = `https://www.linkedin.com/shareArticle?mini=true&url=${url}&title=${text}`;
+          break;
+        case 'whatsapp':
+          href = `https://wa.me/?text=${text}%20${url}`;
+          break;
+        case 'mail':
+          href = `mailto:?subject=%22${text}%22&body=${text}%20${url}`;
+          break;
+
+        default:
+          return;
+      }
+
+      const newlink = document.createElement('a');
+      newlink.target = '_blank';
+      newlink.href = href;
+      newlink.click();
+    });
+
+    function appyHeaderStylesOnScroll() {
+      const header = document.getElementById('header');
+      if (lastKnownScrollPosition > 60 && !header.classList.contains('scroll')) {
+        document.getElementById('header').classList.add('scroll');
+      } else if (lastKnownScrollPosition <= 60 && header?.classList.contains('scroll')) {
+        document.getElementById('header').classList.remove('scroll');
+      }
+      ticking = false;
+    }
+    appyHeaderStylesOnScroll();
+
+    attachEvent([document], 'scroll', function () {
+      lastKnownScrollPosition = window.scrollY;
+
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          appyHeaderStylesOnScroll();
+        });
+        ticking = true;
+      }
+    });
+  };
+
+  window.onpageshow = function () {
+    document.documentElement.classList.add('motion-safe:scroll-smooth');
+    const elem = document.querySelector('[data-aw-toggle-menu]');
+    if (elem) {
+      elem.classList.remove('expanded');
+    }
+    document.body.classList.remove('overflow-hidden');
+    document.getElementById('header')?.classList.remove('h-screen');
+    document.getElementById('header')?.classList.remove('expanded');
+    document.querySelector('#header nav')?.classList.add('hidden');
+  };
+})();</script>  </body> </html>

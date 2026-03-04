@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+	<meta charset="UTF-8" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge"><script type="text/javascript">(window.NREUM||(NREUM={})).init={privacy:{cookies_enabled:true},ajax:{deny_list:["bam.nr-data.net"]},feature_flags:["soft_nav"]};(window.NREUM||(NREUM={})).loader_config={licenseKey:"NRJS-98a66862bb9aade32a2",applicationID:"769897871",browserID:"772317627"};;/*! For license information please see nr-loader-rum-1.309.0.min.js.LICENSE.txt */
+(()=>{var e,t,r={163:(e,t,r)=>{"use strict";r.d(t,{j:()=>E});var n=r(384),i=r(1741);var a=r(2555);r(860).K7.genericEvents;const s="experimental.resources",o="register",c=e=>{if(!e||"string"!=typeof e)return!1;try{document.createDocumentFragment().querySelector(e)}catch{return!1}return!0};var d=r(2614),u=r(944),l=r(8122);const f="[data-nr-mask]",g=e=>(0,l.a)(e,(()=>{const e={feature_flags:[],experimental:{allow_registered_children:!1,resources:!1},mask_selector:"*",block_selector:"[data-nr-block]",mask_input_options:{color:!1,date:!1,"datetime-local":!1,email:!1,month:!1,number:!1,range:!1,search:!1,tel:!1,text:!1,time:!1,url:!1,week:!1,textarea:!1,select:!1,password:!0}};return{ajax:{deny_list:void 0,block_internal:!0,enabled:!0,autoStart:!0},api:{get allow_registered_children(){return e.feature_flags.includes(o)||e.experimental.allow_registered_children},set allow_registered_children(t){e.experimental.allow_registered_children=t},duplicate_registered_data:!1},browser_consent_mode:{enabled:!1},distributed_tracing:{enabled:void 0,exclude_newrelic_header:void 0,cors_use_newrelic_header:void 0,cors_use_tracecontext_headers:void 0,allowed_origins:void 0},get feature_flags(){return e.feature_flags},set feature_flags(t){e.feature_flags=t},generic_events:{enabled:!0,autoStart:!0},harvest:{interval:30},jserrors:{enabled:!0,autoStart:!0},logging:{enabled:!0,autoStart:!0},metrics:{enabled:!0,autoStart:!0},obfuscate:void 0,page_action:{enabled:!0},page_view_event:{enabled:!0,autoStart:!0},page_view_timing:{enabled:!0,autoStart:!0},performance:{capture_marks:!1,capture_measures:!1,capture_detail:!0,resources:{get enabled(){return e.feature_flags.includes(s)||e.experimental.resources},set enabled(t){e.experimental.resources=t},asset_types:[],first_party_domains:[],ignore_newrelic:!0}},privacy:{cookies_enabled:!0},proxy:{assets:void 0,beacon:void 0},session:{expiresMs:d.wk,inactiveMs:d.BB},session_replay:{autoStart:!0,enabled:!1,preload:!1,sampling_rate:10,error_sampling_rate:100,collect_fonts:!1,inline_images:!1,fix_stylesheets:!0,mask_all_inputs:!0,get mask_text_selector(){return e.mask_selector},set mask_text_selector(t){c(t)?e.mask_selector="".concat(t,",").concat(f):""===t||null===t?e.mask_selector=f:(0,u.R)(5,t)},get block_class(){return"nr-block"},get ignore_class(){return"nr-ignore"},get mask_text_class(){return"nr-mask"},get block_selector(){return e.block_selector},set block_selector(t){c(t)?e.block_selector+=",".concat(t):""!==t&&(0,u.R)(6,t)},get mask_input_options(){return e.mask_input_options},set mask_input_options(t){t&&"object"==typeof t?e.mask_input_options={...t,password:!0}:(0,u.R)(7,t)}},session_trace:{enabled:!0,autoStart:!0},soft_navigations:{enabled:!0,autoStart:!0},spa:{enabled:!0,autoStart:!0},ssl:void 0,user_actions:{enabled:!0,elementAttributes:["id","className","tagName","type"]}}})());var p=r(6154),m=r(9324);let h=0;const v={buildEnv:m.F3,distMethod:m.Xs,version:m.xv,originTime:p.WN},b={consented:!1},y={appMetadata:{},get consented(){return this.session?.state?.consent||b.consented},set consented(e){b.consented=e},customTransaction:void 0,denyList:void 0,disabled:!1,harvester:void 0,isolatedBacklog:!1,isRecording:!1,loaderType:void 0,maxBytes:3e4,obfuscator:void 0,onerror:void 0,ptid:void 0,releaseIds:{},session:void 0,timeKeeper:void 0,registeredEntities:[],jsAttributesMetadata:{bytes:0},get harvestCount(){return++h}},_=e=>{const t=(0,l.a)(e,y),r=Object.keys(v).reduce((e,t)=>(e[t]={value:v[t],writable:!1,configurable:!0,enumerable:!0},e),{});return Object.defineProperties(t,r)};var w=r(5701);const x=e=>{const t=e.startsWith("http");e+="/",r.p=t?e:"https://"+e};var R=r(7836),k=r(3241);const A={accountID:void 0,trustKey:void 0,agentID:void 0,licenseKey:void 0,applicationID:void 0,xpid:void 0},S=e=>(0,l.a)(e,A),T=new Set;function E(e,t={},r,s){let{init:o,info:c,loader_config:d,runtime:u={},exposed:l=!0}=t;if(!c){const e=(0,n.pV)();o=e.init,c=e.info,d=e.loader_config}e.init=g(o||{}),e.loader_config=S(d||{}),c.jsAttributes??={},p.bv&&(c.jsAttributes.isWorker=!0),e.info=(0,a.D)(c);const f=e.init,m=[c.beacon,c.errorBeacon];T.has(e.agentIdentifier)||(f.proxy.assets&&(x(f.proxy.assets),m.push(f.proxy.assets)),f.proxy.beacon&&m.push(f.proxy.beacon),e.beacons=[...m],function(e){const t=(0,n.pV)();Object.getOwnPropertyNames(i.W.prototype).forEach(r=>{const n=i.W.prototype[r];if("function"!=typeof n||"constructor"===n)return;let a=t[r];e[r]&&!1!==e.exposed&&"micro-agent"!==e.runtime?.loaderType&&(t[r]=(...t)=>{const n=e[r](...t);return a?a(...t):n})})}(e),(0,n.US)("activatedFeatures",w.B)),u.denyList=[...f.ajax.deny_list||[],...f.ajax.block_internal?m:[]],u.ptid=e.agentIdentifier,u.loaderType=r,e.runtime=_(u),T.has(e.agentIdentifier)||(e.ee=R.ee.get(e.agentIdentifier),e.exposed=l,(0,k.W)({agentIdentifier:e.agentIdentifier,drained:!!w.B?.[e.agentIdentifier],type:"lifecycle",name:"initialize",feature:void 0,data:e.config})),T.add(e.agentIdentifier)}},384:(e,t,r)=>{"use strict";r.d(t,{NT:()=>o,US:()=>l,Zm:()=>c,bQ:()=>u,dV:()=>d,pV:()=>f});var n=r(6154),i=r(1863),a=r(944),s=r(1910);const o={beacon:"bam.nr-data.net",errorBeacon:"bam.nr-data.net"};function c(){return n.gm.NREUM||(n.gm.NREUM={}),void 0===n.gm.newrelic&&(n.gm.newrelic=n.gm.NREUM),n.gm.NREUM}function d(){let e=c();return e.o||(e.o={ST:n.gm.setTimeout,SI:n.gm.setImmediate||n.gm.setInterval,CT:n.gm.clearTimeout,XHR:n.gm.XMLHttpRequest,REQ:n.gm.Request,EV:n.gm.Event,PR:n.gm.Promise,MO:n.gm.MutationObserver,FETCH:n.gm.fetch,WS:n.gm.WebSocket},(0,s.i)(...Object.values(e.o))),e}function u(e,t){let r=c();r.initializedAgents??={},t.initializedAt={ms:(0,i.t)(),date:new Date},r.initializedAgents[e]=t,2===Object.keys(r.initializedAgents).length&&(0,a.R)(69)}function l(e,t){c()[e]=t}function f(){return function(){let e=c();const t=e.info||{};e.info={beacon:o.beacon,errorBeacon:o.errorBeacon,...t}}(),function(){let e=c();const t=e.init||{};e.init={...t}}(),d(),function(){let e=c();const t=e.loader_config||{};e.loader_config={...t}}(),c()}},782:(e,t,r)=>{"use strict";r.d(t,{T:()=>n});const n=r(860).K7.pageViewTiming},860:(e,t,r)=>{"use strict";r.d(t,{$J:()=>u,K7:()=>c,P3:()=>d,XX:()=>i,Yy:()=>o,df:()=>a,qY:()=>n,v4:()=>s});const n="events",i="jserrors",a="browser/blobs",s="rum",o="browser/logs",c={ajax:"ajax",genericEvents:"generic_events",jserrors:i,logging:"logging",metrics:"metrics",pageAction:"page_action",pageViewEvent:"page_view_event",pageViewTiming:"page_view_timing",sessionReplay:"session_replay",sessionTrace:"session_trace",softNav:"soft_navigations",spa:"spa"},d={[c.pageViewEvent]:1,[c.pageViewTiming]:2,[c.metrics]:3,[c.jserrors]:4,[c.spa]:5,[c.ajax]:6,[c.sessionTrace]:7,[c.softNav]:8,[c.sessionReplay]:9,[c.logging]:10,[c.genericEvents]:11},u={[c.pageViewEvent]:s,[c.pageViewTiming]:n,[c.ajax]:n,[c.spa]:n,[c.softNav]:n,[c.metrics]:i,[c.jserrors]:i,[c.sessionTrace]:a,[c.sessionReplay]:a,[c.logging]:o,[c.genericEvents]:"ins"}},944:(e,t,r)=>{"use strict";r.d(t,{R:()=>i});var n=r(3241);function i(e,t){"function"==typeof console.debug&&(console.debug("New Relic Warning: https://github.com/newrelic/newrelic-browser-agent/blob/main/docs/warning-codes.md#".concat(e),t),(0,n.W)({agentIdentifier:null,drained:null,type:"data",name:"warn",feature:"warn",data:{code:e,secondary:t}}))}},1687:(e,t,r)=>{"use strict";r.d(t,{Ak:()=>d,Ze:()=>f,x3:()=>u});var n=r(3241),i=r(7836),a=r(3606),s=r(860),o=r(2646);const c={};function d(e,t){const r={staged:!1,priority:s.P3[t]||0};l(e),c[e].get(t)||c[e].set(t,r)}function u(e,t){e&&c[e]&&(c[e].get(t)&&c[e].delete(t),p(e,t,!1),c[e].size&&g(e))}function l(e){if(!e)throw new Error("agentIdentifier required");c[e]||(c[e]=new Map)}function f(e="",t="feature",r=!1){if(l(e),!e||!c[e].get(t)||r)return p(e,t);c[e].get(t).staged=!0,g(e)}function g(e){const t=Array.from(c[e]);t.every(([e,t])=>t.staged)&&(t.sort((e,t)=>e[1].priority-t[1].priority),t.forEach(([t])=>{c[e].delete(t),p(e,t)}))}function p(e,t,r=!0){const s=e?i.ee.get(e):i.ee,c=a.i.handlers;if(!s.aborted&&s.backlog&&c){if((0,n.W)({agentIdentifier:e,type:"lifecycle",name:"drain",feature:t}),r){const e=s.backlog[t],r=c[t];if(r){for(let t=0;e&&t<e.length;++t)m(e[t],r);Object.entries(r).forEach(([e,t])=>{Object.values(t||{}).forEach(t=>{t[0]?.on&&t[0].context()instanceof o.y&&!t[0].listeners(e).includes(t[1])&&t[0].on(e,t[1])})})}}s.isolatedBacklog||delete c[t],s.backlog[t]=null,s.emit("drain-"+t,[])}}function m(e,t){var r=e[1];Object.values(t[r]||{}).forEach(t=>{var r=e[0];if(t[0]===r){var n=t[1],i=e[3],a=e[2];n.apply(i,a)}})}},1738:(e,t,r)=>{"use strict";r.d(t,{U:()=>g,Y:()=>f});var n=r(3241),i=r(9908),a=r(1863),s=r(944),o=r(5701),c=r(3969),d=r(8362),u=r(860),l=r(4261);function f(e,t,r,a){const f=a||r;!f||f[e]&&f[e]!==d.d.prototype[e]||(f[e]=function(){(0,i.p)(c.xV,["API/"+e+"/called"],void 0,u.K7.metrics,r.ee),(0,n.W)({agentIdentifier:r.agentIdentifier,drained:!!o.B?.[r.agentIdentifier],type:"data",name:"api",feature:l.Pl+e,data:{}});try{return t.apply(this,arguments)}catch(e){(0,s.R)(23,e)}})}function g(e,t,r,n,s){const o=e.info;null===r?delete o.jsAttributes[t]:o.jsAttributes[t]=r,(s||null===r)&&(0,i.p)(l.Pl+n,[(0,a.t)(),t,r],void 0,"session",e.ee)}},1741:(e,t,r)=>{"use strict";r.d(t,{W:()=>a});var n=r(944),i=r(4261);class a{#e(e,...t){if(this[e]!==a.prototype[e])return this[e](...t);(0,n.R)(35,e)}addPageAction(e,t){return this.#e(i.hG,e,t)}register(e){return this.#e(i.eY,e)}recordCustomEvent(e,t){return this.#e(i.fF,e,t)}setPageViewName(e,t){return this.#e(i.Fw,e,t)}setCustomAttribute(e,t,r){return this.#e(i.cD,e,t,r)}noticeError(e,t){return this.#e(i.o5,e,t)}setUserId(e,t=!1){return this.#e(i.Dl,e,t)}setApplicationVersion(e){return this.#e(i.nb,e)}setErrorHandler(e){return this.#e(i.bt,e)}addRelease(e,t){return this.#e(i.k6,e,t)}log(e,t){return this.#e(i.$9,e,t)}start(){return this.#e(i.d3)}finished(e){return this.#e(i.BL,e)}recordReplay(){return this.#e(i.CH)}pauseReplay(){return this.#e(i.Tb)}addToTrace(e){return this.#e(i.U2,e)}setCurrentRouteName(e){return this.#e(i.PA,e)}interaction(e){return this.#e(i.dT,e)}wrapLogger(e,t,r){return this.#e(i.Wb,e,t,r)}measure(e,t){return this.#e(i.V1,e,t)}consent(e){return this.#e(i.Pv,e)}}},1863:(e,t,r)=>{"use strict";function n(){return Math.floor(performance.now())}r.d(t,{t:()=>n})},1910:(e,t,r)=>{"use strict";r.d(t,{i:()=>a});var n=r(944);const i=new Map;function a(...e){return e.every(e=>{if(i.has(e))return i.get(e);const t="function"==typeof e?e.toString():"",r=t.includes("[native code]"),a=t.includes("nrWrapper");return r||a||(0,n.R)(64,e?.name||t),i.set(e,r),r})}},2555:(e,t,r)=>{"use strict";r.d(t,{D:()=>o,f:()=>s});var n=r(384),i=r(8122);const a={beacon:n.NT.beacon,errorBeacon:n.NT.errorBeacon,licenseKey:void 0,applicationID:void 0,sa:void 0,queueTime:void 0,applicationTime:void 0,ttGuid:void 0,user:void 0,account:void 0,product:void 0,extra:void 0,jsAttributes:{},userAttributes:void 0,atts:void 0,transactionName:void 0,tNamePlain:void 0};function s(e){try{return!!e.licenseKey&&!!e.errorBeacon&&!!e.applicationID}catch(e){return!1}}const o=e=>(0,i.a)(e,a)},2614:(e,t,r)=>{"use strict";r.d(t,{BB:()=>s,H3:()=>n,g:()=>d,iL:()=>c,tS:()=>o,uh:()=>i,wk:()=>a});const n="NRBA",i="SESSION",a=144e5,s=18e5,o={STARTED:"session-started",PAUSE:"session-pause",RESET:"session-reset",RESUME:"session-resume",UPDATE:"session-update"},c={SAME_TAB:"same-tab",CROSS_TAB:"cross-tab"},d={OFF:0,FULL:1,ERROR:2}},2646:(e,t,r)=>{"use strict";r.d(t,{y:()=>n});class n{constructor(e){this.contextId=e}}},2843:(e,t,r)=>{"use strict";r.d(t,{G:()=>a,u:()=>i});var n=r(3878);function i(e,t=!1,r,i){(0,n.DD)("visibilitychange",function(){if(t)return void("hidden"===document.visibilityState&&e());e(document.visibilityState)},r,i)}function a(e,t,r){(0,n.sp)("pagehide",e,t,r)}},3241:(e,t,r)=>{"use strict";r.d(t,{W:()=>a});var n=r(6154);const i="newrelic";function a(e={}){try{n.gm.dispatchEvent(new CustomEvent(i,{detail:e}))}catch(e){}}},3606:(e,t,r)=>{"use strict";r.d(t,{i:()=>a});var n=r(9908);a.on=s;var i=a.handlers={};function a(e,t,r,a){s(a||n.d,i,e,t,r)}function s(e,t,r,i,a){a||(a="feature"),e||(e=n.d);var s=t[a]=t[a]||{};(s[r]=s[r]||[]).push([e,i])}},3878:(e,t,r)=>{"use strict";function n(e,t){return{capture:e,passive:!1,signal:t}}function i(e,t,r=!1,i){window.addEventListener(e,t,n(r,i))}function a(e,t,r=!1,i){document.addEventListener(e,t,n(r,i))}r.d(t,{DD:()=>a,jT:()=>n,sp:()=>i})},3969:(e,t,r)=>{"use strict";r.d(t,{TZ:()=>n,XG:()=>o,rs:()=>i,xV:()=>s,z_:()=>a});const n=r(860).K7.metrics,i="sm",a="cm",s="storeSupportabilityMetrics",o="storeEventMetrics"},4234:(e,t,r)=>{"use strict";r.d(t,{W:()=>a});var n=r(7836),i=r(1687);class a{constructor(e,t){this.agentIdentifier=e,this.ee=n.ee.get(e),this.featureName=t,this.blocked=!1}deregisterDrain(){(0,i.x3)(this.agentIdentifier,this.featureName)}}},4261:(e,t,r)=>{"use strict";r.d(t,{$9:()=>d,BL:()=>o,CH:()=>g,Dl:()=>_,Fw:()=>y,PA:()=>h,Pl:()=>n,Pv:()=>k,Tb:()=>l,U2:()=>a,V1:()=>R,Wb:()=>x,bt:()=>b,cD:()=>v,d3:()=>w,dT:()=>c,eY:()=>p,fF:()=>f,hG:()=>i,k6:()=>s,nb:()=>m,o5:()=>u});const n="api-",i="addPageAction",a="addToTrace",s="addRelease",o="finished",c="interaction",d="log",u="noticeError",l="pauseReplay",f="recordCustomEvent",g="recordReplay",p="register",m="setApplicationVersion",h="setCurrentRouteName",v="setCustomAttribute",b="setErrorHandler",y="setPageViewName",_="setUserId",w="start",x="wrapLogger",R="measure",k="consent"},5289:(e,t,r)=>{"use strict";r.d(t,{GG:()=>s,Qr:()=>c,sB:()=>o});var n=r(3878),i=r(6389);function a(){return"undefined"==typeof document||"complete"===document.readyState}function s(e,t){if(a())return e();const r=(0,i.J)(e),s=setInterval(()=>{a()&&(clearInterval(s),r())},500);(0,n.sp)("load",r,t)}function o(e){if(a())return e();(0,n.DD)("DOMContentLoaded",e)}function c(e){if(a())return e();(0,n.sp)("popstate",e)}},5607:(e,t,r)=>{"use strict";r.d(t,{W:()=>n});const n=(0,r(9566).bz)()},5701:(e,t,r)=>{"use strict";r.d(t,{B:()=>a,t:()=>s});var n=r(3241);const i=new Set,a={};function s(e,t){const r=t.agentIdentifier;a[r]??={},e&&"object"==typeof e&&(i.has(r)||(t.ee.emit("rumresp",[e]),a[r]=e,i.add(r),(0,n.W)({agentIdentifier:r,loaded:!0,drained:!0,type:"lifecycle",name:"load",feature:void 0,data:e})))}},6154:(e,t,r)=>{"use strict";r.d(t,{OF:()=>c,RI:()=>i,WN:()=>u,bv:()=>a,eN:()=>l,gm:()=>s,mw:()=>o,sb:()=>d});var n=r(1863);const i="undefined"!=typeof window&&!!window.document,a="undefined"!=typeof WorkerGlobalScope&&("undefined"!=typeof self&&self instanceof WorkerGlobalScope&&self.navigator instanceof WorkerNavigator||"undefined"!=typeof globalThis&&globalThis instanceof WorkerGlobalScope&&globalThis.navigator instanceof WorkerNavigator),s=i?window:"undefined"!=typeof WorkerGlobalScope&&("undefined"!=typeof self&&self instanceof WorkerGlobalScope&&self||"undefined"!=typeof globalThis&&globalThis instanceof WorkerGlobalScope&&globalThis),o=Boolean("hidden"===s?.document?.visibilityState),c=/iPad|iPhone|iPod/.test(s.navigator?.userAgent),d=c&&"undefined"==typeof SharedWorker,u=((()=>{const e=s.navigator?.userAgent?.match(/Firefox[/\s](\d+\.\d+)/);Array.isArray(e)&&e.length>=2&&e[1]})(),Date.now()-(0,n.t)()),l=()=>"undefined"!=typeof PerformanceNavigationTiming&&s?.performance?.getEntriesByType("navigation")?.[0]?.responseStart},6389:(e,t,r)=>{"use strict";function n(e,t=500,r={}){const n=r?.leading||!1;let i;return(...r)=>{n&&void 0===i&&(e.apply(this,r),i=setTimeout(()=>{i=clearTimeout(i)},t)),n||(clearTimeout(i),i=setTimeout(()=>{e.apply(this,r)},t))}}function i(e){let t=!1;return(...r)=>{t||(t=!0,e.apply(this,r))}}r.d(t,{J:()=>i,s:()=>n})},6630:(e,t,r)=>{"use strict";r.d(t,{T:()=>n});const n=r(860).K7.pageViewEvent},7699:(e,t,r)=>{"use strict";r.d(t,{It:()=>a,KC:()=>o,No:()=>i,qh:()=>s});var n=r(860);const i=16e3,a=1e6,s="SESSION_ERROR",o={[n.K7.logging]:!0,[n.K7.genericEvents]:!1,[n.K7.jserrors]:!1,[n.K7.ajax]:!1}},7836:(e,t,r)=>{"use strict";r.d(t,{P:()=>o,ee:()=>c});var n=r(384),i=r(8990),a=r(2646),s=r(5607);const o="nr@context:".concat(s.W),c=function e(t,r){var n={},s={},u={},l=!1;try{l=16===r.length&&d.initializedAgents?.[r]?.runtime.isolatedBacklog}catch(e){}var f={on:p,addEventListener:p,removeEventListener:function(e,t){var r=n[e];if(!r)return;for(var i=0;i<r.length;i++)r[i]===t&&r.splice(i,1)},emit:function(e,r,n,i,a){!1!==a&&(a=!0);if(c.aborted&&!i)return;t&&a&&t.emit(e,r,n);var o=g(n);m(e).forEach(e=>{e.apply(o,r)});var d=v()[s[e]];d&&d.push([f,e,r,o]);return o},get:h,listeners:m,context:g,buffer:function(e,t){const r=v();if(t=t||"feature",f.aborted)return;Object.entries(e||{}).forEach(([e,n])=>{s[n]=t,t in r||(r[t]=[])})},abort:function(){f._aborted=!0,Object.keys(f.backlog).forEach(e=>{delete f.backlog[e]})},isBuffering:function(e){return!!v()[s[e]]},debugId:r,backlog:l?{}:t&&"object"==typeof t.backlog?t.backlog:{},isolatedBacklog:l};return Object.defineProperty(f,"aborted",{get:()=>{let e=f._aborted||!1;return e||(t&&(e=t.aborted),e)}}),f;function g(e){return e&&e instanceof a.y?e:e?(0,i.I)(e,o,()=>new a.y(o)):new a.y(o)}function p(e,t){n[e]=m(e).concat(t)}function m(e){return n[e]||[]}function h(t){return u[t]=u[t]||e(f,t)}function v(){return f.backlog}}(void 0,"globalEE"),d=(0,n.Zm)();d.ee||(d.ee=c)},8122:(e,t,r)=>{"use strict";r.d(t,{a:()=>i});var n=r(944);function i(e,t){try{if(!e||"object"!=typeof e)return(0,n.R)(3);if(!t||"object"!=typeof t)return(0,n.R)(4);const r=Object.create(Object.getPrototypeOf(t),Object.getOwnPropertyDescriptors(t)),a=0===Object.keys(r).length?e:r;for(let s in a)if(void 0!==e[s])try{if(null===e[s]){r[s]=null;continue}Array.isArray(e[s])&&Array.isArray(t[s])?r[s]=Array.from(new Set([...e[s],...t[s]])):"object"==typeof e[s]&&"object"==typeof t[s]?r[s]=i(e[s],t[s]):r[s]=e[s]}catch(e){r[s]||(0,n.R)(1,e)}return r}catch(e){(0,n.R)(2,e)}}},8362:(e,t,r)=>{"use strict";r.d(t,{d:()=>a});var n=r(9566),i=r(1741);class a extends i.W{agentIdentifier=(0,n.LA)(16)}},8374:(e,t,r)=>{r.nc=(()=>{try{return document?.currentScript?.nonce}catch(e){}return""})()},8990:(e,t,r)=>{"use strict";r.d(t,{I:()=>i});var n=Object.prototype.hasOwnProperty;function i(e,t,r){if(n.call(e,t))return e[t];var i=r();if(Object.defineProperty&&Object.keys)try{return Object.defineProperty(e,t,{value:i,writable:!0,enumerable:!1}),i}catch(e){}return e[t]=i,i}},9324:(e,t,r)=>{"use strict";r.d(t,{F3:()=>i,Xs:()=>a,xv:()=>n});const n="1.309.0",i="PROD",a="CDN"},9566:(e,t,r)=>{"use strict";r.d(t,{LA:()=>o,bz:()=>s});var n=r(6154);const i="xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx";function a(e,t){return e?15&e[t]:16*Math.random()|0}function s(){const e=n.gm?.crypto||n.gm?.msCrypto;let t,r=0;return e&&e.getRandomValues&&(t=e.getRandomValues(new Uint8Array(30))),i.split("").map(e=>"x"===e?a(t,r++).toString(16):"y"===e?(3&a()|8).toString(16):e).join("")}function o(e){const t=n.gm?.crypto||n.gm?.msCrypto;let r,i=0;t&&t.getRandomValues&&(r=t.getRandomValues(new Uint8Array(e)));const s=[];for(var o=0;o<e;o++)s.push(a(r,i++).toString(16));return s.join("")}},9908:(e,t,r)=>{"use strict";r.d(t,{d:()=>n,p:()=>i});var n=r(7836).ee.get("handle");function i(e,t,r,i,a){a?(a.buffer([e],i),a.emit(e,t,r)):(n.buffer([e],i),n.emit(e,t,r))}}},n={};function i(e){var t=n[e];if(void 0!==t)return t.exports;var a=n[e]={exports:{}};return r[e](a,a.exports,i),a.exports}i.m=r,i.d=(e,t)=>{for(var r in t)i.o(t,r)&&!i.o(e,r)&&Object.defineProperty(e,r,{enumerable:!0,get:t[r]})},i.f={},i.e=e=>Promise.all(Object.keys(i.f).reduce((t,r)=>(i.f[r](e,t),t),[])),i.u=e=>"nr-rum-1.309.0.min.js",i.o=(e,t)=>Object.prototype.hasOwnProperty.call(e,t),e={},t="NRBA-1.309.0.PROD:",i.l=(r,n,a,s)=>{if(e[r])e[r].push(n);else{var o,c;if(void 0!==a)for(var d=document.getElementsByTagName("script"),u=0;u<d.length;u++){var l=d[u];if(l.getAttribute("src")==r||l.getAttribute("data-webpack")==t+a){o=l;break}}if(!o){c=!0;var f={296:"sha512-ZBBVWt6PVOQQpTGc/xzYP/zYs+pj6QnNTqG2pFYHQrwWdUi4/1lsIi9EaFcj4Ifn3O38eFqKr9dqSv/HftTqtA=="};(o=document.createElement("script")).charset="utf-8",i.nc&&o.setAttribute("nonce",i.nc),o.setAttribute("data-webpack",t+a),o.src=r,0!==o.src.indexOf(window.location.origin+"/")&&(o.crossOrigin="anonymous"),f[s]&&(o.integrity=f[s])}e[r]=[n];var g=(t,n)=>{o.onerror=o.onload=null,clearTimeout(p);var i=e[r];if(delete e[r],o.parentNode&&o.parentNode.removeChild(o),i&&i.forEach(e=>e(n)),t)return t(n)},p=setTimeout(g.bind(null,void 0,{type:"timeout",target:o}),12e4);o.onerror=g.bind(null,o.onerror),o.onload=g.bind(null,o.onload),c&&document.head.appendChild(o)}},i.r=e=>{"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},i.p="https://js-agent.newrelic.com/",(()=>{var e={374:0,840:0};i.f.j=(t,r)=>{var n=i.o(e,t)?e[t]:void 0;if(0!==n)if(n)r.push(n[2]);else{var a=new Promise((r,i)=>n=e[t]=[r,i]);r.push(n[2]=a);var s=i.p+i.u(t),o=new Error;i.l(s,r=>{if(i.o(e,t)&&(0!==(n=e[t])&&(e[t]=void 0),n)){var a=r&&("load"===r.type?"missing":r.type),s=r&&r.target&&r.target.src;o.message="Loading chunk "+t+" failed: ("+a+": "+s+")",o.name="ChunkLoadError",o.type=a,o.request=s,n[1](o)}},"chunk-"+t,t)}};var t=(t,r)=>{var n,a,[s,o,c]=r,d=0;if(s.some(t=>0!==e[t])){for(n in o)i.o(o,n)&&(i.m[n]=o[n]);if(c)c(i)}for(t&&t(r);d<s.length;d++)a=s[d],i.o(e,a)&&e[a]&&e[a][0](),e[a]=0},r=self["webpackChunk:NRBA-1.309.0.PROD"]=self["webpackChunk:NRBA-1.309.0.PROD"]||[];r.forEach(t.bind(null,0)),r.push=t.bind(null,r.push.bind(r))})(),(()=>{"use strict";i(8374);var e=i(8362),t=i(860);const r=Object.values(t.K7);var n=i(163);var a=i(9908),s=i(1863),o=i(4261),c=i(1738);var d=i(1687),u=i(4234),l=i(5289),f=i(6154),g=i(944),p=i(384);const m=e=>f.RI&&!0===e?.privacy.cookies_enabled;function h(e){return!!(0,p.dV)().o.MO&&m(e)&&!0===e?.session_trace.enabled}var v=i(6389),b=i(7699);class y extends u.W{constructor(e,t){super(e.agentIdentifier,t),this.agentRef=e,this.abortHandler=void 0,this.featAggregate=void 0,this.loadedSuccessfully=void 0,this.onAggregateImported=new Promise(e=>{this.loadedSuccessfully=e}),this.deferred=Promise.resolve(),!1===e.init[this.featureName].autoStart?this.deferred=new Promise((t,r)=>{this.ee.on("manual-start-all",(0,v.J)(()=>{(0,d.Ak)(e.agentIdentifier,this.featureName),t()}))}):(0,d.Ak)(e.agentIdentifier,t)}importAggregator(e,t,r={}){if(this.featAggregate)return;const n=async()=>{let n;await this.deferred;try{if(m(e.init)){const{setupAgentSession:t}=await i.e(296).then(i.bind(i,3305));n=t(e)}}catch(e){(0,g.R)(20,e),this.ee.emit("internal-error",[e]),(0,a.p)(b.qh,[e],void 0,this.featureName,this.ee)}try{if(!this.#t(this.featureName,n,e.init))return(0,d.Ze)(this.agentIdentifier,this.featureName),void this.loadedSuccessfully(!1);const{Aggregate:i}=await t();this.featAggregate=new i(e,r),e.runtime.harvester.initializedAggregates.push(this.featAggregate),this.loadedSuccessfully(!0)}catch(e){(0,g.R)(34,e),this.abortHandler?.(),(0,d.Ze)(this.agentIdentifier,this.featureName,!0),this.loadedSuccessfully(!1),this.ee&&this.ee.abort()}};f.RI?(0,l.GG)(()=>n(),!0):n()}#t(e,r,n){if(this.blocked)return!1;switch(e){case t.K7.sessionReplay:return h(n)&&!!r;case t.K7.sessionTrace:return!!r;default:return!0}}}var _=i(6630),w=i(2614),x=i(3241);class R extends y{static featureName=_.T;constructor(e){var t;super(e,_.T),this.setupInspectionEvents(e.agentIdentifier),t=e,(0,c.Y)(o.Fw,function(e,r){"string"==typeof e&&("/"!==e.charAt(0)&&(e="/"+e),t.runtime.customTransaction=(r||"http://custom.transaction")+e,(0,a.p)(o.Pl+o.Fw,[(0,s.t)()],void 0,void 0,t.ee))},t),this.importAggregator(e,()=>i.e(296).then(i.bind(i,3943)))}setupInspectionEvents(e){const t=(t,r)=>{t&&(0,x.W)({agentIdentifier:e,timeStamp:t.timeStamp,loaded:"complete"===t.target.readyState,type:"window",name:r,data:t.target.location+""})};(0,l.sB)(e=>{t(e,"DOMContentLoaded")}),(0,l.GG)(e=>{t(e,"load")}),(0,l.Qr)(e=>{t(e,"navigate")}),this.ee.on(w.tS.UPDATE,(t,r)=>{(0,x.W)({agentIdentifier:e,type:"lifecycle",name:"session",data:r})})}}class k extends e.d{constructor(e){var t;(super(),f.gm)?(this.features={},(0,p.bQ)(this.agentIdentifier,this),this.desiredFeatures=new Set(e.features||[]),this.desiredFeatures.add(R),(0,n.j)(this,e,e.loaderType||"agent"),t=this,(0,c.Y)(o.cD,function(e,r,n=!1){if("string"==typeof e){if(["string","number","boolean"].includes(typeof r)||null===r)return(0,c.U)(t,e,r,o.cD,n);(0,g.R)(40,typeof r)}else(0,g.R)(39,typeof e)},t),function(e){(0,c.Y)(o.Dl,function(t,r=!1){if("string"!=typeof t&&null!==t)return void(0,g.R)(41,typeof t);const n=e.info.jsAttributes["enduser.id"];r&&null!=n&&n!==t?(0,a.p)(o.Pl+"setUserIdAndResetSession",[t],void 0,"session",e.ee):(0,c.U)(e,"enduser.id",t,o.Dl,!0)},e)}(this),function(e){(0,c.Y)(o.nb,function(t){if("string"==typeof t||null===t)return(0,c.U)(e,"application.version",t,o.nb,!1);(0,g.R)(42,typeof t)},e)}(this),function(e){(0,c.Y)(o.d3,function(){e.ee.emit("manual-start-all")},e)}(this),function(e){(0,c.Y)(o.Pv,function(t=!0){if("boolean"==typeof t){if((0,a.p)(o.Pl+o.Pv,[t],void 0,"session",e.ee),e.runtime.consented=t,t){const t=e.features.page_view_event;t.onAggregateImported.then(e=>{const r=t.featAggregate;e&&!r.sentRum&&r.sendRum()})}}else(0,g.R)(65,typeof t)},e)}(this),this.run()):(0,g.R)(21)}get config(){return{info:this.info,init:this.init,loader_config:this.loader_config,runtime:this.runtime}}get api(){return this}run(){try{const e=function(e){const t={};return r.forEach(r=>{t[r]=!!e[r]?.enabled}),t}(this.init),n=[...this.desiredFeatures];n.sort((e,r)=>t.P3[e.featureName]-t.P3[r.featureName]),n.forEach(r=>{if(!e[r.featureName]&&r.featureName!==t.K7.pageViewEvent)return;if(r.featureName===t.K7.spa)return void(0,g.R)(67);const n=function(e){switch(e){case t.K7.ajax:return[t.K7.jserrors];case t.K7.sessionTrace:return[t.K7.ajax,t.K7.pageViewEvent];case t.K7.sessionReplay:return[t.K7.sessionTrace];case t.K7.pageViewTiming:return[t.K7.pageViewEvent];default:return[]}}(r.featureName).filter(e=>!(e in this.features));n.length>0&&(0,g.R)(36,{targetFeature:r.featureName,missingDependencies:n}),this.features[r.featureName]=new r(this)})}catch(e){(0,g.R)(22,e);for(const e in this.features)this.features[e].abortHandler?.();const t=(0,p.Zm)();delete t.initializedAgents[this.agentIdentifier]?.features,delete this.sharedAggregator;return t.ee.get(this.agentIdentifier).abort(),!1}}}var A=i(2843),S=i(782);class T extends y{static featureName=S.T;constructor(e){super(e,S.T),f.RI&&((0,A.u)(()=>(0,a.p)("docHidden",[(0,s.t)()],void 0,S.T,this.ee),!0),(0,A.G)(()=>(0,a.p)("winPagehide",[(0,s.t)()],void 0,S.T,this.ee)),this.importAggregator(e,()=>i.e(296).then(i.bind(i,2117))))}}var E=i(3969);class j extends y{static featureName=E.TZ;constructor(e){super(e,E.TZ),f.RI&&document.addEventListener("securitypolicyviolation",e=>{(0,a.p)(E.xV,["Generic/CSPViolation/Detected"],void 0,this.featureName,this.ee)}),this.importAggregator(e,()=>i.e(296).then(i.bind(i,9623)))}}new k({features:[R,T,j],loaderType:"lite"})})()})();</script>
+	<link rel="pingback" href="https://tedstevensarcticcenter.org/xmlrpc.php" />
+
+	<script type="text/javascript">
+		document.documentElement.className = 'js';
+	</script>
+
+	<meta name='robots' content='index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' />
+<script type="text/javascript">
+			let jqueryParams=[],jQuery=function(r){return jqueryParams=[...jqueryParams,r],jQuery},$=function(r){return jqueryParams=[...jqueryParams,r],$};window.jQuery=jQuery,window.$=jQuery;let customHeadScripts=!1;jQuery.fn=jQuery.prototype={},$.fn=jQuery.prototype={},jQuery.noConflict=function(r){if(window.jQuery)return jQuery=window.jQuery,$=window.jQuery,customHeadScripts=!0,jQuery.noConflict},jQuery.ready=function(r){jqueryParams=[...jqueryParams,r]},$.ready=function(r){jqueryParams=[...jqueryParams,r]},jQuery.load=function(r){jqueryParams=[...jqueryParams,r]},$.load=function(r){jqueryParams=[...jqueryParams,r]},jQuery.fn.ready=function(r){jqueryParams=[...jqueryParams,r]},$.fn.ready=function(r){jqueryParams=[...jqueryParams,r]};</script>
+	<!-- This site is optimized with the Yoast SEO plugin v26.7 - https://yoast.com/wordpress/plugins/seo/ -->
+	<title>Executive Briefs - Ted Stevens Center</title>
+	<link rel="canonical" href="https://tedstevensarcticcenter.org/executive-briefs/" />
+	<meta property="og:locale" content="en_US" />
+	<meta property="og:type" content="article" />
+	<meta property="og:title" content="Executive Briefs - Ted Stevens Center" />
+	<meta property="og:url" content="https://tedstevensarcticcenter.org/executive-briefs/" />
+	<meta property="og:site_name" content="Ted Stevens Center" />
+	<meta property="article:modified_time" content="2026-01-28T14:24:27+00:00" />
+	<meta name="twitter:card" content="summary_large_image" />
+	<script type="application/ld+json" class="yoast-schema-graph">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://tedstevensarcticcenter.org/executive-briefs/","url":"https://tedstevensarcticcenter.org/executive-briefs/","name":"Executive Briefs - Ted Stevens Center","isPartOf":{"@id":"https://tedstevensarcticcenter.org/#website"},"datePublished":"2025-04-16T13:31:09+00:00","dateModified":"2026-01-28T14:24:27+00:00","breadcrumb":{"@id":"https://tedstevensarcticcenter.org/executive-briefs/#breadcrumb"},"inLanguage":"en-US","potentialAction":[{"@type":"ReadAction","target":["https://tedstevensarcticcenter.org/executive-briefs/"]}]},{"@type":"BreadcrumbList","@id":"https://tedstevensarcticcenter.org/executive-briefs/#breadcrumb","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://tedstevensarcticcenter.org/"},{"@type":"ListItem","position":2,"name":"Executive Briefs"}]},{"@type":"WebSite","@id":"https://tedstevensarcticcenter.org/#website","url":"https://tedstevensarcticcenter.org/","name":"Ted Stevens Center","description":"For Arctic Security Studies","potentialAction":[{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://tedstevensarcticcenter.org/?s={search_term_string}"},"query-input":{"@type":"PropertyValueSpecification","valueRequired":true,"valueName":"search_term_string"}}],"inLanguage":"en-US"}]}</script>
+	<!-- / Yoast SEO plugin. -->
+
+
+<link rel='dns-prefetch' href='//fonts.googleapis.com' />
+<link rel="alternate" type="application/rss+xml" title="Ted Stevens Center &raquo; Feed" href="https://tedstevensarcticcenter.org/feed/" />
+<link rel="alternate" type="application/rss+xml" title="Ted Stevens Center &raquo; Comments Feed" href="https://tedstevensarcticcenter.org/comments/feed/" />
+<link rel="alternate" type="text/calendar" title="Ted Stevens Center &raquo; iCal Feed" href="https://tedstevensarcticcenter.org/event/?ical=1" />
+<link rel="alternate" title="oEmbed (JSON)" type="application/json+oembed" href="https://tedstevensarcticcenter.org/wp-json/oembed/1.0/embed?url=https%3A%2F%2Ftedstevensarcticcenter.org%2Fexecutive-briefs%2F" />
+<link rel="alternate" title="oEmbed (XML)" type="text/xml+oembed" href="https://tedstevensarcticcenter.org/wp-json/oembed/1.0/embed?url=https%3A%2F%2Ftedstevensarcticcenter.org%2Fexecutive-briefs%2F&#038;format=xml" />
+<meta content="Divi Child v.4.21.2.1695827056" name="generator"/><style id='wp-emoji-styles-inline-css'>
+
+	img.wp-smiley, img.emoji {
+		display: inline !important;
+		border: none !important;
+		box-shadow: none !important;
+		height: 1em !important;
+		width: 1em !important;
+		margin: 0 0.07em !important;
+		vertical-align: -0.1em !important;
+		background: none !important;
+		padding: 0 !important;
+	}
+/*# sourceURL=wp-emoji-styles-inline-css */
+</style>
+<link rel='stylesheet' id='all-css-2' href='https://tedstevensarcticcenter.org/_static/??/wp-includes/css/dist/block-library/style.min.css,/wp-content/plugins/password-protected-categories/assets/css/ppc.css?m=1770142566' type='text/css' media='all' />
+
+<style id='global-styles-inline-css'>
+:root{--wp--preset--aspect-ratio--square: 1;--wp--preset--aspect-ratio--4-3: 4/3;--wp--preset--aspect-ratio--3-4: 3/4;--wp--preset--aspect-ratio--3-2: 3/2;--wp--preset--aspect-ratio--2-3: 2/3;--wp--preset--aspect-ratio--16-9: 16/9;--wp--preset--aspect-ratio--9-16: 9/16;--wp--preset--color--black: #000000;--wp--preset--color--cyan-bluish-gray: #abb8c3;--wp--preset--color--white: #ffffff;--wp--preset--color--pale-pink: #f78da7;--wp--preset--color--vivid-red: #cf2e2e;--wp--preset--color--luminous-vivid-orange: #ff6900;--wp--preset--color--luminous-vivid-amber: #fcb900;--wp--preset--color--light-green-cyan: #7bdcb5;--wp--preset--color--vivid-green-cyan: #00d084;--wp--preset--color--pale-cyan-blue: #8ed1fc;--wp--preset--color--vivid-cyan-blue: #0693e3;--wp--preset--color--vivid-purple: #9b51e0;--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple: linear-gradient(135deg,rgb(6,147,227) 0%,rgb(155,81,224) 100%);--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan: linear-gradient(135deg,rgb(122,220,180) 0%,rgb(0,208,130) 100%);--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange: linear-gradient(135deg,rgb(252,185,0) 0%,rgb(255,105,0) 100%);--wp--preset--gradient--luminous-vivid-orange-to-vivid-red: linear-gradient(135deg,rgb(255,105,0) 0%,rgb(207,46,46) 100%);--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray: linear-gradient(135deg,rgb(238,238,238) 0%,rgb(169,184,195) 100%);--wp--preset--gradient--cool-to-warm-spectrum: linear-gradient(135deg,rgb(74,234,220) 0%,rgb(151,120,209) 20%,rgb(207,42,186) 40%,rgb(238,44,130) 60%,rgb(251,105,98) 80%,rgb(254,248,76) 100%);--wp--preset--gradient--blush-light-purple: linear-gradient(135deg,rgb(255,206,236) 0%,rgb(152,150,240) 100%);--wp--preset--gradient--blush-bordeaux: linear-gradient(135deg,rgb(254,205,165) 0%,rgb(254,45,45) 50%,rgb(107,0,62) 100%);--wp--preset--gradient--luminous-dusk: linear-gradient(135deg,rgb(255,203,112) 0%,rgb(199,81,192) 50%,rgb(65,88,208) 100%);--wp--preset--gradient--pale-ocean: linear-gradient(135deg,rgb(255,245,203) 0%,rgb(182,227,212) 50%,rgb(51,167,181) 100%);--wp--preset--gradient--electric-grass: linear-gradient(135deg,rgb(202,248,128) 0%,rgb(113,206,126) 100%);--wp--preset--gradient--midnight: linear-gradient(135deg,rgb(2,3,129) 0%,rgb(40,116,252) 100%);--wp--preset--font-size--small: 13px;--wp--preset--font-size--medium: 20px;--wp--preset--font-size--large: 36px;--wp--preset--font-size--x-large: 42px;--wp--preset--spacing--20: 0.44rem;--wp--preset--spacing--30: 0.67rem;--wp--preset--spacing--40: 1rem;--wp--preset--spacing--50: 1.5rem;--wp--preset--spacing--60: 2.25rem;--wp--preset--spacing--70: 3.38rem;--wp--preset--spacing--80: 5.06rem;--wp--preset--shadow--natural: 6px 6px 9px rgba(0, 0, 0, 0.2);--wp--preset--shadow--deep: 12px 12px 50px rgba(0, 0, 0, 0.4);--wp--preset--shadow--sharp: 6px 6px 0px rgba(0, 0, 0, 0.2);--wp--preset--shadow--outlined: 6px 6px 0px -3px rgb(255, 255, 255), 6px 6px rgb(0, 0, 0);--wp--preset--shadow--crisp: 6px 6px 0px rgb(0, 0, 0);}:root { --wp--style--global--content-size: 823px;--wp--style--global--wide-size: 1080px; }:where(body) { margin: 0; }.wp-site-blocks > .alignleft { float: left; margin-right: 2em; }.wp-site-blocks > .alignright { float: right; margin-left: 2em; }.wp-site-blocks > .aligncenter { justify-content: center; margin-left: auto; margin-right: auto; }:where(.is-layout-flex){gap: 0.5em;}:where(.is-layout-grid){gap: 0.5em;}.is-layout-flow > .alignleft{float: left;margin-inline-start: 0;margin-inline-end: 2em;}.is-layout-flow > .alignright{float: right;margin-inline-start: 2em;margin-inline-end: 0;}.is-layout-flow > .aligncenter{margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > .alignleft{float: left;margin-inline-start: 0;margin-inline-end: 2em;}.is-layout-constrained > .alignright{float: right;margin-inline-start: 2em;margin-inline-end: 0;}.is-layout-constrained > .aligncenter{margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > :where(:not(.alignleft):not(.alignright):not(.alignfull)){max-width: var(--wp--style--global--content-size);margin-left: auto !important;margin-right: auto !important;}.is-layout-constrained > .alignwide{max-width: var(--wp--style--global--wide-size);}body .is-layout-flex{display: flex;}.is-layout-flex{flex-wrap: wrap;align-items: center;}.is-layout-flex > :is(*, div){margin: 0;}body .is-layout-grid{display: grid;}.is-layout-grid > :is(*, div){margin: 0;}body{padding-top: 0px;padding-right: 0px;padding-bottom: 0px;padding-left: 0px;}:root :where(.wp-element-button, .wp-block-button__link){background-color: #32373c;border-width: 0;color: #fff;font-family: inherit;font-size: inherit;font-style: inherit;font-weight: inherit;letter-spacing: inherit;line-height: inherit;padding-top: calc(0.667em + 2px);padding-right: calc(1.333em + 2px);padding-bottom: calc(0.667em + 2px);padding-left: calc(1.333em + 2px);text-decoration: none;text-transform: inherit;}.has-black-color{color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-color{color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-color{color: var(--wp--preset--color--white) !important;}.has-pale-pink-color{color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-color{color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-color{color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-color{color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-color{color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-color{color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-color{color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-color{color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-color{color: var(--wp--preset--color--vivid-purple) !important;}.has-black-background-color{background-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-background-color{background-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-background-color{background-color: var(--wp--preset--color--white) !important;}.has-pale-pink-background-color{background-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-background-color{background-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-background-color{background-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-background-color{background-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-background-color{background-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-background-color{background-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-background-color{background-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-background-color{background-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-background-color{background-color: var(--wp--preset--color--vivid-purple) !important;}.has-black-border-color{border-color: var(--wp--preset--color--black) !important;}.has-cyan-bluish-gray-border-color{border-color: var(--wp--preset--color--cyan-bluish-gray) !important;}.has-white-border-color{border-color: var(--wp--preset--color--white) !important;}.has-pale-pink-border-color{border-color: var(--wp--preset--color--pale-pink) !important;}.has-vivid-red-border-color{border-color: var(--wp--preset--color--vivid-red) !important;}.has-luminous-vivid-orange-border-color{border-color: var(--wp--preset--color--luminous-vivid-orange) !important;}.has-luminous-vivid-amber-border-color{border-color: var(--wp--preset--color--luminous-vivid-amber) !important;}.has-light-green-cyan-border-color{border-color: var(--wp--preset--color--light-green-cyan) !important;}.has-vivid-green-cyan-border-color{border-color: var(--wp--preset--color--vivid-green-cyan) !important;}.has-pale-cyan-blue-border-color{border-color: var(--wp--preset--color--pale-cyan-blue) !important;}.has-vivid-cyan-blue-border-color{border-color: var(--wp--preset--color--vivid-cyan-blue) !important;}.has-vivid-purple-border-color{border-color: var(--wp--preset--color--vivid-purple) !important;}.has-vivid-cyan-blue-to-vivid-purple-gradient-background{background: var(--wp--preset--gradient--vivid-cyan-blue-to-vivid-purple) !important;}.has-light-green-cyan-to-vivid-green-cyan-gradient-background{background: var(--wp--preset--gradient--light-green-cyan-to-vivid-green-cyan) !important;}.has-luminous-vivid-amber-to-luminous-vivid-orange-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-amber-to-luminous-vivid-orange) !important;}.has-luminous-vivid-orange-to-vivid-red-gradient-background{background: var(--wp--preset--gradient--luminous-vivid-orange-to-vivid-red) !important;}.has-very-light-gray-to-cyan-bluish-gray-gradient-background{background: var(--wp--preset--gradient--very-light-gray-to-cyan-bluish-gray) !important;}.has-cool-to-warm-spectrum-gradient-background{background: var(--wp--preset--gradient--cool-to-warm-spectrum) !important;}.has-blush-light-purple-gradient-background{background: var(--wp--preset--gradient--blush-light-purple) !important;}.has-blush-bordeaux-gradient-background{background: var(--wp--preset--gradient--blush-bordeaux) !important;}.has-luminous-dusk-gradient-background{background: var(--wp--preset--gradient--luminous-dusk) !important;}.has-pale-ocean-gradient-background{background: var(--wp--preset--gradient--pale-ocean) !important;}.has-electric-grass-gradient-background{background: var(--wp--preset--gradient--electric-grass) !important;}.has-midnight-gradient-background{background: var(--wp--preset--gradient--midnight) !important;}.has-small-font-size{font-size: var(--wp--preset--font-size--small) !important;}.has-medium-font-size{font-size: var(--wp--preset--font-size--medium) !important;}.has-large-font-size{font-size: var(--wp--preset--font-size--large) !important;}.has-x-large-font-size{font-size: var(--wp--preset--font-size--x-large) !important;}
+/*# sourceURL=global-styles-inline-css */
+</style>
+
+<link rel='stylesheet' id='et-divi-open-sans-css' href='https://fonts.googleapis.com/css?family=Open+Sans:300italic,400italic,600italic,700italic,800italic,400,300,600,700,800&#038;subset=cyrillic,cyrillic-ext,greek,greek-ext,hebrew,latin,latin-ext,vietnamese&#038;display=swap' media='all' />
+<link rel='stylesheet' id='all-css-4' href='https://tedstevensarcticcenter.org/wp-content/plugins/divi-event-calendar-module/styles/style.min.css?m=1765464037g' type='text/css' media='all' />
+<style id='posts-table-pro-head-inline-css'>
+table.posts-data-table { visibility: hidden; }
+/*# sourceURL=posts-table-pro-head-inline-css */
+</style>
+<link rel='stylesheet' id='all-css-6' href='https://tedstevensarcticcenter.org/_static/??-eJytj00OgkAMhS/kUI2IbowLvIFeYBgK1Myf0yJyeyFujQtx17x878srDFGZ4AW9QLR9S57B6hETqw5TQFaaGV1lEeZDGAwzNFND6QE5OMwc+WwKV/CT6nbvMY1ZDAMmobjQ5nTrqSGjYoh9XCDSnpyWPz1XPdlSjWmhzYT0eZB06JDhTA8CltGiYtFC5ht8vZQzX3Zk63dpJk/uuNkXu7zI19vDC9lpzC4=' type='text/css' media='all' />
+<script type="text/javascript" id="jquery-js-after">
+/* <![CDATA[ */
+jqueryParams.length&&$.each(jqueryParams,function(e,r){if("function"==typeof r){var n=String(r);n.replace("$","jQuery");var a=new Function("return "+n)();$(document).ready(a)}});
+//# sourceURL=jquery-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJx9jEEKwjAQRS9kMlbUrMSzpO2nTphMayZBe3sVuuhK+PD+4vHotTjWQdoIo/Tds6GsG3xm9ckO9E9ymacSK/byMGuFVlqkTaxGElcUcw+UGeaiGXIvoN+pu6Lv3yY8omyte751IRy78+lyDekDxNg/Sw==" ></script><link rel="https://api.w.org/" href="https://tedstevensarcticcenter.org/wp-json/" /><link rel="alternate" title="JSON" type="application/json" href="https://tedstevensarcticcenter.org/wp-json/wp/v2/pages/3494" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="https://tedstevensarcticcenter.org/xmlrpc.php?rsd" />
+<meta name="generator" content="WordPress 6.9.1" />
+<link rel='shortlink' href='https://tedstevensarcticcenter.org/?p=3494' />
+<meta name="tec-api-version" content="v1"><meta name="tec-api-origin" content="https://tedstevensarcticcenter.org"><link rel="alternate" href="https://tedstevensarcticcenter.org/wp-json/tribe/events/v1/" /><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" /><link rel="icon" href="https://tedstevensarcticcenter.org/wp-content/uploads/2023/09/TedStevens_Logo_v2.1_Color-300x300-1.png?w=32" sizes="32x32" />
+<link rel="icon" href="https://tedstevensarcticcenter.org/wp-content/uploads/2023/09/TedStevens_Logo_v2.1_Color-300x300-1.png?w=192" sizes="192x192" />
+<link rel="apple-touch-icon" href="https://tedstevensarcticcenter.org/wp-content/uploads/2023/09/TedStevens_Logo_v2.1_Color-300x300-1.png?w=180" />
+<meta name="msapplication-TileImage" content="https://tedstevensarcticcenter.org/wp-content/uploads/2023/09/TedStevens_Logo_v2.1_Color-300x300-1.png?w=270" />
+<style id="et-divi-customizer-global-cached-inline-styles">body,.et_pb_column_1_2 .et_quote_content blockquote cite,.et_pb_column_1_2 .et_link_content a.et_link_main_url,.et_pb_column_1_3 .et_quote_content blockquote cite,.et_pb_column_3_8 .et_quote_content blockquote cite,.et_pb_column_1_4 .et_quote_content blockquote cite,.et_pb_blog_grid .et_quote_content blockquote cite,.et_pb_column_1_3 .et_link_content a.et_link_main_url,.et_pb_column_3_8 .et_link_content a.et_link_main_url,.et_pb_column_1_4 .et_link_content a.et_link_main_url,.et_pb_blog_grid .et_link_content a.et_link_main_url,body .et_pb_bg_layout_light .et_pb_post p,body .et_pb_bg_layout_dark .et_pb_post p{font-size:16px}.et_pb_slide_content,.et_pb_best_value{font-size:18px}body{color:#6d6d6d}h1,h2,h3,h4,h5,h6{color:#052735}#et_search_icon:hover,.mobile_menu_bar:before,.mobile_menu_bar:after,.et_toggle_slide_menu:after,.et-social-icon a:hover,.et_pb_sum,.et_pb_pricing li a,.et_pb_pricing_table_button,.et_overlay:before,.entry-summary p.price ins,.et_pb_member_social_links a:hover,.et_pb_widget li a:hover,.et_pb_filterable_portfolio .et_pb_portfolio_filters li a.active,.et_pb_filterable_portfolio .et_pb_portofolio_pagination ul li a.active,.et_pb_gallery .et_pb_gallery_pagination ul li a.active,.wp-pagenavi span.current,.wp-pagenavi a:hover,.nav-single a,.tagged_as a,.posted_in a{color:#052735}.et_pb_contact_submit,.et_password_protected_form .et_submit_button,.et_pb_bg_layout_light .et_pb_newsletter_button,.comment-reply-link,.form-submit .et_pb_button,.et_pb_bg_layout_light .et_pb_promo_button,.et_pb_bg_layout_light .et_pb_more_button,.et_pb_contact p input[type="checkbox"]:checked+label i:before,.et_pb_bg_layout_light.et_pb_module.et_pb_button{color:#052735}.footer-widget h4{color:#052735}.et-search-form,.nav li ul,.et_mobile_menu,.footer-widget li:before,.et_pb_pricing li:before,blockquote{border-color:#052735}.et_pb_counter_amount,.et_pb_featured_table .et_pb_pricing_heading,.et_quote_content,.et_link_content,.et_audio_content,.et_pb_post_slider.et_pb_bg_layout_dark,.et_slide_in_menu_container,.et_pb_contact p input[type="radio"]:checked+label i:before{background-color:#052735}a{color:#3b748b}#main-header,#main-header .nav li ul,.et-search-form,#main-header .et_mobile_menu{background-color:#052735}#main-header .nav li ul{background-color:#3b748b}.nav li ul{border-color:#f8f8f8}.et_secondary_nav_enabled #page-container #top-header{background-color:#194c60!important}#et-secondary-nav li ul{background-color:#194c60}#et-secondary-nav li ul{background-color:#2ea3f2}.et_header_style_centered .mobile_nav .select_page,.et_header_style_split .mobile_nav .select_page,.et_nav_text_color_light #top-menu>li>a,.et_nav_text_color_dark #top-menu>li>a,#top-menu a,.et_mobile_menu li a,.et_nav_text_color_light .et_mobile_menu li a,.et_nav_text_color_dark .et_mobile_menu li a,#et_search_icon:before,.et_search_form_container input,span.et_close_search_field:after,#et-top-navigation .et-cart-info{color:#ffffff}.et_search_form_container input::-moz-placeholder{color:#ffffff}.et_search_form_container input::-webkit-input-placeholder{color:#ffffff}.et_search_form_container input:-ms-input-placeholder{color:#ffffff}#top-menu li a{font-size:12px}body.et_vertical_nav .container.et_search_form_container .et-search-form input{font-size:12px!important}#top-menu li.current-menu-ancestor>a,#top-menu li.current-menu-item>a,#top-menu li.current_page_item>a{color:#f8f8f8}.footer-widget,.footer-widget li,.footer-widget li a,#footer-info{font-size:14px}.footer-widget .et_pb_widget div,.footer-widget .et_pb_widget ul,.footer-widget .et_pb_widget ol,.footer-widget .et_pb_widget label{line-height:1.7em}#et-footer-nav .bottom-nav li.current-menu-item a{color:#2ea3f2}#footer-bottom{background-color:#000000}#footer-info,#footer-info a{color:#ffffff}#footer-bottom .et-social-icon a{font-size:14px}#footer-bottom .et-social-icon a{color:#ffffff}body .et_pb_button{background-color:#194c60;border-width:0px!important;border-radius:8px}body.et_pb_button_helper_class .et_pb_button,body.et_pb_button_helper_class .et_pb_module.et_pb_button{color:#ffffff}body .et_pb_bg_layout_light.et_pb_button:hover,body .et_pb_bg_layout_light .et_pb_button:hover,body .et_pb_button:hover{border-radius:0px}body.home-posts #left-area .et_pb_post h2,body.archive #left-area .et_pb_post h2,body.search #left-area .et_pb_post h2,body.single .et_post_meta_wrapper h1{font-weight:bold;font-style:normal;text-transform:none;text-decoration:none}@media only screen and (min-width:981px){#main-footer .footer-widget h4,#main-footer .widget_block h1,#main-footer .widget_block h2,#main-footer .widget_block h3,#main-footer .widget_block h4,#main-footer .widget_block h5,#main-footer .widget_block h6{font-size:18px}.et_header_style_left #et-top-navigation,.et_header_style_split #et-top-navigation{padding:30px 0 0 0}.et_header_style_left #et-top-navigation nav>ul>li>a,.et_header_style_split #et-top-navigation nav>ul>li>a{padding-bottom:30px}.et_header_style_split .centered-inline-logo-wrap{width:60px;margin:-60px 0}.et_header_style_split .centered-inline-logo-wrap #logo{max-height:60px}.et_pb_svg_logo.et_header_style_split .centered-inline-logo-wrap #logo{height:60px}.et_header_style_centered #top-menu>li>a{padding-bottom:11px}.et_header_style_slide #et-top-navigation,.et_header_style_fullscreen #et-top-navigation{padding:21px 0 21px 0!important}.et_header_style_centered #main-header .logo_container{height:60px}#logo{max-height:88%}.et_pb_svg_logo #logo{height:88%}.et_header_style_centered.et_hide_primary_logo #main-header:not(.et-fixed-header) .logo_container,.et_header_style_centered.et_hide_fixed_logo #main-header.et-fixed-header .logo_container{height:10.8px}.et_header_style_left .et-fixed-header #et-top-navigation,.et_header_style_split .et-fixed-header #et-top-navigation{padding:30px 0 0 0}.et_header_style_left .et-fixed-header #et-top-navigation nav>ul>li>a,.et_header_style_split .et-fixed-header #et-top-navigation nav>ul>li>a{padding-bottom:30px}.et_header_style_centered header#main-header.et-fixed-header .logo_container{height:60px}.et_header_style_split #main-header.et-fixed-header .centered-inline-logo-wrap{width:60px;margin:-60px 0}.et_header_style_split .et-fixed-header .centered-inline-logo-wrap #logo{max-height:60px}.et_pb_svg_logo.et_header_style_split .et-fixed-header .centered-inline-logo-wrap #logo{height:60px}.et_header_style_slide .et-fixed-header #et-top-navigation,.et_header_style_fullscreen .et-fixed-header #et-top-navigation{padding:21px 0 21px 0!important}.et_fixed_nav #page-container .et-fixed-header#top-header{background-color:#194c60!important}.et_fixed_nav #page-container .et-fixed-header#top-header #et-secondary-nav li ul{background-color:#194c60}.et-fixed-header #top-menu a,.et-fixed-header #et_search_icon:before,.et-fixed-header #et_top_search .et-search-form input,.et-fixed-header .et_search_form_container input,.et-fixed-header .et_close_search_field:after,.et-fixed-header #et-top-navigation .et-cart-info{color:#ffffff!important}.et-fixed-header .et_search_form_container input::-moz-placeholder{color:#ffffff!important}.et-fixed-header .et_search_form_container input::-webkit-input-placeholder{color:#ffffff!important}.et-fixed-header .et_search_form_container input:-ms-input-placeholder{color:#ffffff!important}.et-fixed-header #top-menu li.current-menu-ancestor>a,.et-fixed-header #top-menu li.current-menu-item>a,.et-fixed-header #top-menu li.current_page_item>a{color:#f8f8f8!important}}@media only screen and (min-width:1350px){.et_pb_row{padding:27px 0}.et_pb_section{padding:54px 0}.single.et_pb_pagebuilder_layout.et_full_width_page .et_post_meta_wrapper{padding-top:81px}.et_pb_fullwidth_section{padding:0}}h1,h1.et_pb_contact_main_title,.et_pb_title_container h1{font-size:36px}h2,.product .related h2,.et_pb_column_1_2 .et_quote_content blockquote p{font-size:30px}h3{font-size:26px}h4,.et_pb_circle_counter h3,.et_pb_number_counter h3,.et_pb_column_1_3 .et_pb_post h2,.et_pb_column_1_4 .et_pb_post h2,.et_pb_blog_grid h2,.et_pb_column_1_3 .et_quote_content blockquote p,.et_pb_column_3_8 .et_quote_content blockquote p,.et_pb_column_1_4 .et_quote_content blockquote p,.et_pb_blog_grid .et_quote_content blockquote p,.et_pb_column_1_3 .et_link_content h2,.et_pb_column_3_8 .et_link_content h2,.et_pb_column_1_4 .et_link_content h2,.et_pb_blog_grid .et_link_content h2,.et_pb_column_1_3 .et_audio_content h2,.et_pb_column_3_8 .et_audio_content h2,.et_pb_column_1_4 .et_audio_content h2,.et_pb_blog_grid .et_audio_content h2,.et_pb_column_3_8 .et_pb_audio_module_content h2,.et_pb_column_1_3 .et_pb_audio_module_content h2,.et_pb_gallery_grid .et_pb_gallery_item h3,.et_pb_portfolio_grid .et_pb_portfolio_item h2,.et_pb_filterable_portfolio_grid .et_pb_portfolio_item h2{font-size:21px}h5{font-size:19px}h6{font-size:16px}.et_pb_slide_description .et_pb_slide_title{font-size:55px}.et_pb_gallery_grid .et_pb_gallery_item h3,.et_pb_portfolio_grid .et_pb_portfolio_item h2,.et_pb_filterable_portfolio_grid .et_pb_portfolio_item h2,.et_pb_column_1_4 .et_pb_audio_module_content h2{font-size:19px}h1,h1.et_pb_contact_main_title,.et_pb_title_container h1{font-weight:700}h2,.product .related h2,.et_pb_column_1_2 .et_quote_content blockquote p{font-weight:700}h3{font-weight:700}h4,.et_pb_circle_counter h3,.et_pb_number_counter h3,.et_pb_column_1_3 .et_pb_post h2,.et_pb_column_1_4 .et_pb_post h2,.et_pb_blog_grid h2,.et_pb_column_1_3 .et_quote_content blockquote p,.et_pb_column_3_8 .et_quote_content blockquote p,.et_pb_column_1_4 .et_quote_content blockquote p,.et_pb_blog_grid .et_quote_content blockquote p,.et_pb_column_1_3 .et_link_content h2,.et_pb_column_3_8 .et_link_content h2,.et_pb_column_1_4 .et_link_content h2,.et_pb_blog_grid .et_link_content h2,.et_pb_column_1_3 .et_audio_content h2,.et_pb_column_3_8 .et_audio_content h2,.et_pb_column_1_4 .et_audio_content h2,.et_pb_blog_grid .et_audio_content h2,.et_pb_column_3_8 .et_pb_audio_module_content h2,.et_pb_column_1_3 .et_pb_audio_module_content h2,.et_pb_gallery_grid .et_pb_gallery_item h3,.et_pb_portfolio_grid .et_pb_portfolio_item h2,.et_pb_filterable_portfolio_grid .et_pb_portfolio_item h2{font-weight:700}h5{font-weight:700}h6{font-weight:700}.et_pb_slide_description .et_pb_slide_title{font-weight:700}.et_pb_gallery_grid .et_pb_gallery_item h3,.et_pb_portfolio_grid .et_pb_portfolio_item h2,.et_pb_filterable_portfolio_grid .et_pb_portfolio_item h2,.et_pb_column_1_4 .et_pb_audio_module_content h2{font-weight:700}@media only screen and (max-width:980px){#main-header,#main-header .nav li ul,.et-search-form,#main-header .et_mobile_menu{background-color:#052634}.et_header_style_centered .mobile_nav .select_page,.et_header_style_split .mobile_nav .select_page,.et_mobile_menu li a,.mobile_menu_bar:before,.et_nav_text_color_light #top-menu>li>a,.et_nav_text_color_dark #top-menu>li>a,#top-menu a,.et_mobile_menu li a,#et_search_icon:before,#et_top_search .et-search-form input,.et_search_form_container input,#et-top-navigation .et-cart-info{color:rgba(255,255,255,0.6)}.et_close_search_field:after{color:rgba(255,255,255,0.6)!important}.et_search_form_container input::-moz-placeholder{color:rgba(255,255,255,0.6)}.et_search_form_container input::-webkit-input-placeholder{color:rgba(255,255,255,0.6)}.et_search_form_container input:-ms-input-placeholder{color:rgba(255,255,255,0.6)}.et_pb_section{padding:40px 0}.et_pb_section.et_pb_fullwidth_section{padding:0}.et_pb_row,.et_pb_column .et_pb_row_inner{padding:20px 0}}.et_mobile_menu li a{padding:4px 0%!important}.et_pb_text_0 h1,.et_pb_text_3 h1,.et_pb_text_1 h1,.et_pb_text_6 h1{font-weight:800;color:#052735!important;text-align:left}.et_pb_text_6 h2,.et_pb_text_0 h2,.et_pb_text_3 h2,.et_pb_text_1 h2{font-weight:700;font-size:34px;color:#052735!important}.et_pb_text_1 h3,.et_pb_text_0 h3,.et_pb_text_3 h3,.et_pb_text_4 h3,.et_pb_text_2 h3{font-weight:700;color:#3b748b!important}h3{font-weight:700}.et_pb_text_7 h3{font-weight:700;font-size:28px;color:#FFFFFF!important}weburl-ecs-icon:before{display:none}.et_pb_text_1 span{text-transform:normal!important}h1.entry-title{line-height:1.25em}.single .et_pb_post{margin-bottom:0}.single .post{padding-bottom:0}.tsc-executive-briefs footer{display:none}.tsc-executive-briefs-old tbody tr:nth-child(-n+3){display:none}.tsc-news-standard-height article.et_pb_post{min-height:600px}.sed-blog-post .et_pb_post{min-height:340px!important}@media (min-width:981px){.dt-4-columns-blog .et_pb_salvattore_content[data-columns]::before{content:'4 .column.size-1of4'!important}.dt-4-columns-blog .column.size-1of4{width:24%!important;margin-right:1%}.dt-4-columns-blog .et_pb_post{margin-bottom:11px}}body .et_pb_button{color:#F8F8F8!important;border-width:1px!important;border-color:#ffffff!important;border-radius:7px;font-size:16px;background-image:linear-gradient(180deg,#3b748b 0%,#052735 100%);background-color:rgba(11,61,76,0.29)}</style><link rel='stylesheet' id='all-css-0' href='https://tedstevensarcticcenter.org/_static/??-eJy9ktFuwyAMRX9o1Gu0LU/TvsXBXurNMQgTVfn70UqRElV7TJ/wBa6PLwKuOcRkla1C1nkUc6AU56ltBJWhYFlCLgmIMxuxRWGHAYt1j/diKgzoztXhx8FZOdZuXU+T2Cm6v8BRzNYcSHMYi9CxpJYuX1JNfpXMm/L4jHsy8TfOWoP/iu3E8x674qB8eGbCinfStnxOSK/LjbVyxKLOxPepJibB9rtv/p3IiguXoDxiXHZj/mtvZ1u9mr6mz3Pfv57fuveP/g9CCWYy' type='text/css' media='all' />
+
+</head>
+<body class="wp-singular page-template-default page page-id-3494 wp-theme-Divi wp-child-theme-TSCDiviChild tribe-no-js et_pb_button_helper_class et_fixed_nav et_show_nav et_secondary_nav_enabled et_secondary_nav_only_menu et_primary_nav_dropdown_animation_fade et_secondary_nav_dropdown_animation_fade et_header_style_left et_pb_footer_columns4 et_cover_background et_pb_gutter et_pb_gutters3 et_pb_pagebuilder_layout et_no_sidebar et_divi_theme et-db">
+	<div id="page-container">
+
+					<div id="top-header">
+			<div class="container clearfix">
+
+			
+				<div id="et-secondary-menu">
+				<ul id="et-secondary-nav" class="menu"><li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2519"><a href="https://tedstevensarcticcenter.org/registration/">Registration</a></li>
+<li class="menu-item menu-item-type-custom menu-item-object-custom menu-item-2502"><a href="https://globalnetplatform.org">GlobalNet</a></li>
+<li class="menu-item menu-item-type-post_type menu-item-object-page menu-item-4875"><a href="https://tedstevensarcticcenter.org/alumni/">Alumni</a></li>
+</ul>				</div>
+
+			</div>
+		</div>
+		
+	
+			<header id="main-header" data-height-onload="60">
+			<div class="container clearfix et_menu_container">
+							<div class="logo_container">
+					<span class="logo_helper"></span>
+					<a href="https://tedstevensarcticcenter.org/">
+						<img src="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/horiz-TedStevens_Logo_white-text-location.png" width="785" height="230" alt="Ted Stevens Center" id="logo" data-height-percentage="88" />
+					</a>
+				</div>
+							<div id="et-top-navigation" data-height="60" data-fixed-height="60">
+											<nav id="top-menu-nav">
+						<ul id="top-menu" class="nav"><li id="menu-item-56" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-has-children menu-item-56"><a href="#">About</a>
+<ul class="sub-menu">
+	<li id="menu-item-61" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-61"><a href="https://tedstevensarcticcenter.org/about-the-ted-stevens-center-for-arctic-security-studies/">About the Ted Stevens Center for Arctic Security Studies</a></li>
+	<li id="menu-item-1692" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1692"><a href="https://tedstevensarcticcenter.org/staff-members/">Staff Members</a></li>
+	<li id="menu-item-3424" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-3424"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Ted-Stevens-Center-Fact-Sheet.pdf">Fact Sheet</a></li>
+	<li id="menu-item-4570" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-4570"><a href="https://tedstevensarcticcenter.org/employment/">Employment</a></li>
+	<li id="menu-item-1602" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1602"><a href="https://tedstevensarcticcenter.org/contact/">Contact Us</a></li>
+</ul>
+</li>
+<li id="menu-item-2841" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-2841"><a href="https://tedstevensarcticcenter.org/education/">Education</a>
+<ul class="sub-menu">
+	<li id="menu-item-2515" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2515"><a href="https://tedstevensarcticcenter.org/courses-seminars/">Courses &amp; Seminars</a></li>
+	<li id="menu-item-2513" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2513"><a href="https://tedstevensarcticcenter.org/fellowships-interns/">Fellowships &amp; Interns</a></li>
+	<li id="menu-item-2512" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2512"><a href="https://tedstevensarcticcenter.org/faculty-staff/">Faculty &amp; Staff</a></li>
+</ul>
+</li>
+<li id="menu-item-64" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-ancestor current_page_ancestor menu-item-has-children menu-item-64"><a href="https://tedstevensarcticcenter.org/research/">Research</a>
+<ul class="sub-menu">
+	<li id="menu-item-296" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-296"><a href="https://tedstevensarcticcenter.org/journal-of-arctic-security/">Journal of Arctic Security</a></li>
+	<li id="menu-item-3179" class="menu-item menu-item-type-custom menu-item-object-custom current-menu-ancestor current-menu-parent menu-item-has-children menu-item-3179"><a href="#">Reports and Papers</a>
+	<ul class="sub-menu">
+		<li id="menu-item-2924" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2924"><a href="https://tedstevensarcticcenter.org/conference-workshop-reports/">Conference &#038; Workshop Reports</a></li>
+		<li id="menu-item-3509" class="menu-item menu-item-type-post_type menu-item-object-page current-menu-item page_item page-item-3494 current_page_item menu-item-3509"><a href="https://tedstevensarcticcenter.org/executive-briefs/" aria-current="page">Executive Briefs</a></li>
+		<li id="menu-item-2898" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2898"><a href="https://tedstevensarcticcenter.org/journal-articles/">Journal Articles</a></li>
+		<li id="menu-item-2700" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2700"><a href="https://tedstevensarcticcenter.org/operational-analyses/">Operational Analyses</a></li>
+	</ul>
+</li>
+	<li id="menu-item-69" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-69"><a href="https://tedstevensarcticcenter.org/ice-ppr-u-s-sawg/">ICE-PPR U.S. SAWG</a></li>
+</ul>
+</li>
+<li id="menu-item-63" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-63"><a href="https://tedstevensarcticcenter.org/engagement/">Engagement</a>
+<ul class="sub-menu">
+	<li id="menu-item-59" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-59"><a href="https://tedstevensarcticcenter.org/events/">Regional Security Dialogues</a>
+	<ul class="sub-menu">
+		<li id="menu-item-5251" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-5251"><a href="https://tedstevensarcticcenter.org/arctic-pacific-security-dialogue/">Arctic-Pacific Security Dialogue</a></li>
+		<li id="menu-item-5213" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-5213"><a href="https://tedstevensarcticcenter.org/high-north-security-dialogue/">High North Security Dialogue</a></li>
+		<li id="menu-item-5255" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-5255"><a href="https://tedstevensarcticcenter.org/north-american-arctic-security-dialogue/">North American Arctic Security Dialogue</a></li>
+	</ul>
+</li>
+	<li id="menu-item-5377" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-5377"><a href="https://tedstevensarcticcenter.org/anchorage-security-and-defense-dialogue/">Anchorage Security and Defense Dialogue</a></li>
+	<li id="menu-item-5179" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-5179"><a href="https://tedstevensarcticcenter.org/arctic-chairs/">Arctic Chairs</a></li>
+	<li id="menu-item-2543" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-has-children menu-item-2543"><a href="https://tedstevensarcticcenter.org/digital-programs/">Digital Programs</a>
+	<ul class="sub-menu">
+		<li id="menu-item-2571" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2571"><a href="https://tedstevensarcticcenter.org/arctic-connnections/">Arctic Connections</a></li>
+		<li id="menu-item-4082" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-4082"><a href="https://tedstevensarcticcenter.org/arctic-security-update/">Arctic Security Update</a></li>
+	</ul>
+</li>
+	<li id="menu-item-5285" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-5285"><a href="https://tedstevensarcticcenter.org/arctic-security-field-seminars/">Arctic Security Field Seminars</a></li>
+	<li id="menu-item-3529" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-3529"><a href="https://tedstevensarcticcenter.org/strategic-relationships/">Strategic Relationships</a></li>
+</ul>
+</li>
+<li id="menu-item-57" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-has-children menu-item-57"><a href="#">News</a>
+<ul class="sub-menu">
+	<li id="menu-item-67" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-67"><a href="https://tedstevensarcticcenter.org/stevens-center-news/">Stevens Center News</a></li>
+	<li id="menu-item-1515" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1515"><a href="https://tedstevensarcticcenter.org/monthly-bulletins/">Monthly Bulletins</a></li>
+</ul>
+</li>
+<li id="menu-item-58" class="menu-item menu-item-type-custom menu-item-object-custom menu-item-has-children menu-item-58"><a href="#">Resources</a>
+<ul class="sub-menu">
+	<li id="menu-item-1747" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-1747"><a href="https://tedstevensarcticcenter.org/annual-report/">Annual Report</a></li>
+	<li id="menu-item-2546" class="menu-item menu-item-type-post_type menu-item-object-page menu-item-2546"><a href="https://tedstevensarcticcenter.org/arctic-references/">Arctic References</a></li>
+</ul>
+</li>
+</ul>						</nav>
+					
+					
+					
+											<div id="et_top_search">
+							<span id="et_search_icon"></span>
+						</div>
+					
+					<div id="et_mobile_nav_menu">
+				<div class="mobile_nav closed">
+					<span class="select_page">Select Page</span>
+					<span class="mobile_menu_bar mobile_menu_bar_toggle"></span>
+				</div>
+			</div>				</div> <!-- #et-top-navigation -->
+			</div> <!-- .container -->
+						<div class="et_search_outer">
+				<div class="container et_search_form_container">
+					<form role="search" method="get" class="et-search-form" action="https://tedstevensarcticcenter.org/">
+					<input type="search" class="et-search-field" placeholder="Search &hellip;" value="" name="s" title="Search for:" />					</form>
+					<span class="et_close_search_field"></span>
+				</div>
+			</div>
+					</header> <!-- #main-header -->
+			<div id="et-main-area">
+	
+<div id="main-content">
+
+
+			
+				<article id="post-3494" class="post-3494 page type-page status-publish hentry">
+
+				
+					<div class="entry-content">
+					<div class="et-l et-l--post">
+			<div class="et_builder_inner_content et_pb_gutters3">
+		<div class="et_pb_section et_pb_section_0 et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_0">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_0  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_0  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h1>Executive Briefs</h1></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div><div class="et_pb_section et_pb_section_1 et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_1">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_1  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_1  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner">Our Executive Briefs deliver quick, impactful insights on emerging Arctic security issues, designed for decision-makers who need to stay informed without the deep dive. These concise analyses cut through complexity, offering clear take-aways and strategic implications to support timely and effective policymaking. </div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div><div class="et_pb_row et_pb_row_2">
+				<div class="et_pb_column et_pb_column_4_4 et_pb_column_2  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_code et_pb_code_0 tsc-monthly-bulletins tsc-executive-briefs">
+				
+				
+				
+				
+				<div class="et_pb_code_inner"><div id="dlp_grid_1fe143c01b530829_1" class="dlp-grid-container"><header class="dlp-grid-header dlp-grid-above dlp-grid-controls"></header><div class="dlp-grid-documents grid-columns columns-3"><div class="dlp-grid-card dlp-document-governance-of-space-warfare-for-arctic-security"><div class="dlp-grid-card-inner">
+<div class="dlp-grid-card-featured-img">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome-1.jpg"><img fetchpriority="high" decoding="async" width="791" height="1024" src="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome-1.jpg?w=791" class="" alt="Governance of Space Warfare for Arctic Security" title="Governance of Space Warfare for Arctic Security" sizes="(max-width: 530px) 791px, 232px" srcset="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome-1.jpg?w=791 791w, https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome-1.jpg?w=232 232w" data-caption="Governance of Space Warfare for Arctic Security" data-src="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome-1.jpg" data-large_image="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome-1.jpg" data-large_image_width="800" data-large_image_height="1035" /></a>
+</div>
+<div class="dlp-grid-card-content">
+<div class="dlp-grid-card-title">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome.pdf" >Governance of Space Warfare for Arctic Security</a>
+</div>
+
+<div class="dlp-grid-card-excerpt">
+	Satellites are indispensable to Arctic operations, underpinning navigation, communications, monitoring, and intelligence. This dependence makes &hellip;</div>
+
+<div class="dlp-grid-card-document-link-wrap">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5189"  download="Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome.pdf" type="application/pdf">Download</a>
+</div>
+</div></div></div><div class="dlp-grid-card dlp-document-from-catching-mice-to-breaking-ice-understanding-chinas-arctic-ambitions"><div class="dlp-grid-card-inner">
+<div class="dlp-grid-card-featured-img">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock-1.jpg"><img loading="lazy" decoding="async" width="791" height="1024" src="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock-1.jpg?w=791" class="" alt="From Catching Mice to Breaking Ice: Understanding China&#039;s Arctic Ambitions" title="From Catching Mice to Breaking Ice: Understanding China&#039;s Arctic Ambitions" sizes="(max-width: 530px) 791px, 232px" srcset="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock-1.jpg?w=791 791w, https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock-1.jpg?w=232 232w" data-caption="From Catching Mice to Breaking Ice: Understanding China&#039;s Arctic Ambitions" data-src="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock-1.jpg" data-large_image="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock-1.jpg" data-large_image_width="800" data-large_image_height="1035" /></a>
+</div>
+<div class="dlp-grid-card-content">
+<div class="dlp-grid-card-title">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock.pdf" >From Catching Mice to Breaking Ice: Understanding China&#8217;s Arctic Ambitions</a>
+</div>
+
+<div class="dlp-grid-card-excerpt">
+	China is not an Arctic state. It has no territory in the Arctic region, and &hellip;</div>
+
+<div class="dlp-grid-card-document-link-wrap">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5185"  download="FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock.pdf" type="application/pdf">Download</a>
+</div>
+</div></div></div><div class="dlp-grid-card dlp-document-emerging-technology-and-operational-capabilities-for-space-warfare"><div class="dlp-grid-card-inner">
+<div class="dlp-grid-card-featured-img">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE-1.jpg"><img loading="lazy" decoding="async" width="791" height="1024" src="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE-1.jpg?w=791" class="" alt="Emerging Technology and Operational Capabilities for Space Warfare" title="Emerging Technology and Operational Capabilities for Space Warfare" sizes="(max-width: 530px) 791px, 232px" srcset="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE-1.jpg?w=791 791w, https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE-1.jpg?w=232 232w" data-caption="Emerging Technology and Operational Capabilities for Space Warfare" data-src="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE-1.jpg" data-large_image="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE-1.jpg" data-large_image_width="800" data-large_image_height="1035" /></a>
+</div>
+<div class="dlp-grid-card-content">
+<div class="dlp-grid-card-title">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE.pdf" >Emerging Technology and Operational Capabilities for Space Warfare</a>
+</div>
+
+<div class="dlp-grid-card-excerpt">
+	New capabilities are transforming the Arctic into a more transparent and data-rich operating environment, yet &hellip;</div>
+
+<div class="dlp-grid-card-document-link-wrap">
+
+	<a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5134"  download="26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE.pdf" type="application/pdf">Download</a>
+</div>
+</div></div></div></div><footer class="dlp-grid-footer dlp-grid-below dlp-grid-controls"><div class="dlp-grid-length"><label>Show <select><option value="3" selected='selected'>3</option><option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select> per page</label></div><div class="dlp-grid-totals">12 documents</div></footer></div></div>
+			</div><div class="et_pb_module et_pb_code et_pb_code_1 tsc-monthly-bulletins tsc-executive-briefs tsc-executive-briefs-old">
+				
+				
+				
+				
+				<div class="et_pb_code_inner"><table id="dlp_adcfec5cb9505220_1" class="posts-data-table" width="100%" data-config="{&quot;pageLength&quot;:20,&quot;pagingType&quot;:&quot;numbers&quot;,&quot;serverSide&quot;:false,&quot;autoWidth&quot;:true,&quot;clickFilter&quot;:&quot;&quot;,&quot;stickyHeader&quot;:false,&quot;scrollOffset&quot;:15,&quot;resetButton&quot;:false,&quot;numOrder&quot;:false,&quot;lengthMenu&quot;:[[10,20,25,50,100,-1],[10,20,25,50,100,&quot;All&quot;]],&quot;columnDefs&quot;:[{&quot;className&quot;:&quot;col-title&quot;,&quot;targets&quot;:0,&quot;type&quot;:&quot;html&quot;},{&quot;className&quot;:&quot;col-link&quot;,&quot;targets&quot;:1,&quot;type&quot;:&quot;html&quot;}],&quot;responsive&quot;:{&quot;details&quot;:{&quot;display&quot;:&quot;child_row&quot;}},&quot;language&quot;:{&quot;info&quot;:&quot;_TOTAL_ documents&quot;,&quot;infoEmpty&quot;:&quot;0 documents&quot;,&quot;emptyTable&quot;:&quot;No matching documents.&quot;,&quot;zeroRecords&quot;:&quot;No matching documents.&quot;,&quot;totalsSingle&quot;:&quot;document&quot;,&quot;totalsPlural&quot;:&quot;documents&quot;},&quot;dom&quot;:&quot;&lt;\&quot;posts-table-wrapper divi\&quot;&lt;\&quot;posts-table-above posts-table-controls\&quot;&gt;t&lt;\&quot;posts-table-below posts-table-controls\&quot;lip&gt;&gt;&quot;,&quot;multiDownloadButton&quot;:false,&quot;multiDownloadPosition&quot;:&quot;above&quot;,&quot;multiDownloadText&quot;:&quot;Download Selected Documents&quot;}" data-filters="false" data-order="[]"><thead><tr><th class="all" data-name="title" data-orderable="true" data-searchable="true" data-priority="1">Title</th><th data-name="link" data-orderable="false" data-searchable="false" data-priority="10">Link</th></tr></thead><tbody><tr id="post-row-5189" class="post-row post-type-dlp_document dlp_document-5189 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome.pdf" >Governance of Space Warfare for Arctic Security</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5189"  download="Cleared-Governance-of-Space-Warfare-for-Arctic-Security-Newsome.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-5185" class="post-row post-type-dlp_document dlp_document-5185 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock.pdf" >From Catching Mice to Breaking Ice: Understanding China&#8217;s Arctic Ambitions</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2026/01/FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5185"  download="FROM-CATCHING-MICE-TO-BREAKING-ICE-Pollock.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-5134" class="post-row post-type-dlp_document dlp_document-5134 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE.pdf" >Emerging Technology and Operational Capabilities for Space Warfare</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5134"  download="26-P-0132-cleared-EMERGING-TECHNOLOGICAL-AND-OPERATIONAL-CAPABILITIES-FOR-SPACE-WARFARE.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-5131" class="post-row post-type-dlp_document dlp_document-5131 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0131-cleared-COMMERCIALIZATION-AND-DUAL-USE-Newsome-1.pdf" >Commercialization and Dual-Use Space Capabilities in the Arctic</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/12/26-P-0131-cleared-COMMERCIALIZATION-AND-DUAL-USE-Newsome-1.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="5131"  download="26-P-0131-cleared-COMMERCIALIZATION-AND-DUAL-USE-Newsome-1.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-4778" class="post-row post-type-dlp_document dlp_document-4778 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/11/EO-Brief-1_Minerals-and-Port-Mac_2025.09.19.pdf" >Port Mackenzie: Unleashing Alaska&#8217;s Extraordinary Resource Potential and Increasing American Mineral Production</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/11/EO-Brief-1_Minerals-and-Port-Mac_2025.09.19.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="4778"  download="EO-Brief-1_Minerals-and-Port-Mac_2025.09.19.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-4240" class="post-row post-type-dlp_document dlp_document-4240 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/AI-for-Security-Cooperation-25Jul2025.pdf" >A.I. for Arctic Security Cooperation</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/AI-for-Security-Cooperation-25Jul2025.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="4240"  download="AI-for-Security-Cooperation-25Jul2025.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-4265" class="post-row post-type-dlp_document dlp_document-4265 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/Cleared-US-Canada-Cooperation-17-Jul-25.pdf" >U.S.-Canadian Security Cooperation is Critical to Achieving a Stable Arctic</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/Cleared-US-Canada-Cooperation-17-Jul-25.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="4265"  download="Cleared-US-Canada-Cooperation-17-Jul-25.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-3785" class="post-row post-type-dlp_document dlp_document-3785 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/06/Assessing-Russian-intentions-TSC-paper-April-2025.pdf" >Assessing Russian Intentions in the Arctic</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/06/Assessing-Russian-intentions-TSC-paper-April-2025.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="3785"  download="Assessing-Russian-intentions-TSC-paper-April-2025.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-4245" class="post-row post-type-dlp_document dlp_document-4245 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/May2025_Infrastructure_1_Cleared.pdf" >Dual-Use Dilemma: Maritime Infrastructure and the Politicization of Militarization in the Arctic</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/May2025_Infrastructure_1_Cleared.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="4245"  download="May2025_Infrastructure_1_Cleared.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-3563" class="post-row post-type-dlp_document dlp_document-3563 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/04/ACE-Exec-Brief-in-TSC-format-updated-for-website.pdf" >Alaska: Gateway, Enabler, and Exemplar for Agile Combat Employment in the Indo-Pacific Theater</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/04/ACE-Exec-Brief-in-TSC-format-updated-for-website.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="3563"  download="ACE-Exec-Brief-in-TSC-format-updated-for-website.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-3498" class="post-row post-type-dlp_document dlp_document-3498 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/04/EB_HybridThreats_Moerbe_04Apr25.pdf" >Hybrid Threats in the Arctic-Pacific</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/04/EB_HybridThreats_Moerbe_04Apr25.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="3498"  download="EB_HybridThreats_Moerbe_04Apr25.pdf" type="application/pdf">Download</a></div></td></tr><tr id="post-row-3528" class="post-row post-type-dlp_document dlp_document-3528 publish"><td><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/04/EB_Preserving_and_Projecting_08Apr25.pdf" >Preserving and Projecting Maritime Power Via the Arctic-Pacific</a></td><td><div class="dlp-table-document-link-wrap"><a href="https://tedstevensarcticcenter.org/wp-content/uploads/2025/04/EB_Preserving_and_Projecting_08Apr25.pdf" class="dlp-download-link dlp-download-button document-library-pro-button button btn et_pb_button et_pb_bg_layout_light" data-download-id="3528"  download="EB_Preserving_and_Projecting_08Apr25.pdf" type="application/pdf">Download</a></div></td></tr></tbody></table></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div><div class="et_pb_section et_pb_section_3 et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_3">
+				<div class="et_pb_column et_pb_column_1_4 et_pb_column_3  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_0">
+				
+				
+				
+				
+				<span class="et_pb_image_wrap "><img loading="lazy" decoding="async" width="720" height="720" src="https://tedstevensarcticcenter.org/wp-content/uploads/2025/11/TedStevens_Logo_v3.1.png" alt="Ted Stevens Center for Arctic Security Studies" title="Ted Stevens Center for Arctic Security Studies" srcset="https://tedstevensarcticcenter.org/wp-content/uploads/2025/11/TedStevens_Logo_v3.1.png?w=720 720w, https://tedstevensarcticcenter.org/wp-content/uploads/2025/11/TedStevens_Logo_v3.1.png?resize=480,480 480w" sizes="(min-width: 0px) and (max-width: 480px) 480px, (min-width: 481px) 720px, 100vw" class="wp-image-4852" /></span>
+			</div>
+			</div><div class="et_pb_column et_pb_column_1_2 et_pb_column_4  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_2 footer-links  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h4><strong>About</strong></h4>
+<p>“Committed to innovation and excellence in Arctic defense education, practitioner relevant research and collaborations with America’s Arctic security Allies and partners.”</p></div>
+			</div><div class="et_pb_module et_pb_text et_pb_text_3 footer-links  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h4><strong>Information</strong></h4>
+<ul id="menu-information" class="menu">
+<li><a href="/academic-alliances/">Academic Alliances</a></li>
+<li><a href="/logo-download">Logo Download</a></li>
+</ul></div>
+			</div>
+			</div><div class="et_pb_column et_pb_column_1_4 et_pb_column_5  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_4 footer-links  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h4><span>Executive Agencies</span></h4>
+<ul id="menu-information" class="menu">
+<li><a href="https://www.defense.gov/" target="_blank" rel="noopener">Department of War</a></li>
+<li><a href="https://policy.defense.gov/" target="_blank" rel="noopener">OUSD Policy</a></li>
+<li><a href="https://www.dsca.mil/" target="_blank" rel="noopener">Defense Security Cooperation Agency</a></li>
+<li><a href="https://www.northcom.mil/">U.S. Northern Command</a></li>
+</ul></div>
+			</div>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div><div class="et_pb_section et_pb_section_5 et_pb_with_background et_section_regular" >
+				
+				
+				
+				
+				
+				
+				<div class="et_pb_row et_pb_row_4 et_pb_gutters1">
+				<div class="et_pb_column et_pb_column_1_5 et_pb_column_6  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_image et_pb_image_1">
+				
+				
+				
+				
+				<a href="https://www.veteranscrisisline.net/get-help-now/military-crisis-line/" target="_blank"><span class="et_pb_image_wrap "><img loading="lazy" decoding="async" width="400" height="130" src="https://tedstevensarcticcenter.org/wp-content/uploads/2025/06/veterans-crisis-line.png" alt="Veterans Crisis Line, Dial 988 then press 1" title="Veterans Crisis Line" srcset="https://tedstevensarcticcenter.org/wp-content/uploads/2025/06/veterans-crisis-line.png 400w, https://tedstevensarcticcenter.org/wp-content/uploads/2025/06/veterans-crisis-line.png?resize=300,98 300w" sizes="(max-width: 400px) 100vw, 400px" class="wp-image-3917" /></span></a>
+			</div>
+			</div><div class="et_pb_column et_pb_column_3_5 et_pb_column_7  et_pb_css_mix_blend_mode_passthrough">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_5 dod-footer-links  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><ul>
+<li><a href="http://www.dodig.mil/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-38">DOW IG</span></a> |</li>
+<li><a href="https://www.defense.gov/resources/social-media-policy/"><span class="text text-link-52">DOW Social Media Policy</span></a> |</li>
+<li><a href="https://www.dsca.mil/FOIA" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-42">FOIA</span></a> |</li>
+<li><a href="https://www.dma.mil/Services/Visual-Information/References/Limitations/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-41">Imagery Use</span></a> |</li>
+<li><a href="https://www.defense.gov/Resources/DoD-Information-Quality-Guidelines/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-41">Information Quality</span></a> |</li>
+<li><a href="https://tedstevensarcticcenter.org/external-links-disclaimer/"><span class="text text-link-17">Links Disclaimer</span></a> |</li>
+<li><a href="https://www.dsca.mil/No-Fear-Act" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-40">No FEAR Act </span></a> |</li>
+<li><a href="http://open.defense.gov/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-43">Open GOV</span></a> |</li>
+<li><a href="http://www.esd.whs.mil/DD/plainlanguage/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-37">Plain Writing Act</span></a> |</li>
+<li><a href="http://defense.gov/privacy" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-37">Privacy Program</span></a> |</li>
+<li><a href="/privacy-and-security">Privacy &amp; Security</a> |</li>
+<li><a href="http://dodcio.defense.gov/DoDSection508/Std_Stmt.aspx" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window">Section 508</a> |</li>
+<li><a href="/site-map">Site Map</a> |</li>
+<li><a href="https://dam.defense.gov/Performance-Mgmt/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-44">Strategic Management Plan</span></a> |</li>
+<li><a href="https://www.usa.gov/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-45">USA.gov</span></a> |</li>
+<li><a href="http://dodcio.defense.gov/DoD-Web-Policy/" target="_blank" rel="noopener noreferrer" aria-label=" opens in a new window"><span class="text text-link-14">Web Policy</span></a></li>
+</ul></div>
+			</div>
+			</div><div class="et_pb_column et_pb_column_1_5 et_pb_column_8  et_pb_css_mix_blend_mode_passthrough et-last-child">
+				
+				
+				
+				
+				<div class="et_pb_module et_pb_text et_pb_text_6 footer-links  et_pb_text_align_left et_pb_bg_layout_light">
+				
+				
+				
+				
+				<div class="et_pb_text_inner"><h4><strong>Follow Us</strong></h4></div>
+			</div><ul class="et_pb_module et_pb_social_media_follow et_pb_social_media_follow_0 clearfix  et_pb_bg_layout_light">
+				
+				
+				
+				
+				<li
+            class='et_pb_social_media_follow_network_0 et_pb_social_icon et_pb_social_network_link  et-social-twitter'><a
+              href='https://twitter.com/Stevens_Center'
+              class='icon et_pb_with_border'
+              title='Follow on X'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li><li
+            class='et_pb_social_media_follow_network_1 et_pb_social_icon et_pb_social_network_link  et-social-linkedin'><a
+              href='https://www.linkedin.com/company/ted-stevens-center-for-arctic-security-studies/about/'
+              class='icon et_pb_with_border'
+              title='Follow on LinkedIn'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li><li
+            class='et_pb_social_media_follow_network_2 et_pb_social_icon et_pb_social_network_link  et-social-youtube'><a
+              href='https://www.youtube.com/channel/UCwrXjHd78VWbw58Y_e76QNQ'
+              class='icon et_pb_with_border'
+              title='Follow on Youtube'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li><li
+            class='et_pb_social_media_follow_network_3 et_pb_social_icon et_pb_social_network_link  et-social-flikr'><a
+              href='https://www.flickr.com/photos/tedstevenscenter/'
+              class='icon et_pb_with_border'
+              title='Follow on Flickr'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li><li
+            class='et_pb_social_media_follow_network_4 et_pb_social_icon et_pb_social_network_link  et-social-instagram'><a
+              href='https://www.instagram.com/TedStevensCenter/'
+              class='icon et_pb_with_border'
+              title='Follow on Instagram'
+               target="_blank"><span
+                class='et_pb_social_media_follow_network_name'
+                aria-hidden='true'
+                >Follow</span></a></li>
+			</ul>
+			</div>
+				
+				
+				
+				
+			</div>
+				
+				
+			</div>		</div>
+	</div>
+						</div>
+
+				
+				</article>
+
+			
+
+</div>
+
+
+	<span class="et_pb_scroll_top et-pb-icon"></span>
+
+
+			<footer id="main-footer">
+				
+
+		
+				<div id="footer-bottom">
+					<div class="container clearfix">
+									</div>
+				</div>
+			</footer>
+		</div>
+
+
+	</div>
+
+	<script type="text/html" id="tmpl-wp-playlist-current-item">
+	<# if ( data.thumb && data.thumb.src ) { #>
+		<img src="{{ data.thumb.src }}" alt="" />
+	<# } #>
+	<div class="wp-playlist-caption">
+		<span class="wp-playlist-item-meta wp-playlist-item-title">
+			<# if ( data.meta.album || data.meta.artist ) { #>
+				&#8220;{{ data.title }}&#8221;			<# } else { #>
+				{{ data.title }}
+			<# } #>
+		</span>
+		<# if ( data.meta.album ) { #><span class="wp-playlist-item-meta wp-playlist-item-album">{{ data.meta.album }}</span><# } #>
+		<# if ( data.meta.artist ) { #><span class="wp-playlist-item-meta wp-playlist-item-artist">{{ data.meta.artist }}</span><# } #>
+	</div>
+</script>
+<script type="text/html" id="tmpl-wp-playlist-item">
+	<div class="wp-playlist-item">
+		<a class="wp-playlist-caption" href="{{ data.src }}">
+			{{ data.index ? ( data.index + '. ' ) : '' }}
+			<# if ( data.caption ) { #>
+				{{ data.caption }}
+			<# } else { #>
+				<# if ( data.artists && data.meta.artist ) { #>
+					<span class="wp-playlist-item-title">
+						&#8220;{{{ data.title }}}&#8221;					</span>
+					<span class="wp-playlist-item-artist"> &mdash; {{ data.meta.artist }}</span>
+				<# } else { #>
+					<span class="wp-playlist-item-title">{{{ data.title }}}</span>
+				<# } #>
+			<# } #>
+		</a>
+		<# if ( data.meta.length_formatted ) { #>
+		<div class="wp-playlist-item-length">{{ data.meta.length_formatted }}</div>
+		<# } #>
+	</div>
+</script>
+	<script type="speculationrules">
+{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/wp-*.php","/wp-admin/*","/wp-content/uploads/*","/wp-content/*","/wp-content/plugins/*","/wp-content/themes/TSCDiviChild/*","/wp-content/themes/Divi/*","/*\\?(.+)"]}},{"not":{"selector_matches":"a[rel~=\"nofollow\"]"}},{"not":{"selector_matches":".no-prefetch, .no-prefetch a"}}]},"eagerness":"conservative"}]}
+</script>
+<span id="tipusmap-t"></span>		<script>
+		( function ( body ) {
+			'use strict';
+			body.className = body.className.replace( /\btribe-no-js\b/, 'tribe-js' );
+		} )( document.body );
+		</script>
+		<script> /* <![CDATA[ */var tribe_l10n_datatables = {"aria":{"sort_ascending":": activate to sort column ascending","sort_descending":": activate to sort column descending"},"length_menu":"Show _MENU_ entries","empty_table":"No data available in table","info":"Showing _START_ to _END_ of _TOTAL_ entries","info_empty":"Showing 0 to 0 of 0 entries","info_filtered":"(filtered from _MAX_ total entries)","zero_records":"No matching records found","search":"Search:","all_selected_text":"All items on this page were selected. ","select_all_link":"Select all pages","clear_selection":"Clear Selection.","pagination":{"all":"All","next":"Next","previous":"Previous"},"select":{"rows":{"0":"","_":": Selected %d rows","1":": Selected 1 row"}},"datepicker":{"dayNames":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"dayNamesShort":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"dayNamesMin":["S","M","T","W","T","F","S"],"monthNames":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthNamesShort":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthNamesMin":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"nextText":"Next","prevText":"Prev","currentText":"Today","closeText":"Done","today":"Today","clear":"Clear"}};/* ]]> */ </script>
+<!-- Root element of PhotoSwipe. Must have class pswp. -->
+<div class="pswp" tabindex="-1" role="dialog" aria-hidden="true">
+
+	<!-- Background of PhotoSwipe. It's a separate element as animating opacity is faster than rgba(). -->
+	<div class="pswp__bg"></div>
+
+	<!-- Slides wrapper with overflow:hidden. -->
+	<div class="pswp__scroll-wrap">
+
+		<!-- Container that holds slides.
+		PhotoSwipe keeps only 3 of them in the DOM to save memory.
+		Don't modify these 3 pswp__item elements, data is added later on. -->
+		<div class="pswp__container">
+			<div class="pswp__item"></div>
+			<div class="pswp__item"></div>
+			<div class="pswp__item"></div>
+		</div>
+
+		<!-- Default (PhotoSwipeUI_Default) interface on top of sliding area. Can be changed. -->
+		<div class="pswp__ui pswp__ui--hidden">
+
+			<div class="pswp__top-bar">
+
+				<!--  Controls are self-explanatory. Order can be changed. -->
+
+				<div class="pswp__counter"></div>
+
+				<button class="pswp__button pswp__button--close" aria-label="Close (Esc)"></button>
+
+				<button class="pswp__button pswp__button--share" aria-label="Share"></button>
+
+				<button class="pswp__button pswp__button--fs" aria-label="Toggle fullscreen"></button>
+
+				<button class="pswp__button pswp__button--zoom" aria-label="Zoom in/out"></button>
+
+				<!-- Preloader demo http://codepen.io/dimsemenov/pen/yyBWoR -->
+				<!-- element will get class pswp__preloader--active when preloader is running -->
+				<div class="pswp__preloader">
+					<div class="pswp__preloader__icn">
+						<div class="pswp__preloader__cut">
+							<div class="pswp__preloader__donut"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap">
+				<div class="pswp__share-tooltip"></div>
+			</div>
+
+			<button class="pswp__button pswp__button--arrow--left" aria-label="Previous (arrow left)"></button>
+
+			<button class="pswp__button pswp__button--arrow--right" aria-label="Next (arrow right)"></button>
+
+			<div class="pswp__caption">
+				<div class="pswp__caption__center"></div>
+			</div>
+
+		</div>
+
+	</div>
+
+</div>
+<!-- Global site tag (gtag.js) - Google Analytics --> <script async src="https://www.googletagmanager.com/gtag/js?id=G-VN0F4BBH49"></script> <script> window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', 'G-VN0F4BBH49'); </script><div id="lhea-modal-loader"><div><i class="fa fa-spinner fa-pulse"></i><div class="lhea-loader-text">Loading...</div></div></div><script type="text/javascript" id="mediaelement-js-extra">
+/* <![CDATA[ */
+var _wpmejsSettings = {"pluginPath":"/wp-includes/js/mediaelement/","classPrefix":"mejs-","stretching":"responsive","audioShortcodeLibrary":"mediaelement","videoShortcodeLibrary":"mediaelement"};
+//# sourceURL=mediaelement-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/vendor/react.min.js?ver=18.3.1.1" id="react-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/vendor/react-dom.min.js?ver=18.3.1.1" id="react-dom-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJx9yzsOgCAMANALCRWjMhnPYiiJoBRDwc/tdXA07u/BsQlHZi1oGTwDOs6wW8KYINnJZOH5FKlQdsHK4Eh6ruArYQziGXj9qjnGhV8xhkFpXau26Xrtb+leMXg=" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/i18n.min.js?ver=c26c3dc7bed366793375" id="wp-i18n-js"></script>
+<script type="text/javascript" id="wp-i18n-js-after">
+/* <![CDATA[ */
+wp.i18n.setLocaleData( { 'text direction\u0004ltr': [ 'ltr' ] } );
+//# sourceURL=wp-i18n-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/a11y.min.js?ver=cb460b4676c94bd228ed" id="wp-a11y-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/url.min.js?m=1770142567g" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/api-fetch.min.js?ver=3a4d9af2b423048b0dee" id="wp-api-fetch-js"></script>
+<script type="text/javascript" id="wp-api-fetch-js-after">
+/* <![CDATA[ */
+wp.apiFetch.use( wp.apiFetch.createRootURLMiddleware( "https://tedstevensarcticcenter.org/wp-json/" ) );
+wp.apiFetch.nonceMiddleware = wp.apiFetch.createNonceMiddleware( "94ad85a23e" );
+wp.apiFetch.use( wp.apiFetch.nonceMiddleware );
+wp.apiFetch.use( wp.apiFetch.mediaUploadMiddleware );
+wp.apiFetch.nonceEndpoint = "https://tedstevensarcticcenter.org/wp-admin/admin-ajax.php?action=rest-nonce";
+//# sourceURL=wp-api-fetch-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJx9zEsOwjAMRdEN4YYiICPEWtzEqA7Oh9pRJVYPE4ZkfM97bm/AJUiPpC6pi6zmFqnLlLlMSQ/uDwhPUNoYhd9oXAtEemAXg4bbNwzn2K22oYjUNgpoFMes5mEnDdgIVssydkKZig0NK+iKInUHenX8Hd7zbfb+OJ9Pl6tPH4htelg=" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/keycodes.min.js?ver=34c8fb5e7a594a1c8037" id="wp-keycodes-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJx9zEsOQDAQANALqUHQlTiL6Cym0Y9Ox+f2bOyk+5cHZ1Tk100MMlgGQ5whJgqJ8q12QcHaka8tV/BH1+Bi4LJ5u2PJqJZIXIQJjVwqBcnkv3J2U6t10/bdMGr7AHkAP64=" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/data.min.js?ver=f940198280891b0b6318" id="wp-data-js"></script>
+<script type="text/javascript" id="wp-data-js-after">
+/* <![CDATA[ */
+( function() {
+	var userId = 0;
+	var storageKey = "WP_DATA_USER_" + userId;
+	wp.data
+		.use( wp.data.plugins.persistence, { storageKey: storageKey } );
+} )();
+//# sourceURL=wp-data-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/html-entities.min.js?m=1770142567g" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/rich-text.min.js?ver=5bdbb44f3039529e3645" id="wp-rich-text-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??/wp-includes/js/dist/shortcode.min.js,/wp-includes/js/dist/warning.min.js?m=1770142567j" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/blocks.min.js?ver=57eca4d23daac7159d88" id="wp-blocks-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/vendor/moment.min.js?ver=2.30.1" id="moment-js"></script>
+<script type="text/javascript" id="moment-js-after">
+/* <![CDATA[ */
+moment.updateLocale( 'en_US', {"months":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthsShort":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"weekdays":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"weekdaysShort":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"week":{"dow":1},"longDateFormat":{"LT":"g:i a","LTS":null,"L":null,"LL":"F j, Y","LLL":"F j, Y g:i a","LLLL":null}} );
+//# sourceURL=moment-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/date.min.js?ver=795a56839718d3ff7eae" id="wp-date-js"></script>
+<script type="text/javascript" id="wp-date-js-after">
+/* <![CDATA[ */
+wp.date.setSettings( {"l10n":{"locale":"en_US","months":["January","February","March","April","May","June","July","August","September","October","November","December"],"monthsShort":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],"weekdays":["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],"weekdaysShort":["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],"meridiem":{"am":"am","pm":"pm","AM":"AM","PM":"PM"},"relative":{"future":"%s from now","past":"%s ago","s":"a second","ss":"%d seconds","m":"a minute","mm":"%d minutes","h":"an hour","hh":"%d hours","d":"a day","dd":"%d days","M":"a month","MM":"%d months","y":"a year","yy":"%d years"},"startOfWeek":1},"formats":{"time":"g:i a","date":"F j, Y","datetime":"F j, Y g:i a","datetimeAbbreviated":"M j, Y g:i a"},"timezone":{"offset":-9,"offsetFormatted":"-9","string":"","abbr":""}} );
+//# sourceURL=wp-date-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/primitives.min.js?m=1770142567g" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/components.min.js?ver=0d72a218dfea8f6f442f" id="wp-components-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/keyboard-shortcuts.min.js?m=1770142567g" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/commands.min.js?ver=cac8f4817ab7cea0ac49" id="wp-commands-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??/wp-includes/js/dist/notices.min.js,/wp-includes/js/dist/preferences-persistence.min.js?m=1770142567j" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/preferences.min.js?ver=2ca086aed510c242a1ed" id="wp-preferences-js"></script>
+<script type="text/javascript" id="wp-preferences-js-after">
+/* <![CDATA[ */
+( function() {
+				var serverData = false;
+				var userId = "0";
+				var persistenceLayer = wp.preferencesPersistence.__unstableCreatePersistenceLayer( serverData, userId );
+				var preferencesStore = wp.preferences.store;
+				wp.data.dispatch( preferencesStore ).setPersistenceLayer( persistenceLayer );
+			} ) ();
+//# sourceURL=wp-preferences-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??/wp-includes/js/dist/style-engine.min.js,/wp-includes/js/dist/token-list.min.js?m=1770142567j" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/block-editor.min.js?ver=addf558a422e2ee57920" id="wp-block-editor-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/server-side-render.min.js?ver=7db2472793a2abb97aa5" id="wp-server-side-render-js"></script>
+<script type="text/javascript" id="divi-custom-script-js-extra">
+/* <![CDATA[ */
+var DIVI = {"item_count":"%d Item","items_count":"%d Items"};
+var et_builder_utils_params = {"condition":{"diviTheme":true,"extraTheme":false},"scrollLocations":["app","top"],"builderScrollLocations":{"desktop":"app","tablet":"app","phone":"app"},"onloadScrollLocation":"app","builderType":"fe"};
+var et_frontend_scripts = {"builderCssContainerPrefix":"#et-boc","builderCssLayoutPrefix":"#et-boc .et-l"};
+var et_pb_custom = {"ajaxurl":"https://tedstevensarcticcenter.org/wp-admin/admin-ajax.php","images_uri":"https://tedstevensarcticcenter.org/wp-content/themes/Divi/images","builder_images_uri":"https://tedstevensarcticcenter.org/wp-content/themes/Divi/includes/builder/images","et_frontend_nonce":"4bb16b183c","subscription_failed":"Please, check the fields below to make sure you entered the correct information.","et_ab_log_nonce":"37a9b27634","fill_message":"Please, fill in the following fields:","contact_error_message":"Please, fix the following errors:","invalid":"Invalid email","captcha":"Captcha","prev":"Prev","previous":"Previous","next":"Next","wrong_captcha":"You entered the wrong number in captcha.","wrong_checkbox":"Checkbox","ignore_waypoints":"no","is_divi_theme_used":"1","widget_search_selector":".widget_search","ab_tests":[],"is_ab_testing_active":"","page_id":"3494","unique_test_id":"","ab_bounce_rate":"5","is_cache_plugin_active":"no","is_shortcode_tracking":"","tinymce_uri":"https://tedstevensarcticcenter.org/wp-content/themes/Divi/includes/builder/frontend-builder/assets/vendors","accent_color":"#052735","waypoints_options":[]};
+var et_pb_box_shadow_elements = [];
+//# sourceURL=divi-custom-script-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" id="layers-heroes-assemble-js-extra">
+/* <![CDATA[ */
+var LHEA_JS = {"ajaxUrl":"https://tedstevensarcticcenter.org/wp-admin/admin-ajax.php","LoadingIcon":"\u003Ci class=\"fa fa-circle-o-notch fa-spin\"\u003E\u003C/i\u003E","elementorLoaded":"no"};
+//# sourceURL=layers-heroes-assemble-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJytkl1SQyEMhTckF+uo9cXxxSW4AS7ktqlAMIF27u5Nf6fTHx3HPgInH0nOsatiPOUKudoS2wyz2EC+Jb0wEXt2PJrCZJ0IVLELsX0k/yk2korNQJy6hdzZC5w6BwNLvRHjXYQcHFtPKVG2fcMY1rAmwMbNVHRK0eoEYt9xiWuheMZSpUuYr/13se8ARX+G7FFhveP8cK7zxHA04OKrgd4OWJcY9sdudzxuALOPLcCmaD3YmslQ4nipy+N5DoWbPQDbAVxt2kQYs0voza6Z0566RD1GuC06uVnGQV8KlVZuywYnY0Hwc8c/Gvx3sri4dLWqc1fjoOBt/g7xM4lCi7APkx14UxNM33LQvf5i2zYnQVV7x+liFlBXChLJBQjX8pKcUObx2vPW74Pt5+LTaaMbgcXMgQlks67Ux/NUdydu34BYaAVc8SYsNYZi/KB/sbZCLX9Lr5Pp9H7y+PD0/LL4BpQH3YM=" ></script><script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/dist/vendor/lodash.min.js?ver=4.17.21" id="lodash-js"></script>
+<script type="text/javascript" id="lodash-js-after">
+/* <![CDATA[ */
+window.lodash = _.noConflict();
+//# sourceURL=lodash-js-after
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJy1jsEKwjAQRH/IZrXW9iSe/QA/INmskphsYjZB/HuD1JNnYWCYx8AMPPOAiStxhRzazbGATdhiB0NwpujyGnJJYCkTW2J0JGB04fG3h6kQaBGqAr7r0ahTExLem1uj+sTLWUXHyssG/nhAKBDW8evq2kJYd0/xuFvmwzRP2/3i33sJYck=" ></script><script type="text/javascript" id="dlp-folders-js-before">
+/* <![CDATA[ */
+var dlp_folders_params = {"ajax_url":"https:\/\/tedstevensarcticcenter.org\/wp-admin\/admin-ajax.php","ajax_nonce":"bf8d106f00","ajax_action":"dlp_fetch_table","ajax_folder_search":"dlp_folder_search","ajax_folder_library":"dlp_folder_library","ajax_min_search_term_len":3}
+//# sourceURL=dlp-folders-js-before
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-content/plugins/document-library-pro/dependencies/barn2/document-library-core/assets/js/dlp-folders.js?ver=3.0.3" id="dlp-folders-js"></script>
+<script type="text/javascript" id="dlp-grid-js-before">
+/* <![CDATA[ */
+var dlp_grid_params = {"ajax_url":"https:\/\/tedstevensarcticcenter.org\/wp-admin\/admin-ajax.php","ajax_nonce":"014d599f9f","ajax_action":"dlp_fetch_grid","ajax_min_search_term_len":3}
+//# sourceURL=dlp-grid-js-before
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-content/plugins/document-library-pro/dependencies/barn2/document-library-core/assets/js/dlp-grid.js?ver=3.0.3" id="dlp-grid-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJy9jksOwjAMBS9Eaj6lXSHOkiYuOEpsK05UcXtYsKjEnt3TaKR5sKkLwg25geb+IDaIEnr5AJdpqb6+nFaBiIockQOhweIrn3+9IBXBm2EzSAb6lCa2keJuDoV4SHaAf4ddJxdx9T2374d7uZ3m6TpO4/EypzeD42S8" ></script><script type="text/javascript" id="dlp-count-js-before">
+/* <![CDATA[ */
+var dlp_count_params = {"ajax_action":"dlp_download_count","ajax_nonce":"d6f494d19a","ajax_url":"https:\/\/tedstevensarcticcenter.org\/wp-admin\/admin-ajax.php"}
+//# sourceURL=dlp-count-js-before
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-content/plugins/document-library-pro/dependencies/barn2/document-library-core/assets/js/dlp-count.js?ver=3.0.3" id="dlp-count-js"></script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-content/plugins/document-library-pro/dependencies/barn2/document-library-core/assets/js/datatables/datatables.min.js?m=1765464037g" ></script><script type="text/javascript" id="document-library-pro-js-before">
+/* <![CDATA[ */
+var posts_table_params = {"ajax_url":"https:\/\/tedstevensarcticcenter.org\/wp-admin\/admin-ajax.php","ajax_nonce":"315007bb1b","ajax_action":"dlp_load_posts","table_class":"posts-data-table","enable_select2":true,"filter_term_separator":" ","language":{"infoFiltered":"(_MAX_ in total)","lengthMenu":"Show _MENU_ per page","search":"Search:","searchPlaceholder":"","paginate":{"first":"First","last":"Last","next":"Next","previous":"Previous"},"thousands":",","decimal":".","aria":{"sortAscending":": activate to sort column ascending","sortDescending":": activate to sort column descending"},"filterBy":"","emptyFilter":"No results found","resetButton":"Reset"},"activeTheme":"Divi Child"};
+//# sourceURL=document-library-pro-js-before
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-content/plugins/document-library-pro/dependencies/barn2/document-library-core/assets/js/posts-table-pro.js?ver=3.0.3" id="document-library-pro-js"></script>
+<script type="text/javascript" id="mediaelement-core-js-before">
+/* <![CDATA[ */
+var mejsL10n = {"language":"en","strings":{"mejs.download-file":"Download File","mejs.install-flash":"You are using a browser that does not have Flash player enabled or installed. Please turn on your Flash player plugin or download the latest version from https://get.adobe.com/flashplayer/","mejs.fullscreen":"Fullscreen","mejs.play":"Play","mejs.pause":"Pause","mejs.time-slider":"Time Slider","mejs.time-help-text":"Use Left/Right Arrow keys to advance one second, Up/Down arrows to advance ten seconds.","mejs.live-broadcast":"Live Broadcast","mejs.volume-help-text":"Use Up/Down Arrow keys to increase or decrease volume.","mejs.unmute":"Unmute","mejs.mute":"Mute","mejs.volume-slider":"Volume Slider","mejs.video-player":"Video Player","mejs.audio-player":"Audio Player","mejs.captions-subtitles":"Captions/Subtitles","mejs.captions-chapters":"Chapters","mejs.none":"None","mejs.afrikaans":"Afrikaans","mejs.albanian":"Albanian","mejs.arabic":"Arabic","mejs.belarusian":"Belarusian","mejs.bulgarian":"Bulgarian","mejs.catalan":"Catalan","mejs.chinese":"Chinese","mejs.chinese-simplified":"Chinese (Simplified)","mejs.chinese-traditional":"Chinese (Traditional)","mejs.croatian":"Croatian","mejs.czech":"Czech","mejs.danish":"Danish","mejs.dutch":"Dutch","mejs.english":"English","mejs.estonian":"Estonian","mejs.filipino":"Filipino","mejs.finnish":"Finnish","mejs.french":"French","mejs.galician":"Galician","mejs.german":"German","mejs.greek":"Greek","mejs.haitian-creole":"Haitian Creole","mejs.hebrew":"Hebrew","mejs.hindi":"Hindi","mejs.hungarian":"Hungarian","mejs.icelandic":"Icelandic","mejs.indonesian":"Indonesian","mejs.irish":"Irish","mejs.italian":"Italian","mejs.japanese":"Japanese","mejs.korean":"Korean","mejs.latvian":"Latvian","mejs.lithuanian":"Lithuanian","mejs.macedonian":"Macedonian","mejs.malay":"Malay","mejs.maltese":"Maltese","mejs.norwegian":"Norwegian","mejs.persian":"Persian","mejs.polish":"Polish","mejs.portuguese":"Portuguese","mejs.romanian":"Romanian","mejs.russian":"Russian","mejs.serbian":"Serbian","mejs.slovak":"Slovak","mejs.slovenian":"Slovenian","mejs.spanish":"Spanish","mejs.swahili":"Swahili","mejs.swedish":"Swedish","mejs.tagalog":"Tagalog","mejs.thai":"Thai","mejs.turkish":"Turkish","mejs.ukrainian":"Ukrainian","mejs.vietnamese":"Vietnamese","mejs.welsh":"Welsh","mejs.yiddish":"Yiddish"}};
+//# sourceURL=mediaelement-core-js-before
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/wp-includes/js/mediaelement/mediaelement-and-player.min.js?ver=4.2.17" id="mediaelement-core-js"></script>
+<script type="text/javascript" id="wp-util-js-extra">
+/* <![CDATA[ */
+var _wpUtilSettings = {"ajax":{"url":"/wp-admin/admin-ajax.php"}};
+//# sourceURL=wp-util-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" id="et-builder-modules-script-motion-js-extra">
+/* <![CDATA[ */
+var et_pb_motion_elements = {"desktop":[],"tablet":[],"phone":[]};
+//# sourceURL=et-builder-modules-script-motion-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" id="et-builder-modules-script-sticky-js-extra">
+/* <![CDATA[ */
+var et_pb_sticky_elements = [];
+//# sourceURL=et-builder-modules-script-sticky-js-extra
+/* ]]> */
+</script>
+<script type="text/javascript" src="https://tedstevensarcticcenter.org/_static/??-eJytj80OgkAMhF/IpWJUvBgvvsiyFC3sD9l2Nby9S0KMHDAePDWT6XydwnNQ5I1NDTJ0DA4b0mjRoZeFUI5uUQsWjnzR8Qa+BbP3qdcyyTcY2YS4Ss0yCdk1u9amr4P/udRg9WiJF4VM8DLZcs9rDFd6ELwZdSKbO0KLWlJEaEavHRmlmVEY5jFdCkLBK2xbNML/ZbOQ6Uc1/zHBL+5cVtW23O8Ox1P3All1qNM=" ></script><script id="wp-emoji-settings" type="application/json">
+{"baseUrl":"https://s.w.org/images/core/emoji/17.0.2/72x72/","ext":".png","svgUrl":"https://s.w.org/images/core/emoji/17.0.2/svg/","svgExt":".svg","source":{"concatemoji":"https://tedstevensarcticcenter.org/wp-includes/js/wp-emoji-release.min.js?ver=6.9.1"}}
+</script>
+<script type="module">
+/* <![CDATA[ */
+/*! This file is auto-generated */
+const a=JSON.parse(document.getElementById("wp-emoji-settings").textContent),o=(window._wpemojiSettings=a,"wpEmojiSettingsSupports"),s=["flag","emoji"];function i(e){try{var t={supportTests:e,timestamp:(new Date).valueOf()};sessionStorage.setItem(o,JSON.stringify(t))}catch(e){}}function c(e,t,n){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);t=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data);e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(n,0,0);const a=new Uint32Array(e.getImageData(0,0,e.canvas.width,e.canvas.height).data);return t.every((e,t)=>e===a[t])}function p(e,t){e.clearRect(0,0,e.canvas.width,e.canvas.height),e.fillText(t,0,0);var n=e.getImageData(16,16,1,1);for(let e=0;e<n.data.length;e++)if(0!==n.data[e])return!1;return!0}function u(e,t,n,a){switch(t){case"flag":return n(e,"\ud83c\udff3\ufe0f\u200d\u26a7\ufe0f","\ud83c\udff3\ufe0f\u200b\u26a7\ufe0f")?!1:!n(e,"\ud83c\udde8\ud83c\uddf6","\ud83c\udde8\u200b\ud83c\uddf6")&&!n(e,"\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f","\ud83c\udff4\u200b\udb40\udc67\u200b\udb40\udc62\u200b\udb40\udc65\u200b\udb40\udc6e\u200b\udb40\udc67\u200b\udb40\udc7f");case"emoji":return!a(e,"\ud83e\u1fac8")}return!1}function f(e,t,n,a){let r;const o=(r="undefined"!=typeof WorkerGlobalScope&&self instanceof WorkerGlobalScope?new OffscreenCanvas(300,150):document.createElement("canvas")).getContext("2d",{willReadFrequently:!0}),s=(o.textBaseline="top",o.font="600 32px Arial",{});return e.forEach(e=>{s[e]=t(o,e,n,a)}),s}function r(e){var t=document.createElement("script");t.src=e,t.defer=!0,document.head.appendChild(t)}a.supports={everything:!0,everythingExceptFlag:!0},new Promise(t=>{let n=function(){try{var e=JSON.parse(sessionStorage.getItem(o));if("object"==typeof e&&"number"==typeof e.timestamp&&(new Date).valueOf()<e.timestamp+604800&&"object"==typeof e.supportTests)return e.supportTests}catch(e){}return null}();if(!n){if("undefined"!=typeof Worker&&"undefined"!=typeof OffscreenCanvas&&"undefined"!=typeof URL&&URL.createObjectURL&&"undefined"!=typeof Blob)try{var e="postMessage("+f.toString()+"("+[JSON.stringify(s),u.toString(),c.toString(),p.toString()].join(",")+"));",a=new Blob([e],{type:"text/javascript"});const r=new Worker(URL.createObjectURL(a),{name:"wpTestEmojiSupports"});return void(r.onmessage=e=>{i(n=e.data),r.terminate(),t(n)})}catch(e){}i(n=f(s,u,c,p))}t(n)}).then(e=>{for(const n in e)a.supports[n]=e[n],a.supports.everything=a.supports.everything&&a.supports[n],"flag"!==n&&(a.supports.everythingExceptFlag=a.supports.everythingExceptFlag&&a.supports[n]);var t;a.supports.everythingExceptFlag=a.supports.everythingExceptFlag&&!a.supports.flag,a.supports.everything||((t=a.source||{}).concatemoji?r(t.concatemoji):t.wpemoji&&t.twemoji&&(r(t.twemoji),r(t.wpemoji)))});
+//# sourceURL=https://tedstevensarcticcenter.org/wp-includes/js/wp-emoji-loader.min.js
+/* ]]> */
+</script>
+<style id="et-builder-module-design-3494-cached-inline-styles">.footer-links li{list-style:none}.dod-footer-links a{white-space:nowrap;color:#9ba9ae}.dod-footer-links ul li{display:inline-block}.dod-footer-links ul{line-height:18px;margin:0}.footer-links li{list-style:none}.dod-footer-links a{white-space:nowrap;color:#9ba9ae}.dod-footer-links ul li{display:inline-block}.dod-footer-links ul{line-height:18px;margin:0}</style><style id="et-builder-module-design-deferred-3494-cached-inline-styles">div.et_pb_section.et_pb_section_0{background-position:center top -10%;background-image:url(https://tedstevensarcticcenter.org/wp-content/uploads/2025/07/tsc-header-scaled.jpg)!important}.et_pb_section_0.et_pb_section{padding-top:4px;padding-bottom:4px;background-color:#FFFFFF!important}.et_pb_text_0 h1{font-weight:700;text-transform:uppercase;font-size:42px}div.et_pb_section.et_pb_section_1{background-size:contain;background-position:center bottom 0px;background-image:url(https://tedstevensarcticcenter.org/wp-content/uploads/2025/06/tsc-footer-mountains-1.png)!important}.et_pb_section_1.et_pb_section{padding-top:2px;padding-bottom:300px;background-color:RGBA(255,255,255,0)!important}.et_pb_section_1{width:100%}.et_pb_text_1.et_pb_text{color:#a6a6a6!important}.et_pb_text_1{line-height:1.5em;font-size:22px;line-height:1.5em}.et_pb_row_2.et_pb_row{padding-bottom:76px!important;padding-bottom:76px}.et_pb_code_0{padding-bottom:40px}div.et_pb_section.et_pb_section_2,div.et_pb_section.et_pb_section_3{background-image:linear-gradient(180deg,#052735 0%,#194c60 100%)!important}.et_pb_section_2.et_pb_section{padding-top:4px;padding-bottom:30px}.et_pb_section_3.et_pb_section{padding-top:4px;padding-bottom:30px;background-color:#052735!important}.et_pb_image_0{margin-top:-80px!important;text-align:left;margin-left:0}.et_pb_text_2.et_pb_text{color:#FFFFFF!important}.et_pb_text_2 h3{color:#ddeff1!important}.et_pb_text_2 h4,.et_pb_text_3 h4,.et_pb_text_4 h4,.et_pb_text_6 h4{color:#A9D0E0!important}.et_pb_text_3 h3,.et_pb_text_4 h3,.et_pb_text_6 h3{color:#F15A29!important}.et_pb_section_4.et_pb_section{padding-top:0px;padding-bottom:0px}.et_pb_section_5.et_pb_section{padding-top:0px;padding-bottom:0px;background-color:#000000!important}.et_pb_row_4.et_pb_row{padding-bottom:2px!important;padding-bottom:2px}.et_pb_image_1{text-align:left;margin-left:0}.et_pb_text_5.et_pb_text{color:#9EA8AD!important}.et_pb_text_5{line-height:1em;font-size:12px;line-height:1em;padding-right:34px!important;padding-bottom:0px!important}.et_pb_text_6{margin-bottom:0px!important}ul.et_pb_social_media_follow_0{background-color:RGBA(255,255,255,0)}.et_pb_social_media_follow_0 li.et_pb_social_icon a.icon:before{color:#3B748B}.et_pb_column_6{padding-right:50px}.et_pb_social_media_follow_network_0 a.icon,.et_pb_social_media_follow_network_1 a.icon,.et_pb_social_media_follow_network_2 a.icon,.et_pb_social_media_follow_network_3 a.icon,.et_pb_social_media_follow_network_4 a.icon{background-color:RGBA(255,255,255,0)!important}.et_pb_image_0.et_pb_module{margin-left:auto!important;margin-right:auto!important}@media only screen and (max-width:980px){div.et_pb_section.et_pb_section_1{background-image:initial!important}.et_pb_section_1.et_pb_section{padding-bottom:160px;background-color:RGBA(255,255,255,0)!important}.et_pb_image_0{margin-top:-150px!important;width:200px}.et_pb_image_0 .et_pb_image_wrap img,.et_pb_image_1 .et_pb_image_wrap img{width:auto}.et_pb_text_5{padding-top:20px!important;padding-bottom:20px!important}}@media only screen and (max-width:767px){div.et_pb_section.et_pb_section_1{background-image:initial!important}.et_pb_section_1.et_pb_section{padding-bottom:100px;background-color:RGBA(255,255,255,0)!important}.et_pb_image_0{margin-top:-100px!important;width:100px}.et_pb_image_0 .et_pb_image_wrap img,.et_pb_image_1 .et_pb_image_wrap img{width:auto}.et_pb_text_5{padding-top:20px!important;padding-bottom:20px!important}.et_pb_image_0.et_pb_module{margin-left:auto!important;margin-right:auto!important}}</style><script type="text/javascript">window.NREUM||(NREUM={});NREUM.info={"beacon":"bam.nr-data.net","licenseKey":"NRJS-98a66862bb9aade32a2","applicationID":"769897871","transactionName":"NVcHbERTWRZRW0FdWAwdJFtCW1gLH0hUU1I=","queueTime":0,"applicationTime":1214,"atts":"GRAQGgxJSkkSWRcOTB9P","errorBeacon":"bam.nr-data.net","agent":""}</script></body>
+</html>
