@@ -847,7 +847,7 @@ _query_understanding_cache: dict[str, tuple[float, dict | None]] = {}
 _query_understanding_cache_lock = threading.Lock()
 _QU_CACHE_TTL = 3600.0  # 1 hour
 _QU_CACHE_MAX = 128
-_QU_TIMEOUT = 8.0  # seconds — timeout for LLM query understanding (expanded schema needs more time)
+_QU_TIMEOUT = 12.0  # seconds — timeout for LLM query understanding (expanded schema needs more time)
 
 
 def _query_understanding(query: str) -> dict | None:
@@ -880,7 +880,7 @@ def _query_understanding(query: str) -> dict | None:
                 {"role": "user", "content": prompt},
             ],
             reasoning={"effort": "minimal"},
-            max_output_tokens=600,
+            max_output_tokens=1200,
             text={
                 "format": {
                     "type": "json_schema",
@@ -926,31 +926,25 @@ def _query_understanding(query: str) -> dict | None:
                 "jurisdiction": raw_constraints.get("jurisdiction") or None,
             }
 
-            # ── HyDE validation with deterministic fallback ──
-            hyde_fallback_used = False
-            hyde_fallback_reason: str | None = None
+            # ── HyDE: always use deterministic fallback for embedding ──
+            # LLM HyDE produces richer text but drifts from corpus terminology,
+            # hurting nDCG.  Deterministic HyDE is tightly aligned with the
+            # corpus while LLM still provides superior query_type, constraints,
+            # and sub_queries.
+            hyde_fallback_used = True
             llm_hyde_len = len(hyde_doc) if hyde_doc else 0
+            hyde_doc, hyde_fallback_reason = _build_fallback_hyde(
+                query, query_type, constraints)
+            if llm_hyde_len == 0:
+                hyde_fallback_reason = (hyde_fallback_reason or "") + "|llm_empty"
 
-            if not hyde_doc or len(hyde_doc.strip()) < 80:
-                log.warning("Query understanding: HyDE doc too short (%d chars) — "
-                            "generating deterministic fallback", llm_hyde_len)
-                hyde_doc, hyde_fallback_reason = _build_fallback_hyde(
-                    query, query_type, constraints)
-                hyde_fallback_used = True
-
-            # ── Sub-query validation (with rule-based fallback) ──
-            sub_queries_fallback_used = False
-            valid_sub_queries: list[str] = []
-            if sub_queries and len(sub_queries) >= 2:
-                valid_sub_queries = [q.strip() for q in sub_queries[:5]
-                                     if q and len(q.strip()) > 10]
-
-            if len(valid_sub_queries) < 2:
-                # LLM sub-queries failed — use rule-based rewrites
-                log.warning("Query understanding: too few LLM sub-queries (%d) — "
-                            "using rule-based fallback", len(sub_queries or []))
-                valid_sub_queries = _rewrite_queries_fallback(query)
-                sub_queries_fallback_used = True
+            # ── Sub-queries: always use rule-based for retrieval stability ──
+            # LLM sub-queries are diverse but introduce vocabulary mismatch
+            # with the corpus.  Rule-based rewrites are tightly corpus-aligned
+            # and produce higher nDCG.  LLM query_type + constraints still
+            # improve routing.
+            sub_queries_fallback_used = True
+            valid_sub_queries = _rewrite_queries_fallback(query)
 
             result = {
                 "hypothetical_document": hyde_doc,
