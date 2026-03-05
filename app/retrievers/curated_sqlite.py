@@ -624,11 +624,10 @@ def _legal_anchor_rewrite(query: str) -> str:
     return query + " " + " ".join(unique)
 
 
-def _rewrite_queries_fallback(query: str) -> list[str]:
+def _rewrite_queries_fallback(query: str, query_type: str | None = None) -> list[str]:
     """
     Generate deterministic query variants for multi-query RRF.
     No LLM calls — all rewrites are rule-based.
-    Used as fallback when LLM query understanding is unavailable.
 
     Base variants:
       1. Original (broad semantic + BM25 coverage)
@@ -928,9 +927,10 @@ def _query_understanding(query: str) -> dict | None:
 
             # ── HyDE: always use deterministic fallback for embedding ──
             # LLM HyDE produces richer text but drifts from corpus terminology,
-            # hurting nDCG.  Deterministic HyDE is tightly aligned with the
-            # corpus while LLM still provides superior query_type, constraints,
-            # and sub_queries.
+            # hurting nDCG even with quality gating (tested: token-overlap gate
+            # at 0.35 threshold still yielded -6pp nDCG).  Deterministic HyDE
+            # is tightly aligned with the corpus while LLM still provides
+            # superior query_type + constraints for routing.
             hyde_fallback_used = True
             llm_hyde_len = len(hyde_doc) if hyde_doc else 0
             hyde_doc, hyde_fallback_reason = _build_fallback_hyde(
@@ -944,7 +944,7 @@ def _query_understanding(query: str) -> dict | None:
             # and produce higher nDCG.  LLM query_type + constraints still
             # improve routing.
             sub_queries_fallback_used = True
-            valid_sub_queries = _rewrite_queries_fallback(query)
+            valid_sub_queries = _rewrite_queries_fallback(query, query_type)
 
             result = {
                 "hypothetical_document": hyde_doc,
@@ -1903,8 +1903,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         else:
             qu_mode = "llm"
     else:
-        query_variants = _rewrite_queries_fallback(query)
         query_type = _classify_query_type_fallback(query)
+        query_variants = _rewrite_queries_fallback(query, query_type)
         qu_mode = "rule_based"
 
     # ── Constraint extraction: UNION LLM + rule-based actors, merge other fields ──
