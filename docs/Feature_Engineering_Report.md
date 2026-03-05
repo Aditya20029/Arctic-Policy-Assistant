@@ -2,7 +2,7 @@
 
 ## Arctic Policy Intelligence Engine — Capstone Project
 
-**Date:** March 4, 2026 (updated from March 3, 2026)
+**Date:** March 5, 2026 (updated from March 4, 2026)
 **Branch:** `dev`
 **Repository:** `/Users/gyanasai/Desktop/Capstone`
 
@@ -55,11 +55,11 @@ The pipeline processes ~152,000+ curated chunks, 12,800+ policy objectives, and 
 
 **As of March 2026 (dev branch):** The retrieval pipeline has been redesigned as a **contract-first system** with bounded fusion, hard relevance gating, and sufficiency states. Key properties:
 
-- **Bounded Weighted RRF** — per-chunk contribution caps prevent any single ranked list from dominating fusion. Lane weights (BM25=1.0, vec=1.2) and query weights (primary=1.0, sub=0.35) are tuned via nDCG sweeps with guardrails.
+- **Bounded Weighted RRF** — per-chunk contribution caps prevent any single ranked list from dominating fusion. Lane weights and query weights are **query-adaptive** per routing profile (legal_provision favors BM25, comparison favors vector), tuned via nDCG sweeps with guardrails.
 - **Authority gating** — authority boosts are multiplicative (not additive), applied only above an authority floor. No low-quality source can be "rescued" into the top results by accumulating small credits.
 - **Defensibility enforcement** — Primary Authority (PA) rate tracking ensures legal_provision queries surface tier-1/2 authoritative sources. PA rate held at 88% in hybrid mode.
-- **HyDE reliability** — deterministic fallback generates grounded hypothetical documents when the LLM returns empty content, with drift detection to reject entity contamination.
-- **Measured and tuned** — nDCG@5, Authority-Weighted nDCG@5, and PA rate are tracked across 30 golden queries with automated guardrails. Hybrid retrieval now surpasses BM25-only (nDCG@5: 0.8433 vs 0.8399).
+- **HyDE reliability** — deterministic HyDE always used (LLM HyDE disabled after A/B testing showed -6pp nDCG regression). Drift detection rejects entity contamination from templates.
+- **Measured and tuned** — nDCG@5, Precision@5, and Authority@5 are tracked across 35 golden queries (4 types) with automated guardrails. Online baseline: nDCG@5=0.832, Precision@5=0.954, Authority@5=47.0%.
 
 ---
 
@@ -374,11 +374,11 @@ For advanced retrieval, the system uses **gpt-5-nano** to perform query understa
 
 **Cache:** 128 entries, 1-hour TTL to avoid redundant LLM calls.
 
-### 5.9 Deterministic HyDE Fallback (added March 2026)
+### 5.9 Deterministic HyDE (Forced — LLM HyDE Disabled)
 
 **Source file:** `app/retrievers/curated_sqlite.py` — `_build_fallback_hyde()`
 
-When the LLM returns an empty or short HyDE document (< 80 chars), the system generates a **deterministic fallback** using query anchors. This is a contract violation fix: HyDE should never be empty if the query is non-empty.
+The system **always uses deterministic HyDE** regardless of LLM availability. A/B testing showed LLM-generated HyDE documents consistently hurt retrieval quality (nDCG@5 dropped from 0.864 to 0.768) because LLM HyDE drifts from corpus-specific terminology. The LLM is still called for query-type classification (`reasoning='minimal'`), but HyDE and sub-queries are always rule-based.
 
 **Fallback generation:**
 
@@ -404,15 +404,15 @@ When the LLM returns an empty or short HyDE document (< 80 chars), the system ge
 - `hyde_fallback_used`: boolean
 - `hyde_fallback_reason`: e.g., `"llm_hyde_empty|type=legal_provision|actors=2|instrument=yes"`
 
-**Measured impact** (30 golden queries, hybrid mode):
+**A/B test results** (35 golden queries, online mode):
 
-| Metric | Before Fallback | After Fallback | Delta |
+| Configuration | nDCG@5 | Authority@5 | Notes |
 |---|---|---|---|
-| nDCG@5 | 0.8158 | **0.8433** | +2.75pp |
-| AW-nDCG@5 | 0.7992 | **0.8331** | +3.39pp |
-| P@5 | 0.940 | **0.973** | +3.33pp |
-| Gate pass rate | 96.7% | **100%** | GQ-10 (Denmark) fixed |
-| Factual nDCG | 0.807 | **0.956** | +14.88pp |
+| Full LLM (HyDE + sub-queries) | 0.768 | 53.5% | LLM HyDE drifts from corpus terminology |
+| Deterministic HyDE + LLM sub-queries | 0.814 | — | Sub-queries still add noise |
+| **Deterministic HyDE + rule-based sub-queries** | **0.832** | **47.0%** | **Shipped configuration** |
+
+LLM HyDE was disabled because it consistently hurt nDCG (-6pp) despite improving Authority (+6pp). The corpus-specific terminology in deterministic templates aligns better with BM25 and FAISS indices than freeform LLM text.
 
 ### 5.10 HyDE Drift Detection
 
@@ -425,7 +425,7 @@ Before using a HyDE document for vector embedding, the system checks whether the
 3. Filter out domain-generic terms ("Arctic Council")
 4. If new entities found → reject the HyDE, fall back to raw query embedding
 
-This applies to both LLM-generated and fallback HyDE documents. In practice, drift detection caught 2/30 golden queries where the fallback template introduced entities (NATO, Denmark, UNCLOS) that the user didn't ask about.
+This applies to deterministic HyDE documents (LLM HyDE is disabled). In practice, drift detection caught 2/35 golden queries where the fallback template introduced entities (NATO, Denmark, UNCLOS) that the user didn't ask about.
 
 ### 5.5 Fallback Query Variants (Rule-Based)
 
@@ -522,19 +522,23 @@ rrf_contribution = lane_weight × query_weight / (K + rank + 1)
 rrf_score[chunk_id] += rrf_contribution   (if n_lists < max_lists for this chunk)
 ```
 
-**Lane weights** (tuned via nDCG sweep, March 2026):
+**Lane weights** — **query-adaptive** per routing profile (added March 5, 2026):
 
-| Lane | Weight | Rationale |
-|---|---|---|
-| BM25 | 1.0 | Baseline lexical match |
-| Vector | **1.2** | 20% boost — vectors improve PA rate (75% → 88%) and nDCG (+3%) |
+| Query Type | BM25 | Vector | sub_q | Rationale |
+|---|---|---|---|---|
+| `legal_provision` | **1.4** | 0.9 | 0.25 | Favor lexical for exact treaty text |
+| `comparison` | 0.8 | **1.5** | 0.45 | Favor semantic for cross-country matching |
+| `factual` | **1.2** | 1.0 | 0.30 | Favor lexical for named entities/dates |
+| `analytical` | 1.0 | 1.2 | 0.35 | Global defaults — no change |
+
+Precedence: environment variable override > profile weight > global constant. This allows per-query-type tuning without changing the analytical baseline.
 
 **Query weights:**
 
-| Query Role | Weight | Rationale |
+| Query Role | Default Weight | Rationale |
 |---|---|---|
 | Primary query | 1.0 | Full contribution from the user's original intent |
-| Sub-queries | **0.35** | Dampened — reduces sub-query noise without losing recall |
+| Sub-queries | **0.35** (varies by type) | Dampened — reduces sub-query noise without losing recall |
 
 **Per-chunk contribution cap** (`_MAX_RRF_LISTS_BY_TYPE`):
 
@@ -1447,9 +1451,9 @@ When gaps are identified, the system triggers **objective-aware web search**:
 | `EXA_MAX_RESULTS` | 12 | Results per Exa query |
 | `TAVILY_MAX_RESULTS` | 8 | Results per Tavily query |
 | `RRF_K` | 60 | RRF fusion constant |
-| `LANE_WEIGHT_VEC` | 1.2 | Vector lane boost (tuned via nDCG sweep) |
-| `LANE_WEIGHT_BM25` | 1.0 | BM25 lane weight |
-| `SUB_Q_WEIGHT` | 0.35 | Sub-query dampening (tuned via nDCG sweep) |
+| `LANE_WEIGHT_VEC` | 1.2 (global default) | Vector lane boost — overridden per query type profile |
+| `LANE_WEIGHT_BM25` | 1.0 (global default) | BM25 lane weight — overridden per query type profile |
+| `SUB_Q_WEIGHT` | 0.35 (global default) | Sub-query dampening — overridden per query type profile |
 | `DEDUP_SIMILARITY` | 0.70 | Near-duplicate threshold |
 | `RERANK_PRUNE_THRESHOLD` | 0.25 | Minimum reranker score |
 | `SEMANTIC_DEDUP_THRESHOLD` | 0.92 | Post-rerank dedup (6-char n-grams) |
@@ -1576,8 +1580,8 @@ The system includes three evaluation harnesses at different levels of the pipeli
 | `evaluate_performance.py` | End-to-end chat RAG | Yes (live server) | 20 curated queries with expected keywords |
 | `evaluate_scenarios.py` | End-to-end scenario pipeline | Yes (live server) | 14 labeled scenarios (`eval/scenario_eval.jsonl`) |
 | `eval_retrieval_quality.py` | Retrieval mechanics only | No | 8 canned queries with expected anchors |
-| `eval_labeled_retrieval.py` | Retrieval ranking quality | No | 30 golden queries with expected sources/evidence (`eval/golden_queries.jsonl`) |
-| `eval_ndcg.py` | Retrieval ranking (nDCG) | Optional | 30 golden queries with graded relevance (`eval/golden_labels.jsonl`) |
+| `eval_labeled_retrieval.py` | Retrieval ranking quality | No | 35 golden queries with expected sources/evidence (`eval/golden_queries.jsonl`) |
+| `eval_ndcg.py` | Retrieval ranking (nDCG) | Optional | 35 golden queries with graded relevance (`eval/golden_labels.jsonl`) |
 
 ### 22.2 Chat RAG Metrics (`evaluate_performance.py`)
 
@@ -1742,22 +1746,22 @@ Sweeps use `importlib.reload()` with env var overrides (`LANE_WEIGHT_VEC_OVERRID
 | Primary Authority rate drop | > 15pp vs baseline | Prevents authority erosion |
 | Truncation pressure spike | > 0.15 | Prevents aggressive diversity caps from discarding quality |
 
-**Current tuned defaults** (as of March 4, 2026):
+**Current tuned defaults** (as of March 5, 2026):
 
 | Parameter | Value | Evidence |
 |---|---|---|
-| `LANE_WEIGHT_VEC` | 1.2 | Best nDCG@5 (0.8296) and P@5 (0.973) in lane weight sweep |
-| `SUB_Q_WEIGHT` | 0.35 | Best nDCG@5 (0.8270) in sub-query weight sweep |
+| `LANE_WEIGHT_VEC` | 1.2 (global) | Best nDCG@5 in lane weight sweep; overridden per query type |
+| `SUB_Q_WEIGHT` | 0.35 (global) | Best nDCG@5 in sub-query weight sweep; overridden per query type |
+| Per-type lane weights | See §6.2 | legal_provision favors BM25 (1.4/0.9), comparison favors vec (0.8/1.5) |
 
-**Baseline metrics** (hybrid mode, tuned defaults, HyDE fallback active):
+**Baseline metrics** (35 golden queries, hybrid mode, deterministic HyDE, March 5 2026):
 
 | Metric | Value |
 |---|---|
-| nDCG@5 | **0.8433** |
-| AW-nDCG@5 | **0.8331** |
-| Precision@5 | **0.9733** |
-| Authority@5 | 31.8% |
-| Primary Authority rate | 88% (8 applicable queries) |
+| nDCG@5 | **0.832** |
+| Precision@5 | **0.954** |
+| Authority@5 | **47.0%** |
+| Primary Authority rate | 88% (applicable legal queries) |
 | Gate pass rate | 100% |
 
 ### 22.7 Remaining Metric Coverage Gaps
@@ -1765,7 +1769,7 @@ Sweeps use `importlib.reload()` with env var overrides (`LANE_WEIGHT_VEC_OVERRID
 | Missing Metric | Reason | Mitigation |
 |---|---|---|
 | F1 / exact-match accuracy | Open-ended generation precludes exact matching | Substring-based recall + verifier pass rate used instead |
-| Held-out train/dev/test split | Only 14 scenario labels + 30 golden queries exist | Test queries hand-crafted to cover all query types |
+| Held-out train/dev/test split | Only 14 scenario labels + 35 golden queries exist | Test queries hand-crafted to cover all query types |
 | Human relevance judgments | Grading is keyword-based, not human-judged | Conservative thresholds (60%/30%) and source matching reduce false positives |
 
 ---
@@ -1968,14 +1972,14 @@ Documents that are "Print to PDF" (image-only, no extractable text layer) produc
 
 ## 25. Implementation Delta (Initial Design → Shipped System)
 
-This section documents the material changes between the initial feature engineering design and the verified system as of March 4, 2026. All changes are implemented on the `dev` branch, tested (641 tests passing), and measured against the 30-query golden evaluation set.
+This section documents the material changes between the initial feature engineering design and the verified system as of March 5, 2026. All changes are implemented on the `dev` branch, tested (861 tests passing), and measured against the 35-query golden evaluation set.
 
 ### 25.1 Retrieval Fusion: Unbounded → Bounded Weighted RRF
 
 | Aspect | Initial Design | Shipped System |
 |---|---|---|
 | RRF accumulation | Unbounded — chunks accumulate score across all lists | **Bounded** — per-chunk contribution cap (2–4 lists by query type) |
-| Lane weights | vec=1.5, BM25=1.0 (fixed) | vec=**1.2**, BM25=1.0 (tuned via nDCG sweep) |
+| Lane weights | vec=1.5, BM25=1.0 (fixed) | **Query-adaptive** per routing profile: legal→BM25=1.4/vec=0.9, comparison→BM25=0.8/vec=1.5, factual→BM25=1.2/vec=1.0, analytical→BM25=1.0/vec=1.2 (global defaults) |
 | Query weights | All variants equal | Primary=1.0, sub=**0.35** (tuned via nDCG sweep) |
 | Diagnostics | None | Per-chunk contribution traces, contribution cap counts |
 
@@ -2004,14 +2008,14 @@ This section documents the material changes between the initial feature engineer
 | BM25-only mode | Agreement = 0 (always fires as weak) | **`agreement_weak = False`** when vec_set empty |
 | Diagnostics | Single Jaccard value | Availability flags + set sizes per lane |
 
-### 25.5 HyDE Reliability: Fail-Silent → Fallback + Drift Detection
+### 25.5 HyDE Reliability: Fail-Silent → Always Deterministic
 
 | Aspect | Initial Design | Shipped System |
 |---|---|---|
-| Empty HyDE | Set `hyde_doc = None`, embed raw query | **Deterministic fallback** using query anchors + type-specific templates |
+| Empty HyDE | Set `hyde_doc = None`, embed raw query | **Always deterministic** — LLM HyDE disabled after A/B testing showed -6pp nDCG regression |
 | Entity drift | Not checked | **Drift detection** — rejects HyDE introducing entities not in query |
+| LLM role | Generate HyDE + sub-queries + query type | **Query-type classification only** (`reasoning='minimal'`); HyDE and sub-queries always rule-based |
 | Diagnostics | `hyde_used: bool` | `hyde_status`, `hyde_len`, `hyde_llm_len`, `hyde_fallback_reason` |
-| Measured impact | — | +2.75pp nDCG@5, +3.39pp AW-nDCG@5, gate pass 96.7% → 100% |
 
 ### 25.6 Evaluation: Keyword Coverage → nDCG-lite + Authority-Weighted nDCG
 
@@ -2023,16 +2027,26 @@ This section documents the material changes between the initial feature engineer
 | Tuning support | Manual parameter selection | **Automated sweeps** with guardrails (authority drop, PA drop, truncation spike) |
 | Regression protection | Visual diff | **Automated regression diff** with per-type breakdown and veto logic |
 
-### 25.7 Confirmed System Metrics (March 4, 2026)
+### 25.7 Confirmed System Metrics (March 5, 2026 — 35 golden queries)
 
-| Metric | BM25-Only (Offline) | Hybrid (Tuned + Fallback) |
-|---|---|---|
-| nDCG@5 | 0.8399 | **0.8433** |
-| AW-nDCG@5 | 0.8140 | **0.8331** |
-| Precision@5 | 0.960 | **0.973** |
-| PA rate | 75% | **88%** |
-| Gate pass rate | 100% | **100%** |
-| Test count | — | **641 passing** |
+| Metric | Value |
+|---|---|
+| nDCG@5 | **0.832** |
+| Precision@5 | **0.954** |
+| Authority@5 | **47.0%** |
+| PA rate | **88%** (legal queries) |
+| Gate pass rate | **100%** |
+| Golden queries | **35** (8 legal, 7 factual, 10 comparison, 10 analytical) |
+| Test count | **861 passing** |
+
+### 25.8 New Features (March 5, 2026)
+
+| Feature | Description |
+|---|---|
+| Query-adaptive RRF weights | Per-query-type lane weights in `_QUERY_ROUTING_PROFILES` |
+| PDF report export | Browser print-to-PDF with `@media print` CSS (light theme, no nav) |
+| Demo mode hardening | Frontend example scenarios aligned with cached demo responses; graceful 400 error on cache miss without API key |
+| Golden query expansion | 30 → 35 queries covering Hans Island, Barents fisheries, Bering Strait, Transpolar route, UNCLOS Part XII |
 
 ---
 
