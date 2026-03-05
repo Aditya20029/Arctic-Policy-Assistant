@@ -13,6 +13,23 @@ class Source:
     publish_date: str | None = None
     fetched_at: str | None = None
     hash: str | None = None
+    source_perspective: str = "unknown"  # official_primary | official_adjacent | analytical_secondary | news_reporting | academic_research | opinion | unknown
+    source_country: str | None = None     # country from sources table (e.g. "Norway", "US")
+    published_year: int | None = None     # integer year from sources table
+
+
+def is_nation_authored(source_perspective: str, source_country: str | None, target_country: str) -> bool:
+    """True only if source is official_primary AND authored by the target nation.
+
+    UN/NATO docs are official_primary (publisher authority) but NOT nation-authored
+    for any specific country.  This distinction is critical for JAG defensibility:
+    "what a nation says" vs "what an official body says about a topic."
+    """
+    if source_perspective != "official_primary":
+        return False
+    if not source_country:
+        return False
+    return source_country.strip().lower() == target_country.strip().lower()
 
 
 @dataclass

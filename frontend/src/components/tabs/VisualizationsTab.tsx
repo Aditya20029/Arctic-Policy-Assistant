@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useAppStore } from "@/lib/store";
 import { riskHex } from "@/lib/utils";
@@ -60,30 +60,30 @@ export default function VisualizationsTab() {
   const violations = data.violations_by_country || {};
   const totalViolations = Object.values(violations).reduce((s, v) => s + v.length, 0);
 
-  // Verdict counts
-  const verdicts = { SATISFIED: 0, CONFLICT: 0, NOT_RELEVANT: 0, INSUFFICIENT_EVIDENCE: 0 };
-  assessments.forEach((a) => {
-    if (a.verdict in verdicts) verdicts[a.verdict as keyof typeof verdicts]++;
-  });
-  const totalAssess = assessments.length;
+  // Verdict counts (memoized to avoid recalculation on every render)
+  const { verdicts, totalAssess, byCountry, confBuckets, maxBucket } = useMemo(() => {
+    const v = { SATISFIED: 0, CONFLICT: 0, NOT_RELEVANT: 0, INSUFFICIENT_EVIDENCE: 0 };
+    assessments.forEach((a) => {
+      if (a.verdict in v) v[a.verdict as keyof typeof v]++;
+    });
 
-  // Country stats
-  const byCountry: Record<string, { sat: number; con: number; other: number; total: number }> = {};
-  assessments.forEach((a) => {
-    if (!byCountry[a.country]) byCountry[a.country] = { sat: 0, con: 0, other: 0, total: 0 };
-    byCountry[a.country].total++;
-    if (a.verdict === "SATISFIED") byCountry[a.country].sat++;
-    else if (a.verdict === "CONFLICT") byCountry[a.country].con++;
-    else byCountry[a.country].other++;
-  });
+    const bc: Record<string, { sat: number; con: number; other: number; total: number }> = {};
+    assessments.forEach((a) => {
+      if (!bc[a.country]) bc[a.country] = { sat: 0, con: 0, other: 0, total: 0 };
+      bc[a.country].total++;
+      if (a.verdict === "SATISFIED") bc[a.country].sat++;
+      else if (a.verdict === "CONFLICT") bc[a.country].con++;
+      else bc[a.country].other++;
+    });
 
-  // Confidence buckets
-  const confBuckets = Array(10).fill(0) as number[];
-  assessments.forEach((a) => {
-    const idx = Math.min(Math.floor((a.confidence || 0) * 10), 9);
-    confBuckets[idx]++;
-  });
-  const maxBucket = Math.max(...confBuckets, 1);
+    const cb = Array(10).fill(0) as number[];
+    assessments.forEach((a) => {
+      const idx = Math.min(Math.floor((a.confidence || 0) * 10), 9);
+      cb[idx]++;
+    });
+
+    return { verdicts: v, totalAssess: assessments.length, byCountry: bc, confBuckets: cb, maxBucket: Math.max(...cb, 1) };
+  }, [assessments]);
 
   const countries = diag?.countries || [];
   const dims = risk?.dimensions || [];
@@ -128,15 +128,25 @@ export default function VisualizationsTab() {
   ].filter((s) => s.ms && s.ms > 0) as { label: string; ms: number; color: string }[];
   const totalStageMs = stages.reduce((s, st) => s + st.ms, 0) || 1;
 
-  // Tension heatmap
+  // Tension heatmap (with evidence-aware confidence labels)
   const heatCountries = [...new Set(sConflicts.flatMap((c) => [c.country_a, c.country_b]))];
   const sevMap: Record<string, number> = {};
+  const confLabelMap: Record<string, string> = {};
+  const balanceMap: Record<string, string> = {};
   sConflicts.forEach((c) => {
     const val = c.severity === "high" ? 3 : c.severity === "medium" ? 2 : 1;
     const k1 = `${c.country_a}|${c.country_b}`;
     const k2 = `${c.country_b}|${c.country_a}`;
     sevMap[k1] = Math.max(sevMap[k1] || 0, val);
     sevMap[k2] = Math.max(sevMap[k2] || 0, val);
+    if (c.conflict_confidence_label) {
+      confLabelMap[k1] = c.conflict_confidence_label;
+      confLabelMap[k2] = c.conflict_confidence_label;
+    }
+    if (c.evidence_balance) {
+      balanceMap[k1] = c.evidence_balance;
+      balanceMap[k2] = c.evidence_balance;
+    }
   });
 
   // Stakeholders
@@ -163,6 +173,9 @@ export default function VisualizationsTab() {
   const violCountries = Object.entries(violations).filter(([, v]) => v.length > 0).sort((a, b) => b[1].length - a[1].length);
 
   const riskScore = ((risk?.overall_score || 0) * 100).toFixed(0);
+  const decision = risk?.decision || "—";
+  const decisionColor = decision === "GO" ? "#22C55E" : decision === "CAUTION" ? "#EAB308" : decision === "NO-GO" ? "#EF4444" : "var(--dim)";
+  const presetLabel = risk?.risk_preset?.label || "Balanced";
 
   return (
     <motion.div
@@ -171,13 +184,46 @@ export default function VisualizationsTab() {
       initial="hidden"
       animate="visible"
     >
+      {/* ── Decision Banner ── */}
+      {risk?.decision && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center justify-between rounded-xl border-2 px-5 py-3"
+          style={{ borderColor: decisionColor, background: `color-mix(in srgb, ${decisionColor} 6%, var(--surface))` }}
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: `${decisionColor}20` }}>
+              <Shield size={20} style={{ color: decisionColor }} />
+            </div>
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Commander&apos;s Assessment</div>
+              <div className="text-lg font-extrabold tracking-tight" style={{ color: decisionColor }}>{decision}</div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[10px] text-[var(--dim)]">Risk Profile: <span className="font-bold text-[var(--muted)]">{presetLabel}</span></div>
+            {risk.top_drivers && risk.top_drivers.length > 0 && (
+              <div className="text-[10px] text-[var(--dim)]">
+                Top drivers: {risk.top_drivers.map((d) => (
+                  <span key={d.name} className="ml-1 inline-flex items-center gap-0.5">
+                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: d.band === "red" ? "#EF4444" : d.band === "amber" ? "#EAB308" : "#22C55E" }} />
+                    <span className="font-medium text-[var(--muted)]">{d.name}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
       {/* ── ROW 0: Intelligence Summary Stats ── */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {[
           { label: "Risk Score", value: `${riskScore}%`, sub: (risk?.overall || "n/a").toUpperCase(), color: riskHex(risk?.overall_score || 0), icon: <Target size={16} strokeWidth={1.5} /> },
           { label: "Assessments", value: String(totalAssess), sub: `${countries.length} countries`, color: "#3B82F6", icon: <Shield size={16} strokeWidth={1.5} /> },
           { label: "Compliant", value: String(verdicts.SATISFIED), sub: `${totalAssess ? ((verdicts.SATISFIED / totalAssess) * 100).toFixed(0) : 0}%`, color: "#22C55E", icon: <Shield size={16} strokeWidth={1.5} /> },
-          { label: "Violations", value: String(verdicts.CONFLICT), sub: `${sConflicts.length} cross-country`, color: "#EF4444", icon: <AlertTriangle size={16} strokeWidth={1.5} /> },
+          { label: "Violations", value: String(verdicts.CONFLICT), sub: `${sConflicts.length} tensions (${sConflicts.filter(c => c.conflict_confidence_label === "Confirmed").length}✓ ${sConflicts.filter(c => c.conflict_confidence_label === "Tentative").length}? ${sConflicts.filter(c => c.conflict_confidence_label === "Insufficient").length}⚠)`, color: "#EF4444", icon: <AlertTriangle size={16} strokeWidth={1.5} /> },
           { label: "Legal Gaps", value: String(totalViolations), sub: `${gaps.length} policy gaps`, color: "#F59E0B", icon: <AlertTriangle size={16} strokeWidth={1.5} /> },
         ].map((stat, i) => (
           <motion.div
@@ -274,7 +320,7 @@ export default function VisualizationsTab() {
 
         <VizCard title="Cross-Country Tension Matrix" icon={<AlertTriangle size={15} strokeWidth={1.5} />} badge={sConflicts.length > 0 ? `${sConflicts.length} tensions` : undefined} badgeColor="#EF4444" idx={5}>
           {sConflicts.length > 0 && heatCountries.length > 1 ? (
-            <HeatmapTable countries={heatCountries} sevMap={sevMap} />
+            <HeatmapTable countries={heatCountries} sevMap={sevMap} confLabelMap={confLabelMap} balanceMap={balanceMap} />
           ) : (
             <EmptyState text="No cross-country tensions detected" />
           )}
@@ -283,33 +329,58 @@ export default function VisualizationsTab() {
 
       {/* ── ROW 4: Risk Breakdown + Pipeline Timing ── */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <VizCard title="Risk Breakdown" icon={<BarChart3 size={15} strokeWidth={1.5} />} idx={6}>
+        <VizCard title="Risk Breakdown (DIME-FIL)" icon={<BarChart3 size={15} strokeWidth={1.5} />} badge={risk?.risk_preset?.label} idx={6}>
           {dims.length > 0 ? (
             <div className="space-y-3">
-              {[...dims].sort((a, b) => b.score - a.score).map((d, di) => (
-                <motion.div
-                  key={d.name}
-                  className="group flex items-center gap-3"
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: di * 0.05, duration: 0.3, ease: EASE }}
-                >
-                  <span className="w-24 flex-shrink-0 truncate text-right text-xs font-semibold text-[var(--muted)]">{d.name.charAt(0).toUpperCase() + d.name.slice(1)}</span>
-                  <div className="flex-1 h-4 rounded-lg bg-[var(--bg)] overflow-hidden" style={{ border: "1px solid var(--border-color)" }}>
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${(d.score * 100).toFixed(0)}%` }}
-                      transition={{ duration: 0.7, delay: di * 0.06, ease: EASE }}
-                      className="h-full rounded-lg transition-shadow group-hover:shadow-[0_0_12px_var(--glow)]"
-                      style={{
-                        background: `linear-gradient(90deg, ${riskHex(d.score)}90, ${riskHex(d.score)})`,
-                        "--glow": `${riskHex(d.score)}40`,
-                      } as React.CSSProperties}
-                    />
-                  </div>
-                  <span className="w-12 text-right font-mono text-xs font-bold" style={{ color: riskHex(d.score) }}>{(d.score * 100).toFixed(0)}%</span>
-                </motion.div>
-              ))}
+              {[...dims].sort((a, b) => b.score - a.score).map((d, di) => {
+                const bandColor = d.band === "red" ? "#EF4444" : d.band === "amber" ? "#EAB308" : d.band === "green" ? "#22C55E" : riskHex(d.score);
+                const evSuff = d.evidence_sufficiency;
+                const evColor = evSuff === "FULL" ? "#22C55E" : evSuff === "QUALIFIED" ? "#EAB308" : evSuff === "DECLINE" ? "#6B7280" : undefined;
+                const evLabel = evSuff === "FULL" ? "Strong" : evSuff === "QUALIFIED" ? "Partial" : evSuff === "DECLINE" ? "Weak" : null;
+                const dampened = d.evidence_dampener != null && d.evidence_dampener < 1.0;
+                const evProfile = d.evidence_profile;
+                const tooltipParts = [d.rationale || ""];
+                if (evSuff) tooltipParts.push(`Evidence: ${evLabel} (${evSuff})`);
+                if (evProfile) tooltipParts.push(`Sources: ${evProfile.unique_sources}, T1/T2: ${evProfile.tier1_citations + evProfile.tier2_citations}`);
+                if (dampened && d.raw_score != null) tooltipParts.push(`Raw score: ${(d.raw_score * 100).toFixed(0)}% → dampened to ${(d.score * 100).toFixed(0)}%`);
+                return (
+                  <motion.div
+                    key={d.name}
+                    className="group flex items-center gap-3"
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: di * 0.05, duration: 0.3, ease: EASE }}
+                    title={tooltipParts.filter(Boolean).join(" · ")}
+                  >
+                    {/* Traffic light dot */}
+                    <span className="flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-full" style={{ background: bandColor, boxShadow: `0 0 6px ${bandColor}50` }} />
+                    {/* DIME-FIL tag */}
+                    <span className="w-5 flex-shrink-0 text-center text-[9px] font-extrabold text-[var(--dim)]">{d.dime_fil || "?"}</span>
+                    <span className="w-24 flex-shrink-0 truncate text-right text-xs font-semibold text-[var(--muted)]">{d.dime_fil_label || (d.name.charAt(0).toUpperCase() + d.name.slice(1))}</span>
+                    <div className="flex-1 h-4 rounded-lg bg-[var(--bg)] overflow-hidden" style={{ border: "1px solid var(--border-color)" }}>
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${(d.score * 100).toFixed(0)}%` }}
+                        transition={{ duration: 0.7, delay: di * 0.06, ease: EASE }}
+                        className="h-full rounded-lg transition-shadow group-hover:shadow-[0_0_12px_var(--glow)]"
+                        style={{
+                          background: dampened
+                            ? `repeating-linear-gradient(90deg, ${bandColor}70, ${bandColor}90 4px, ${bandColor}50 4px, ${bandColor}70 8px)`
+                            : `linear-gradient(90deg, ${bandColor}90, ${bandColor})`,
+                          "--glow": `${bandColor}40`,
+                        } as React.CSSProperties}
+                      />
+                    </div>
+                    <span className="w-12 text-right font-mono text-xs font-bold" style={{ color: bandColor }}>{(d.score * 100).toFixed(0)}%</span>
+                    {/* Evidence sufficiency badge */}
+                    {evLabel && (
+                      <span className="w-14 flex-shrink-0 text-center text-[8px] font-bold rounded-full px-1 py-0.5" style={{ color: evColor, background: `${evColor}15`, border: `1px solid ${evColor}30` }}>
+                        {evLabel}
+                      </span>
+                    )}
+                  </motion.div>
+                );
+              })}
             </div>
           ) : <EmptyState text="No risk dimension data" />}
         </VizCard>
@@ -659,75 +730,63 @@ function ConfidenceHistogram({ buckets, maxBucket }: { buckets: number[]; maxBuc
   );
 }
 
-function HeatmapTable({ countries, sevMap }: { countries: string[]; sevMap: Record<string, number> }) {
-  const sevConfig = {
-    3: { bg: "rgba(239,68,68,.25)", border: "rgba(239,68,68,.4)", fg: "#FCA5A5", label: "HIGH" },
-    2: { bg: "rgba(245,158,11,.2)", border: "rgba(245,158,11,.35)", fg: "#FDE68A", label: "MED" },
-    1: { bg: "rgba(59,130,246,.18)", border: "rgba(59,130,246,.3)", fg: "#93C5FD", label: "LOW" },
-    0: { bg: "transparent", border: "transparent", fg: "var(--dim)", label: "—" },
-  } as const;
-
+function HeatmapTable({ countries, sevMap, confLabelMap, balanceMap }: { countries: string[]; sevMap: Record<string, number>; confLabelMap?: Record<string, string>; balanceMap?: Record<string, string> }) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-lg" style={{ border: "1px solid var(--border-color)" }}>
-        <table className="w-full border-collapse text-center text-[10px]">
-          <thead>
-            <tr style={{ background: "var(--glass-bg)" }}>
-              <th className="px-3 py-2" />
-              {countries.map((c) => (
-                <th key={c} className="px-3 py-2 text-[10px] font-bold tracking-wide text-[var(--muted)]">{c}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {countries.map((row, ri) => (
-              <tr key={row} className="transition-colors hover:bg-[var(--glass-bg)]"
-                style={{ borderTop: "1px solid var(--border-color)" }}>
-                <td className="px-3 py-2.5 text-right text-[10px] font-bold tracking-wide text-[var(--muted)]">{row}</td>
-                {countries.map((col) => {
-                  if (row === col) {
-                    return (
-                      <td key={col} className="px-3 py-2.5">
-                        <span className="inline-block h-5 w-5 rounded-full text-[8px] leading-5 text-[var(--dim)]"
-                          style={{ background: "var(--glass-bg)" }}>·</span>
-                      </td>
-                    );
-                  }
-                  const sev = (sevMap[`${row}|${col}`] || 0) as 0 | 1 | 2 | 3;
-                  const cfg = sevConfig[sev];
-                  return (
-                    <td key={col} className="px-3 py-2.5">
-                      <span
-                        className="inline-block rounded-md px-2.5 py-1 text-[9px] font-bold tracking-wider"
-                        style={{
-                          background: cfg.bg,
-                          border: `1px solid ${cfg.border}`,
-                          color: cfg.fg,
-                          minWidth: 40,
-                          animation: sev === 3 ? "tension-pulse 2s ease-in-out infinite" : undefined,
-                        }}
-                      >
-                        {cfg.label}
-                      </span>
-                    </td>
-                  );
-                })}
-              </tr>
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-center text-[10px]">
+        <thead>
+          <tr>
+            <th className="p-1.5" />
+            {countries.map((c) => (
+              <th key={c} className="p-1.5 font-semibold text-[var(--muted)]">{c}</th>
             ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center justify-center gap-5">
-        {([
-          { color: "#EF4444", label: "High" },
-          { color: "#F59E0B", label: "Medium" },
-          { color: "#3B82F6", label: "Low" },
-        ] as const).map((item) => (
-          <div key={item.label} className="flex items-center gap-1.5 text-[10px] text-[var(--dim)]">
-            <span className="inline-block h-2 w-2 rounded-full" style={{ background: item.color }} />
-            {item.label}
-          </div>
-        ))}
+          </tr>
+        </thead>
+        <tbody>
+          {countries.map((row) => (
+            <tr key={row} className="transition-colors hover:bg-[var(--glass-bg)]">
+              <td className="p-1.5 text-right font-semibold text-[var(--muted)]">{row}</td>
+              {countries.map((col) => {
+                if (row === col) return <td key={col} className="p-1.5"><span className="text-[var(--dim)]">--</span></td>;
+                const k = `${row}|${col}`;
+                const sev = sevMap[k] || 0;
+                const confLabel = confLabelMap?.[k];
+                const balance = balanceMap?.[k];
+                const bg = sev === 3 ? "linear-gradient(135deg, rgba(239,68,68,.4), rgba(185,28,28,.3))"
+                  : sev === 2 ? "linear-gradient(135deg, rgba(245,158,11,.3), rgba(217,119,6,.2))"
+                  : sev === 1 ? "linear-gradient(135deg, rgba(59,130,246,.25), rgba(37,99,235,.15))"
+                  : "var(--surface2)";
+                const fg = sev === 3 ? "#FCA5A5" : sev === 2 ? "#FDE68A" : sev === 1 ? "#93C5FD" : "var(--dim)";
+                const label = sev === 3 ? "HIGH" : sev === 2 ? "MED" : sev === 1 ? "LOW" : "";
+                // Confidence sub-label
+                const confIcon = confLabel === "Confirmed" ? "✓" : confLabel === "Tentative" ? "?" : confLabel === "Insufficient" ? "⚠" : "";
+                return (
+                  <td key={col} className="p-1.5" title={confLabel ? `${confLabel}${balance ? ` · ${balance} evidence` : ""}` : undefined}>
+                    <span
+                      className="inline-flex flex-col items-center rounded-lg px-2 py-1 text-[9px] font-bold tracking-wide"
+                      style={{
+                        background: bg,
+                        color: fg,
+                        animation: sev === 3 && confLabel === "Confirmed" ? "tension-pulse 2s ease-in-out infinite" : undefined,
+                      }}
+                    >
+                      <span>{label}</span>
+                      {confIcon && <span className="mt-0.5 text-[7px] opacity-70">{confIcon} {confLabel}</span>}
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="mt-2 flex flex-wrap items-center gap-4">
+        <Legend items={[{ color: "#EF4444", label: "High" }, { color: "#F59E0B", label: "Medium" }, { color: "#3B82F6", label: "Low" }]} />
+        <div className="flex items-center gap-3 text-[9px] text-[var(--dim)]">
+          <span>✓ Confirmed</span>
+          <span>? Tentative</span>
+          <span>⚠ Insufficient</span>
+        </div>
       </div>
     </div>
   );

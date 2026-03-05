@@ -84,10 +84,20 @@ def boost_evidence_by_source_quality(
         sid = getattr(s, "source_id", "") or ""
         tier = getattr(s, "tier", "web")
 
+        perspective = getattr(s, "source_perspective", None) or ""
+
         if tier == "curated":
-            quality_map[sid] = 0.9
+            base = 0.9
         else:
-            quality_map[sid] = score_source_quality(url)
+            base = score_source_quality(url)
+
+        # Perspective tie-breaker (additive, small — keeps diversity intact)
+        if perspective == "official_primary":
+            base = min(1.0, base + 0.05)
+        elif perspective == "official_adjacent":
+            base = min(1.0, base + 0.02)
+
+        quality_map[sid] = base
 
     # Sort chunks: higher quality sources first, preserve relative order within same quality
     scored = []

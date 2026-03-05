@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Component, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import TopBar from "@/components/TopBar";
 import TabNavigation from "@/components/TabNavigation";
@@ -12,6 +12,7 @@ const VisualizationsTab = dynamic(() => import("@/components/tabs/Visualizations
 const ArcticMapTab = dynamic(() => import("@/components/tabs/ArcticMapTab"), { ssr: false });
 const ReportTab = dynamic(() => import("@/components/tabs/ReportTab"), { ssr: false });
 const ChatTab = dynamic(() => import("@/components/tabs/ChatTab"), { ssr: false });
+const SystemHealthTab = dynamic(() => import("@/components/tabs/SystemHealthTab"), { ssr: false });
 
 const tabComponents: Record<string, React.ComponentType> = {
   scenario: ScenarioTab,
@@ -19,18 +20,54 @@ const tabComponents: Record<string, React.ComponentType> = {
   arcticmap: ArcticMapTab,
   report: ReportTab,
   chat: ChatTab,
+  health: SystemHealthTab,
 };
+
+// Error boundary to catch rendering crashes in tab components
+class TabErrorBoundary extends Component<
+  { children: ReactNode; tabKey: string },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: ReactNode; tabKey: string }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  componentDidUpdate(prevProps: { tabKey: string }) {
+    if (prevProps.tabKey !== this.props.tabKey && this.state.hasError) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <div className="mb-4 text-4xl">&#9888;</div>
+          <h2 className="mb-2 text-lg font-bold text-[var(--text)]">Something went wrong</h2>
+          <p className="mb-4 max-w-md text-sm text-[var(--muted)]">
+            {this.state.error?.message || "An unexpected error occurred in this tab."}
+          </p>
+          <button
+            onClick={() => this.setState({ hasError: false, error: null })}
+            className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          >
+            Try Again
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function Home() {
   const { activeTab } = useAppStore();
-  const [mountedTabs, setMountedTabs] = useState<Set<string>>(new Set([activeTab]));
-
-  useEffect(() => {
-    setMountedTabs((prev) => {
-      if (prev.has(activeTab)) return prev;
-      return new Set([...prev, activeTab]);
-    });
-  }, [activeTab]);
+  const ActiveComponent = tabComponents[activeTab] || (() => <div>Tab not found</div>);
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)]">
@@ -39,14 +76,9 @@ export default function Home() {
 
       <main className="flex-1">
         <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">
-          {Object.entries(tabComponents).map(([id, Component]) => {
-            if (!mountedTabs.has(id)) return null;
-            return (
-              <div key={id} style={{ display: activeTab === id ? "block" : "none" }}>
-                <Component />
-              </div>
-            );
-          })}
+          <TabErrorBoundary tabKey={activeTab}>
+            <ActiveComponent />
+          </TabErrorBoundary>
         </div>
       </main>
 

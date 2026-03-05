@@ -64,4 +64,4 @@ python scripts/full_ingest.py --skip-embed --skip-obj
 
 ## Legacy Scripts (in `scripts/legacy/`)
 
-Archived one-off scripts from early development. Not part of the pipeline.
+Archived one-off scripts from early development. Not part of the pipeline.3

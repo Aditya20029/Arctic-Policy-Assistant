@@ -31,7 +31,10 @@ _SOURCE_ID_RE = re.compile(r'\b[CW][A-Za-z0-9_]+\b')
 
 
 def _extract_claims(report: dict) -> list[str]:
-    """Extract atomic claims from BLUF + top key_findings. Caps at 12."""
+    """Extract atomic claims from BLUF + all key_findings + recommended_actions + authorities.
+
+    Covers all report sections for comprehensive audit. Caps at 20.
+    """
     claims = []
 
     # BLUF sentences
@@ -40,9 +43,9 @@ def _extract_claims(report: dict) -> list[str]:
         sentences = _SENTENCE_SPLIT.split(bluf.strip())
         claims.extend(s.strip() for s in sentences if len(s.strip()) > 20)
 
-    # Top key_findings (up to 6 for broader coverage)
+    # ALL key_findings (not just top 6)
     findings = report.get("key_findings", []) or []
-    for f in findings[:6]:
+    for f in findings:
         if isinstance(f, dict):
             text = f.get("finding", "") or f.get("description", "") or ""
         elif isinstance(f, str):
@@ -53,7 +56,122 @@ def _extract_claims(report: dict) -> list[str]:
         if len(text) > 20:
             claims.append(text)
 
-    return claims[:12]
+    # Recommended actions — audit the legal_basis field
+    actions = report.get("recommended_actions", []) or []
+    for a in actions:
+        if isinstance(a, dict):
+            basis = (a.get("legal_basis", "") or "").strip()
+            if len(basis) > 20:
+                claims.append(basis)
+
+    # Authorities & constraints — audit authority claims
+    authorities = report.get("authorities_and_constraints", []) or []
+    for auth in authorities:
+        if isinstance(auth, dict):
+            for key in ("authority", "applies_because"):
+                text = (auth.get(key, "") or "").strip()
+                if len(text) > 20:
+                    claims.append(text)
+
+    return claims[:20]
+
+
+# ── Numerical claim validation (#12) ──
+
+_NUMERICAL_CLAIM_RE = re.compile(
+    r'(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*'
+    r'(%|percent|increase|decrease|growth|decline|million|billion|thousand|'
+    r'icebreakers?|vessels?|submarines?|km|miles|nautical miles)?',
+    re.IGNORECASE,
+)
+
+# Numbers that are too generic to validate (article numbers, years, etc.)
+_SKIP_NUMERICAL_CONTEXTS = re.compile(
+    r'(?:Article|Art\.|Section|UNCLOS|paragraph|Chapter|Resolution)\s+\d',
+    re.IGNORECASE,
+)
+
+
+def validate_numerical_claims(report_text: str, evidence_texts: list[str]) -> list[dict]:
+    """Find specific numerical claims in report and verify they appear in evidence.
+
+    Returns list of unverified numerical claims for flagging.
+    """
+    evidence_concat = " ".join(evidence_texts).lower()
+    unverified = []
+
+    for match in _NUMERICAL_CLAIM_RE.finditer(report_text):
+        number = match.group(1)
+        context = match.group(0)
+
+        # Skip article/section references
+        start = max(0, match.start() - 30)
+        preceding = report_text[start:match.start()]
+        if _SKIP_NUMERICAL_CONTEXTS.search(preceding + context):
+            continue
+
+        # Check if this number appears anywhere in evidence
+        if number not in evidence_concat:
+            surrounding = report_text[max(0, match.start() - 50):match.end() + 50].strip()
+            unverified.append({
+                "number": number,
+                "context": surrounding,
+                "type": "UNVERIFIED_STATISTIC",
+            })
+
+    return unverified
+
+
+# ── Temporal hallucination detection (#13) ──
+
+_RECENCY_LANGUAGE = re.compile(
+    r'\b(currently|current|recently|recent|as of now|at present|today|'
+    r'now\b|ongoing|latest|newest|modern)',
+    re.IGNORECASE,
+)
+_YEAR_RE = re.compile(r'\b(19|20)\d{2}\b')
+
+
+def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) -> list[dict]:
+    """Detect when report uses recency language but evidence is outdated.
+
+    Returns list of temporal mismatches for flagging.
+    """
+    issues = []
+
+    # Extract years from evidence
+    evidence_years = set()
+    for text in evidence_texts:
+        for m in _YEAR_RE.finditer(text):
+            y = int(m.group(0))
+            if 1950 <= y <= 2099:
+                evidence_years.add(y)
+
+    if not evidence_years:
+        return issues
+
+    max_evidence_year = max(evidence_years)
+
+    from datetime import datetime
+    current_year = datetime.now().year
+
+    # Find recency language in report
+    for match in _RECENCY_LANGUAGE.finditer(report_text):
+        term = match.group(0)
+        # If the newest evidence is 3+ years old but report says "currently"
+        if max_evidence_year < current_year - 2:
+            surrounding = report_text[max(0, match.start() - 60):match.end() + 60].strip()
+            issues.append({
+                "type": "TEMPORAL_MISMATCH",
+                "term": term,
+                "max_evidence_year": max_evidence_year,
+                "current_year": current_year,
+                "context": surrounding,
+                "severity": "medium" if max_evidence_year < current_year - 4 else "low",
+            })
+            break  # One flag is enough per report
+
+    return issues
 
 
 def _extract_cited_source_ids(report: dict) -> set[str]:
@@ -95,6 +213,9 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
     """
     cited_source_ids = _extract_cited_source_ids(report)
 
+    # Build perspective lookup from Sources (Chunk dataclass doesn't have source_perspective)
+    _persp_map = {s.source_id: getattr(s, "source_perspective", "unknown") for s in pack.sources}
+
     evidence = []
     seen_chunk_ids = set()
 
@@ -105,6 +226,7 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
                 "source_id": c.source_id,
                 "chunk_id": c.chunk_id,
                 "text": safe_truncate(sanitize_chunk(c.text), 600),
+                "source_perspective": _persp_map.get(c.source_id, "unknown"),
             })
             seen_chunk_ids.add(c.chunk_id)
 
@@ -115,6 +237,7 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
                 "source_id": c.source_id,
                 "chunk_id": c.chunk_id,
                 "text": safe_truncate(sanitize_chunk(c.text), 600),
+                "source_perspective": _persp_map.get(c.source_id, "unknown"),
             })
             seen_chunk_ids.add(c.chunk_id)
         if len(evidence) >= 20:
@@ -140,6 +263,8 @@ If the evidence mentions "UNCLOS" generally but the claim references "UNCLOS Art
 specifically, that is PARTIAL at best, NOT SUPPORTED.
 If the excerpt supports only the general topic but not the specific claim,
 verdict MUST be PARTIAL or NOT_SUPPORTED.
+
+- When a claim states what a nation's policy IS, it should ideally be supported by an OP (official_primary) source for that nation. If only AN (analytical_secondary) or NW (news_reporting) evidence supports a policy claim, verdict should be PARTIAL at best.
 
 Return a JSON object with fields:
 - "claim_verdicts": array of objects with "claim_index" (int), "verdict" (SUPPORTED|PARTIAL|NOT_SUPPORTED), "reason" (string, 1 sentence)
@@ -231,8 +356,22 @@ async def audit_claims(
     ))
 
     record_usage(resp, model)
+
+    # Truncation detection
+    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    if _stop_reason in ("length", "max_tokens"):
+        log.warning("Claim audit response truncated at token limit")
+
     raw = extract_response_text(resp)
-    parsed = json.loads(raw)
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        log.warning("claim audit: LLM returned malformed JSON, treating all claims as NOT_SUPPORTED")
+        return {
+            "claim_verdicts": [{"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "Audit response was malformed"} for i in range(len(claims))],
+            "any_unsupported_bluf": True,
+            "audit_summary": f"0/{len(claims)} supported (malformed audit response)",
+        }
 
     verdicts = parsed.get("claim_verdicts", [])
     audit_summary = parsed.get("audit_summary", "")
@@ -246,10 +385,21 @@ async def audit_claims(
         if v.get("claim_index", 999) < bluf_sentence_count
     )
 
+    # ── Deterministic post-audit validators (no LLM calls) ──
+    report_text = " ".join(
+        str(report.get(f, "")) for f in ("bluf", "executive_summary")
+    ) + " " + " ".join(str(f) for f in (report.get("key_findings") or []))
+    evidence_texts = [e["text"] for e in evidence if e.get("text")]
+
+    numerical_issues = validate_numerical_claims(report_text, evidence_texts)
+    temporal_issues = detect_temporal_hallucinations(report_text, evidence_texts)
+
     return {
         "claim_verdicts": verdicts,
         "any_unsupported_bluf": any_unsupported_bluf,
         "audit_summary": audit_summary,
+        "numerical_issues": numerical_issues,
+        "temporal_issues": temporal_issues,
     }
 
 
@@ -346,7 +496,11 @@ async def rewrite_bluf_supported_only(
 
     record_usage(resp, model)
     raw = extract_response_text(resp)
-    parsed = json.loads(raw)
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        log.warning("BLUF rewrite: LLM returned malformed JSON, keeping original BLUF")
+        return {"bluf_rewritten": bluf, "evidence_gaps": []}
 
     return {
         "bluf_rewritten": parsed.get("bluf_rewritten", bluf),

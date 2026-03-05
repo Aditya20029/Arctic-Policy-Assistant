@@ -681,7 +681,18 @@ CITATION RULES:
 - Do NOT output URLs. Only source_id references like [C1234abcdef].
 - When citing a legal article, also cite the evidence source that establishes its applicability.
 
+SOURCE PROVENANCE:
+- When findings about a nation's policy rest ONLY on secondary analysis (AN/NW) with no nation-authored OP sources, note this in legal_caveats.
+- Distinguish: what a nation SAYS (OP, nation-authored) vs. what analysts SAY ABOUT a nation (AN).
+- Source tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
+
 Return JSON matching the schema.""".strip()
+
+
+def _sanitize_prompt_field(text: str, max_len: int = 2000) -> str:
+    """Sanitize user-controlled text before interpolation into LLM prompts."""
+    from app.text_utils import sanitize_prompt_field
+    return sanitize_prompt_field(text, max_len)
 
 
 def _build_compact_report_input(
@@ -696,11 +707,11 @@ def _build_compact_report_input(
     Build the report prompt with assessment summary + key evidence excerpts.
     Includes top evidence chunks so the LLM can cite specific legal articles and provisions.
     """
-    parts = [f"SCENARIO: {scenario_summary}\n"]
+    parts = [f"SCENARIO: {_sanitize_prompt_field(scenario_summary)}\n"]
 
     parts.append("ACTIONS:")
     for a in actions:
-        parts.append(f"  - {a.get('actor','?')}: {a.get('action','?')} [{a.get('domain','')}]")
+        parts.append(f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}]")
     parts.append("")
 
     parts.append("ASSESSMENT SUMMARY BY COUNTRY:")
@@ -730,6 +741,24 @@ def _build_compact_report_input(
                 sec_tag = f" | {section}" if section else ''
                 parts.append(f"  [{sid}{sec_tag}] {text}")
         parts.append("")
+
+    # Source provenance breakdown
+    VALID_PERSPECTIVES = frozenset({"official_primary", "official_adjacent", "analytical_secondary", "news_reporting", "academic_research", "opinion", "unknown"})
+    if evidence_chunks:
+        perspective_counts: dict[str, int] = {}
+        for c in evidence_chunks:
+            p = c.get('source_perspective', 'unknown')
+            # Validate perspective value to prevent injection of arbitrary strings
+            if p not in VALID_PERSPECTIVES:
+                p = 'unknown'
+            perspective_counts[p] = perspective_counts.get(p, 0) + 1
+        if perspective_counts:
+            parts.append("SOURCE PROVENANCE BREAKDOWN:")
+            for p, count in sorted(perspective_counts.items(), key=lambda x: -x[1]):
+                parts.append(f"  {p}: {count} chunk(s)")
+            if 'official_primary' not in perspective_counts:
+                parts.append("  WARNING: No official_primary sources found. Findings rely entirely on secondary analysis.")
+            parts.append("")
 
     parts.append("STAKEHOLDER RELATIONSHIPS:")
     for ally in stakeholders.get("allies", []):
@@ -808,12 +837,18 @@ async def compose_report(
 
     record_usage(resp, model)
 
+    # Truncation detection
+    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    if _stop_reason in ("length", "max_tokens"):
+        _rc_logger.warning("Report composer response truncated at token limit — output may be incomplete")
+
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)
 
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
+        _rc_logger.warning("Report composer: JSON parse failed (possibly truncated), returning fallback")
         return {
             "status": "ok",
             "executive_summary": "Report generation was truncated. Please review the individual assessments below.",
@@ -826,8 +861,9 @@ async def compose_report(
     def _strip_urls(text: str) -> str:
         if not text or not URL_RE.search(text):
             return text
-        text = re.sub(r'https?://\S+', '[source removed]', text)
-        text = re.sub(r'www\.\S+', '[source removed]', text)
+        # Use a more precise pattern that stops at common delimiters
+        text = re.sub(r'https?://[^\s)\]>"\']+', '[source removed]', text)
+        text = re.sub(r'www\.[^\s)\]>"\']+', '[source removed]', text)
         return text
 
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))

@@ -7,10 +7,13 @@ Usage:
 """
 import argparse
 import hashlib
+import logging
 import os
 import re
 import sqlite3
 import sys
+
+log = logging.getLogger(__name__)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.config import CURATED_DB_PATH
@@ -351,7 +354,8 @@ def heuristic_extract(db_path: str) -> int:
     try:
         chunks = cur.execute("SELECT source_id, chunk_id, text, location FROM parent_chunks").fetchall()
         print(f"Scanning {len(chunks)} parent chunks for objective statements...")
-    except Exception:
+    except Exception as e:
+        log.warning("parent_chunks table not available, falling back to chunks: %s", e)
         chunks = cur.execute("SELECT source_id, chunk_id, text, location FROM chunks").fetchall()
         print(f"Scanning {len(chunks)} chunks for objective statements...")
 

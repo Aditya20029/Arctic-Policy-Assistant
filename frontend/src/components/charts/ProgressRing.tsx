@@ -18,7 +18,7 @@ export default function ProgressRing({ pct, color, size = 100, label }: { pct: n
       onUpdate: (v) => setDisplayPct(Math.round(v)),
     });
     return () => ctrl.stop();
-  }, [pct]);
+  }, [pct, color]);
 
   return (
     <motion.svg
@@ -29,11 +29,11 @@ export default function ProgressRing({ pct, color, size = 100, label }: { pct: n
       transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
     >
       <defs>
-        <filter id={`ringGlow-${color.replace('#','')}`} x="-20%" y="-20%" width="140%" height="140%">
+        <filter id={`ringGlow-${color.replace(/[^a-zA-Z0-9]/g, '')}`} x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="2.5" result="blur" />
           <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
-        <linearGradient id={`ringGrad-${color.replace('#','')}`} x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`ringGrad-${color.replace(/[^a-zA-Z0-9]/g, '')}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="1" />
           <stop offset="100%" stopColor={color} stopOpacity="0.6" />
         </linearGradient>
@@ -57,12 +57,12 @@ export default function ProgressRing({ pct, color, size = 100, label }: { pct: n
       {/* Main progress arc */}
       <motion.circle
         cx={cx} cy={cy} r={r} fill="none"
-        stroke={`url(#ringGrad-${color.replace('#','')})`}
+        stroke={`url(#ringGrad-${color.replace(/[^a-zA-Z0-9]/g, '')})`}
         strokeWidth={thick}
         strokeDasharray={`${dash.toFixed(1)} ${gap.toFixed(1)}`}
         strokeDashoffset={(circ * 0.25).toFixed(1)}
         strokeLinecap="round"
-        filter={`url(#ringGlow-${color.replace('#','')})`}
+        filter={`url(#ringGlow-${color.replace(/[^a-zA-Z0-9]/g, '')})`}
         initial={{ strokeDasharray: `0 ${circ}` }}
         animate={{ strokeDasharray: `${dash.toFixed(1)} ${gap.toFixed(1)}` }}
         transition={{ duration: 0.9, ease: [0.4, 0, 0.2, 1] }}

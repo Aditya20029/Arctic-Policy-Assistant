@@ -1,10 +1,15 @@
 import json
 from langfuse import observe
 
+import logging
+
 from app.evidence import EvidencePack
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.config import MAX_VERIFY_OUTPUT_TOKENS, VERIFY_REASONING_EFFORT
-from app.text_utils import sanitize_chunk
+from app.text_utils import sanitize_chunk, sanitize_evidence_text
+from app.config import EVIDENCE_DEINSTRUCTION_ENABLED as _DEINSTRUCT
+
+log = logging.getLogger(__name__)
 
 VERIFY_SCHEMA = {
     "type": "object",
@@ -105,14 +110,58 @@ Rules:
 - Set ok=true if the answer is substantially correct even with LOW severity issues.
 - Be fair: reasonable inferences from evidence are acceptable. Do not flag inferences as fabrications.
 - Do not introduce new sources, links, or facts.
+
+EXAMPLE OUTPUT (for calibration):
+{"ok": true, "issues": [
+  {"severity": "LOW", "description": "TEMPORAL_HEDGE: Answer says 'current Russian policy' but evidence is from 2022.", "problem_claim": "Under current Russian policy, all vessels must obtain prior authorization.", "retrieval_hint": "Russia NSR transit authorization policy 2024"},
+  {"severity": "LOW", "description": "INCOMPLETE_COVERAGE: Answer omits Norway's response to Russia's extended shelf claim.", "problem_claim": "", "retrieval_hint": "Norway continental shelf response Russia"}
+]}
+
 Return ONLY JSON matching the schema.
 """.strip()
 
 
-def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
+import re
+
+_CITE_ID_RE = re.compile(r'\b([CW][A-Za-z0-9_]+)\b')
+
+
+def _extract_draft_cited_ids(draft: dict) -> set[str]:
+    """Extract source IDs referenced in the draft answer."""
+    cited = set()
+    for field in ("bluf", "executive_summary", "answer"):
+        text = draft.get(field, "") or ""
+        cited.update(_CITE_ID_RE.findall(text))
+    for finding in draft.get("key_findings", []) or []:
+        if isinstance(finding, dict):
+            for v in finding.values():
+                if isinstance(v, str):
+                    cited.update(_CITE_ID_RE.findall(v))
+        elif isinstance(finding, str):
+            cited.update(_CITE_ID_RE.findall(finding))
+    return cited
+
+
+def _pack_text(pack: EvidencePack, max_chunks: int = 20, draft: dict | None = None) -> str:
     source_map = {s.source_id: s for s in pack.sources}
-    # Preserve reranker order — best chunks first (do NOT re-sort alphabetically)
-    top_chunks = pack.chunks[:max_chunks]
+
+    # Prioritize chunks from cited sources, then fill with top reranked
+    cited_ids = _extract_draft_cited_ids(draft) if draft else set()
+    cited_chunks = []
+    other_chunks = []
+    seen_chunk_ids: set[str] = set()
+
+    for c in pack.chunks:
+        if c.chunk_id in seen_chunk_ids:
+            continue
+        seen_chunk_ids.add(c.chunk_id)
+        if c.source_id in cited_ids:
+            cited_chunks.append(c)
+        else:
+            other_chunks.append(c)
+
+    # Cited chunks first (they need verification), then fill with remaining
+    top_chunks = (cited_chunks + other_chunks)[:max_chunks]
 
     # ── VALID SOURCE IDs (hard list for citation verification) ──
     valid_ids = sorted(source_map.keys())
@@ -127,6 +176,8 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
     parts.append("EVIDENCE CHUNKS (ordered by relevance, rank 1 = most relevant):")
     for rank, c in enumerate(top_chunks, start=1):
         clean = sanitize_chunk(c.text)
+        if _DEINSTRUCT:
+            clean = sanitize_evidence_text(clean)
         if not clean:
             continue
         section = ""
@@ -134,7 +185,8 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
             section = f" | {c.section_path}"
         elif hasattr(c, "heading") and c.heading:
             section = f" | {c.heading}"
-        parts.append(f"[rank:{rank} | SOURCE:{c.source_id}{section}]")
+        cited_marker = " | CITED" if c.source_id in cited_ids else ""
+        parts.append(f"[rank:{rank} | SOURCE:{c.source_id}{section}{cited_marker}]")
         parts.append(clean)
         parts.append("")
     return "\n".join(parts)
@@ -153,7 +205,7 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
         user_parts.append(f"\nMUST-CITE CHUNKS (answer must reference content from these): {', '.join(must_cite_chunks)}")
     if query_type:
         user_parts.append(f"\nQUERY TYPE: {query_type}")
-    user_parts.append(f"\n{_pack_text(pack)}")
+    user_parts.append(f"\n{_pack_text(pack, draft=draft)}")
     user_message = "\n".join(user_parts)
 
     client = get_openai_client(openai_key)
@@ -176,6 +228,11 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
     ))
 
     record_usage(resp, model)
+
+    # Truncation detection
+    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    if _stop_reason in ("length", "max_tokens"):
+        log.warning("Verifier response truncated at token limit — JSON may be incomplete")
 
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)

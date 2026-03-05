@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS sources(
     doc_type    TEXT,
     instrument  TEXT,
     authority_tier INTEGER DEFAULT 3,
-    published_year INTEGER
+    published_year INTEGER,
+    source_perspective TEXT DEFAULT 'unknown'
 );
 
 CREATE TABLE IF NOT EXISTS parent_chunks(
@@ -59,6 +60,9 @@ CREATE TABLE IF NOT EXISTS chunks(
 
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts
     USING fts5(text);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vocab
+    USING fts5vocab(chunks_fts, 'row');
 
 CREATE TABLE IF NOT EXISTS objectives(
     objective_id  TEXT PRIMARY KEY,
@@ -96,6 +100,7 @@ CREATE TABLE IF NOT EXISTS audit_log(
     violations    INTEGER,
     verifier_ok   INTEGER,
     escalated     INTEGER DEFAULT 0,
+    metrics_json  TEXT,
     created_at    TEXT
 );
 
@@ -149,6 +154,7 @@ CREATE INDEX IF NOT EXISTS idx_objectives_country ON objectives(country);
 CREATE INDEX IF NOT EXISTS idx_sources_doc_type ON sources(doc_type);
 CREATE INDEX IF NOT EXISTS idx_sources_instrument ON sources(instrument);
 CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier);
+CREATE INDEX IF NOT EXISTS idx_sources_perspective ON sources(source_perspective);
 
 -- Treaty signatories (used by /admin/treaties)
 CREATE TABLE IF NOT EXISTS treaty_signatories(
@@ -161,10 +167,10 @@ CREATE TABLE IF NOT EXISTS treaty_signatories(
 """
 
 _SEED_SQL = """
-INSERT INTO sources(source_id, title, canonical_url, tier, country, authority_tier, doc_type, instrument, published_year)
+INSERT INTO sources(source_id, title, canonical_url, tier, country, authority_tier, doc_type, instrument, published_year, source_perspective)
 VALUES
-    ('src-001', 'UNCLOS Full Text', 'https://example.com/unclos', 'primary', 'International', 1, 'treaty', 'UNCLOS', 1982),
-    ('src-002', 'Norway Arctic Strategy', 'https://example.com/nor-arctic', 'government', 'Norway', 2, 'policy', NULL, 2021);
+    ('src-001', 'UNCLOS Full Text', 'https://example.com/unclos', 'primary', 'International', 1, 'treaty', 'UNCLOS', 1982, 'official_primary'),
+    ('src-002', 'Norway Arctic Strategy', 'https://example.com/nor-arctic', 'government', 'Norway', 2, 'policy', NULL, 2021, 'official_primary');
 
 INSERT INTO chunks(source_id, chunk_id, text, location)
 VALUES

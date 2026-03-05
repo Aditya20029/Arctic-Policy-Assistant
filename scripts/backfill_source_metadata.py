@@ -8,10 +8,13 @@ Canonicalizes doc_type values to the standard taxonomy.
 Usage: python scripts/backfill_source_metadata.py
 """
 import datetime
+import logging
 import os
 import re
 import sqlite3
 import sys
+
+log = logging.getLogger(__name__)
 
 # Allow running from project root
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -111,10 +114,12 @@ def _classify_instrument(title: str, url: str) -> str | None:
 _TRUSTED_TIER1_DOMAINS = re.compile(
     r'\.gov$|\.gov\.\w+$|\.mil$|'
     r'imo\.org$|un\.org$|nato\.int$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|'
-    r'regjeringen\.no$|stortinget\.no$|samediggi\.no$|government\.se$|riksdagen\.se$|'
-    r'government\.no$|norden\.org$|valtioneuvosto\.fi$|government\.is$|'
+    r'regjeringen\.no$|stortinget\.no$|government\.se$|riksdagen\.se$|'
+    r'government\.no$|valtioneuvosto\.fi$|government\.is$|'
     r'kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|'
-    r'gc\.ca$|canada\.ca$|npolar\.no$|fni\.no$|nupi\.no$|sipri\.org$'
+    r'gc\.ca$|canada\.ca$'
+    # NOTE: samediggi.no, norden.org → official_adjacent; npolar.no, fni.no, nupi.no → official_adjacent;
+    # sipri.org → analytical_secondary.  These are handled by _OFFICIAL_ADJACENT_DOMAINS / _ANALYSIS_DOMAINS.
 )
 
 _TRUSTED_TIER2_DOMAINS = re.compile(
@@ -124,17 +129,29 @@ _TRUSTED_TIER2_DOMAINS = re.compile(
 )
 
 
+def _extract_hostname(url: str) -> str:
+    """Extract lowercase hostname from URL.  Returns '' on failure.
+
+    Uses urlparse().hostname (not .netloc) to strip port numbers and avoid
+    None, ensuring consistent matching against anchored domain regexes.
+    """
+    if not url:
+        return ""
+    try:
+        return (urlparse(url).hostname or "").lower()
+    except Exception as e:
+        log.warning("Failed to extract hostname from URL %s: %s", url, e)
+        return ""
+
+
 def _is_trusted_domain(url: str) -> int:
     """Check domain trust level. Returns 1 (tier1), 2 (tier2), or 0 (unknown)."""
-    if not url:
+    host = _extract_hostname(url)
+    if not host:
         return 0
-    try:
-        domain = urlparse(url).netloc.lower()
-    except Exception:
-        return 0
-    if _TRUSTED_TIER1_DOMAINS.search(domain):
+    if _TRUSTED_TIER1_DOMAINS.search(host):
         return 1
-    if _TRUSTED_TIER2_DOMAINS.search(domain):
+    if _TRUSTED_TIER2_DOMAINS.search(host):
         return 2
     return 0
 
@@ -172,6 +189,107 @@ def _derive_authority_tier(doc_type: str | None, tier: str, url: str) -> int:
 
     # Tier 3: everything else
     return 3
+
+
+# ── Source perspective classification ──
+# Perspective = authorship relationship to the nation, NOT trustworthiness.
+# Classification is best-effort; quasi-governmental bodies may be imperfect.
+# Hierarchy order (first match wins) is the defense against misclassification.
+
+# Government-affiliated research institutions with formal mandates/funding
+# but independent publication (not central government authorship).
+_OFFICIAL_ADJACENT_DOMAINS = re.compile(
+    r'npolar\.no$|fni\.no$|nupi\.no$|'            # Norwegian Polar Inst, Fridtjof Nansen Inst, NUPI
+    r'norden\.org$|'                                # Nordic Council of Ministers
+    r'rosatom\.ru$|nsra\.ru$|nsr\.rosatom\.ru$|'    # Russian state corp (nuclear/Arctic fleet operator)
+    r'samediggi\.no$'                               # Sami Parliament (indigenous governance body)
+)
+
+# Think tanks & analysis organisations.
+# SIPRI: independent international institute — highly credible but not government-authored.
+_ANALYSIS_DOMAINS = re.compile(
+    r'csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|'
+    r'thearcticinstitute\.org$|carnegieendowment\.org$|swp-berlin\.org$|'
+    r'ecfr\.eu$|europeanleadershipnetwork\.org$|wilsoncenter\.org$|'
+    r'russiancouncil\.ru$|asil\.org$|russiamatters\.org$|iiss\.org$|rusi\.org$|'
+    r'sipri\.org$'
+)
+
+# News outlets — all domains fully anchored with $.
+_NEWS_DOMAINS = re.compile(
+    r'reuters\.com$|bbc\.co\.uk$|bbc\.com$|highnorthnews\.com$|'
+    r'tass\.com$|xinhuanet\.com$|xinhua\.com$|news\.xinhuanet\.com$|'
+    r'arctictoday\.com$|barentsobserver\.com$|thebarentsobserver\.com$'
+)
+
+# Title-based opinion detection.
+_OPINION_TITLE_PATTERNS = re.compile(
+    r'\bopinion\b|\beditorial\b|\bop[\-\s]?ed\b|\bcommentary\b|\bperspective\b|\bviewpoint\b',
+    re.IGNORECASE,
+)
+
+# Academic domain pattern (not in _ANALYSIS_DOMAINS).
+_ACADEMIC_DOMAIN_RE = re.compile(r'\.edu$|\.ac\.\w+$')
+
+# Academic title heuristic — reinforces .edu classification for pure research.
+_ACADEMIC_TITLE_RE = re.compile(
+    r'\bjournal\b|\breview\b|\bresearch\b|\bstudy\b|\bthesis\b|\bdissertation\b|\bworking\s*paper\b',
+    re.IGNORECASE,
+)
+
+
+def _derive_source_perspective(doc_type: str | None, url: str, title: str) -> str:
+    """Derive source authorship perspective from domain + doc_type + title signals.
+
+    Classification hierarchy (first match wins):
+      1. opinion        — Title matches opinion/editorial patterns
+      2. official_primary — Tier-1 government/IGO domain (.gov, .mil, kremlin.ru, un.org, …)
+      3. official_adjacent — Gov-affiliated research (NPI, Rosatom, Sami Parliament, …)
+      4. news_reporting  — Known news domains OR doc_type='news'
+      5. analytical_secondary — Think-tank/analysis domains
+      6. academic_research — .edu/.ac.* domains OR academic doc_type with research titles
+      7. analytical_secondary — Remaining analysis_report doc_types (fallback)
+      8. unknown
+
+    Does NOT take a ``tier`` parameter — derives domain trust internally via
+    ``_is_trusted_domain(url)`` to avoid caller mismatch (curated vs authority tier).
+    """
+    canonical = canonicalize_doc_type(doc_type)
+    host = _extract_hostname(url)
+
+    # 1. Opinion filter (title-based, checked first)
+    if _OPINION_TITLE_PATTERNS.search(title or ""):
+        return "opinion"
+
+    # 2. Official primary — government/IGO domain (Tier-1 trust)
+    if _is_trusted_domain(url) == 1:
+        return "official_primary"
+
+    # 3. Official adjacent — government-affiliated research/state corps
+    if host and _OFFICIAL_ADJACENT_DOMAINS.search(host):
+        return "official_adjacent"
+
+    # 4. News reporting
+    if (host and _NEWS_DOMAINS.search(host)) or canonical == "news":
+        return "news_reporting"
+
+    # 5. Analytical secondary — think tanks (checked before .edu to catch
+    #    policy centres on .edu like brookings.edu, which is in _ANALYSIS_DOMAINS)
+    if host and _ANALYSIS_DOMAINS.search(host):
+        return "analytical_secondary"
+
+    # 6. Academic research — pure academic domains + research title heuristic
+    if host and _ACADEMIC_DOMAIN_RE.search(host):
+        return "academic_research"
+    if canonical == "analysis_report" and _ACADEMIC_TITLE_RE.search(title or ""):
+        return "academic_research"
+
+    # 7. Remaining analysis_report doc_types → analytical secondary
+    if canonical == "analysis_report":
+        return "analytical_secondary"
+
+    # 8. Fallback
+    return "unknown"
 
 
 # ── Published year extraction ──
@@ -215,6 +333,7 @@ def backfill(db_path: str):
         ("instrument", "TEXT", None),
         ("authority_tier", "INTEGER", "3"),
         ("published_year", "INTEGER", None),
+        ("source_perspective", "TEXT", "'unknown'"),
     ]:
         try:
             default_clause = f" DEFAULT {default}" if default else ""
@@ -222,18 +341,22 @@ def backfill(db_path: str):
         except sqlite3.OperationalError:
             pass
 
-    # Ensure index
+    # Ensure indexes
     try:
         con.execute("CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier)")
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning("Failed to create idx_sources_authority_tier index: %s", e)
+    try:
+        con.execute("CREATE INDEX IF NOT EXISTS idx_sources_perspective ON sources(source_perspective)")
+    except Exception as e:
+        log.warning("Failed to create idx_sources_perspective index: %s", e)
 
     con.commit()
 
     # Fetch all sources that may need classification
     rows = con.execute(
         "SELECT source_id, title, canonical_url, tier, doc_type, instrument, "
-        "authority_tier, published_year FROM sources"
+        "authority_tier, published_year, source_perspective FROM sources"
     ).fetchall()
 
     updated = 0
@@ -251,12 +374,14 @@ def backfill(db_path: str):
         instrument = _classify_instrument(title, url)
         authority_tier = _derive_authority_tier(raw_doc_type, tier, url)
         published_year = _extract_year(title, url)
+        source_perspective = _derive_source_perspective(raw_doc_type, url, title)
 
         # Check if anything needs updating
         existing_dt = row["doc_type"]
         existing_inst = row["instrument"]
         existing_tier = row["authority_tier"]
         existing_year = row["published_year"]
+        existing_perspective = row["source_perspective"] if "source_perspective" in row.keys() else None
 
         needs_update = False
         if not existing_dt and canonical_dt != "unknown":
@@ -267,6 +392,8 @@ def backfill(db_path: str):
             if authority_tier < 3:
                 needs_update = True
         if not existing_year and published_year:
+            needs_update = True
+        if (not existing_perspective or existing_perspective == "unknown") and source_perspective != "unknown":
             needs_update = True
 
         # Also canonicalize existing doc_type if it's in raw form
@@ -291,9 +418,13 @@ def backfill(db_path: str):
                     WHEN authority_tier IS NULL OR authority_tier = 3 THEN MIN(COALESCE(authority_tier, 3), ?)
                     ELSE authority_tier
                 END,
-                published_year = COALESCE(published_year, ?)
+                published_year = COALESCE(published_year, ?),
+                source_perspective = CASE
+                    WHEN source_perspective IS NULL OR source_perspective = '' OR source_perspective = 'unknown' THEN ?
+                    ELSE source_perspective
+                END
             WHERE source_id = ?""",
-            (canonical_dt, canonical_dt, instrument, authority_tier, published_year, sid),
+            (canonical_dt, canonical_dt, instrument, authority_tier, published_year, source_perspective, sid),
         )
         updated += 1
 

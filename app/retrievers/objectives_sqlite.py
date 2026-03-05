@@ -144,7 +144,8 @@ def _objective_vector_search(con, query: str, countries: List[str] | None, k: in
     import numpy as np
 
     try:
-        emb_count = con.execute("SELECT COUNT(*) FROM objective_embeddings").fetchone()[0]
+        _emb_row = con.execute("SELECT COUNT(*) FROM objective_embeddings").fetchone()
+        emb_count = _emb_row[0] if _emb_row else 0
         if emb_count == 0:
             return {}
     except Exception:
@@ -191,7 +192,8 @@ def _objective_vector_search(con, query: str, countries: List[str] | None, k: in
         if arr_norm > 0:
             arr = arr / arr_norm
         sim = float(np.dot(q_emb, arr))
-        if sim > 0.25:  # minimum relevance threshold
+        _MIN_OBJ_SIM = float(os.getenv("OBJ_VECTOR_MIN_SIM", "0.25"))
+        if sim > _MIN_OBJ_SIM:
             scores[oid] = sim
 
     return scores

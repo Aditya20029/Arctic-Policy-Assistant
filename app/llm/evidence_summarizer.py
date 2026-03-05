@@ -10,7 +10,7 @@ import re
 from langfuse import observe
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
-from app.text_utils import sanitize_chunk, safe_truncate, is_garbled
+from app.text_utils import sanitize_chunk, safe_truncate, is_garbled, sanitize_prompt_field
 
 log = logging.getLogger(__name__)
 
@@ -77,9 +77,9 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
         text = c.get("text", "")
         if sid and text:
             chunk_lookup[(sid, cid)] = text.lower()
-            # Also index without chunk_id for fallback matching
+            # Also index without chunk_id for fallback matching (keep first, don't overwrite)
             if cid:
-                chunk_lookup[(sid, "")] = text.lower()
+                chunk_lookup.setdefault((sid, ""), text.lower())
 
     drifts = []
 
@@ -103,9 +103,9 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
         context = summary_text[ctx_start:ctx_end].lower()
 
         # Find modals in context — check negated forms first, then single-word
-        summary_negated = {m.lower().replace(r'\s+', ' ') for m in _NEGATED_MODAL_PATTERN.findall(context)}
+        summary_negated = {re.sub(r'\s+', ' ', m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(context)}
         summary_singles = {m.lower() for m in _MODAL_PATTERN.findall(context)}
-        source_negated = {m.lower().replace(r'\s+', ' ') for m in _NEGATED_MODAL_PATTERN.findall(chunk_text)}
+        source_negated = {re.sub(r'\s+', ' ', m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(chunk_text)}
         source_singles = {m.lower() for m in _MODAL_PATTERN.findall(chunk_text)}
 
         # Combine: negated modals are strength-5 prohibitions
@@ -148,29 +148,31 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
                 continue
 
             # Check if source has a different-strength modal
+            # Find the closest-strength source modal to avoid duplicate drift entries
+            best_src_m = None
+            best_diff = float('inf')
             for src_m in source_modals_all:
                 src_strength = _effective_strength(src_m)
+                diff = abs(sm_strength - src_strength)
+                if diff > 0 and diff < best_diff:
+                    best_diff = diff
+                    best_src_m = src_m
 
-                if sm_strength < src_strength:
-                    drifts.append({
-                        "modal_in_summary": sm,
-                        "modal_in_source": src_m,
-                        "chunk_ref": f"{ref_sid}/{ref_cid}",
-                        "direction": "downgrade",
-                    })
-                elif sm_strength > src_strength:
-                    drifts.append({
-                        "modal_in_summary": sm,
-                        "modal_in_source": src_m,
-                        "chunk_ref": f"{ref_sid}/{ref_cid}",
-                        "direction": "upgrade",
-                    })
+            if best_src_m is not None:
+                best_src_strength = _effective_strength(best_src_m)
+                direction = "downgrade" if sm_strength < best_src_strength else "upgrade"
+                drifts.append({
+                    "modal_in_summary": sm,
+                    "modal_in_source": best_src_m,
+                    "chunk_ref": f"{ref_sid}/{ref_cid}",
+                    "direction": direction,
+                })
 
     # Deduplicate drifts
     seen = set()
     unique_drifts = []
     for d in drifts:
-        key = (d["modal_in_summary"], d["modal_in_source"], d["chunk_ref"])
+        key = (d["modal_in_summary"], d["modal_in_source"], d["chunk_ref"], d["direction"])
         if key not in seen:
             seen.add(key)
             unique_drifts.append(d)
@@ -213,6 +215,9 @@ NOT-ESTABLISHED LIST:
 After the summary, list any legal qualifiers, conditions, or exceptions that the evidence MENTIONS
 but does NOT establish with sufficient specificity (e.g., "Article 234 referenced but specific
 ice-covered area boundaries not defined in evidence").
+
+- Source perspective tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
+- Prioritize OP sources for authoritative national positions. When OP and AN/NW sources conflict on a nation's stated policy, prefer the OP source.
 
 Return a JSON object with fields: "summary" (string), "qualifiers_preserved" (array of strings),
 "not_established" (array of strings).""".strip()
@@ -263,13 +268,16 @@ async def summarize_evidence_for_country(
     # Build input text from chunks — sanitize before sending to LLM
     chunk_texts = []
     for c in evidence_chunks[:25]:  # Cap input to avoid token overflow
-        clean = sanitize_chunk(c['text'])
+        clean = sanitize_chunk(c.get('text', ''))
         if clean and not is_garbled(clean):
             cid = c.get('chunk_id', '')
-            ref = f"[{c['source_id']}/{cid}]" if cid else f"[{c['source_id']}]"
-            chunk_texts.append(f"{ref} {safe_truncate(clean, 800)}")
+            sid = c.get('source_id', '')
+            ref = f"[{sid}/{cid}]" if cid else f"[{sid}]"
+            _persp = c.get('source_perspective', '')
+            _persp_tag = {"official_primary": "(OP)", "official_adjacent": "(OA)", "analytical_secondary": "(AN)", "news_reporting": "(NW)", "academic_research": "(AC)", "opinion": "(OPN)"}.get(_persp, "")
+            chunk_texts.append(f"{ref}{_persp_tag} {safe_truncate(clean, 800)}")
 
-    user_text = f"SCENARIO: {scenario_summary}\nCOUNTRY FOCUS: {country}\n\nEVIDENCE CHUNKS:\n" + "\n\n".join(chunk_texts)
+    user_text = f"SCENARIO: {sanitize_prompt_field(scenario_summary)}\nCOUNTRY FOCUS: {sanitize_prompt_field(country, 100)}\n\nEVIDENCE CHUNKS:\n" + "\n\n".join(chunk_texts)
 
     try:
         resp = await llm_call_with_retry(lambda: client.responses.create(
@@ -292,10 +300,19 @@ async def summarize_evidence_for_country(
 
         record_usage(resp, model)
 
+        # Truncation detection
+        _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+        if _stop_reason in ("length", "max_tokens"):
+            log.warning("Evidence summarizer response truncated at token limit")
+
         raw = extract_response_text(resp)
         reasoning = extract_reasoning(resp)
 
-        parsed = json.loads(raw)
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            log.warning("Evidence summarizer: LLM returned malformed JSON, using original chunks")
+            return evidence_chunks, reasoning
         summary_text = parsed.get("summary", "")
         qualifiers_preserved = parsed.get("qualifiers_preserved", [])
         not_established = parsed.get("not_established", [])
@@ -309,7 +326,7 @@ async def summarize_evidence_for_country(
         # Create a synthetic "summary chunk" and prepend it
         # Preserve section_path + heading so scope hooks in the evaluator fire correctly.
         # Include all contributing source_ids so multi-source citations remain valid.
-        source_ids = list(dict.fromkeys(c["source_id"] for c in evidence_chunks[:10]))
+        source_ids = list(dict.fromkeys(c.get("source_id", "") for c in evidence_chunks[:10]))
         summary_chunk = {
             "source_id": source_ids[0] if source_ids else "SUMMARY",
             "source_ids": source_ids,  # full list for multi-source citation grounding

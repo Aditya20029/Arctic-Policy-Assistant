@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone", // Required for Docker deployment
   reactCompiler: true,
   httpAgentOptions: {
     keepAlive: true,
@@ -8,11 +9,13 @@ const nextConfig: NextConfig = {
   experimental: {
     proxyTimeout: 300_000, // 5 minutes — scenario evaluations can be long
   },
+  turbopack: {},
   async rewrites() {
+    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:8000/:path*",
+        destination: `${backendUrl}/:path*`,
       },
     ];
   },

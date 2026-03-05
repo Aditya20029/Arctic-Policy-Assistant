@@ -1,18 +1,82 @@
 """
-Structured cross-country conflict detection.
+Structured cross-country conflict detection with evidence-aware confidence.
 
 Detects tensions between countries based on assessment verdicts:
 - Country A has CONFLICT on an objective that Country B has SATISFIED (direct opposition)
 - Both countries have CONFLICT on related objectives (shared friction point)
 - Multiple countries affected by the same action domain (military, economic, etc.)
+
+Evidence-Aware Layer (March 2026):
+Each conflict is scored for confidence based on the evidence quality on BOTH sides.
+Partners can now ask "Is this real?" and get a defensible answer.
+
+Rules:
+- No conflict can be "Confirmed" if either side lacks tier 1/2 sources
+- Asymmetric evidence is explicitly labeled
+- Both-weak evidence downgrades to "Insufficient"
 """
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import combinations
+from typing import Literal
 
 from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
+
+
+# ── Evidence balance + conflict confidence types ──
+
+EvidenceBalance = Literal["symmetric", "asymmetric", "weak"]
+ConflictConfidenceLabel = Literal["Confirmed", "Tentative", "Insufficient"]
+
+
+@dataclass
+class CountryEvidenceProfile:
+    """Per-country evidence quality snapshot for a conflict."""
+    country: str
+    assessment_count: int = 0          # total assessments (SATISFIED + CONFLICT)
+    conflict_count: int = 0
+    satisfied_count: int = 0
+    insufficient_count: int = 0
+    avg_confidence: float = 0.0
+    tier1_citations: int = 0           # treaty, statute
+    tier2_citations: int = 0           # official policy
+    tier3_citations: int = 0           # analytical, news
+    primary_authority_present: bool = False
+    evidence_quote_coverage: float = 0.0  # fraction of assessments with quotes
+    unique_sources: int = 0
+
+    @property
+    def sufficiency_state(self) -> Literal["FULL", "QUALIFIED", "DECLINE"]:
+        """Derive sufficiency from evidence quality signals."""
+        if self.assessment_count == 0:
+            return "DECLINE"
+        if (self.primary_authority_present
+                and self.avg_confidence >= 0.55
+                and self.evidence_quote_coverage >= 0.5):
+            return "FULL"
+        if (self.avg_confidence >= 0.40
+                or self.tier1_citations + self.tier2_citations >= 1):
+            return "QUALIFIED"
+        return "DECLINE"
+
+    def to_dict(self) -> dict:
+        return {
+            "country": self.country,
+            "assessment_count": self.assessment_count,
+            "conflict_count": self.conflict_count,
+            "satisfied_count": self.satisfied_count,
+            "insufficient_count": self.insufficient_count,
+            "avg_confidence": round(self.avg_confidence, 3),
+            "tier1_citations": self.tier1_citations,
+            "tier2_citations": self.tier2_citations,
+            "tier3_citations": self.tier3_citations,
+            "primary_authority_present": self.primary_authority_present,
+            "evidence_quote_coverage": round(self.evidence_quote_coverage, 2),
+            "unique_sources": self.unique_sources,
+            "sufficiency_state": self.sufficiency_state,
+        }
 
 
 @dataclass
@@ -23,6 +87,13 @@ class CrossCountryConflict:
     description: str
     severity: str  # "low" | "medium" | "high"
     citations: list[str]
+    # ── Evidence-aware fields ──
+    evidence_balance: EvidenceBalance = "weak"
+    conflict_confidence: float = 0.0
+    conflict_confidence_label: ConflictConfidenceLabel = "Insufficient"
+    evidence_explanation: str = ""
+    country_a_evidence: dict = field(default_factory=dict)
+    country_b_evidence: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -32,6 +103,12 @@ class CrossCountryConflict:
             "description": self.description,
             "severity": self.severity,
             "citations": self.citations,
+            "evidence_balance": self.evidence_balance,
+            "conflict_confidence": round(self.conflict_confidence, 2),
+            "conflict_confidence_label": self.conflict_confidence_label,
+            "evidence_explanation": self.evidence_explanation,
+            "country_a_evidence": self.country_a_evidence,
+            "country_b_evidence": self.country_b_evidence,
         }
 
 
@@ -49,17 +126,271 @@ class PolicyGap:
         }
 
 
+# ── Per-country evidence profiling ──
+
+
+def compute_country_evidence_profile(
+    country: str,
+    assessments: list[dict],
+    source_tiers: dict[str, int] | None = None,
+) -> CountryEvidenceProfile:
+    """
+    Aggregate evidence quality signals for one country from its assessments.
+
+    Args:
+        country: The country to profile.
+        assessments: All assessments for this country.
+        source_tiers: Map of source_id → tier (1=treaty, 2=official, 3+=analytical).
+    """
+    source_tiers = source_tiers or {}
+    profile = CountryEvidenceProfile(country=country)
+
+    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONFLICT")]
+    insufficient = [a for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE"]
+
+    profile.assessment_count = len(relevant)
+    profile.conflict_count = sum(1 for a in relevant if a["verdict"] == "CONFLICT")
+    profile.satisfied_count = sum(1 for a in relevant if a["verdict"] == "SATISFIED")
+    profile.insufficient_count = len(insufficient)
+
+    if not relevant:
+        return profile
+
+    # Average confidence across SATISFIED + CONFLICT assessments
+    confidences = [float(a.get("confidence", 0)) for a in relevant]
+    profile.avg_confidence = sum(confidences) / len(confidences)
+
+    # Tier breakdown from cited sources
+    all_cited: set[str] = set()
+    for a in relevant:
+        for sid in (a.get("citations") or []):
+            all_cited.add(sid)
+            tier = source_tiers.get(sid, 3)
+            if tier <= 1:
+                profile.tier1_citations += 1
+            elif tier <= 2:
+                profile.tier2_citations += 1
+            else:
+                profile.tier3_citations += 1
+
+    profile.unique_sources = len(all_cited)
+    profile.primary_authority_present = (profile.tier1_citations + profile.tier2_citations) > 0
+
+    # Evidence quote coverage
+    with_quotes = sum(1 for a in relevant if (a.get("evidence_quote") or "").strip())
+    profile.evidence_quote_coverage = with_quotes / len(relevant)
+
+    return profile
+
+
+# ── Evidence balance and conflict confidence ──
+
+
+def _assess_evidence_balance(
+    profile_a: CountryEvidenceProfile,
+    profile_b: CountryEvidenceProfile,
+) -> EvidenceBalance:
+    """
+    Determine whether evidence is symmetric, asymmetric, or weak for a conflict pair.
+
+    Rules:
+    - WEAK: both sides DECLINE (no meaningful evidence)
+    - ASYMMETRIC: one side FULL/QUALIFIED and the other DECLINE, OR
+                  one FULL and the other QUALIFIED with large confidence gap
+    - SYMMETRIC: both sides same sufficiency state (FULL/FULL or QUALIFIED/QUALIFIED)
+    """
+    state_a = profile_a.sufficiency_state
+    state_b = profile_b.sufficiency_state
+
+    # Both declined → weak
+    if state_a == "DECLINE" and state_b == "DECLINE":
+        return "weak"
+
+    # One declined → asymmetric
+    if state_a == "DECLINE" or state_b == "DECLINE":
+        return "asymmetric"
+
+    # Both have some evidence — check if balanced
+    if state_a == state_b:
+        # Same tier, but check for large confidence gap
+        conf_gap = abs(profile_a.avg_confidence - profile_b.avg_confidence)
+        if conf_gap > 0.25:
+            return "asymmetric"
+        return "symmetric"
+
+    # One FULL, one QUALIFIED
+    return "asymmetric"
+
+
+def _compute_conflict_confidence(
+    profile_a: CountryEvidenceProfile,
+    profile_b: CountryEvidenceProfile,
+    balance: EvidenceBalance,
+    tension_type: str,
+) -> tuple[float, ConflictConfidenceLabel, str]:
+    """
+    Score conflict confidence based on evidence quality on both sides.
+
+    Returns:
+        (confidence_score, label, explanation)
+
+    Scoring rules:
+    - Both FULL + tier1/2 present + avg_conf >= 0.7 → Confirmed (0.80–0.95)
+    - Both FULL/QUALIFIED but one weaker → Tentative (0.50–0.75)
+    - One DECLINE or both weak → Insufficient (0.15–0.45)
+    - Shared friction inherently capped at 0.75 (less direct signal)
+    """
+    state_a = profile_a.sufficiency_state
+    state_b = profile_b.sufficiency_state
+
+    # ── Insufficient: either side has no evidence ──
+    if balance == "weak":
+        explanation = (
+            f"Both {profile_a.country} and {profile_b.country} lack sufficient evidence "
+            f"to confirm this tension. Treat as a hypothesis, not an assessed conflict."
+        )
+        # Score proportional to whatever little evidence exists
+        base = max(profile_a.avg_confidence, profile_b.avg_confidence) * 0.4
+        score = max(0.10, min(0.40, base))
+        return score, "Insufficient", explanation
+
+    if state_a == "DECLINE" or state_b == "DECLINE":
+        weak_side = profile_a.country if state_a == "DECLINE" else profile_b.country
+        strong_side = profile_b.country if state_a == "DECLINE" else profile_a.country
+        strong_profile = profile_b if state_a == "DECLINE" else profile_a
+        explanation = (
+            f"Strong evidence for {strong_side} "
+            f"({strong_profile.unique_sources} source(s), "
+            f"tier 1/2: {'yes' if strong_profile.primary_authority_present else 'no'}), "
+            f"but weak/missing evidence for {weak_side}. Treat as tentative."
+        )
+        score = min(0.45, strong_profile.avg_confidence * 0.5)
+        return max(0.15, score), "Insufficient", explanation
+
+    # ── Asymmetric: one side significantly stronger ──
+    if balance == "asymmetric":
+        # Determine strong vs weak
+        if profile_a.avg_confidence >= profile_b.avg_confidence:
+            strong, weak = profile_a, profile_b
+        else:
+            strong, weak = profile_b, profile_a
+
+        explanation = (
+            f"Stronger evidence for {strong.country} "
+            f"(avg confidence {strong.avg_confidence:.0%}, "
+            f"{strong.unique_sources} source(s), "
+            f"tier 1/2: {'yes' if strong.primary_authority_present else 'no'}); "
+            f"weaker evidence for {weak.country} "
+            f"(avg confidence {weak.avg_confidence:.0%}, "
+            f"{weak.unique_sources} source(s)). "
+            f"Conflict is likely real but evidence is imbalanced."
+        )
+        # Blend: penalize for the weak side
+        base = (strong.avg_confidence * 0.6 + weak.avg_confidence * 0.4)
+        # Bonus if strong side has primary authority
+        if strong.primary_authority_present:
+            base += 0.05
+        score = max(0.45, min(0.70, base))
+        return score, "Tentative", explanation
+
+    # ── Symmetric: both sides have comparable evidence ──
+    # Both FULL
+    if state_a == "FULL" and state_b == "FULL":
+        avg = (profile_a.avg_confidence + profile_b.avg_confidence) / 2
+        both_authority = profile_a.primary_authority_present and profile_b.primary_authority_present
+
+        if both_authority and avg >= 0.65:
+            explanation = (
+                f"Strong evidence on both sides: {profile_a.country} "
+                f"({profile_a.unique_sources} source(s), avg confidence {profile_a.avg_confidence:.0%}) "
+                f"and {profile_b.country} "
+                f"({profile_b.unique_sources} source(s), avg confidence {profile_b.avg_confidence:.0%}). "
+                f"Both cite tier 1/2 authority. This conflict is well-supported."
+            )
+            # Shared friction is inherently less direct → cap
+            cap = 0.75 if tension_type == "shared_friction" else 0.95
+            score = min(cap, 0.75 + avg * 0.2)
+            return score, "Confirmed", explanation
+        else:
+            explanation = (
+                f"Evidence for both {profile_a.country} and {profile_b.country} is adequate "
+                f"but {'neither cites primary authority' if not both_authority else 'confidence is moderate'}. "
+                f"The tension is supported but not fully confirmed."
+            )
+            score = min(0.75, 0.55 + avg * 0.2)
+            return score, "Tentative", explanation
+
+    # Both QUALIFIED (less evidence than FULL)
+    avg = (profile_a.avg_confidence + profile_b.avg_confidence) / 2
+    explanation = (
+        f"Both {profile_a.country} and {profile_b.country} have partial evidence "
+        f"(avg confidence {avg:.0%}). The tension is plausible but requires "
+        f"additional evidence for a definitive assessment."
+    )
+    score = max(0.45, min(0.65, 0.40 + avg * 0.3))
+    return score, "Tentative", explanation
+
+
+# ── Enriched conflict detection ──
+
+
+def _enrich_conflict(
+    conflict: CrossCountryConflict,
+    by_country: dict[str, list[dict]],
+    source_tiers: dict[str, int] | None = None,
+) -> CrossCountryConflict:
+    """Add evidence-aware metadata to a detected conflict."""
+    profile_a = compute_country_evidence_profile(
+        conflict.country_a, by_country.get(conflict.country_a, []), source_tiers,
+    )
+    profile_b = compute_country_evidence_profile(
+        conflict.country_b, by_country.get(conflict.country_b, []), source_tiers,
+    )
+
+    balance = _assess_evidence_balance(profile_a, profile_b)
+    score, label, explanation = _compute_conflict_confidence(
+        profile_a, profile_b, balance, conflict.tension_type,
+    )
+
+    conflict.evidence_balance = balance
+    conflict.conflict_confidence = score
+    conflict.conflict_confidence_label = label
+    conflict.evidence_explanation = explanation
+    conflict.country_a_evidence = profile_a.to_dict()
+    conflict.country_b_evidence = profile_b.to_dict()
+
+    # Adjust severity based on evidence confidence (don't over-claim)
+    # If evidence says Insufficient, cap severity at "medium"
+    if label == "Insufficient" and conflict.severity == "high":
+        conflict.severity = "medium"
+        log.info(
+            "Downgraded severity %s vs %s from 'high' to 'medium' — insufficient evidence",
+            conflict.country_a, conflict.country_b,
+        )
+
+    return conflict
+
+
 def detect_cross_country_conflicts(
     assessments: list[dict],
     actions: list[dict] | None = None,
+    source_tiers: dict[str, int] | None = None,
 ) -> list[CrossCountryConflict]:
     """
-    Detect cross-country tensions from assessment verdicts.
+    Detect cross-country tensions from assessment verdicts, enriched with
+    evidence-aware confidence scoring.
 
     Strategy:
     1. Direct opposition: A has CONFLICT where B has SATISFIED on overlapping objectives
     2. Shared friction: Both A and B have CONFLICTs on related topics
     3. Domain clash: Multiple countries with CONFLICTs in the same action domain
+
+    Each conflict gets:
+    - evidence_balance: symmetric / asymmetric / weak
+    - conflict_confidence: 0.0–1.0
+    - conflict_confidence_label: Confirmed / Tentative / Insufficient
+    - evidence_explanation: human-readable rationale
+    - per-country evidence profiles
     """
     conflicts: list[CrossCountryConflict] = []
 
@@ -166,7 +497,18 @@ def detect_cross_country_conflicts(
                         citations=list(set(cites))[:4],
                     ))
 
-    log.info("Detected %d cross-country conflicts among %d countries", len(conflicts), len(countries))
+    # ── Enrich all conflicts with evidence-aware scoring ──
+    for i, conflict in enumerate(conflicts):
+        conflicts[i] = _enrich_conflict(conflict, by_country, source_tiers)
+
+    confirmed = sum(1 for c in conflicts if c.conflict_confidence_label == "Confirmed")
+    tentative = sum(1 for c in conflicts if c.conflict_confidence_label == "Tentative")
+    insufficient = sum(1 for c in conflicts if c.conflict_confidence_label == "Insufficient")
+    log.info(
+        "Detected %d cross-country conflicts among %d countries "
+        "(Confirmed=%d, Tentative=%d, Insufficient=%d)",
+        len(conflicts), len(countries), confirmed, tentative, insufficient,
+    )
     return conflicts
 
 

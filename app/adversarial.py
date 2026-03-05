@@ -143,10 +143,11 @@ def screen_input(text: str) -> list[ThreatSignal]:
     if text.count("\\") > 20:
         threats.append(ThreatSignal("encoding", "medium", "Excessive escape sequences detected"))
 
-    # High entropy (random gibberish) detection
+    # High entropy (random gibberish) detection — sample first 1000 chars to bound memory
     if len(text) > 50:
-        unique_chars = len(set(text.lower()))
-        char_ratio = unique_chars / min(len(text), 200)
+        sample = text[:1000].lower()
+        unique_chars = len(set(sample))
+        char_ratio = unique_chars / min(len(sample), 200)
         if char_ratio > 0.85:
             threats.append(ThreatSignal("nonsense", "low", f"High character entropy ({char_ratio:.2f}) suggests random input"))
 

@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS sources(
     doc_type    TEXT,
     instrument  TEXT,
     authority_tier INTEGER DEFAULT 3,
-    published_year INTEGER
+    published_year INTEGER,
+    source_perspective TEXT DEFAULT 'unknown'
 );
 
 -- Parent chunks: larger context windows (2048 chars) for LLM reasoning
@@ -68,6 +69,10 @@ CREATE TABLE IF NOT EXISTS objectives(
 CREATE VIRTUAL TABLE IF NOT EXISTS objectives_fts
     USING fts5(objective_text, content='objectives', content_rowid='rowid');
 
+-- FTS5 vocabulary table for IDF computation (document frequency per token)
+CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vocab
+    USING fts5vocab(chunks_fts, 'row');
+
 -- Chunk Embeddings (for hybrid retrieval)
 CREATE TABLE IF NOT EXISTS chunk_embeddings(
     chunk_id    TEXT PRIMARY KEY,
@@ -94,6 +99,7 @@ CREATE TABLE IF NOT EXISTS audit_log(
     violations    INTEGER,
     verifier_ok   INTEGER,
     escalated     INTEGER DEFAULT 0,
+    metrics_json  TEXT,
     created_at    TEXT
 );
 
@@ -136,6 +142,7 @@ CREATE INDEX IF NOT EXISTS idx_objectives_country_agency ON objectives(country, 
 CREATE INDEX IF NOT EXISTS idx_sources_doc_type ON sources(doc_type);
 CREATE INDEX IF NOT EXISTS idx_sources_instrument ON sources(instrument);
 CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier);
+CREATE INDEX IF NOT EXISTS idx_sources_perspective ON sources(source_perspective);
 """)
 
 # ── Migrations for existing databases ──
@@ -150,6 +157,7 @@ for col in ("doc_type", "instrument"):
 for col, col_type, default in [
     ("authority_tier", "INTEGER", "3"),
     ("published_year", "INTEGER", None),
+    ("source_perspective", "TEXT", "'unknown'"),
 ]:
     try:
         default_clause = f" DEFAULT {default}" if default else ""
@@ -157,6 +165,83 @@ for col, col_type, default in [
     except sqlite3.OperationalError:
         pass  # Column already exists
 
+# Add metrics_json column to audit_log (safe for re-runs)
+try:
+    cur.execute("ALTER TABLE audit_log ADD COLUMN metrics_json TEXT")
+except sqlite3.OperationalError:
+    pass
+
+# Add etag and last_modified columns to sources for conditional GET (safe for re-runs)
+for col in ("etag", "last_modified_header", "discovered_via", "feed_url"):
+    try:
+        cur.execute(f"ALTER TABLE sources ADD COLUMN {col} TEXT")
+    except sqlite3.OperationalError:
+        pass
+
 con.commit()
 con.close()
 print(f"Initialized {CURATED_DB_PATH}")
+
+# ── ops.db: operational data (jobs, cache, audit trail) ──
+from app.config import OPS_DB_PATH
+
+os.makedirs(os.path.dirname(OPS_DB_PATH) or ".", exist_ok=True)
+ops_con = sqlite3.connect(OPS_DB_PATH)
+ops_cur = ops_con.cursor()
+
+ops_cur.executescript("""
+-- Job orchestration
+CREATE TABLE IF NOT EXISTS jobs (
+    job_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'pending',
+    request_hash TEXT NOT NULL,
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    current_stage TEXT,
+    progress_pct INTEGER NOT NULL DEFAULT 0,
+    stages_json TEXT,
+    stage_results_json TEXT,
+    result_json TEXT,
+    error TEXT,
+    created_at REAL NOT NULL,
+    started_at REAL,
+    completed_at REAL,
+    updated_at REAL NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS idx_jobs_request_hash ON jobs(request_hash);
+
+-- Job lifecycle audit trail
+CREATE TABLE IF NOT EXISTS job_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id TEXT NOT NULL,
+    event TEXT NOT NULL,
+    detail TEXT,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_job_events_job_id ON job_events(job_id);
+
+-- Persistent response cache
+CREATE TABLE IF NOT EXISTS response_cache (
+    cache_key TEXT PRIMARY KEY,
+    response_json TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    last_accessed_at REAL NOT NULL,
+    size_bytes INTEGER
+);
+
+-- Source version tracking (change detection)
+CREATE TABLE IF NOT EXISTS source_versions (
+    version_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    detected_at TEXT NOT NULL,
+    chunk_count INTEGER,
+    diff_summary TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sv_source ON source_versions(source_id);
+""")
+
+ops_con.commit()
+ops_con.close()
+print(f"Initialized {OPS_DB_PATH}")

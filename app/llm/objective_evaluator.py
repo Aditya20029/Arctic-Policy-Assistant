@@ -1,5 +1,5 @@
 """
-Evaluate a batch of objectives against scenario actions using gpt-5-nano.
+Evaluate a batch of objectives against scenario actions.
 Each objective gets a verdict: SATISFIED / CONFLICT / NOT_RELEVANT / INSUFFICIENT_EVIDENCE.
 Verdicts of SATISFIED or CONFLICT must include an evidence_quote and citations.
 """
@@ -11,10 +11,13 @@ from langfuse import observe
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 
 log = logging.getLogger(__name__)
-from app.text_utils import sanitize_chunk, sanitize_text, is_garbled, safe_truncate
+from app.text_utils import sanitize_chunk, sanitize_text, is_garbled, safe_truncate, sanitize_prompt_field
 from app.config import EVALUATOR_REASONING_EFFORT
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
+
+# Maximum tokens for evaluator output — validated against truncation
+_MAX_EVAL_OUTPUT_TOKENS = 6000
 
 _JURISDICTION_HOOKS = re.compile(
     r'\b(territorial sea|internal waters|eez|exclusive economic zone|'
@@ -133,8 +136,27 @@ Format rules:
 - reasoning: ONE sentence explaining the specific causal link between the action and the objective.
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.
+- Source perspective tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
+- OP sources (authored BY the nation) carry more weight for that nation's policy positions than AN or NW sources.
+
+EXAMPLE OUTPUT (for calibration):
+{"assessments": [
+  {"objective_id": "obj_US_DOD_3", "verdict": "CONFLICT", "confidence": 0.85,
+   "evidence_quote": "vessels transiting the Northern Sea Route must obtain prior authorization from Russian maritime authorities per Federal Law No. 132-FZ",
+   "citations": ["C42"], "reasoning": "[LAW] Russia's mandatory NSR permit requirement directly conflicts with the US freedom-of-navigation objective under UNCLOS Art. 87."},
+  {"objective_id": "obj_NO_MFA_7", "verdict": "NOT_RELEVANT", "confidence": 0.95,
+   "evidence_quote": "", "citations": [], "reasoning": "Norway's fisheries management objective has no causal link to the scenario's military transit action."},
+  {"objective_id": "obj_RU_MOD_1", "verdict": "SATISFIED", "confidence": 0.78,
+   "evidence_quote": "the Northern Fleet conducted exercises demonstrating control over Arctic sea lanes",
+   "citations": ["C15", "W3"], "reasoning": "[POLICY] Russia's naval presence objective is advanced by the scenario's icebreaker deployment to the NSR."}
+]}
 
 Return JSON matching the schema.""".strip()
+
+
+def _sanitize_prompt_field(text: str, max_len: int = 2000) -> str:
+    """Sanitize user-controlled text before interpolation into LLM prompts."""
+    return sanitize_prompt_field(text, max_len)
 
 
 def _build_eval_input(
@@ -143,15 +165,15 @@ def _build_eval_input(
     objectives: list[dict],
     evidence_chunks: list[dict],
 ) -> str:
-    parts = [f"SCENARIO: {scenario_summary}\n"]
+    parts = [f"SCENARIO: {_sanitize_prompt_field(scenario_summary)}\n"]
     parts.append("ACTIONS:")
     for a in actions:
-        parts.append(f"  - {a.get('actor','?')}: {a.get('action','?')} [{a.get('domain','')}] in {a.get('location','?')}")
+        parts.append(f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}] in {_sanitize_prompt_field(a.get('location','?'), 200)}")
     parts.append("")
 
     parts.append("OBJECTIVES TO EVALUATE:")
     for obj in objectives:
-        parts.append(f"  [{obj['objective_id']}] ({obj['country']}/{obj['agency']}): {obj['objective_text']}")
+        parts.append(f"  [{obj['objective_id']}] ({_sanitize_prompt_field(obj['country'], 100)}/{_sanitize_prompt_field(obj['agency'], 200)}): {_sanitize_prompt_field(obj['objective_text'], 500)}")
     parts.append("")
 
     parts.append("EVIDENCE CHUNKS:")
@@ -160,7 +182,9 @@ def _build_eval_input(
         if clean and not is_garbled(clean):
             section = c.get('section_path') or c.get('heading') or ''
             sec_tag = f" | {section}" if section else ''
-            parts.append(f"  [{c['source_id']}{sec_tag}] {safe_truncate(clean, 1200)}")
+            _persp = c.get('source_perspective', '')
+            persp_tag = {"official_primary": "(OP)", "official_adjacent": "(OA)", "analytical_secondary": "(AN)", "news_reporting": "(NW)", "academic_research": "(AC)", "opinion": "(OPN)"}.get(_persp, "")
+            parts.append(f"  [{c['source_id']}{sec_tag}]{persp_tag} {safe_truncate(clean, 1200)}")
     parts.append("")
 
     return "\n".join(parts)
@@ -175,7 +199,7 @@ async def evaluate_objectives(
     objectives: list[dict],
     evidence_chunks: list[dict],
     valid_source_ids: set[str],
-) -> tuple[list[dict], list[str]]:
+) -> tuple[list[dict], list[str], int]:
     """
     Evaluate a batch of objectives.
     Returns (assessments, chain_of_thought) where assessments is a list of dicts
@@ -183,7 +207,7 @@ async def evaluate_objectives(
     Validates that citations are in valid_source_ids and evidence_quotes are non-empty for SATISFIED/CONFLICT.
     """
     if not objectives:
-        return [], []
+        return [], [], 0  # type: ignore[return-value]
 
     client = get_openai_client(openai_key)
     user_text = _build_eval_input(scenario_summary, actions, objectives, evidence_chunks)
@@ -195,7 +219,7 @@ async def evaluate_objectives(
             {"role": "user", "content": user_text},
         ],
         reasoning={"effort": EVALUATOR_REASONING_EFFORT},
-        max_output_tokens=10000,
+        max_output_tokens=_MAX_EVAL_OUTPUT_TOKENS,
         text={
             "format": {
                 "type": "json_schema",
@@ -207,6 +231,12 @@ async def evaluate_objectives(
     ))
 
     record_usage(resp, model)
+
+    # Truncation detection: check if response was cut off at token limit
+    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    if _stop_reason == "length" or _stop_reason == "max_tokens":
+        log.warning("Evaluator response truncated at %d tokens — JSON may be incomplete",
+                     _MAX_EVAL_OUTPUT_TOKENS)
 
     raw = extract_response_text(resp)
     chain_of_thought = extract_reasoning(resp)
@@ -228,18 +258,20 @@ async def evaluate_objectives(
                 "reasoning": "Evaluator response was truncated.",
             }
             for obj in objectives
-        ], chain_of_thought)
+        ], chain_of_thought, len(objectives))
 
     # Post-process: validate citations and evidence quotes
     assessments = parsed.get("assessments", [])
     obj_map = {o["objective_id"]: o for o in objectives}
     validated = []
+    assessed_obj_ids: set[str] = set()
 
     for a in assessments:
         obj_id = a.get("objective_id", "")
         if obj_id not in obj_map:
             log.warning("Evaluator returned unknown objective_id: %s — skipping", obj_id)
             continue
+        assessed_obj_ids.add(obj_id)
         obj = obj_map[obj_id]
         verdict = a.get("verdict", "INSUFFICIENT_EVIDENCE")
 
@@ -313,7 +345,9 @@ async def evaluate_objectives(
                 (obj.get("country", "") + " " + obj.get("agency", "")).split()
                 if len(w) > 2
             )
-            if any(w in eq_lower_full for w in actor_words):
+            # Use word boundary matching to avoid false positives
+            # (e.g., "state" matching inside "stated")
+            if any(re.search(r'\b' + re.escape(w) + r'\b', eq_lower_full) for w in actor_words):
                 scope_hook_found = True
             # Hook 2: explicit jurisdiction marker
             if not scope_hook_found and _JURISDICTION_HOOKS.search(eq):
@@ -384,4 +418,24 @@ async def evaluate_objectives(
                 if "[Single source]" not in v.get("reasoning", ""):
                     v["reasoning"] = v["reasoning"] + " [Single source]"
 
-    return validated, chain_of_thought
+    # Fill in INSUFFICIENT_EVIDENCE for any objectives the LLM didn't return
+    missing_obj_ids = set(obj_map.keys()) - assessed_obj_ids
+    backfilled_count = len(missing_obj_ids)
+    if missing_obj_ids:
+        log.warning("Evaluator missed %d objective(s): %s — filling with INSUFFICIENT_EVIDENCE",
+                     backfilled_count, ", ".join(sorted(missing_obj_ids)[:5]))
+        for obj_id in missing_obj_ids:
+            obj = obj_map[obj_id]
+            validated.append({
+                "objective_id": obj_id,
+                "country": obj.get("country", ""),
+                "agency": obj.get("agency", ""),
+                "objective_text": obj.get("objective_text", ""),
+                "verdict": "INSUFFICIENT_EVIDENCE",
+                "confidence": 0.0,
+                "evidence_quote": "",
+                "citations": [],
+                "reasoning": "Evaluator did not return assessment for this objective.",
+            })
+
+    return validated, chain_of_thought, backfilled_count

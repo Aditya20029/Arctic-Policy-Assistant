@@ -28,7 +28,9 @@ def _safe_float(name: str, default: str) -> float:
         raise RuntimeError(f"Invalid float for {name}: {raw!r}")
 
 
-OPENAI_API_KEY = must_env("OPENAI_API_KEY")
+# Lazy: validated at first LLM/embedding call, not at import time.
+# This allows scripts (eval, ingestion) to import config without requiring the key.
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 
 # Web search provider selection: "exa" (default) or "tavily"
 WEB_SEARCH_PROVIDER = os.getenv("WEB_SEARCH_PROVIDER", "exa").lower().strip()
@@ -44,9 +46,22 @@ if WEB_SEARCH_PROVIDER == "exa" and not EXA_API_KEY:
 if WEB_SEARCH_PROVIDER == "tavily" and not TAVILY_API_KEY:
     raise RuntimeError("WEB_SEARCH_PROVIDER=tavily but TAVILY_API_KEY is not set")
 
-ALLOWLIST_PATH = os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml")
-SOURCE_REGISTRY_PATH = os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv")
-CURATED_DB_PATH = os.getenv("CURATED_DB_PATH", "data/curated.db")
+def _validate_path(name: str, path: str) -> str:
+    """Validate file paths from environment are within the project directory."""
+    resolved = os.path.abspath(path)
+    # Prevent path traversal outside the project directory
+    project_root = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+    if not resolved.startswith(project_root):
+        raise RuntimeError(
+            f"{name} path resolves outside project directory: {resolved!r}. "
+            f"Must be within {project_root!r}"
+        )
+    return resolved
+
+ALLOWLIST_PATH = _validate_path("ALLOWLIST_PATH", os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml"))
+SOURCE_REGISTRY_PATH = _validate_path("SOURCE_REGISTRY_PATH", os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv"))
+CURATED_DB_PATH = _validate_path("CURATED_DB_PATH", os.getenv("CURATED_DB_PATH", "data/curated.db"))
+OPS_DB_PATH = _validate_path("OPS_DB_PATH", os.getenv("OPS_DB_PATH", "data/ops.db"))
 
 ANSWER_MODEL = os.getenv("ANSWER_MODEL", "gpt-5-mini")
 VERIFY_MODEL = os.getenv("VERIFY_MODEL", "gpt-5-nano")
@@ -54,7 +69,7 @@ ESCALATE_MODEL = os.getenv("ESCALATE_MODEL", "gpt-5.1-chat-latest")
 
 # Scenario pipeline models
 PARSER_MODEL = os.getenv("PARSER_MODEL", "gpt-5-nano")
-EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-mini")
+EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-nano")
 COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
 
 MAX_ANSWER_OUTPUT_TOKENS = _safe_int("MAX_ANSWER_OUTPUT_TOKENS", "1200")
@@ -96,13 +111,46 @@ AUTHORITY_FIRST_ENABLED = os.getenv("AUTHORITY_FIRST_ENABLED", "true").lower() i
 DUAL_PROFILE_ENABLED = os.getenv("DUAL_PROFILE_ENABLED", "true").lower() in ("true", "1", "yes")
 CLAIM_AUDIT_ENABLED = os.getenv("CLAIM_AUDIT_ENABLED", "true").lower() in ("true", "1", "yes")
 CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "12.0")
+EVIDENCE_DEINSTRUCTION_ENABLED = os.getenv("EVIDENCE_DEINSTRUCTION_ENABLED", "true").lower() in ("true", "1", "yes")
+FRESHNESS_SCORING_ENABLED = os.getenv("FRESHNESS_SCORING_ENABLED", "true").lower() in ("true", "1", "yes")
+LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
+LEGAL_ANCHOR_GATE_MIN = _safe_int("LEGAL_ANCHOR_GATE_MIN", "1")
+IDF_BM25_ENABLED = os.getenv("IDF_BM25_ENABLED", "true").lower() in ("true", "1", "yes")
+AUTO_THESAURUS_ENABLED = os.getenv("AUTO_THESAURUS_ENABLED", "true").lower() in ("true", "1", "yes")
+QUERY_UNDERSTANDING_ENABLED = os.getenv("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes")
+VECTOR_SEARCH_ENABLED = os.getenv("VECTOR_SEARCH_ENABLED", "true").lower() in ("true", "1", "yes")
+SELECTIVE_SYNONYM_EXPANSION_ENABLED = os.getenv("SELECTIVE_SYNONYM_EXPANSION_ENABLED", "true").lower() in ("true", "1", "yes")
+RSS_INGEST_ENABLED = os.getenv("RSS_INGEST_ENABLED", "true").lower() in ("true", "1", "yes")
+DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
+
+# Job orchestration
+JOB_REUSE_TTL_S = _safe_float("JOB_REUSE_TTL_S", "3600")      # Dedupe window for completed jobs
+JOB_CLEANUP_TTL_S = _safe_float("JOB_CLEANUP_TTL_S", "604800") # 7 days — ops.db cleanup horizon
+
+# Reranking provider
+RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "openai").lower().strip()
+COHERE_API_KEY = os.getenv("COHERE_API_KEY", "")
+
+# Scheduled operations
+SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "false").lower() in ("true", "1", "yes")
+FRESHNESS_SCAN_ENABLED = os.getenv("FRESHNESS_SCAN_ENABLED", "true").lower() in ("true", "1", "yes")
+DEMO_RUNS_PATH = os.getenv("DEMO_RUNS_PATH", "data/demo_runs")
 EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "4")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Retrieval tuning
 CURATED_MAX_CHUNKS = _safe_int("CURATED_MAX_CHUNKS", "12")
 SCENARIO_MAX_CHUNKS = _safe_int("SCENARIO_MAX_CHUNKS", "20")
-MAX_OBJ_PER_COUNTRY = _safe_int("MAX_OBJ_PER_COUNTRY", "10")
+
+# IDF-weighted BM25 tuning
+BM25_TOP_IDF = _safe_int("BM25_TOP_IDF", "12")
+BM25_MUST_TERMS = _safe_int("BM25_MUST_TERMS", "2")
+BM25_FORCE_COUNTRY = os.getenv("BM25_FORCE_COUNTRY", "true").lower() in ("true", "1", "yes")
+BM25_FORCE_INSTRUMENT = os.getenv("BM25_FORCE_INSTRUMENT", "true").lower() in ("true", "1", "yes")
+
+# Selective synonym expansion tuning
+SYNONYM_ANCHOR_THRESHOLD = _safe_float("SYNONYM_ANCHOR_THRESHOLD", "0.6")
+MAX_OBJ_PER_COUNTRY = _safe_int("MAX_OBJ_PER_COUNTRY", "15")
 MIN_CONFIDENCE = _safe_float("MIN_CONFIDENCE", "0.4")
 
 MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "3")
@@ -117,7 +165,7 @@ TAVILY_EXTRACT_TIMEOUT_S = _safe_float("TAVILY_EXTRACT_TIMEOUT_S", "25.0")
 # ── Langfuse LLM Observability ──
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
-LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL", os.getenv("LANGFUSE_HOST", "https://us.cloud.langfuse.com"))
+LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL") or os.getenv("LANGFUSE_HOST") or "https://us.cloud.langfuse.com"
 LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "true").lower() in ("true", "1", "yes")
 
 

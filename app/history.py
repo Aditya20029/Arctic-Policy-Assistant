@@ -41,8 +41,8 @@ def _ensure_table(con):
     """)
     try:
         con.execute("CREATE INDEX IF NOT EXISTS idx_history_created ON analysis_history(created_at)")
-    except Exception:
-        pass
+    except Exception as e:
+        log.debug("Failed to create history index (non-fatal): %s", e)
 
 
 def save_analysis(
@@ -68,41 +68,47 @@ def save_analysis(
         response_slim = {k: v for k, v in response.items() if k not in ("evidence_chunks", "evidence_sources")}
         response_json = json.dumps(response_slim, default=str)
 
-        con.execute(
-            """INSERT OR REPLACE INTO analysis_history(
-                run_id, endpoint, scenario_text, scenario_summary, countries,
-                risk_level, risk_score, violations, assessments, conflicts,
-                total_ms, cost_usd, persona, response_json, created_at
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (
-                run_id,
-                endpoint,
-                safe_truncate(sanitize_text(scenario_text), 3000),
-                safe_truncate(response.get("scenario_summary", ""), 500),
-                countries_json,
-                risk.get("overall", "unknown"),
-                risk.get("overall_score", 0),
-                diag.get("violations_count", 0),
-                diag.get("assessments_total", 0),
-                diag.get("conflicts_count", 0),
-                diag.get("total_ms", 0),
-                diag.get("cost", {}).get("total_cost_usd", 0) if isinstance(diag.get("cost"), dict) else 0,
-                persona,
-                response_json,
-                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            ),
-        )
-        con.commit()
-
-        # Prune oldest entries if over limit
-        count = con.execute("SELECT COUNT(*) FROM analysis_history").fetchone()[0]
-        if count > _MAX_HISTORY:
+        # Use a single transaction for insert + prune to avoid race conditions
+        con.execute("BEGIN IMMEDIATE")
+        try:
             con.execute(
-                "DELETE FROM analysis_history WHERE run_id IN "
-                "(SELECT run_id FROM analysis_history ORDER BY created_at ASC LIMIT ?)",
-                (count - _MAX_HISTORY,),
+                """INSERT OR REPLACE INTO analysis_history(
+                    run_id, endpoint, scenario_text, scenario_summary, countries,
+                    risk_level, risk_score, violations, assessments, conflicts,
+                    total_ms, cost_usd, persona, response_json, created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    run_id,
+                    endpoint,
+                    safe_truncate(sanitize_text(scenario_text), 3000),
+                    safe_truncate(response.get("scenario_summary", ""), 500),
+                    countries_json,
+                    risk.get("overall", "unknown"),
+                    risk.get("overall_score", 0),
+                    diag.get("violations_count", 0),
+                    diag.get("assessments_total", 0),
+                    diag.get("conflicts_count", 0),
+                    diag.get("total_ms", 0),
+                    diag.get("cost", {}).get("total_cost_usd", 0) if isinstance(diag.get("cost"), dict) else 0,
+                    persona,
+                    response_json,
+                    time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                ),
             )
-            con.commit()
+
+            # Prune oldest entries if over limit (same transaction)
+            _count_row = con.execute("SELECT COUNT(*) FROM analysis_history").fetchone()
+            count = _count_row[0] if _count_row else 0
+            if count > _MAX_HISTORY:
+                con.execute(
+                    "DELETE FROM analysis_history WHERE run_id IN "
+                    "(SELECT run_id FROM analysis_history ORDER BY created_at ASC LIMIT ?)",
+                    (count - _MAX_HISTORY,),
+                )
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
 
         log.info("history: saved run_id=%s endpoint=%s", run_id, endpoint)
     except Exception as e:

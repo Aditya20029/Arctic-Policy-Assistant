@@ -15,11 +15,14 @@ Captures: response time, answer length, citation count, source diversity,
 confidence indicators, and qualitative assessment.
 """
 import json
+import logging
 import time
 import sys
 import statistics
 from datetime import datetime
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 try:
     import requests
@@ -241,8 +244,8 @@ def _evaluate_query_once(q: dict) -> dict:
                 from urllib.parse import urlparse
                 try:
                     source_domains.add(urlparse(url).netloc)
-                except Exception:
-                    pass
+                except Exception as e:
+                    log.warning("Failed to parse source URL %s: %s", url, e)
 
         # Extract diagnostics
         diag = data.get("diagnostics", {})

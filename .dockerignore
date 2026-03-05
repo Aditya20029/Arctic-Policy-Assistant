@@ -9,6 +9,8 @@ data/curated.db
 data/curated.db-shm
 data/curated.db-wal
 data/checkpoints.db
+data/docx/
+data/archive/
 logs/
 .DS_Store
 .vscode/
@@ -21,7 +23,6 @@ frontend/.next/
 tests/
 scripts/
 docs/
-data/docx/
 .github/
 eval/
 eval_runs/

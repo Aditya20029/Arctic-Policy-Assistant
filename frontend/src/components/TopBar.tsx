@@ -3,7 +3,7 @@
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Sun, Moon, History, Shield, Wifi, WifiOff } from "lucide-react";
+import { Sun, Moon, History, Shield, Wifi, WifiOff, Zap } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { checkHealth } from "@/lib/api";
 
@@ -16,7 +16,7 @@ export default function TopBar() {
     setMounted(true);
     loadHistory();
     checkHealth()
-      .then((h) => setHealthStatus({ ok: true, indexed: h.curated_sources }))
+      .then((h) => setHealthStatus({ ok: true, indexed: h.curated_sources, demoMode: h.demo_mode }))
       .catch(() => setHealthStatus({ ok: false }));
   }, [loadHistory, setHealthStatus]);
 
@@ -45,6 +45,22 @@ export default function TopBar() {
 
         {/* Right: Controls */}
         <div className="flex items-center gap-2">
+          {/* Demo Mode badge */}
+          {healthStatus?.demoMode && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold sm:flex"
+              style={{
+                background: "rgba(245,158,11,0.15)",
+                color: "rgb(217,119,6)",
+              }}
+            >
+              <Zap size={11} />
+              Demo Mode
+            </motion.div>
+          )}
+
           {/* Health indicator */}
           {healthStatus && (
             <motion.div

@@ -8,9 +8,6 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Only test with asyncio backend (trio not installed)
-pytestmark_anyio = pytest.mark.anyio
-
 
 def test_config_loads():
     """Config module loads without crashing."""
@@ -338,10 +335,9 @@ def test_expand_query_deterministic():
 def test_composer_reasoning_effort_config():
     """COMPOSER_REASONING_EFFORT exists as a separate config from ANSWER_REASONING_EFFORT."""
     from app.config import ANSWER_REASONING_EFFORT, COMPOSER_REASONING_EFFORT
-    assert ANSWER_REASONING_EFFORT == "medium"
-    assert COMPOSER_REASONING_EFFORT == "medium"
-    # Both exist as separate configs so they can be tuned independently
-    assert isinstance(COMPOSER_REASONING_EFFORT, str)
+    # Both exist as separate string configs so they can be tuned independently
+    assert isinstance(ANSWER_REASONING_EFFORT, str) and ANSWER_REASONING_EFFORT
+    assert isinstance(COMPOSER_REASONING_EFFORT, str) and COMPOSER_REASONING_EFFORT
 
 
 def test_extract_reasoning_with_reasoning_items():
@@ -2105,23 +2101,23 @@ def test_extract_claims_empty_report():
     assert _extract_claims({"bluf": "Short."}) == []  # Too short (< 20 chars)
 
 
-def test_extract_claims_caps_at_12():
-    """Long reports are capped at 12 claims."""
+def test_extract_claims_caps_at_20():
+    """Long reports are capped at 20 claims (expanded to cover all sections)."""
     from app.llm.claim_audit import _extract_claims
     report = {
-        "bluf": ". ".join(f"This is a substantial claim number {i} about Arctic policy" for i in range(10)),
+        "bluf": ". ".join(f"This is a substantial claim number {i} about Arctic policy" for i in range(15)),
         "key_findings": [
-            {"finding": f"Finding {i} about international law and Arctic governance"} for i in range(10)
+            {"finding": f"Finding {i} about international law and Arctic governance"} for i in range(15)
         ],
     }
     claims = _extract_claims(report)
-    assert len(claims) <= 12
+    assert len(claims) <= 20
 
 
 def test_build_audit_evidence_includes_cited_sources():
     """Cited source_ids in report are included even if not in top 15."""
     from app.llm.claim_audit import _build_audit_evidence
-    from app.evidence import Chunk
+    from app.evidence import Chunk, Source
 
     class MockPack:
         def __init__(self):
@@ -2131,6 +2127,12 @@ def test_build_audit_evidence_includes_cited_sources():
                 for i in range(20)
             ] + [
                 Chunk(source_id="C99", chunk_id="C99:C0", text="C99 is the cited one", location={})
+            ]
+            self.sources = [
+                Source(source_id=f"C{i}", title=f"Source {i}", canonical_url="", tier="curated")
+                for i in range(20)
+            ] + [
+                Source(source_id="C99", title="Source 99", canonical_url="", tier="curated")
             ]
 
     report = {"bluf": "According to C99, Russia violated maritime law.", "key_findings": []}
@@ -3493,3 +3495,163 @@ def test_web_search_get_provider_name():
     # API key should be non-empty for the active provider
     key = get_web_api_key()
     assert isinstance(key, str)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# Source Perspective Classification Tests
+# ═══════════════════════════════════════════════════════════════════════
+
+def test_perspective_kremlin_official_primary():
+    """kremlin.ru should classify as official_primary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://kremlin.ru/events/president/news/12345", "Russia Arctic Strategy") == "official_primary"
+
+
+def test_perspective_state_gov_official_primary():
+    """state.gov should classify as official_primary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.state.gov/arctic-strategy", "US Arctic Strategy") == "official_primary"
+
+
+def test_perspective_un_org_official_primary():
+    """un.org should classify as official_primary (publisher authority)."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.un.org/law-of-the-sea", "UNCLOS Text") == "official_primary"
+
+
+def test_perspective_nato_int_official_primary():
+    """nato.int should classify as official_primary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.nato.int/cps/en/natohq/topics_123.htm", "NATO Strategy") == "official_primary"
+
+
+def test_perspective_csis_analytical_secondary():
+    """csis.org should classify as analytical_secondary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.csis.org/analysis/arctic-report", "Arctic Analysis") == "analytical_secondary"
+
+
+def test_perspective_reuters_news_reporting():
+    """reuters.com should classify as news_reporting."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.reuters.com/world/arctic-news", "Arctic News") == "news_reporting"
+
+
+def test_perspective_sipri_analytical_secondary():
+    """sipri.org is an independent intl institute, should be analytical_secondary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.sipri.org/yearbook", "SIPRI Yearbook") == "analytical_secondary"
+
+
+def test_perspective_rosatom_official_adjacent():
+    """rosatom.ru is a Russian state corp, should be official_adjacent."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.rosatom.ru/en/icebreaker-fleet", "Rosatom Fleet") == "official_adjacent"
+
+
+def test_perspective_harvard_academic():
+    """harvard.edu should classify as academic_research."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://arctic.harvard.edu/publications", "Arctic Research Paper") == "academic_research"
+
+
+def test_perspective_arctictoday_news():
+    """arctictoday.com should classify as news_reporting."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.arctictoday.com/article", "Arctic Shipping News") == "news_reporting"
+
+
+def test_perspective_editorial_title_opinion():
+    """Editorial/Op-Ed titles should classify as opinion regardless of domain."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://example.com/article", "Editorial: Arctic Policy Failures") == "opinion"
+    assert _derive_source_perspective(None, "https://example.com/article", "Op-Ed: Why Russia Will Dominate") == "opinion"
+    assert _derive_source_perspective(None, "https://www.reuters.com/opinion", "Commentary: Arctic Tensions Rise") == "opinion"
+
+
+def test_perspective_unknown_fallback():
+    """Unknown domains without doc_type clues should return unknown."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://random-blog.com/arctic", "Some Blog Post") == "unknown"
+
+
+def test_perspective_analysis_report_doc_type():
+    """analysis_report doc_type with non-academic domain should be analytical_secondary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective("analysis_report", "https://unknown-think-tank.org/report", "Arctic Policy Report") == "analytical_secondary"
+
+
+def test_perspective_regjeringen_no_official_primary():
+    """regjeringen.no (Norwegian government) should be official_primary."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.regjeringen.no/en/documents/arctic-strategy", "Norway Arctic Strategy") == "official_primary"
+
+
+def test_perspective_samediggi_official_adjacent():
+    """samediggi.no (Sami Parliament) should be official_adjacent."""
+    from scripts.backfill_source_metadata import _derive_source_perspective
+    assert _derive_source_perspective(None, "https://www.samediggi.no/article", "Sami Parliament Statement") == "official_adjacent"
+
+
+# ─── is_nation_authored tests ───
+
+def test_is_nation_authored_matching_country():
+    """official_primary + matching country = True."""
+    from app.evidence import is_nation_authored
+    assert is_nation_authored("official_primary", "Russia", "Russia") is True
+
+
+def test_is_nation_authored_case_insensitive():
+    """Country matching should be case-insensitive."""
+    from app.evidence import is_nation_authored
+    assert is_nation_authored("official_primary", "russia", "Russia") is True
+    assert is_nation_authored("official_primary", "NORWAY", "norway") is True
+
+
+def test_is_nation_authored_intl_org_not_nation():
+    """UN/NATO are official_primary but NOT nation-authored for any specific country."""
+    from app.evidence import is_nation_authored
+    assert is_nation_authored("official_primary", "International", "Russia") is False
+    assert is_nation_authored("official_primary", "International", "Norway") is False
+
+
+def test_is_nation_authored_wrong_perspective():
+    """Non-official_primary sources are never nation-authored."""
+    from app.evidence import is_nation_authored
+    assert is_nation_authored("analytical_secondary", "Russia", "Russia") is False
+    assert is_nation_authored("news_reporting", "Norway", "Norway") is False
+    assert is_nation_authored("unknown", "Russia", "Russia") is False
+
+
+def test_is_nation_authored_missing_country():
+    """Missing source country should return False."""
+    from app.evidence import is_nation_authored
+    assert is_nation_authored("official_primary", None, "Russia") is False
+    assert is_nation_authored("official_primary", "", "Russia") is False
+
+
+def test_is_nation_authored_different_countries():
+    """Russia's official source is NOT nation-authored for Norway."""
+    from app.evidence import is_nation_authored
+    assert is_nation_authored("official_primary", "Russia", "Norway") is False
+
+
+# ─── Source quality perspective tie-breaking ───
+
+def test_source_quality_perspective_boost():
+    """official_primary gets +0.05, official_adjacent gets +0.02 in source quality."""
+    from app.retrievers.source_quality import boost_evidence_by_source_quality
+    from app.evidence import Source
+
+    sources = [
+        Source(source_id="S1", title="A", canonical_url="https://random.com/a", tier="web", source_perspective="official_primary"),
+        Source(source_id="S2", title="B", canonical_url="https://random.com/b", tier="web", source_perspective="unknown"),
+    ]
+    chunks = [
+        {"source_id": "S1", "text": "chunk 1"},
+        {"source_id": "S2", "text": "chunk 2"},
+    ]
+    result = boost_evidence_by_source_quality(chunks, sources)
+    # S1 (official_primary, 0.4+0.05=0.45) should come before S2 (unknown, 0.4)
+    assert result[0]["source_id"] == "S1"
+    assert result[1]["source_id"] == "S2"

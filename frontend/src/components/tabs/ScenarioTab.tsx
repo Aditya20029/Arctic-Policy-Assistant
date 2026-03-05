@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Play, RotateCcw, Globe, Check, X, MapPin, Loader2,
-  AlertTriangle, CheckCircle2, Clock, ChevronRight,
+  AlertTriangle, CheckCircle2, Clock, ChevronRight, Shield,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { parseScenario, confirmScenario, type ParseResponse, type Action } from "@/lib/api";
@@ -47,6 +47,7 @@ export default function ScenarioTab() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const t0Ref = useRef(0);
+  const lastParseRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -59,6 +60,8 @@ export default function ScenarioTab() {
 
   // Phase 1: Parse — accepts optional override text for sample prompts
   const handleParse = async (overrideText?: string) => {
+    if (Date.now() - lastParseRef.current < 1000) return;
+    lastParseRef.current = Date.now();
     const text = overrideText || input;
     if (scenarioRunning || !text.trim()) return;
     setScenarioRunning(true);
@@ -82,10 +85,10 @@ export default function ScenarioTab() {
   };
 
   // Phase 2: Confirm
-  const handleConfirm = async (selectedCountries: string[], editedSummary: string, actions: Action[]) => {
+  const handleConfirm = async (selectedCountries: string[], editedSummary: string, actions: Action[], riskProfile: "conservative" | "balanced" | "aggressive" = "balanced") => {
     if (scenarioRunning || !pendingSession) return;
     if (selectedCountries.length === 0) {
-      alert("Please select at least one country to evaluate.");
+      setError("Please select at least one country to evaluate.");
       return;
     }
 
@@ -99,6 +102,9 @@ export default function ScenarioTab() {
 
     t0Ref.current = performance.now();
     setElapsed(0);
+
+    // Clear any leftover intervals before creating new ones
+    clearTimers();
 
     timerRef.current = setInterval(() => {
       setElapsed(performance.now() - t0Ref.current);
@@ -121,6 +127,7 @@ export default function ScenarioTab() {
         scenario_summary: editedSummary,
         use_web: useWeb,
         include_evidence: false,
+        risk_profile: riskProfile,
       });
 
       clearTimers();
@@ -223,7 +230,7 @@ export default function ScenarioTab() {
           </label>
 
           {status && (
-            <span className="text-xs font-medium text-[var(--dim)]">{status}</span>
+            <span role="status" aria-live="polite" className="text-xs font-medium text-[var(--dim)]">{status}</span>
           )}
         </div>
       </motion.div>
@@ -419,19 +426,26 @@ function StatCard({ label, value, color }: { label: string; value: string; color
 // ═══════════════════════════════════════════════════
 // Review Panel Sub-Component
 // ═══════════════════════════════════════════════════
+const RISK_PRESETS = [
+  { value: "conservative" as const, label: "Conservative", desc: "Lower thresholds — flags risk early", color: "var(--green)" },
+  { value: "balanced" as const, label: "Balanced", desc: "Standard thresholds for routine planning", color: "var(--yellow)" },
+  { value: "aggressive" as const, label: "Aggressive", desc: "Higher tolerance — only flags severe risk", color: "var(--orange)" },
+];
+
 function ReviewPanel({
   data, useWeb, setUseWeb, onConfirm, onRetry, disabled,
 }: {
   data: ParseResponse;
   useWeb: boolean;
   setUseWeb: (v: boolean) => void;
-  onConfirm: (countries: string[], summary: string, actions: Action[]) => void;
+  onConfirm: (countries: string[], summary: string, actions: Action[], riskProfile: "conservative" | "balanced" | "aggressive") => void;
   onRetry: () => void;
   disabled: boolean;
 }) {
   const [selectedCountries, setSelectedCountries] = useState<Set<string>>(new Set(data.countries));
   const [editedSummary, setEditedSummary] = useState(data.scenario_summary);
   const [actions, setActions] = useState<Action[]>([...data.actions]);
+  const [riskProfile, setRiskProfile] = useState<"conservative" | "balanced" | "aggressive">("balanced");
 
   const toggleCountry = (c: string) => {
     setSelectedCountries((prev) => {
@@ -533,6 +547,34 @@ function ReviewPanel({
             ))}
           </div>
         </div>
+
+        {/* Commander's Intent / Risk Tolerance */}
+        <div>
+          <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+            <Shield size={10} />
+            Risk Tolerance (Commander&apos;s Intent)
+          </label>
+          <div className="flex gap-2">
+            {RISK_PRESETS.map((p) => (
+              <motion.button
+                key={p.value}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setRiskProfile(p.value)}
+                className={`flex-1 rounded-lg px-3 py-2 text-center transition-all ${
+                  riskProfile === p.value
+                    ? "border-2 shadow-md"
+                    : "border border-[var(--border-color)] bg-[var(--surface2)] hover:border-[var(--accent)]"
+                }`}
+                style={riskProfile === p.value ? { borderColor: p.color, background: `color-mix(in srgb, ${p.color} 8%, var(--surface))` } : {}}
+              >
+                <div className={`text-xs font-bold ${riskProfile === p.value ? "text-[var(--text)]" : "text-[var(--muted)]"}`}>
+                  {p.label}
+                </div>
+                <div className="text-[9px] text-[var(--dim)]">{p.desc}</div>
+              </motion.button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Controls */}
@@ -540,7 +582,7 @@ function ReviewPanel({
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          onClick={() => onConfirm([...selectedCountries], editedSummary, actions)}
+          onClick={() => onConfirm([...selectedCountries], editedSummary, actions, riskProfile)}
           disabled={disabled || selectedCountries.size === 0}
           className="flex items-center gap-2 rounded-lg bg-[var(--accent)] px-5 py-2 text-sm font-bold text-white transition-opacity disabled:opacity-40"
         >

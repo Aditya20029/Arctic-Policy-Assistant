@@ -8,9 +8,12 @@ Usage:
 """
 import argparse
 import hashlib
+import logging
 import os
 import sqlite3
 import sys
+
+log = logging.getLogger(__name__)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.config import CURATED_DB_PATH
@@ -86,8 +89,8 @@ def dedup_chunks(db_path: str, threshold: float = 0.85) -> int:
         orphaned = emb_ids - remaining_ids
         for cid in orphaned:
             cur.execute("DELETE FROM chunk_embeddings WHERE chunk_id = ?", (cid,))
-    except Exception:
-        pass
+    except Exception as e:
+        log.warning("Failed to clean up orphaned embeddings: %s", e)
 
     con.commit()
     con.close()

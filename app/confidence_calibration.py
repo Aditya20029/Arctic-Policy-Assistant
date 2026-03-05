@@ -152,8 +152,11 @@ def compute_calibration(assessments: list[dict[str, Any]]) -> CalibrationReport:
         bin_start = i * bin_width
         bin_end = (i + 1) * bin_width
 
-        # Collect assessments in this bin
-        bin_pairs = [(c, p) for c, p in pairs if bin_start <= c < bin_end or (i == N_BINS - 1 and c == 1.0)]
+        # Collect assessments in this bin (last bin includes upper boundary c == bin_end)
+        if i == N_BINS - 1:
+            bin_pairs = [(c, p) for c, p in pairs if bin_start <= c <= bin_end]
+        else:
+            bin_pairs = [(c, p) for c, p in pairs if bin_start <= c < bin_end]
 
         if not bin_pairs:
             report.bins.append(CalibrationBin(

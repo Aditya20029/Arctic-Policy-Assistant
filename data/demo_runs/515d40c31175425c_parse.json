@@ -1,0 +1,55 @@
+{
+  "session_id": "0073e27b98db41f8",
+  "scenario_summary": "Russia transits military icebreakers through the Northern Sea Route near Norwegian waters while asserting sovereign transit rights based on Russian domestic law, raising legal questions about navigation rights, coastal state jurisdiction, and military presence in Arctic waters close to Norway.",
+  "actions": [
+    {
+      "actor": "Russia",
+      "action": "sends military icebreakers through the Northern Sea Route and asserts sovereign transit rights under its domestic law",
+      "domain": "military",
+      "location": "Northern Sea Route, near Norwegian waters"
+    },
+    {
+      "actor": "Russia",
+      "action": "claims sovereign transit rights based on its domestic legislation (legal assertion over navigation regime)",
+      "domain": "legal",
+      "location": "Northern Sea Route / adjacent Arctic waters"
+    }
+  ],
+  "countries": [
+    "Russia",
+    "Norway",
+    "US",
+    "Canada",
+    "Denmark",
+    "Sweden",
+    "Finland",
+    "Iceland"
+  ],
+  "available_countries": [
+    "Canada",
+    "China",
+    "Denmark",
+    "Finland",
+    "Iceland",
+    "Norway",
+    "Russia",
+    "Sweden",
+    "UK",
+    "US"
+  ],
+  "parse_ms": 4887,
+  "cost": {
+    "total_input_tokens": 354,
+    "total_output_tokens": 241,
+    "total_cost_usd": 0.000395,
+    "llm_calls": 1,
+    "breakdown": [
+      {
+        "model": "gpt-5-mini",
+        "input_tokens": 354,
+        "output_tokens": 241,
+        "cost_usd": 0.000395
+      }
+    ]
+  }
+}

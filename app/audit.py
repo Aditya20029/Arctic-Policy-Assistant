@@ -1,6 +1,7 @@
 """
 Audit logging — records every request/response to the audit_log table.
 """
+import json
 import sqlite3
 import time
 import logging
@@ -10,6 +11,66 @@ from app.config import CURATED_DB_PATH
 from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
+
+
+def build_metrics_json(diagnostics: dict | None) -> str | None:
+    """Extract key operational metrics from retrieval diagnostics into a compact
+    JSON string for the audit_log.metrics_json column.
+
+    Returns None if diagnostics are empty or unavailable.
+    """
+    if not diagnostics:
+        return None
+    try:
+        metrics = {}
+
+        # BM25 / IDF metrics
+        idf_info = diagnostics.get("idf_info", {})
+        if idf_info:
+            metrics["bm25"] = {
+                "idf_enabled": diagnostics.get("idf_bm25_enabled", False),
+                "tokens_in": idf_info.get("bm25_tokens_in", 0),
+                "tokens_used": idf_info.get("bm25_tokens_used", 0),
+                "must_terms": idf_info.get("idf_must_terms", []),
+                "should_terms": idf_info.get("idf_should_terms", []),
+                "fallback_used": idf_info.get("idf_fallback", False),
+            }
+
+        # Synonym expansion metrics
+        exp_info = diagnostics.get("expansion_info", {})
+        if exp_info:
+            metrics["synonyms"] = {
+                "applied": exp_info.get("synonyms_applied", False),
+                "reason": exp_info.get("reason", ""),
+                "anchor_hit_rate": exp_info.get("anchor_hit_rate", 0.0),
+                "added_count": exp_info.get("synonyms_added_count", 0),
+            }
+
+        # Gate metrics
+        gate_signals = diagnostics.get("gate_signals", {})
+        if gate_signals:
+            metrics["gate"] = {
+                "pre_gate_fired": diagnostics.get("gate_reason", "ok") != "ok",
+                "agreement": gate_signals.get("bm25_vec_jaccard", 0.0),
+                "unique_sources_top5": gate_signals.get("top5_sources", 0),
+                "top_rrf": gate_signals.get("top_rrf_score", 0.0),
+                "failure_mode": diagnostics.get("gate_quality", {}).get("failure_mode") if isinstance(diagnostics.get("gate_quality"), dict) else None,
+            }
+
+        # General retrieval metrics
+        metrics["retrieval"] = {
+            "mode": diagnostics.get("retrieval_mode", ""),
+            "query_type": diagnostics.get("query_type", ""),
+            "bm25_hits": diagnostics.get("curated_hits", 0),
+            "vec_hits": diagnostics.get("curated_vec_hits", 0),
+            "final_chunks": diagnostics.get("curated_final", 0),
+            "sources": diagnostics.get("curated_sources", 0),
+        }
+
+        return json.dumps(metrics, separators=(",", ":")) if metrics else None
+    except Exception as exc:
+        log.debug("build_metrics_json failed: %s", exc)
+        return None
 
 
 def log_run(
@@ -24,6 +85,7 @@ def log_run(
     violations: int = 0,
     verifier_ok: bool = True,
     escalated: bool = False,
+    metrics_json: str | None = None,
 ):
     """Log a completed run to the audit_log table. Non-blocking, never raises."""
     if not os.path.exists(CURATED_DB_PATH):
@@ -34,8 +96,8 @@ def log_run(
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
                llm_calls, cost_usd, evidence_chunks, assessments, violations,
-               verifier_ok, escalated, created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+               verifier_ok, escalated, metrics_json, created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 endpoint,
                 safe_truncate(sanitize_text(request_text), 2000),
@@ -48,6 +110,7 @@ def log_run(
                 violations,
                 1 if verifier_ok else 0,
                 1 if escalated else 0,
+                metrics_json,
                 time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             ),
         )

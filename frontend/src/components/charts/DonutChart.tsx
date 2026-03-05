@@ -89,7 +89,7 @@ export default function DonutChart({ data, total }: { data: DonutSlice[]; total:
         transition={{ duration: 0.7, ease: [0.4, 0, 0.2, 1] }}
         className="relative"
       >
-        <svg viewBox="0 0 160 160" width="160" className="max-w-full">
+        <svg role="img" aria-label="Distribution chart" viewBox="0 0 160 160" width="160" className="max-w-full">
           <defs>
             <filter id="donutGlow" x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="3" result="blur" />

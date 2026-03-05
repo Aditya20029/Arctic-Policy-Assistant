@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import sqlite3
+import threading
 import uuid
 from datetime import datetime
 from typing import Any
@@ -20,31 +21,35 @@ from app.config import CURATED_DB_PATH
 log = logging.getLogger(__name__)
 
 _TABLE_ENSURED = False
+_table_lock = threading.Lock()
 
 
 def _ensure_table(con: sqlite3.Connection) -> None:
     global _TABLE_ENSURED
     if _TABLE_ENSURED:
         return
-    con.execute("""
-        CREATE TABLE IF NOT EXISTS annotations(
-            annotation_id TEXT PRIMARY KEY,
-            target_type   TEXT NOT NULL,
-            target_id     TEXT NOT NULL,
-            run_id        TEXT,
-            author        TEXT DEFAULT 'analyst',
-            text          TEXT NOT NULL,
-            tags          TEXT DEFAULT '[]',
-            severity      TEXT DEFAULT 'info',
-            resolved      INTEGER DEFAULT 0,
-            created_at    TEXT NOT NULL,
-            updated_at    TEXT
-        )
-    """)
-    con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_target ON annotations(target_type, target_id)")
-    con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_run ON annotations(run_id)")
-    con.commit()
-    _TABLE_ENSURED = True
+    with _table_lock:
+        if _TABLE_ENSURED:
+            return  # double-check after acquiring lock
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS annotations(
+                annotation_id TEXT PRIMARY KEY,
+                target_type   TEXT NOT NULL,
+                target_id     TEXT NOT NULL,
+                run_id        TEXT,
+                author        TEXT DEFAULT 'analyst',
+                text          TEXT NOT NULL,
+                tags          TEXT DEFAULT '[]',
+                severity      TEXT DEFAULT 'info',
+                resolved      INTEGER DEFAULT 0,
+                created_at    TEXT NOT NULL,
+                updated_at    TEXT
+            )
+        """)
+        con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_target ON annotations(target_type, target_id)")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_run ON annotations(run_id)")
+        con.commit()
+        _TABLE_ENSURED = True
 
 
 def _get_con() -> sqlite3.Connection:
@@ -85,7 +90,7 @@ def create_annotation(
         raise ValueError("Annotation text cannot be empty")
 
     annotation_id = uuid.uuid4().hex[:12]
-    now = datetime.now().isoformat()[:19]
+    now = datetime.utcnow().isoformat()[:19]
 
     con = _get_con()
     con.execute(
@@ -190,8 +195,15 @@ def update_annotation(annotation_id: str, text: str | None = None, resolved: boo
         return False
     try:
         con = _get_con()
-        updates = ["updated_at = ?"]
-        params: list[Any] = [datetime.now().isoformat()[:19]]
+        # Use a fixed mapping of allowed column names to avoid SQL injection
+        ALLOWED_COLUMNS = frozenset({"updated_at", "text", "resolved", "tags", "severity"})
+        updates: list[str] = []
+        params: list[Any] = []
+
+        # Always update timestamp
+        updates.append("updated_at = ?")
+        params.append(datetime.utcnow().isoformat()[:19])
+
         if text is not None:
             updates.append("text = ?")
             params.append(text.strip())
@@ -204,8 +216,14 @@ def update_annotation(annotation_id: str, text: str | None = None, resolved: boo
         if severity is not None and severity in VALID_SEVERITIES:
             updates.append("severity = ?")
             params.append(severity)
+
+        # Validate that all column names in updates are from the allowlist
+        for clause in updates:
+            col_name = clause.split(" = ?")[0].strip()
+            assert col_name in ALLOWED_COLUMNS, f"Unexpected column: {col_name}"
+
         params.append(annotation_id)
-        cur = con.execute(f"UPDATE annotations SET {', '.join(updates)} WHERE annotation_id = ?", params)
+        cur = con.execute("UPDATE annotations SET " + ", ".join(updates) + " WHERE annotation_id = ?", params)
         con.commit()
         return cur.rowcount > 0
     except Exception as e:

@@ -12,7 +12,8 @@ async function safeJson(r: Response): Promise<{ data: any; jsonOk: boolean }> {
 function getHeaders(): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (typeof window !== "undefined") {
-    const apiKey = localStorage.getItem("arctic_api_key") || "";
+    // Use sessionStorage instead of localStorage to limit API key exposure
+    const apiKey = sessionStorage.getItem("arctic_api_key") || "";
     if (apiKey) headers["x-api-key"] = apiKey;
   }
   return headers;
@@ -41,6 +42,7 @@ export interface ConfirmRequest {
   scenario_summary: string;
   use_web: boolean;
   include_evidence: boolean;
+  risk_profile: "conservative" | "balanced" | "aggressive";
 }
 
 export interface EvidenceGap {
@@ -78,6 +80,42 @@ export interface ScenarioResult {
   mode?: string;
   evidence_sources?: { source_id: string; title: string; url: string; tier: string }[];
   evidence_chunks?: { source_id: string; chunk_id: string; text: string }[];
+  source_manifest?: SourceManifest;
+  trust_summary?: TrustSummary;
+  run_manifest?: RunManifest;
+}
+
+export interface SourceManifest {
+  total_sources: number;
+  total_chunks: number;
+  tier_mix: Record<string, number>;
+  max_evidence_year: number | null;
+  country_coverage: Record<string, { count: number; tiers: Record<string, number>; max_year: number | null }>;
+  sources: { source_id: string; title: string; tier: string; country: string; perspective: string; last_checked: string | null }[];
+}
+
+export interface TrustSummary {
+  level: "Strong" | "Mixed" | "Weak";
+  authority_pct: number;
+  corroboration: { High: number; Medium: number; Low: number };
+  freshness: { Fresh: number; Aging: number; Stale: number };
+  coverage_pct: number;
+  tooltip: string;
+}
+
+export interface RunManifest {
+  run_id: string;
+  timestamp: string;
+  git_sha: string;
+  models: Record<string, string>;
+  config: Record<string, unknown>;
+  evidence: {
+    source_ids: string[];
+    chunk_ids: string[];
+    total_sources: number;
+    total_chunks: number;
+  };
+  trust_summary: string;
 }
 
 export interface Authority {
@@ -103,14 +141,35 @@ export interface CrossCountryImpact {
 export interface RiskData {
   overall: string;
   overall_score: number;
+  raw_overall_score?: number;
   calibration_note?: string;
   dimensions: RiskDimension[];
+  decision?: "GO" | "CAUTION" | "NO-GO";
+  risk_preset?: { name: string; label: string; description: string; t1: number; t2: number };
+  top_drivers?: { name: string; score: number; band: string }[];
+}
+
+export interface RiskDimensionEvidenceProfile {
+  relevant_assessments: number;
+  avg_confidence: number;
+  tier1_citations: number;
+  tier2_citations: number;
+  unique_sources: number;
+  primary_authority_present: boolean;
 }
 
 export interface RiskDimension {
   name: string;
   score: number;
+  raw_score?: number;
   rationale?: string;
+  band?: "green" | "amber" | "red";
+  dime_fil?: string;
+  dime_fil_label?: string;
+  thresholds?: { t1: number; t2: number };
+  evidence_sufficiency?: "FULL" | "QUALIFIED" | "DECLINE" | null;
+  evidence_dampener?: number;
+  evidence_profile?: RiskDimensionEvidenceProfile;
 }
 
 export interface DiagnosticsData {
@@ -136,6 +195,22 @@ export interface DiagnosticsData {
   gaps_count?: number;
   escalated?: boolean;
   timeout?: boolean;
+  verify_ok?: boolean;
+  audit_summary?: string;
+  recency_score?: number;
+  staleness_warnings_count?: number;
+  numerical_issues?: number;
+  temporal_issues?: number;
+}
+
+export interface ConfidenceDrivers {
+  label: "High" | "Medium" | "Low";
+  strength: "Strong" | "Mixed" | "Weak";
+  authority: boolean;
+  agreement: "High" | "Medium" | "Low";
+  freshness: "Fresh" | "Aging" | "Stale";
+  coverage: boolean;
+  tooltip: string;
 }
 
 export interface Assessment {
@@ -144,9 +219,27 @@ export interface Assessment {
   objective_text: string;
   verdict: "SATISFIED" | "CONFLICT" | "NOT_RELEVANT" | "INSUFFICIENT_EVIDENCE";
   confidence: number;
+  confidence_label?: "High" | "Medium" | "Low";
+  confidence_drivers?: ConfidenceDrivers;
   reasoning?: string;
   evidence_quote?: string;
   citations?: string[];
+}
+
+export interface CountryEvidenceProfile {
+  country: string;
+  assessment_count: number;
+  conflict_count: number;
+  satisfied_count: number;
+  insufficient_count: number;
+  avg_confidence: number;
+  tier1_citations: number;
+  tier2_citations: number;
+  tier3_citations: number;
+  primary_authority_present: boolean;
+  evidence_quote_coverage: number;
+  unique_sources: number;
+  sufficiency_state: "FULL" | "QUALIFIED" | "DECLINE";
 }
 
 export interface Conflict {
@@ -156,6 +249,12 @@ export interface Conflict {
   severity: string;
   description: string;
   citations?: string[];
+  evidence_balance?: "symmetric" | "asymmetric" | "weak";
+  conflict_confidence?: number;
+  conflict_confidence_label?: "Confirmed" | "Tentative" | "Insufficient";
+  evidence_explanation?: string;
+  country_a_evidence?: CountryEvidenceProfile;
+  country_b_evidence?: CountryEvidenceProfile;
 }
 
 export interface PolicyGap {
@@ -234,6 +333,7 @@ export interface HealthResponse {
   embeddings?: number;
   ingestion_meta?: Record<string, string>;
   curated_error?: string;
+  demo_mode?: boolean;
 }
 
 export async function checkHealth(): Promise<HealthResponse> {
@@ -244,17 +344,29 @@ export async function checkHealth(): Promise<HealthResponse> {
 }
 
 export async function parseScenario(scenarioText: string): Promise<ParseResponse> {
-  const r = await fetch(`${API_BASE}/scenario/parse`, {
-    method: "POST",
-    headers: getHeaders(),
-    body: JSON.stringify({ scenario_text: scenarioText }),
-  });
-  const { data } = await safeJson(r);
-  if (!r.ok) {
-    const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-    throw new Error(msg);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000); // 30s hard limit
+  try {
+    const r = await fetch(`${API_BASE}/scenario/parse`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ scenario_text: scenarioText }),
+      signal: controller.signal,
+    });
+    const { data } = await safeJson(r);
+    if (!r.ok) {
+      const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+      throw new Error(msg);
+    }
+    return data;
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Scenario parsing timed out after 30 seconds. Please try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
   }
-  return data;
 }
 
 export async function confirmScenario(req: ConfirmRequest): Promise<{ data: ScenarioResult; requestId: string }> {
@@ -284,19 +396,155 @@ export async function confirmScenario(req: ConfirmRequest): Promise<{ data: Scen
   }
 }
 
-export async function sendChat(question: string, useWeb: boolean): Promise<{ data: ChatResponse; requestId: string; latency: number }> {
-  const t0 = performance.now();
-  const r = await fetch(`${API_BASE}/chat`, {
+// ── Server-side History API ──
+
+export interface HistoryListEntry {
+  run_id: string;
+  endpoint: string;
+  scenario_summary: string;
+  countries: string[];
+  risk_level: string;
+  risk_score: number;
+  violations: number;
+  assessments: number;
+  conflicts: number;
+  total_ms: number;
+  cost_usd: number;
+  persona: string;
+  created_at: string;
+}
+
+export async function fetchHistory(limit = 50, offset = 0): Promise<HistoryListEntry[]> {
+  const r = await fetch(`${API_BASE}/history?limit=${limit}&offset=${offset}`, {
+    headers: getHeaders(),
+  });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return [];
+  return data.entries || [];
+}
+
+export async function fetchHistoryDetail(runId: string): Promise<ScenarioResult | null> {
+  const r = await fetch(`${API_BASE}/history/${encodeURIComponent(runId)}`, {
+    headers: getHeaders(),
+  });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return null;
+  return data;
+}
+
+export async function deleteHistoryEntry(runId: string): Promise<boolean> {
+  const r = await fetch(`${API_BASE}/history/${encodeURIComponent(runId)}`, {
+    method: "DELETE",
+    headers: getHeaders(),
+  });
+  return r.ok;
+}
+
+export async function clearServerHistory(): Promise<boolean> {
+  const r = await fetch(`${API_BASE}/history`, {
+    method: "DELETE",
+    headers: getHeaders(),
+  });
+  return r.ok;
+}
+
+// ── Feedback API ──
+
+export interface FeedbackPayload {
+  endpoint: "chat" | "scenario";
+  request_text: string;
+  response_json?: string;
+  rating: number;
+  comment: string;
+}
+
+export async function submitFeedback(payload: FeedbackPayload): Promise<boolean> {
+  const r = await fetch(`${API_BASE}/feedback`, {
     method: "POST",
     headers: getHeaders(),
-    body: JSON.stringify({ question, use_web: useWeb }),
+    body: JSON.stringify(payload),
   });
-  const { data } = await safeJson(r);
-  const latency = Math.round(performance.now() - t0);
-  const requestId = r.headers.get("x-request-id") || "";
-  if (!r.ok) {
-    const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-    throw new Error(msg);
+  return r.ok;
+}
+
+// ── System Health / Admin APIs ──
+
+export interface DataStatusResponse {
+  status: string;
+  chunks?: number;
+  sources?: number;
+  objectives?: number;
+  embeddings?: number;
+  ingestion_meta?: Record<string, string>;
+  needs_reingest?: boolean;
+  needs_objectives?: boolean;
+  needs_embeddings?: boolean;
+  recommendations?: string[];
+}
+
+export interface FeedbackSummaryResponse {
+  total: number;
+  avg_rating: number;
+  by_endpoint: Record<string, { count: number; avg_rating: number }>;
+  low_ratings?: Array<Record<string, unknown>>;
+}
+
+export interface CorpusSummaryResponse {
+  status: string;
+  summary?: {
+    total_sources: number;
+    total_chunks: number;
+    countries: string[];
+    instruments: string[];
+  };
+}
+
+export async function fetchDataStatus(): Promise<DataStatusResponse> {
+  const r = await fetch(`${API_BASE}/admin/data-status`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return { status: "error" };
+  return data;
+}
+
+export async function fetchFeedbackSummary(): Promise<FeedbackSummaryResponse> {
+  const r = await fetch(`${API_BASE}/feedback/summary`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return { total: 0, avg_rating: 0, by_endpoint: {} };
+  return data;
+}
+
+export async function fetchCorpusSummary(): Promise<CorpusSummaryResponse> {
+  const r = await fetch(`${API_BASE}/admin/corpus`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return { status: "error" };
+  return data;
+}
+
+export async function sendChat(question: string, useWeb: boolean): Promise<{ data: ChatResponse; requestId: string; latency: number }> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60_000); // 60s hard limit
+  try {
+    const t0 = performance.now();
+    const r = await fetch(`${API_BASE}/chat`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ question, use_web: useWeb }),
+      signal: controller.signal,
+    });
+    const { data } = await safeJson(r);
+    const latency = Math.round(performance.now() - t0);
+    const requestId = r.headers.get("x-request-id") || "";
+    if (!r.ok) {
+      const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+      throw new Error(msg);
+    }
+    return { data, requestId, latency };
+  } catch (err: unknown) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Chat request timed out after 60 seconds. Please try again.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
   }
-  return { data, requestId, latency };
 }

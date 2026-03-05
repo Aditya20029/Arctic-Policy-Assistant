@@ -11,11 +11,14 @@ import csv
 import hashlib
 import datetime
 import io
+import logging
 import os
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
+
+log = logging.getLogger(__name__)
 
 import httpx
 from bs4 import BeautifulSoup
@@ -27,8 +30,9 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.config import CURATED_DB_PATH, SOURCE_REGISTRY_PATH, ALLOWLIST_PATH
-from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
+from app.text_utils import sanitize_text, sanitize_chunk, is_garbled, canonicalize_url, canonical_source_id, detect_language
 from app.section_segmenter import segment_document, build_fts_text
+from scripts.backfill_source_metadata import _derive_source_perspective
 
 # Concurrency limits
 HTML_WORKERS = 15
@@ -43,8 +47,8 @@ CHILD_OVERLAP_CHARS = 100
 
 
 def cid(url: str) -> str:
-    h = hashlib.sha256(url.encode("utf-8")).hexdigest()[:10]
-    return f"C{h}"
+    """Generate source ID — delegates to shared canonical_source_id()."""
+    return canonical_source_id(url)
 
 
 _SENTENCE_END = re.compile(r'(?<=[.!?])\s+')
@@ -157,14 +161,16 @@ def _load_allowlist_domains() -> set[str]:
         with open(ALLOWLIST_PATH, "r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
         return {d.lower() for d in (data.get("domains") or [])}
-    except Exception:
+    except Exception as e:
+        log.warning("Failed to load allowlist domains: %s", e)
         return set()
 
 
 def _domain(url: str) -> str:
     try:
         return urlparse(url).netloc.lower()
-    except Exception:
+    except Exception as e:
+        log.warning("Failed to parse domain from URL %s: %s", url, e)
         return ""
 
 
@@ -257,16 +263,13 @@ def _detect_source_country(url: str, title: str = "") -> str | None:
 
 
 def _detect_language(text: str) -> str:
-    """Detect language from text content heuristically."""
-    non_ascii = sum(1 for c in text if ord(c) > 127)
-    ratio = non_ascii / max(len(text), 1)
-    if ratio <= 0.3:
-        return 'en'
-    if any(c in text for c in '\u0430\u0431\u0432\u0433\u0434\u0435\u0436\u0437\u0438\u0439\u043a\u043b\u043c\u043d\u043e\u043f\u0440\u0441\u0442\u0443\u0444\u0445\u0446\u0447\u0448\u0449\u044a\u044b\u044c\u044d\u044e\u044f'):
-        return 'ru'
-    if any(c in text for c in '\u7684\u662f\u4e86\u4e0d\u5728\u6709\u8fd9\u4e2a\u4eba\u6211'):
-        return 'zh'
-    return 'unknown'
+    """Detect language — delegates to shared detect_language() in text_utils.
+
+    Uses Unicode script analysis instead of naive non-ASCII ratio, so Nordic
+    text (Norwegian ø/å, Swedish ä/ö) is correctly classified as Latin-script
+    and fully indexed for BM25 search.
+    """
+    return detect_language(text)
 
 
 def _content_hash(text: str) -> str:
@@ -278,9 +281,10 @@ def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: s
     country = _detect_source_country(final_url, title=title or "")
     doc_type = _classify_doc_type(title or "", final_url)
     instrument = _classify_instrument(title or "", final_url, content_preview)
+    source_perspective = _derive_source_perspective(doc_type, final_url, title or "")
     cur.execute(
-        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked,doc_type,instrument) VALUES(?,?,?,?,?,?,?,?,?,?)",
-        (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at, doc_type, instrument),
+        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked,doc_type,instrument,source_perspective) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at, doc_type, instrument, source_perspective),
     )
 
 
@@ -356,7 +360,7 @@ async def _process_html(
 ):
     r = await client.get(url)
     r.raise_for_status()
-    final_url = str(r.url)
+    final_url = canonicalize_url(str(r.url))
 
     source_id = cid(final_url)
     fetched_at = datetime.datetime.now(datetime.UTC).isoformat()
@@ -396,7 +400,7 @@ async def _process_pdf(
 ):
     r = await client.get(url)
     r.raise_for_status()
-    final_url = str(r.url)
+    final_url = canonicalize_url(str(r.url))
 
     source_id = cid(final_url)
     fetched_at = datetime.datetime.now(datetime.UTC).isoformat()
@@ -446,7 +450,8 @@ async def _classify_url(
         if "application/pdf" in ctype or final.endswith(".pdf"):
             return (url, "pdf")
         return (url, "html")
-    except Exception:
+    except Exception as e:
+        log.warning("URL classification failed for %s, falling back to extension heuristic: %s", url, e)
         # Fall back to extension heuristic
         if url.lower().endswith(".pdf"):
             return (url, "pdf")
@@ -519,7 +524,8 @@ def _get_existing_urls(con: sqlite3.Connection) -> set[str]:
     """Get URLs already ingested in the DB."""
     try:
         return {r[0] for r in con.execute("SELECT canonical_url FROM sources").fetchall() if r[0]}
-    except Exception:
+    except Exception as e:
+        log.warning("Failed to query existing URLs from DB: %s", e)
         return set()
 
 
@@ -546,23 +552,28 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     for i in range(0, len(url_source_ids), BATCH):
         batch = url_source_ids[i:i + BATCH]
         ph = ",".join("?" for _ in batch)
-        # Grab chunk rowids for FTS5 cleanup
-        chunk_rowids = [
-            r[0] for r in cur.execute(
-                f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch
-            ).fetchall()
-        ]
-        if chunk_rowids:
-            rph = ",".join("?" for _ in chunk_rowids)
-            cur.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids)
-        cur.execute(f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
-                    f"(SELECT chunk_id FROM chunks WHERE source_id IN ({ph}))", batch)
-        cur.execute(f"DELETE FROM chunks WHERE source_id IN ({ph})", batch)
-        cur.execute(f"DELETE FROM parent_chunks WHERE source_id IN ({ph})", batch)
-        cur.execute(f"DELETE FROM sources WHERE source_id IN ({ph})", batch)
-        cleared += len(batch)
-        con.commit()
-        print(f"  Cleared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources")
+        try:
+            # Grab chunk rowids for FTS5 cleanup
+            chunk_rowids = [
+                r[0] for r in cur.execute(
+                    f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch
+                ).fetchall()
+            ]
+            if chunk_rowids:
+                rph = ",".join("?" for _ in chunk_rowids)
+                cur.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids)
+            cur.execute(f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
+                        f"(SELECT chunk_id FROM chunks WHERE source_id IN ({ph}))", batch)
+            cur.execute(f"DELETE FROM chunks WHERE source_id IN ({ph})", batch)
+            cur.execute(f"DELETE FROM parent_chunks WHERE source_id IN ({ph})", batch)
+            cur.execute(f"DELETE FROM sources WHERE source_id IN ({ph})", batch)
+            cleared += len(batch)
+            con.commit()
+            print(f"  Cleared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources")
+        except Exception as e:
+            con.rollback()
+            print(f"  ERROR: Batch delete failed at offset {i}, rolled back: {e}")
+            raise
 
     return cleared
 
@@ -603,7 +614,13 @@ def main():
         if skipped_existing:
             print(f"Incremental: skipping {skipped_existing} already-ingested URLs ({len(urls)} new)")
     else:
-        print("Full mode: clearing existing URL sources and re-ingesting all...")
+        print("Full mode: this will DELETE all existing URL sources and re-ingest from scratch.")
+        confirm = input("Are you sure? Type 'yes' to continue: ").strip().lower()
+        if confirm != "yes":
+            print("Aborted.")
+            con.close()
+            return
+        print("Clearing existing URL sources...")
         _clear_curated_url_sources(con)
 
     print(f"Registry: {len(all_urls)} URLs ({filtered} filtered by allowlist, {len(urls)} to process)")

@@ -1,9 +1,10 @@
 import { create } from "zustand";
 import type { ScenarioResult, ParseResponse, ChatResponse } from "./api";
 
-export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "chat";
+export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "chat" | "health";
 
-interface HistoryEntry {
+/** Summary-only history entry stored in localStorage (no full ScenarioResult). */
+export interface HistoryEntry {
   id: string;
   timestamp: number;
   scenario_summary: string;
@@ -11,7 +12,8 @@ interface HistoryEntry {
   risk_level: string;
   risk_score: number;
   violations_count: number;
-  data: ScenarioResult;
+  /** @deprecated Full data no longer stored in localStorage — kept only in-memory for current session entries. */
+  data?: ScenarioResult;
 }
 
 interface AppState {
@@ -56,14 +58,16 @@ interface AppState {
   detailPanelOpen: boolean;
   setDetailPanelOpen: (open: boolean) => void;
 
-  healthStatus: { ok: boolean; indexed?: number } | null;
-  setHealthStatus: (s: { ok: boolean; indexed?: number } | null) => void;
+  healthStatus: { ok: boolean; indexed?: number; demoMode?: boolean } | null;
+  setHealthStatus: (s: { ok: boolean; indexed?: number; demoMode?: boolean } | null) => void;
 }
 
 export interface ChatMessage {
   id: string;
   role: "user" | "bot";
   html: string;
+  text?: string;
+  errorLabel?: string;
   meta?: { status?: string; latency?: number; model?: string };
   data?: ChatResponse;
 }
@@ -73,7 +77,10 @@ const HISTORY_KEY = "arctic_history";
 function getStoredHistory(): HistoryEntry[] {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    const raw = localStorage.getItem(HISTORY_KEY) || "[]";
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item: any) => item && typeof item === 'object' && typeof item.id === 'string');
   } catch {
     return [];
   }
@@ -81,7 +88,18 @@ function getStoredHistory(): HistoryEntry[] {
 
 function setStoredHistory(entries: HistoryEntry[]) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+  } catch {
+    // localStorage quota exceeded — trim oldest entries and retry
+    const trimmed = entries.slice(0, Math.max(10, Math.floor(entries.length / 2)));
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
+    } catch {
+      // Still too large — clear entirely
+      localStorage.removeItem(HISTORY_KEY);
+    }
+  }
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -113,18 +131,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadHistory: () => set({ history: getStoredHistory() }),
   saveToHistory: (data) => {
     const entry: HistoryEntry = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       timestamp: Date.now(),
       scenario_summary: data.scenario_summary || data.executive_summary?.substring(0, 120) || "Analysis",
       countries: data.diagnostics?.countries || [],
       risk_level: data.risk?.overall || "unknown",
       risk_score: data.risk?.overall_score || 0,
       violations_count: data.diagnostics?.violations_count || 0,
-      data,
+      data, // kept in-memory for current session
     };
-    const entries = [entry, ...getStoredHistory()].slice(0, 50);
-    setStoredHistory(entries);
-    set({ history: entries });
+    // In-memory list keeps full data for restore in current session
+    const inMemory = [entry, ...get().history].slice(0, 50);
+    // localStorage list strips full ScenarioResult to cap size (~1KB/entry vs ~500KB)
+    const forStorage = inMemory.map(({ data: _d, ...rest }) => rest);
+    setStoredHistory(forStorage as HistoryEntry[]);
+    set({ history: inMemory });
   },
   deleteHistoryEntry: (id) => {
     const entries = getStoredHistory().filter((e) => e.id !== id);
@@ -136,20 +157,34 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ history: [] });
   },
   restoreHistoryEntry: (id) => {
-    const entry = getStoredHistory().find((e) => e.id === id);
-    if (!entry) return;
-    const data = entry.data;
-    set({
-      scenarioData: data,
-      vizBadge: (data.assessments || []).length,
-      reportBadge: (data.key_findings || []).length,
-      activeTab: "report",
-      historyOpen: false,
-    });
+    // First check in-memory history (has full data for current session entries)
+    const inMemEntry = get().history.find((e) => e.id === id);
+    if (inMemEntry?.data) {
+      const data = inMemEntry.data;
+      set({
+        scenarioData: data,
+        vizBadge: (data.assessments || []).length,
+        reportBadge: (data.key_findings || []).length,
+        activeTab: "report",
+        historyOpen: false,
+      });
+      return;
+    }
+    // Fallback: entry from localStorage (summary-only, no full data)
+    // Caller should use fetchHistoryDetail() from api.ts for server-persisted runs
+    const stored = getStoredHistory().find((e) => e.id === id);
+    if (!stored) return;
+    // No full data available — cannot restore
+    set({ historyOpen: false });
   },
 
   chatMessages: [],
-  addChatMessage: (msg) => set((s) => ({ chatMessages: [...s.chatMessages, msg] })),
+  addChatMessage: (msg) =>
+    set((s) => {
+      const MAX_CHAT_MESSAGES = 200;
+      const updated = [...s.chatMessages, msg];
+      return { chatMessages: updated.length > MAX_CHAT_MESSAGES ? updated.slice(updated.length - MAX_CHAT_MESSAGES) : updated };
+    }),
   clearChatMessages: () => set({ chatMessages: [] }),
 
   lastChatResponse: null,

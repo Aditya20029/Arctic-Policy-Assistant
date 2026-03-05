@@ -10,6 +10,7 @@ import { riskHex } from "@/lib/utils";
 import type { ScenarioResult, Assessment, Conflict } from "@/lib/api";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { escHtml } from "@/lib/utils";
 
 // ── Arctic nation coordinates (lat/lng) ──
 const COUNTRY_GEO: Record<string, { lat: number; lng: number; label: string; flag: string; fullName: string }> = {
@@ -346,10 +347,11 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
         html: `
           <div class="arctic-country-marker ${selectedCountry === country ? "arctic-marker-selected" : ""}"
                style="--marker-color: ${primaryColor}; width: ${size}px; height: ${size}px;">
-            <span class="arctic-marker-label">${geo.label}</span>
-            ${hasViolations ? `<span class="arctic-marker-badge" style="background: #EF4444;">${stats.violations || stats.conflict}</span>` : ""}
+            <span class="arctic-marker-flag">${escHtml(geo.flag)}</span>
+            <span class="arctic-marker-label">${escHtml(geo.label)}</span>
+            ${hasViolations ? `<span class="arctic-marker-badge" style="background: #EF4444;">${Number(stats.violations || stats.conflict)}</span>` : ""}
           </div>
-          ${showLabels ? `<div class="arctic-marker-name">${geo.fullName}</div>` : ""}
+          ${showLabels ? `<div class="arctic-marker-name">${escHtml(geo.fullName)}</div>` : ""}
         `,
         iconSize: [size, size + 18],
         iconAnchor: [size / 2, size / 2],
@@ -361,23 +363,23 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       const popupHtml = `
         <div class="arctic-popup">
           <div class="arctic-popup-header" style="border-color: ${primaryColor}40;">
-            <div class="arctic-popup-icon" style="background: ${primaryColor}15; color: ${primaryColor}; border: 1.5px solid ${primaryColor}40;">${geo.label}</div>
+            <span class="arctic-popup-flag">${escHtml(geo.flag)}</span>
             <div>
-              <div class="arctic-popup-title">${geo.fullName}</div>
-              <div class="arctic-popup-subtitle">${stats.total} objectives assessed</div>
+              <div class="arctic-popup-title">${escHtml(geo.fullName)}</div>
+              <div class="arctic-popup-subtitle">${Number(stats.total)} objectives assessed</div>
             </div>
           </div>
           <div class="arctic-popup-stats">
             <div class="arctic-popup-stat">
-              <div class="arctic-popup-stat-value" style="color: #22C55E;">${stats.satisfied}</div>
+              <div class="arctic-popup-stat-value" style="color: #22C55E;">${Number(stats.satisfied)}</div>
               <div class="arctic-popup-stat-label">Compliant</div>
             </div>
             <div class="arctic-popup-stat">
-              <div class="arctic-popup-stat-value" style="color: #EF4444;">${stats.conflict}</div>
+              <div class="arctic-popup-stat-value" style="color: #EF4444;">${Number(stats.conflict)}</div>
               <div class="arctic-popup-stat-label">Violations</div>
             </div>
             <div class="arctic-popup-stat">
-              <div class="arctic-popup-stat-value" style="color: #3B82F6;">${compliancePct}%</div>
+              <div class="arctic-popup-stat-value" style="color: #3B82F6;">${Number(compliancePct)}%</div>
               <div class="arctic-popup-stat-label">Compliance</div>
             </div>
             <div class="arctic-popup-stat">
@@ -388,7 +390,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
           ${stats.topAgencies.length > 0 ? `
             <div class="arctic-popup-agencies">
               <div class="arctic-popup-agencies-title">Key Agencies</div>
-              ${stats.topAgencies.map((ag) => `<span class="arctic-popup-agency-tag">${ag}</span>`).join("")}
+              ${stats.topAgencies.map((ag) => `<span class="arctic-popup-agency-tag">${escHtml(ag)}</span>`).join("")}
             </div>
           ` : ""}
         </div>
@@ -423,20 +425,28 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       const geoB = COUNTRY_GEO[c.country_b];
       if (!geoA || !geoB) return;
 
+      const confLabel = c.conflict_confidence_label || "";
       const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#6B7280";
+      // Modulate opacity by evidence confidence
+      const opacity = confLabel === "Confirmed" ? 0.85 : confLabel === "Tentative" ? 0.55 : 0.35;
       const weight = c.severity === "high" ? 2.5 : c.severity === "medium" ? 2 : 1.5;
+      const dashArray = confLabel === "Confirmed" ? "12 4" : confLabel === "Tentative" ? "8 6" : "4 8";
 
       const arcPoints = arcBetweenPoints(geoA.lat, geoA.lng, geoB.lat, geoB.lng, 40);
       const line = L.polyline(
         arcPoints,
-        { color: sevColor, weight, dashArray: "8 6", opacity: 0.8 },
+        { color: sevColor, weight, dashArray, opacity },
       ).addTo(layerGroup);
+
+      const confBadge = confLabel ? `<div style="margin-top:3px;font-size:9px;font-weight:700;color:${confLabel === "Confirmed" ? "#EF4444" : confLabel === "Tentative" ? "#F59E0B" : "#6B7280"}">${escHtml(confLabel)}${c.conflict_confidence != null ? ` (${Math.round(c.conflict_confidence * 100)}%)` : ""}</div>` : "";
+      const balanceBadge = c.evidence_balance ? `<div style="font-size:9px;opacity:0.7;margin-top:1px;">${escHtml(c.evidence_balance)} evidence</div>` : "";
 
       line.bindTooltip(
         `<div class="arctic-conflict-tooltip">
-          <div style="font-weight:700;margin-bottom:2px;">${c.country_a} ↔ ${c.country_b}</div>
-          <div style="color:${sevColor};font-weight:600;text-transform:uppercase;font-size:10px;">${c.severity} tension</div>
-          <div style="font-size:11px;margin-top:4px;opacity:0.85;">${c.description?.substring(0, 120) || c.tension_type}${(c.description?.length || 0) > 120 ? "…" : ""}</div>
+          <div style="font-weight:700;margin-bottom:2px;">${escHtml(c.country_a)} ↔ ${escHtml(c.country_b)}</div>
+          <div style="color:${sevColor};font-weight:600;text-transform:uppercase;font-size:10px;">${escHtml(c.severity || "")} tension</div>
+          ${confBadge}${balanceBadge}
+          <div style="font-size:11px;margin-top:4px;opacity:0.85;">${escHtml((c.description?.substring(0, 120) || c.tension_type || ""))}${(c.description?.length || 0) > 120 ? "…" : ""}</div>
         </div>`,
         { sticky: true, className: "arctic-tooltip" },
       );
@@ -465,6 +475,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
             <div class="arctic-action-dot"></div>
             <div class="arctic-action-ring"></div>
           </div>
+          <div class="arctic-action-label" style="color: ${color};">${escHtml(m.label)}</div>
         `,
         iconSize: [24, 24],
         iconAnchor: [12, 12],
@@ -477,13 +488,13 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
           `<div class="arctic-popup">
             <div class="arctic-popup-header" style="border-color: ${color}40;">
               <div>
-                <div class="arctic-popup-title">${m.label}</div>
-                <div class="arctic-popup-subtitle" style="color: ${color}; text-transform: capitalize;">${m.domain} domain</div>
+                <div class="arctic-popup-title">${escHtml(m.label)}</div>
+                <div class="arctic-popup-subtitle" style="color: ${color}; text-transform: capitalize;">${escHtml(m.domain)} domain</div>
               </div>
             </div>
-            <div class="arctic-popup-body">
-              <div style="margin-bottom: 4px;"><strong>Actor:</strong> ${m.actor}</div>
-              <div><strong>Action:</strong> ${m.action}</div>
+            <div style="padding: 8px 12px; font-size: 12px; color: #CBD5E1;">
+              <div style="margin-bottom: 4px;"><strong>Actor:</strong> ${escHtml(m.actor)}</div>
+              <div><strong>Action:</strong> ${escHtml(m.action)}</div>
             </div>
           </div>`,
           { className: "arctic-popup-container", maxWidth: 300 },
@@ -728,7 +739,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                     );
                   })}
 
-                  {/* Conflicts Section */}
+                  {/* Conflicts Section (Evidence-Aware) */}
                   {conflicts.length > 0 && (
                     <div className="mt-4">
                       <div className="mb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--dim)]">
@@ -736,6 +747,8 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                       </div>
                       {conflicts.map((c, i) => {
                         const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#6B7280";
+                        const confLabel = c.conflict_confidence_label;
+                        const confColor = confLabel === "Confirmed" ? "#EF4444" : confLabel === "Tentative" ? "#F59E0B" : "#6B7280";
                         const isLong = (c.description?.length || 0) > 100;
                         const isExpanded = expandedConflicts.has(i);
                         const toggleExpand = () => {
@@ -759,6 +772,11 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                               <span className="text-[10px] font-semibold text-[var(--muted)]">
                                 {c.country_a} ↔ {c.country_b}
                               </span>
+                              {confLabel && (
+                                <span className="ml-auto text-[8px] font-bold" style={{ color: confColor }}>
+                                  {confLabel === "Confirmed" ? "✓" : confLabel === "Tentative" ? "?" : "⚠"} {confLabel}
+                                </span>
+                              )}
                             </div>
                             <div className="mt-1 text-[10px] leading-relaxed text-[var(--dim)]">
                               {isExpanded
@@ -775,6 +793,11 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                 </button>
                               )}
                             </div>
+                            {confLabel && (
+                              <div className="mt-1 text-[8px] font-bold" style={{ color: confColor }}>
+                                {confLabel}{c.conflict_confidence != null ? ` (${Math.round(c.conflict_confidence * 100)}%)` : ""}
+                              </div>
+                            )}
                             {c.citations && c.citations.length > 0 && (
                               <div className="mt-1.5 flex flex-wrap gap-1">
                                 {c.citations.map((citeId) => {
@@ -782,7 +805,6 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                   const url = citeUrlMap[citeId];
                                   const handleCiteClick = () => {
                                     if (!url) return;
-                                    // Find the actual evidence quote from assessments that cite this source
                                     const match = assessments.find((a) =>
                                       (a.country === c.country_a || a.country === c.country_b) &&
                                       a.citations?.includes(citeId) &&
@@ -830,6 +852,11 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                     </span>
                                   );
                                 })}
+                              </div>
+                            )}
+                            {c.evidence_balance && (
+                              <div className="mt-0.5 text-[8px] text-[var(--dim)]" style={{ opacity: 0.6 }}>
+                                {c.evidence_balance} evidence
                               </div>
                             )}
                           </div>

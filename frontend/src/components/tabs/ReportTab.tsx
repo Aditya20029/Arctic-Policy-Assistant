@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, BookOpen } from "lucide-react";
+import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, BookOpen, Download, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquare, Star } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { verdictLabel, riskHex, copyToClipboard } from "@/lib/utils";
-import type { ScenarioResult, Assessment, Citation } from "@/lib/api";
+import { submitFeedback } from "@/lib/api";
+import type { ScenarioResult, Assessment, Citation, TrustSummary } from "@/lib/api";
 
 const cardVariant = {
   hidden: { opacity: 0, y: 16 },
@@ -26,12 +27,15 @@ export default function ReportTab() {
   }
 
   const data = scenarioData;
-  const citeTitleMap: Record<string, string> = {};
-  const citeUrlMap: Record<string, string> = {};
-  (data.citation_details || []).forEach((c) => {
-    citeTitleMap[c.source_id] = c.title || "";
-    if (c.url) citeUrlMap[c.source_id] = c.url;
-  });
+  const { citeTitleMap, citeUrlMap } = useMemo(() => {
+    const titleMap: Record<string, string> = {};
+    const urlMap: Record<string, string> = {};
+    (data.citation_details || []).forEach((c: any) => {
+      titleMap[c.source_id] = c.title || "";
+      if (c.url) urlMap[c.source_id] = c.url;
+    });
+    return { citeTitleMap: titleMap, citeUrlMap: urlMap };
+  }, [data.citation_details]);
 
   const reportDate = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 
@@ -51,6 +55,16 @@ export default function ReportTab() {
         <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/5" />
         <div className="absolute -bottom-4 -right-4 h-20 w-20 rounded-full bg-white/5" />
       </motion.div>
+
+      {/* Trust Summary + Quality Indicators */}
+      <TrustBanner trust={data.trust_summary} idx={0.3} />
+      <QualityIndicators data={data} idx={0.5} />
+
+      {/* Run Receipt Download + Feedback */}
+      <div className="flex flex-wrap items-center gap-2">
+        {data.run_manifest && <DownloadReceiptButton data={data} />}
+        <FeedbackButton data={data} />
+      </div>
 
       {/* Executive Summary */}
       {data.executive_summary && (
@@ -77,7 +91,7 @@ export default function ReportTab() {
       {(data.legal_caveats || []).length > 0 && (
         <ReportCard title="LEGAL CAVEATS & UNRESOLVED THRESHOLDS" idx={3} accentBorder="var(--yellow)" citeTitleMap={citeTitleMap}>
           <div className="space-y-2">
-            {data.legal_caveats!.map((c, i) => (
+            {(data.legal_caveats || []).map((c, i) => (
               <div key={i} className="border-l-2 border-[var(--yellow)] py-1.5 pl-3 text-xs leading-relaxed text-[var(--text)]">{c}</div>
             ))}
           </div>
@@ -120,7 +134,7 @@ export default function ReportTab() {
                 </tr>
               </thead>
               <tbody>
-                {data.decision_matrix!.map((row, i) => (
+                {(data.decision_matrix || []).map((row, i) => (
                   <tr key={i} className="border-b border-[var(--border-color)]/50">
                     <td className="p-2 font-semibold text-[var(--text)]">{row.condition}</td>
                     <td className="p-2 text-[var(--muted)]">{row.legal_regime}</td>
@@ -148,7 +162,7 @@ export default function ReportTab() {
                 </tr>
               </thead>
               <tbody>
-                {data.parsed_actions!.map((a, i) => (
+                {(data.parsed_actions || []).map((a, i) => (
                   <tr key={i} className="border-b border-[var(--border-color)]/50">
                     <td className="p-2 font-semibold text-[var(--text)]">{a.actor}</td>
                     <td className="p-2 text-[var(--muted)]">{a.action}</td>
@@ -165,20 +179,66 @@ export default function ReportTab() {
       {/* Country Assessments */}
       <CountryAssessments assessments={data.assessments || []} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} />
 
-      {/* Cross-Country Tensions */}
+      {/* Cross-Country Tensions (Evidence-Aware) */}
       {(data.structured_conflicts || []).length > 0 && (
         <ReportCard title={`INTER-STATE LEGAL TENSIONS (${data.structured_conflicts!.length})`} idx={10} accentBorder="var(--red)" copyKey="conflicts" data={data} citeTitleMap={citeTitleMap}>
-          <div className="space-y-2">
-            {data.structured_conflicts!.map((c, i) => (
-              <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[var(--text)]">{c.country_a} vs {c.country_b}</span>
-                  <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent)]">{c.tension_type.replace(/_/g, " ")}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${c.severity === "high" ? "bg-[var(--red)]/10 text-[var(--red)]" : c.severity === "medium" ? "bg-[var(--yellow)]/10 text-[var(--yellow)]" : "bg-[var(--blue)]/10 text-[var(--blue)]"}`}>{c.severity}</span>
+          <div className="space-y-3">
+            {data.structured_conflicts!.map((c, i) => {
+              const confLabel = c.conflict_confidence_label || "Insufficient";
+              const confColor = confLabel === "Confirmed" ? "var(--red)" : confLabel === "Tentative" ? "var(--yellow)" : "var(--blue)";
+              const balanceLabel = c.evidence_balance === "symmetric" ? "Balanced evidence" : c.evidence_balance === "asymmetric" ? "Asymmetric evidence" : "Weak evidence";
+              return (
+                <div key={i} className="rounded-lg border bg-[var(--surface2)] p-3" style={{ borderColor: `color-mix(in srgb, ${confColor} 30%, var(--border-color))` }}>
+                  {/* Header row */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-[var(--text)]">{c.country_a} vs {c.country_b}</span>
+                    <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent)]">{c.tension_type.replace(/_/g, " ")}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${c.severity === "high" ? "bg-[var(--red)]/10 text-[var(--red)]" : c.severity === "medium" ? "bg-[var(--yellow)]/10 text-[var(--yellow)]" : "bg-[var(--blue)]/10 text-[var(--blue)]"}`}>{c.severity}</span>
+                    {/* Evidence confidence badge */}
+                    <span className="ml-auto flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `color-mix(in srgb, ${confColor} 12%, transparent)`, color: confColor }}>
+                      <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: confColor }} />
+                      {confLabel}
+                      {c.conflict_confidence != null && <span className="opacity-60">({Math.round(c.conflict_confidence * 100)}%)</span>}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--muted)]">{c.description}</p>
+                  {/* Evidence explanation */}
+                  {c.evidence_explanation && (
+                    <p className="mt-1.5 text-[10px] italic leading-relaxed" style={{ color: confColor, opacity: 0.85 }}>
+                      {c.evidence_explanation}
+                    </p>
+                  )}
+                  {/* Per-country evidence drill-down */}
+                  {(c.country_a_evidence || c.country_b_evidence) && (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {[
+                        { label: c.country_a, ev: c.country_a_evidence },
+                        { label: c.country_b, ev: c.country_b_evidence },
+                      ].map(({ label, ev }) => ev && (
+                        <div key={label} className="rounded-md border border-[var(--border-color)] bg-[var(--surface1)] px-2.5 py-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-semibold text-[var(--text)]">{label}</span>
+                            <span className={`text-[9px] font-bold ${ev.sufficiency_state === "FULL" ? "text-emerald-400" : ev.sufficiency_state === "QUALIFIED" ? "text-amber-400" : "text-[var(--dim)]"}`}>{ev.sufficiency_state}</span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[9px] text-[var(--dim)]">
+                            <span>Sources: {ev.unique_sources}</span>
+                            <span>T1/T2: {ev.tier1_citations + ev.tier2_citations}</span>
+                            <span>Conf: {Math.round(ev.avg_confidence * 100)}%</span>
+                            <span>Quotes: {Math.round(ev.evidence_quote_coverage * 100)}%</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {/* Evidence balance tag */}
+                  {c.evidence_balance && (
+                    <div className="mt-1.5 text-[9px] text-[var(--dim)]">
+                      <span className="font-semibold">{balanceLabel}</span>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-1 text-xs text-[var(--muted)]">{c.description}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </ReportCard>
       )}
@@ -187,7 +247,7 @@ export default function ReportTab() {
       {(data.policy_gaps || []).length > 0 && (
         <ReportCard title={`LEGAL COVERAGE GAPS (${data.policy_gaps!.length})`} idx={11} accentBorder="var(--yellow)" copyKey="gaps" data={data} citeTitleMap={citeTitleMap}>
           <div className="space-y-2">
-            {data.policy_gaps!.map((g, i) => (
+            {(data.policy_gaps || []).map((g, i) => (
               <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3 text-xs text-[var(--text)]">{g.description}</div>
             ))}
           </div>
@@ -199,6 +259,9 @@ export default function ReportTab() {
 
       {/* Stakeholders */}
       <StakeholdersSection data={data} />
+
+      {/* Evidence Manifest ("Show Your Cards") */}
+      <ManifestPanel data={data} />
 
       {/* Sources */}
       <SourcesSection data={data} />
@@ -255,7 +318,7 @@ function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: Sce
     ].join("\n");
     else text = JSON.stringify(data, null, 2);
 
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
+    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { console.warn("Clipboard copy failed"); });
   };
 
   return (
@@ -270,7 +333,7 @@ function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = () => {
     const text = JSON.stringify(data, null, 2);
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => {});
+    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { console.warn("Clipboard copy failed"); });
   };
   return (
     <button onClick={handleCopy} className="mt-2 rounded-md bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm hover:bg-white/20 transition-colors">
@@ -400,7 +463,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                       <td className="p-2 font-semibold text-[var(--text)]">{a.agency}</td>
                       <td className="max-w-[250px] p-2 text-[var(--muted)]">{(a.objective_text || "").substring(0, 180)}{(a.objective_text || "").length > 180 ? "..." : ""}</td>
                       <td className="p-2"><span className={`verdict-tag ${a.verdict}`}>{verdictLabel(a.verdict)}</span></td>
-                      <td className="p-2"><ConfidenceBar value={a.confidence} /></td>
+                      <td className="p-2"><ConfidenceBar value={a.confidence} assessment={a} /></td>
                       <td className="max-w-[240px] p-2"><ReasoningCell reasoning={a.reasoning} /></td>
                       <td className="max-w-[200px] p-2">
                         {a.evidence_quote ? (
@@ -426,15 +489,49 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
   );
 }
 
-function ConfidenceBar({ value }: { value: number }) {
-  const pct = Math.round((value || 0) * 100);
-  const color = value >= 0.8 ? "var(--green)" : value >= 0.5 ? "var(--yellow)" : "var(--red)";
+function ConfidenceBar({ value, assessment }: { value: number; assessment?: Assessment }) {
+  const drivers = assessment?.confidence_drivers;
+  const label = drivers?.label || (value >= 0.8 ? "High" : value >= 0.55 ? "Medium" : "Low");
+  const dotColor = label === "High" ? "#22C55E" : label === "Medium" ? "#EAB308" : "#EF4444";
+  const cssColor = label === "High" ? "var(--green)" : label === "Medium" ? "var(--yellow)" : "var(--red)";
+  const [showTip, setShowTip] = useState(false);
+
   return (
-    <div className="flex items-center gap-2">
-      <div className="conf-bar-track w-16">
-        <div className="conf-bar-fill" style={{ width: `${pct}%`, background: color }} />
-      </div>
-      <span className="font-mono text-[10px] font-bold" style={{ color }}>{pct}%</span>
+    <div className="relative">
+      <button
+        className="flex items-center gap-1.5 cursor-default"
+        onMouseEnter={() => setShowTip(true)}
+        onMouseLeave={() => setShowTip(false)}
+      >
+        <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: dotColor, boxShadow: `0 0 4px ${dotColor}40` }} />
+        <span className="text-[10px] font-bold" style={{ color: cssColor }}>{label}</span>
+      </button>
+      {showTip && drivers && (
+        <div className="absolute bottom-full left-0 z-50 mb-1 w-56 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-2.5 shadow-lg">
+          <div className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">Confidence Drivers</div>
+          <div className="space-y-1 text-[10px]">
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--dim)]">Authority (Tier 1/2)</span>
+              <span className={`font-bold ${drivers.authority ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{drivers.authority ? "Yes" : "No"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--dim)]">Corroboration</span>
+              <span className={`font-bold ${drivers.agreement === "High" ? "text-[var(--green)]" : drivers.agreement === "Medium" ? "text-[var(--yellow)]" : "text-[var(--red)]"}`}>{drivers.agreement}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--dim)]">Freshness</span>
+              <span className={`font-bold ${drivers.freshness === "Fresh" ? "text-[var(--green)]" : drivers.freshness === "Aging" ? "text-[var(--yellow)]" : "text-[var(--red)]"}`}>{drivers.freshness}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--dim)]">Evidence Coverage</span>
+              <span className={`font-bold ${drivers.coverage ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{drivers.coverage ? "Yes" : "No"}</span>
+            </div>
+          </div>
+          <div className="mt-1.5 border-t border-[var(--border-color)] pt-1.5 text-[8px] text-[var(--dim)]">
+            Confidence reflects source authority, corroboration, and recency — it is not a linear probability.
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -497,6 +594,95 @@ function StakeholdersSection({ data }: { data: ScenarioResult }) {
             {a.country_a} ↔ {a.country_b}: {a.relationship_type}
           </span>
         ))}
+      </div>
+    </ReportCard>
+  );
+}
+
+function ManifestPanel({ data }: { data: ScenarioResult }) {
+  const manifest = data.source_manifest;
+  if (!manifest) return null;
+
+  const coverage = manifest.country_coverage || {};
+  const gaps = data.evidence_gaps || [];
+  const gapsByType = gaps.reduce<Record<string, number>>((acc, g) => {
+    acc[g.gap_type] = (acc[g.gap_type] || 0) + 1;
+    return acc;
+  }, {});
+
+  return (
+    <ReportCard title="EVIDENCE MANIFEST" idx={13} citeTitleMap={{}}>
+      <div className="space-y-4">
+        {/* Summary row */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
+            <div className="font-mono text-lg font-extrabold text-[var(--accent)]">{manifest.total_sources}</div>
+            <div className="text-[9px] text-[var(--dim)]">Sources Used</div>
+          </div>
+          <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
+            <div className="font-mono text-lg font-extrabold text-[var(--accent)]">{manifest.total_chunks}</div>
+            <div className="text-[9px] text-[var(--dim)]">Evidence Chunks</div>
+          </div>
+          <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
+            <div className="font-mono text-lg font-extrabold text-[var(--accent)]">{manifest.max_evidence_year || "—"}</div>
+            <div className="text-[9px] text-[var(--dim)]">Latest Evidence Year</div>
+          </div>
+          <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
+            <div className="font-mono text-lg font-extrabold" style={{ color: gaps.length > 0 ? "var(--yellow)" : "var(--green)" }}>{gaps.length}</div>
+            <div className="text-[9px] text-[var(--dim)]">Coverage Gaps</div>
+          </div>
+        </div>
+
+        {/* Country coverage table */}
+        <div>
+          <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Coverage by Country</div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[10px]">
+              <thead>
+                <tr className="border-b border-[var(--border-color)]">
+                  <th className="p-1.5 font-bold text-[var(--dim)]">Country</th>
+                  <th className="p-1.5 font-bold text-[var(--dim)]">Sources</th>
+                  <th className="p-1.5 font-bold text-[var(--dim)]">Tier Mix</th>
+                  <th className="p-1.5 font-bold text-[var(--dim)]">Latest Year</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(coverage).map(([country, info]) => (
+                  <tr key={country} className="border-b border-[var(--border-color)]/30">
+                    <td className="p-1.5 font-semibold text-[var(--text)]">{country || "Unknown"}</td>
+                    <td className="p-1.5 font-mono text-[var(--muted)]">{info.count}</td>
+                    <td className="p-1.5">
+                      {Object.entries(info.tiers).map(([tier, count]) => (
+                        <span key={tier} className="mr-1 inline-block rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[8px] font-bold text-[var(--dim)]">
+                          {tier}: {count}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="p-1.5 font-mono text-[var(--dim)]">{info.max_year || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Potential gaps */}
+        {gaps.length > 0 && (
+          <div>
+            <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--yellow)]">Potential Gaps</div>
+            <div className="space-y-1.5">
+              {gaps.slice(0, 5).map((g, i) => (
+                <div key={i} className="rounded-lg border border-[var(--yellow)]/20 bg-[var(--yellow)]/5 px-3 py-2">
+                  <p className="text-[10px] font-semibold text-[var(--text)]">{g.gap_statement}</p>
+                  <p className="mt-0.5 text-[9px] text-[var(--dim)]">{g.resolution_hint}</p>
+                </div>
+              ))}
+              {gaps.length > 5 && (
+                <p className="text-[9px] text-[var(--dim)]">+{gaps.length - 5} more gaps</p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </ReportCard>
   );
@@ -579,6 +765,256 @@ function ReasoningTrace({ stages }: { stages: { stage: string; model?: string; t
           </AnimatePresence>
         </div>
       ))}
+    </div>
+  );
+}
+
+function QualityIndicators({ data, idx }: { data: ScenarioResult; idx: number }) {
+  const diag = data.diagnostics;
+  if (!diag) return null;
+
+  const evidenceCount = diag.evidence_chunks ?? 0;
+  const sourcesCount = (data.citation_details || []).length;
+  const curatedCount = (data.citation_details || []).filter((c: any) => c.tier === "curated").length;
+  const assessmentsRelevant = diag.assessments_relevant ?? 0;
+  const verifyOk = diag.verify_ok;
+  const auditSummary = diag.audit_summary;
+  const recencyScore = diag.recency_score;
+  const stalenessWarnings = diag.staleness_warnings_count ?? 0;
+  const totalMs = diag.total_ms ?? 0;
+
+  // Compute overall quality grade
+  const signals: { label: string; value: string; color: string }[] = [];
+
+  // Evidence depth
+  if (evidenceCount >= 15) signals.push({ label: "Evidence", value: `${evidenceCount} chunks`, color: "var(--green)" });
+  else if (evidenceCount >= 5) signals.push({ label: "Evidence", value: `${evidenceCount} chunks`, color: "var(--yellow)" });
+  else signals.push({ label: "Evidence", value: `${evidenceCount} chunks`, color: "var(--red)" });
+
+  // Source diversity
+  if (sourcesCount >= 4) signals.push({ label: "Sources", value: `${curatedCount}C + ${sourcesCount - curatedCount}W`, color: "var(--green)" });
+  else if (sourcesCount >= 2) signals.push({ label: "Sources", value: `${curatedCount}C + ${sourcesCount - curatedCount}W`, color: "var(--yellow)" });
+  else signals.push({ label: "Sources", value: `${sourcesCount} total`, color: "var(--red)" });
+
+  // Verification
+  if (verifyOk === true) signals.push({ label: "Verified", value: "PASS", color: "var(--green)" });
+  else if (verifyOk === false) signals.push({ label: "Verified", value: "FLAGGED", color: "var(--red)" });
+
+  // Claim audit
+  if (auditSummary) signals.push({ label: "Audit", value: auditSummary, color: auditSummary.startsWith("0/") ? "var(--red)" : "var(--green)" });
+
+  // Recency
+  if (recencyScore !== undefined && recencyScore !== null) {
+    const pct = Math.round(recencyScore * 100);
+    if (recencyScore >= 0.7) signals.push({ label: "Recency", value: `${pct}%`, color: "var(--green)" });
+    else if (recencyScore >= 0.4) signals.push({ label: "Recency", value: `${pct}%`, color: "var(--yellow)" });
+    else signals.push({ label: "Recency", value: `${pct}%`, color: "var(--red)" });
+  }
+
+  // Staleness warnings
+  if (stalenessWarnings > 0) signals.push({ label: "Stale", value: `${stalenessWarnings} warnings`, color: "var(--yellow)" });
+
+  if (signals.length === 0) return null;
+
+  return (
+    <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-4 py-2.5">
+      <span className="text-[9px] font-bold uppercase tracking-widest text-[var(--dim)] mr-1">QUALITY</span>
+      {signals.map((s, i) => (
+        <span key={i} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+          style={{ background: `color-mix(in srgb, ${s.color} 12%, transparent)`, color: s.color }}>
+          <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />
+          {s.label}: {s.value}
+        </span>
+      ))}
+      <span className="ml-auto text-[9px] text-[var(--dim)]">{totalMs > 0 ? `${(totalMs / 1000).toFixed(1)}s` : ""}</span>
+    </motion.div>
+  );
+}
+
+function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx: number }) {
+  if (!trust) return null;
+  const [showDetail, setShowDetail] = useState(false);
+
+  const level = trust.level;
+  const Icon = level === "Strong" ? ShieldCheck : level === "Mixed" ? ShieldQuestion : ShieldAlert;
+  const bg = level === "Strong" ? "rgba(34,197,94,0.08)" : level === "Mixed" ? "rgba(234,179,8,0.08)" : "rgba(239,68,68,0.08)";
+  const border = level === "Strong" ? "rgba(34,197,94,0.25)" : level === "Mixed" ? "rgba(234,179,8,0.25)" : "rgba(239,68,68,0.25)";
+  const color = level === "Strong" ? "var(--green)" : level === "Mixed" ? "var(--yellow)" : "var(--red)";
+  const summary = level === "Strong"
+    ? "Evidence base meets high-confidence standards for decision support."
+    : level === "Mixed"
+    ? "Evidence base has gaps — verify critical claims before acting."
+    : "Evidence base is insufficient for confident recommendations.";
+
+  return (
+    <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
+      className="rounded-lg border p-3 cursor-pointer"
+      style={{ background: bg, borderColor: border }}
+      onClick={() => setShowDetail(!showDetail)}
+    >
+      <div className="flex items-center gap-2.5">
+        <Icon size={18} style={{ color }} />
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold" style={{ color }}>Trust Level: {level}</span>
+            <ChevronDown size={12} className={`text-[var(--dim)] transition-transform ${showDetail ? "rotate-180" : ""}`} />
+          </div>
+          <p className="text-[10px] text-[var(--muted)] mt-0.5">{summary}</p>
+        </div>
+      </div>
+      {showDetail && (
+        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded bg-[var(--surface)] p-2">
+            <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Authority</p>
+            <p className="mt-0.5 text-xs font-bold" style={{ color: trust.authority_pct >= 0.4 ? "var(--green)" : trust.authority_pct >= 0.2 ? "var(--yellow)" : "var(--red)" }}>{Math.round(trust.authority_pct * 100)}%</p>
+          </div>
+          <div className="rounded bg-[var(--surface)] p-2">
+            <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Corroboration</p>
+            <p className="mt-0.5 text-[10px] font-bold text-[var(--text)]">{trust.corroboration.High}H {trust.corroboration.Medium}M {trust.corroboration.Low}L</p>
+          </div>
+          <div className="rounded bg-[var(--surface)] p-2">
+            <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Freshness</p>
+            <p className="mt-0.5 text-[10px] font-bold text-[var(--text)]">{trust.freshness.Fresh}F {trust.freshness.Aging}A {trust.freshness.Stale}S</p>
+          </div>
+          <div className="rounded bg-[var(--surface)] p-2">
+            <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Coverage</p>
+            <p className="mt-0.5 text-xs font-bold" style={{ color: trust.coverage_pct >= 0.5 ? "var(--green)" : trust.coverage_pct >= 0.3 ? "var(--yellow)" : "var(--red)" }}>{Math.round(trust.coverage_pct * 100)}%</p>
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function DownloadReceiptButton({ data }: { data: ScenarioResult }) {
+  const handleDownload = () => {
+    const receipt = {
+      run_manifest: data.run_manifest,
+      trust_summary: data.trust_summary,
+      risk: data.risk ? { overall: data.risk.overall, overall_score: data.risk.overall_score } : null,
+      diagnostics_snapshot: {
+        countries: data.diagnostics?.countries,
+        assessments_total: data.diagnostics?.assessments_total,
+        assessments_relevant: data.diagnostics?.assessments_relevant,
+        evidence_chunks: data.diagnostics?.evidence_chunks,
+        violations_count: data.diagnostics?.violations_count,
+        total_ms: data.diagnostics?.total_ms,
+      },
+      citation_ids: data.citations || [],
+    };
+    const blob = new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `run-receipt-${data.run_manifest?.run_id || "unknown"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <motion.button
+      custom={0.7}
+      variants={cardVariant}
+      initial="hidden"
+      animate="visible"
+      onClick={handleDownload}
+      className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
+    >
+      <Download size={12} />
+      Download Run Receipt
+    </motion.button>
+  );
+}
+
+function FeedbackButton({ data }: { data: ScenarioResult }) {
+  const [open, setOpen] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    if (rating < 1) return;
+    setSubmitting(true);
+    try {
+      await submitFeedback({
+        endpoint: "scenario",
+        request_text: data.scenario_summary || "scenario analysis",
+        rating,
+        comment,
+      });
+      setSubmitted(true);
+    } catch {
+      // Silently fail — feedback is non-critical
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (submitted) {
+    return (
+      <motion.div custom={0.8} variants={cardVariant} initial="hidden" animate="visible"
+        className="flex items-center gap-1.5 rounded-lg border border-[var(--green)]/30 bg-[var(--green)]/5 px-3 py-1.5 text-[10px] font-semibold text-[var(--green)]">
+        <Check size={12} /> Feedback submitted — thank you!
+      </motion.div>
+    );
+  }
+
+  return (
+    <div className="relative">
+      <motion.button
+        custom={0.8}
+        variants={cardVariant}
+        initial="hidden"
+        animate="visible"
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
+      >
+        <MessageSquare size={12} />
+        Rate this Analysis
+      </motion.button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="absolute left-0 top-full z-20 mt-1 w-72 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3 shadow-lg"
+          >
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Rate Analysis Quality</p>
+            <div className="mb-2 flex gap-1">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} onClick={() => setRating(n)} className="transition-transform hover:scale-110">
+                  <Star size={18} className={n <= rating ? "fill-[var(--yellow)] text-[var(--yellow)]" : "text-[var(--dim)]"} />
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Optional comments..."
+              rows={2}
+              className="mb-2 w-full rounded border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-xs text-[var(--text)] placeholder-[var(--dim)] outline-none focus:border-[var(--accent)]"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={handleSubmit}
+                disabled={rating < 1 || submitting}
+                className="rounded bg-[var(--accent)] px-3 py-1 text-[10px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              >
+                {submitting ? "Sending..." : "Submit"}
+              </button>
+              <button
+                onClick={() => setOpen(false)}
+                className="rounded border border-[var(--border-color)] px-3 py-1 text-[10px] text-[var(--muted)] hover:bg-[var(--surface2)]"
+              >
+                Cancel
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

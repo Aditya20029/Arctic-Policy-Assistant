@@ -12,6 +12,7 @@ GAP_SOURCE_TIER = "authority_tier"
 GAP_SOURCE_NO_PRIMARY = "no_primary_authority"
 GAP_SOURCE_FINDINGS_CORRECTION = "unsupported_findings"
 GAP_SOURCE_BLUF_REWRITE = "bluf_rewrite"
+GAP_SOURCE_SRC_PROVENANCE = "source_provenance"
 
 # Stable display ordering for UI rendering
 GAP_SOURCE_ORDER = [
@@ -21,6 +22,7 @@ GAP_SOURCE_ORDER = [
     GAP_SOURCE_LAW_FORMAT,
     GAP_SOURCE_FINDINGS_CORRECTION,
     GAP_SOURCE_BLUF_REWRITE,
+    GAP_SOURCE_SRC_PROVENANCE,
 ]
 
 # ── Canonical gap type constants ──
@@ -31,6 +33,7 @@ GAP_TYPE_LOW_TIER_ONLY = "LOW_TIER_ONLY"
 GAP_TYPE_FORMAT_VIOLATION = "FORMAT_VIOLATION"
 GAP_TYPE_UNSUPPORTED_CLAIM = "UNSUPPORTED_CLAIM"
 GAP_TYPE_BLUF_UNSUPPORTED = "BLUF_UNSUPPORTED"
+GAP_TYPE_NO_OFFICIAL_PRIMARY = "NO_OFFICIAL_PRIMARY"
 
 
 @dataclass
@@ -71,7 +74,7 @@ def dedup_gaps(gaps: list[EvidenceGap]) -> list[EvidenceGap]:
     result: list[EvidenceGap] = []
     for g in gaps:
         key = (g.gap_type, g.source)
-        if key in seen and g.gap_type:
+        if key in seen:
             continue
         seen.add(key)
         result.append(g)

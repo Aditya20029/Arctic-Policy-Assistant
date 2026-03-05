@@ -127,8 +127,8 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
                 label=sr["status"] or "party",
                 metadata={"date": sr["date"], "notes": sr["notes"], "status": sr["status"]},
             ))
-    except Exception:
-        pass  # Table may not exist
+    except Exception as e:
+        log.debug("treaty_graph: signatories query skipped (table may not exist): %s", e)
 
     # 3. Extract obligations from objectives table
     try:
@@ -146,8 +146,8 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
             inst_rows = con.execute("SELECT source_id, instrument FROM sources WHERE instrument IS NOT NULL AND instrument != ''").fetchall()
             for ir in inst_rows:
                 src_instrument[ir["source_id"]] = ir["instrument"]
-        except Exception:
-            pass
+        except Exception as e:
+            log.debug("treaty_graph: instrument mapping query failed: %s", e)
 
         obligation_count = 0
         for obj in obj_rows:
@@ -202,8 +202,8 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
                 type=rr["relationship_type"] or "relationship",
                 label=rr["basis_text"][:80] if rr["basis_text"] else "",
             ))
-    except Exception:
-        pass
+    except Exception as e:
+        log.debug("treaty_graph: relationships query skipped: %s", e)
 
     # Assemble nodes
     graph.nodes = list(treaty_nodes.values()) + list(country_nodes.values()) + list(agency_nodes.values())

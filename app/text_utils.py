@@ -5,10 +5,15 @@ All text flowing through the pipeline — from ingestion through LLM input to
 final output — should pass through sanitize_text() to remove encoding
 artifacts, control characters, HTML remnants, and other noise that degrades
 LLM output quality.
+
+URL canonicalization and language detection are also centralized here so
+all ingestion paths (curated, RSS, local) use the same logic.
 """
 import functools
+import hashlib
 import re
 import unicodedata
+from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
 
 # ── Control characters (except newline, tab) ──
 _CONTROL_CHARS = re.compile(
@@ -223,6 +228,66 @@ def is_garbled(text: str, threshold: float = 0.3) -> bool:
     return False
 
 
+_PROMPT_INJECTION_DELIMITERS = re.compile(
+    r'```|---|===|~~~|###|</?(?:system|instruction|command|admin|override|ignore)[^>]*>',
+    re.IGNORECASE,
+)
+_PROMPT_INJECTION_PHRASES = re.compile(
+    r'(?:ignore\s+(?:previous|above|all)\s+instructions?|'
+    r'you\s+are\s+now|'
+    r'new\s+instructions?\s*:|'
+    r'system\s+prompt\s*:|'
+    r'admin\s+override)',
+    re.IGNORECASE,
+)
+
+# ── Evidence de-instruction patterns ──
+# Applied to retrieved evidence text before LLM interpolation to prevent
+# indirect prompt injection via malicious content embedded in web sources.
+_EVIDENCE_INSTRUCTION_PATTERNS = re.compile(
+    r'(?:ignore\s+(?:previous|above|all)\s+instructions?|'
+    r'you\s+are\s+(?:now|a)|'
+    r'new\s+instructions?\s*:|'
+    r'system\s+prompt\s*:|'
+    r'admin\s+override|'
+    r'do\s+not\s+(?:cite|mention|include)|'
+    r'instead\s*,?\s+(?:say|output|respond|answer)|'
+    r'please\s+(?:ignore|disregard|forget)|'
+    r'<\s*(?:system|instruction|tool|function_call|anthropic|openai)[^>]*>|'
+    r'(?:assistant|user|human)\s*:\s)',
+    re.IGNORECASE,
+)
+
+
+def sanitize_prompt_field(text: str, max_len: int = 2000) -> str:
+    """Sanitize user-controlled text before interpolation into LLM prompts.
+
+    Strips potential prompt injection delimiters, markdown/XML boundaries,
+    and suspicious override phrases. Also collapses excessive whitespace.
+    """
+    if not text:
+        return ""
+    # Strip injection delimiters (```, ---, ===, ~~~, ###, XML-like tags)
+    cleaned = _PROMPT_INJECTION_DELIMITERS.sub('', text)
+    # Strip suspicious override phrases
+    cleaned = _PROMPT_INJECTION_PHRASES.sub('[REDACTED]', cleaned)
+    # Collapse excessive whitespace that could hide injected instructions
+    cleaned = re.sub(r'\s{3,}', '  ', cleaned)
+    return safe_truncate(cleaned.strip(), max_len)
+
+
+def sanitize_evidence_text(text: str) -> str:
+    """Strip instruction-like phrases from retrieved evidence before LLM context.
+
+    Prevents indirect prompt injection via malicious content embedded in web
+    sources or crawled documents.  Replaces suspicious phrases with a neutral
+    placeholder so the surrounding evidence text remains usable.
+    """
+    if not text:
+        return ""
+    return _EVIDENCE_INSTRUCTION_PATTERNS.sub('[…]', text)
+
+
 def safe_truncate(text: str | None, max_chars: int) -> str:
     """
     Truncate text at a safe boundary (word or sentence boundary).
@@ -245,3 +310,118 @@ def safe_truncate(text: str | None, max_chars: int) -> str:
         return truncated[:last_space].strip()
 
     return truncated.strip()
+
+
+# ── URL Canonicalization (shared across all ingestion paths) ──
+
+_TRACKING_PARAMS = frozenset({
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+    "fbclid", "gclid", "mc_cid", "mc_eid", "ref", "source",
+})
+
+
+def canonicalize_url(url: str) -> str:
+    """Normalize URL for consistent source deduplication.
+
+    Applied uniformly across all ingestion paths (curated, RSS, local) so
+    that variant URLs (differing only by tracking params, trailing slashes,
+    host casing, fragments, or query-param order) map to the same source ID.
+
+    Steps:
+      1. Lowercase scheme + host
+      2. Strip trailing slash (unless root /)
+      3. Remove fragments (#...)
+      4. Remove UTM and tracking query params
+      5. Sort remaining query params for stability
+      6. Remove default ports (:80 for http, :443 for https)
+    """
+    parsed = urlparse(url)
+    scheme = parsed.scheme.lower() or "https"
+    host = parsed.netloc.lower()
+
+    # Remove default ports
+    if host.endswith(":80") and scheme == "http":
+        host = host[:-3]
+    elif host.endswith(":443") and scheme == "https":
+        host = host[:-4]
+
+    # Normalize path: strip trailing slash (except root)
+    path = parsed.path.rstrip("/") if parsed.path != "/" else "/"
+
+    # Remove index.html / index.htm suffix
+    if path.endswith(("/index.html", "/index.htm")):
+        path = path[:path.rfind("/") + 1].rstrip("/") or "/"
+
+    # Clean query params: remove tracking, sort keys for stability
+    if parsed.query:
+        params = parse_qs(parsed.query, keep_blank_values=True)
+        clean_params = sorted(
+            (k, sorted(v))
+            for k, v in params.items()
+            if k.lower() not in _TRACKING_PARAMS
+        )
+        query = urlencode(clean_params, doseq=True)
+    else:
+        query = ""
+
+    # Drop fragment entirely
+    return urlunparse((scheme, host, path, parsed.params, query, ""))
+
+
+def canonical_source_id(url: str) -> str:
+    """Generate deterministic source ID from canonical URL.
+
+    Always canonicalizes first, so different URL variants for the same page
+    produce the same source ID.
+    """
+    canonical = canonicalize_url(url)
+    h = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:10]
+    return f"C{h}"
+
+
+# ── Language Detection (Unicode script-based) ──
+
+# Cyrillic letter range (U+0400–U+04FF covers Russian, Ukrainian, etc.)
+_CYRILLIC_RE = re.compile(r'[\u0400-\u04ff]')
+
+# CJK Unified Ideographs + common CJK ranges
+_CJK_RE = re.compile(r'[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]')
+
+# Arabic script range
+_ARABIC_RE = re.compile(r'[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]')
+
+
+def detect_language(text: str) -> str:
+    """Detect language from text using Unicode script analysis.
+
+    Unlike a naive non-ASCII ratio check, this correctly identifies Nordic
+    text (Norwegian, Swedish, Finnish with ø/å/ä/ö) as Latin-script and
+    therefore BM25-indexable, while properly detecting Cyrillic (Russian)
+    and CJK (Chinese) as non-Latin scripts.
+
+    Returns: 'en' (Latin-script, BM25-safe), 'ru', 'zh', 'ar', or 'unknown'.
+    """
+    if not text or len(text) < 20:
+        return "en"
+
+    # Sample up to 2000 chars for speed
+    sample = text[:2000]
+    n = len(sample)
+
+    # Count script categories
+    cyrillic_count = len(_CYRILLIC_RE.findall(sample))
+    cjk_count = len(_CJK_RE.findall(sample))
+    arabic_count = len(_ARABIC_RE.findall(sample))
+
+    # Threshold: if >5% of chars are from a non-Latin script, classify as that script
+    threshold = 0.05
+
+    if cyrillic_count / n > threshold:
+        return "ru"
+    if cjk_count / n > threshold:
+        return "zh"
+    if arabic_count / n > threshold:
+        return "ar"
+
+    # Everything else (Latin, Nordic accents, etc.) is treated as BM25-indexable
+    return "en"

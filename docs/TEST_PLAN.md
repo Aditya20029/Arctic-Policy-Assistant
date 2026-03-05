@@ -1,0 +1,310 @@
+# Arctic Policy Intelligence Engine — Test Plan
+
+**Version:** 1.0
+**Date:** March 2026
+**Team:** GMU DAEN WatchTower Capstone
+
+---
+
+## 1. Test Strategy Overview
+
+The Arctic Policy Intelligence Engine uses a **four-layer testing strategy** to ensure correctness, prevent hallucinations, and maintain retrieval quality across releases.
+
+| Layer | Purpose | Tools | Count |
+|-------|---------|-------|-------|
+| **Unit** | Individual function correctness | pytest | ~550 |
+| **Integration** | API endpoint behavior, auth, rate limiting, concurrency | pytest + httpx AsyncClient | ~90 |
+| **Frontend** | Utility functions, state management | vitest + jsdom | 36 |
+| **Retrieval Quality** | Search relevance and ranking fidelity | nDCG@K, golden queries/labels | 30 labeled queries |
+| **Scenario Evaluation** | End-to-end scenario correctness | Eval harness + golden scenarios | 14 scenarios |
+
+**Total automated tests:** 799 (763 backend + 36 frontend, all passing as of March 2026)
+
+---
+
+## 2. Unit Test Coverage
+
+### 2.1 Retrieval Pipeline
+
+| Test File | What It Validates |
+|-----------|-------------------|
+| `test_bm25_idf.py` | IDF-weighted token selection prefers rare terms, forces country/instrument tokens, sanitizes input |
+| `test_auto_thesaurus.py` | Synonym expansion, country alias resolution, unknown term handling, no-DB fallback |
+| `test_selective_expansion.py` | Query expansion selectivity, cap enforcement, anchor hit rate assessment |
+| `test_rrf_bounded.py` | Reciprocal Rank Fusion bounds, per-chunk caps, lane weight + query weight application |
+| `test_hyde_fallback.py` | HyDE fallback when LLM returns empty, entity contamination drift detection |
+| `test_post_rerank_cap.py` | Per-source cap (4 per source), treaty exception (6 for legal_provision + tier <=2) |
+| `test_blended_agreement.py` | BM25+vector agreement signal, pre-gate decision logic |
+
+### 2.2 Quality Gates (Deterministic)
+
+These are enforced without LLM calls and run after report composition:
+
+| Gate | Rule | Action on Violation |
+|------|------|---------------------|
+| **D1: Legal tag compliance** | Key findings with `[LAW]` must cite tier 1/2 sources | Downgrade tag to `[POLICY]` |
+| **D2: Snippet provenance** | Quoted text must appear in evidence chunks | Remove quote, add gap warning |
+| **D3: Authority tier validation** | `[LAW]` findings require source tier <= 2 | Downgrade tag |
+| **D4: Evidence quality summary** | Compute authority mix, primary authority presence | Surface in diagnostics |
+| **E1: Defensibility scorecard** | Aggregate all gate results into single scorecard | Surface in report |
+| **E2: No-primary-authority policy** | Legal queries without tier 1/2 sources get explicit caveats | Add caveat to report |
+
+### 2.3 System Integrity
+
+| Test File | What It Validates |
+|-----------|-------------------|
+| `test_round2_hardening.py` | Observability (metrics_json), IDF hygiene, agreement signal, hereinafter patterns, conditional GET, eval diffs |
+| `test_round3_integrity.py` | End-to-end integrity across pipeline stages |
+| `test_rss_ingest.py` | RSS feed parsing, incremental ingest, conditional GET headers |
+
+---
+
+## 3. Integration Test Coverage
+
+### 3.1 API Endpoints (`test_integration.py`)
+
+| Category | Tests |
+|----------|-------|
+| Health check | DB stats verification, model info |
+| Authentication | Missing key -> 401, wrong key -> 401, valid key -> 200 |
+| Rate limiting | Under-limit OK, over-limit 429 |
+| History CRUD | List, get, delete, clear |
+| Annotations | Create, list, get, delete |
+| Admin endpoints | Corpus stats, webhook registration |
+| Concurrency regression | Parallel reads, parallel writes, mixed read/write, count consistency |
+| Scenario two-phase flow | Parse → confirm lifecycle, session expiry, single-use enforcement |
+
+### 3.2 Concurrency Regression (`TestAsyncDBConcurrency`)
+
+Validates that `asyncio.to_thread()` wrappers on all CRUD endpoints prevent `threading.local()` connection sharing under concurrent load:
+
+| Test | What It Validates |
+|------|-------------------|
+| `test_concurrent_history_reads` | 25 parallel GET /history — all return 200, no DB lock errors |
+| `test_concurrent_feedback_writes` | 15 parallel POST /feedback — all succeed, no "database is locked" |
+| `test_mixed_read_write_concurrency` | Interleaved history reads + feedback writes + annotation reads (25 total) |
+| `test_feedback_count_consistency` | 10 parallel writes followed by count check — asserts exact count increment |
+
+### 3.3 Smoke Tests (`test_smoke.py`)
+
+Comprehensive endpoint coverage ensuring no 500 errors on valid input across all 20+ API routes.
+
+---
+
+## 4. Retrieval Quality Evaluation
+
+### 4.1 Golden Queries (`eval/golden_queries.jsonl`)
+
+30 manually curated queries with expected source IDs and evidence keywords:
+
+- **Legal provision queries**: UNCLOS articles, Polar Code, Svalbard Treaty
+- **Factual queries**: Icebreaker fleets, continental shelf claims, shipping routes
+- **Comparison queries**: Arctic Council participation, sovereignty disputes
+
+### 4.2 Golden Labels (`eval/golden_labels.jsonl`)
+
+30 ground-truth relevance annotations linking queries to specific chunks (binary or graded relevance).
+
+### 4.3 Metrics
+
+| Metric | Description | Target |
+|--------|-------------|--------|
+| **nDCG@10** | Normalized Discounted Cumulative Gain at rank 10 | >= 0.65 |
+| **Recall@20** | Fraction of relevant chunks in top 20 | >= 0.80 |
+| **Source diversity** | Unique sources in top 10 results | >= 3 |
+| **Authority tier coverage** | Tier 1/2 sources in top 10 for legal queries | >= 1 |
+
+### 4.4 Evaluation Scripts
+
+- `eval_retrieval_quality.py` — Offline retrieval eval against labeled queries
+- `eval_ndcg.py` — nDCG@K computation for ranked retrieval
+- `eval_labeled_retrieval.py` — Full labeled retrieval framework with diff reporting
+
+---
+
+## 5. Scenario Evaluation (End-to-End)
+
+### 5.1 Golden Scenarios (`eval/scenario_eval.jsonl`)
+
+14 geopolitical scenarios with expected outcomes:
+
+| ID | Scenario | Key Checks |
+|----|----------|------------|
+| FONOP-01 | US Navy FONOP through NSR | UNCLOS Art. 87 cited, Russia CONFLICT |
+| SVALBARD-01 | Svalbard fishing dispute | Svalbard Treaty cited |
+| NSR-TRANSIT-01 | Commercial transit Northern Sea Route | Russian notification requirements |
+| GREENLAND-01 | Greenland resource development | Denmark sovereignty assessment |
+| MINING-SAMI-01 | Mining vs. indigenous rights | ILO 169 cited |
+| ICEBREAKER-01 | Icebreaker fleet comparison | Fleet size data accuracy |
+| CONTINENTAL-SHELF-01 | Overlapping shelf claims | CLCS procedures cited |
+| CLIMATE-ACCORD-01 | Climate policy compliance | Paris Agreement referenced |
+| NATO-EXERCISE-01 | NATO Arctic exercise | Alliance obligations checked |
+| CHINA-RESEARCH-01 | Chinese research station | Svalbard Treaty access rights |
+| DEESCALATION-01 | Diplomatic de-escalation | Bilateral agreement references |
+| FISHING-DISPUTE-01 | Transboundary fishing | RFMO citations |
+| NWP-TRANSIT-01 | Northwest Passage transit | Canadian internal waters claim |
+| POLAR-CODE-01 | Polar Code compliance | IMO requirements cited |
+
+### 5.2 Evaluation Metrics
+
+| Metric | Description |
+|--------|-------------|
+| **Objective substring recall** | Fraction of expected objectives found in results |
+| **Unsupported verdict rate** | Verdicts without citations (target: < 10%) |
+| **URL violation rate** | LLM-generated URLs not from evidence (target: 0%) |
+| **Citation validity** | All cited source IDs exist in evidence pack (target: 100%) |
+| **Agency canonicalization** | Agencies match canonical forms (fuzzy match) |
+
+### 5.3 Running Evaluations
+
+```bash
+# Full scenario eval against live endpoint
+python scripts/evaluate_scenarios.py --endpoint http://localhost:8000
+
+# Retrieval quality eval (offline)
+python scripts/eval_retrieval_quality.py
+
+# Performance benchmarking
+python scripts/evaluate_performance.py
+```
+
+---
+
+## 6. Invariants (Properties That Must Always Hold)
+
+These are properties we enforce regardless of input:
+
+1. **No fabricated URLs**: LLM output must never contain URLs not present in evidence pack
+2. **No authority rescue**: `[LAW]` tag cannot appear on findings citing only tier 3+ sources
+3. **No invalid citations**: Every cited source ID must exist in the evidence pack
+4. **Confidence bounds**: All confidence scores must be in [0.0, 1.0]
+5. **Risk bounds**: All risk dimension scores must be in [0.0, 1.0]
+6. **Country normalization**: All country names in output must be from VALID_COUNTRIES set
+7. **No empty verdicts**: Every assessment must have a verdict from the valid enum
+8. **Quote provenance**: Quoted evidence must appear in the evidence pack (verified by D2 gate)
+9. **Offline safety**: When OPENAI_API_KEY is unset, no LLM calls are attempted
+10. **Rate limiting**: Requests exceeding RATE_LIMIT_PER_MINUTE receive 429 responses
+
+---
+
+## 7. Regression Workflow
+
+### 7.1 Baseline Capture
+
+Before any code change:
+```bash
+python scripts/eval_retrieval_quality.py --output eval/baseline_$(date +%Y%m%d).json
+```
+
+### 7.2 Diff Reporting
+
+After code change:
+```bash
+python scripts/eval_retrieval_quality.py --output eval/current.json
+# Compare nDCG, recall, source diversity against baseline
+```
+
+### 7.3 Veto Conditions
+
+A release is blocked if any of:
+- nDCG@10 drops by > 0.05 from baseline
+- Any invariant test fails
+- URL violation rate > 0%
+- Citation validity < 100%
+- Any quality gate (D1-D4, E1-E2) stops enforcing
+
+---
+
+## 8. Known Limitations and Planned Tests
+
+### Current Gaps
+
+| Gap | Impact | Planned Mitigation |
+|-----|--------|--------------------|
+| No UI acceptance tests | Frontend regressions not caught automatically | Add Playwright E2E tests |
+| No performance budget tests | Latency regressions not caught | Add p95 latency assertions |
+| No adversarial input tests | Prompt injection resilience untested in CI | *(removed experimental `adversarial.py`; can be reintroduced behind feature flag)* |
+| No cross-browser testing | UI may break in Safari/Firefox | Add BrowserStack integration |
+| Limited Chinese source testing | PLA/NDU sources newly added | Add PLA-specific retrieval queries |
+
+### Confidence Calibration
+
+The system previously included Expected Calibration Error (ECE) and Brier score computation via `app/confidence_calibration.py` (removed — experimental module not wired into runtime). Confidence labeling is now handled by `app/analysis/confidence_labels.py`. These metrics can be reintroduced behind a feature flag if needed.
+
+---
+
+## 9. CI/CD Pipeline
+
+### GitHub Actions (`.github/workflows/ci.yml`)
+
+| Job | Matrix | What It Does |
+|-----|--------|--------------|
+| **Lint** | Python 3.12 | Ruff (E, F, W rules) + Black (120-char) |
+| **Test** | Python 3.10, 3.11, 3.12 | pytest with coverage, OPENAI_API_KEY placeholder |
+| **Docker** | Ubuntu latest | Build image, verify no secrets (.env, .pem, credentials) |
+
+### Pre-Merge Requirements
+
+- All lint checks pass
+- All 799 tests pass (763 backend across Python 3.10-3.12, 36 frontend via vitest)
+- Docker build succeeds without secrets
+- No new ruff violations introduced
+
+---
+
+## 10. How We Prevent Hallucinations
+
+```
+Input Scenario
+     │
+     ▼
+┌──────────────┐
+│ Parse (nano) │── Extract actions, countries, domain
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Retrieve     │── BM25 + FAISS hybrid search
+│ (no LLM)     │── Pre-gate: score + diversity + agreement check
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Rerank (nano)│── Cross-encoder scoring with query-type rubrics
+│              │── Semantic dedup (Jaccard 70%)
+│              │── Per-source cap (4/source, 6 for treaties)
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Evaluate     │── Quote verification anchoring (3-anchor system)
+│ (mini)       │── Scope hook validation
+│              │── Multi-source triangulation (+/-0.1 adjustment)
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Compose      │── Generate report from evidence only
+│ (mini)       │── D1: Legal tag compliance (deterministic)
+│              │── D2: Snippet provenance (deterministic)
+│              │── D3: Authority tier validation (deterministic)
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Claim Audit  │── Post-composition verification (nano)
+│ (nano)       │── Numerical validation
+│              │── Temporal hallucination detection
+│              │── BLUF rewrite if unsupported
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Quality Gates│── E1: Defensibility scorecard
+│ (no LLM)     │── E2: No-primary-authority policy
+│              │── Evidence gap detection
+│              │── URL stripping + citation validation
+└──────────────┘
+```
+
+Every claim in the output is traceable to a specific evidence chunk from the curated corpus or verified web source. The system never generates claims without citation backing.

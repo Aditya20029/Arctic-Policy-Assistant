@@ -15,6 +15,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
+from prometheus_client import make_asgi_app as _make_metrics_app
+
+from app.metrics import (
+    HTTP_REQUESTS_TOTAL, HTTP_REQUEST_DURATION, REQUESTS_IN_FLIGHT,
+    CACHE_ENTRIES, init_build_info, status_class, route_label,
+)
 
 from app.config import (
     OPENAI_API_KEY, EXA_API_KEY, TAVILY_API_KEY, CURATED_DB_PATH,
@@ -27,6 +33,7 @@ from app.config import (
     RERANK_ENABLED, LOG_LEVEL,
     CURATED_MAX_CHUNKS,
     LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_BASE_URL, LANGFUSE_ENABLED,
+    DEMO_MODE,
 )
 from app.evidence import EvidencePack, merge_packs, detect_tier_overlap, prepare_conflict_sniff_input, CONFLICT_SNIFF_SCHEMA, CONFLICT_SNIFF_PROMPT
 from app.retrievers.curated_sqlite import curated_retrieve
@@ -42,7 +49,7 @@ from app.guardrails.validators import (
     strip_urls,
 )
 from app.llm.cost_tracker import reset_tracker
-from app.audit import log_run
+from app.audit import log_run, build_metrics_json
 from app.text_utils import sanitize_text, safe_truncate
 from app.checkpoint import cleanup_old_checkpoints
 import app.response_cache as response_cache
@@ -51,7 +58,9 @@ logging.basicConfig(level=getattr(logging, LOG_LEVEL, logging.INFO), format="%(a
 logger = logging.getLogger(__name__)
 
 
-# ── Latency tracker (bounded ring buffer for p50/p95) ──
+# ── Latency tracking via Prometheus histograms (see app/metrics.py) ──
+# The old ring-buffer approach is replaced by HTTP_REQUEST_DURATION histogram
+# which provides p50/p95/p99 via Prometheus queries.
 import collections as _collections
 _LATENCY_BUFFER_SIZE = 200
 _latency_buffer: _collections.deque[float] = _collections.deque(maxlen=_LATENCY_BUFFER_SIZE)
@@ -59,7 +68,7 @@ _latency_lock = threading.Lock()
 
 
 def _record_latency(ms: float) -> dict:
-    """Record latency and return current p50/p95 stats."""
+    """Record latency to both legacy buffer and Prometheus histogram."""
     with _latency_lock:
         _latency_buffer.append(ms)
         if len(_latency_buffer) < 5:
@@ -75,7 +84,15 @@ def _record_latency(ms: float) -> dict:
 @asynccontextmanager
 async def lifespan(app):
     """Startup and shutdown lifecycle for the FastAPI app."""
+    # ── Validate OPENAI_API_KEY at server startup (not at import time) ──
+    if not OPENAI_API_KEY:
+        raise RuntimeError(
+            "OPENAI_API_KEY is required for the web server. "
+            "Set OPENAI_API_KEY env var before starting."
+        )
+
     # ── Langfuse LLM observability ──
+    _langfuse = None
     try:
         if LANGFUSE_ENABLED and LANGFUSE_SECRET_KEY:
             from langfuse import Langfuse
@@ -86,15 +103,18 @@ async def lifespan(app):
     except Exception as e:
         logger.warning("Langfuse init failed (non-fatal): %s", e)
 
+    # ── Prometheus build info ──
+    init_build_info(version="1.0.0")
+
     logger.info("JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s, rerank=%s)",
                 ANSWER_MODEL, VERIFY_MODEL, RERANK_ENABLED)
     yield
     # ── Shutdown cleanup ──
     try:
-        from langfuse import Langfuse
-        Langfuse().flush()
-    except Exception:
-        pass
+        if _langfuse is not None:
+            _langfuse.flush()
+    except Exception as e:
+        logger.debug("Langfuse shutdown flush failed (non-fatal): %s", e)
     from app.retrievers.curated_sqlite import _faiss_lock
     with _faiss_lock:
         import app.retrievers.curated_sqlite as _csr
@@ -123,8 +143,18 @@ app = FastAPI(
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # CORS: use CORS_ORIGINS env var for production (comma-separated), fallback to localhost in dev
-_cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000")
-_cors_origin_list = [o.strip() for o in _cors_origins.split(",") if o.strip()]
+# Include both :3000 (frontend) and :8000 (backend) for local development
+_cors_origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000",
+)
+_cors_origin_list = [
+    o.strip() for o in _cors_origins.split(",")
+    if o.strip() and (o.strip().startswith("http://") or o.strip().startswith("https://"))
+]
+if not _cors_origin_list:
+    logger.warning("No valid CORS origins configured, falling back to localhost")
+    _cors_origin_list = ["http://localhost:3000", "http://localhost:8000"]
 
 app.add_middleware(
     CORSMiddleware,
@@ -133,8 +163,39 @@ app.add_middleware(
     allow_headers=["Content-Type", "x-api-key"],
 )
 
+# ── Prometheus /metrics endpoint ──
+app.mount("/metrics", _make_metrics_app())
+
 # ── Per-request context ──
 _request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="")
+
+# ── Prometheus metrics middleware ──
+@app.middleware("http")
+async def prometheus_metrics_middleware(request: Request, call_next):
+    """Record request count, duration, and in-flight gauge for Prometheus."""
+    # Skip the /metrics endpoint itself to avoid self-counting
+    if request.url.path.startswith("/metrics"):
+        return await call_next(request)
+
+    REQUESTS_IN_FLIGHT.inc()
+    start = time.monotonic()
+    try:
+        response = await call_next(request)
+        elapsed = time.monotonic() - start
+        endpoint = route_label(request)
+        sc = status_class(response.status_code)
+        HTTP_REQUESTS_TOTAL.labels(endpoint=endpoint, status_class=sc).inc()
+        HTTP_REQUEST_DURATION.labels(endpoint=endpoint).observe(elapsed)
+        return response
+    except Exception:
+        elapsed = time.monotonic() - start
+        endpoint = route_label(request)
+        HTTP_REQUESTS_TOTAL.labels(endpoint=endpoint, status_class="5xx").inc()
+        HTTP_REQUEST_DURATION.labels(endpoint=endpoint).observe(elapsed)
+        raise
+    finally:
+        REQUESTS_IN_FLIGHT.dec()
+
 
 # ── Auth + Rate Limiting Middleware ──
 _rate_counters: dict[str, list[float]] = {}  # IP -> list of request timestamps
@@ -149,8 +210,8 @@ async def auth_and_rate_limit(request: Request, call_next):
 
     path = request.url.path
 
-    # Skip auth/rate-limit for health, static, docs, dashboard, and CORS preflight
-    if path in ("/", "/health", "/docs", "/openapi.json", "/redoc") or path.startswith("/static"):
+    # Skip auth/rate-limit for health, static, docs, metrics, and CORS preflight
+    if path in ("/", "/health", "/docs", "/openapi.json", "/redoc") or path.startswith("/static") or path.startswith("/metrics"):
         return await call_next(request)
     if request.method == "OPTIONS":
         return await call_next(request)
@@ -166,7 +227,6 @@ async def auth_and_rate_limit(request: Request, call_next):
     client_ip = request.client.host if request.client else "unknown"
     now = time.time()
     window = 60.0  # 1 minute
-    should_prune = False
     with _rate_lock:
         if client_ip not in _rate_counters:
             _rate_counters[client_ip] = []
@@ -175,11 +235,8 @@ async def auth_and_rate_limit(request: Request, call_next):
         if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
             return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.", "request_id": req_id})
         _rate_counters[client_ip].append(now)
-        should_prune = len(_rate_counters) > 50
-
-    # Prune stale IPs outside the hot path (separate lock acquisition)
-    if should_prune:
-        with _rate_lock:
+        # Prune stale IPs in the same lock to avoid TOCTOU race
+        if len(_rate_counters) > 50:
             prune_threshold = window * 5  # 5 minutes idle = prune
             stale = [ip for ip, ts in _rate_counters.items() if not ts or (now - ts[-1]) > prune_threshold]
             for ip in stale:
@@ -206,9 +263,35 @@ async def dashboard():
         return HTMLResponse(content=f.read())
 
 
+@app.get("/version")
+async def version():
+    """Build metadata for release verification."""
+    import subprocess
+    git_sha = "unknown"
+    try:
+        git_sha = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).decode().strip()
+    except Exception:
+        pass
+    return {
+        "version": "1.0.0",
+        "git_sha": git_sha,
+        "models": {
+            "answer": ANSWER_MODEL,
+            "verify": VERIFY_MODEL,
+            "escalate": ESCALATE_MODEL,
+        },
+        "environment": ENVIRONMENT,
+        "demo_mode": DEMO_MODE,
+    }
+
+
 @app.get("/health")
 async def health():
-    info = {"status": "healthy", "answer_model": ANSWER_MODEL, "verify_model": VERIFY_MODEL}
+    info = {"status": "healthy", "answer_model": ANSWER_MODEL, "verify_model": VERIFY_MODEL, "demo_mode": DEMO_MODE}
 
     # Basic API key format check (no API call — just validates presence and prefix)
     if OPENAI_API_KEY and OPENAI_API_KEY.startswith("sk-"):
@@ -223,32 +306,34 @@ async def health():
     else:
         info["tavily_key"] = "configured" if TAVILY_API_KEY and len(TAVILY_API_KEY) > 10 else "missing_or_invalid"
 
+    def _health_db_stats() -> dict:
+        """Sync helper — runs in thread pool via asyncio.to_thread()."""
+        from app.db_pool import get_connection
+        stats: dict = {}
+        con = get_connection(CURATED_DB_PATH)
+        stats["curated_chunks"] = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        stats["curated_sources"] = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+        try:
+            stats["objectives"] = con.execute("SELECT COUNT(*) FROM objectives").fetchone()[0]
+            stats["relationships"] = con.execute("SELECT COUNT(*) FROM relationships").fetchone()[0]
+        except Exception:
+            stats["objectives"] = 0
+            stats["relationships"] = 0
+        try:
+            stats["embeddings"] = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
+        except Exception:
+            stats["embeddings"] = 0
+        try:
+            meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
+            stats["ingestion_meta"] = {r[0]: r[1] for r in meta}
+        except Exception:
+            stats["ingestion_meta"] = {}
+        return stats
+
     try:
         if os.path.exists(CURATED_DB_PATH):
-            from app.db_pool import get_connection
-            con = get_connection(CURATED_DB_PATH)
-            row = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
-            sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()
-            info["curated_chunks"] = row[0]
-            info["curated_sources"] = sources[0]
-            try:
-                obj_count = con.execute("SELECT COUNT(*) FROM objectives").fetchone()
-                rel_count = con.execute("SELECT COUNT(*) FROM relationships").fetchone()
-                info["objectives"] = obj_count[0]
-                info["relationships"] = rel_count[0]
-            except Exception:
-                info["objectives"] = 0
-                info["relationships"] = 0
-            try:
-                emb_count = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
-                info["embeddings"] = emb_count[0]
-            except Exception:
-                info["embeddings"] = 0
-            try:
-                meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
-                info["ingestion_meta"] = {r[0]: r[1] for r in meta}
-            except Exception:
-                info["ingestion_meta"] = {}
+            db_stats = await asyncio.to_thread(_health_db_stats)
+            info.update(db_stats)
         else:
             info["curated_chunks"] = 0
             info["curated_sources"] = 0
@@ -272,7 +357,7 @@ async def health():
 
 
 class ChatRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=5000, description="The legal question to answer")
+    question: str = Field(..., min_length=1, max_length=10000, description="The legal question to answer")
     use_web: bool = True
     country_filter: list[str] | None = Field(None, description="Optional country context for retrieval and reranking bias (e.g. ['US', 'Norway'])")
 
@@ -487,7 +572,7 @@ async def chat(req: ChatRequest):
                             f"WEB EVIDENCE (recent):\n{sniff_input['web_text']}"
                         )
                         resp = await llm_call_with_retry(lambda: client.responses.create(
-                            model="gpt-5-nano",
+                            model=VERIFY_MODEL,
                             input=[
                                 {"role": "system", "content": CONFLICT_SNIFF_PROMPT},
                                 {"role": "user", "content": user_msg},
@@ -515,9 +600,11 @@ async def chat(req: ChatRequest):
                     _country_hint = ", ".join(_qu_actors[:4])
             _query_type = pack.diagnostics.get("query_type")
             _instrument_hint = pack.diagnostics.get("instrument_detected")
+            _post_max = pack.diagnostics.get("post_rerank_max_per_src")
             pack = await asyncio.wait_for(
                 rerank_chunks(OPENAI_API_KEY, question, pack, country_hint=_country_hint,
-                              query_type=_query_type, instrument_hint=_instrument_hint),
+                              query_type=_query_type, instrument_hint=_instrument_hint,
+                              post_rerank_max_per_src=_post_max),
                 timeout=10.0,
             )
         except Exception as e:
@@ -533,6 +620,19 @@ async def chat(req: ChatRequest):
         except Exception as e:
             logger.warning(f"  ├ Conflict sniff timed out: {e}")
             pack.diagnostics["conflict_sniff"] = {"conflict_detected": False, "conflicts": []}
+
+    # ── Legal anchor gate (legal_provision queries) ──
+    from app.config import LEGAL_ANCHOR_GATE_ENABLED, LEGAL_ANCHOR_GATE_MIN
+    if LEGAL_ANCHOR_GATE_ENABLED:
+        from app.guardrails.legal_anchor_gate import check_legal_anchors
+        _lag = check_legal_anchors(
+            pack,
+            query_type=pack.diagnostics.get("query_type"),
+            min_anchors=LEGAL_ANCHOR_GATE_MIN,
+        )
+        pack.diagnostics["legal_anchor_gate"] = _lag
+        if not _lag["sufficient"]:
+            logger.info(f"  ├ Legal anchor gate: insufficient anchors ({_lag['anchor_count']})")
 
     # ── Job 3a: Answer LLM ──
     t_llm = time.time()
@@ -755,11 +855,13 @@ async def chat(req: ChatRequest):
     logger.info(f"  └ Done  {total_ms}ms  citations={len(draft.get('citations', []))}  p50={latency_stats['p50_ms']}ms p95={latency_stats['p95_ms']}ms")
 
     cost_info = cost.summary()
-    log_run(
+    await asyncio.to_thread(
+        log_run,
         endpoint="chat", request_text=question, response_status=draft.get("status", "ok"),
         total_ms=total_ms, llm_calls=cost_info.get("llm_calls", 0),
         cost_usd=cost_info.get("total_cost_usd", 0), evidence_chunks=len(pack.chunks),
         verifier_ok=verdict.get("ok", True), escalated=should_escalate,
+        metrics_json=build_metrics_json(pack.diagnostics),
     )
 
     cited_ids = draft.get("citations") or []
@@ -825,27 +927,28 @@ def _prune_sessions():
     # Also clean up orphaned checkpoints from crashed runs
     try:
         cleanup_old_checkpoints()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.debug("Checkpoint cleanup failed (non-fatal): %s", e)
 
 
 class ScenarioRequest(BaseModel):
-    scenario_text: str = Field(..., min_length=1, max_length=5000, description="The scenario to analyze")
+    scenario_text: str = Field(..., min_length=1, max_length=10000, description="The scenario to analyze")
     use_web: bool = True
     include_evidence: bool = False
 
 
 class ScenarioParseRequest(BaseModel):
-    scenario_text: str = Field(..., min_length=1, max_length=5000, description="The scenario to parse")
+    scenario_text: str = Field(..., min_length=1, max_length=10000, description="The scenario to parse")
 
 
 class ScenarioConfirmRequest(BaseModel):
     session_id: str = Field(..., description="Session ID from /scenario/parse")
     countries: list[str] = Field(..., min_length=1, description="Confirmed/edited list of countries to evaluate")
     actions: list[dict] = Field(..., description="Confirmed/edited list of actions")
-    scenario_summary: str = Field("", description="Optionally edited scenario summary")
+    scenario_summary: str = Field("", max_length=10000, description="Optionally edited scenario summary")
     use_web: bool = True
     include_evidence: bool = False
+    risk_profile: str = Field("balanced", description="Risk tolerance preset: conservative, balanced, or aggressive")
 
 
 # ── Phase 1: Parse scenario and return for human review ──
@@ -860,6 +963,27 @@ async def scenario_parse(req: ScenarioParseRequest):
     scenario_text = sanitize_text(req.scenario_text)
     if not scenario_text:
         raise HTTPException(400, "Empty scenario.")
+
+    # ── Demo Mode: return cached parse if available ──
+    if DEMO_MODE:
+        from app.demo import get_cached_parse
+        cached = get_cached_parse(scenario_text)
+        if cached is not None:
+            # Re-create session entry so /confirm works
+            session_id = cached.get("session_id", uuid.uuid4().hex[:16])
+            with _session_lock:
+                _scenario_sessions[session_id] = {
+                    "created_at": time.time(),
+                    "scenario_text": scenario_text,
+                    "scenario_summary": cached.get("scenario_summary", ""),
+                    "actions": cached.get("actions", []),
+                    "countries": cached.get("countries", []),
+                    "reasoning": [],
+                    "parse_ms": 0,
+                }
+            cached["session_id"] = session_id  # fresh session_id
+            cached["demo_cached"] = True
+            return cached
 
     logger.info(f"▶ SCENARIO PARSE  text={scenario_text[:80]}...")
 
@@ -908,7 +1032,7 @@ async def scenario_parse(req: ScenarioParseRequest):
             "parse_ms": parse_ms,
         }
 
-    return {
+    parse_result = {
         "session_id": session_id,
         "scenario_summary": scenario_summary,
         "actions": actions,
@@ -917,6 +1041,13 @@ async def scenario_parse(req: ScenarioParseRequest):
         "parse_ms": parse_ms,
         "cost": cost.summary(),
     }
+
+    # ── Demo Mode: cache the parse result ──
+    if DEMO_MODE:
+        from app.demo import save_parse_cache
+        save_parse_cache(scenario_text, parse_result)
+
+    return parse_result
 
 
 # ── Phase 2: User confirms/edits, then run full evaluation ──
@@ -946,6 +1077,15 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     if not countries:
         countries = session["countries"]
 
+    # ── Demo Mode: return cached result if available ──
+    if DEMO_MODE:
+        from app.demo import get_cached_confirm
+        cached = get_cached_confirm(scenario_text)
+        if cached is not None:
+            cached["mode"] = "demo"
+            cached["demo_cached"] = True
+            return cached
+
     run_id = uuid.uuid4().hex[:16]
     logger.info(f"▶ SCENARIO CONFIRM  run={run_id}  countries={countries}  actions={len(actions)}")
 
@@ -960,8 +1100,15 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         parser_reasoning=parser_reasoning,
         parse_ms=original_parse_ms,
         endpoint_name="scenario_interactive",
+        risk_profile=req.risk_profile,
     )
     response["mode"] = "interactive"
+
+    # ── Demo Mode: cache the result ──
+    if DEMO_MODE:
+        from app.demo import save_confirm_cache
+        save_confirm_cache(scenario_text, response)
+
     return response
 
 
@@ -1025,6 +1172,28 @@ async def scenario_analyze(req: ScenarioRequest):
         if norm and norm in VALID_COUNTRIES and norm not in countries:
             countries.append(norm)
 
+    # ── Force-add countries explicitly mentioned in the scenario text ─────
+    # The LLM parser sometimes omits a country that is clearly named in the
+    # scenario (e.g. "Russia" in SVALBARD-01).  Scan the raw text for every
+    # VALID_COUNTRY and its common demonyms/aliases so we never miss one.
+    # Uses COUNTRY_NORMALIZATION from config.py as the single source of truth.
+    _text_lower = scenario_text.lower()
+    # Build reverse map: {canonical_country: [alias1, alias2, ...]}
+    from collections import defaultdict as _defaultdict
+    _surface_forms: dict[str, list[str]] = _defaultdict(list)
+    for _alias, _canon in COUNTRY_NORMALIZATION.items():
+        _surface_forms[_canon].append(_alias)
+    # Also add the canonical names themselves (lowered)
+    for _vc in VALID_COUNTRIES:
+        _surface_forms[_vc].append(_vc.lower())
+    for canon, forms in _surface_forms.items():
+        if canon in countries:
+            continue
+        for f in forms:
+            if f in _text_lower:
+                countries.append(canon)
+                break
+
     logger.info(f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries  ({time.time()-t_parse:.2f}s)")
 
     if not countries:
@@ -1064,10 +1233,22 @@ async def scenario_analyze(req: ScenarioRequest):
 
 class FeedbackRequest(BaseModel):
     endpoint: str = Field(..., pattern="^(chat|scenario)$", description="Endpoint: 'chat' or 'scenario'")
-    request_text: str = Field(..., min_length=1, max_length=5000)
+    request_text: str = Field(..., min_length=1, max_length=10000)
     response_json: str = Field("", max_length=50000)
     rating: int = Field(..., ge=1, le=5, description="Rating from 1 to 5")
     comment: str = Field("", max_length=2000)
+
+
+def _save_feedback_sync(endpoint: str, request_text: str, response_json: str, rating: int, comment: str):
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+    con = get_connection(CURATED_DB_PATH)
+    con.execute(
+        "INSERT INTO feedback(endpoint, request_text, response_json, rating, comment, created_at) VALUES(?,?,?,?,?,?)",
+        (endpoint, safe_truncate(sanitize_text(request_text), 5000), response_json[:50000],
+         rating, safe_truncate(sanitize_text(comment), 2000), time.strftime("%Y-%m-%dT%H:%M:%SZ")),
+    )
+    con.commit()
 
 
 @app.post("/feedback")
@@ -1077,14 +1258,10 @@ async def submit_feedback(req: FeedbackRequest):
         raise HTTPException(500, "Database not initialized.")
 
     try:
-        from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
-        con.execute(
-            "INSERT INTO feedback(endpoint, request_text, response_json, rating, comment, created_at) VALUES(?,?,?,?,?,?)",
-            (req.endpoint, safe_truncate(sanitize_text(req.request_text), 5000), req.response_json[:50000],
-             req.rating, safe_truncate(sanitize_text(req.comment), 2000), time.strftime("%Y-%m-%dT%H:%M:%SZ")),
+        await asyncio.to_thread(
+            _save_feedback_sync, req.endpoint, req.request_text,
+            req.response_json, req.rating, req.comment,
         )
-        con.commit()
     except Exception as e:
         logger.error(f"Feedback save failed: {e}")
         raise HTTPException(500, "Failed to save feedback. Please try again.")
@@ -1092,21 +1269,29 @@ async def submit_feedback(req: FeedbackRequest):
     return {"status": "ok", "message": "Feedback recorded. Thank you."}
 
 
+def _get_feedback_summary_sync():
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+    con = get_connection(CURATED_DB_PATH)
+    _total_row = con.execute("SELECT COUNT(*) FROM feedback").fetchone()
+    total = _total_row[0] if _total_row else 0
+    _avg_row = con.execute("SELECT AVG(rating) FROM feedback").fetchone()
+    avg = (_avg_row[0] if _avg_row else 0) or 0
+    by_ep = con.execute(
+        "SELECT endpoint, COUNT(*) as cnt, AVG(rating) as avg_r FROM feedback GROUP BY endpoint"
+    ).fetchall()
+    low = con.execute(
+        "SELECT endpoint, request_text, comment, rating, created_at FROM feedback WHERE rating <= 2 ORDER BY created_at DESC LIMIT 10"
+    ).fetchall()
+    return total, avg, by_ep, low
+
+
 @app.get("/feedback/summary")
 async def feedback_summary():
     if not os.path.exists(CURATED_DB_PATH):
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
     try:
-        from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
-        total = con.execute("SELECT COUNT(*) FROM feedback").fetchone()[0]
-        avg = con.execute("SELECT AVG(rating) FROM feedback").fetchone()[0] or 0
-        by_ep = con.execute(
-            "SELECT endpoint, COUNT(*) as cnt, AVG(rating) as avg_r FROM feedback GROUP BY endpoint"
-        ).fetchall()
-        low = con.execute(
-            "SELECT endpoint, request_text, comment, rating, created_at FROM feedback WHERE rating <= 2 ORDER BY created_at DESC LIMIT 10"
-        ).fetchall()
+        total, avg, by_ep, low = await asyncio.to_thread(_get_feedback_summary_sync)
     except Exception:
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
 
@@ -1119,8 +1304,322 @@ async def feedback_summary():
 
 
 # ═══════════════════════════════════════════════════════════════════════
+#  HISTORY ENDPOINTS
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@app.get("/history")
+async def list_history(limit: int = 50, offset: int = 0):
+    from app.history import list_analyses
+    entries = await asyncio.to_thread(list_analyses, limit=limit, offset=offset)
+    return {"entries": entries}
+
+
+@app.get("/history/{run_id}")
+async def get_history(run_id: str):
+    from app.history import get_analysis
+    result = await asyncio.to_thread(get_analysis, run_id)
+    if result is None:
+        raise HTTPException(404, "Analysis not found")
+    return result
+
+
+@app.delete("/history/{run_id}")
+async def delete_history(run_id: str):
+    from app.history import delete_analysis
+    deleted = await asyncio.to_thread(delete_analysis, run_id)
+    if not deleted:
+        raise HTTPException(404, "Analysis not found")
+    return {"status": "ok"}
+
+
+@app.delete("/history")
+async def clear_history():
+    from app.history import clear_all
+    count = await asyncio.to_thread(clear_all)
+    return {"status": "ok", "deleted": count}
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  ANNOTATION ENDPOINTS
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class AnnotationCreate(BaseModel):
+    target_type: str = Field(..., pattern="^(assessment|finding|conflict|run|source|chunk)$")
+    target_id: str
+    text: str
+    run_id: str | None = None
+    author: str = "analyst"
+    tags: list[str] | None = None
+    severity: str = Field("info", pattern="^(info|warning|critical)$")
+
+
+@app.post("/annotations")
+async def create_annotation(req: AnnotationCreate):
+    from app.annotations import create_annotation as _create
+    try:
+        result = await asyncio.to_thread(
+            _create,
+            target_type=req.target_type, target_id=req.target_id, text=req.text,
+            run_id=req.run_id, author=req.author, tags=req.tags, severity=req.severity,
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/annotations")
+async def list_annotations(target_type: str | None = None, target_id: str | None = None, run_id: str | None = None, limit: int = 100):
+    from app.annotations import list_annotations as _list
+    annotations = await asyncio.to_thread(_list, target_type=target_type, target_id=target_id, run_id=run_id, limit=limit)
+    return {"annotations": annotations}
+
+
+@app.get("/annotations/{annotation_id}")
+async def get_annotation(annotation_id: str):
+    from app.annotations import get_annotation as _get
+    result = await asyncio.to_thread(_get, annotation_id)
+    if result is None:
+        raise HTTPException(404, "Annotation not found")
+    return result
+
+
+@app.delete("/annotations/{annotation_id}")
+async def delete_annotation(annotation_id: str):
+    from app.annotations import delete_annotation as _delete
+    deleted = await asyncio.to_thread(_delete, annotation_id)
+    if not deleted:
+        raise HTTPException(404, "Annotation not found")
+    return {"status": "ok"}
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  WEBHOOK ENDPOINTS
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class WebhookRegister(BaseModel):
+    url: str
+    events: list[str] | None = None
+    secret: str | None = None
+    description: str = ""
+
+
+@app.post("/webhooks")
+async def register_webhook(req: WebhookRegister):
+    from app.webhooks import register_webhook as _register
+    try:
+        result = await asyncio.to_thread(
+            _register, url=req.url, events=req.events,
+            secret=req.secret, description=req.description,
+        )
+        return result
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/webhooks/events")
+async def webhook_events():
+    # get_event_types() is pure static data, no DB access — safe to call directly
+    from app.webhooks import get_event_types
+    return {"events": get_event_types()}
+
+
+@app.get("/webhooks")
+async def list_webhooks():
+    from app.webhooks import list_webhooks as _list
+    hooks = await asyncio.to_thread(_list)
+    return {"webhooks": hooks, "count": len(hooks)}
+
+
+@app.get("/webhooks/{webhook_id}")
+async def get_webhook(webhook_id: str):
+    from app.webhooks import get_webhook as _get
+    result = await asyncio.to_thread(_get, webhook_id)
+    if result is None:
+        raise HTTPException(404, "Webhook not found")
+    return result
+
+
+@app.delete("/webhooks/{webhook_id}")
+async def delete_webhook(webhook_id: str):
+    from app.webhooks import delete_webhook as _delete
+    deleted = await asyncio.to_thread(_delete, webhook_id)
+    if not deleted:
+        raise HTTPException(404, "Webhook not found")
+    return {"status": "ok"}
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  ADMIN — CORPUS & TREATY ENDPOINTS
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def _get_corpus_sync():
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+    con = get_connection(CURATED_DB_PATH)
+    sources = con.execute("SELECT source_id, title, country, instrument, authority_tier, doc_type FROM sources").fetchall()
+    chunks_count = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    countries = sorted(set(r["country"] for r in sources if r["country"]))
+    instruments = sorted(set(r["instrument"] for r in sources if r["instrument"]))
+    return [dict(r) for r in sources], chunks_count, countries, instruments
+
+
+@app.get("/admin/corpus")
+async def admin_corpus():
+    if not os.path.exists(CURATED_DB_PATH):
+        return {"status": "no_database"}
+    try:
+        sources, chunks_count, countries, instruments = await asyncio.to_thread(_get_corpus_sync)
+        return {
+            "status": "ok",
+            "summary": {
+                "total_sources": len(sources),
+                "total_chunks": chunks_count,
+                "countries": countries,
+                "instruments": instruments,
+            },
+            "sources": sources,
+        }
+    except Exception as e:
+        raise HTTPException(500, f"Corpus query failed: {e}")
+
+
+def _get_treaties_sync():
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+    con = get_connection(CURATED_DB_PATH)
+    table_check = con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='treaty_signatories'"
+    ).fetchone()
+    if not table_check:
+        rows = con.execute(
+            "SELECT DISTINCT instrument, country FROM sources WHERE instrument IS NOT NULL AND instrument != ''"
+        ).fetchall()
+        treaties: dict[str, list[dict]] = {}
+        for r in rows:
+            name = r["instrument"]
+            if name not in treaties:
+                treaties[name] = []
+            treaties[name].append({"country": r["country"], "signed_date": None, "ratified_date": None})
+        total = sum(len(v) for v in treaties.values())
+        return {"status": "ok", "total_entries": total, "treaties": treaties}
+
+    rows = con.execute("SELECT instrument, country, status, date, notes FROM treaty_signatories").fetchall()
+    treaties = {}
+    for r in rows:
+        name = r["instrument"]
+        if name not in treaties:
+            treaties[name] = []
+        treaties[name].append({"country": r["country"], "status": r["status"], "date": r["date"], "notes": r["notes"]})
+    return {"status": "ok", "total_entries": len(rows), "treaties": treaties}
+
+
+@app.get("/admin/treaties")
+async def admin_treaties():
+    if not os.path.exists(CURATED_DB_PATH):
+        return {"status": "no_database", "total_entries": 0, "treaties": {}}
+    try:
+        return await asyncio.to_thread(_get_treaties_sync)
+    except Exception as e:
+        raise HTTPException(500, f"Treaty query failed: {e}")
+
+
+@app.get("/corpus/freshness")
+async def corpus_freshness():
+    try:
+        from app.corpus_freshness import scan_corpus_freshness
+        report = await asyncio.to_thread(scan_corpus_freshness)
+        return report.to_dict()
+    except Exception as e:
+        raise HTTPException(500, f"Freshness scan failed: {e}")
+
+
+def _get_corpus_languages_sync():
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.multilang import analyze_corpus_languages
+    from app.db_pool import get_connection
+    con = get_connection(CURATED_DB_PATH)
+    rows = con.execute("SELECT chunk_id, text FROM chunks LIMIT 500").fetchall()
+    chunks = [{"chunk_id": r["chunk_id"], "text": r["text"]} for r in rows]
+    report = analyze_corpus_languages(chunks)
+    return report.to_dict()
+
+
+@app.get("/corpus/languages")
+async def corpus_languages():
+    try:
+        return await asyncio.to_thread(_get_corpus_languages_sync)
+    except Exception as e:
+        raise HTTPException(500, f"Language analysis failed: {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  JOB MANAGEMENT ENDPOINTS
+# ═══════════════════════════════════════════════════════════════════════
+
+from app.job_manager import JobManager, _ensure_stage_results_column
+
+_job_manager = JobManager()
+
+
+@app.get("/scenario/jobs/{job_id}")
+async def get_job_detail(job_id: str):
+    """Get detailed job info including stage results, last error, and checkpoint summary."""
+    detail = await _job_manager.get_job_detail(job_id)
+    if not detail:
+        raise HTTPException(404, f"Job {job_id} not found")
+    return detail
+
+
+@app.post("/scenario/jobs/{job_id}/retry")
+async def retry_job(job_id: str):
+    """Retry a FAILED job by creating a new pipeline run with the same request hash.
+
+    Returns the new job_id or 409 if the original job is not in a retriable state.
+    """
+    from app.scenario_pipeline import run_scenario_pipeline
+    result = await _job_manager.retry_job(
+        job_id,
+        run_scenario_pipeline,
+    )
+    if result is None:
+        raise HTTPException(409, f"Job {job_id} is not in a retriable state (must be 'failed')")
+
+    new_job_id, _ = result
+    return {"job_id": new_job_id, "retried_from": job_id, "status": "pending"}
+
+
+# ═══════════════════════════════════════════════════════════════════════
 #  DATA FRESHNESS ENDPOINT
 # ═══════════════════════════════════════════════════════════════════════
+
+def _get_data_status_sync():
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+    con = get_connection(CURATED_DB_PATH)
+    _chunks_row = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
+    chunks = _chunks_row[0] if _chunks_row else 0
+    _sources_row = con.execute("SELECT COUNT(*) FROM sources").fetchone()
+    sources = _sources_row[0] if _sources_row else 0
+    try:
+        _obj_row = con.execute("SELECT COUNT(*) FROM objectives").fetchone()
+        objectives = _obj_row[0] if _obj_row else 0
+    except Exception:
+        objectives = 0
+    try:
+        _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
+        embeddings = _emb_row[0] if _emb_row else 0
+    except Exception:
+        embeddings = 0
+    try:
+        meta = {r[0]: r[1] for r in con.execute("SELECT key, value FROM ingestion_meta").fetchall()}
+    except Exception:
+        meta = {}
+    return chunks, sources, objectives, embeddings, meta
+
 
 @app.get("/admin/data-status")
 async def data_status():
@@ -1128,22 +1627,7 @@ async def data_status():
         return {"status": "no_database", "needs_reingest": True}
 
     try:
-        from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
-        chunks = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-        sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
-        try:
-            objectives = con.execute("SELECT COUNT(*) FROM objectives").fetchone()[0]
-        except Exception:
-            objectives = 0
-        try:
-            embeddings = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()[0]
-        except Exception:
-            embeddings = 0
-        try:
-            meta = {r[0]: r[1] for r in con.execute("SELECT key, value FROM ingestion_meta").fetchall()}
-        except Exception:
-            meta = {}
+        chunks, sources, objectives, embeddings, meta = await asyncio.to_thread(_get_data_status_sync)
     except Exception as e:
         return {"status": "error", "error": str(e)}
 

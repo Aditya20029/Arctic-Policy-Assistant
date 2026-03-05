@@ -7,6 +7,7 @@ and builds structured event timelines for temporal-aware analysis.
 
 from __future__ import annotations
 
+import calendar
 import logging
 import re
 from dataclasses import dataclass, field
@@ -103,7 +104,8 @@ def extract_dates(text: str, source: str = "scenario") -> list[DateReference]:
         day, month_str, year = int(m.group(1)), m.group(2).lower(), int(m.group(3))
         month = _MONTH_MAP.get(month_str[:3], 1)
         try:
-            dt = datetime(year, month, min(day, 28))
+            max_day = calendar.monthrange(year, month)[1]
+            dt = datetime(year, month, min(day, max_day))
             key = dt.isoformat()[:10]
             if key not in seen:
                 seen.add(key)
@@ -116,7 +118,8 @@ def extract_dates(text: str, source: str = "scenario") -> list[DateReference]:
         month_str, day, year = m.group(1).lower(), int(m.group(2)), int(m.group(3))
         month = _MONTH_MAP.get(month_str[:3], 1)
         try:
-            dt = datetime(year, month, min(day, 28))
+            max_day = calendar.monthrange(year, month)[1]
+            dt = datetime(year, month, min(day, max_day))
             key = dt.isoformat()[:10]
             if key not in seen:
                 seen.add(key)

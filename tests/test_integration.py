@@ -6,6 +6,7 @@ operations, and response contracts.
 """
 
 import asyncio
+from unittest.mock import patch, AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -343,3 +344,252 @@ class TestConcurrency:
 
         for resp in results:
             assert resp.status_code == 200, f"Failed: {resp.url} -> {resp.status_code}: {resp.text[:200]}"
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  E2E: Parse → Confirm 2-phase scenario flow
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestScenarioTwoPhaseFlow:
+    """End-to-end test for the 2-phase scenario flow.
+
+    Phase 1: POST /scenario/parse  → returns session_id, actions, countries
+    Phase 2: POST /scenario/confirm → runs full evaluation with confirmed params
+
+    LLM calls are mocked to avoid real API costs and ensure determinism.
+    """
+
+    _MOCK_PARSE_RESULT = {
+        "scenario_summary": "Russia deploys icebreakers to contested waters",
+        "actions": [
+            {"actor": "Russia", "action": "deploys icebreakers", "domain": "military", "location": "Arctic Ocean"}
+        ],
+        "countries": ["Russia", "Norway"],
+        "reasoning": [{"stage": "parser", "thoughts": ["Identified 2 countries"]}],
+    }
+
+    _MOCK_PIPELINE_RESULT = {
+        "status": "complete",
+        "bluf": "Russia's icebreaker deployment raises sovereignty concerns.",
+        "executive_summary": "Analysis of Arctic icebreaker deployment.",
+        "key_findings": ["Icebreaker deployment detected"],
+        "assessments": [],
+        "risk": {"overall": "medium", "overall_score": 5.0, "dimensions": []},
+        "diagnostics": {
+            "countries": ["Russia", "Norway"],
+            "violations_count": 0,
+            "conflicts_count": 0,
+            "assessments_total": 1,
+            "assessments_relevant": 1,
+            "total_ms": 1500,
+        },
+        "citations": [],
+        "citation_details": [],
+    }
+
+    async def test_parse_then_confirm_succeeds(self, client: httpx.AsyncClient, auth_headers):
+        """Full 2-phase flow: parse returns session_id, confirm uses it."""
+        with patch("app.main.parse_scenario", new_callable=AsyncMock) as mock_parse:
+            mock_parse.return_value = self._MOCK_PARSE_RESULT
+
+            # Phase 1: Parse
+            resp = await client.post(
+                "/scenario/parse",
+                json={"scenario_text": "Russia deploys icebreakers to contested Arctic waters near Norway."},
+                headers=auth_headers,
+            )
+            assert resp.status_code == 200, f"Parse failed: {resp.text[:200]}"
+            parse_data = resp.json()
+            assert "session_id" in parse_data
+            assert len(parse_data["countries"]) >= 1
+            assert len(parse_data["actions"]) >= 1
+
+            session_id = parse_data["session_id"]
+
+        # Phase 2: Confirm with mocked pipeline
+        with patch("app.scenario_pipeline.run_scenario_pipeline", new_callable=AsyncMock) as mock_pipeline:
+            mock_pipeline.return_value = self._MOCK_PIPELINE_RESULT
+
+            resp = await client.post(
+                "/scenario/confirm",
+                json={
+                    "session_id": session_id,
+                    "countries": parse_data["countries"],
+                    "actions": parse_data["actions"],
+                    "scenario_summary": parse_data.get("scenario_summary", ""),
+                    "use_web": False,
+                    "include_evidence": False,
+                    "risk_profile": "balanced",
+                },
+                headers=auth_headers,
+            )
+            assert resp.status_code == 200, f"Confirm failed: {resp.text[:200]}"
+            result = resp.json()
+            assert result.get("status") == "complete"
+            assert "bluf" in result
+            assert "risk" in result
+
+    async def test_confirm_with_expired_session_returns_404(self, client: httpx.AsyncClient, auth_headers):
+        """Confirm with a non-existent session_id returns 404."""
+        resp = await client.post(
+            "/scenario/confirm",
+            json={
+                "session_id": "nonexistent-session-id",
+                "countries": ["Norway"],
+                "actions": [{"actor": "Norway", "action": "test", "domain": "military", "location": "Arctic"}],
+                "scenario_summary": "Test",
+                "use_web": False,
+                "include_evidence": False,
+                "risk_profile": "balanced",
+            },
+            headers=auth_headers,
+        )
+        assert resp.status_code == 404
+        assert "expired" in resp.json()["detail"].lower() or "not found" in resp.json()["detail"].lower()
+
+    async def test_confirm_consumes_session(self, client: httpx.AsyncClient, auth_headers):
+        """Session can only be used once — second confirm should fail."""
+        with patch("app.main.parse_scenario", new_callable=AsyncMock) as mock_parse:
+            mock_parse.return_value = self._MOCK_PARSE_RESULT
+
+            resp = await client.post(
+                "/scenario/parse",
+                json={"scenario_text": "Test scenario for session consumption."},
+                headers=auth_headers,
+            )
+            session_id = resp.json()["session_id"]
+
+        with patch("app.scenario_pipeline.run_scenario_pipeline", new_callable=AsyncMock) as mock_pipeline:
+            mock_pipeline.return_value = self._MOCK_PIPELINE_RESULT
+
+            # First confirm — should succeed
+            resp = await client.post(
+                "/scenario/confirm",
+                json={
+                    "session_id": session_id,
+                    "countries": ["Russia", "Norway"],
+                    "actions": [{"actor": "Russia", "action": "test", "domain": "military", "location": "Arctic"}],
+                    "scenario_summary": "Test",
+                    "use_web": False,
+                    "include_evidence": False,
+                    "risk_profile": "balanced",
+                },
+                headers=auth_headers,
+            )
+            assert resp.status_code == 200
+
+            # Second confirm — session consumed, should 404
+            resp = await client.post(
+                "/scenario/confirm",
+                json={
+                    "session_id": session_id,
+                    "countries": ["Russia", "Norway"],
+                    "actions": [{"actor": "Russia", "action": "test", "domain": "military", "location": "Arctic"}],
+                    "scenario_summary": "Test",
+                    "use_web": False,
+                    "include_evidence": False,
+                    "risk_profile": "balanced",
+                },
+                headers=auth_headers,
+            )
+            assert resp.status_code == 404
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  CONCURRENCY REGRESSION — async DB safety
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestAsyncDBConcurrency:
+    """Ensure async handlers that touch SQLite never corrupt or deadlock
+    under concurrent load.
+
+    These tests exist because all CRUD endpoints previously called sync
+    DB functions directly on the event-loop thread (sharing a single
+    threading.local() connection). The fix was to wrap every call with
+    asyncio.to_thread(). If someone reverts that, these tests should
+    surface 'database is locked' errors or inconsistent counts.
+    """
+
+    async def test_concurrent_history_reads(self, client: httpx.AsyncClient, auth_headers: dict):
+        """25 parallel GET /history should all return 200 with no DB lock errors."""
+        tasks = [client.get("/history", headers=auth_headers) for _ in range(25)]
+        results = await asyncio.gather(*tasks)
+        for resp in results:
+            assert resp.status_code == 200, f"Expected 200 but got {resp.status_code}: {resp.text}"
+            body = resp.json()
+            assert "entries" in body
+
+    async def test_concurrent_feedback_writes(self, client: httpx.AsyncClient, auth_headers: dict):
+        """15 parallel POST /feedback should all succeed without 'database is locked'."""
+        async def _post_feedback(i: int):
+            return await client.post("/feedback", json={
+                "endpoint": "chat",
+                "request_text": f"Concurrent test request {i}",
+                "response_json": "{}",
+                "rating": (i % 5) + 1,
+                "comment": f"Concurrency test comment {i}",
+            }, headers=auth_headers)
+
+        tasks = [_post_feedback(i) for i in range(15)]
+        results = await asyncio.gather(*tasks)
+        for resp in results:
+            assert resp.status_code == 200, f"Feedback write failed: {resp.text}"
+            assert "database is locked" not in resp.text.lower()
+
+    async def test_mixed_read_write_concurrency(self, client: httpx.AsyncClient, auth_headers: dict):
+        """Interleave history reads, feedback writes, and annotation reads concurrently."""
+        async def _read_history():
+            return await client.get("/history", headers=auth_headers)
+
+        async def _write_feedback(i: int):
+            return await client.post("/feedback", json={
+                "endpoint": "scenario",
+                "request_text": f"Mixed concurrency test {i}",
+                "response_json": "{}",
+                "rating": 3,
+                "comment": "",
+            }, headers=auth_headers)
+
+        async def _read_annotations():
+            return await client.get("/annotations", headers=auth_headers)
+
+        tasks = (
+            [_read_history() for _ in range(10)]
+            + [_write_feedback(i) for i in range(10)]
+            + [_read_annotations() for _ in range(5)]
+        )
+        results = await asyncio.gather(*tasks)
+        for resp in results:
+            assert resp.status_code == 200, f"Mixed concurrency failed: {resp.status_code} {resp.text}"
+            assert "database is locked" not in resp.text.lower()
+
+    async def test_feedback_count_consistency(self, client: httpx.AsyncClient, auth_headers: dict):
+        """After N parallel writes, feedback/summary total should reflect them all."""
+        n_writes = 10
+
+        async def _write(i: int):
+            return await client.post("/feedback", json={
+                "endpoint": "chat",
+                "request_text": f"Count consistency test {i}",
+                "response_json": "{}",
+                "rating": 4,
+                "comment": "",
+            }, headers=auth_headers)
+
+        # Get baseline count
+        before = await client.get("/feedback/summary", headers=auth_headers)
+        before_total = before.json().get("total", 0)
+
+        # Fire writes concurrently
+        tasks = [_write(i) for i in range(n_writes)]
+        results = await asyncio.gather(*tasks)
+        assert all(r.status_code == 200 for r in results)
+
+        # Check count increased by exactly n_writes
+        after = await client.get("/feedback/summary", headers=auth_headers)
+        after_total = after.json().get("total", 0)
+        assert after_total == before_total + n_writes, (
+            f"Expected {before_total + n_writes} feedback rows, got {after_total}"
+        )

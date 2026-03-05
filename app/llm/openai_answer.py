@@ -5,7 +5,8 @@ from langfuse import observe
 from app.evidence import EvidencePack
 from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
 from app.config import MAX_ANSWER_OUTPUT_TOKENS
-from app.text_utils import sanitize_chunk
+from app.text_utils import sanitize_chunk, sanitize_evidence_text
+from app.config import EVIDENCE_DEINSTRUCTION_ENABLED as _DEINSTRUCT
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
@@ -163,6 +164,8 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
     parts.append("EVIDENCE CHUNKS (ordered by relevance, rank 1 = most relevant):")
     for rank, c in enumerate(top_chunks, start=1):
         clean = sanitize_chunk(c.text)
+        if _DEINSTRUCT:
+            clean = sanitize_evidence_text(clean)
         if not clean:
             continue
         # Header: rank + source_id only (no chunk_id to avoid citation confusion)

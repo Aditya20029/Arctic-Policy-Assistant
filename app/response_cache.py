@@ -4,7 +4,6 @@ Cache key is SHA-256 of (scenario_text, sorted countries, use_web).
 Avoids redundant 21+ LLM calls when the same scenario is re-submitted.
 """
 
-import copy
 import hashlib
 import json
 import logging
@@ -14,7 +13,7 @@ from collections import OrderedDict
 
 log = logging.getLogger(__name__)
 
-_cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()  # value is JSON-serialized string
 _lock = threading.Lock()
 
 # Defaults — override via environment or config
@@ -41,13 +40,17 @@ def _make_key(scenario_text: str, countries: list[str], use_web: bool) -> str:
 
 
 def get(scenario_text: str, countries: list[str], use_web: bool) -> dict | None:
-    """Return cached response or None. Thread-safe."""
+    """Return cached response or None. Thread-safe.
+
+    Uses JSON round-trip instead of copy.deepcopy for isolation — significantly
+    faster for the 100-500KB response dicts typical here.
+    """
     key = _make_key(scenario_text, countries, use_web)
     now = time.time()
     with _lock:
         if key not in _cache:
             return None
-        ts, response = _cache[key]
+        ts, response_json = _cache[key]
         if now - ts > _TTL_SECONDS:
             del _cache[key]
             log.debug("response_cache: expired key=%s", key[:8])
@@ -55,13 +58,16 @@ def get(scenario_text: str, countries: list[str], use_web: bool) -> dict | None:
         # Move to end (most recently used)
         _cache.move_to_end(key)
         log.info("response_cache: HIT key=%s age=%.0fs", key[:8], now - ts)
-        return copy.deepcopy(response)
+    # Deserialize outside lock to minimize contention
+    return json.loads(response_json)
 
 
 def put(scenario_text: str, countries: list[str], use_web: bool, response: dict):
     """Store a response. Evicts oldest if full. Thread-safe."""
     key = _make_key(scenario_text, countries, use_web)
     now = time.time()
+    # Serialize outside lock to minimize contention
+    response_json = json.dumps(response, default=str)
     with _lock:
         # Evict expired entries first
         expired = [k for k, (ts, _) in _cache.items() if now - ts > _TTL_SECONDS]
@@ -70,7 +76,7 @@ def put(scenario_text: str, countries: list[str], use_web: bool, response: dict)
         # Evict oldest if still full
         while len(_cache) >= _MAX_ENTRIES:
             _cache.popitem(last=False)
-        _cache[key] = (now, copy.deepcopy(response))
+        _cache[key] = (now, response_json)
     log.info("response_cache: STORE key=%s entries=%d", key[:8], len(_cache))
 
 

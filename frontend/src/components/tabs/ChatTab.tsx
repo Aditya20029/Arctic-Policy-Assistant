@@ -37,7 +37,9 @@ export default function ChatTab() {
 
   const autoResize = (el: HTMLTextAreaElement) => {
     el.style.height = "auto";
-    el.style.height = Math.min(el.scrollHeight, 120) + "px";
+    const maxH = 200;
+    el.style.height = Math.min(el.scrollHeight, maxH) + "px";
+    el.style.overflowY = el.scrollHeight > maxH ? "auto" : "hidden";
   };
 
   const handleSend = async (question?: string) => {
@@ -56,6 +58,7 @@ export default function ChatTab() {
       id: Date.now().toString(36) + "u",
       role: "user",
       html: escHtml(q),
+      text: q,
     };
     addChatMessage(userMsg);
 
@@ -67,6 +70,7 @@ export default function ChatTab() {
         id: Date.now().toString(36) + "b",
         role: "bot",
         html: escHtml(data.answer || ""),
+        text: data.answer || "",
         meta: { status: data.status, latency },
         data,
       };
@@ -80,7 +84,9 @@ export default function ChatTab() {
       const errorMsg: ChatMessage = {
         id: Date.now().toString(36) + "e",
         role: "bot",
-        html: `<span style="color:var(--red)">${errLabel}:</span> ${escHtml(msg)}`,
+        html: escHtml(msg),
+        text: msg,
+        errorLabel: errLabel,
         meta: { status: "error" },
       };
       addChatMessage(errorMsg);
@@ -155,7 +161,12 @@ export default function ChatTab() {
                       : "glass-card"
                   }`}
                 >
-                  <div className="whitespace-pre-wrap text-xs leading-relaxed" dangerouslySetInnerHTML={{ __html: msg.html }} />
+                  <div className="whitespace-pre-wrap text-xs leading-relaxed">
+                    {msg.errorLabel && (
+                      <span className="text-[var(--red)]">{msg.errorLabel}: </span>
+                    )}
+                    {msg.text ?? msg.html}
+                  </div>
 
                   {/* Citations */}
                   {msg.data?.citations && msg.data.citations.length > 0 && (
@@ -341,7 +352,7 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
     >
       <div className="flex items-center justify-between border-b border-[var(--border-color)] px-4 py-3">
         <h3 className="text-xs font-bold text-[var(--muted)]">Analysis Details</h3>
-        <button onClick={onClose} className="rounded p-1 hover:bg-[var(--surface2)] transition-colors">
+        <button onClick={onClose} aria-label="Close details panel" className="rounded p-1 hover:bg-[var(--surface2)] transition-colors">
           <X size={14} className="text-[var(--dim)]" />
         </button>
       </div>

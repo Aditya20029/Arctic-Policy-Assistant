@@ -1,9 +1,4 @@
 export function escHtml(str: string): string {
-  const div = typeof document !== "undefined" ? document.createElement("div") : null;
-  if (div) {
-    div.appendChild(document.createTextNode(str));
-    return div.innerHTML;
-  }
   return str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

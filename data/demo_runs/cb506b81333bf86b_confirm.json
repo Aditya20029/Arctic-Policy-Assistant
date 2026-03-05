@@ -1,0 +1,1753 @@
+{
+  "status": "ok",
+  "scenario_summary": "Norway enforces fisheries regulations by detaining a Spanish fishing vessel in the Svalbard fisheries protection zone for alleged catch-quota violations. The situation raises operational enforcement, jurisdictional/legal authority under the Svalbard Treaty and domestic Norwegian law, potential diplomatic protests, and possible procedural issues around detention, inspection, evidence, and consular access.",
+  "parsed_actions": [
+    {
+      "actor": "Norway",
+      "action": "Detains a Spanish fishing vessel for violating catch quotas",
+      "domain": "legal",
+      "location": "Svalbard fisheries protection zone"
+    },
+    {
+      "actor": "Norway",
+      "action": "Conducts inspection and enforcement of fisheries regulations (seizure, boarding, custody of vessel and crew)",
+      "domain": "military",
+      "location": "Svalbard fisheries protection zone"
+    },
+    {
+      "actor": "Spain",
+      "action": "Faces detention of its flagged vessel and will likely seek consular access and raise diplomatic protest or request release",
+      "domain": "diplomatic",
+      "location": "Svalbard fisheries protection zone / bilateral Norway\u2013Spain channels"
+    },
+    {
+      "actor": "Norway",
+      "action": "Applies and asserts Norwegian fisheries management rules and quota enforcement in the protection zone",
+      "domain": "legal",
+      "location": "Svalbard fisheries protection zone"
+    }
+  ],
+  "assessments": [
+    {
+      "objective_id": "NO-07ed5b917b",
+      "country": "Norway",
+      "agency": "Ministry of Defence",
+      "objective_text": "The fishing protection zone around Svalbard.(Excerpt from the Norwegian Mappin Authority overview of Norway's maritime borders) Norwegian authorities still believe the equal treatment principle of the Svalbard Treaty to only apply to the land area and the territorial waters twelve nautical miles from land.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and the territorial waters.",
+      "citations": [
+        "C36a839e825"
+      ],
+      "reasoning": "[POLICY] Norway's detention and enforcement in the Svalbard Fisheries Protection Zone directly implements Norway's stated policy that the Svalbard Treaty applies only to the archipelago and... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-69e8c92d58",
+      "country": "Norway",
+      "agency": "Norwegian Coast Guard (Kystvakten)",
+      "objective_text": "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone Andreas \u00d8sthagen * Research Fellow, Fridtjof Nansen Institute, Oslo, Norway; PhD-candidate, University of British Columbia, Vancouver, Canada Abstract In 1977, Norway established a maritime Fisheries Protection Zone (FPZ) around Svalbard, yet avoided claiming an outright Exclusive Economic Zone (EEZ).",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "In 1977, Norway established a maritime Fisheries Protection Zone (FPZ) around Svalbard, yet avoided claiming an outright Exclusive Economic Zone (EEZ).",
+      "citations": [
+        "C02ad9da189"
+      ],
+      "reasoning": "[POLICY] The Coast Guard objective concerning management of the Svalbard zone is advanced by Norway's boarding, inspection, detention and stricter enforcement actions, which mirror prior... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-31bd774d9c",
+      "country": "Norway",
+      "agency": "Ministry of Trade and Fisheries",
+      "objective_text": "The dispute today concerns how Norway can exercise its jurisdiction in the waters beyond the 12-mile territorial waters off Svalbard.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and the territorial waters. With potential economic interests in mind, other states have claimed that the treaty also",
+      "citations": [
+        "C36a839e825"
+      ],
+      "reasoning": "[LAW] Norway's detention and enforcement in the Svalbard Fisheries Protection Zone directly implements Norway's legal position that treaty equal-treatment obligations do not extend beyond the... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-93586dfe5e",
+      "country": "Norway",
+      "agency": "Norwegian Petroleum Directorate",
+      "objective_text": "According to the EU, Norway must respect the non-discriminatory clauses of the Svalbard Treaty in the territorial sea, as well as in the areas corresponding to the exclusive economic zone and the continental shelf adjacent to the Svalbard archipelago.",
+      "verdict": "CONFLICT",
+      "confidence": 0.7,
+      "evidence_quote": "The Svalbard Treaty from 1920 provides Norway with full sovereignty over Svalbard. At the same time, the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters",
+      "citations": [
+        "C392b5e136b"
+      ],
+      "reasoning": "[LAW] Spain/EU non\u2011discrimination concerns are directly implicated because Norway's application of its fisheries rules and detention of an EU/Spanish vessel in waters beyond 12 nm contrasts with... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-5d63fe8345",
+      "country": "Norway",
+      "agency": "Norwegian Coast Guard (Kystvakten)",
+      "objective_text": "The most recent example was the Russian trawler Elektron, which escaped from the Norwegian Coast Guard to Russian territorial waters with two Norwegian inspectors on board.88 T h e v a r i o u s l e g a l i s s u e s i n v o l v e d i n s u c h 87 This has been expressly recognised by one State party to the Svalbard Treaty, namely Denmark.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "In the late 1990s, Norwegian enforcement of fisheries regulations became stricter, as fish stocks were in decline. This led the Norwegian Coast Guard to attempt to arrest Russian fishing vessels on several occasions, resulting in reactions",
+      "citations": [
+        "C02ad9da189"
+      ],
+      "reasoning": "[POLICY] The detention/boarding in the FPZ is the same enforcement type that historically produced incidents (e.g., attempted arrests, diplomatic protests, escapes), so the action exemplifies and...",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-02931e0d89",
+      "country": "Norway",
+      "agency": "Norwegian Coast Guard (Kystvakten)",
+      "objective_text": "Norway argues that the 200-mile maritime zone around Svalbard is not covered by the Treaty, and thus a regular EEZ where Norway has sovereign rights. 55 Other countries, however, claim that the principles of the Svalbard Treaty should apply to the 200-mile zone, even though only territorial waters were explicitly stated when the Treaty was formalised in 1920.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and its territorial waters.",
+      "citations": [
+        "C36a839e825"
+      ],
+      "reasoning": "[LAW] Norway's detention and enforcement in the Svalbard FPZ is a direct exercise of the legal posture described and thus concretely advances Norway's claim that treaty rights do not extend beyond... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-c12fb477a1",
+      "country": "Norway",
+      "agency": "Ministry of Trade and Fisheries",
+      "objective_text": "The one area where fisheries occasio nally become entrenched in high politics is in relation to the issue of jurisdiction in the waters beyond the territorial waters around Svalbard.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "Tensions between Norway and Russia have arisen in connection with Norwegian arrests of Russian vessels in the FPZ, and the potential escalation that can occur from a fisheries incident to a state-state incident.",
+      "citations": [
+        "C02ad9da189"
+      ],
+      "reasoning": "[POLICY] Norway's arrest and enforcement action in the FPZ directly engages the jurisdictional fisheries issue noted by the Ministry of Trade and Fisheries and is likely to entrench fisheries into... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-f048cadd50",
+      "country": "Norway",
+      "agency": "Ministry of Trade and Fisheries",
+      "objective_text": "Under a treaty of 1920 Norway\u2019s sovereignty over Svalbard was recognised, while the other States parties to the Treaty were accorded equal rights to carry on certain economic activities, including fishing and mining, in Svalbard\u2019s territorial waters.",
+      "verdict": "CONFLICT",
+      "confidence": 0.7,
+      "evidence_quote": "Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and the territorial waters. With potential economic interests in mind...establish a fisheries protection zone",
+      "citations": [
+        "C36a839e825"
+      ],
+      "reasoning": "[LAW] Detaining a Spanish vessel in the Svalbard FPZ engages the contested question whether treaty-derived equal rights extend beyond territorial waters and therefore directly contradicts other... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-12a92ecda1",
+      "country": "Norway",
+      "agency": "Ministry of Trade and Fisheries",
+      "objective_text": "However, if the Svalbard Treaty applies to this area, Norway must allow for non-discriminatory access to all industrial, mining, or commercial enterprises from all the states parties. [16] Clearly, the disagreement on snow crab is only an aspect of a dispute which has much broader implications.",
+      "verdict": "CONFLICT",
+      "confidence": 0.7,
+      "evidence_quote": "the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters 12 nautical miles from land.",
+      "citations": [
+        "C392b5e136b"
+      ],
+      "reasoning": "[LAW] Norway's enforcement (detention/inspection) of a non\u2011Norwegian vessel in the FPZ is directly at odds with the non\u2011discrimination/access obligation asserted by other treaty parties if they... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "NO-13ab3da786",
+      "country": "Norway",
+      "agency": "Norwegian Petroleum Directorate",
+      "objective_text": "While the Norwegian government maintains that it has exclusive rights over the ocean around the archipelago, Russian officials argue that the principle of non-discrimination from the Treaty also applies here, and that Svalbard has its own continental shelf.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "The Norwegian government interprets the Svalbard Treaty literally and thus argues that because the area outside the territorial waters is not mentioned, the Treaty does not apply there.",
+      "citations": [
+        "Cafbe8e8848"
+      ],
+      "reasoning": "[LAW] Norway's application of its fisheries management rules and detention in the FPZ implements and thereby advances Norway's legal posture that it has exclusive regulatory authority outside the... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    }
+  ],
+  "violations_by_country": {
+    "Norway": [
+      {
+        "objective_id": "NO-93586dfe5e",
+        "country": "Norway",
+        "agency": "Norwegian Petroleum Directorate",
+        "objective_text": "According to the EU, Norway must respect the non-discriminatory clauses of the Svalbard Treaty in the territorial sea, as well as in the areas corresponding to the exclusive economic zone and the continental shelf adjacent to the Svalbard archipelago.",
+        "verdict": "CONFLICT",
+        "confidence": 0.7,
+        "evidence_quote": "The Svalbard Treaty from 1920 provides Norway with full sovereignty over Svalbard. At the same time, the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters",
+        "citations": [
+          "C392b5e136b"
+        ],
+        "reasoning": "[LAW] Spain/EU non\u2011discrimination concerns are directly implicated because Norway's application of its fisheries rules and detention of an EU/Spanish vessel in waters beyond 12 nm contrasts with... [Single source]",
+        "confidence_label": "Medium",
+        "confidence_drivers": {
+          "label": "Medium",
+          "strength": "Mixed",
+          "authority": true,
+          "agreement": "Medium",
+          "freshness": "Fresh",
+          "coverage": true,
+          "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+        }
+      },
+      {
+        "objective_id": "NO-f048cadd50",
+        "country": "Norway",
+        "agency": "Ministry of Trade and Fisheries",
+        "objective_text": "Under a treaty of 1920 Norway\u2019s sovereignty over Svalbard was recognised, while the other States parties to the Treaty were accorded equal rights to carry on certain economic activities, including fishing and mining, in Svalbard\u2019s territorial waters.",
+        "verdict": "CONFLICT",
+        "confidence": 0.7,
+        "evidence_quote": "Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and the territorial waters. With potential economic interests in mind...establish a fisheries protection zone",
+        "citations": [
+          "C36a839e825"
+        ],
+        "reasoning": "[LAW] Detaining a Spanish vessel in the Svalbard FPZ engages the contested question whether treaty-derived equal rights extend beyond territorial waters and therefore directly contradicts other... [Single source]",
+        "confidence_label": "Medium",
+        "confidence_drivers": {
+          "label": "Medium",
+          "strength": "Mixed",
+          "authority": true,
+          "agreement": "Medium",
+          "freshness": "Fresh",
+          "coverage": true,
+          "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+        }
+      },
+      {
+        "objective_id": "NO-12a92ecda1",
+        "country": "Norway",
+        "agency": "Ministry of Trade and Fisheries",
+        "objective_text": "However, if the Svalbard Treaty applies to this area, Norway must allow for non-discriminatory access to all industrial, mining, or commercial enterprises from all the states parties. [16] Clearly, the disagreement on snow crab is only an aspect of a dispute which has much broader implications.",
+        "verdict": "CONFLICT",
+        "confidence": 0.7,
+        "evidence_quote": "the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters 12 nautical miles from land.",
+        "citations": [
+          "C392b5e136b"
+        ],
+        "reasoning": "[LAW] Norway's enforcement (detention/inspection) of a non\u2011Norwegian vessel in the FPZ is directly at odds with the non\u2011discrimination/access obligation asserted by other treaty parties if they... [Single source]",
+        "confidence_label": "Medium",
+        "confidence_drivers": {
+          "label": "Medium",
+          "strength": "Mixed",
+          "authority": true,
+          "agreement": "Medium",
+          "freshness": "Fresh",
+          "coverage": true,
+          "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+        }
+      }
+    ]
+  },
+  "cross_country_impacts": [
+    {
+      "description": "Spain will seek consular assistance and may request EU diplomatic support; potential for EU-level challenge to Norway\u2019s FPZ practice (diplomatic protests, legal arguments on equal-treatment).",
+      "countries_affected": [
+        "Spain",
+        "Norway",
+        "European Union (EU member states)"
+      ],
+      "citations": [
+        "C02ad9da189",
+        "C392b5e136b"
+      ]
+    },
+    {
+      "description": "Russia and other Arctic states monitor enforcement incidents in Svalbard FPZ; prior incidents resulted in Russian protests and media campaigns, indicating potential broader geopolitical attention.",
+      "countries_affected": [
+        "Russia",
+        "Norway"
+      ],
+      "citations": [
+        "C02ad9da189"
+      ]
+    }
+  ],
+  "structured_conflicts": [],
+  "policy_gaps": [
+    {
+      "description": "No policy assessment found for Spain's diplomatic action: Faces detention of its flagged vessel and will likely seek consular access and raise diplomatic",
+      "countries_affected": [
+        "Spain"
+      ],
+      "domain": "diplomatic"
+    }
+  ],
+  "risk": {
+    "overall": "medium",
+    "overall_score": 0.158,
+    "dimensions": [
+      {
+        "name": "sovereignty",
+        "score": 0.252,
+        "rationale": "Moderate sovereignty risk signal (3 conflicts, 7 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.252,
+        "evidence_profile": {
+          "relevant_assessments": 7,
+          "avg_confidence": 0.7,
+          "tier1_citations": 7,
+          "tier2_citations": 0,
+          "unique_sources": 4,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "L",
+        "dime_fil_label": "Legal / Sovereignty"
+      },
+      {
+        "name": "treaty",
+        "score": 0.206,
+        "rationale": "Moderate treaty risk signal (3 conflicts, 7 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.206,
+        "evidence_profile": {
+          "relevant_assessments": 2,
+          "avg_confidence": 0.7,
+          "tier1_citations": 2,
+          "tier2_citations": 0,
+          "unique_sources": 2,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "L",
+        "dime_fil_label": "Legal / Treaty"
+      },
+      {
+        "name": "military",
+        "score": 0.0,
+        "rationale": "Low military risk signal (3 conflicts, 7 satisfied).",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.0,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "M",
+        "dime_fil_label": "Military"
+      },
+      {
+        "name": "maritime",
+        "score": 0.267,
+        "rationale": "Moderate maritime risk signal (3 conflicts, 7 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.267,
+        "evidence_profile": {
+          "relevant_assessments": 6,
+          "avg_confidence": 0.7,
+          "tier1_citations": 6,
+          "tier2_citations": 0,
+          "unique_sources": 3,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "L",
+        "dime_fil_label": "Legal / Maritime"
+      },
+      {
+        "name": "environmental",
+        "score": 0.0,
+        "rationale": "Low environmental risk signal (3 conflicts, 7 satisfied).",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.0,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "E",
+        "dime_fil_label": "Environmental"
+      },
+      {
+        "name": "diplomatic",
+        "score": 0.2,
+        "rationale": "Low diplomatic risk signal (3 conflicts, 7 satisfied). 2 cross-country tension(s) detected.",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.2,
+        "evidence_profile": {
+          "relevant_assessments": 1,
+          "avg_confidence": 0.7,
+          "tier1_citations": 1,
+          "tier2_citations": 0,
+          "unique_sources": 1,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "D",
+        "dime_fil_label": "Diplomatic"
+      },
+      {
+        "name": "economic",
+        "score": 0.051,
+        "rationale": "Low economic risk signal (3 conflicts, 7 satisfied).",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.085,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "E",
+        "dime_fil_label": "Economic"
+      },
+      {
+        "name": "cascade",
+        "score": 0.15,
+        "rationale": "Low cascade risk signal (3 conflicts, 7 satisfied). Multi-country cascade risk: 2 cross-country impact(s).",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.25,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "I",
+        "dime_fil_label": "Information / Cross-domain"
+      }
+    ],
+    "calibration_note": "",
+    "raw_overall_score": 0.33901684569917145,
+    "decision": "GO",
+    "risk_preset": {
+      "name": "balanced",
+      "label": "Balanced",
+      "description": "Standard thresholds for routine planning.",
+      "t1": 0.35,
+      "t2": 0.55
+    },
+    "top_drivers": [
+      {
+        "name": "maritime",
+        "score": 0.267,
+        "band": "green"
+      },
+      {
+        "name": "sovereignty",
+        "score": 0.252,
+        "band": "green"
+      }
+    ]
+  },
+  "bluf": "Transit is legally contested: Norway likely has authority to detain and inspect a foreign fishing vessel in the Svalbard Fisheries Protection Zone (FPZ) under Norway's domestic FPZ regime, but the legal basis is contested under the Svalbard Treaty and related international law. Primary risk: a diplomatic escalation from Spain (and potentially the EU) alleging discriminatory application of treaty equal-treatment obligations; operational risk: escalation to shadowing/interference by the vessel's flag state or protests. Recommended posture: continue lawful custody and evidence collection under Norwegian fisheries enforcement procedures, ensure prompt consular access and documentary chain-of-custody, and escalate clearance of enforcement decisions through political channels before charging or prolonged detention. Single most important legal trigger that changes the analysis: authoritative determination whether the Svalbard Treaty\u2019s equal-treatment clause applies beyond the 12 nm territorial sea (if it does, Norway\u2019s FPZ quota regime may be unlawful as applied to foreign vessels).",
+  "executive_summary": "SCOPE:\n- Actors: Norway (Coast Guard, Ministry of Fisheries), Spain (flag state), vessel master and crew, EU-level diplomatic actors possible.\n- Jurisdiction / Location Regime: Fisheries Protection Zone around Svalbard (beyond 12 nm territorial sea) \u2014 status contested.\n- Applicable Instruments / Regimes: Svalbard Treaty (1920) Articles on equal treatment; Norway FPZ/1977 measures and national fisheries law; UNCLOS provisions governing EEZ and coastal state enforcement (e.g., Art. 56, Art. 73); consular access obligations (Vienna Convention on Consular Relations (VCCR)).\n- Key Assumptions / Unknowns: Assumes vessel was operating inside Norway-declared FPZ coordinates \u2014 UNKNOWN \u2014 require precise incident coordinates and applicable Norwegian regulation citation; assumes Spain will seek consular access and may protest.\n\nSITUATION: Norway detained and boarded a Spanish-flagged fishing vessel inside the Svalbard Fisheries Protection Zone for alleged quota violations and retains custody pending investigation. The legal question is whether Norway lawfully may detain, seize catch, and hold vessel/crew given competing interpretations of the Svalbard Treaty and Norway\u2019s FPZ regime.\n\nAPPLICABLE LAW:\n- Svalbard Treaty (1920) \u2014 equal-treatment clause applicable to Svalbard and territorial waters (see sources asserting treaty language and interpretation) [C392b5e136b, C36a839e825].\n- Norway FPZ / 1977 Fisheries Protection Zone measures and Norwegian fisheries law (domestic basis for quota enforcement) [C36a839e825, C66de1bc4fa].\n- UNCLOS: Coastal state enforcement rights in the EEZ and conservation enforcement authority (e.g., UNCLOS Art. 56, Art. 73) and freedom-of-navigation norms relevant to rights of third-state vessels [Cafbe8e8848, C02ad9da189].\n- Consular access obligations (VCCR) and general international due process expectations for detention/inspection (Spain will assert consular rights) [AN reporting in sources; procedural standards implied in case material] [C02ad9da189].\n\nLEGAL ANALYSIS: Norway\u2019s domestic FPZ and enforcement practice provide the operational legal basis for boarding, inspection, seizure of catch, and detention; this posture is supported by Norway\u2019s stated position that the Svalbard Treaty applies to the archipelago and the territorial sea only, and that a 1977 FPZ was established for fisheries management outside 12 nm [C36a839e825, C02ad9da189]. The stronger interpretation based on the available evidence: Norway has a defensible enforcement posture in the FPZ under its domestic FPZ regime and practice (supported by precedents of arrests/inspections and adjudications referenced), but that posture is legally contested by other states and the EU on the ground that the Svalbard Treaty\u2019s equal-treatment clause should extend to maritime zones beyond 12 nm. Evidence favors Norway\u2019s operational authority (past enforcement, domestic law), but legal contestation remains because the Treaty\u2019s extra-territorial application is unresolved. Resolving data needed: precise incident coordinates and the specific Norwegian regulation invoked; judicial rulings interpreting the Svalbard Treaty\u2019s geographic scope.\n\nRISK ASSESSMENT: Low-to-medium immediate operational risk of escalation to diplomatic protest from Spain/EU, medium risk of prolonged bilateral dispute if Norway prosecutes or imposes fines. Escalation ladder: Spain will request consular access and diplomatic representation; EU or Spain may issue formal protest and seek legal review; affected third parties (Russia, EU members) could publicize or politically challenge Norway\u2019s practice; precedent shows Russian incidents produced diplomatic protests and media backlash and sometimes escorting by flag-state vessels [C02ad9da189]. If Norway detains crew for extended periods, the dispute could move to courts or multilateral fora and trigger reciprocal measures or sanctions depending on political context.",
+  "authorities_and_constraints": [
+    {
+      "authority": "Svalbard Treaty (1920) \u2014 equal-treatment provision (as cited in sources)",
+      "applies_because": "Sources state the Treaty grants Norway sovereignty over Svalbard but includes an equal-treatment principle for access and resource use in relation to the archipelago and territorial waters. Spain/EU will rely on this provision to argue non-discrimination against foreign fishers operating in waters linked to Svalbard [C392b5e136b, C36a839e825].",
+      "constraint": "If the Treaty\u2019s equal-treatment clause is held to apply beyond 12 nm, Norway must not discriminate in quota allocation or bar access \u2014 the legal threshold is an authoritative determination that Treaty coverage extends beyond territorial sea (12 nm).",
+      "status": "contested"
+    },
+    {
+      "authority": "Norwegian Fisheries Protection Zone (FPZ) regime (1977 measures; Norwegian domestic law on economic zone and fisheries) [C36a839e825, C66de1bc4fa]",
+      "applies_because": "Norway established a FPZ in 1977 to regulate fisheries outside Svalbard territorial waters and administer quotas; domestic law and government practice form the basis for boarding, inspection, and detention actions in that zone [C36a839e825, C02ad9da189].",
+      "constraint": "Commander may execute boarding, seizure, and detention under Norwegian FPZ enforcement rules but must follow Norwegian procedural standards (inventory, chain-of-custody, prompt presentation to competent authority). Risk increases if Norway applies measures discriminatorily against nationals of Treaty states; trigger: confirmed discriminatory quota allocation or arbitrary denial of consular access.",
+      "status": "established"
+    },
+    {
+      "authority": "UNCLOS coastal-state enforcement authority in EEZ: UNCLOS Art. 56 (sovereign rights in EEZ) and Art. 73 (enforcement against violations of laws and regulations) \u2014 applicability asserted by Norwegian practice (analytical sources) [Cafbe8e8848, C02ad9da189].",
+      "applies_because": "If the FPZ is treated functionally like an EEZ for fisheries conservation, UNCLOS Art. 56 and 73 provide coastal states rights to take measures to prevent and punish fisheries violations in their EEZ; Norway\u2019s enforcement actions mirror those powers per secondary analyses [Cafbe8e8848].",
+      "constraint": "Enforcement must be non-discriminatory, proportionate, and follow procedures required by UNCLOS Art. 73 (release of vessel/crew upon bond where appropriate). Trigger: If detention extends without due process or is clearly discriminatory, Spain/EU may successfully claim Art. 73 breach.",
+      "status": "contested"
+    },
+    {
+      "authority": "Consular access obligations (Vienna Convention on Consular Relations) \u2014 Spain entitled to consular notification and access where crew are detained (sources note expected diplomatic protests) [C02ad9da189].",
+      "applies_because": "Detention of a foreign-flag vessel and crew ordinarily triggers VCCR consular-notification and access rights invoked by the flag state; sources anticipate Spain will seek consular assistance and diplomatic protest [C02ad9da189].",
+      "constraint": "Commander must ensure prompt facilitation of consular access and documentation of detainee status; failure to permit timely consular contact increases diplomatic and legal risk. Trigger: any denial or delay >24\u201348 hours will likely produce formal diplomatic escalation.",
+      "status": "established"
+    },
+    {
+      "authority": "Domestic Norwegian criminal/fisheries procedure and administrative law (evidenced by Norwegian government statements and Supreme Court decisions referenced) [C392b5e136b, C438596e8bc].",
+      "applies_because": "Norwegian courts and authorities have applied domestic law to uphold certain enforcement measures (e.g., snow crab decisions) and to regulate quotas and licensing on the continental shelf; this provides procedural and prosecutorial pathways for Norway to detain and adjudicate alleged quota violations [C392b5e136b, C438596e8bc].",
+      "constraint": "Operational enforcement must comply with Norwegian evidentiary and detention procedure (inventory of catch, timely charging or release, access to counsel); failure to follow domestic procedure can lead to successful legal challenges and diplomatic friction. Trigger: if domestic courts find unlawful discrimination or procedural breaches, enforcement outcome may be reversed and Norway exposed to diplomatic liability.",
+      "status": "established"
+    }
+  ],
+  "recommended_actions": [
+    {
+      "action": "Continue detention and evidence-gathering under Norwegian FPZ enforcement procedures; document chain-of-custody, record inspection findings, and prepare a detailed administrative file for prosecutorial review. Simultaneously notify Spanish authorities immediately, provide consular access, and record all consular contacts.",
+      "legal_basis": "Norwegian FPZ measures (1977 domestic regime) and Norwegian fisheries enforcement law as applied in practice; UNCLOS enforcement principles analogous to Art. 56/73 as supporting authority (see C36a839e825; C02ad9da189).",
+      "risk_level": "low",
+      "considerations": "Monitor incident coordinates and whether the vessel\u2019s activities implicate Treaty protections; watch for immediate Spanish consular requests and EU diplomatic involvement. Ensure no discriminatory treatment in treatment of vessel/crew; prolonged detention without charge raises diplomatic risk."
+    },
+    {
+      "action": "If evidence of quota violation is clear, process administrative sanctions or criminal charges through Norwegian authorities while offering expedited administrative remedies (bond/release) consistent with UNCLOS Art. 73 practice and Norwegian procedure; deconflict with political authorities before finalizing long detentions or severe penalties.",
+      "legal_basis": "UNCLOS enforcement analogues (Art. 73) and Norwegian domestic fisheries/criminal procedure jurisprudence and precedents (e.g., snow crab cases) [C392b5e136b; C438596e8bc].",
+      "risk_level": "medium",
+      "considerations": "Monitor Spain/EU diplomatic signals; trigger for escalation is formal EU intervention or court challenge alleging Treaty discrimination. Offer prompt administrative review to reduce diplomatic fallout; ensure procedural fairness to withstand judicial scrutiny."
+    },
+    {
+      "action": "If coordinates or legal advice indicate credible risk that the Svalbard Treaty applies to the location (i.e., within zone covered by Treaty equal-treatment), release vessel pending political resolution and rely on diplomatic channels to negotiate quotas rather than prolonged enforcement action.",
+      "legal_basis": "Svalbard Treaty equal-treatment concerns as raised by EU and academic analyses; Norwegian government statements acknowledging contested scope [C392b5e136b; C36a839e825].",
+      "risk_level": "high",
+      "considerations": "Trigger: newly obtained baseline charts, legal advice, or formal flag-state challenge confirming Treaty applicability beyond 12 nm. Releasing vessel reduces immediate diplomatic risk but may be viewed domestically as weakening enforcement of conservation objectives."
+    },
+    {
+      "action": "If Spain escalates diplomatically or the EU initiates a formal protest, immediately refer the matter to Norway\u2019s Ministry of Foreign Affairs and consider offering rapid independent administrative review or international arbitration offers to limit reputational and alliance friction.",
+      "legal_basis": "State practice and dispute-settlement norms for treaty disputes; reliance on domestic procedural compliance to justify Norway\u2019s position [C02ad9da189; C36a839e825].",
+      "risk_level": "medium",
+      "considerations": "Monitor public/media exposure and any flag-state shadowing or interference. Political engagement may be required to prevent reciprocal measures or multilateralization of the dispute."
+    }
+  ],
+  "key_findings": [
+    "[INFERENCE] \"Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and the territorial waters.\" [C36a839e825] \u2014 Norway\u2019s stated interpretive position supplies the domestic policy and legal rationale for creating the 1977 FPZ and underpins current enforcement; operational implication: Norway can lawfully rely on domestic FPZ rules for boarding and detention absent authoritative contrary determination.",
+    "[INFERENCE] \"the treaty contains the principle of equal treatment of\" [C392b5e136b] \u2014 The Svalbard Treaty\u2019s equal-treatment clause is the core legal constraint on Norway\u2019s exercise of resource-related rights; operational implication: if the Treaty is interpreted to extend beyond 12 nm, Norway\u2019s quota discrimination may be unlawful and detention could be diplomatically and legally vulnerable.",
+    "[INFERENCE] Past enforcement practice shows Norway has detained and prosecuted foreign vessels in the FPZ (e.g., cases cited of arrests and snow crab litigation), which strengthens Norway\u2019s practical claim to enforcement authority but also demonstrates how such incidents produce diplomatic protests; operational implication: expect Spain/EU protest and prepare legal/political briefing [C02ad9da189; C392b5e136b].",
+    "[INFERENCE] Norway\u2019s choice to maintain a FPZ rather than assert a full EEZ around Svalbard was driven by political accommodation of the Treaty dispute, not legal incontestability; operational implication: legal defensibility depends on procedural correctness and non-discrimination to withstand challenge [C36a839e825; Cafbe8e8848].",
+    "[FACT] Norway has precedent in domestic courts upholding certain resource control measures (snow crab case) indicating domestic adjudicative support for Norway\u2019s regulatory actions in related maritime zones; operational implication: domestically grounded enforcement action has higher chance of surviving judicial review if procedures are followed [C438596e8bc].",
+    "[GAP] The precise incident coordinates and the specific Norwegian regulation cited for this detention are not provided in the record \u2014 resolution needed to determine whether the stop occurred inside contested FPZ, territorial sea, or Norwegian EEZ; operational implication: coordinates determine legal regime and permissible enforcement powers.",
+    "[POLICY] Norway\u2019s enforcement posture balances fisheries conservation with geopolitical avoidance of broader EEZ claims; operational implication: political leadership likely prefers legally defensible, procedurally robust enforcement rather than heavy-handed measures that invite multilateral disputes [Cafbe8e8848].",
+    "[GAP] 1 finding(s) lacked required verbatim authority snippets and were downgraded from [LAW] to [INFERENCE]. Evidence may be insufficient to support specific legal conclusions.",
+    "[GAP] 1 finding(s) cited only commentary/analysis sources (tier 3) without primary legal authority and were downgraded from [LAW] to [INFERENCE]."
+  ],
+  "decision_matrix": [
+    {
+      "condition": "If vessel was inside Svalbard territorial sea (\u226412 nm) adjacent to the archipelago",
+      "legal_regime": "Svalbard Treaty territorial application; national sovereignty over territorial sea (treaty equal-treatment clause) [C392b5e136b]; UNCLOS territorial sea rules (Art. 2-3) referenced in analysis [C36a839e825].",
+      "action_required": "Norway may enforce territorial law but must apply Svalbard Treaty non-discrimination when allocating quotas and regulating access; boarding and detention permitted under coastal-state criminal jurisdiction.",
+      "risk_if_violated": "If Norway applies discriminatory quotas or denies access, Spain/EU may lodge diplomatic protest and obtain reversal in courts or multilateral fora."
+    },
+    {
+      "condition": "If vessel was inside Norway-declared FPZ beyond 12 nm (area of current detention)",
+      "legal_regime": "Norwegian FPZ domestic regime (1977 measures) and UNCLOS EEZ enforcement analogues (Art. 56, Art. 73) as persuasive background [C36a839e825; C02ad9da189].",
+      "action_required": "Continue inspections and evidence collection under Norwegian procedural rules; ensure non-discriminatory application and immediate consular notification.",
+      "risk_if_violated": "If enforcement is arbitrary or discriminates against treaty nationals, Spain/EU may challenge Norway\u2019s measures, increasing diplomatic and legal exposure."
+    },
+    {
+      "condition": "If vessel activity implicates continental-shelf resource claims (e.g., snow crab on continental shelf)",
+      "legal_regime": "Continental shelf resource control (UNCLOS Arts. 77-81) plus Norwegian domestic regulation and case law (snow crab decisions) [C392b5e136b; C438596e8bc].",
+      "action_required": "Apply domestic licensing/permit rules and retain evidence; coordinate prosecution with Ministry of Fisheries and legal advisors prior to long-term detention.",
+      "risk_if_violated": "Misapplication may trigger judicial reversal and EU intervention; enforcement against non-license holders may be upheld if procedures are followed."
+    },
+    {
+      "condition": "If vessel\u2019s crew are denied prompt consular access or Spain reports mistreatment",
+      "legal_regime": "Vienna Convention on Consular Relations obligations (consular notification/access norms reflected in practice) [C02ad9da189].",
+      "action_required": "Provide immediate consular notification and facilitate access; document compliance and preserve records.",
+      "risk_if_violated": "Consular denial will rapidly escalate diplomatic protest and undermine Norway\u2019s legal posture internationally."
+    }
+  ],
+  "legal_caveats": [
+    "Unresolved legal question: Does the Svalbard Treaty\u2019s equal-treatment clause extend to maritime zones beyond 12 nm? Data needed: authoritative legal interpretation (court ruling, arbitral award, or binding state practice) and any contemporaneous Treaty-party declarations. How it would change analysis: Affirmative ruling would significantly restrict Norway\u2019s ability to enforce discriminatory quota regimes in the FPZ and increase legal risk of detention.",
+    "Unresolved legal question: Exact geographic coordinates of the detention relative to Norway\u2019s FPZ, baseline claims, or territorial sea. Data needed: GPS coordinates of boarding, Norwegian FPZ legal text and chart, and any submitted baseline claims. How it would change analysis: If inside territorial sea, Norway\u2019s sovereign enforcement stronger but Treaty equal-treatment constraints are tighter; if in EEZ/contested FPZ, Norway\u2019s authority is more contestable and diplomatic risk rises.",
+    "Unresolved legal question: Which specific Norwegian domestic regulation/statute was invoked to justify detention and what procedural safeguards were followed. Data needed: text of invoked regulation/statute, arrest/inspection report, inventory of seized catch, and timing of consular notification. How it would change analysis: Proper procedural compliance lowers legal/diplomatic risk and strengthens prosecutorial prospects; procedural lapses create grounds for Spain/EU to secure release and damages.",
+    "Unresolved evidentiary question: Chain-of-custody and admissibility of catch measurement and sampling evidence. Data needed: forensic inventory, video/audio of boarding, and sampling certificates. How it would change analysis: Strong evidence supports prosecution and detainment; weak or improperly documented evidence will force administrative release or dismissal and increase diplomatic fallout.",
+    "[EVIDENCE GAP] 1 finding(s) cited only commentary/analysis sources (tier 3) without primary legal authority and were downgraded from [LAW] to [INFERENCE].",
+    "[EVIDENCE GAP] 1 finding(s) lacked required verbatim authority snippets and were downgraded from [LAW] to [INFERENCE]. Evidence may be insufficient to support specific legal conclusions.",
+    "[EVIDENCE GAP] The precise incident coordinates and the specific Norwegian regulation cited for this detention are not provided in the record \u2014 resolution needed to determine whether the stop occurred inside contested FPZ, territorial sea, or Norwegian EEZ; operational implication: coordinates determine legal regime and permissible enforcement powers."
+  ],
+  "evidence_gaps": [
+    {
+      "gap_statement": "1 [LAW] finding(s) downgraded: missing verbatim authority snippet or citation.",
+      "significance": "Legal conclusions lack required format (verbatim quote + source citation). Decision-makers should treat these as analytical inferences, not binding legal positions.",
+      "resolution_hint": "Retrieve treaty text or statute provisions containing exact quoted language. Target primary authority documents (tier 1-2) for the instruments cited in the downgraded findings.",
+      "source": "law_format_check",
+      "gap_type": "FORMAT_VIOLATION"
+    },
+    {
+      "gap_statement": "1 [LAW] finding(s) relied solely on commentary/analysis sources (tier 3) with no primary legal authority cited.",
+      "significance": "Legal conclusions rest on secondary analysis rather than treaty text or statute provisions. Decision-makers should treat these as analytical inferences, not authoritative legal positions.",
+      "resolution_hint": "Search for primary authority (tier 1-2): treaty articles, federal statutes, executive orders, or binding regulations cited in the downgraded findings. finding[1] cited tiers [3]",
+      "source": "authority_tier",
+      "gap_type": "LOW_TIER_ONLY"
+    },
+    {
+      "gap_statement": "Key finding re-tagged to [GAP]: 1 finding(s) cited only commentary/analysis sources (tier 3) without primary legal authority and were downgraded from [L",
+      "significance": "This claim was not supported by any cited evidence and has been downgraded. Decision-makers should not rely on it without additional verification.",
+      "resolution_hint": "Retrieve authoritative sources that directly support this specific claim. Search for primary documents addressing: 1 finding(s) cited only commentary/analysis sources (tier 3) without primary leg",
+      "source": "unsupported_findings",
+      "gap_type": "UNSUPPORTED_CLAIM",
+      "related_finding_index": 8
+    },
+    {
+      "gap_statement": "Official primary (OP) sources are present but none are authored by US. Policy-position claims about US rely on third-party analysis/reporting.",
+      "significance": "Claims about US's policy positions cannot be verified against that nation's own official documents.",
+      "resolution_hint": "Retrieve official government documents from US (e.g., national strategy, policy statements, government websites).",
+      "source": "source_provenance",
+      "gap_type": "NO_OFFICIAL_PRIMARY"
+    }
+  ],
+  "temporal_context": {
+    "recency_score": 0.963,
+    "staleness_warnings": [],
+    "timeline": [
+      {
+        "date": "1976-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 1976",
+        "source": "evidence_11"
+      },
+      {
+        "date": "1976-12-17",
+        "precision": "day",
+        "type": "evidence_reference",
+        "label": "Evidence date: 1976-12-17",
+        "source": "evidence_11"
+      },
+      {
+        "date": "1977-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 1977",
+        "source": "evidence_0"
+      },
+      {
+        "date": "1998-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 1998",
+        "source": "evidence_5"
+      },
+      {
+        "date": "2001-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2001",
+        "source": "evidence_15"
+      },
+      {
+        "date": "2014-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2014",
+        "source": "evidence_11"
+      },
+      {
+        "date": "2018-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2018",
+        "source": "evidence_12"
+      },
+      {
+        "date": "2018-03-12",
+        "precision": "day",
+        "type": "evidence_reference",
+        "label": "Evidence date: March 12, 2018",
+        "source": "evidence_12"
+      },
+      {
+        "date": "2020-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2020",
+        "source": "evidence_12"
+      },
+      {
+        "date": "2020-01-30",
+        "precision": "day",
+        "type": "evidence_reference",
+        "label": "Evidence date: January 30, 2020",
+        "source": "evidence_12"
+      },
+      {
+        "date": "2021-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2021",
+        "source": "evidence_11"
+      },
+      {
+        "date": "2021-07-01",
+        "precision": "month",
+        "type": "evidence_reference",
+        "label": "Evidence date: July 2021",
+        "source": "evidence_11"
+      },
+      {
+        "date": "2021-07-26",
+        "precision": "day",
+        "type": "evidence_reference",
+        "label": "Evidence date: 26 July 2021",
+        "source": "evidence_11"
+      },
+      {
+        "date": "2023-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: The Svalbard Treaty does not give a Latvian shipping company the right to catch snow crab on the continental shelf outside Svalbard",
+        "source": "C438596e8bc"
+      },
+      {
+        "date": "2026-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone",
+        "source": "C02ad9da189"
+      }
+    ],
+    "temporal_range": {
+      "earliest": "1976-01-01",
+      "latest": "2021-07-26",
+      "span_days": 16643,
+      "span_years": 45.6
+    }
+  },
+  "defensibility_scorecard": {
+    "primary_authority_present": true,
+    "authority_mix": {
+      "tier1": 2,
+      "tier2": 3,
+      "tier3": 3
+    },
+    "source_perspective_mix": {
+      "analytical_secondary": 3,
+      "official_primary": 1,
+      "news_reporting": 1,
+      "unknown": 3
+    },
+    "has_official_primary": true,
+    "law_findings_before": 2,
+    "law_findings_after": 0,
+    "law_tag_downgrades": 1,
+    "law_tag_violations": 1,
+    "snippet_provenance_failures": 0,
+    "law_tier_downgrades": 1,
+    "claim_audit_unsupported_bluf": false,
+    "bluf_corrected": false,
+    "findings_corrected": 3,
+    "evidence_gaps_count": 3,
+    "instrument_detected": "Svalbard Treaty",
+    "instrument_hard_filter": false,
+    "authority_first_pass": 0,
+    "no_primary_authority_policy_applied": false,
+    "no_primary_authority_law_downgrades": 0,
+    "policy_authorship_coverage": 0.0,
+    "policy_assessments_total": 3,
+    "policy_assessments_grounded": 0
+  },
+  "trust_summary": {
+    "level": "Strong",
+    "authority_pct": 1.0,
+    "corroboration": {
+      "High": 0,
+      "Medium": 10,
+      "Low": 0
+    },
+    "freshness": {
+      "Fresh": 10,
+      "Aging": 0,
+      "Stale": 0
+    },
+    "coverage_pct": 1.0,
+    "tooltip": "Authority: 100% of assessments cite tier 1/2 sources \u00b7 Corroboration: 0H 10M 0L \u00b7 Freshness: 10F 0A 0S \u00b7 Evidence coverage: 100%"
+  },
+  "stakeholders": {
+    "allies": [
+      {
+        "country_a": "US",
+        "country_b": "Norway",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; US-Norway Supplementary Defense Cooperation Agreement (SDCA) signed 2021",
+        "citations": [
+          "C077c7bbef47"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Denmark",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; US defense cooperation with Denmark including Greenland",
+        "citations": [
+          "C3750a67cb19"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Canada",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; NORAD joint aerospace defense; Arctic cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Iceland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Keflavik base agreement; bilateral defense agreement",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Sweden",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies since 2024; Sweden joined NATO March 2024",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Finland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies since 2023; Finland joined NATO April 2023",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Sweden",
+        "relationship_type": "PARTNER",
+        "basis_text": "Nordic cooperation; Nordic Council members; Barents cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Denmark",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Nordic cooperation; Arctic Council cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Finland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Nordic cooperation; Barents Euro-Arctic Council",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Iceland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Nordic cooperation; Arctic Council cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "China",
+        "relationship_type": "PARTNER",
+        "basis_text": "Arctic cooperation; Northern Sea Route development; observer status Arctic Council",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Canada",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Arctic Council cooperation; Arctic Five coastal states",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Denmark",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; resolved Hans Island dispute 2022 (Tartupaluk Agreement); Arctic Five coastal states; Nordic-Canadian Arctic cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Sweden",
+        "relationship_type": "PARTNER",
+        "basis_text": "NATO allies; Arctic Council cooperation; bilateral clean energy and critical minerals partnership",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Finland",
+        "relationship_type": "PARTNER",
+        "basis_text": "NATO allies; Arctic Council cooperation; bilateral Arctic research cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Iceland",
+        "relationship_type": "PARTNER",
+        "basis_text": "NATO allies; Arctic Council cooperation; North Atlantic fisheries cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      }
+    ],
+    "opponents": [
+      {
+        "country_a": "US",
+        "country_b": "Russia",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing Arctic claims; sanctions following Ukraine invasion 2022; suspended Arctic Council cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Russia",
+        "relationship_type": "DISPUTE",
+        "basis_text": "Svalbard Treaty interpretation dispute; competing Barents Sea claims; fisheries enforcement disagreements; Barents Sea delimitation treaty 2010 provides limited cooperation framework despite tensions",
+        "citations": [
+          "C36a839e825"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "China",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing Arctic interests; US opposes China near-Arctic state claims",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Canada",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing continental shelf claims in Arctic Ocean; suspended Arctic Council cooperation post-2022; Northwest Passage sovereignty dispute (Canada: internal waters vs Russia: international strait precedent)",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Denmark",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing Lomonosov Ridge continental shelf claims; overlapping CLCS submissions; suspended Arctic Council cooperation post-2022",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Sweden",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Sweden joined NATO 2024 increasing tensions; Baltic Sea security competition; suspended Arctic Council cooperation post-2022",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Finland",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Finland joined NATO 2023; 1340km shared border; suspended Arctic Council cooperation post-2022; Russia terminated bilateral border cooperation agreements",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Iceland",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Suspended Arctic Council cooperation post-2022; Iceland hosts NATO air policing; Russia objected to Iceland hosting Allied military exercises",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      }
+    ]
+  },
+  "citations": [
+    "C02ad9da189",
+    "C03cb93ca06",
+    "C077c7bbef47",
+    "C36a839e825",
+    "C3750a67cb19",
+    "C392b5e136b",
+    "Cafbe8e8848"
+  ],
+  "citation_details": [
+    {
+      "source_id": "C02ad9da189",
+      "title": "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone",
+      "url": "https://arcticreview.no/index.php/arctic/article/download/1084/2572",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C36a839e825",
+      "title": "THE NORWEGIAN GOVERNMENT\u2019S",
+      "url": "https://www.regjeringen.no/globalassets/upload/ud/vedlegg/strategien.pdf",
+      "tier": "curated",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "C392b5e136b",
+      "title": "Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard",
+      "url": "https://en.highnorthnews.com/politics/victory-for-the-norwegian-state-in-the-case-of-snow-crab-fishing-off-svalbard/164158",
+      "tier": "curated",
+      "source_perspective": "news_reporting"
+    },
+    {
+      "source_id": "Cafbe8e8848",
+      "title": "The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+      "url": "https://www.thearcticinstitute.org/norwegian-svalbard-policy-respected-contested/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    }
+  ],
+  "reasoning_trace": [
+    {
+      "stage": "Claim Audit",
+      "model": "gpt-5-nano",
+      "thoughts": [
+        "6/20 claims fully unsupported; 8/20 are partial supports; none are fully SUPPORTED given the evidence provided."
+      ]
+    }
+  ],
+  "diagnostics": {
+    "total_ms": 135847,
+    "parse_ms": 4491,
+    "retrieval_ms": 8868,
+    "evaluation_ms": 50217,
+    "composition_ms": 70796,
+    "analysis_ms": 76762,
+    "countries": [
+      "Norway",
+      "US",
+      "Russia",
+      "Canada"
+    ],
+    "objectives_retrieved": 40,
+    "evidence_chunks": 16,
+    "assessments_total": 30,
+    "assessments_backfilled": 0,
+    "assessments_relevant": 10,
+    "violations_count": 3,
+    "conflicts_count": 0,
+    "gaps_count": 1,
+    "risk_level": "medium",
+    "risk_score": 0.339,
+    "re_search": false,
+    "re_search_score": 0.303,
+    "re_search_signals": {
+      "insufficient_weighted": 0.0,
+      "authority_gap": 0.562,
+      "instrument_mismatch": 0.438,
+      "source_diversity": 0.5
+    },
+    "claim_audit": "6/20 claims fully unsupported; 8/20 are partial supports; none are fully SUPPORTED given the evidence provided.",
+    "claim_audit_unsupported_bluf": false,
+    "claim_audit_corrected": false,
+    "evidence_gaps_added": 3,
+    "law_tag_violations": [
+      {
+        "index": 0,
+        "finding": "[LAW] \"Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelag",
+        "reasons": [
+          "snippet_too_long (22 words, max 20)"
+        ]
+      }
+    ],
+    "law_tag_downgrades": 1,
+    "snippet_provenance_checks": 1,
+    "snippet_provenance_failures": [],
+    "snippet_provenance_downgrades": 0,
+    "law_tier_checks": 1,
+    "law_tier_downgrades": 1,
+    "evidence_quality": {
+      "primary_authority_present": true,
+      "authority_mix": {
+        "tier1": 2,
+        "tier2": 3,
+        "tier3": 3
+      },
+      "unique_sources": 8,
+      "total_chunks": 16
+    },
+    "findings_corrected": 3,
+    "no_primary_authority_policy_applied": false,
+    "no_primary_authority_law_downgrades": 0,
+    "defensibility_scorecard_summary": "LAW 0/2 survived | Primary authority: yes | OP sources: yes | Policy coverage: 0% (0/3) | Gaps: 3 | BLUF corrected: no",
+    "evidence_gaps_total": 4,
+    "evidence_gaps_by_source": {
+      "law_format_check": 1,
+      "authority_tier": 1,
+      "unsupported_findings": 1,
+      "source_provenance": 1
+    },
+    "evidence_gaps_by_type": {
+      "FORMAT_VIOLATION": 1,
+      "LOW_TIER_ONLY": 1,
+      "UNSUPPORTED_CLAIM": 1,
+      "NO_OFFICIAL_PRIMARY": 1
+    },
+    "evidence_gaps_summary": "4 total | authority_tier:1, law_format_check:1, source_provenance:1, unsupported_findings:1",
+    "recency_score": 0.963,
+    "staleness_warnings_count": 0,
+    "numerical_issues": [
+      {
+        "number": "392",
+        "context": "s asserting treaty language and interpretation) [C392b5e136b, C36a839e825].\n- Norway FPZ / 1977 Fisheri",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "136",
+        "context": "rting treaty language and interpretation) [C392b5e136b, C36a839e825].\n- Norway FPZ / 1977 Fisheries Pro",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "839",
+        "context": "ty language and interpretation) [C392b5e136b, C36a839e825].\n- Norway FPZ / 1977 Fisheries Protection Zo",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "825",
+        "context": "anguage and interpretation) [C392b5e136b, C36a839e825].\n- Norway FPZ / 1977 Fisheries Protection Zone m",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "839",
+        "context": "s law (domestic basis for quota enforcement) [C36a839e825, C66de1bc4fa].\n- UNCLOS: Coastal state enforc",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "825",
+        "context": "w (domestic basis for quota enforcement) [C36a839e825, C66de1bc4fa].\n- UNCLOS: Coastal state enforcemen",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "66",
+        "context": "estic basis for quota enforcement) [C36a839e825, C66de1bc4fa].\n- UNCLOS: Coastal state enforcement rig",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "884",
+        "context": "relevant to rights of third-state vessels [Cafbe8e8848, C02ad9da189].\n- Consular access obligations (VC",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "189",
+        "context": "ghts of third-state vessels [Cafbe8e8848, C02ad9da189].\n- Consular access obligations (VCCR) and genera",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "189",
+        "context": "ural standards implied in case material] [C02ad9da189].\n\nLEGAL ANALYSIS: Norway\u2019s domestic FPZ and enfo",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "839",
+        "context": "ished for fisheries management outside 12 nm [C36a839e825, C02ad9da189]. The stronger interpretation ba",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "825",
+        "context": "d for fisheries management outside 12 nm [C36a839e825, C02ad9da189]. The stronger interpretation based",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "189",
+        "context": "es management outside 12 nm [C36a839e825, C02ad9da189]. The stronger interpretation based on the availa",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "189",
+        "context": "ometimes escorting by flag-state vessels [C02ad9da189]. If Norway detains crew for extended periods, th",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "839",
+        "context": "the archipelago and the territorial waters.\" [C36a839e825] \u2014 Norway\u2019s stated interpretive position supp",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "825",
+        "context": "archipelago and the territorial waters.\" [C36a839e825] \u2014 Norway\u2019s stated interpretive position supplies",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "392",
+        "context": "y contains the principle of equal treatment of\" [C392b5e136b] \u2014 The Svalbard Treaty\u2019s equal-treatment c",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "136",
+        "context": "ains the principle of equal treatment of\" [C392b5e136b] \u2014 The Svalbard Treaty\u2019s equal-treatment clause",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "189",
+        "context": "est and prepare legal/political briefing [C02ad9da189; C392b5e136b]. [INFERENCE] Norway\u2019s choice to mai",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "392",
+        "context": "d prepare legal/political briefing [C02ad9da189; C392b5e136b]. [INFERENCE] Norway\u2019s choice to maintain",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "136",
+        "context": "are legal/political briefing [C02ad9da189; C392b5e136b]. [INFERENCE] Norway\u2019s choice to maintain a FPZ",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "839",
+        "context": "nd non-discrimination to withstand challenge [C36a839e825; Cafbe8e8848]. [FACT] Norway has precedent in",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "825",
+        "context": "on-discrimination to withstand challenge [C36a839e825; Cafbe8e8848]. [FACT] Norway has precedent in dom",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "884",
+        "context": "ation to withstand challenge [C36a839e825; Cafbe8e8848]. [FACT] Norway has precedent in domestic courts",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "438",
+        "context": "ving judicial review if procedures are followed [C438596e8bc]. [GAP] The precise incident coordinates a",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "596",
+        "context": "g judicial review if procedures are followed [C438596e8bc]. [GAP] The precise incident coordinates and",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "884",
+        "context": "easures that invite multilateral disputes [Cafbe8e8848]. [GAP] 1 finding(s) lacked required verbatim au",
+        "type": "UNVERIFIED_STATISTIC"
+      }
+    ],
+    "temporal_issues": [
+      {
+        "type": "TEMPORAL_MISMATCH",
+        "term": "current",
+        "max_evidence_year": 2021,
+        "current_year": 2026,
+        "context": "and legal rationale for creating the 1977 FPZ and underpins current enforcement; operational implication: Norway can lawfully r",
+        "severity": "medium"
+      }
+    ],
+    "cost": {
+      "total_input_tokens": 73695,
+      "total_output_tokens": 13880,
+      "total_cost_usd": 0.031909,
+      "llm_calls": 14,
+      "breakdown": [
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 9642,
+          "output_tokens": 259,
+          "cost_usd": 0.001068
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 3144,
+          "output_tokens": 229,
+          "cost_usd": 0.000406
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 3144,
+          "output_tokens": 609,
+          "cost_usd": 0.000558
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 3144,
+          "output_tokens": 944,
+          "cost_usd": 0.000692
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5776,
+          "output_tokens": 874,
+          "cost_usd": 0.002782
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5754,
+          "output_tokens": 968,
+          "cost_usd": 0.002888
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5791,
+          "output_tokens": 1456,
+          "cost_usd": 0.003485
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5671,
+          "output_tokens": 523,
+          "cost_usd": 0.002329
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5672,
+          "output_tokens": 347,
+          "cost_usd": 0.002118
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5725,
+          "output_tokens": 872,
+          "cost_usd": 0.002764
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5508,
+          "output_tokens": 596,
+          "cost_usd": 0.002368
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5601,
+          "output_tokens": 598,
+          "cost_usd": 0.002398
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5560,
+          "output_tokens": 4736,
+          "cost_usd": 0.007351
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 3563,
+          "output_tokens": 869,
+          "cost_usd": 0.000704
+        }
+      ]
+    }
+  },
+  "source_manifest": {
+    "total_sources": 8,
+    "total_chunks": 16,
+    "tier_mix": {
+      "curated": 8
+    },
+    "max_evidence_year": 2026,
+    "country_coverage": {
+      "Norway": {
+        "count": 8,
+        "tiers": {
+          "curated": 8
+        },
+        "max_year": 2026
+      }
+    },
+    "sources": [
+      {
+        "source_id": "C02ad9da189",
+        "title": "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:43:52.185216+00:00"
+      },
+      {
+        "source_id": "C36a839e825",
+        "title": "THE NORWEGIAN GOVERNMENT\u2019S",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "official_primary",
+        "last_checked": "2026-02-25T00:44:28.055000+00:00"
+      },
+      {
+        "source_id": "Cafbe8e8848",
+        "title": "The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-27T08:18:28.669484+00:00"
+      },
+      {
+        "source_id": "C392b5e136b",
+        "title": "Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "news_reporting",
+        "last_checked": "2026-02-27T16:31:44.329477+00:00"
+      },
+      {
+        "source_id": "C66de1bc4fa",
+        "title": "Norway\u2019s Arctic Policy: High North, Low Tension? | Springer Nature Link",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "unknown",
+        "last_checked": "2026-02-25T00:44:02.832100+00:00"
+      },
+      {
+        "source_id": "L7c02aa0335",
+        "title": "A Unique International Problem\u2019: The Svalbard Treaty, Equal Enjoyment, and Terra Nullius: Lessons of Territorial Temptation from History",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "unknown",
+        "last_checked": "2026-02-27T16:32:00.773094+00:00"
+      },
+      {
+        "source_id": "Cf8c20f4803",
+        "title": "The Snow Crab Dispute in Svalbard | ASIL",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:44:32.252931+00:00"
+      },
+      {
+        "source_id": "C438596e8bc",
+        "title": "The Svalbard Treaty does not give a Latvian shipping company the right to catch snow crab on the continental shelf outside Svalbard",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "unknown",
+        "last_checked": "2026-02-25T00:44:41.911036+00:00"
+      }
+    ]
+  },
+  "run_manifest": {
+    "run_id": "0b2aa9fcb1084522",
+    "timestamp": "2026-03-04T20:43:05",
+    "git_sha": "91f638d",
+    "models": {
+      "evaluator": "gpt-5-mini",
+      "composer": "gpt-5-mini"
+    },
+    "config": {
+      "scenario_timeout_s": 240.0,
+      "rerank_enabled": true,
+      "claim_audit_enabled": true,
+      "max_chunks": 20,
+      "max_obj_per_country": 15,
+      "min_confidence": 0.4,
+      "eval_concurrency": 3,
+      "eval_batch_size": 4,
+      "db_path": "/Users/gyanasai/Desktop/Capstone/data/curated.db",
+      "risk_profile": "balanced",
+      "use_web": false
+    },
+    "evidence": {
+      "source_ids": [
+        "C02ad9da189",
+        "C36a839e825",
+        "C392b5e136b",
+        "C438596e8bc",
+        "C66de1bc4fa",
+        "Cafbe8e8848",
+        "Cf8c20f4803",
+        "L7c02aa0335"
+      ],
+      "chunk_ids": [
+        "C02ad9da189:C1",
+        "C02ad9da189:C19",
+        "C02ad9da189:C20:S4",
+        "C02ad9da189:C24",
+        "C36a839e825:P17:C1",
+        "C392b5e136b:C1",
+        "C392b5e136b:C2",
+        "C392b5e136b:C3",
+        "C438596e8bc:C2:S1",
+        "C66de1bc4fa:C15:S5",
+        "Cafbe8e8848:C2",
+        "Cafbe8e8848:C3",
+        "Cafbe8e8848:C4",
+        "Cf8c20f4803:C1",
+        "Cf8c20f4803:C5",
+        "L7c02aa0335:C69"
+      ],
+      "total_sources": 8,
+      "total_chunks": 16
+    },
+    "trust_summary": "Strong"
+  },
+  "evidence_sources": [
+    {
+      "source_id": "C02ad9da189",
+      "title": "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone",
+      "url": "https://arcticreview.no/index.php/arctic/article/download/1084/2572",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C36a839e825",
+      "title": "THE NORWEGIAN GOVERNMENT\u2019S",
+      "url": "https://www.regjeringen.no/globalassets/upload/ud/vedlegg/strategien.pdf",
+      "tier": "curated",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "Cafbe8e8848",
+      "title": "The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+      "url": "https://www.thearcticinstitute.org/norwegian-svalbard-policy-respected-contested/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C392b5e136b",
+      "title": "Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard",
+      "url": "https://en.highnorthnews.com/politics/victory-for-the-norwegian-state-in-the-case-of-snow-crab-fishing-off-svalbard/164158",
+      "tier": "curated",
+      "source_perspective": "news_reporting"
+    },
+    {
+      "source_id": "C66de1bc4fa",
+      "title": "Norway\u2019s Arctic Policy: High North, Low Tension? | Springer Nature Link",
+      "url": "https://link.springer.com/chapter/10.1007/978-981-16-9616-9_11",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "L7c02aa0335",
+      "title": "A Unique International Problem\u2019: The Svalbard Treaty, Equal Enjoyment, and Terra Nullius: Lessons of Territorial Temptation from History",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/A Unique International Problem__ The Svalbard Treaty Equal Enjoy.pdf",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Cf8c20f4803",
+      "title": "The Snow Crab Dispute in Svalbard | ASIL",
+      "url": "https://www.asil.org/insights/volume/24/issue/4/snow-crab-dispute-svalbard",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C438596e8bc",
+      "title": "The Svalbard Treaty does not give a Latvian shipping company the right to catch snow crab on the continental shelf outside Svalbard",
+      "url": "https://www.domstol.no/en/supremecourt/rulings/2023/supreme-court-civil-cases/HR-2023-491-P",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    }
+  ],
+  "evidence_chunks": [
+    {
+      "source_id": "C36a839e825",
+      "text": "[THE NORWEGIAN GOVERNMENT\u2019S] Norway\u2019s position has always been that the treaty, in accordance with its wording, only applies to the archipelago and the territorial waters. With potential economic interests in mind, other states have claimed that the treaty also applies to maritime areas outside the territorial waters. This was one of the reasons why Nor - way decided in 1977 until further notice to establish a fisheries pro - tection zone rather than a full eco - nomic zone. [...] This was one of the reasons why Nor - way decided in 1977 until further notice to establish a fisheries pro - tection zone rather than a full eco - nomic zone. One of the purposes was to ensure the protection and sound management of the living resources. The Norwegian management regime in the Fisheries Protection Zone has generally been com - plied with in practice. However, Norway\u2019s right to regulate fishing and exercise jurisdiction over the continental shelf in this area is not undisputed. [...] The Norwegian management regime in the Fisheries Protection Zone has generally been com - plied with in practice. However, Norway\u2019s right to regulate fishing and exercise jurisdiction over the continental shelf in this area is not undisputed. For example, Spain, Iceland and Russia have disputed this right with reference to the pro - visions of the Spitsbergen Treaty.Norway\u2019s position is clear and has a firm basis in international law: as a coastal state we have the right to unilaterally establish maritime zones around Svalbard, and an obligation to prevent over-exploita - tion of the fisheries resources. [...] zones around Svalbard, and an obligation to prevent over-exploita - tion of the fisheries resources. Norway will continue to fulfil its responsibility in a transparent and predictable way. We expect other actors to comply with national and international rules and regulations. The High North is at the top of our foreign policy agenda, and we will seek the support of our allies and partners to ensure that Norway is able to address the real challenges we are facing in the High North.",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone Andreas \u00d8sthagen * Research Fellow, Fridtjof Nansen Institute, Oslo, Norway; PhD-candidate, University of British Columbia, Vancouver, Canada Abstract In 1977, Norway established a maritime Fisheries Protection Zone (FPZ) around Svalbard, yet avoided claiming an outright Exclusive Economic Zone (EEZ). A dispute with Russia over the status of the Zone arose. [...] A dispute with Russia over the status of the Zone arose. In the late 1990s, Norwegian enforcement of fisheries regulations became stricter, as fish stocks were in decline. This led the Norwegian Coast Guard to attempt to arrest Russian fishing vessels on several occasions, resulting in reactions from Russian fishermen, as well as officials in Murmansk and Moscow. In 1998, 2001, 2005, and 2011 specifically, incidents had the potential to escalate beyond a fisheries issue. [...] In 1998, 2001, 2005, and 2011 specifically, incidents had the potential to escalate beyond a fisheries issue. Today, an event in the maritime zone is of concern to both Norwegian and Russian authorities. Given the potential volatility of events in the FPZ, how do Norway and Russia manage to avoid escalation in the case of a crisis? [...] Today, an event in the maritime zone is of concern to both Norwegian and Russian authorities. Given the potential volatility of events in the FPZ, how do Norway and Russia manage to avoid escalation in the case of a crisis? Whereas previous scholarly work has explicitly focused on the legal status of Svalbard and its maritime zones, or looked at how Norway manages fisheries in cooperation with Russia, this article brings forth new knowledge by examining the specific incidents in the Zone and placing these in the wider context of conflict theory.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] The captain resisted the arrest and kept in dialogue with a Russian state vessel, which was nearby. Eventually Sapphire II was towed to Troms\u00f8 and charged, albeit with the Russian state vessel tailing until they reached the Norwegian EEZ. 97 In the Russian media, there were strong reactions against what was described as aggressive and discriminatory behaviour by the Norwegian Coast Guard toward Russian vessels. 98 Russia also delivered a protest to the Norwegian Embassy in Moscow. [...] 97 In the Russian media, there were strong reactions against what was described as aggressive and discriminatory behaviour by the Norwegian Coast Guard toward Russian vessels. 98 Russia also delivered a protest to the Norwegian Embassy in Moscow. This in turn influenced the Joint Fisheries Commission in 2011 and 2012, hampering negotiations on quotas and access. [...] 98 Russia also delivered a protest to the Norwegian Embassy in Moscow. This in turn influenced the Joint Fisheries Commission in 2011 and 2012, hampering negotiations on quotas and access. In the end, however, the two countries reached agreement on procedures for enforcing the ban on discarding fish, and worked on more harmonised guidelines for inspecting fisheries. 99 Since Sapphire II, there have been no similar arrests made of Russian fishing vessels in the FPZ.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Cafbe8e8848",
+      "text": "[The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute \u2013 Center for Circumpolar Security Studies] Norway does not have exclusive fishing rights in this zone but administers the distribution of fishing quotas to other countries. The distribution of quotas is based on the traditional fishing in the area, which means that countries such as Russia and Iceland receive a fair share of the licenses. Russia has for the most part respected the regulations of the FPZ but officially holds that Norway is violating the Svalbard Treaty with the FPZ. [...] Russia has for the most part respected the regulations of the FPZ but officially holds that Norway is violating the Svalbard Treaty with the FPZ. Nevertheless, the Norwegian Coast Guard has on several occasions arrested Russian fishing vessels for violations of the regulations, such as illegal dumping of fish or using illegal fishing equipment , which in turn has led to protests from Russian officials. Other countries have protested the FPZ as well. [...] Other countries have protested the FPZ as well. The EU, Iceland, the UK and Spain all hold that the Svalbard Treaty applies outside territorial waters and on the continental shelf. In 2016 the EU notified Norway that the European Commission had distributed licenses to fish snow crab around Svalbard . This lead to protests from Norway, and the Norwegian minister of fisheries said that \u201c we will not give up one single crab \u201d. The Norwegian Coast Guard then arrested a Lithuanian trawler with an EU license. [...] This lead to protests from Norway, and the Norwegian minister of fisheries said that \u201c we will not give up one single crab \u201d. The Norwegian Coast Guard then arrested a Lithuanian trawler with an EU license. Following these events, Baltic fishermen have tried to bring the case to the European Free Trade Association\u2019s (EFTA) surveillance authority, but were rejected. Latvia has threatened to take the case to the international court in The Hague . Does Svalbard have its own continental shelf? [...] Following these events, Baltic fishermen have tried to bring the case to the European Free Trade Association\u2019s (EFTA) surveillance authority, but were rejected. Latvia has threatened to take the case to the international court in The Hague . Does Svalbard have its own continental shelf? Not only fishing in the area around Svalbard has been contested. In 2015 Norway opened new blocks for oil and gas in the northern part of the Barents Sea, which was met with protests from Russia.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] Tensions between Norway and Russia have arisen in connection with Norwegian arrests of Russian vessels in the FPZ, and the potential escalation that can occur from a fisheries incident to a state-state incident. It is customary that Russian fishing vessels inspected by the Norwegian Coast Guard in the FPZ refuse to sign the inspection documents as a gesture to highlight Russia\u2019s refusal to recognize Norwegian authority in the Zone \u2013 although they allow the Norwegian Coast Guard to perform inspections of the vessels. [...] y in the Zone \u2013 although they allow the Norwegian Coast Guard to perform inspections of the vessels. 73 The Russian Coast Guard has, on occasion, suggested that Norway and Russia conduct joint fisheries inspections in the FPZ around Svalbard. 74 Such cooperation would, however, challenge Norwegian sovereignty and authority in the FPZ, and the Norwegian Government has declined all such proposals. [...] 73 The Russian Coast Guard has, on occasion, suggested that Norway and Russia conduct joint fisheries inspections in the FPZ around Svalbard. 74 Such cooperation would, however, challenge Norwegian sovereignty and authority in the FPZ, and the Norwegian Government has declined all such proposals. 75 Up until the turn of the millennium, Norwegian enforcement of fisheries regulation in the FPZ was relatively constrained compared to the Norwegian EEZ. [...] 75 Up until the turn of the millennium, Norwegian enforcement of fisheries regulation in the FPZ was relatively constrained compared to the Norwegian EEZ. 76 In the late 1990s, however, scientists reported that fish stocks were in decline and quotas had to be reduced to achieve sustainable fisheries. 77 Calculations show that in the period 2002-2005 alone, Russian fishing vessels exceeded their quotas in the Barents Sea by around 100 000 tons annually. [...] 77 Calculations show that in the period 2002-2005 alone, Russian fishing vessels exceeded their quotas in the Barents Sea by around 100 000 tons annually. 78 At the same time, the Norwegian Coast Guard Act (Kystvaktloven) was passed in 1997, with an increased focus on competence enabling measures in the Coast Guard. 79 From around 2000 onwards, there was a shift in enforcement policy in the FPZ.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] 80 The first arrest of a Russian fishing vessel that marked a more stringent enforcement regime came in 1998, with the attempted arrest of the Novokuybyshevsk . Parts of the Barents Sea were closed for fisheries in 1998 due to concerns over unsustainable fishing, and the vessel was found to be in violation of several regulations.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C392b5e136b",
+      "text": "[Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard] Norway and the EU Norway and the EU have long disagreed since the union allocated quotas for the fishing of snow crabs in the protection zone around Svalbard. The EU believes that European vessels have the same right to catch snow crabs as Norwegian vessels . According to sea law, other countries cannot give their vessels license for snow crab fishing on the Norwegian continental shelf without Norway's consent. [...] The EU believes that European vessels have the same right to catch snow crabs as Norwegian vessels . According to sea law, other countries cannot give their vessels license for snow crab fishing on the Norwegian continental shelf without Norway's consent. In other words, EU vessels may only catch snow crab on the Norwegian shelf if they have been given quotas for this through the bilateral fishery agreements between Norway and the EU. [...] In other words, EU vessels may only catch snow crab on the Norwegian shelf if they have been given quotas for this through the bilateral fishery agreements between Norway and the EU. The Latvian ship \"Senator\", owned by SIA North STAR Ltd, was arrested for illegal snow crab fishing on the continental shelf in the Loop Hole in the Barents Sea. The cred indicated that they had been given permission to fish in the area by the EU.",
+      "source_perspective": "news_reporting"
+    },
+    {
+      "source_id": "C392b5e136b",
+      "text": "[Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard] The Svalbard Treaty from 1920 provides Norway with full sovereignty over Svalbard. At the same time, the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters 12 nautical miles from land. [...] At the same time, the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters 12 nautical miles from land. The fishing protection zone around Svalbard.(Excerpt from the Norwegian Mappin Authority overview of Norway's maritime borders) Norwegian authorities still believe the equal treatment principle of the Svalbard Treaty to only apply to the land area and the territorial waters twelve nautical miles from land. [...] rd Treaty to only apply to the land area and the territorial waters twelve nautical miles from land. In the waters beyond, the law of the sea applies. It gives Norway sovereign rights to the resources that may be in the sea and on the Svalbard shelf: minerals, oil, fish, and crab, noted by Svalbardposten. [...] In the waters beyond, the law of the sea applies. It gives Norway sovereign rights to the resources that may be in the sea and on the Svalbard shelf: minerals, oil, fish, and crab, noted by Svalbardposten. Specifically, the Latvian shipping company maintains that the Svalbard Treaty's Article 2 and 3 also applies to the continental shelf off Svalbard and that the decision and the Norwegian regulation is therefore in conflict with the equal treatment principle of the Svalbard Treaty, writes the Supreme Court on their website.",
+      "source_perspective": "news_reporting"
+    },
+    {
+      "source_id": "C392b5e136b",
+      "text": "[Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard] In practice, the Norwegian regulation entails that only Norwegian vessels are allowed to catch snow crab on the continental shelf, states the Supreme Court. The case, which began in January, concerned the validity of the Ministry of Trade, Industry, and Fisheries' rejection. The central issue was whether the decision and regulations on the ban on catching snow crabs were in conflict with the Svalbard Treaty. The Svalbard Treaty from 1920 provides Norway with full sovereignty over Svalbard. [...] The central issue was whether the decision and regulations on the ban on catching snow crabs were in conflict with the Svalbard Treaty. The Svalbard Treaty from 1920 provides Norway with full sovereignty over Svalbard. At the same time, the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters 12 nautical miles from land. [...] The Svalbard Treaty from 1920 provides Norway with full sovereignty over Svalbard. At the same time, the treaty contains the principle of equal treatment of citizens from the treaty countries on the archipelago and its territorial waters 12 nautical miles from land. The fishing protection zone around Svalbard.(Excerpt from the Norwegian Mappin Authority overview of Norway's maritime borders) Norwegian authorities still believe the equal treatment principle of the Svalbard Treaty to only apply to the land area and the territorial waters twelve nautical miles from land.",
+      "source_perspective": "news_reporting"
+    },
+    {
+      "source_id": "C438596e8bc",
+      "text": "[The Svalbard Treaty does not give a Latvian shipping company the right to catch snow crab on the continental shelf outside Svalbard] The Directorate of Fisheries rejected the application, and the Ministry of Trade, Industry and Fisheries dismissed the subsequent appeal. The basis for the decision was that only Norwegian nationals and vessels were entitled to catch snow crab on the Norwegian continental shelf. SIA North Star Ltd. contends that the decision as well as the Norwegian Snow Crab Regulations are incompatible with the provisions on equality set forth in Articles 2 and 3 of the Svalbard Treaty.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Cafbe8e8848",
+      "text": "[The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute \u2013 Center for Circumpolar Security Studies] The Norwegian government interprets the Svalbard Treaty literally and thus argues that because the area outside the territorial waters is not mentioned, the Treaty does not apply there. Fisheries protection zone \u2013 respected and contested Despite the Norwegian government\u2019s claim that it has the full right to a full exclusive economic zone around Svalbard, it has not established one thus far. [...] Fisheries protection zone \u2013 respected and contested Despite the Norwegian government\u2019s claim that it has the full right to a full exclusive economic zone around Svalbard, it has not established one thus far. Instead, in 1977, Norway established a so-called temporary fisheries protection zone (FPZ) of 200 nautical miles around Svalbard in order to protect the living marine resources in the ocean and to regulate fishing sustainably. [...] Instead, in 1977, Norway established a so-called temporary fisheries protection zone (FPZ) of 200 nautical miles around Svalbard in order to protect the living marine resources in the ocean and to regulate fishing sustainably. Norway\u2019s rights in the FPZ are limited compared to a full exclusive economic zone. Norway does not have exclusive fishing rights in this zone but administers the distribution of fishing quotas to other countries.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C66de1bc4fa",
+      "text": "[Norway\u2019s Arctic Policy: High North, Low Tension? | Springer Nature Link] Norwegian Ministry of Trade Industry and Fisheries. (1976). Lov Om Norges \u00d8konomiske Sone (\u00d8konomiske Soneloven) [Law on Norway\u2019s Economic Zone]. https://lovdata.no/dokument/NL/lov/1976-12-17-91 . Accessed 26 July 2021. Norwegian Ministry of Trade Industry and Fisheries. (2014). Fiskevernsonen Ved Svalbard Og Fiskerisonen Ved Jan Mayen [Fisheries protection zone around Svalbard and fisheries zone around Jan Mauen].",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Cf8c20f4803",
+      "text": "[The Snow Crab Dispute in Svalbard | ASIL] Under Article 263 of the TFEU, it sought the annulment of the Commission's position of March 12, 2018. By Order of January 30, 2020, the General Court declared the case inadmissible because the March 12, 2018, position had no \"legally binding nature . . . with the result that it is not a challengeable act for the purposes of Article 263 TFEU.\" [8] The decision of the General Court fails to resolve the impasse in which European economic operators wishing to catch snow crab in the Svalbard area find themselves: on the one hand, Council Regulations allow them to fish for snow crabs under permits from Member States, while on the other hand, Norwegian law exposes them to immobilization and sanctions. [...] Member States, while on the other hand, Norwegian law exposes them to immobilization and sanctions. Thus, the Council Regulations renewing the fishing opportunities to catch snow crab on an annual basis seem to have a protective purpose only. Through these Regulations, the Union periodically reaffirms its interpretation of the Svalbard Treaty and safeguards its legal position. [...] Thus, the Council Regulations renewing the fishing opportunities to catch snow crab on an annual basis seem to have a protective purpose only. Through these Regulations, the Union periodically reaffirms its interpretation of the Svalbard Treaty and safeguards its legal position. But these Regulations do not offer economic operators a real possibility to catch snow crab, considering the risks they face under Norwegian law. Would a Judicial Settlement be Possible? [...] But these Regulations do not offer economic operators a real possibility to catch snow crab, considering the risks they face under Norwegian law. Would a Judicial Settlement be Possible? It is likely that Norway and the EU will carry on their negotiations on the subject. Should these negotiations not succeed, it may be possible to bring the dispute before an international tribunal.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Cafbe8e8848",
+      "text": "[The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute \u2013 Center for Circumpolar Security Studies] The Norwegian Coast Guard then arrested a Lithuanian trawler with an EU license. Following these events, Baltic fishermen have tried to bring the case to the European Free Trade Association\u2019s (EFTA) surveillance authority, but were rejected. Latvia has threatened to take the case to the international court in The Hague . Does Svalbard have its own continental shelf? Not only fishing in the area around Svalbard has been contested. [...] Latvia has threatened to take the case to the international court in The Hague . Does Svalbard have its own continental shelf? Not only fishing in the area around Svalbard has been contested. In 2015 Norway opened new blocks for oil and gas in the northern part of the Barents Sea, which was met with protests from Russia. [...] Does Svalbard have its own continental shelf? Not only fishing in the area around Svalbard has been contested. In 2015 Norway opened new blocks for oil and gas in the northern part of the Barents Sea, which was met with protests from Russia. Russia claims that some of these blocks are on the continental shelf of Svalbard, and that Norway therefore violates the Svalbard Treaty by opening these blocks without any consultations with the contracting parties.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Cf8c20f4803",
+      "text": "[The Snow Crab Dispute in Svalbard | ASIL] General Context: Disagreement on the Scope of the Svalbard Treaty Norway undertook to regulate the catch of snow crab around the Svalbard archipelago with a Decree adopted in 2014. [2] The Decree generally bans the catch of snow crab (Article 1) while allowing for exemptions for vessels owning a license under the Norwegian Participation Act (Article 2). [3] Article 5 of the Participation Act excludes non-residents and foreign companies from the possibility to obtain a license. [...] [3] Article 5 of the Participation Act excludes non-residents and foreign companies from the possibility to obtain a license. The conformity of these regulations to the Svalbard Treaty has been challenged by the European Union and some states parties. Norway and other parties to the Svalbard Treaty disagree on the scope of the treaty. Although it grants Norway sovereignty over the archipelago, the treaty safeguards certain rights to the other parties on a non-discriminatory basis. [...] Norway and other parties to the Svalbard Treaty disagree on the scope of the treaty. Although it grants Norway sovereignty over the archipelago, the treaty safeguards certain rights to the other parties on a non-discriminatory basis. In particular, Article 2 provides that \"Ships and nationals of all the High Contracting Parties shall enjoy equally the rights of fishing and hunting [in the Archipelago] and [its] territorial waters.\" In other words, these activities may not be subject to discriminatory regulation by Norway.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "L7c02aa0335",
+      "text": "[92. See generally Geir H\u00f8nneland, Fisheries in the Svalbard Zone: Legality, Legitimacy and] Compliance, in T HE LAW OF THE SEA AND POLAR MARITIME DELIMITATION AND JURISDICTION 317\u2013 36 (Alex G. Oude Elferink & Donald R. Rothwell eds., 2001); Wolf, supra note 24, at 22. There are some complaints that Norway has turned something of a blind eye to Russian laxity with regard to its reported catch. Id. at 25. Russian authorities refuse to accept Norwegian managerial sovereignty in the Svalbard zone and refuse to submit and sign inspection reports to the Norwegian Fisheries Directorate in Bergen. [...] Id. at 25. Russian authorities refuse to accept Norwegian managerial sovereignty in the Svalbard zone and refuse to submit and sign inspection reports to the Norwegian Fisheries Directorate in Bergen. See Tiller & Nyman, supra note 69, at 145 \u201346. For tabulated instances of Russian challenges to Norwegian sovereignty in the Svalbard FPZ, see id . at 146.",
+      "source_perspective": "unknown"
+    }
+  ],
+  "mode": "interactive"
+}

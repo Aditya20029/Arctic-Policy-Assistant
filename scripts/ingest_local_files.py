@@ -13,10 +13,13 @@ import argparse
 import datetime
 import hashlib
 import io
+import logging
 import os
 import re
 import sqlite3
 import sys
+
+log = logging.getLogger(__name__)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -156,8 +159,8 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
                     "SELECT canonical_url FROM sources WHERE tier = 'local'"
                 ).fetchall() if r[0]
             }
-        except Exception:
-            pass
+        except Exception as e:
+            log.warning("Failed to query existing local sources from DB: %s", e)
 
     files = []
     for fname in sorted(os.listdir(local_dir)):

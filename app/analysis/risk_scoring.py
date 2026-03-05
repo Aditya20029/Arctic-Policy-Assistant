@@ -10,10 +10,19 @@ Dimensions: sovereignty, treaty, military, maritime, environmental, diplomatic, 
 Upgrade (Tier 1.1): weighted keywords (high-signal terms score more), confidence-weighted
 conflict aggregation (low-confidence CONFLICTs contribute less), and richer per-dimension
 rationale strings.
+
+Tier 1.2: Commander's intent / risk tolerance presets (conservative/balanced/aggressive)
+with per-dimension traffic-light banding (green/amber/red) and DIME-FIL grouping.
+
+Tier 1.3: Evidence-aware risk dampening (March 2026).
+Each risk dimension gets a per-dimension evidence sufficiency profile. Dimensions with
+weak evidence (DECLINE) are dampened so they don't show red when there's no real evidence
+behind the claim. Principle: "Strong claims require strong evidence."
 """
 import re
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Literal
 
 
 class RiskLevel(str, Enum):
@@ -21,6 +30,166 @@ class RiskLevel(str, Enum):
     MEDIUM = "medium"
     HIGH = "high"
     CRITICAL = "critical"
+
+
+class RiskBand(str, Enum):
+    """Traffic-light band for a risk dimension under a given tolerance."""
+    GREEN = "green"
+    AMBER = "amber"
+    RED = "red"
+
+
+# ── Commander's Intent / Risk Tolerance Presets ──────────────────
+# Each preset defines (t1, t2) thresholds:
+#   score < t1 → GREEN,  t1 ≤ score < t2 → AMBER,  score ≥ t2 → RED
+RISK_PRESETS: dict[str, dict] = {
+    "conservative": {"t1": 0.25, "t2": 0.45, "label": "Conservative", "description": "Lower thresholds — flags risk early."},
+    "balanced":     {"t1": 0.35, "t2": 0.55, "label": "Balanced",     "description": "Standard thresholds for routine planning."},
+    "aggressive":   {"t1": 0.45, "t2": 0.65, "label": "Aggressive",   "description": "Higher tolerance — only flags severe risk."},
+}
+
+# ── DIME-FIL Dimension Grouping ────────────────────────────────
+# Maps our 8 internal dimensions to DIME-FIL categories for display.
+DIME_FIL_MAP: dict[str, dict[str, str]] = {
+    "diplomatic":    {"dime_fil": "D", "label": "Diplomatic"},
+    "cascade":       {"dime_fil": "I", "label": "Information / Cross-domain"},
+    "military":      {"dime_fil": "M", "label": "Military"},
+    "economic":      {"dime_fil": "E", "label": "Economic"},
+    "sovereignty":   {"dime_fil": "L", "label": "Legal / Sovereignty"},
+    "treaty":        {"dime_fil": "L", "label": "Legal / Treaty"},
+    "maritime":      {"dime_fil": "L", "label": "Legal / Maritime"},
+    "environmental": {"dime_fil": "E", "label": "Environmental"},
+}
+
+
+def _band_for_score(score: float, t1: float, t2: float) -> RiskBand:
+    """Classify a score into a traffic-light band given thresholds."""
+    if score < t1:
+        return RiskBand.GREEN
+    if score < t2:
+        return RiskBand.AMBER
+    return RiskBand.RED
+
+
+def _overall_decision(bands: list[RiskBand], overall_score: float, t2: float) -> str:
+    """Derive a Go / Caution / No-Go label from dimension bands."""
+    red_count = sum(1 for b in bands if b == RiskBand.RED)
+    amber_count = sum(1 for b in bands if b == RiskBand.AMBER)
+    if red_count >= 2 or overall_score >= t2:
+        return "NO-GO"
+    if red_count >= 1 or amber_count >= 2 or overall_score >= (t2 + (t2 - 0.1)) / 2:
+        return "CAUTION"
+    return "GO"
+
+
+def apply_thresholds(
+    risk: "RiskProfile",
+    preset: str = "balanced",
+    custom_thresholds: dict[str, tuple[float, float]] | None = None,
+    assessments: list[dict] | None = None,
+    source_tiers: dict[str, int] | None = None,
+) -> dict:
+    """
+    Apply commander's intent thresholds to a RiskProfile.
+
+    Returns an enriched dict with:
+    - All original risk fields
+    - Per-dimension: band (green/amber/red), dime_fil group, top drivers
+    - Per-dimension: evidence_sufficiency (FULL/QUALIFIED/DECLINE) + dampened_score
+    - Overall: decision (GO/CAUTION/NO-GO), preset info, threshold values
+
+    Evidence-Aware Dampening (Tier 1.3):
+    If assessments are provided, per-dimension evidence profiles are computed.
+    Dimensions with weak evidence (DECLINE) are dampened so they don't show red
+    when there's no real evidence behind the claim.
+    """
+    p = RISK_PRESETS.get(preset, RISK_PRESETS["balanced"])
+    default_t1, default_t2 = p["t1"], p["t2"]
+
+    # Compute per-dimension evidence profiles if assessments provided
+    dim_evidence: dict[str, dict] | None = None
+    if assessments is not None:
+        dim_evidence = compute_dimension_evidence_profiles(assessments, source_tiers)
+
+    base = risk.to_dict()
+    bands: list[RiskBand] = []
+
+    for dim_dict in base["dimensions"]:
+        name = dim_dict["name"]
+        raw_score = dim_dict["score"]
+
+        # ── Evidence-aware dampening ──
+        if dim_evidence and name in dim_evidence:
+            ev = dim_evidence[name]
+            sufficiency = ev["sufficiency_state"]
+            dampener = _EVIDENCE_DAMPENERS.get(sufficiency, 1.0)
+            dampened_score = round(raw_score * dampener, 3)
+
+            dim_dict["evidence_sufficiency"] = sufficiency
+            dim_dict["evidence_dampener"] = dampener
+            dim_dict["raw_score"] = raw_score
+            dim_dict["score"] = dampened_score
+            dim_dict["evidence_profile"] = {
+                "relevant_assessments": ev["relevant_assessments"],
+                "avg_confidence": ev["avg_confidence"],
+                "tier1_citations": ev["tier1_citations"],
+                "tier2_citations": ev["tier2_citations"],
+                "unique_sources": ev["unique_sources"],
+                "primary_authority_present": ev["primary_authority_present"],
+            }
+            score = dampened_score
+        else:
+            score = raw_score
+            dim_dict["evidence_sufficiency"] = None
+            dim_dict["evidence_dampener"] = 1.0
+            dim_dict["raw_score"] = raw_score
+
+        # Per-dimension custom thresholds or preset defaults
+        if custom_thresholds and name in custom_thresholds:
+            t1, t2 = custom_thresholds[name]
+        else:
+            t1, t2 = default_t1, default_t2
+
+        band = _band_for_score(score, t1, t2)
+        bands.append(band)
+
+        dim_dict["band"] = band.value
+        dim_dict["thresholds"] = {"t1": t1, "t2": t2}
+
+        # DIME-FIL mapping
+        mapping = DIME_FIL_MAP.get(name, {"dime_fil": "?", "label": name.capitalize()})
+        dim_dict["dime_fil"] = mapping["dime_fil"]
+        dim_dict["dime_fil_label"] = mapping["label"]
+
+    # Recompute overall score if dampening was applied
+    if dim_evidence:
+        weights = _derive_weights(None)  # Use default weights for dampened recalc
+        dampened_overall = sum(
+            d["score"] * w for d, w in zip(base["dimensions"], weights)
+        )
+        base["overall_score"] = round(min(1.0, dampened_overall), 3)
+        base["raw_overall_score"] = risk.overall_score
+
+    # Overall decision
+    overall_for_decision = base["overall_score"] if dim_evidence else risk.overall_score
+    decision = _overall_decision(bands, overall_for_decision, default_t2)
+    base["decision"] = decision
+    base["risk_preset"] = {
+        "name": preset,
+        "label": p["label"],
+        "description": p["description"],
+        "t1": default_t1,
+        "t2": default_t2,
+    }
+
+    # Top 2 risk drivers (highest scoring dimensions)
+    sorted_dims = sorted(base["dimensions"], key=lambda d: d["score"], reverse=True)
+    base["top_drivers"] = [
+        {"name": d["name"], "score": d["score"], "band": d["band"]}
+        for d in sorted_dims[:2]
+    ]
+
+    return base
 
 
 @dataclass
@@ -107,6 +276,155 @@ _CASCADE_KW: list[tuple[str, float]] = [
     ("escalat", 1.5), ("ripple", 1.2), ("precedent", 1.2),
     ("respond", 0.8), ("counter", 0.8), ("consequence", 0.8),
 ]
+
+
+# ── Dimension keyword map (used by both scoring and evidence profiling) ──
+_DIMENSION_KEYWORDS: dict[str, list[tuple[str, float]]] = {
+    "sovereignty": _SOVEREIGNTY_KW,
+    "treaty": _TREATY_KW,
+    "military": _MILITARY_KW,
+    "maritime": _MARITIME_KW,
+    "environmental": _ENVIRONMENTAL_KW,
+    "diplomatic": _DIPLOMATIC_KW,
+    "economic": _ECONOMIC_KW,
+    "cascade": _CASCADE_KW,
+}
+
+
+def _init_dimension_keywords() -> None:
+    """Re-initialize dimension keywords if needed (e.g., after hot-reload)."""
+    _DIMENSION_KEYWORDS.update({
+        "sovereignty": _SOVEREIGNTY_KW,
+        "treaty": _TREATY_KW,
+        "military": _MILITARY_KW,
+        "maritime": _MARITIME_KW,
+        "environmental": _ENVIRONMENTAL_KW,
+        "diplomatic": _DIPLOMATIC_KW,
+        "economic": _ECONOMIC_KW,
+        "cascade": _CASCADE_KW,
+    })
+
+
+# ── Per-dimension evidence sufficiency ──────────────────────
+
+DimSufficiency = Literal["FULL", "QUALIFIED", "DECLINE"]
+
+# Dampener multipliers per sufficiency state
+_EVIDENCE_DAMPENERS: dict[str, float] = {
+    "FULL": 1.0,       # No dampening — strong evidence
+    "QUALIFIED": 0.85,  # Mild dampening — partial evidence
+    "DECLINE": 0.60,    # Strong dampening — insufficient evidence
+}
+
+
+def _match_assessment_to_dimensions(
+    assessment: dict,
+    dim_keywords: dict[str, list[tuple[str, float]]],
+) -> list[str]:
+    """Return which dimensions an assessment is relevant to based on keyword overlap."""
+    text = " ".join(
+        str(assessment.get(k, "")) for k in ("objective_text", "reasoning", "evidence_quote")
+    ).lower()
+    if not text.strip():
+        return []
+
+    matches = []
+    for dim_name, kw_list in dim_keywords.items():
+        hits = sum(1 for kw, _ in kw_list if kw in text)
+        if hits >= 2:  # Need at least 2 keyword hits to be considered relevant
+            matches.append(dim_name)
+    return matches
+
+
+def compute_dimension_evidence_profiles(
+    assessments: list[dict],
+    source_tiers: dict[str, int] | None = None,
+) -> dict[str, dict]:
+    """
+    Compute per-dimension evidence sufficiency profiles.
+
+    For each of the 8 risk dimensions, aggregates:
+    - relevant_assessments: count of SATISFIED/CONFLICT assessments matching that dimension
+    - avg_confidence: mean confidence of relevant assessments
+    - tier1_citations, tier2_citations: from cited sources
+    - primary_authority_present: bool
+    - sufficiency_state: FULL / QUALIFIED / DECLINE
+
+    Returns: {dim_name: {relevant_assessments, avg_confidence, tier1, tier2, tier3,
+              primary_authority, sufficiency_state, unique_sources}}
+    """
+    if not _DIMENSION_KEYWORDS:
+        _init_dimension_keywords()
+
+    source_tiers = source_tiers or {}
+    profiles: dict[str, dict] = {}
+
+    for dim_name in _DIMENSION_KEYWORDS:
+        profiles[dim_name] = {
+            "relevant_assessments": 0,
+            "avg_confidence": 0.0,
+            "tier1_citations": 0,
+            "tier2_citations": 0,
+            "tier3_citations": 0,
+            "primary_authority_present": False,
+            "unique_sources": 0,
+            "evidence_quote_coverage": 0.0,
+            "sufficiency_state": "DECLINE",
+        }
+
+    # Match each assessment to dimensions
+    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONFLICT")]
+
+    dim_assessments: dict[str, list[dict]] = {d: [] for d in _DIMENSION_KEYWORDS}
+    for a in relevant:
+        matched_dims = _match_assessment_to_dimensions(a, _DIMENSION_KEYWORDS)
+        for d in matched_dims:
+            dim_assessments[d].append(a)
+
+    # Aggregate per dimension
+    for dim_name, dim_asmts in dim_assessments.items():
+        p = profiles[dim_name]
+        p["relevant_assessments"] = len(dim_asmts)
+
+        if not dim_asmts:
+            continue
+
+        # Average confidence
+        confidences = [float(a.get("confidence", 0)) for a in dim_asmts]
+        p["avg_confidence"] = round(sum(confidences) / len(confidences), 3)
+
+        # Tier breakdown
+        cited: set[str] = set()
+        for a in dim_asmts:
+            for sid in (a.get("citations") or []):
+                cited.add(sid)
+                tier = source_tiers.get(sid, 3)
+                if tier <= 1:
+                    p["tier1_citations"] += 1
+                elif tier <= 2:
+                    p["tier2_citations"] += 1
+                else:
+                    p["tier3_citations"] += 1
+
+        p["unique_sources"] = len(cited)
+        p["primary_authority_present"] = (p["tier1_citations"] + p["tier2_citations"]) > 0
+
+        # Quote coverage
+        with_quotes = sum(1 for a in dim_asmts if (a.get("evidence_quote") or "").strip())
+        p["evidence_quote_coverage"] = round(with_quotes / len(dim_asmts), 2)
+
+        # Derive sufficiency state
+        if (p["primary_authority_present"]
+                and p["avg_confidence"] >= 0.55
+                and p["evidence_quote_coverage"] >= 0.5):
+            p["sufficiency_state"] = "FULL"
+        elif (p["avg_confidence"] >= 0.40
+              or p["tier1_citations"] + p["tier2_citations"] >= 1):
+            p["sufficiency_state"] = "QUALIFIED"
+        else:
+            p["sufficiency_state"] = "DECLINE"
+
+    return profiles
 
 
 def _weighted_keyword_score(text: str, keywords: list[tuple[str, float]]) -> float:

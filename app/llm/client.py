@@ -34,7 +34,7 @@ def get_openai_client(api_key: str | None = None) -> AsyncOpenAI:
         return _client
 
 
-async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay: float = 1.0):
+async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay: float = 1.0, timeout: float = 120.0):
     """Execute an async LLM call with exponential backoff on transient failures.
 
     Args:
@@ -42,6 +42,7 @@ async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay:
                       (e.g., ``lambda: client.responses.create(...)``).
         max_retries: Maximum number of retry attempts (default 2, so 3 total tries).
         base_delay: Base delay in seconds for exponential backoff.
+        timeout: Per-attempt timeout in seconds (default 120s).
 
     Returns:
         The API response on success.
@@ -52,7 +53,16 @@ async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay:
     last_exc = None
     for attempt in range(max_retries + 1):
         try:
-            return await coro_factory()
+            return await asyncio.wait_for(coro_factory(), timeout=timeout)
+        except asyncio.TimeoutError as exc:
+            last_exc = exc
+            log.warning("LLM call timed out after %.0fs (attempt %d/%d)",
+                        timeout, attempt + 1, max_retries + 1)
+            if attempt >= max_retries:
+                raise
+            delay = base_delay * (2 ** attempt) + random.uniform(0, 0.5)
+            await asyncio.sleep(delay)
+            continue
         except Exception as exc:
             last_exc = exc
             exc_name = type(exc).__name__

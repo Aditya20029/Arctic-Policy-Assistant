@@ -1,5 +1,5 @@
 """
-Parse a scenario text into structured actions and involved countries using gpt-5-nano.
+Parse a scenario text into structured actions and involved countries.
 """
 import json
 from langfuse import observe

@@ -1,4 +1,4 @@
-.PHONY: test lint run ingest embed objectives docker-up docker-down clean
+.PHONY: test lint run ingest embed objectives docker-up docker-down docker-logs docker-health smoke clean
 
 # ── Development ──
 test:
@@ -35,10 +35,65 @@ full-rebuild:
 
 # ── Docker ──
 docker-up:
-	docker-compose up -d --build
+	docker compose up -d --build
 
 docker-down:
-	docker-compose down
+	docker compose down
+
+docker-logs:
+	docker compose logs -f
+
+docker-health:
+	@curl -s http://localhost:8000/health | python -m json.tool
+	@curl -s http://localhost:8000/version | python -m json.tool
+
+# ── Smoke Test (cold-start validation) ──
+smoke:
+	@echo "╔══════════════════════════════════════╗"
+	@echo "║  Arctic Policy Engine — Smoke Test   ║"
+	@echo "╚══════════════════════════════════════╝"
+	@echo ""
+	@echo "▶ Step 1/4: Waiting for backend health..."
+	@for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
+		if curl -sf http://localhost:8000/health > /dev/null 2>&1; then \
+			echo "  ✓ Backend healthy"; \
+			break; \
+		fi; \
+		if [ $$i -eq 15 ]; then \
+			echo "  ✗ Backend not responding after 30s"; \
+			exit 1; \
+		fi; \
+		sleep 2; \
+	done
+	@echo ""
+	@echo "▶ Step 2/4: Checking /version..."
+	@curl -sf http://localhost:8000/version | python -m json.tool || (echo "  ✗ /version failed" && exit 1)
+	@echo "  ✓ Version endpoint OK"
+	@echo ""
+	@echo "▶ Step 3/4: Checking /health details..."
+	@HEALTH=$$(curl -sf http://localhost:8000/health); \
+	STATUS=$$(echo "$$HEALTH" | python -c "import sys,json; print(json.load(sys.stdin)['status'])"); \
+	SOURCES=$$(echo "$$HEALTH" | python -c "import sys,json; print(json.load(sys.stdin).get('curated_sources',0))"); \
+	echo "  Status: $$STATUS"; \
+	echo "  Sources: $$SOURCES"; \
+	if [ "$$STATUS" != "healthy" ]; then echo "  ✗ Unhealthy status" && exit 1; fi; \
+	echo "  ✓ Health check OK"
+	@echo ""
+	@echo "▶ Step 4/4: Retrieval probe (BM25-only)..."
+	@RESULT=$$(curl -sf -X POST http://localhost:8000/chat \
+		-H "Content-Type: application/json" \
+		-d '{"question":"What does UNCLOS Article 234 say about ice-covered areas?","use_web":false}' \
+		--max-time 60); \
+	ANSWER_LEN=$$(echo "$$RESULT" | python -c "import sys,json; print(len(json.load(sys.stdin).get('answer','')))" 2>/dev/null || echo "0"); \
+	if [ "$$ANSWER_LEN" -gt 10 ]; then \
+		echo "  ✓ Retrieval probe OK (answer length: $$ANSWER_LEN chars)"; \
+	else \
+		echo "  ⚠ Retrieval probe returned short/empty answer"; \
+	fi
+	@echo ""
+	@echo "══════════════════════════════════════"
+	@echo "  ✓ Smoke test complete"
+	@echo "══════════════════════════════════════"
 
 # ── Cleanup ──
 clean:
