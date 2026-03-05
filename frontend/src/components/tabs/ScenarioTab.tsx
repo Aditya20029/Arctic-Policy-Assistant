@@ -11,9 +11,9 @@ import { parseScenario, confirmScenario, type ParseResponse, type Action } from 
 import { riskHex, formatMs } from "@/lib/utils";
 
 const SAMPLE_PROMPTS = [
-  "A US Navy destroyer transits the Northern Sea Route without notifying Russia, while a Chinese research vessel conducts seabed mapping in the Lomonosov Ridge area claimed by both Russia and Denmark.",
-  "Canadian Coast Guard intercepts a foreign fishing vessel in disputed waters near Hans Island while Denmark deploys military patrol aircraft overhead.",
-  "Norwegian oil exploration vessel begins drilling in a contested area of the Barents Sea near the Russian maritime boundary.",
+  "Russia sends military icebreakers through the Northern Sea Route near Norwegian waters, claiming sovereign transit rights under Russian domestic law.",
+  "Norway detains a Spanish fishing vessel in the Svalbard fisheries protection zone for violating catch quotas.",
+  "China establishes a new polar research station in Svalbard and begins conducting dual-use oceanographic and seabed mapping surveys near Norway's continental shelf claim area.",
 ];
 
 const EVAL_STEPS = [
@@ -197,7 +197,7 @@ export default function ScenarioTab() {
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. A US Navy destroyer transits the Northern Sea Route without prior notification..."
+          placeholder="e.g. Russia sends military icebreakers through the Northern Sea Route near Norwegian waters..."
           rows={3}
           className="w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all"
           disabled={scenarioRunning}

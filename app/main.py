@@ -966,7 +966,7 @@ async def scenario_parse(req: ScenarioParseRequest):
 
     # ── Demo Mode: return cached parse if available ──
     if DEMO_MODE:
-        from app.demo import get_cached_parse
+        from app.demo import get_cached_parse, list_cached_scenarios
         cached = get_cached_parse(scenario_text)
         if cached is not None:
             # Re-create session entry so /confirm works
@@ -984,6 +984,15 @@ async def scenario_parse(req: ScenarioParseRequest):
             cached["session_id"] = session_id  # fresh session_id
             cached["demo_cached"] = True
             return cached
+        # Cache miss in demo mode without a valid API key — refuse gracefully
+        if not OPENAI_API_KEY or not OPENAI_API_KEY.startswith("sk-"):
+            cached_list = list_cached_scenarios()
+            raise HTTPException(
+                400,
+                f"Demo mode: this scenario is not cached. "
+                f"Please use one of the {len(cached_list)} pre-loaded example scenarios, "
+                f"or set OPENAI_API_KEY to run new analyses.",
+            )
 
     logger.info(f"▶ SCENARIO PARSE  text={scenario_text[:80]}...")
 
@@ -1085,6 +1094,12 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
             cached["mode"] = "demo"
             cached["demo_cached"] = True
             return cached
+        if not OPENAI_API_KEY or not OPENAI_API_KEY.startswith("sk-"):
+            raise HTTPException(
+                400,
+                "Demo mode: this scenario is not cached. "
+                "Please use one of the pre-loaded example scenarios.",
+            )
 
     run_id = uuid.uuid4().hex[:16]
     logger.info(f"▶ SCENARIO CONFIRM  run={run_id}  countries={countries}  actions={len(actions)}")
