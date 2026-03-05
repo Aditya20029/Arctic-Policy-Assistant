@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, BookOpen, Download, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquare, Star } from "lucide-react";
+import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, BookOpen, Download, Printer, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquare, Star } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { verdictLabel, riskHex, copyToClipboard } from "@/lib/utils";
 import { submitFeedback } from "@/lib/api";
@@ -63,6 +63,7 @@ export default function ReportTab() {
       {/* Run Receipt Download + Feedback */}
       <div className="flex flex-wrap items-center gap-2">
         {data.run_manifest && <DownloadReceiptButton data={data} />}
+        <PrintReportButton />
         <FeedbackButton data={data} />
       </div>
 
@@ -923,6 +924,26 @@ function DownloadReceiptButton({ data }: { data: ScenarioResult }) {
     >
       <Download size={12} />
       Download Run Receipt
+    </motion.button>
+  );
+}
+
+function PrintReportButton() {
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <motion.button
+      custom={0.75}
+      variants={cardVariant}
+      initial="hidden"
+      animate="visible"
+      onClick={handlePrint}
+      className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
+    >
+      <Printer size={12} />
+      Export PDF
     </motion.button>
   );
 }

@@ -893,3 +893,69 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════
+   PRINT STYLES — PDF Export
+   ═══════════════════════════════════════════════════ */
+@media print {
+  /* Force light background for printing */
+  :root {
+    --bg: #ffffff !important;
+    --surface: #ffffff !important;
+    --surface2: #f3f4f6 !important;
+    --text: #111827 !important;
+    --muted: #4b5563 !important;
+    --border-color: #e5e7eb !important;
+  }
+
+  body {
+    background: white !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide navigation, sidebar, tabs, footer, buttons */
+  nav, header, aside, footer,
+  [data-print-hide],
+  button:not([data-print-show]) {
+    display: none !important;
+  }
+
+  /* Show only the report content */
+  .glass-card {
+    box-shadow: none !important;
+    border: 1px solid #e5e7eb !important;
+    break-inside: avoid;
+    background: white !important;
+    background-image: none !important;
+  }
+
+  .glass-card:hover {
+    transform: none !important;
+  }
+
+  /* Make gradient banner print-friendly */
+  .bg-gradient-to-r {
+    background: #4f46e5 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Clean up badges for print */
+  .intel-badge, .verdict-tag, .risk-badge, .cite-tag {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Page margins */
+  @page {
+    margin: 1cm 1.5cm;
+    size: letter;
+  }
+
+  /* Avoid breaking inside sections */
+  section, article, .glass-card {
+    break-inside: avoid;
+  }
+}
