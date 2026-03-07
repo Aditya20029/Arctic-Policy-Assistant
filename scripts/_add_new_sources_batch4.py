@@ -25,7 +25,6 @@ NEW_URLS = [
     # ═══════════════════════════════════════════════════════════════════════════
     # 1. ARCTIC HEALTH & PANDEMIC PREPAREDNESS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # SDWG health projects
     "https://sdwg.org/what-we-do/projects/?theme=health",
     # Arctic Council One Health
@@ -34,11 +33,9 @@ NEW_URLS = [
     "https://www.circumpolarhealthjournal.net/",
     # AMAP human health assessment
     "https://www.amap.no/documents/doc/amap-assessment-2021-human-health-in-the-arctic/3875",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 2. SPACE, SATELLITE & REMOTE SENSING
     # ═══════════════════════════════════════════════════════════════════════════
-
     # ESA Copernicus Arctic monitoring
     "https://www.copernicus.eu/en/copernicus-services/climate-change",
     "https://climate.copernicus.eu/arctic",
@@ -51,11 +48,9 @@ NEW_URLS = [
     "https://above.nasa.gov/",
     # ESA CryoSat mission
     "https://www.esa.int/Applications/Observing_the_Earth/FutureEO/CryoSat",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 3. MARITIME INSURANCE DEPTH
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Lloyd's Arctic risk report
     "https://www.lloyds.com/news-and-insights/risk-reports/library/arctic-opening-opportunity-and-risk-in-the-high-north",
     # DNV class rules for polar ships
@@ -65,11 +60,9 @@ NEW_URLS = [
     "https://www.agcs.allianz.com/news-and-insights/reports/shipping-safety.html",
     # Joint Hull Committee
     "https://www.lmalloyds.com/LMA/Underwriting/Marine/JHC/Joint_Hull.aspx",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 4. US PRESIDENTIAL EXECUTIVE ORDERS & NSPMs
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Trump Arctic EOs (2025)
     "https://www.whitehouse.gov/presidential-actions/unleashing-alaskas-extraordinary-resource-potential/",
     "https://www.whitehouse.gov/presidential-actions/declaring-a-national-energy-emergency/",
@@ -81,11 +74,9 @@ NEW_URLS = [
     "https://irp.fas.org/offdocs/nspd/nspd-66.htm",
     # Congressional Research Service Arctic report
     "https://crsreports.congress.gov/product/pdf/IF/IF11498",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 5. ACADEMIC LEGAL FOUNDATIONS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # UNCLOS Part VI (continental shelf) — primary text
     "https://www.un.org/depts/los/convention_agreements/texts/unclos/part6.htm",
     # UNCLOS Part V (EEZ)
@@ -100,11 +91,9 @@ NEW_URLS = [
     "https://www.mofa.go.jp/files/000449233.pdf",
     # Arctic Ocean Conference outcomes
     "https://arcticportal.org/arctic-governance/international-cooperation",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 6. ANTARCTIC TREATY COMPARISON
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Antarctic Treaty text
     "https://www.ats.aq/e/antarctictreaty.html",
     # Antarctic Treaty System overview
@@ -115,11 +104,9 @@ NEW_URLS = [
     "https://www.thearcticinstitute.org/why-there-is-no-arctic-treaty/",
     # British Antarctic Survey — governance overview
     "https://www.bas.ac.uk/about/antarctica/the-antarctic-treaty/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 7. EMERGING TOPICS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Arctic methane & tipping points
     "https://www.nature.com/articles/s43017-022-00358-w",
     "https://www.amap.no/documents/doc/amap-assessment-2015-methane-as-an-arctic-climate-forcer/1285",
@@ -138,31 +125,25 @@ NEW_URLS = [
     # Greenland independence movement
     "https://www.chathamhouse.org/2024/12/greenland-independence-what-know",
     "https://www.cfr.org/backgrounder/greenland-independence",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 8. SUBSEA CABLES (EU/NATO supplement)
     # ═══════════════════════════════════════════════════════════════════════════
-
     # EU subsea cable security recommendation (2024)
     "https://digital-strategy.ec.europa.eu/en/library/recommendation-security-and-resilience-submarine-cable-infrastructures",
     # NATO MARCOM and undersea infrastructure
     "https://www.nato.int/cps/en/natohq/topics_163896.htm",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 9. ARCTIC SAR AGREEMENTS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Arctic SAR Agreement (2011)
     "https://oaarchive.arctic-council.org/items/1f4b2e65-6ada-4f3d-8b5e-5b3d77e66fa9",
     # Arctic Oil Spill Preparedness Agreement (2013)
     "https://oaarchive.arctic-council.org/items/6e0e0f53-80c5-4944-9e5f-c5e4b3c34d63",
     # Arctic Scientific Cooperation Agreement (2017)
     "https://oaarchive.arctic-council.org/items/5c373a35-5765-4a52-8a9b-e2a82900bbc1",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 10. NUCLEAR SAFETY & KOLA REMEDIATION
     # ═══════════════════════════════════════════════════════════════════════════
-
     # IAEA Kola Peninsula environmental remediation
     "https://www.iaea.org/topics/remediation",
     # Norway-Russia nuclear safety cooperation
@@ -249,10 +230,9 @@ def main():
         ("Nuclear Safety & Kola", 51, len(NEW_URLS)),
     ]
 
-    print(f"\nNew URLs by category:")
+    print("\nNew URLs by category:")
     for cat, start, end in categories:
-        cat_urls = [u for u in NEW_URLS[start:end]
-                    if u.strip().rstrip("/") in seen]
+        cat_urls = [u for u in NEW_URLS[start:end] if u.strip().rstrip("/") in seen]
         print(f"  {cat}: {len(cat_urls)}")
 
 

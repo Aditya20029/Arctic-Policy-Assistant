@@ -104,7 +104,7 @@ CANNED_QUERIES = [
 def run_test(test_case: dict) -> dict:
     """Run a single canned query and return diagnostic results."""
     query = test_case["query"]
-    countries = test_case.get("countries", [])
+    test_case.get("countries", [])
     actions = test_case.get("actions", [])
     results = {"name": test_case["name"], "passed": True, "details": {}}
 
@@ -114,18 +114,14 @@ def run_test(test_case: dict) -> dict:
     results["details"]["anchor_count"] = len(anchors)
     if len(anchors) < test_case.get("expect_anchors_min", 0):
         results["passed"] = False
-        results["details"]["anchor_fail"] = (
-            f"Expected ≥{test_case['expect_anchors_min']} anchors, got {len(anchors)}"
-        )
+        results["details"]["anchor_fail"] = f"Expected ≥{test_case['expect_anchors_min']} anchors, got {len(anchors)}"
 
     # 2. Legal gate
     legal = is_maritime_legal_context(query)
     results["details"]["legal_gate"] = legal
     if "expect_legal_gate" in test_case and legal != test_case["expect_legal_gate"]:
         results["passed"] = False
-        results["details"]["legal_gate_fail"] = (
-            f"Expected legal_gate={test_case['expect_legal_gate']}, got {legal}"
-        )
+        results["details"]["legal_gate_fail"] = f"Expected legal_gate={test_case['expect_legal_gate']}, got {legal}"
 
     # 3. 3-tier FTS
     must_only, must_should, broad_or = build_tiered_fts_queries(query)

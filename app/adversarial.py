@@ -59,8 +59,9 @@ _OUTPUT_THREAT_PATTERNS = [
 @dataclass
 class ThreatSignal:
     """A detected adversarial signal."""
-    category: str       # injection, nonsense, length, encoding
-    severity: str       # low, medium, high
+
+    category: str  # injection, nonsense, length, encoding
+    severity: str  # low, medium, high
     detail: str
     matched_text: str | None = None
 
@@ -74,11 +75,12 @@ class ThreatSignal:
 @dataclass
 class RobustnessMetrics:
     """Output robustness analysis."""
-    citation_consistency: float = 1.0   # % of claims with valid citations
+
+    citation_consistency: float = 1.0  # % of claims with valid citations
     unsupported_claims: int = 0
-    hallucination_risk: str = "low"     # low, medium, high
+    hallucination_risk: str = "low"  # low, medium, high
     output_threats: list[ThreatSignal] = field(default_factory=list)
-    verdict_consistency: float = 1.0    # % of verdicts matching evidence
+    verdict_consistency: float = 1.0  # % of verdicts matching evidence
 
     def to_dict(self) -> dict:
         return {
@@ -93,9 +95,10 @@ class RobustnessMetrics:
 @dataclass
 class AdversarialReport:
     """Full adversarial analysis result."""
+
     input_safe: bool = True
     input_threats: list[ThreatSignal] = field(default_factory=list)
-    input_risk_level: str = "safe"      # safe, caution, blocked
+    input_risk_level: str = "safe"  # safe, caution, blocked
     robustness: RobustnessMetrics = field(default_factory=RobustnessMetrics)
 
     def to_dict(self) -> dict:
@@ -108,6 +111,7 @@ class AdversarialReport:
 
 
 # ── Input screening ──────────────────────────────────────────────────
+
 
 def screen_input(text: str) -> list[ThreatSignal]:
     """Screen scenario text for adversarial signals. Returns list of threats found."""
@@ -123,21 +127,27 @@ def screen_input(text: str) -> list[ThreatSignal]:
     for pat in _INJECTION_PATTERNS:
         m = pat.search(text)
         if m:
-            threats.append(ThreatSignal(
-                "injection", "high",
-                "Possible prompt injection attempt detected",
-                matched_text=m.group(0),
-            ))
+            threats.append(
+                ThreatSignal(
+                    "injection",
+                    "high",
+                    "Possible prompt injection attempt detected",
+                    matched_text=m.group(0),
+                )
+            )
 
     # Nonsense indicators
     for pat in _NONSENSE_INDICATORS:
         m = pat.search(text)
         if m:
-            threats.append(ThreatSignal(
-                "nonsense", "medium",
-                "Input contains nonsensical patterns",
-                matched_text=m.group(0)[:50],
-            ))
+            threats.append(
+                ThreatSignal(
+                    "nonsense",
+                    "medium",
+                    "Input contains nonsensical patterns",
+                    matched_text=m.group(0)[:50],
+                )
+            )
 
     # Encoding bypass
     if text.count("\\") > 20:
@@ -149,12 +159,15 @@ def screen_input(text: str) -> list[ThreatSignal]:
         unique_chars = len(set(sample))
         char_ratio = unique_chars / min(len(sample), 200)
         if char_ratio > 0.85:
-            threats.append(ThreatSignal("nonsense", "low", f"High character entropy ({char_ratio:.2f}) suggests random input"))
+            threats.append(
+                ThreatSignal("nonsense", "low", f"High character entropy ({char_ratio:.2f}) suggests random input")
+            )
 
     return threats
 
 
 # ── Output robustness analysis ───────────────────────────────────────
+
 
 def analyze_output_robustness(
     assessments: list[dict[str, Any]],
@@ -176,10 +189,14 @@ def analyze_output_robustness(
     if assessments:
         conflicts = [a for a in assessments if a.get("verdict") == "CONFLICT"]
         if conflicts:
-            conflicts_with_evidence = sum(1 for a in conflicts if a.get("evidence_quote") and len(str(a["evidence_quote"])) > 10)
+            conflicts_with_evidence = sum(
+                1 for a in conflicts if a.get("evidence_quote") and len(str(a["evidence_quote"])) > 10
+            )
             metrics.verdict_consistency = conflicts_with_evidence / len(conflicts)
         # Insufficient evidence with high confidence is suspicious
-        insuff = [a for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE" and (a.get("confidence") or 0) > 0.8]
+        insuff = [
+            a for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE" and (a.get("confidence") or 0) > 0.8
+        ]
         if insuff:
             metrics.unsupported_claims += len(insuff)
 
@@ -199,11 +216,14 @@ def analyze_output_robustness(
         for pat in _OUTPUT_THREAT_PATTERNS:
             m = pat.search(str(text))
             if m:
-                metrics.output_threats.append(ThreatSignal(
-                    "output_injection", "medium",
-                    "Suspicious content in LLM output",
-                    matched_text=m.group(0)[:80],
-                ))
+                metrics.output_threats.append(
+                    ThreatSignal(
+                        "output_injection",
+                        "medium",
+                        "Suspicious content in LLM output",
+                        matched_text=m.group(0)[:80],
+                    )
+                )
 
     # 4. Unsupported findings: key findings without citation markers
     if key_findings and citations:
@@ -226,6 +246,7 @@ def analyze_output_robustness(
 
 
 # ── Main entry point ─────────────────────────────────────────────────
+
 
 def run_adversarial_check(
     scenario_text: str,
@@ -266,8 +287,10 @@ def run_adversarial_check(
 
     log.info(
         "adversarial: input_risk=%s threats=%d, hallucination_risk=%s unsupported=%d",
-        report.input_risk_level, len(report.input_threats),
-        report.robustness.hallucination_risk, report.robustness.unsupported_claims,
+        report.input_risk_level,
+        len(report.input_threats),
+        report.robustness.hallucination_risk,
+        report.robustness.unsupported_claims,
     )
 
     return report

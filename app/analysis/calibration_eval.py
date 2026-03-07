@@ -12,6 +12,7 @@ Supports:
   - Brier score for probabilistic calibration
   - Reliability diagram data for visualization
 """
+
 from __future__ import annotations
 
 import logging
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class CalibrationBin:
     """A single calibration bin."""
+
     bin_start: float
     bin_end: float
     count: int = 0
@@ -45,8 +47,9 @@ class CalibrationBin:
 @dataclass
 class CalibrationReport:
     """Complete calibration evaluation results."""
-    ece: float = 0.0          # Expected Calibration Error (lower = better)
-    mce: float = 0.0          # Maximum Calibration Error
+
+    ece: float = 0.0  # Expected Calibration Error (lower = better)
+    mce: float = 0.0  # Maximum Calibration Error
     brier_score: float = 0.0  # Brier score (lower = better)
     n_samples: int = 0
     n_bins: int = 10
@@ -71,7 +74,8 @@ class CalibrationReport:
                     "accuracy": round(b.accuracy, 3),
                     "gap": round(b.gap, 3),
                 }
-                for b in self.bins if b.count > 0
+                for b in self.bins
+                if b.count > 0
             ],
         }
 
@@ -99,10 +103,7 @@ def compute_ece(
 
     # Create bins
     bin_width = 1.0 / n_bins
-    bins = [
-        CalibrationBin(bin_start=i * bin_width, bin_end=(i + 1) * bin_width)
-        for i in range(n_bins)
-    ]
+    bins = [CalibrationBin(bin_start=i * bin_width, bin_end=(i + 1) * bin_width) for i in range(n_bins)]
 
     # Assign samples to bins
     for conf, outcome in zip(confidences, outcomes):
@@ -118,10 +119,7 @@ def compute_ece(
     mce = max((b.gap for b in bins if b.count > 0), default=0.0)
 
     # Compute Brier score
-    brier = sum(
-        (conf - float(outcome)) ** 2
-        for conf, outcome in zip(confidences, outcomes)
-    ) / max(1, n)
+    brier = sum((conf - float(outcome)) ** 2 for conf, outcome in zip(confidences, outcomes)) / max(1, n)
 
     # Count over/under-confident bins
     overconfident = sum(1 for b in bins if b.count > 0 and b.avg_confidence > b.accuracy)
@@ -140,7 +138,12 @@ def compute_ece(
 
     log.info(
         "calibration: ECE=%.4f MCE=%.4f Brier=%.4f n=%d overconf=%d underconf=%d",
-        ece, mce, brier, n, overconfident, underconfident,
+        ece,
+        mce,
+        brier,
+        n,
+        overconfident,
+        underconfident,
     )
 
     return report

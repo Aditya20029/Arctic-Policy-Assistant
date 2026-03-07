@@ -14,6 +14,7 @@ Abstention outputs:
   - HEDGE: System provides answer but with strong caveats
   - PROCEED: System has sufficient evidence to answer confidently
 """
+
 from __future__ import annotations
 
 import logging
@@ -26,17 +27,19 @@ log = logging.getLogger(__name__)
 
 class AbstentionLevel(str, Enum):
     """How the system should handle an evidence gap."""
-    ABSTAIN = "ABSTAIN"       # Do not make claims — insufficient evidence
-    HEDGE = "HEDGE"           # Make claims with strong caveats
-    PROCEED = "PROCEED"       # Sufficient evidence to proceed
+
+    ABSTAIN = "ABSTAIN"  # Do not make claims — insufficient evidence
+    HEDGE = "HEDGE"  # Make claims with strong caveats
+    PROCEED = "PROCEED"  # Sufficient evidence to proceed
 
 
 @dataclass
 class AbstentionDecision:
     """Abstention decision for a specific claim/aspect of the report."""
+
     level: AbstentionLevel
     reason: str
-    aspect: str = ""           # "Russia_policy", "legal_basis", etc.
+    aspect: str = ""  # "Russia_policy", "legal_basis", etc.
     evidence_signals: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
@@ -59,11 +62,12 @@ class ConfidenceDecomposition:
     - diversity: Do multiple independent sources agree?
     - legal_anchor: Is there primary legal authority?
     """
-    retrieval: float = 0.5      # 0.0-1.0
-    attribution: float = 0.5    # 0.0-1.0
-    temporal: float = 0.5       # 0.0-1.0
-    diversity: float = 0.5      # 0.0-1.0
-    legal_anchor: float = 0.5   # 0.0-1.0
+
+    retrieval: float = 0.5  # 0.0-1.0
+    attribution: float = 0.5  # 0.0-1.0
+    temporal: float = 0.5  # 0.0-1.0
+    diversity: float = 0.5  # 0.0-1.0
+    legal_anchor: float = 0.5  # 0.0-1.0
 
     @property
     def composite(self) -> float:
@@ -75,10 +79,7 @@ class ConfidenceDecomposition:
             "diversity": 0.15,
             "legal_anchor": 0.20,
         }
-        total = sum(
-            getattr(self, dim) * w
-            for dim, w in weights.items()
-        )
+        total = sum(getattr(self, dim) * w for dim, w in weights.items())
         return round(min(1.0, max(0.0, total)), 3)
 
     @property
@@ -144,16 +145,17 @@ def compute_confidence_decomposition(
     attribution = 0.5  # default
     if policy_attribution_results:
         from app.guardrails.policy_attribution_gate import PolicyAttributionLevel
+
         levels = [r.level for r in policy_attribution_results.values()]
-        if any(l == PolicyAttributionLevel.DIRECT_POLICY_EVIDENCE for l in levels):
+        if any(lvl == PolicyAttributionLevel.DIRECT_POLICY_EVIDENCE for lvl in levels):
             attribution = 0.95
-        elif any(l == PolicyAttributionLevel.MIXED_ATTRIBUTION for l in levels):
+        elif any(lvl == PolicyAttributionLevel.MIXED_ATTRIBUTION for lvl in levels):
             attribution = 0.7
-        elif any(l == PolicyAttributionLevel.ONLY_SECONDARY_EVIDENCE for l in levels):
+        elif any(lvl == PolicyAttributionLevel.ONLY_SECONDARY_EVIDENCE for lvl in levels):
             attribution = 0.4
-        elif any(l == PolicyAttributionLevel.STALE_PRIMARY_POLICY for l in levels):
+        elif any(lvl == PolicyAttributionLevel.STALE_PRIMARY_POLICY for lvl in levels):
             attribution = 0.35
-        elif all(l == PolicyAttributionLevel.NO_POLICY_BASIS for l in levels):
+        elif all(lvl == PolicyAttributionLevel.NO_POLICY_BASIS for lvl in levels):
             attribution = 0.1
 
     # ── Temporal confidence ──
@@ -210,8 +212,12 @@ def compute_confidence_decomposition(
 
     log.info(
         "confidence_decomposition: ret=%.2f attr=%.2f temp=%.2f div=%.2f legal=%.2f → composite=%.2f (weakest=%s)",
-        decomp.retrieval, decomp.attribution, decomp.temporal,
-        decomp.diversity, decomp.legal_anchor, decomp.composite,
+        decomp.retrieval,
+        decomp.attribution,
+        decomp.temporal,
+        decomp.diversity,
+        decomp.legal_anchor,
+        decomp.composite,
         decomp.weakest_dimension,
     )
 
@@ -231,12 +237,14 @@ def evaluate_abstention(
 
     # Global abstention: composite too low
     if confidence.composite < 0.25:
-        decisions.append(AbstentionDecision(
-            level=AbstentionLevel.ABSTAIN,
-            reason="Overall confidence is critically low across all dimensions.",
-            aspect="global",
-            evidence_signals=confidence.to_dict(),
-        ))
+        decisions.append(
+            AbstentionDecision(
+                level=AbstentionLevel.ABSTAIN,
+                reason="Overall confidence is critically low across all dimensions.",
+                aspect="global",
+                evidence_signals=confidence.to_dict(),
+            )
+        )
         return decisions
 
     # Check each dimension against thresholds
@@ -247,60 +255,73 @@ def evaluate_abstention(
         dim_val = getattr(confidence, dim_name)
 
         if dim_val < _ABSTAIN_THRESHOLD:
-            decisions.append(AbstentionDecision(
-                level=AbstentionLevel.ABSTAIN,
-                reason=f"{dim_name} confidence ({dim_val:.2f}) is below abstention threshold.",
-                aspect=dim_name,
-                evidence_signals={dim_name: dim_val},
-            ))
+            decisions.append(
+                AbstentionDecision(
+                    level=AbstentionLevel.ABSTAIN,
+                    reason=f"{dim_name} confidence ({dim_val:.2f}) is below abstention threshold.",
+                    aspect=dim_name,
+                    evidence_signals={dim_name: dim_val},
+                )
+            )
         elif dim_val < _HEDGE_THRESHOLD:
-            decisions.append(AbstentionDecision(
-                level=AbstentionLevel.HEDGE,
-                reason=f"{dim_name} confidence ({dim_val:.2f}) is low — claims should be hedged.",
-                aspect=dim_name,
-                evidence_signals={dim_name: dim_val},
-            ))
+            decisions.append(
+                AbstentionDecision(
+                    level=AbstentionLevel.HEDGE,
+                    reason=f"{dim_name} confidence ({dim_val:.2f}) is low — claims should be hedged.",
+                    aspect=dim_name,
+                    evidence_signals={dim_name: dim_val},
+                )
+            )
 
     # Attribution-sensitive queries need higher thresholds
     if query_intent:
         sensitivity = getattr(query_intent, "attribution_sensitivity", 0.0)
         if sensitivity >= 0.8 and confidence.attribution < 0.5:
-            decisions.append(AbstentionDecision(
-                level=AbstentionLevel.HEDGE,
-                reason=f"Query requires high attribution confidence but attribution score is {confidence.attribution:.2f}.",
-                aspect="attribution_sensitivity",
-                evidence_signals={
-                    "attribution": confidence.attribution,
-                    "query_sensitivity": sensitivity,
-                },
-            ))
+            decisions.append(
+                AbstentionDecision(
+                    level=AbstentionLevel.HEDGE,
+                    reason=f"Query requires high attribution confidence but attribution score is {confidence.attribution:.2f}.",
+                    aspect="attribution_sensitivity",
+                    evidence_signals={
+                        "attribution": confidence.attribution,
+                        "query_sensitivity": sensitivity,
+                    },
+                )
+            )
 
     # Policy attribution gate checks
     if policy_attribution_results:
         from app.guardrails.policy_attribution_gate import PolicyAttributionLevel
+
         for country, result in policy_attribution_results.items():
             if result.level == PolicyAttributionLevel.NO_POLICY_BASIS:
-                decisions.append(AbstentionDecision(
-                    level=AbstentionLevel.ABSTAIN,
-                    reason=f"No policy-attributable evidence found for {country}.",
-                    aspect=f"{country}_policy",
-                    evidence_signals=result.signals,
-                ))
+                decisions.append(
+                    AbstentionDecision(
+                        level=AbstentionLevel.ABSTAIN,
+                        reason=f"No policy-attributable evidence found for {country}.",
+                        aspect=f"{country}_policy",
+                        evidence_signals=result.signals,
+                    )
+                )
             elif result.level == PolicyAttributionLevel.STALE_PRIMARY_POLICY:
-                decisions.append(AbstentionDecision(
-                    level=AbstentionLevel.HEDGE,
-                    reason=f"Primary policy evidence for {country} is stale — current position may differ.",
-                    aspect=f"{country}_temporal",
-                    evidence_signals=result.signals,
-                ))
+                decisions.append(
+                    AbstentionDecision(
+                        level=AbstentionLevel.HEDGE,
+                        reason=f"Primary policy evidence for {country} is stale — current position may differ.",
+                        aspect=f"{country}_temporal",
+                        evidence_signals=result.signals,
+                    )
+                )
 
     # If no issues found, PROCEED
     if not decisions:
-        decisions.append(AbstentionDecision(
-            level=AbstentionLevel.PROCEED,
-            reason="Sufficient evidence across all dimensions.",
-            aspect="global",
-            evidence_signals=confidence.to_dict(),
-        ))
+        decisions.append(
+            AbstentionDecision(
+                level=AbstentionLevel.PROCEED,
+                reason="Sufficient evidence across all dimensions.",
+                aspect="global",
+                evidence_signals=confidence.to_dict(),
+            )
+        )
 
     return decisions

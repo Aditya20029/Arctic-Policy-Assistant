@@ -14,6 +14,7 @@ Usage:
     python scripts/eval_policy_attribution.py --online    # full pipeline evaluation
     python scripts/eval_policy_attribution.py --case PA-001  # single case
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,7 +32,9 @@ log = logging.getLogger(__name__)
 
 GOLD_SET_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "data", "eval", "policy_attribution_gold.yaml",
+    "data",
+    "eval",
+    "policy_attribution_gold.yaml",
 )
 
 
@@ -194,7 +197,7 @@ def run_offline_evaluation(cases: list[dict], case_id: str | None = None) -> dic
 def print_results(summary: dict) -> None:
     """Pretty-print evaluation results."""
     print(f"\n{'='*70}")
-    print(f"Policy Attribution Gold Set Evaluation")
+    print("Policy Attribution Gold Set Evaluation")
     print(f"{'='*70}")
     print(f"Total cases: {summary['total_cases']}")
     print(f"Passed: {summary['passed']} | Failed: {summary['failed']}")

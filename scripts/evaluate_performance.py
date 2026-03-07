@@ -29,6 +29,7 @@ try:
 except ImportError:
     print("Installing requests...")
     import subprocess
+
     subprocess.check_call([sys.executable, "-m", "pip", "install", "requests", "-q"])
     import requests
 
@@ -50,37 +51,57 @@ QUERIES = [
         "id": "Q02",
         "dim": "Factual Recall",
         "question": "What is the IMO Polar Code and when did it enter into force?",
-        "expected_keywords": [["2017", "January 2017", "1 January", "entered into force", "entry into force"], "Polar Code", ["SOLAS", "safety of life", "safety standards"], "safety"],
+        "expected_keywords": [
+            ["2017", "January 2017", "1 January", "entered into force", "entry into force"],
+            "Polar Code",
+            ["SOLAS", "safety of life", "safety standards"],
+            "safety",
+        ],
     },
-
     # ── DIMENSION 2: MULTI-COUNTRY COMPARISON ──
     {
         "id": "Q03",
         "dim": "Comparison",
         "question": "Compare the Arctic strategies of Russia, Canada, and Norway. What are the key differences in their approaches to resource development?",
-        "expected_keywords": ["Northern Sea Route", ["Northwest Passage", "NWP", "Canadian Arctic waters", "internal waters", "Canadian sovereignty"], ["continental shelf", "shelf claim", "seabed", "offshore", "oil and gas", "hydrocarbon"]],
+        "expected_keywords": [
+            "Northern Sea Route",
+            ["Northwest Passage", "NWP", "Canadian Arctic waters", "internal waters", "Canadian sovereignty"],
+            ["continental shelf", "shelf claim", "seabed", "offshore", "oil and gas", "hydrocarbon"],
+        ],
     },
     {
         "id": "Q04",
         "dim": "Comparison",
         "question": "How do the Arctic policies of China, Japan, and South Korea differ as observer states?",
-        "expected_keywords": [["Polar Silk Road", "Belt and Road", "Ice Silk Road"], "observer", ["research", "scientific"]],
+        "expected_keywords": [
+            ["Polar Silk Road", "Belt and Road", "Ice Silk Road"],
+            "observer",
+            ["research", "scientific"],
+        ],
     },
-
     # ── DIMENSION 3: TEMPORAL / HISTORICAL ANALYSIS ──
     {
         "id": "Q05",
         "dim": "Temporal",
         "question": "How has Arctic governance evolved from the 1996 Ottawa Declaration to the present day, including the impact of Russia's invasion of Ukraine?",
-        "expected_keywords": ["Ottawa", ["ministerial", "declaration", "summit"], ["pause", "suspend", "frozen"], "Ukraine", "2022"],
+        "expected_keywords": [
+            "Ottawa",
+            ["ministerial", "declaration", "summit"],
+            ["pause", "suspend", "frozen"],
+            "Ukraine",
+            "2022",
+        ],
     },
     {
         "id": "Q06",
         "dim": "Temporal",
         "question": "Trace the evolution of US Arctic policy from the Bush-era NSPD-66 through Obama, Trump, and Biden administrations.",
-        "expected_keywords": [["NSPD-66", "NSPD 66", "Presidential Directive", "Homeland Security Presidential Directive"], ["executive order", "presidential", "national strategy"], "strategy"],
+        "expected_keywords": [
+            ["NSPD-66", "NSPD 66", "Presidential Directive", "Homeland Security Presidential Directive"],
+            ["executive order", "presidential", "national strategy"],
+            "strategy",
+        ],
     },
-
     # ── DIMENSION 4: LEGAL REASONING ──
     {
         "id": "Q07",
@@ -92,91 +113,150 @@ QUERIES = [
         "id": "Q08",
         "dim": "Legal",
         "question": "What is the legal regime governing the continental shelf claims in the Arctic under UNCLOS, and which countries have overlapping claims?",
-        "expected_keywords": [["Article 76", "Art. 76", "article 76"], "CLCS", ["Lomonosov Ridge", "Lomonosov", "overlapping claim"], "continental shelf"],
+        "expected_keywords": [
+            ["Article 76", "Art. 76", "article 76"],
+            "CLCS",
+            ["Lomonosov Ridge", "Lomonosov", "overlapping claim"],
+            "continental shelf",
+        ],
     },
     {
         "id": "Q09",
         "dim": "Legal",
         "question": "What is UNCLOS Article 234 and how does it apply to Arctic shipping regulation?",
-        "expected_keywords": [["ice-covered areas", "ice-covered", "ice covered", "ice-covered waters"], ["pollution", "environmental protection", "marine environment", "pollution prevention"], "234", ["coastal state", "coastal State", "littoral", "coastal"]],
+        "expected_keywords": [
+            ["ice-covered areas", "ice-covered", "ice covered", "ice-covered waters"],
+            ["pollution", "environmental protection", "marine environment", "pollution prevention"],
+            "234",
+            ["coastal state", "coastal State", "littoral", "coastal"],
+        ],
     },
-
     # ── DIMENSION 5: EMERGING & NICHE TOPICS ──
     {
         "id": "Q10",
         "dim": "Emerging",
         "question": "What are the environmental and policy implications of deep-sea mining in Arctic waters?",
-        "expected_keywords": [["seabed", "sea-bed", "deep-sea", "deep sea"], ["ISA", "International Seabed Authority", "seabed authority", "UNCLOS Part XI"], ["mineral", "mining", "extraction"], "environmental"],
+        "expected_keywords": [
+            ["seabed", "sea-bed", "deep-sea", "deep sea"],
+            ["ISA", "International Seabed Authority", "seabed authority", "UNCLOS Part XI"],
+            ["mineral", "mining", "extraction"],
+            "environmental",
+        ],
     },
     {
         "id": "Q11",
         "dim": "Emerging",
         "question": "What is the BBNJ Treaty and what are its implications for Arctic marine biodiversity?",
-        "expected_keywords": [["biodiversity beyond national jurisdiction", "BBNJ", "biodiversity"], ["high seas", "beyond national jurisdiction", "ABNJ"], ["marine genetic", "marine biological", "genetic resources"]],
+        "expected_keywords": [
+            ["biodiversity beyond national jurisdiction", "BBNJ", "biodiversity"],
+            ["high seas", "beyond national jurisdiction", "ABNJ"],
+            ["marine genetic", "marine biological", "genetic resources"],
+        ],
     },
     {
         "id": "Q12",
         "dim": "Emerging",
         "question": "Discuss the risks and policy responses to Arctic methane release and permafrost thaw as climate tipping points.",
-        "expected_keywords": ["methane", "permafrost", ["tipping point", "tipping element", "threshold", "irreversible", "feedback loop", "cascading"], ["greenhouse", "warming", "climate change"]],
+        "expected_keywords": [
+            "methane",
+            "permafrost",
+            ["tipping point", "tipping element", "threshold", "irreversible", "feedback loop", "cascading"],
+            ["greenhouse", "warming", "climate change"],
+        ],
     },
-
     # ── DIMENSION 6: STAKEHOLDER & INDIGENOUS RIGHTS ──
     {
         "id": "Q13",
         "dim": "Indigenous",
         "question": "What role do indigenous peoples play in Arctic governance, and how is free, prior, and informed consent (FPIC) implemented?",
-        "expected_keywords": ["Permanent Participants", ["Inuit", "Indigenous peoples", "Indigenous"], "FPIC", ["self-determination", "self-governance", "autonomy", "rights"]],
+        "expected_keywords": [
+            "Permanent Participants",
+            ["Inuit", "Indigenous peoples", "Indigenous"],
+            "FPIC",
+            ["self-determination", "self-governance", "autonomy", "rights"],
+        ],
     },
     {
         "id": "Q14",
         "dim": "Indigenous",
         "question": "How does the Circumpolar Inuit Declaration on Sovereignty relate to state sovereignty claims in the Arctic?",
-        "expected_keywords": ["Inuit", "sovereignty", "Circumpolar", ["ICC", "Inuit Circumpolar Council", "Inuit Circumpolar"]],
+        "expected_keywords": [
+            "Inuit",
+            "sovereignty",
+            "Circumpolar",
+            ["ICC", "Inuit Circumpolar Council", "Inuit Circumpolar"],
+        ],
     },
-
     # ── DIMENSION 7: MILITARY & SECURITY ──
     {
         "id": "Q15",
         "dim": "Security",
         "question": "What is Russia's military buildup in the Arctic, and how have NATO allies responded?",
-        "expected_keywords": [["military", "militarized", "militarization"], ["base", "bases", "installation", "airfield"], "NATO", ["Northern Fleet", "naval fleet", "Kola", "submarine"]],
+        "expected_keywords": [
+            ["military", "militarized", "militarization"],
+            ["base", "bases", "installation", "airfield"],
+            "NATO",
+            ["Northern Fleet", "naval fleet", "Kola", "submarine"],
+        ],
     },
     {
         "id": "Q16",
         "dim": "Security",
         "question": "Compare the icebreaker fleets of Russia, the United States, and Canada. Why is icebreaker capacity strategically important?",
-        "expected_keywords": ["icebreaker", ["Polar Security Cutter", "PSC", "heavy icebreaker", "new icebreaker"], ["nuclear", "nuclear-powered"], "fleet"],
+        "expected_keywords": [
+            "icebreaker",
+            ["Polar Security Cutter", "PSC", "heavy icebreaker", "new icebreaker"],
+            ["nuclear", "nuclear-powered"],
+            "fleet",
+        ],
     },
-
     # ── DIMENSION 8: ENVIRONMENTAL ──
     {
         "id": "Q17",
         "dim": "Environmental",
         "question": "What are the main environmental threats from increased Arctic shipping, and how does the IMO's HFO ban address them?",
-        "expected_keywords": ["heavy fuel oil", "HFO", "black carbon", ["oil spill", "spill", "pollution risk", "contamination"]],
+        "expected_keywords": [
+            "heavy fuel oil",
+            "HFO",
+            "black carbon",
+            ["oil spill", "spill", "pollution risk", "contamination"],
+        ],
     },
     {
         "id": "Q18",
         "dim": "Environmental",
         "question": "What is the status of nuclear waste remediation in the Kola Peninsula and Kara Sea?",
-        "expected_keywords": ["nuclear", "Kola", ["radioactive", "radiation", "contamination"], ["remediation", "cleanup", "decommission"]],
+        "expected_keywords": [
+            "nuclear",
+            "Kola",
+            ["radioactive", "radiation", "contamination"],
+            ["remediation", "cleanup", "decommission"],
+        ],
     },
-
     # ── DIMENSION 9: REGIONAL GOVERNANCE ──
     {
         "id": "Q19",
         "dim": "Governance",
         "question": "What is the Svalbard Treaty and what are the current disputes over its interpretation regarding resource rights?",
-        "expected_keywords": [["Spitsbergen", "Svalbard Treaty", "1920 treaty"], "1920", ["equal rights", "non-discriminatory", "equal access"], ["fisheries protection zone", "fisheries", "fishing rights", "maritime zone"]],
+        "expected_keywords": [
+            ["Spitsbergen", "Svalbard Treaty", "1920 treaty"],
+            "1920",
+            ["equal rights", "non-discriminatory", "equal access"],
+            ["fisheries protection zone", "fisheries", "fishing rights", "maritime zone"],
+        ],
     },
-
     # ── DIMENSION 10: CROSS-CUTTING / COMPLEX ──
     {
         "id": "Q20",
         "dim": "Complex",
         "question": "Analyze the geopolitical implications of Greenland's potential independence, considering US interest, Danish sovereignty, Chinese investment, and Arctic resource access.",
-        "expected_keywords": ["Greenland", "independence", "Denmark", ["rare earth", "mineral", "resource"], "strategic"],
+        "expected_keywords": [
+            "Greenland",
+            "independence",
+            "Denmark",
+            ["rare earth", "mineral", "resource"],
+            "strategic",
+        ],
     },
 ]
 
@@ -242,6 +322,7 @@ def _evaluate_query_once(q: dict) -> dict:
             url = s.get("url", "") or s.get("canonical_url", "")
             if url:
                 from urllib.parse import urlparse
+
                 try:
                     source_domains.add(urlparse(url).netloc)
                 except Exception as e:
@@ -310,7 +391,9 @@ def print_report(results: list):
     print("=" * 90)
 
     # ── Per-query results ──
-    print(f"\n{'ID':<5} {'Dim':<12} {'Status':<8} {'Time':>6} {'Words':>6} {'Cites':>5} {'Chunks':>6} {'KW%':>5}  Question")
+    print(
+        f"\n{'ID':<5} {'Dim':<12} {'Status':<8} {'Time':>6} {'Words':>6} {'Cites':>5} {'Chunks':>6} {'KW%':>5}  Question"
+    )
     print("-" * 100)
     for r in results:
         status = r.get("status", "?")
@@ -320,7 +403,9 @@ def print_report(results: list):
         chunks = r.get("curated_chunks_final", 0)
         kw_pct = f"{r.get('keyword_coverage', 0)}%"
         q_short = QUERIES[int(r["id"][1:]) - 1]["question"][:48]
-        print(f"{r['id']:<5} {r['dim']:<12} {status:<8} {time_s:>6} {words:>6} {cites:>5} {chunks:>6} {kw_pct:>5}  {q_short}...")
+        print(
+            f"{r['id']:<5} {r['dim']:<12} {status:<8} {time_s:>6} {words:>6} {cites:>5} {chunks:>6} {kw_pct:>5}  {q_short}..."
+        )
 
     # ── Aggregate metrics ──
     ok_results = [r for r in results if r["status"] == "OK"]
@@ -331,7 +416,7 @@ def print_report(results: list):
 
     times = [r["elapsed_s"] for r in ok_results]
     words = [r["answer_words"] for r in ok_results]
-    srcs = [r["source_count"] for r in ok_results]
+    [r["source_count"] for r in ok_results]
     kw_covs = [r["keyword_coverage"] for r in ok_results]
     domains = [r["unique_domains"] for r in ok_results]
 
@@ -343,7 +428,7 @@ def print_report(results: list):
     print(f"  Timeouts:            {sum(1 for r in results if r['status'] == 'TIMEOUT')}")
     print(f"  Errors:              {sum(1 for r in results if r['status'] in ('ERROR', 'EXCEPTION'))}")
 
-    print(f"\n  ── Response Time ──")
+    print("\n  ── Response Time ──")
     print(f"  Mean:                {statistics.mean(times):.1f}s")
     print(f"  Median:              {statistics.median(times):.1f}s")
     print(f"  Min / Max:           {min(times):.1f}s / {max(times):.1f}s")
@@ -351,7 +436,7 @@ def print_report(results: list):
         print(f"  Std Dev:             {statistics.stdev(times):.1f}s")
     print(f"  P90:                 {sorted(times)[int(len(times)*0.9)]:.1f}s")
 
-    print(f"\n  ── Answer Quality ──")
+    print("\n  ── Answer Quality ──")
     print(f"  Mean word count:     {statistics.mean(words):.0f}")
     print(f"  Min / Max words:     {min(words)} / {max(words)}")
     print(f"  Mean keyword cov:    {statistics.mean(kw_covs):.0f}%")
@@ -365,26 +450,26 @@ def print_report(results: list):
     rerank_tops = [r.get("rerank_top_score", 0) for r in ok_results]
     verifier_oks = [r.get("verifier_ok", None) for r in ok_results]
 
-    print(f"\n  ── Source Retrieval & Citations ──")
+    print("\n  ── Source Retrieval & Citations ──")
     print(f"  Mean citations/query:  {statistics.mean(cites):.1f}")
     print(f"  Min / Max citations:   {min(cites)} / {max(cites)}")
     print(f"  Mean chunks retrieved: {statistics.mean(chunks_final):.1f}")
     print(f"  Mean unique domains:   {statistics.mean(domains):.1f}")
     print(f"  Mean rerank top score: {statistics.mean(rerank_tops):.2f}")
 
-    print(f"\n  ── Verification ──")
+    print("\n  ── Verification ──")
     ver_pass = sum(1 for v in verifier_oks if v is True)
     ver_fail = sum(1 for v in verifier_oks if v is False)
     print(f"  Verifier pass/fail:  {ver_pass}/{ver_fail}")
 
-    print(f"\n  ── Cost ──")
+    print("\n  ── Cost ──")
     total_cost = sum(costs)
     print(f"  Total cost (20 queries): ${total_cost:.4f}")
     print(f"  Mean cost/query:         ${statistics.mean(costs):.4f}")
     print(f"  Mean LLM calls/query:    {statistics.mean(llm_calls_list):.1f}")
 
     # ── Per-dimension breakdown ──
-    print(f"\n  ── Per-Dimension Breakdown ──")
+    print("\n  ── Per-Dimension Breakdown ──")
     dims = {}
     for r in ok_results:
         dims.setdefault(r["dim"], []).append(r)
@@ -399,7 +484,7 @@ def print_report(results: list):
         print(f"  {dim:<14} {avg_t:>8.1f}s {avg_w:>10.0f} {avg_k:>7.0f}% {avg_s:>9.1f}")
 
     # ── Missed keywords analysis ──
-    print(f"\n  ── Keyword Misses ──")
+    print("\n  ── Keyword Misses ──")
     any_miss = False
     for r in ok_results:
         missed = r.get("keywords_missed", [])
@@ -407,7 +492,7 @@ def print_report(results: list):
             any_miss = True
             print(f"  {r['id']}: missed {missed}")
     if not any_miss:
-        print(f"  None — all expected keywords found!")
+        print("  None — all expected keywords found!")
 
     # ── Overall grade ──
     avg_kw = statistics.mean(kw_covs)
@@ -425,7 +510,9 @@ def print_report(results: list):
 
     print(f"\n{'=' * 90}")
     print(f"  OVERALL GRADE: {grade}")
-    print(f"  (Based on: {avg_kw:.0f}% keyword coverage, {success_rate:.0f}% success rate, {avg_time:.1f}s avg latency)")
+    print(
+        f"  (Based on: {avg_kw:.0f}% keyword coverage, {success_rate:.0f}% success rate, {avg_time:.1f}s avg latency)"
+    )
     print(f"{'=' * 90}\n")
 
 
@@ -437,7 +524,9 @@ def main():
     # Check health
     try:
         h = requests.get(f"{BASE_URL}/health", timeout=10).json()
-        print(f"DB: {h.get('curated_sources', '?')} sources, {h.get('curated_chunks', '?')} chunks, {h.get('objectives', '?')} objectives")
+        print(
+            f"DB: {h.get('curated_sources', '?')} sources, {h.get('curated_chunks', '?')} chunks, {h.get('objectives', '?')} objectives"
+        )
     except Exception as e:
         print(f"⚠️  Health check failed: {e}")
         sys.exit(1)
@@ -448,19 +537,25 @@ def main():
         result = evaluate_query(q)
         results.append(result)
         status_icon = "✓" if result["status"] == "OK" else "✗"
-        print(f"  {status_icon} {result['status']} — {result.get('elapsed_s', '?')}s, "
-              f"{result.get('answer_words', 0)} words, "
-              f"{result.get('source_count', 0)} sources, "
-              f"{result.get('keyword_coverage', 0)}% keyword match")
+        print(
+            f"  {status_icon} {result['status']} — {result.get('elapsed_s', '?')}s, "
+            f"{result.get('answer_words', 0)} words, "
+            f"{result.get('source_count', 0)} sources, "
+            f"{result.get('keyword_coverage', 0)}% keyword match"
+        )
 
     # Save raw results
     out_path = Path(__file__).resolve().parent.parent / "data" / "eval_results.json"
     with open(out_path, "w") as f:
-        json.dump({
-            "timestamp": datetime.now().isoformat(),
-            "query_count": len(QUERIES),
-            "results": results,
-        }, f, indent=2)
+        json.dump(
+            {
+                "timestamp": datetime.now().isoformat(),
+                "query_count": len(QUERIES),
+                "results": results,
+            },
+            f,
+            indent=2,
+        )
     print(f"\nRaw results saved to: {out_path}")
 
     # Print report

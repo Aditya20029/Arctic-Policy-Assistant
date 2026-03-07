@@ -20,27 +20,42 @@ CHAT_QUERIES = [
     {
         "id": "C2",
         "label": "Country-specific policy",
-        "payload": {"question": "What is Russia's Northern Sea Route policy and legal basis for controlling transit?", "use_web": True},
+        "payload": {
+            "question": "What is Russia's Northern Sea Route policy and legal basis for controlling transit?",
+            "use_web": True,
+        },
     },
     {
         "id": "C3",
         "label": "Multi-country comparison",
-        "payload": {"question": "How do Norway and Russia differ in their Arctic maritime boundary claims?", "use_web": True},
+        "payload": {
+            "question": "How do Norway and Russia differ in their Arctic maritime boundary claims?",
+            "use_web": True,
+        },
     },
     {
         "id": "C4",
         "label": "Military/operational",
-        "payload": {"question": "What are the legal constraints on military exercises in the Arctic under international law?", "use_web": True},
+        "payload": {
+            "question": "What are the legal constraints on military exercises in the Arctic under international law?",
+            "use_web": True,
+        },
     },
     {
         "id": "C5",
         "label": "Environmental law",
-        "payload": {"question": "What environmental protections apply to Arctic shipping under the Polar Code?", "use_web": True},
+        "payload": {
+            "question": "What environmental protections apply to Arctic shipping under the Polar Code?",
+            "use_web": True,
+        },
     },
     {
         "id": "C6",
         "label": "Indigenous rights",
-        "payload": {"question": "What rights do indigenous peoples have under international law regarding Arctic resource extraction?", "use_web": True},
+        "payload": {
+            "question": "What rights do indigenous peoples have under international law regarding Arctic resource extraction?",
+            "use_web": True,
+        },
     },
     {
         "id": "C7",
@@ -114,14 +129,34 @@ def grade_chat(qid: str, label: str, data: dict) -> dict:
 
     # Answer quality heuristics
     answer_len = len(answer)
-    has_legal_refs = any(kw in answer.lower() for kw in [
-        "article", "unclos", "treaty", "convention", "protocol", "law of the sea",
-        "jurisdiction", "sovereign", "exclusive economic zone", "eez",
-    ])
-    has_specifics = any(kw in answer.lower() for kw in [
-        "nautical miles", "200", "continental shelf", "clcs", "imo",
-        "ratif", "signator", "polar code",
-    ])
+    has_legal_refs = any(
+        kw in answer.lower()
+        for kw in [
+            "article",
+            "unclos",
+            "treaty",
+            "convention",
+            "protocol",
+            "law of the sea",
+            "jurisdiction",
+            "sovereign",
+            "exclusive economic zone",
+            "eez",
+        ]
+    )
+    has_specifics = any(
+        kw in answer.lower()
+        for kw in [
+            "nautical miles",
+            "200",
+            "continental shelf",
+            "clcs",
+            "imo",
+            "ratif",
+            "signator",
+            "polar code",
+        ]
+    )
 
     return {
         "id": qid,
@@ -174,7 +209,7 @@ def grade_scenario(qid: str, label: str, data: dict) -> dict:
     has_bluf = len(bluf) > 50
     has_actionable = len(rec_actions) > 0
     has_legal_caveats = len(legal_caveats) > 0
-    has_evidence_gaps = len(evidence_gaps) > 0
+    len(evidence_gaps) > 0
 
     # Confidence distribution
     confidences = [a.get("confidence", 0) for a in assessments if isinstance(a.get("confidence"), (int, float))]
@@ -228,7 +263,13 @@ async def run_chat_query(client: httpx.AsyncClient, q: dict) -> dict:
             return result
         else:
             print(f"  [{qid}] HTTP {resp.status_code}: {resp.text[:100]}")
-            return {"id": qid, "label": label, "type": "chat", "http_status": resp.status_code, "error": resp.text[:200]}
+            return {
+                "id": qid,
+                "label": label,
+                "type": "chat",
+                "http_status": resp.status_code,
+                "error": resp.text[:200],
+            }
     except Exception as e:
         print(f"  [{qid}] EXCEPTION: {e}")
         return {"id": qid, "label": label, "type": "chat", "http_status": 0, "error": str(e)}
@@ -249,7 +290,13 @@ async def run_scenario_query(client: httpx.AsyncClient, q: dict) -> dict:
             return result
         else:
             print(f"  [{qid}] HTTP {resp.status_code}: {resp.text[:100]}")
-            return {"id": qid, "label": label, "type": "scenario", "http_status": resp.status_code, "error": resp.text[:200]}
+            return {
+                "id": qid,
+                "label": label,
+                "type": "scenario",
+                "http_status": resp.status_code,
+                "error": resp.text[:200],
+            }
     except Exception as e:
         print(f"  [{qid}] EXCEPTION: {e}")
         return {"id": qid, "label": label, "type": "scenario", "http_status": 0, "error": str(e)}
@@ -288,7 +335,7 @@ async def main():
     total = len(results)
     http_ok = sum(1 for r in results if r.get("http_status") == 200)
     http_fail = total - http_ok
-    print(f"\n1. RELIABILITY")
+    print("\n1. RELIABILITY")
     print(f"   Total queries: {total}")
     print(f"   HTTP 200: {http_ok}/{total} ({http_ok/total*100:.0f}%)")
     print(f"   HTTP errors: {http_fail}")
@@ -371,7 +418,7 @@ async def main():
         print(f"   Citation tier totals: {all_tiers}")
 
     # Per-query detail table
-    print(f"\n4. PER-QUERY DETAIL")
+    print("\n4. PER-QUERY DETAIL")
     print(f"   {'ID':<4} {'Type':<9} {'Status':<22} {'Cite':<5} {'Verified':<9} {'ms':<8} {'Cost':<8} Label")
     print(f"   {'─'*4} {'─'*9} {'─'*22} {'─'*5} {'─'*9} {'─'*8} {'─'*8} {'─'*30}")
     for r in results:
@@ -384,10 +431,12 @@ async def main():
         cost = r.get("cost_usd")
         cost_s = f"${cost:.4f}" if cost else "-"
         label = r.get("label", "")[:30]
-        print(f"   {qid:<4} {qtype:<9} {status:<22} {str(cites):<5} {str(verified):<9} {str(ms):<8} {cost_s:<8} {label}")
+        print(
+            f"   {qid:<4} {qtype:<9} {status:<22} {str(cites):<5} {str(verified):<9} {str(ms):<8} {cost_s:<8} {label}"
+        )
 
     # Previews
-    print(f"\n5. ANSWER/BLUF PREVIEWS")
+    print("\n5. ANSWER/BLUF PREVIEWS")
     for r in results:
         qid = r.get("id", "?")
         label = r.get("label", "")
@@ -407,7 +456,7 @@ async def main():
     # Save raw results
     with open("scripts/_eval_results.json", "w") as f:
         json.dump(results, f, indent=2, default=str)
-    print(f"\n   Raw results saved to scripts/_eval_results.json")
+    print("\n   Raw results saved to scripts/_eval_results.json")
 
 
 asyncio.run(main())

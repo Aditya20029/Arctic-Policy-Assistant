@@ -70,6 +70,7 @@ def is_retryable(exc: Exception) -> bool:
 # Exceptions
 # ---------------------------------------------------------------------------
 
+
 class PipelineCancelled(Exception):
     """Raised by the pipeline when cancel_requested is detected between stages."""
 
@@ -77,6 +78,7 @@ class PipelineCancelled(Exception):
 # ---------------------------------------------------------------------------
 # Status snapshot builder (single source of truth)
 # ---------------------------------------------------------------------------
+
 
 def build_status_snapshot(
     job_id: str,
@@ -102,8 +104,10 @@ def build_status_snapshot(
     now = time.time()
 
     ref_time = started_at or created_at
-    elapsed_ms = round((now - ref_time) * 1000) if status == "running" else (
-        round(((completed_at or now) - ref_time) * 1000) if started_at else 0
+    elapsed_ms = (
+        round((now - ref_time) * 1000)
+        if status == "running"
+        else (round(((completed_at or now) - ref_time) * 1000) if started_at else 0)
     )
 
     return {
@@ -142,6 +146,7 @@ def _snapshot_from_row(row, *, deduped: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 # DB helpers (ops.db only, sync — call via to_thread from async)
 # ---------------------------------------------------------------------------
+
 
 def _get_ops_con():
     return get_connection(OPS_DB_PATH)
@@ -224,7 +229,8 @@ def _is_cancel_requested(job_id: str) -> bool:
     """Check if cancel has been requested for a job."""
     con = _get_ops_con()
     row = con.execute(
-        "SELECT cancel_requested FROM jobs WHERE job_id = ?", (job_id,),
+        "SELECT cancel_requested FROM jobs WHERE job_id = ?",
+        (job_id,),
     ).fetchone()
     return bool(row and row["cancel_requested"])
 
@@ -265,11 +271,17 @@ def _save_stage_result(job_id: str, stage_name: str, result: dict) -> None:
             "truncated": True,
         }
         serialized = json.dumps(truncated, default=str)
-        _append_event(job_id, "stage_output_truncated", json.dumps({
-            "stage": stage_name,
-            "original_bytes": len(json.dumps(envelope, default=str).encode()),
-            "stored_bytes": len(serialized.encode()),
-        }))
+        _append_event(
+            job_id,
+            "stage_output_truncated",
+            json.dumps(
+                {
+                    "stage": stage_name,
+                    "original_bytes": len(json.dumps(envelope, default=str).encode()),
+                    "stored_bytes": len(serialized.encode()),
+                }
+            ),
+        )
 
     con = _get_ops_con()
     # Load existing stage_results, merge in new result
@@ -307,6 +319,7 @@ def _ensure_stage_results_column() -> None:
 # ---------------------------------------------------------------------------
 # JobManager (async-safe interface)
 # ---------------------------------------------------------------------------
+
 
 class JobManager:
     """In-process job manager using asyncio tasks + ops.db persistence.
@@ -375,7 +388,10 @@ class JobManager:
         """Execute the pipeline and update job state at each stage boundary."""
         now = time.time()
         await asyncio.to_thread(
-            _update_job, job_id, status="running", started_at=now,
+            _update_job,
+            job_id,
+            status="running",
+            started_at=now,
         )
         await asyncio.to_thread(_append_event, job_id, "started")
         self._notify(job_id)
@@ -397,7 +413,8 @@ class JobManager:
             # Persist result
             result_json = json.dumps(result, default=str)
             await asyncio.to_thread(
-                _update_job, job_id,
+                _update_job,
+                job_id,
                 status="completed",
                 progress_pct=100,
                 result_json=result_json,
@@ -408,7 +425,8 @@ class JobManager:
 
         except PipelineCancelled:
             await asyncio.to_thread(
-                _update_job, job_id,
+                _update_job,
+                job_id,
                 status="cancelled",
                 error="Cancelled by user",
                 completed_at=time.time(),
@@ -419,7 +437,8 @@ class JobManager:
         except Exception as exc:
             log.exception("Job %s failed: %s", job_id, exc)
             await asyncio.to_thread(
-                _update_job, job_id,
+                _update_job,
+                job_id,
                 status="failed",
                 error=str(exc)[:2000],
                 completed_at=time.time(),
@@ -481,8 +500,7 @@ class JobManager:
                         try:
                             _save_stage_result(job_id, s["name"], stage_result)
                         except Exception as e:
-                            log.warning("Failed to save stage result for %s/%s: %s",
-                                        job_id, s["name"], e)
+                            log.warning("Failed to save stage result for %s/%s: %s", job_id, s["name"], e)
 
         # Mark current stage as started
         stages[spec.index]["start_ms"] = now_ms
@@ -595,7 +613,9 @@ class JobManager:
 
         request_hash = row["request_hash"]
         await asyncio.to_thread(
-            _append_event, job_id, "retry_requested",
+            _append_event,
+            job_id,
+            "retry_requested",
             f"Creating retry job for request_hash={request_hash}",
         )
 
@@ -634,7 +654,8 @@ class JobManager:
         if status == "pending":
             # Cancel immediately — job hasn't started
             await asyncio.to_thread(
-                _update_job, job_id,
+                _update_job,
+                job_id,
                 status="cancelled",
                 cancel_requested=1,
                 error="Cancelled by user",
@@ -650,7 +671,9 @@ class JobManager:
         elif status == "running":
             # Signal cancellation — pipeline will check between stages
             await asyncio.to_thread(
-                _update_job, job_id, cancel_requested=1,
+                _update_job,
+                job_id,
+                cancel_requested=1,
             )
             await asyncio.to_thread(_append_event, job_id, "cancel_requested")
 
@@ -717,15 +740,17 @@ class JobManager:
 
                 # Preserve stage_results_json — do NOT clear it
                 con.execute(
-                    "UPDATE jobs SET status='failed', error=?, completed_at=?, updated_at=? "
-                    "WHERE job_id=?",
+                    "UPDATE jobs SET status='failed', error=?, completed_at=?, updated_at=? " "WHERE job_id=?",
                     (f"Server restarted while running stage '{stage}'", now, now, jid),
                 )
                 con.execute(
                     "INSERT INTO job_events (job_id, event, detail, created_at) VALUES (?, ?, ?, ?)",
-                    (jid, "recovered_to_failed",
-                     f"Crashed at stage '{stage}', {checkpoint_count} stage checkpoints preserved",
-                     now),
+                    (
+                        jid,
+                        "recovered_to_failed",
+                        f"Crashed at stage '{stage}', {checkpoint_count} stage checkpoints preserved",
+                        now,
+                    ),
                 )
             con.commit()
             return len(running)
@@ -743,6 +768,7 @@ class JobManager:
         Deletes: jobs + job_events + response_cache entries.
         Returns summary dict.
         """
+
         def _do_cleanup():
             con = _get_ops_con()
             cutoff = time.time() - JOB_CLEANUP_TTL_S
@@ -765,17 +791,20 @@ class JobManager:
 
             # Delete in order: events → cache → jobs
             cur = con.execute(
-                f"DELETE FROM job_events WHERE job_id IN ({placeholders_j})", job_ids,
+                f"DELETE FROM job_events WHERE job_id IN ({placeholders_j})",
+                job_ids,
             )
             deleted_events = cur.rowcount
 
             cur = con.execute(
-                f"DELETE FROM response_cache WHERE cache_key IN ({placeholders_c})", cache_keys,
+                f"DELETE FROM response_cache WHERE cache_key IN ({placeholders_c})",
+                cache_keys,
             )
             deleted_cache = cur.rowcount
 
             cur = con.execute(
-                f"DELETE FROM jobs WHERE job_id IN ({placeholders_j})", job_ids,
+                f"DELETE FROM jobs WHERE job_id IN ({placeholders_j})",
+                job_ids,
             )
             deleted_jobs = cur.rowcount
 

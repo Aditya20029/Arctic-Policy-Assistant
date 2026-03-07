@@ -10,6 +10,7 @@ Produces warnings that the composer uses to add caveats like:
 "Note: Evidence for Russia's position is primarily from official sources,
 while evidence for Canada's position relies on third-party analysis."
 """
+
 from __future__ import annotations
 
 import logging
@@ -22,6 +23,7 @@ log = logging.getLogger(__name__)
 @dataclass
 class CountryEvidenceCoverage:
     """Evidence coverage stats for a single country."""
+
     country: str
     total_chunks: int = 0
     primary_chunks: int = 0
@@ -43,6 +45,7 @@ class CountryEvidenceCoverage:
 @dataclass
 class FairnessReport:
     """Comparison fairness analysis results."""
+
     is_comparison_query: bool = False
     countries_analyzed: list[str] = field(default_factory=list)
     coverage: dict[str, dict] = field(default_factory=dict)
@@ -203,7 +206,9 @@ def assess_comparison_fairness(
 
     log.info(
         "comparison_fairness: countries=%s fairness=%.2f imbalances=%d",
-        countries, fairness_score, len(imbalances),
+        countries,
+        fairness_score,
+        len(imbalances),
     )
 
     return report

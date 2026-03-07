@@ -3,7 +3,13 @@ import re
 from langfuse import observe
 
 from app.evidence import EvidencePack
-from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.llm.client import (
+    get_openai_client,
+    record_usage,
+    extract_response_text,
+    extract_reasoning,
+    llm_call_with_retry,
+)
 from app.config import MAX_ANSWER_OUTPUT_TOKENS
 from app.text_utils import sanitize_chunk, sanitize_evidence_text
 from app.config import EVIDENCE_DEINSTRUCTION_ENABLED as _DEINSTRUCT
@@ -170,9 +176,9 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
             continue
         # Header: rank + source_id only (no chunk_id to avoid citation confusion)
         section = ""
-        if hasattr(c, 'section_path') and c.section_path:
+        if hasattr(c, "section_path") and c.section_path:
             section = f" | {c.section_path}"
-        elif hasattr(c, 'heading') and c.heading:
+        elif hasattr(c, "heading") and c.heading:
             section = f" | {c.heading}"
         parts.append(f"[rank:{rank} | SOURCE:{c.source_id}{section}]")
         parts.append(clean)
@@ -181,25 +187,29 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
 
 
 @observe(name="generate-answer")
-async def generate_answer(openai_key: str, model: str, question: str, pack: EvidencePack, reasoning_effort: str = "low") -> dict:
+async def generate_answer(
+    openai_key: str, model: str, question: str, pack: EvidencePack, reasoning_effort: str = "low"
+) -> dict:
     client = get_openai_client(openai_key)
-    resp = await llm_call_with_retry(lambda: client.responses.create(
-        model=model,
-        input=[
-            {"role": "system", "content": _build_system_prompt(pack)},
-            {"role": "user", "content": f"Question: {question}\n\n{_pack_text(pack)}"},
-        ],
-        reasoning={"effort": reasoning_effort},
-        max_output_tokens=MAX_ANSWER_OUTPUT_TOKENS,
-        text={
-            "format": {
-                "type": "json_schema",
-                "name": "policy_answer",
-                "strict": True,
-                "schema": ANSWER_SCHEMA,
-            }
-        },
-    ))
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": _build_system_prompt(pack)},
+                {"role": "user", "content": f"Question: {question}\n\n{_pack_text(pack)}"},
+            ],
+            reasoning={"effort": reasoning_effort},
+            max_output_tokens=MAX_ANSWER_OUTPUT_TOKENS,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "policy_answer",
+                    "strict": True,
+                    "schema": ANSWER_SCHEMA,
+                }
+            },
+        )
+    )
 
     record_usage(resp, model)
 

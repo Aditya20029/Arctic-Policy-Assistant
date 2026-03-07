@@ -32,7 +32,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.config import CURATED_DB_PATH
 from app.text_utils import (
-    sanitize_text, sanitize_chunk, is_garbled,
+    sanitize_text,
+    sanitize_chunk,
+    is_garbled,
     canonicalize_url as _shared_canonicalize_url,
     canonical_source_id,
 )
@@ -49,16 +51,28 @@ PARENT_OVERLAP_CHARS = 400
 CHILD_MAX_CHARS = 512
 CHILD_OVERLAP_CHARS = 100
 
-_SENTENCE_END = re.compile(r'(?<=[.!?])\s+')
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 # UTM and tracking params to strip during URL canonicalization
-_TRACKING_PARAMS = frozenset({
-    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
-    "fbclid", "gclid", "mc_cid", "mc_eid", "ref", "source",
-})
+_TRACKING_PARAMS = frozenset(
+    {
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "fbclid",
+        "gclid",
+        "mc_cid",
+        "mc_eid",
+        "ref",
+        "source",
+    }
+)
 
 
 # ── URL canonicalization (delegates to shared utility) ──
+
 
 def canonicalize_url(url: str) -> str:
     """Normalize URL — delegates to shared canonicalize_url() in app/text_utils.py."""
@@ -77,6 +91,7 @@ def _source_id(url: str) -> str:
 
 # ── RSS/Atom parsing ──
 
+
 def parse_feed(xml_text: str) -> list[dict]:
     """Parse RSS 2.0 or Atom feed XML into a list of entry dicts.
 
@@ -90,7 +105,6 @@ def parse_feed(xml_text: str) -> list[dict]:
         return []
 
     # Strip namespace prefixes for easier traversal
-    ns = {"atom": "http://www.w3.org/2005/Atom"}
 
     # RSS 2.0: <rss><channel><item>
     for item in root.iter("item"):
@@ -99,12 +113,14 @@ def parse_feed(xml_text: str) -> list[dict]:
         pub_date = _get_text(item, "pubDate")
         summary = _get_text(item, "description")
         if link:
-            entries.append({
-                "url": link.strip(),
-                "title": (title or "").strip(),
-                "published": pub_date,
-                "summary": (summary or "")[:500],
-            })
+            entries.append(
+                {
+                    "url": link.strip(),
+                    "title": (title or "").strip(),
+                    "published": pub_date,
+                    "summary": (summary or "")[:500],
+                }
+            )
 
     # Atom: <feed><entry>
     for entry in root.iter("{http://www.w3.org/2005/Atom}entry"):
@@ -121,12 +137,14 @@ def parse_feed(xml_text: str) -> list[dict]:
         summary_el = entry.find("{http://www.w3.org/2005/Atom}summary")
         summary = summary_el.text if summary_el is not None else ""
         if link:
-            entries.append({
-                "url": link.strip(),
-                "title": (title or "").strip(),
-                "published": published,
-                "summary": (summary or "")[:500],
-            })
+            entries.append(
+                {
+                    "url": link.strip(),
+                    "title": (title or "").strip(),
+                    "published": published,
+                    "summary": (summary or "")[:500],
+                }
+            )
 
     return entries
 
@@ -138,6 +156,7 @@ def _get_text(element, tag: str) -> str | None:
 
 
 # ── Chunking (mirrors ingest_curated.py) ──
+
 
 def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> list[str]:
     """Split text into chunks respecting sentence boundaries."""
@@ -158,9 +177,9 @@ def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> l
         if current and len(current) + len(sent) + 1 > max_chars:
             chunks.append(current.strip())
             if overlap_chars > 0 and len(current) > overlap_chars:
-                tail = current[-(overlap_chars + 200):]
+                tail = current[-(overlap_chars + 200) :]
                 boundary = tail.find(". ")
-                current = tail[boundary + 2:] if boundary >= 0 else tail
+                current = tail[boundary + 2 :] if boundary >= 0 else tail
             else:
                 current = ""
         current = current + " " + sent if current else sent
@@ -199,12 +218,13 @@ def _extract_html_text(html: str) -> tuple[str, str]:
 
 # ── Published date parsing ──
 
+
 def _parse_published_year(date_str: str | None) -> int | None:
     """Extract year from RSS/Atom date string."""
     if not date_str:
         return None
     # Try to find a 4-digit year
-    match = re.search(r'(20\d{2})', date_str)
+    match = re.search(r"(20\d{2})", date_str)
     return int(match.group(1)) if match else None
 
 
@@ -236,8 +256,7 @@ def _do_chunk_and_index(cur, source_id: str, title: str, text: str) -> int:
                 "(source_id, chunk_id, text, location, parent_chunk_id, "
                 "section_path, heading, ordinal_in_section) "
                 "VALUES(?,?,?,?,?,?,?,?)",
-                (source_id, child_id, child_clean, '{"type":"html"}',
-                 parent_id, "", title[:100], sub_idx),
+                (source_id, child_id, child_clean, '{"type":"html"}', parent_id, "", title[:100], sub_idx),
             )
             if cur.rowcount > 0:
                 # Index enriched text for BM25
@@ -251,6 +270,7 @@ def _do_chunk_and_index(cur, source_id: str, title: str, text: str) -> int:
 
 
 # ── Core ingestion ──
+
 
 async def ingest_feed(
     client: httpx.AsyncClient,
@@ -337,8 +357,7 @@ async def ingest_feed(
                         "UPDATE sources SET last_checked = ?, etag = COALESCE(?, etag), "
                         "last_modified_header = COALESCE(?, last_modified_header) "
                         "WHERE source_id = ?",
-                        (now_iso, page_resp.headers.get("etag"),
-                         page_resp.headers.get("last-modified"), source_id),
+                        (now_iso, page_resp.headers.get("etag"), page_resp.headers.get("last-modified"), source_id),
                     )
                     continue
                 page_resp.raise_for_status()
@@ -356,10 +375,8 @@ async def ingest_feed(
             if new_hash == existing["content_hash"]:
                 # Same content — update last_checked + cache headers
                 cur.execute(
-                    "UPDATE sources SET last_checked = ?, etag = ?, last_modified_header = ? "
-                    "WHERE source_id = ?",
-                    (now_iso, page_resp.headers.get("etag"),
-                     page_resp.headers.get("last-modified"), source_id),
+                    "UPDATE sources SET last_checked = ?, etag = ?, last_modified_header = ? " "WHERE source_id = ?",
+                    (now_iso, page_resp.headers.get("etag"), page_resp.headers.get("last-modified"), source_id),
                 )
                 stats["skipped"] += 1
                 continue
@@ -371,8 +388,7 @@ async def ingest_feed(
             cur.execute(
                 "UPDATE sources SET content_hash = ?, last_checked = ?, "
                 "etag = ?, last_modified_header = ? WHERE source_id = ?",
-                (new_hash, now_iso, page_resp.headers.get("etag"),
-                 page_resp.headers.get("last-modified"), source_id),
+                (new_hash, now_iso, page_resp.headers.get("etag"), page_resp.headers.get("last-modified"), source_id),
             )
             # Delete old chunks and re-ingest below (fall through to chunking)
             cur.execute("DELETE FROM chunks WHERE source_id = ?", (source_id,))
@@ -382,6 +398,7 @@ async def ingest_feed(
             if "pdf" in content_type.lower():
                 try:
                     from pypdf import PdfReader
+
                     reader = PdfReader(io.BytesIO(page_resp.content))
                     text = "\n".join(p.extract_text() or "" for p in reader.pages)
                     title = entry["title"] or f"PDF: {urlparse(url).path.split('/')[-1]}"
@@ -421,6 +438,7 @@ async def ingest_feed(
             # PDF handling
             try:
                 from pypdf import PdfReader
+
                 reader = PdfReader(io.BytesIO(page_resp.content))
                 text = "\n".join(p.extract_text() or "" for p in reader.pages)
                 title = entry["title"] or f"PDF: {urlparse(url).path.split('/')[-1]}"
@@ -469,10 +487,24 @@ async def ingest_feed(
             "content_hash, last_checked, doc_type, authority_tier, published_year, "
             "source_perspective, etag, last_modified_header, discovered_via, feed_url) "
             "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (source_id, title[:200], final_url, "curated", fetched_at,
-             default_country, c_hash, fetched_at, doc_type, authority_tier,
-             pub_year, "official_primary" if tier == 1 else "foreign_analysis",
-             resp_etag, resp_last_modified, "rss", feed_url),
+            (
+                source_id,
+                title[:200],
+                final_url,
+                "curated",
+                fetched_at,
+                default_country,
+                c_hash,
+                fetched_at,
+                doc_type,
+                authority_tier,
+                pub_year,
+                "official_primary" if tier == 1 else "foreign_analysis",
+                resp_etag,
+                resp_last_modified,
+                "rss",
+                feed_url,
+            ),
         )
 
         # Chunk and index using shared helper
@@ -525,10 +557,15 @@ async def run_ingestion(
 
 def main():
     parser = argparse.ArgumentParser(description="RSS/Atom feed ingestion for Arctic policy corpus")
-    parser.add_argument("--feeds", default=os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "data", "rss_feeds.yaml",
-    ), help="Path to RSS feeds YAML config")
+    parser.add_argument(
+        "--feeds",
+        default=os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "data",
+            "rss_feeds.yaml",
+        ),
+        help="Path to RSS feeds YAML config",
+    )
     parser.add_argument("--db-path", default=CURATED_DB_PATH, help="Path to curated.db")
     parser.add_argument("--dry-run", action="store_true", help="Show what would be ingested without writing")
     args = parser.parse_args()
@@ -548,7 +585,7 @@ def main():
     total_updated = sum(s["updated"] for s in stats)
     total_304 = sum(s["not_modified_304"] for s in stats)
     total_errors = sum(s["errors"] for s in stats)
-    print(f"\nRSS Ingestion Summary:")
+    print("\nRSS Ingestion Summary:")
     print(f"  Feeds processed: {len(stats)}")
     print(f"  New sources: {total_new}")
     print(f"  Updated (changed): {total_updated}")
@@ -558,7 +595,9 @@ def main():
 
     for s in stats:
         if s["new"] > 0 or s["updated"] > 0 or s["errors"] > 0:
-            print(f"  [{s['feed']}] new={s['new']} upd={s['updated']} 304={s['not_modified_304']} skip={s['skipped']} err={s['errors']}")
+            print(
+                f"  [{s['feed']}] new={s['new']} upd={s['updated']} 304={s['not_modified_304']} skip={s['skipped']} err={s['errors']}"
+            )
 
 
 if __name__ == "__main__":

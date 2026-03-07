@@ -14,6 +14,7 @@ Usage in ingestion scripts:
         # fall back to pypdf text extraction
         ...
 """
+
 from __future__ import annotations
 
 import io
@@ -29,12 +30,14 @@ _HAS_PDF2IMAGE = False
 
 try:
     import pytesseract  # type: ignore
+
     _HAS_TESSERACT = True
 except ImportError:
     pytesseract = None  # type: ignore
 
 try:
     from pdf2image import convert_from_bytes, convert_from_path  # type: ignore
+
     _HAS_PDF2IMAGE = True
 except ImportError:
     convert_from_bytes = None  # type: ignore
@@ -111,13 +114,21 @@ def ocr_pdf_pages(
     try:
         if isinstance(source, bytes):
             images = convert_from_bytes(
-                source, dpi=dpi, first_page=1, last_page=max_pages,
-                fmt="jpeg", thread_count=2,
+                source,
+                dpi=dpi,
+                first_page=1,
+                last_page=max_pages,
+                fmt="jpeg",
+                thread_count=2,
             )
         else:
             images = convert_from_path(
-                str(source), dpi=dpi, first_page=1, last_page=max_pages,
-                fmt="jpeg", thread_count=2,
+                str(source),
+                dpi=dpi,
+                first_page=1,
+                last_page=max_pages,
+                fmt="jpeg",
+                thread_count=2,
             )
     except Exception as e:
         log.error("Failed to convert PDF to images for OCR: %s", e)
@@ -175,8 +186,12 @@ def ocr_pdf_bytes(
 
     try:
         images = convert_from_bytes(
-            data, dpi=dpi, first_page=1, last_page=max_pages,
-            fmt="jpeg", thread_count=2,
+            data,
+            dpi=dpi,
+            first_page=1,
+            last_page=max_pages,
+            fmt="jpeg",
+            thread_count=2,
         )
     except Exception as e:
         log.error("Failed to convert PDF bytes to images: %s", e)

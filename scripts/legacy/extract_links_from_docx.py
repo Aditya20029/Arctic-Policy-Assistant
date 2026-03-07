@@ -4,6 +4,7 @@ Outputs:
   data/source_registry.csv   — one URL per row
   data/allowlist_domains.yaml — unique domains found
 """
+
 import re
 import csv
 import sys

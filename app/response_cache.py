@@ -31,11 +31,14 @@ def configure(max_entries: int = 64, ttl_seconds: float = 1800.0):
 def _make_key(scenario_text: str, countries: list[str], use_web: bool) -> str:
     """Deterministic cache key from request parameters."""
     # Normalize: strip, lowercase, sort countries for order-independence
-    payload = json.dumps({
-        "text": scenario_text.strip().lower(),
-        "countries": sorted(c.strip().lower() for c in countries),
-        "web": use_web,
-    }, sort_keys=True)
+    payload = json.dumps(
+        {
+            "text": scenario_text.strip().lower(),
+            "countries": sorted(c.strip().lower() for c in countries),
+            "web": use_web,
+        },
+        sort_keys=True,
+    )
     return hashlib.sha256(payload.encode()).hexdigest()[:24]
 
 

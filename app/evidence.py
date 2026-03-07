@@ -5,33 +5,43 @@ from typing import Any, Dict, List
 
 @dataclass
 class Source:
-    source_id: str       # C... curated, W... web
+    source_id: str  # C... curated, W... web
     title: str
     canonical_url: str
-    tier: str            # curated | web
+    tier: str  # curated | web
     publisher: str | None = None
     publish_date: str | None = None
     fetched_at: str | None = None
     hash: str | None = None
-    source_perspective: str = "unknown"  # official_primary | official_adjacent | analytical_secondary | news_reporting | academic_research | opinion | unknown
-    source_country: str | None = None     # country from sources table (e.g. "Norway", "US")
-    published_year: int | None = None     # integer year from sources table
+    source_perspective: str = (
+        "unknown"  # official_primary | official_adjacent | analytical_secondary | news_reporting | academic_research | opinion | unknown
+    )
+    source_country: str | None = None  # country from sources table (e.g. "Norway", "US")
+    published_year: int | None = None  # integer year from sources table
     # ── Phase 1.1: Source authorship vs subject disambiguation ──
-    publisher_country: str | None = None        # country that authored/published (e.g. "Russia" for kremlin.ru)
-    publisher_entity: str | None = None         # e.g. "Ministry of Foreign Affairs", "CSIS", "Reuters"
-    publisher_type: str | None = None           # government_ministry | military | parliament | io | think_tank | academic | media | opinion | ngo | unknown
-    subject_countries: str | None = None        # comma-separated countries the source is ABOUT (e.g. "Russia,US")
-    authorship_role: str | None = None          # primary_policy_issuer | official_spokesperson | external_analyst | journalist | commentator | unknown
-    policy_expression_type: str | None = None   # official_policy_text | official_statement | legal_instrument | implementation_signal | analysis | opinion | unknown
-    nation_position_strength: str | None = None # direct | strong_indirect | weak_indirect | interpretive | speculative | unknown
+    publisher_country: str | None = None  # country that authored/published (e.g. "Russia" for kremlin.ru)
+    publisher_entity: str | None = None  # e.g. "Ministry of Foreign Affairs", "CSIS", "Reuters"
+    publisher_type: str | None = (
+        None  # government_ministry | military | parliament | io | think_tank | academic | media | opinion | ngo | unknown
+    )
+    subject_countries: str | None = None  # comma-separated countries the source is ABOUT (e.g. "Russia,US")
+    authorship_role: str | None = (
+        None  # primary_policy_issuer | official_spokesperson | external_analyst | journalist | commentator | unknown
+    )
+    policy_expression_type: str | None = (
+        None  # official_policy_text | official_statement | legal_instrument | implementation_signal | analysis | opinion | unknown
+    )
+    nation_position_strength: str | None = (
+        None  # direct | strong_indirect | weak_indirect | interpretive | speculative | unknown
+    )
     nation_position_confidence: float | None = None  # 0.0–1.0 confidence in the policy attribution
     # ── Phase 1.2: Primary/secondary evidence class ──
-    evidence_class: str | None = None           # primary | secondary
-    is_policy_attributable: bool = False         # whether acceptable for attributing a nation's policy
+    evidence_class: str | None = None  # primary | secondary
+    is_policy_attributable: bool = False  # whether acceptable for attributing a nation's policy
     # ── Phase 1.6: Policy timeline tracking ──
-    effective_date: str | None = None           # when this policy took effect
-    supersedes_source_id: str | None = None     # source_id this replaces
-    policy_state: str | None = None             # current | historical | transitional | unclear
+    effective_date: str | None = None  # when this policy took effect
+    supersedes_source_id: str | None = None  # source_id this replaces
+    policy_state: str | None = None  # current | historical | transitional | unclear
 
 
 def is_nation_authored(source_perspective: str, source_country: str | None, target_country: str) -> bool:
@@ -49,6 +59,7 @@ def is_nation_authored(source_perspective: str, source_country: str | None, targ
 
 
 # ── Phase 2.1: Country-authored vs country-mentioned classification ──
+
 
 def classify_country_relevance(source: "Source", target_country: str) -> str:
     """Classify how a source relates to a target country.
@@ -85,6 +96,7 @@ def classify_country_relevance(source: "Source", target_country: str) -> str:
 
 # ── Phase 1.1: Enhanced policy attribution helpers ──
 
+
 def compute_nation_position_strength(source: "Source", target_country: str) -> str:
     """Compute how strongly a source reflects a target nation's position.
 
@@ -93,7 +105,6 @@ def compute_nation_position_strength(source: "Source", target_country: str) -> s
     pub_country = (source.publisher_country or source.source_country or "").strip().lower()
     target = target_country.strip().lower()
     perspective = source.source_perspective or "unknown"
-    pub_type = source.publisher_type or "unknown"
     authorship = source.authorship_role or "unknown"
     expression = source.policy_expression_type or "unknown"
 
@@ -165,11 +176,12 @@ class Chunk:
     chunk_id: str
     text: str
     location: Dict[str, Any]  # {"type":"pdf","page":3} or {"type":"html"}
-    section_path: str | None = None   # e.g. "US Arctic Strategy > Chapter II > Article 5"
-    heading: str | None = None        # immediate section heading
+    section_path: str | None = None  # e.g. "US Arctic Strategy > Chapter II > Article 5"
+    heading: str | None = None  # immediate section heading
 
 
 # ── Phase 1.5: Claim-to-span grounding ──
+
 
 @dataclass
 class ClaimGrounding:
@@ -179,17 +191,18 @@ class ClaimGrounding:
     have one or more ClaimGrounding objects linking it to the specific
     evidence chunk and character range that supports it.
     """
-    claim_id: str                      # unique ID, e.g. "claim_0", "claim_1"
-    claim_text: str                    # the claim sentence from the report
-    source_id: str                     # evidence source supporting this claim
-    chunk_id: str                      # specific chunk within the source
-    span_text: str = ""                # the supporting text excerpt from the chunk
-    start_char: int | None = None      # start offset within the chunk text
-    end_char: int | None = None        # end offset within the chunk text
-    support_type: str = "SUPPORTS"     # SUPPORTS | PARTIALLY_SUPPORTS | CONTRADICTS | UNRELATED
-    confidence: float = 0.0            # 0.0–1.0 confidence in this grounding link
-    report_section: str = ""           # "bluf" | "key_finding" | "authority" | "recommended_action"
-    report_index: int = -1             # index within the section (e.g. finding #3)
+
+    claim_id: str  # unique ID, e.g. "claim_0", "claim_1"
+    claim_text: str  # the claim sentence from the report
+    source_id: str  # evidence source supporting this claim
+    chunk_id: str  # specific chunk within the source
+    span_text: str = ""  # the supporting text excerpt from the chunk
+    start_char: int | None = None  # start offset within the chunk text
+    end_char: int | None = None  # end offset within the chunk text
+    support_type: str = "SUPPORTS"  # SUPPORTS | PARTIALLY_SUPPORTS | CONTRADICTS | UNRELATED
+    confidence: float = 0.0  # 0.0–1.0 confidence in this grounding link
+    report_section: str = ""  # "bluf" | "key_finding" | "authority" | "recommended_action"
+    report_index: int = -1  # index within the section (e.g. finding #3)
 
 
 def find_span_in_chunk(chunk_text: str, span_text: str) -> tuple[int | None, int | None]:
@@ -201,6 +214,7 @@ def find_span_in_chunk(chunk_text: str, span_text: str) -> tuple[int | None, int
     Returns (start_char, end_char) or (None, None) if not found.
     """
     import re
+
     if not span_text or not chunk_text:
         return None, None
 
@@ -216,7 +230,7 @@ def find_span_in_chunk(chunk_text: str, span_text: str) -> tuple[int | None, int
 
     # Try normalized whitespace matching
     def _normalize(t: str) -> str:
-        return re.sub(r'\s+', ' ', t.strip().lower())
+        return re.sub(r"\s+", " ", t.strip().lower())
 
     norm_chunk = _normalize(chunk_text)
     norm_span = _normalize(span_text)
@@ -262,7 +276,7 @@ def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
     # valid source_ids when curated and web sources share the same URL,
     # causing missing citations downstream)
     by_id: Dict[str, Source] = {}
-    for s in (a.sources + b.sources):
+    for s in a.sources + b.sources:
         if s.source_id not in by_id:
             by_id[s.source_id] = s
 
@@ -277,7 +291,7 @@ def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
 
     # Deduplicate chunks by chunk_id (multi-query can return same URL/chunks)
     seen_chunks: Dict[str, Chunk] = {}
-    for c in (a.chunks + b.chunks):
+    for c in a.chunks + b.chunks:
         if c.chunk_id not in seen_chunks:
             seen_chunks[c.chunk_id] = c
 
@@ -308,9 +322,10 @@ def detect_tier_overlap(pack: EvidencePack) -> Dict[str, Any]:
     # Extract key terms from each tier (simple keyword overlap)
     def _extract_key_terms(chunks: List[Chunk], max_chunks: int = 5) -> set:
         import re
+
         terms: set = set()
         # Look for capitalized multi-word phrases and known entities
-        pattern = re.compile(r'\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b')
+        pattern = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+\b")
         for c in chunks[:max_chunks]:
             matches = pattern.findall(c.text[:500])
             terms.update(m.lower() for m in matches if len(m) > 5)
@@ -341,7 +356,10 @@ CONFLICT_SNIFF_SCHEMA = {
                     "curated_claim": {"type": "string"},
                     "web_claim": {"type": "string"},
                     "topic": {"type": "string"},
-                    "nature": {"type": "string", "description": "factual_contradiction, temporal_update, or policy_change"},
+                    "nature": {
+                        "type": "string",
+                        "description": "factual_contradiction, temporal_update, or policy_change",
+                    },
                 },
                 "required": ["curated_claim", "web_claim", "topic", "nature"],
                 "additionalProperties": False,

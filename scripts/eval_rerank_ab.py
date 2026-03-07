@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 import app.config as config
@@ -149,7 +150,7 @@ async def main():
         print(f"{'─' * 60}")
 
         # Run A (rerank ON)
-        print(f"  [A] Running WITH reranking...", end="", flush=True)
+        print("  [A] Running WITH reranking...", end="", flush=True)
         try:
             ma = await run_scenario(scenario, rerank_enabled=True)
             results_a.append(ma)
@@ -159,7 +160,7 @@ async def main():
             results_a.append({"label": scenario["label"], "error": str(e), "rerank_enabled": True})
 
         # Run B (rerank OFF)
-        print(f"  [B] Running WITHOUT reranking...", end="", flush=True)
+        print("  [B] Running WITHOUT reranking...", end="", flush=True)
         try:
             mb = await run_scenario(scenario, rerank_enabled=False)
             results_b.append(mb)
@@ -216,7 +217,7 @@ async def main():
         if a.get("rerank_scores"):
             rs = a["rerank_scores"]
             print(f"  │  {'Rerank Score Range':<30} {rs.get('min', '?'):.3f}–{rs.get('max', '?'):.3f}{'':>15} {'':>10}")
-        print(f"  └─")
+        print("  └─")
 
     # ── Summary ──
     print(f"\n{'=' * 70}")

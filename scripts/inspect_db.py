@@ -1,7 +1,9 @@
 """Inspect and compare two SQLite databases."""
+
 import sqlite3
 import os
 import sys
+
 
 def inspect(path, label):
     print(f"\n{'='*50}")
@@ -9,9 +11,7 @@ def inspect(path, label):
     print(f"  Size: {os.path.getsize(path)/1024/1024:.1f} MB")
     print(f"{'='*50}")
     con = sqlite3.connect(path)
-    tables = [r[0] for r in con.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()]
+    tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
     for t in sorted(tables):
         try:
             c = con.execute(f"SELECT COUNT(*) FROM [{t}]").fetchone()[0]
@@ -19,6 +19,7 @@ def inspect(path, label):
         except Exception as e:
             print(f"  {t:30s} ERROR: {e}")
     con.close()
+
 
 if __name__ == "__main__":
     inspect("data/gdrive_db/curated.db", "DOWNLOADED DB")

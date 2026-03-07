@@ -5,39 +5,67 @@ higher than random web pages. Applied during evidence ranking before evaluation.
 Phase 1.1 upgrade: now uses publisher_type, evidence_class, nation_position_strength,
 and policy_expression_type for richer quality scoring.
 """
+
 import re
 from urllib.parse import urlparse
 
 # Domain patterns ranked by authority tier
 _TIER1_PATTERNS = [
     # Government domains
-    r"\.gov$", r"\.gov\.\w+$", r"\.mil$",
+    r"\.gov$",
+    r"\.gov\.\w+$",
+    r"\.mil$",
     # International organizations
-    r"imo\.org$", r"un\.org$", r"nato\.int$", r"arcticcouncil\.org$",
-    r"arctic-council\.org$", r"iho\.int$",
+    r"imo\.org$",
+    r"un\.org$",
+    r"nato\.int$",
+    r"arcticcouncil\.org$",
+    r"arctic-council\.org$",
+    r"iho\.int$",
     # Nordic government
-    r"regjeringen\.no$", r"stortinget\.no$", r"samediggi\.no$",
-    r"government\.se$", r"riksdagen\.se$",
-    r"government\.no$", r"norden\.org$",
-    r"valtioneuvosto\.fi$", r"government\.is$",
+    r"regjeringen\.no$",
+    r"stortinget\.no$",
+    r"samediggi\.no$",
+    r"government\.se$",
+    r"riksdagen\.se$",
+    r"government\.no$",
+    r"norden\.org$",
+    r"valtioneuvosto\.fi$",
+    r"government\.is$",
     # Russian government (primary policy sources — must be Tier 1 not default 0.4)
-    r"kremlin\.ru$", r"mid\.ru$", r"mnr\.gov\.ru$", r"arctic\.gov\.ru$",
-    r"government\.ru$", r"mil\.ru$", r"minpromtorg\.gov\.ru$",
+    r"kremlin\.ru$",
+    r"mid\.ru$",
+    r"mnr\.gov\.ru$",
+    r"arctic\.gov\.ru$",
+    r"government\.ru$",
+    r"mil\.ru$",
+    r"minpromtorg\.gov\.ru$",
     # Canadian federal government
-    r"gc\.ca$", r"canada\.ca$",
+    r"gc\.ca$",
+    r"canada\.ca$",
     # Research institutions
-    r"npolar\.no$", r"fni\.no$", r"nupi\.no$", r"sipri\.org$",
+    r"npolar\.no$",
+    r"fni\.no$",
+    r"nupi\.no$",
+    r"sipri\.org$",
 ]
 
 _TIER2_PATTERNS = [
     # Major policy think tanks and research
-    r"csis\.org$", r"rand\.org$", r"brookings\.edu$",
-    r"cfr\.org$", r"chathamhouse\.org$",
-    r"thearcticinstitute\.org$", r"highnorthnews\.com$",
+    r"csis\.org$",
+    r"rand\.org$",
+    r"brookings\.edu$",
+    r"cfr\.org$",
+    r"chathamhouse\.org$",
+    r"thearcticinstitute\.org$",
+    r"highnorthnews\.com$",
     # Academic
-    r"\.edu$", r"\.ac\.\w+$",
+    r"\.edu$",
+    r"\.ac\.\w+$",
     # News of record
-    r"reuters\.com$", r"bbc\.co\.uk$", r"bbc\.com$",
+    r"reuters\.com$",
+    r"bbc\.co\.uk$",
+    r"bbc\.com$",
 ]
 
 _TIER1_RE = [re.compile(p) for p in _TIER1_PATTERNS]
@@ -167,7 +195,8 @@ def boost_evidence_by_source_quality(
 
 
 def compute_policy_attribution_score(
-    source, target_country: str | None = None,
+    source,
+    target_country: str | None = None,
 ) -> float:
     """Compute a 0.0–1.0 score for policy attribution quality.
 
@@ -176,11 +205,11 @@ def compute_policy_attribution_score(
 
     Used by the policy attribution gate and the composer wording controls.
     """
-    perspective = getattr(source, "source_perspective", None) or "unknown"
+    getattr(source, "source_perspective", None) or "unknown"
     position_strength = getattr(source, "nation_position_strength", None) or "unknown"
     evidence_class = getattr(source, "evidence_class", None) or "secondary"
     publisher_country = getattr(source, "publisher_country", None) or ""
-    publisher_type = getattr(source, "publisher_type", None) or "unknown"
+    getattr(source, "publisher_type", None) or "unknown"
     source_country = getattr(source, "source_country", None) or ""
     confidence = getattr(source, "nation_position_confidence", None)
 
@@ -190,8 +219,12 @@ def compute_policy_attribution_score(
     else:
         # Derive from signals
         _STRENGTH_SCORES = {
-            "direct": 0.95, "strong_indirect": 0.75, "weak_indirect": 0.50,
-            "interpretive": 0.30, "speculative": 0.10, "unknown": 0.05,
+            "direct": 0.95,
+            "strong_indirect": 0.75,
+            "weak_indirect": 0.50,
+            "interpretive": 0.30,
+            "speculative": 0.10,
+            "unknown": 0.05,
         }
         base = _STRENGTH_SCORES.get(position_strength, 0.05)
 

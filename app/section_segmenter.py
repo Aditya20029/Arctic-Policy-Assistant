@@ -7,6 +7,7 @@ section objects with heading, text, section_path, and ordinal.
 
 Used by ingest_curated.py to segment HTML/PDF documents before chunking.
 """
+
 import re
 from dataclasses import dataclass
 
@@ -14,27 +15,26 @@ from dataclasses import dataclass
 @dataclass
 class Section:
     """A document section with heading, body text, and metadata."""
+
     heading: str
     text: str
     section_path: str  # e.g. "Treaty > Article 5"
-    ordinal: int       # 0-based position within the document
+    ordinal: int  # 0-based position within the document
 
 
 # ── Heading detection patterns ──────────────────────────────────────
 
 # Numbered sections: "1.", "2.3", "10.", "101. Title"
-_NUMBERED_RE = re.compile(
-    r'^(\d{1,3})(?:\.(\d{1,3}))?\s*\.?\s+(.+)$'
-)
+_NUMBERED_RE = re.compile(r"^(\d{1,3})(?:\.(\d{1,3}))?\s*\.?\s+(.+)$")
 
 # Article markers: "ARTICLE 1", "Article II", "SECTION 3"
 _ARTICLE_RE = re.compile(
-    r'^(ARTICLE|Article|SECTION|Section|CHAPTER|Chapter)\s+(\w+)\s*(.*)',
+    r"^(ARTICLE|Article|SECTION|Section|CHAPTER|Chapter)\s+(\w+)\s*(.*)",
     re.IGNORECASE,
 )
 
 # All-caps headings (e.g. "INTRODUCTION", "RECOMMENDATIONS FOR THE ARCTIC COUNCIL")
-_ALLCAPS_RE = re.compile(r'^[A-Z][A-Z\s\-:,&/()]+$')
+_ALLCAPS_RE = re.compile(r"^[A-Z][A-Z\s\-:,&/()]+$")
 
 
 def _detect_heading(line: str) -> tuple[int, str] | None:
@@ -68,9 +68,9 @@ def _detect_heading(line: str) -> tuple[int, str] | None:
     # Check numbered sections: "1. Title", "2.3 Subtitle", "101. Title"
     m = _NUMBERED_RE.match(stripped)
     if m:
-        major = m.group(1)
+        m.group(1)
         minor = m.group(2)  # may be None
-        title = m.group(3).strip()
+        m.group(3).strip()
         if minor:
             return (3, stripped)  # Sub-section like "2.3 Title"
         else:
@@ -93,7 +93,7 @@ def segment_document(text: str, doc_title: str = "") -> list[Section]:
     Returns a list of Section objects. If no headings are found,
     returns a single section with the full text.
     """
-    lines = text.split('\n')
+    lines = text.split("\n")
     sections: list[Section] = []
     current_heading = doc_title or "Untitled"
     current_lines: list[str] = []
@@ -104,14 +104,16 @@ def segment_document(text: str, doc_title: str = "") -> list[Section]:
         heading_info = _detect_heading(line.strip())
         if heading_info is not None:
             # Save current section if it has content
-            body = '\n'.join(current_lines).strip()
+            body = "\n".join(current_lines).strip()
             if body or sections:  # Don't create empty leading section unless we already have sections
-                sections.append(Section(
-                    heading=current_heading,
-                    text=body,
-                    section_path=current_path,
-                    ordinal=ordinal,
-                ))
+                sections.append(
+                    Section(
+                        heading=current_heading,
+                        text=body,
+                        section_path=current_path,
+                        ordinal=ordinal,
+                    )
+                )
                 ordinal += 1
 
             # Start new section
@@ -123,14 +125,16 @@ def segment_document(text: str, doc_title: str = "") -> list[Section]:
             current_lines.append(line)
 
     # Don't forget the last section
-    body = '\n'.join(current_lines).strip()
+    body = "\n".join(current_lines).strip()
     if body or not sections:
-        sections.append(Section(
-            heading=current_heading,
-            text=body,
-            section_path=current_path,
-            ordinal=ordinal,
-        ))
+        sections.append(
+            Section(
+                heading=current_heading,
+                text=body,
+                section_path=current_path,
+                ordinal=ordinal,
+            )
+        )
 
     # If no headings were found, we get one section with doc_title
     # Filter out empty sections (except if it's the only one)
@@ -163,4 +167,4 @@ def build_fts_text(heading: str, section_path: str, body: str) -> str:
     if body:
         parts.append(body)
 
-    return ' | '.join(parts) if parts else ""
+    return " | ".join(parts) if parts else ""

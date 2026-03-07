@@ -4,6 +4,7 @@ Server-side analysis history persistence.
 Stores completed scenario analysis results in SQLite so users can retrieve
 past analyses across browsers/devices. Auto-creates the table if missing.
 """
+
 import json
 import logging
 import os
@@ -20,7 +21,8 @@ _MAX_HISTORY = 200  # Max entries kept (oldest pruned on insert)
 
 def _ensure_table(con):
     """Create analysis_history table if it doesn't exist (migration-safe)."""
-    con.execute("""
+    con.execute(
+        """
         CREATE TABLE IF NOT EXISTS analysis_history(
             run_id        TEXT PRIMARY KEY,
             endpoint      TEXT,
@@ -38,7 +40,8 @@ def _ensure_table(con):
             response_json TEXT,
             created_at    TEXT
         )
-    """)
+    """
+    )
     try:
         con.execute("CREATE INDEX IF NOT EXISTS idx_history_created ON analysis_history(created_at)")
     except Exception as e:
@@ -57,6 +60,7 @@ def save_analysis(
         return
     try:
         from app.db_pool import get_connection
+
         con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
 
@@ -121,6 +125,7 @@ def list_analyses(limit: int = 50, offset: int = 0) -> list[dict]:
         return []
     try:
         from app.db_pool import get_connection
+
         con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
 
@@ -163,6 +168,7 @@ def get_analysis(run_id: str) -> dict | None:
         return None
     try:
         from app.db_pool import get_connection
+
         con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
 
@@ -188,6 +194,7 @@ def delete_analysis(run_id: str) -> bool:
         return False
     try:
         from app.db_pool import get_connection
+
         con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
         cur = con.execute("DELETE FROM analysis_history WHERE run_id = ?", (run_id,))
@@ -204,6 +211,7 @@ def clear_all() -> int:
         return 0
     try:
         from app.db_pool import get_connection
+
         con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
         cur = con.execute("DELETE FROM analysis_history")

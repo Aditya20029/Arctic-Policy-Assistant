@@ -6,6 +6,7 @@ can resume from the last successful stage instead of restarting.
 
 Stages: parse → retrieve → evaluate → compose → analyze
 """
+
 import json
 import os
 import sqlite3
@@ -33,7 +34,8 @@ def _ensure_table(conn: sqlite3.Connection) -> None:
     global _TABLE_ENSURED
     if _TABLE_ENSURED:
         return
-    conn.execute("""
+    conn.execute(
+        """
         CREATE TABLE IF NOT EXISTS checkpoints (
             run_id TEXT PRIMARY KEY,
             stage TEXT NOT NULL,
@@ -41,13 +43,15 @@ def _ensure_table(conn: sqlite3.Connection) -> None:
             created_at REAL NOT NULL,
             updated_at REAL NOT NULL
         )
-    """)
+    """
+    )
     conn.commit()
     _TABLE_ENSURED = True
 
 
 def _get_conn() -> sqlite3.Connection:
     from app.db_pool import get_connection
+
     # Ensure the DB file exists before handing off to db_pool
     # (db_pool raises FileNotFoundError for missing DBs)
     if not os.path.exists(CHECKPOINT_DB):
@@ -65,11 +69,14 @@ def save_checkpoint(run_id: str, stage: str, state: dict):
     state_json = json.dumps(state, default=str)
     with _ckpt_lock:
         conn = _get_conn()
-        conn.execute("""
+        conn.execute(
+            """
             INSERT INTO checkpoints (run_id, stage, state_json, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(run_id) DO UPDATE SET stage=?, state_json=?, updated_at=?
-        """, (run_id, stage, state_json, now, now, stage, state_json, now))
+        """,
+            (run_id, stage, state_json, now, now, stage, state_json, now),
+        )
         conn.commit()
     logger.debug(f"Checkpoint saved: run={run_id} stage={stage}")
 
@@ -79,8 +86,7 @@ def load_checkpoint(run_id: str) -> dict | None:
     with _ckpt_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT stage, state_json, updated_at FROM checkpoints WHERE run_id = ?",
-            (run_id,)
+            "SELECT stage, state_json, updated_at FROM checkpoints WHERE run_id = ?", (run_id,)
         ).fetchone()
     if not row:
         return None
@@ -111,8 +117,7 @@ def list_resumable_runs(max_age_hours: float = 1.0) -> list[dict]:
     with _ckpt_lock:
         conn = _get_conn()
         rows = conn.execute(
-            "SELECT run_id, stage, updated_at FROM checkpoints WHERE updated_at > ? ORDER BY updated_at DESC",
-            (cutoff,)
+            "SELECT run_id, stage, updated_at FROM checkpoints WHERE updated_at > ? ORDER BY updated_at DESC", (cutoff,)
         ).fetchall()
     return [{"run_id": r[0], "stage": r[1], "updated_at": r[2]} for r in rows]
 

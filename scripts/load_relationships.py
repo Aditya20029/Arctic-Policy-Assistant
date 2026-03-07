@@ -4,6 +4,7 @@ Load relationship seed CSV into the relationships table in SQLite.
 Usage:
     python scripts/load_relationships.py data/relationship_seed.csv
 """
+
 import csv
 import os
 import sqlite3
@@ -29,8 +30,14 @@ def load_relationships(db_path: str, csv_path: str) -> int:
         for row in csv.DictReader(f):
             cur.execute(
                 "INSERT OR REPLACE INTO relationships(rel_id, country_a, country_b, relationship_type, basis_text, source_id) VALUES(?,?,?,?,?,?)",
-                (row["rel_id"], row["country_a"].strip(), row["country_b"].strip(),
-                 row["relationship_type"].strip(), sanitize_text(row["basis_text"]), row["source_id"].strip()),
+                (
+                    row["rel_id"],
+                    row["country_a"].strip(),
+                    row["country_b"].strip(),
+                    row["relationship_type"].strip(),
+                    sanitize_text(row["basis_text"]),
+                    row["source_id"].strip(),
+                ),
             )
             count += 1
 

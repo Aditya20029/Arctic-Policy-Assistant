@@ -11,8 +11,8 @@ def strip_urls(text: str) -> tuple[str, bool]:
     if not text:
         return text, False
     had = bool(URL_RE.search(text))
-    cleaned = re.sub(r'https?://\S+', '[source removed]', text)
-    cleaned = re.sub(r'www\.\S+', '[source removed]', cleaned)
+    cleaned = re.sub(r"https?://\S+", "[source removed]", text)
+    cleaned = re.sub(r"www\.\S+", "[source removed]", cleaned)
     return cleaned, had
 
 

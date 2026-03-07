@@ -41,7 +41,7 @@ def _check_async_context_safety():
     unique call site to avoid log spam.
     """
     try:
-        loop = asyncio.get_running_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
         return  # Not in an async context — all good
 
@@ -81,6 +81,7 @@ def _check_boundary(kind: str | None) -> None:
     if kind is None:
         return
     import inspect
+
     frame = inspect.currentframe()
     caller_file = ""
     if frame and frame.f_back and frame.f_back.f_back:
@@ -93,16 +94,19 @@ def _check_boundary(kind: str | None) -> None:
     if "/retrievers/" in caller_file and kind == "ops":
         _boundary_warnings_shown.add(warning_key)
         log.warning(
-            "⚠️  DB-BOUNDARY: retriever module %s accessing ops.db. "
-            "Retrievers should only use kind='curated'.\n%s",
-            caller_file, "".join(traceback.format_stack(limit=4)[:-1]),
+            "⚠️  DB-BOUNDARY: retriever module %s accessing ops.db. " "Retrievers should only use kind='curated'.\n%s",
+            caller_file,
+            "".join(traceback.format_stack(limit=4)[:-1]),
         )
-    elif any(m in caller_file for m in ("/job_manager.", "/response_cache.", "/audit.", "/history.")) and kind == "curated":
+    elif (
+        any(m in caller_file for m in ("/job_manager.", "/response_cache.", "/audit.", "/history."))
+        and kind == "curated"
+    ):
         _boundary_warnings_shown.add(warning_key)
         log.warning(
-            "⚠️  DB-BOUNDARY: ops module %s accessing curated.db. "
-            "Ops modules should only use kind='ops'.\n%s",
-            caller_file, "".join(traceback.format_stack(limit=4)[:-1]),
+            "⚠️  DB-BOUNDARY: ops module %s accessing curated.db. " "Ops modules should only use kind='ops'.\n%s",
+            caller_file,
+            "".join(traceback.format_stack(limit=4)[:-1]),
         )
 
 
@@ -123,9 +127,7 @@ def get_connection(db_path: str | None = None, *, kind: str | None = None) -> sq
     """
     if kind is not None:
         if kind not in _DB_KIND_PATHS:
-            raise ValueError(
-                f"Unknown DB kind {kind!r}. Call init_db_kinds() first or use kind='curated'|'ops'."
-            )
+            raise ValueError(f"Unknown DB kind {kind!r}. Call init_db_kinds() first or use kind='curated'|'ops'.")
         db_path = _DB_KIND_PATHS[kind]
         _check_boundary(kind)
     elif db_path is None:

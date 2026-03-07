@@ -5,6 +5,7 @@ Generates targeted queries to fill corpus gaps.
 Main query uses dual-search: one restricted to allowlist domains (policy
 sources) + one unrestricted (general web), merged for best coverage.
 """
+
 import asyncio
 import logging
 
@@ -133,9 +134,13 @@ async def multi_query_web_search(
         try:
             restricted_task = asyncio.wait_for(
                 web_evidence(
-                    query, allowed_domains, api_key,
-                    max_results=8, keep_top_n=5,
-                    search_depth="advanced", chunks_per_source=3,
+                    query,
+                    allowed_domains,
+                    api_key,
+                    max_results=8,
+                    keep_top_n=5,
+                    search_depth="advanced",
+                    chunks_per_source=3,
                     include_domains=tiered.official_primary,
                     enable_highlights=True,
                     country_filter=country_filter,
@@ -144,16 +149,21 @@ async def multi_query_web_search(
             )
             unrestricted_task = asyncio.wait_for(
                 web_evidence(
-                    query, allowed_domains, api_key,
-                    max_results=8, keep_top_n=5,
-                    search_depth="advanced", chunks_per_source=3,
+                    query,
+                    allowed_domains,
+                    api_key,
+                    max_results=8,
+                    keep_top_n=5,
+                    search_depth="advanced",
+                    chunks_per_source=3,
                     enable_highlights=True,
                     country_filter=country_filter,
                 ),
                 timeout=25.0,
             )
             results = await asyncio.gather(
-                restricted_task, unrestricted_task,
+                restricted_task,
+                unrestricted_task,
                 return_exceptions=True,
             )
             packs = [r for r in results if isinstance(r, EvidencePack)]
@@ -172,9 +182,13 @@ async def multi_query_web_search(
         try:
             return await asyncio.wait_for(
                 web_evidence(
-                    query, allowed_domains, api_key,
-                    max_results=5, keep_top_n=3,
-                    search_depth="basic", chunks_per_source=2,
+                    query,
+                    allowed_domains,
+                    api_key,
+                    max_results=5,
+                    keep_top_n=3,
+                    search_depth="basic",
+                    chunks_per_source=2,
                     country_filter=country_filter,
                 ),
                 timeout=15.0,
@@ -207,6 +221,6 @@ async def multi_query_web_search(
 
     merged.diagnostics["multi_query_count"] = len(queries)
     merged.diagnostics["multi_query_successful"] = len(packs)
-    merged.diagnostics["queries_used"] = queries[:len(packs)]
+    merged.diagnostics["queries_used"] = queries[: len(packs)]
 
     return merged

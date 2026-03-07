@@ -8,6 +8,7 @@ triggers corrective retrieval focused on the specific instrument.
 
 Gated behind LEGAL_ANCHOR_GATE_ENABLED feature flag.
 """
+
 import logging
 import re
 
@@ -17,17 +18,21 @@ log = logging.getLogger(__name__)
 
 # Legal modal language patterns (treaty/statute indicators)
 _LEGAL_MODAL_RE = re.compile(
-    r'\b(shall|must|obligat|party|parties|contracting|ratif|'
-    r'enter\s+into\s+force|article\s+\d|section\s+\d|chapter\s+\d|'
-    r'pursuant\s+to|in\s+accordance\s+with|binding|enforceable|'
-    r'herein|thereof|thereto|whereas|preamble)\b',
+    r"\b(shall|must|obligat|party|parties|contracting|ratif|"
+    r"enter\s+into\s+force|article\s+\d|section\s+\d|chapter\s+\d|"
+    r"pursuant\s+to|in\s+accordance\s+with|binding|enforceable|"
+    r"herein|thereof|thereto|whereas|preamble)\b",
     re.IGNORECASE,
 )
 
 # Document types considered anchor-quality for legal queries
-_ANCHOR_DOC_TYPES = frozenset({
-    "treaty_text", "statute_regulation", "official_policy_strategy",
-})
+_ANCHOR_DOC_TYPES = frozenset(
+    {
+        "treaty_text",
+        "statute_regulation",
+        "official_policy_strategy",
+    }
+)
 
 
 def check_legal_anchors(
@@ -44,8 +49,7 @@ def check_legal_anchors(
       - "corrective_hint": str | None — suggested corrective query if insufficient
     """
     if query_type != "legal_provision":
-        return {"sufficient": True, "anchor_count": 0,
-                "anchor_chunk_ids": [], "corrective_hint": None}
+        return {"sufficient": True, "anchor_count": 0, "anchor_chunk_ids": [], "corrective_hint": None}
 
     anchor_ids: list[str] = []
 
@@ -66,8 +70,12 @@ def check_legal_anchors(
             corrective_hint = f"{instrument} full text article provisions"
         else:
             corrective_hint = "treaty article text legal provisions obligations"
-        log.info("legal_anchor_gate: INSUFFICIENT — %d anchors (need %d), hint=%s",
-                 len(anchor_ids), min_anchors, corrective_hint)
+        log.info(
+            "legal_anchor_gate: INSUFFICIENT — %d anchors (need %d), hint=%s",
+            len(anchor_ids),
+            min_anchors,
+            corrective_hint,
+        )
 
     return {
         "sufficient": sufficient,

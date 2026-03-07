@@ -21,10 +21,10 @@ log = logging.getLogger(__name__)
 # ── Freshness thresholds (days) ──────────────────────────────────────
 
 FRESHNESS_TIERS = {
-    "current":   365,       # < 1 year
-    "aging":     365 * 3,   # 1-3 years
-    "stale":     365 * 7,   # 3-7 years
-    "outdated":  365 * 100, # > 7 years
+    "current": 365,  # < 1 year
+    "aging": 365 * 3,  # 1-3 years
+    "stale": 365 * 7,  # 3-7 years
+    "outdated": 365 * 100,  # > 7 years
 }
 
 # Check frequency: how often we should re-verify a source hasn't changed
@@ -34,6 +34,7 @@ CHECK_INTERVAL_DAYS = 90
 @dataclass
 class SourceFreshness:
     """Freshness status for a single source."""
+
     source_id: str
     title: str
     country: str
@@ -47,8 +48,8 @@ class SourceFreshness:
     canonical_url: str | None
     days_since_publish: int | None
     days_since_check: int | None
-    freshness: str          # current, aging, stale, outdated, unknown
-    needs_recheck: bool     # True if last_checked > CHECK_INTERVAL_DAYS ago
+    freshness: str  # current, aging, stale, outdated, unknown
+    needs_recheck: bool  # True if last_checked > CHECK_INTERVAL_DAYS ago
     authority_tier: int
 
     def to_dict(self) -> dict:
@@ -74,6 +75,7 @@ class SourceFreshness:
 @dataclass
 class FreshnessReport:
     """Aggregated corpus freshness report."""
+
     total_sources: int = 0
     by_freshness: dict = field(default_factory=dict)
     by_country: dict = field(default_factory=dict)
@@ -97,6 +99,7 @@ class FreshnessReport:
 
 
 # ── Core logic ───────────────────────────────────────────────────────
+
 
 def _classify_freshness(days: int | None) -> str:
     """Classify a source by age in days."""
@@ -138,6 +141,7 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
 
     try:
         from app.db_pool import get_connection
+
         con = get_connection(db_path)
     except Exception as e:
         log.warning("corpus_freshness: DB connection failed: %s", e)
@@ -241,8 +245,10 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
 
     log.info(
         "corpus_freshness: %d sources scanned, score=%.2f, stale=%d, recheck=%d",
-        report.total_sources, report.freshness_score,
-        len(report.stale_sources), report.needs_recheck,
+        report.total_sources,
+        report.freshness_score,
+        len(report.stale_sources),
+        report.needs_recheck,
     )
 
     return report
@@ -255,6 +261,7 @@ def mark_source_checked(source_id: str, db_path: str | None = None) -> bool:
         return False
     try:
         from app.db_pool import get_connection
+
         con = get_connection(db_path)
         now_str = datetime.now().isoformat()[:19]
         cur = con.execute(
@@ -275,6 +282,7 @@ def mark_source_updated(source_id: str, new_hash: str | None = None, db_path: st
         return False
     try:
         from app.db_pool import get_connection
+
         con = get_connection(db_path)
         now_str = datetime.now().isoformat()[:19]
         if new_hash:

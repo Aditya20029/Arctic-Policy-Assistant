@@ -19,6 +19,7 @@ Each intent has an `attribution_sensitivity` score (0.0-1.0) that controls:
   - Whether the composer uses hedged vs assertive language
   - Whether the defensibility scorecard requires nation-authored sources
 """
+
 from __future__ import annotations
 
 import logging
@@ -31,6 +32,7 @@ log = logging.getLogger(__name__)
 
 class QueryIntent(str, Enum):
     """Primary intent classification for a scenario/query."""
+
     POLICY_POSITION = "policy_position"
     POLICY_COMPARISON = "policy_comparison"
     LEGAL_INTERPRETATION = "legal_interpretation"
@@ -41,24 +43,25 @@ class QueryIntent(str, Enum):
 
 # Attribution sensitivity by intent
 _ATTRIBUTION_SENSITIVITY: dict[QueryIntent, float] = {
-    QueryIntent.POLICY_POSITION: 1.0,      # Must have nation-authored sources
-    QueryIntent.POLICY_COMPARISON: 0.9,     # Must have balanced attribution across countries
+    QueryIntent.POLICY_POSITION: 1.0,  # Must have nation-authored sources
+    QueryIntent.POLICY_COMPARISON: 0.9,  # Must have balanced attribution across countries
     QueryIntent.LEGAL_INTERPRETATION: 0.4,  # Legal authority matters more than attribution
-    QueryIntent.FACTUAL_INQUIRY: 0.5,       # Moderate — facts should be sourced but attribution less critical
-    QueryIntent.OPERATIONAL_ASSESSMENT: 0.6, # Military/operational assessment needs good sourcing
-    QueryIntent.GENERAL_ANALYSIS: 0.3,      # Catch-all, low sensitivity
+    QueryIntent.FACTUAL_INQUIRY: 0.5,  # Moderate — facts should be sourced but attribution less critical
+    QueryIntent.OPERATIONAL_ASSESSMENT: 0.6,  # Military/operational assessment needs good sourcing
+    QueryIntent.GENERAL_ANALYSIS: 0.3,  # Catch-all, low sensitivity
 }
 
 
 @dataclass
 class QueryIntentResult:
     """Result of query intent classification."""
+
     intent: QueryIntent
     attribution_sensitivity: float  # 0.0-1.0
     requires_nation_authored: bool  # True if answer MUST cite nation-authored sources
     requires_balanced_attribution: bool  # True for comparison queries
-    detected_countries: list[str]   # Countries mentioned in the query
-    confidence: float = 0.8         # Classification confidence
+    detected_countries: list[str]  # Countries mentioned in the query
+    confidence: float = 0.8  # Classification confidence
 
     def to_dict(self) -> dict:
         return {
@@ -74,8 +77,8 @@ class QueryIntentResult:
 # ── Pattern-based intent classifiers ──
 
 _POLICY_POSITION_PATTERNS = re.compile(
-    r'\b(what\s+is|what\s+are|describe|explain|outline|detail|summarize)\b.*\b'
-    r'(policy|position|stance|strategy|approach|doctrine|view|perspective|commitment)\b',
+    r"\b(what\s+is|what\s+are|describe|explain|outline|detail|summarize)\b.*\b"
+    r"(policy|position|stance|strategy|approach|doctrine|view|perspective|commitment)\b",
     re.I,
 )
 
@@ -86,54 +89,66 @@ _POLICY_POSITION_DIRECT = re.compile(
 )
 
 _COMPARISON_PATTERNS = re.compile(
-    r'\b(compare|comparison|contrast|differ|difference|vs\.?|versus|'
-    r'how\s+do(?:es)?\s+\w+\s+(?:and|vs|versus)\s+\w+|'
-    r'relative\s+to|compared\s+(?:to|with))\b',
+    r"\b(compare|comparison|contrast|differ|difference|vs\.?|versus|"
+    r"how\s+do(?:es)?\s+\w+\s+(?:and|vs|versus)\s+\w+|"
+    r"relative\s+to|compared\s+(?:to|with))\b",
     re.I,
 )
 
 _LEGAL_PATTERNS = re.compile(
-    r'\b(unclos|article\s+\d+|treaty|convention|legal\s+basis|'
-    r'jurisdiction|sovereignty|law\s+of\s+the\s+sea|'
-    r'international\s+law|customary\s+law|'
-    r'legal\s+(?:framework|obligation|provision|authority|interpretation))\b',
+    r"\b(unclos|article\s+\d+|treaty|convention|legal\s+basis|"
+    r"jurisdiction|sovereignty|law\s+of\s+the\s+sea|"
+    r"international\s+law|customary\s+law|"
+    r"legal\s+(?:framework|obligation|provision|authority|interpretation))\b",
     re.I,
 )
 
 _FACTUAL_PATTERNS = re.compile(
-    r'\b(how\s+many|how\s+much|what\s+(?:is|are)\s+the\s+(?:number|count|total|'
-    r'size|strength|capacity|range|speed|tonnage)|'
-    r'list|enumerate|identify|name\s+(?:the|all))\b',
+    r"\b(how\s+many|how\s+much|what\s+(?:is|are)\s+the\s+(?:number|count|total|"
+    r"size|strength|capacity|range|speed|tonnage)|"
+    r"list|enumerate|identify|name\s+(?:the|all))\b",
     re.I,
 )
 
 _OPERATIONAL_PATTERNS = re.compile(
-    r'\b(risk|threat|operational|capability|readiness|deployment|'
-    r'military|naval|force\s+(?:projection|posture)|'
-    r'transit|passage|route|infrastructure|base)\b',
+    r"\b(risk|threat|operational|capability|readiness|deployment|"
+    r"military|naval|force\s+(?:projection|posture)|"
+    r"transit|passage|route|infrastructure|base)\b",
     re.I,
 )
 
 # Country detection
 _COUNTRY_NAMES = re.compile(
-    r'\b(Russia|Russian|China|Chinese|United\s+States|US|USA|American|'
-    r'Canada|Canadian|Norway|Norwegian|Denmark|Danish|Greenland|'
-    r'Sweden|Swedish|Finland|Finnish|Iceland|Icelandic|'
-    r'Japan|Japanese|South\s+Korea|Korean|'
-    r'UK|United\s+Kingdom|British|France|French|Germany|German)\b',
+    r"\b(Russia|Russian|China|Chinese|United\s+States|US|USA|American|"
+    r"Canada|Canadian|Norway|Norwegian|Denmark|Danish|Greenland|"
+    r"Sweden|Swedish|Finland|Finnish|Iceland|Icelandic|"
+    r"Japan|Japanese|South\s+Korea|Korean|"
+    r"UK|United\s+Kingdom|British|France|French|Germany|German)\b",
     re.I,
 )
 
 # Normalize country names
 _COUNTRY_NORMALIZATION = {
-    "russian": "Russia", "china": "China", "chinese": "China",
-    "united states": "US", "usa": "US", "american": "US",
-    "canadian": "Canada", "norwegian": "Norway",
-    "danish": "Denmark", "swedish": "Sweden",
-    "finnish": "Finland", "icelandic": "Iceland",
-    "japanese": "Japan", "south korea": "South Korea", "korean": "South Korea",
-    "uk": "UK", "united kingdom": "UK", "british": "UK",
-    "french": "France", "german": "Germany",
+    "russian": "Russia",
+    "china": "China",
+    "chinese": "China",
+    "united states": "US",
+    "usa": "US",
+    "american": "US",
+    "canadian": "Canada",
+    "norwegian": "Norway",
+    "danish": "Denmark",
+    "swedish": "Sweden",
+    "finnish": "Finland",
+    "icelandic": "Iceland",
+    "japanese": "Japan",
+    "south korea": "South Korea",
+    "korean": "South Korea",
+    "uk": "UK",
+    "united kingdom": "UK",
+    "british": "UK",
+    "french": "France",
+    "german": "Germany",
 }
 
 
@@ -160,9 +175,11 @@ def classify_query_intent(
 
     # Detect countries
     country_matches = _COUNTRY_NAMES.findall(text)
-    countries = list(dict.fromkeys(  # deduplicate while preserving order
-        _COUNTRY_NORMALIZATION.get(c.lower(), c) for c in country_matches
-    ))
+    countries = list(
+        dict.fromkeys(  # deduplicate while preserving order
+            _COUNTRY_NORMALIZATION.get(c.lower(), c) for c in country_matches
+        )
+    )
 
     # Also check action actors
     for a in actions:
@@ -214,7 +231,7 @@ def classify_query_intent(
 
     # Select best intent
     best_intent = max(scores, key=lambda k: scores[k])
-    best_score = scores[best_intent]
+    scores[best_intent]
 
     # Confidence based on score gap
     sorted_scores = sorted(scores.values(), reverse=True)
@@ -241,7 +258,10 @@ def classify_query_intent(
 
     log.info(
         "query_intent: intent=%s sensitivity=%.1f countries=%s confidence=%.2f",
-        best_intent.value, sensitivity, countries, confidence,
+        best_intent.value,
+        sensitivity,
+        countries,
+        confidence,
     )
 
     return result

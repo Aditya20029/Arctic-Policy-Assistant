@@ -30,19 +30,15 @@ from app.query_expansion import THESAURUS, STOP_WORDS
 # ── Extraction patterns ──
 
 # Pattern A: Full Name (ACRONYM) where acronym is 2-10 uppercase letters
-_ACRONYM_PAREN_RE = re.compile(
-    r'\b([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*\(([A-Z][A-Z0-9]{1,9})\)'
-)
+_ACRONYM_PAREN_RE = re.compile(r"\b([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*\(([A-Z][A-Z0-9]{1,9})\)")
 
 # Pattern A inverse: ACRONYM (Full Name)
-_ACRONYM_INVERSE_RE = re.compile(
-    r'\b([A-Z][A-Z0-9]{2,9})\s*\(([A-Z][A-Za-z][A-Za-z \-]{2,78})\)'
-)
+_ACRONYM_INVERSE_RE = re.compile(r"\b([A-Z][A-Z0-9]{2,9})\s*\(([A-Z][A-Za-z][A-Za-z \-]{2,78})\)")
 
 # Pattern B: alias phrases (also known as, referred to as, etc.)
 _ALIAS_RE = re.compile(
-    r'\b([A-Z][^,.]{2,78}),?\s+'
-    r'(?:also\s+known\s+as|referred\s+to\s+as|abbreviated\s+as|'
+    r"\b([A-Z][^,.]{2,78}),?\s+"
+    r"(?:also\s+known\s+as|referred\s+to\s+as|abbreviated\s+as|"
     r'hereafter\s+(?:referred\s+to\s+as|called)|hereinafter\s+(?:referred\s+to\s+as|"?))'
     r'\s+["\']?([^"\',.]{2,78})["\']?',
     re.IGNORECASE,
@@ -51,8 +47,8 @@ _ALIAS_RE = re.compile(
 # Pattern C: hereinafter "X" — common in treaties/legal text
 # Matches: (hereinafter "Agreement"), (hereinafter referred to as "the Commission")
 _HEREINAFTER_RE = re.compile(
-    r'([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*'
-    r'\(\s*hereinafter\s+(?:referred\s+to\s+as\s+)?'
+    r"([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*"
+    r"\(\s*hereinafter\s+(?:referred\s+to\s+as\s+)?"
     r'["\u201c]([^"\u201d]{2,40})["\u201d]\s*\)',
     re.IGNORECASE,
 )
@@ -60,18 +56,61 @@ _HEREINAFTER_RE = re.compile(
 # Pattern D: defined term in parentheses — "(the "Commission")"
 # Matches: (the "Commission"), ("Agreement")
 _DEFINED_TERM_RE = re.compile(
-    r'([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*'
-    r'\(\s*(?:the\s+)?["\u201c]([A-Z][A-Za-z \-]{2,38})["\u201d]\s*\)',
+    r"([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*" r'\(\s*(?:the\s+)?["\u201c]([A-Z][A-Za-z \-]{2,38})["\u201d]\s*\)',
 )
 
 # Blocklist: common false-positive acronyms
-_ACRONYM_BLOCKLIST = frozenset({
-    "PDF", "HTML", "DOC", "DOCX", "FIG", "TABLE", "URL", "HTTP", "HTTPS",
-    "XML", "JSON", "CSV", "API", "SQL", "USD", "EUR", "GBP", "GDP", "PNG",
-    "JPG", "JPEG", "GIF", "CSS", "RSS", "CEO", "CFO", "CTO", "COO",
-    "FAQ", "TBD", "TBA", "ETC", "INC", "LLC", "LTD", "PHD", "MBA",
-    "AM", "PM", "BC", "AD", "OK", "ID", "NO", "II", "III", "IV",
-})
+_ACRONYM_BLOCKLIST = frozenset(
+    {
+        "PDF",
+        "HTML",
+        "DOC",
+        "DOCX",
+        "FIG",
+        "TABLE",
+        "URL",
+        "HTTP",
+        "HTTPS",
+        "XML",
+        "JSON",
+        "CSV",
+        "API",
+        "SQL",
+        "USD",
+        "EUR",
+        "GBP",
+        "GDP",
+        "PNG",
+        "JPG",
+        "JPEG",
+        "GIF",
+        "CSS",
+        "RSS",
+        "CEO",
+        "CFO",
+        "CTO",
+        "COO",
+        "FAQ",
+        "TBD",
+        "TBA",
+        "ETC",
+        "INC",
+        "LLC",
+        "LTD",
+        "PHD",
+        "MBA",
+        "AM",
+        "PM",
+        "BC",
+        "AD",
+        "OK",
+        "ID",
+        "NO",
+        "II",
+        "III",
+        "IV",
+    }
+)
 
 
 def _stopword_ratio(text: str) -> float:
@@ -84,9 +123,9 @@ def _stopword_ratio(text: str) -> float:
 
 def _clean_expansion(text: str) -> str:
     """Clean and normalize an expansion term."""
-    text = text.strip().strip('"\'()[]')
+    text = text.strip().strip("\"'()[]")
     # Remove trailing/leading punctuation
-    text = re.sub(r'^[\s,;:]+|[\s,;:]+$', '', text)
+    text = re.sub(r"^[\s,;:]+|[\s,;:]+$", "", text)
     return text
 
 
@@ -148,25 +187,29 @@ def build_auto_thesaurus(
     con.row_factory = sqlite3.Row
 
     # Prefer Tier-1/Tier-2 sources, scan first 2000 chars of each chunk
-    rows = con.execute("""
+    rows = con.execute(
+        """
         SELECT c.text, c.heading, c.section_path
         FROM chunks c
         JOIN sources s ON s.source_id = c.source_id
         WHERE s.authority_tier <= 2
         ORDER BY s.authority_tier ASC
         LIMIT 50000
-    """).fetchall()
+    """
+    ).fetchall()
 
     # If not enough Tier-1/2, also scan remaining
     if len(rows) < 10000:
-        extra = con.execute("""
+        extra = con.execute(
+            """
             SELECT c.text, c.heading, c.section_path
             FROM chunks c
             JOIN sources s ON s.source_id = c.source_id
             WHERE s.authority_tier > 2
             ORDER BY RANDOM()
             LIMIT 30000
-        """).fetchall()
+        """
+        ).fetchall()
         rows.extend(extra)
 
     con.close()
@@ -215,12 +258,20 @@ def build_auto_thesaurus(
         pair_key = (acr_lower, exp_lower)
         if pair_key not in seen_pairs:
             seen_pairs.add(pair_key)
-            thesaurus[acr_lower].append({
-                "term": expansion, "count": count, "confidence": confidence,
-            })
-            thesaurus[exp_lower].append({
-                "term": acronym, "count": count, "confidence": confidence,
-            })
+            thesaurus[acr_lower].append(
+                {
+                    "term": expansion,
+                    "count": count,
+                    "confidence": confidence,
+                }
+            )
+            thesaurus[exp_lower].append(
+                {
+                    "term": acronym,
+                    "count": count,
+                    "confidence": confidence,
+                }
+            )
 
     # Sort entries by count descending
     for key in thesaurus:
@@ -239,7 +290,8 @@ def main():
 
     output = args.output or os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        "data", "auto_thesaurus.json",
+        "data",
+        "auto_thesaurus.json",
     )
 
     if not os.path.exists(args.db_path):

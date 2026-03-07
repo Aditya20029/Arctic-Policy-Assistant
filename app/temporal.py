@@ -25,15 +25,9 @@ _MONTH_NAMES = (
 
 # "January 2024", "March 15, 2024", "2024-03-15", "15 March 2024"
 _DATE_PATTERNS = [
-    re.compile(
-        rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b", re.I
-    ),  # 15 March 2024
-    re.compile(
-        rf"\b({_MONTH_NAMES})\s+(\d{{1,2}}),?\s+(\d{{4}})\b", re.I
-    ),  # March 15, 2024
-    re.compile(
-        rf"\b({_MONTH_NAMES})\s+(\d{{4}})\b", re.I
-    ),  # March 2024
+    re.compile(rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b", re.I),  # 15 March 2024
+    re.compile(rf"\b({_MONTH_NAMES})\s+(\d{{1,2}}),?\s+(\d{{4}})\b", re.I),  # March 15, 2024
+    re.compile(rf"\b({_MONTH_NAMES})\s+(\d{{4}})\b", re.I),  # March 2024
     re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"),  # 2024-03-15
     re.compile(r"\b(\d{4})\b"),  # bare year (only 1900-2099)
 ]
@@ -47,20 +41,40 @@ _RELATIVE_PATTERNS = [
 ]
 
 _MONTH_MAP = {
-    "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3,
-    "april": 4, "apr": 4, "may": 5, "june": 6, "jun": 6, "july": 7, "jul": 7,
-    "august": 8, "aug": 8, "september": 9, "sep": 9, "october": 10, "oct": 10,
-    "november": 11, "nov": 11, "december": 12, "dec": 12,
+    "january": 1,
+    "jan": 1,
+    "february": 2,
+    "feb": 2,
+    "march": 3,
+    "mar": 3,
+    "april": 4,
+    "apr": 4,
+    "may": 5,
+    "june": 6,
+    "jun": 6,
+    "july": 7,
+    "jul": 7,
+    "august": 8,
+    "aug": 8,
+    "september": 9,
+    "sep": 9,
+    "october": 10,
+    "oct": 10,
+    "november": 11,
+    "nov": 11,
+    "december": 12,
+    "dec": 12,
 }
 
 
 @dataclass
 class DateReference:
     """A date extracted from text."""
-    text: str           # original matched text
-    date: datetime      # parsed datetime (day=1 if only month/year)
-    precision: str      # "day", "month", "year"
-    source: str         # "scenario", "evidence", "source_metadata"
+
+    text: str  # original matched text
+    date: datetime  # parsed datetime (day=1 if only month/year)
+    precision: str  # "day", "month", "year"
+    source: str  # "scenario", "evidence", "source_metadata"
 
     def to_dict(self) -> dict:
         return {
@@ -74,6 +88,7 @@ class DateReference:
 @dataclass
 class TemporalContext:
     """Temporal analysis result for a scenario."""
+
     scenario_dates: list[DateReference] = field(default_factory=list)
     evidence_dates: list[DateReference] = field(default_factory=list)
     staleness_warnings: list[dict] = field(default_factory=list)
@@ -93,6 +108,7 @@ class TemporalContext:
 
 
 # ── Date extraction ──────────────────────────────────────────────────
+
 
 def extract_dates(text: str, source: str = "scenario") -> list[DateReference]:
     """Extract date references from text. Returns deduplicated list sorted by date."""
@@ -176,9 +192,9 @@ def extract_relative_time(text: str) -> list[dict]:
 # ── Evidence staleness ───────────────────────────────────────────────
 
 _STALENESS_THRESHOLDS = {
-    "fresh": 365,        # < 1 year
-    "aging": 365 * 3,    # 1-3 years
-    "stale": 365 * 7,    # 3-7 years
+    "fresh": 365,  # < 1 year
+    "aging": 365 * 3,  # 1-3 years
+    "stale": 365 * 7,  # 3-7 years
     "very_stale": 365 * 100,  # > 7 years
 }
 
@@ -232,15 +248,17 @@ def compute_staleness(
             scores.append(weights[category])
 
             if category in ("stale", "very_stale"):
-                warnings.append({
-                    "source_id": src.get("source_id", "unknown"),
-                    "title": src.get("title", ""),
-                    "publish_date": pub_date.isoformat()[:10],
-                    "days_old": days_old,
-                    "years_old": round(days_old / 365.25, 1),
-                    "category": category,
-                    "warning": f"Source is {round(days_old / 365.25, 1)} years old — verify current applicability",
-                })
+                warnings.append(
+                    {
+                        "source_id": src.get("source_id", "unknown"),
+                        "title": src.get("title", ""),
+                        "publish_date": pub_date.isoformat()[:10],
+                        "days_old": days_old,
+                        "years_old": round(days_old / 365.25, 1),
+                        "category": category,
+                        "warning": f"Source is {round(days_old / 365.25, 1)} years old — verify current applicability",
+                    }
+                )
 
         except Exception:
             continue
@@ -250,6 +268,7 @@ def compute_staleness(
 
 
 # ── Timeline builder ─────────────────────────────────────────────────
+
 
 def build_timeline(
     scenario_dates: list[DateReference],
@@ -262,39 +281,45 @@ def build_timeline(
 
     # Add scenario date events
     for d in scenario_dates:
-        events.append({
-            "date": d.date.isoformat()[:10],
-            "precision": d.precision,
-            "type": "scenario_reference",
-            "label": f"Scenario mentions: {d.text}",
-            "source": "scenario",
-        })
+        events.append(
+            {
+                "date": d.date.isoformat()[:10],
+                "precision": d.precision,
+                "type": "scenario_reference",
+                "label": f"Scenario mentions: {d.text}",
+                "source": "scenario",
+            }
+        )
 
     # Add source publication events
-    for src in (sources or []):
+    for src in sources or []:
         pub = src.get("publish_date")
         if pub:
             try:
                 dt = datetime.strptime(str(pub)[:10], "%Y-%m-%d")
-                events.append({
-                    "date": dt.isoformat()[:10],
-                    "precision": "day",
-                    "type": "source_published",
-                    "label": f"Published: {src.get('title', src.get('source_id', 'Unknown'))}",
-                    "source": src.get("source_id", ""),
-                })
+                events.append(
+                    {
+                        "date": dt.isoformat()[:10],
+                        "precision": "day",
+                        "type": "source_published",
+                        "label": f"Published: {src.get('title', src.get('source_id', 'Unknown'))}",
+                        "source": src.get("source_id", ""),
+                    }
+                )
             except ValueError:
                 pass
 
     # Add assessment events (treaty signing dates extracted from evidence)
     for d in evidence_dates:
-        events.append({
-            "date": d.date.isoformat()[:10],
-            "precision": d.precision,
-            "type": "evidence_reference",
-            "label": f"Evidence date: {d.text}",
-            "source": d.source,
-        })
+        events.append(
+            {
+                "date": d.date.isoformat()[:10],
+                "precision": d.precision,
+                "type": "evidence_reference",
+                "label": f"Evidence date: {d.text}",
+                "source": d.source,
+            }
+        )
 
     # Sort chronologically
     events.sort(key=lambda e: e["date"])
@@ -312,6 +337,7 @@ def build_timeline(
 
 
 # ── Main entry point ─────────────────────────────────────────────────
+
 
 def analyze_temporal_context(
     scenario_text: str,
@@ -340,8 +366,10 @@ def analyze_temporal_context(
 
     # 4. Build timeline
     ctx.timeline = build_timeline(
-        ctx.scenario_dates, ctx.evidence_dates,
-        assessments=assessments, sources=sources,
+        ctx.scenario_dates,
+        ctx.evidence_dates,
+        assessments=assessments,
+        sources=sources,
     )
 
     # 5. Compute temporal range
@@ -360,18 +388,22 @@ def analyze_temporal_context(
     if relative_refs:
         now = datetime.now()
         for ref in relative_refs:
-            ctx.timeline.append({
-                "date": now.isoformat()[:10],
-                "precision": "relative",
-                "type": "relative_reference",
-                "label": f"Scenario uses relative time: \"{ref['text']}\"",
-                "source": "scenario",
-            })
+            ctx.timeline.append(
+                {
+                    "date": now.isoformat()[:10],
+                    "precision": "relative",
+                    "type": "relative_reference",
+                    "label": f"Scenario uses relative time: \"{ref['text']}\"",
+                    "source": "scenario",
+                }
+            )
 
     log.info(
         "temporal: %d scenario dates, %d evidence dates, %d stale warnings, recency=%.2f",
-        len(ctx.scenario_dates), len(ctx.evidence_dates),
-        len(ctx.staleness_warnings), ctx.recency_score,
+        len(ctx.scenario_dates),
+        len(ctx.evidence_dates),
+        len(ctx.staleness_warnings),
+        ctx.recency_score,
     )
 
     return ctx

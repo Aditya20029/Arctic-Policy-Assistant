@@ -56,11 +56,13 @@ def main():
     cur = conn.cursor()
 
     # Get all sources missing published_year
-    rows = cur.execute("""
+    rows = cur.execute(
+        """
         SELECT source_id, canonical_url, title, fetched_at
         FROM sources
         WHERE published_year IS NULL
-    """).fetchall()
+    """
+    ).fetchall()
 
     print(f"Sources missing published_year: {len(rows)}")
 
@@ -91,9 +93,7 @@ def main():
 
     # Final stats
     total = cur.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
-    filled = cur.execute(
-        "SELECT COUNT(*) FROM sources WHERE published_year IS NOT NULL"
-    ).fetchone()[0]
+    filled = cur.execute("SELECT COUNT(*) FROM sources WHERE published_year IS NOT NULL").fetchone()[0]
 
     conn.close()
 

@@ -60,6 +60,7 @@ def _get_authority_tiers(db_path: str, source_ids: list[str]) -> dict[str, int]:
     if not source_ids:
         return {}
     import sqlite3
+
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
     ph = ",".join("?" * len(source_ids))
@@ -266,17 +267,21 @@ def _diff_report(current: dict, baseline: dict) -> str:
 
 def main():
     parser = argparse.ArgumentParser(description="Golden-query retrieval evaluation")
-    parser.add_argument("--db-path", default=str(PROJECT_ROOT / "data" / "curated.db"),
-                        help="Path to curated SQLite database")
+    parser.add_argument(
+        "--db-path", default=str(PROJECT_ROOT / "data" / "curated.db"), help="Path to curated SQLite database"
+    )
     parser.add_argument("--k", type=int, default=12, help="Number of chunks to retrieve")
-    parser.add_argument("--queries", default=str(PROJECT_ROOT / "eval" / "golden_queries.jsonl"),
-                        help="Path to golden queries JSONL")
-    parser.add_argument("--baseline", default=None,
-                        help="Path to baseline eval JSON for regression diff")
-    parser.add_argument("--save-baseline", action="store_true",
-                        help="Also save this run as eval_runs/baseline.json")
-    parser.add_argument("--online", action="store_true", default=False,
-                        help="Enable LLM query understanding + vector search (requires OPENAI_API_KEY)")
+    parser.add_argument(
+        "--queries", default=str(PROJECT_ROOT / "eval" / "golden_queries.jsonl"), help="Path to golden queries JSONL"
+    )
+    parser.add_argument("--baseline", default=None, help="Path to baseline eval JSON for regression diff")
+    parser.add_argument("--save-baseline", action="store_true", help="Also save this run as eval_runs/baseline.json")
+    parser.add_argument(
+        "--online",
+        action="store_true",
+        default=False,
+        help="Enable LLM query understanding + vector search (requires OPENAI_API_KEY)",
+    )
     args = parser.parse_args()
 
     eval_mode = "online" if args.online else "offline"
@@ -297,6 +302,7 @@ def main():
         sys.exit(1)
 
     import sqlite3
+
     _check_con = sqlite3.connect(str(db_path))
     try:
         chunk_count = _check_con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
@@ -308,7 +314,7 @@ def main():
         _check_con.close()
 
     if chunk_count == 0:
-        print(f"ERROR: Database has 0 chunks — nothing to evaluate against")
+        print("ERROR: Database has 0 chunks — nothing to evaluate against")
         sys.exit(1)
 
     # Load queries
@@ -339,8 +345,10 @@ def main():
         result = evaluate_query(args.db_path, entry, args.k)
         results.append(result)
         status = "OK" if result["gate_status"] == "ok" else "GATE"
-        print(f"src={result['source_hit_rate']:.0%} ev={result['evidence_hit_rate']:.0%} "
-              f"srcs={result['unique_sources']} {status} {result['retrieval_time_ms']}ms")
+        print(
+            f"src={result['source_hit_rate']:.0%} ev={result['evidence_hit_rate']:.0%} "
+            f"srcs={result['unique_sources']} {status} {result['retrieval_time_ms']}ms"
+        )
 
     # Aggregate metrics
     n = len(results)
@@ -413,7 +421,9 @@ def main():
     print()
     print("  By query type:")
     for qt, info in summary["by_type"].items():
-        print(f"    {qt:20s}  n={info['n']:2d}  src={info['avg_source_hit']:.0%}  ev={info['avg_evidence_hit']:.0%}  mrr={info['avg_mrr']:.2f}  auth={info['avg_authority']:.0%}")
+        print(
+            f"    {qt:20s}  n={info['n']:2d}  src={info['avg_source_hit']:.0%}  ev={info['avg_evidence_hit']:.0%}  mrr={info['avg_mrr']:.2f}  auth={info['avg_authority']:.0%}"
+        )
     print()
     print(f"  Results saved to: {out_path}")
 

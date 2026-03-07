@@ -9,6 +9,7 @@ Usage:
     python scripts/ingest_local_files.py --full            # re-ingest all local files
     python scripts/ingest_local_files.py --dir /path/to    # custom directory
 """
+
 import argparse
 import datetime
 import hashlib
@@ -46,7 +47,8 @@ from scripts.ingest_curated import (
 
 DEFAULT_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "data", "docx",
+    "data",
+    "docx",
 )
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".html", ".htm"}
@@ -80,13 +82,17 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
     ocr_used = False
     if is_ocr_available():
         # Check if most pages produced little/no text (image-only PDF)
-        total_pages_in_pdf = min(120, len(reader.pages)) if 'reader' in dir() else 120
+        total_pages_in_pdf = min(120, len(reader.pages)) if "reader" in dir() else 120
         ocr_needed_count = sum(1 for _, t in pages if needs_ocr(t)) if pages else total_pages_in_pdf
         empty_pages = total_pages_in_pdf - len(pages)
 
         if empty_pages > total_pages_in_pdf * 0.5 or (pages and ocr_needed_count > len(pages) * 0.5):
-            log.info("  OCR fallback: %d/%d pages empty/garbled, running OCR on %s",
-                     empty_pages + ocr_needed_count, total_pages_in_pdf, os.path.basename(filepath))
+            log.info(
+                "  OCR fallback: %d/%d pages empty/garbled, running OCR on %s",
+                empty_pages + ocr_needed_count,
+                total_pages_in_pdf,
+                os.path.basename(filepath),
+            )
             ocr_pages = ocr_pdf_pages(filepath, max_pages=120, pypdf_texts=pages)
             if ocr_pages:
                 pages = [(pn, sanitize_text(t)) for pn, t in ocr_pages if t.strip() and not is_garbled(t)]
@@ -96,7 +102,7 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
     pages = extract_and_merge_tables(filepath, pages, max_pages=120)
 
     if not title and pages:
-        first_line = pages[0][1].strip().split('\n')[0].strip()
+        first_line = pages[0][1].strip().split("\n")[0].strip()
         if 5 < len(first_line) < 200:
             title = sanitize_text(first_line)
 
@@ -135,7 +141,7 @@ def _extract_txt(filepath: str) -> tuple[str, str]:
     """Extract text and title from a plain text file."""
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
         text = sanitize_text(f.read())
-    title = text.strip().split('\n')[0].strip()[:200] if text else ""
+    title = text.strip().split("\n")[0].strip()[:200] if text else ""
     if not title:
         basename = os.path.splitext(os.path.basename(filepath))[0]
         title = basename.replace("_", " ").replace("-", " ").strip()
@@ -145,6 +151,7 @@ def _extract_txt(filepath: str) -> tuple[str, str]:
 def _extract_html(filepath: str) -> tuple[str, str]:
     """Extract text and title from an HTML file."""
     from bs4 import BeautifulSoup
+
     with open(filepath, "r", encoding="utf-8", errors="replace") as f:
         html = f.read()
     soup = BeautifulSoup(html, "html.parser")
@@ -182,9 +189,7 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
     if not full:
         try:
             existing = {
-                r[0] for r in cur.execute(
-                    "SELECT canonical_url FROM sources WHERE tier = 'local'"
-                ).fetchall() if r[0]
+                r[0] for r in cur.execute("SELECT canonical_url FROM sources WHERE tier = 'local'").fetchall() if r[0]
             }
         except Exception as e:
             log.warning("Failed to query existing local sources from DB: %s", e)
@@ -234,8 +239,7 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
                 "(source_id, title, canonical_url, tier, fetched_at, country, "
                 "content_hash, last_checked, doc_type, instrument) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (source_id, title, file_url, "local", fetched_at, country,
-                 c_hash, fetched_at, doc_type, instrument),
+                (source_id, title, file_url, "local", fetched_at, country, c_hash, fetched_at, doc_type, instrument),
             )
 
             # Segment and chunk
@@ -249,7 +253,10 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
                     parent_idx += 1
                     parent_id = f"{source_id}:C{parent_idx}"
                     n = _store_parent_and_children(
-                        cur, source_id, parent_id, parent_text,
+                        cur,
+                        source_id,
+                        parent_id,
+                        parent_text,
                         repr({"type": ext.lstrip("."), "file": fname}),
                         section_path=sec.section_path,
                         heading=sec.heading,
@@ -259,8 +266,10 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
 
             con.commit()
             ingested += 1
-            print(f"  [{ingested}] {fname} — {chunk_count} chunks, "
-                  f"country={country}, doc_type={doc_type}, instrument={instrument}")
+            print(
+                f"  [{ingested}] {fname} — {chunk_count} chunks, "
+                f"country={country}, doc_type={doc_type}, instrument={instrument}"
+            )
 
         except Exception as e:
             skipped += 1

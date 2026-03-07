@@ -38,12 +38,12 @@ EXA_API_KEY = os.getenv("EXA_API_KEY", "")
 
 # Warn (don't crash) if web-search key is missing — web search is optional.
 import logging as _ws_log
+
 _ws_warned = False
 if not EXA_API_KEY:
-    _ws_log.getLogger(__name__).warning(
-        "EXA_API_KEY is not set — web search will be unavailable"
-    )
+    _ws_log.getLogger(__name__).warning("EXA_API_KEY is not set — web search will be unavailable")
     _ws_warned = True
+
 
 def _validate_path(name: str, path: str) -> str:
     """Validate file paths from environment are within the project directory."""
@@ -52,13 +52,15 @@ def _validate_path(name: str, path: str) -> str:
     project_root = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
     if not resolved.startswith(project_root):
         raise RuntimeError(
-            f"{name} path resolves outside project directory: {resolved!r}. "
-            f"Must be within {project_root!r}"
+            f"{name} path resolves outside project directory: {resolved!r}. " f"Must be within {project_root!r}"
         )
     return resolved
 
+
 ALLOWLIST_PATH = _validate_path("ALLOWLIST_PATH", os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml"))
-SOURCE_REGISTRY_PATH = _validate_path("SOURCE_REGISTRY_PATH", os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv"))
+SOURCE_REGISTRY_PATH = _validate_path(
+    "SOURCE_REGISTRY_PATH", os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv")
+)
 CURATED_DB_PATH = _validate_path("CURATED_DB_PATH", os.getenv("CURATED_DB_PATH", "data/curated.db"))
 OPS_DB_PATH = _validate_path("OPS_DB_PATH", os.getenv("OPS_DB_PATH", "data/ops.db"))
 
@@ -92,10 +94,10 @@ API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 if not API_KEY:
     import logging as _cfg_log
+
     if ENVIRONMENT in ("production", "prod", "staging"):
         raise RuntimeError(
-            "API_KEY is required in production/staging. "
-            "Set API_KEY env var to a strong secret before deploying."
+            "API_KEY is required in production/staging. " "Set API_KEY env var to a strong secret before deploying."
         )
     _cfg_log.getLogger(__name__).warning(
         "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
@@ -118,13 +120,17 @@ IDF_BM25_ENABLED = os.getenv("IDF_BM25_ENABLED", "true").lower() in ("true", "1"
 AUTO_THESAURUS_ENABLED = os.getenv("AUTO_THESAURUS_ENABLED", "true").lower() in ("true", "1", "yes")
 QUERY_UNDERSTANDING_ENABLED = os.getenv("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes")
 VECTOR_SEARCH_ENABLED = os.getenv("VECTOR_SEARCH_ENABLED", "true").lower() in ("true", "1", "yes")
-SELECTIVE_SYNONYM_EXPANSION_ENABLED = os.getenv("SELECTIVE_SYNONYM_EXPANSION_ENABLED", "true").lower() in ("true", "1", "yes")
+SELECTIVE_SYNONYM_EXPANSION_ENABLED = os.getenv("SELECTIVE_SYNONYM_EXPANSION_ENABLED", "true").lower() in (
+    "true",
+    "1",
+    "yes",
+)
 RSS_INGEST_ENABLED = os.getenv("RSS_INGEST_ENABLED", "true").lower() in ("true", "1", "yes")
 DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
 
 # Job orchestration
-JOB_REUSE_TTL_S = _safe_float("JOB_REUSE_TTL_S", "3600")      # Dedupe window for completed jobs
-JOB_CLEANUP_TTL_S = _safe_float("JOB_CLEANUP_TTL_S", "604800") # 7 days — ops.db cleanup horizon
+JOB_REUSE_TTL_S = _safe_float("JOB_REUSE_TTL_S", "3600")  # Dedupe window for completed jobs
+JOB_CLEANUP_TTL_S = _safe_float("JOB_CLEANUP_TTL_S", "604800")  # 7 days — ops.db cleanup horizon
 
 # Reranking provider
 RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "openai").lower().strip()
@@ -172,12 +178,14 @@ _allowlist_lock = __import__("threading").Lock()
 
 # ── Tiered allowlist ──
 
+
 @dataclass(frozen=True)
 class TieredAllowlist:
     """Domain allowlist with authority tiers and weights."""
-    official_primary: list[str]     # weight 1.0 — Government, IGO, treaty bodies
-    trusted_secondary: list[str]    # weight 0.6 — Think tanks, academic, quality journalism
-    disallowed: list[str]           # weight 0.0 — Never include
+
+    official_primary: list[str]  # weight 1.0 — Government, IGO, treaty bodies
+    trusted_secondary: list[str]  # weight 0.6 — Think tanks, academic, quality journalism
+    disallowed: list[str]  # weight 0.0 — Never include
     _domain_to_tier: dict = field(default_factory=dict, repr=False)
     _domain_to_weight: dict = field(default_factory=dict, repr=False)
 
@@ -252,7 +260,9 @@ def load_tiered_allowlist() -> TieredAllowlist:
         else:
             from app.retrievers.web_enrichment import normalize_domain as _norm
 
-            _clean = lambda lst: [d.strip().lower() for d in lst if isinstance(d, str) and d.strip()]
+            def _clean(lst):
+                return [d.strip().lower() for d in lst if isinstance(d, str) and d.strip()]
+
             official = _clean(tiers.get("official_primary", []))
             secondary = _clean(tiers.get("trusted_secondary", []))
             disallowed = _clean(tiers.get("disallowed", []))
@@ -307,20 +317,41 @@ def load_allowlist_domains() -> list[str]:
 VALID_COUNTRIES = {"US", "Russia", "Norway", "Denmark", "Sweden", "Finland", "Iceland", "Canada", "China", "UK"}
 
 COUNTRY_NORMALIZATION: dict[str, str] = {
-    "united states": "US", "usa": "US", "u.s.": "US", "u.s.a.": "US",
-    "america": "US", "american": "US", "us navy": "US", "us government": "US",
-    "russian federation": "Russia", "russian": "Russia", "moscow": "Russia",
-    "kingdom of denmark": "Denmark", "denmark (greenland)": "Denmark",
-    "greenland": "Denmark", "danish": "Denmark", "greenlandic": "Denmark",
-    "faroe islands": "Denmark", "faroese": "Denmark",
-    "people's republic of china": "China", "prc": "China",
-    "chinese": "China", "beijing": "China",
-    "norwegian": "Norway", "oslo": "Norway",
-    "canadian": "Canada", "ottawa": "Canada",
-    "swedish": "Sweden", "stockholm": "Sweden",
-    "finnish": "Finland", "helsinki": "Finland",
-    "icelandic": "Iceland", "reykjavik": "Iceland",
-    "united kingdom": "UK", "britain": "UK", "british": "UK",
+    "united states": "US",
+    "usa": "US",
+    "u.s.": "US",
+    "u.s.a.": "US",
+    "america": "US",
+    "american": "US",
+    "us navy": "US",
+    "us government": "US",
+    "russian federation": "Russia",
+    "russian": "Russia",
+    "moscow": "Russia",
+    "kingdom of denmark": "Denmark",
+    "denmark (greenland)": "Denmark",
+    "greenland": "Denmark",
+    "danish": "Denmark",
+    "greenlandic": "Denmark",
+    "faroe islands": "Denmark",
+    "faroese": "Denmark",
+    "people's republic of china": "China",
+    "prc": "China",
+    "chinese": "China",
+    "beijing": "China",
+    "norwegian": "Norway",
+    "oslo": "Norway",
+    "canadian": "Canada",
+    "ottawa": "Canada",
+    "swedish": "Sweden",
+    "stockholm": "Sweden",
+    "finnish": "Finland",
+    "helsinki": "Finland",
+    "icelandic": "Iceland",
+    "reykjavik": "Iceland",
+    "united kingdom": "UK",
+    "britain": "UK",
+    "british": "UK",
 }
 
 
@@ -341,9 +372,9 @@ def normalize_country(name: str) -> str | None:
 import re as _re
 
 # Trailing punctuation/whitespace that should NOT change retrieval or LLM behavior
-_TRAILING_PUNCT = _re.compile(r'[\s?.!,;:]+$')
+_TRAILING_PUNCT = _re.compile(r"[\s?.!,;:]+$")
 # Collapse multiple spaces
-_MULTI_SPACE = _re.compile(r'\s{2,}')
+_MULTI_SPACE = _re.compile(r"\s{2,}")
 
 
 def normalize_question(text: str) -> str:
@@ -361,6 +392,6 @@ def normalize_question(text: str) -> str:
         "  US  FONOP  policy??" -> "US FONOP policy"
     """
     q = text.strip()
-    q = _TRAILING_PUNCT.sub('', q)
-    q = _MULTI_SPACE.sub(' ', q)
+    q = _TRAILING_PUNCT.sub("", q)
+    q = _MULTI_SPACE.sub(" ", q)
     return q.strip()

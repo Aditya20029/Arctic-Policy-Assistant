@@ -32,10 +32,10 @@ class ChatQueryType(str, Enum):
 
 # Recency weight per query type
 RECENCY_WEIGHTS: dict[ChatQueryType, float] = {
-    ChatQueryType.PRECISE_LEGAL: 0.0,    # older primary text is desired
-    ChatQueryType.COMPARISON: 0.10,      # light recency
-    ChatQueryType.FACTUAL: 0.15,         # default
-    ChatQueryType.BROAD_POLICY: 0.15,    # default
+    ChatQueryType.PRECISE_LEGAL: 0.0,  # older primary text is desired
+    ChatQueryType.COMPARISON: 0.10,  # light recency
+    ChatQueryType.FACTUAL: 0.15,  # default
+    ChatQueryType.BROAD_POLICY: 0.15,  # default
 }
 
 
@@ -139,17 +139,29 @@ _COUNTRY_NAMES = re.compile(
 )
 
 _COUNTRY_NORM: dict[str, str] = {
-    "united states": "US", "us": "US", "usa": "US",
-    "russia": "Russia", "russian": "Russia",
-    "norway": "Norway", "norwegian": "Norway",
-    "denmark": "Denmark", "danish": "Denmark",
+    "united states": "US",
+    "us": "US",
+    "usa": "US",
+    "russia": "Russia",
+    "russian": "Russia",
+    "norway": "Norway",
+    "norwegian": "Norway",
+    "denmark": "Denmark",
+    "danish": "Denmark",
     "greenland": "Denmark",
-    "sweden": "Sweden", "swedish": "Sweden",
-    "finland": "Finland", "finnish": "Finland",
-    "iceland": "Iceland", "icelandic": "Iceland",
-    "canada": "Canada", "canadian": "Canada",
-    "china": "China", "chinese": "China",
-    "uk": "UK", "united kingdom": "UK", "british": "UK",
+    "sweden": "Sweden",
+    "swedish": "Sweden",
+    "finland": "Finland",
+    "finnish": "Finland",
+    "iceland": "Iceland",
+    "icelandic": "Iceland",
+    "canada": "Canada",
+    "canadian": "Canada",
+    "china": "China",
+    "chinese": "China",
+    "uk": "UK",
+    "united kingdom": "UK",
+    "british": "UK",
 }
 
 

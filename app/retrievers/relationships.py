@@ -1,6 +1,7 @@
 """
 Lookup evidence-backed relationships between countries from the relationships table.
 """
+
 import os
 import sqlite3
 from dataclasses import dataclass
@@ -50,10 +51,11 @@ def lookup_relationships(
         return []
 
     norm = _expand_countries(countries)
-    placeholders = ','.join('?' for _ in norm)
+    placeholders = ",".join("?" for _ in norm)
 
     try:
         from app.db_pool import get_connection
+
         con = get_connection(db_path)
         rows = con.execute(
             f"""

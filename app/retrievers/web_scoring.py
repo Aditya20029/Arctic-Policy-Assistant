@@ -28,16 +28,17 @@ log = logging.getLogger(__name__)
 @dataclass
 class ScoredResult:
     """A web search result annotated with scoring detail."""
+
     url: str
-    domain: str             # normalized via normalize_domain()
-    raw_domain: str         # original netloc (for logging)
-    score: float            # composite score
+    domain: str  # normalized via normalize_domain()
+    raw_domain: str  # original netloc (for logging)
+    score: float  # composite score
     rank_score: float
     tier_score: float
     country_score: float
     recency_score: float
-    tier_name: str          # official_primary | trusted_secondary | unknown
-    filtered_reason: str    # "" if included, else reason filtered
+    tier_name: str  # official_primary | trusted_secondary | unknown
+    filtered_reason: str  # "" if included, else reason filtered
 
 
 # Default weights
@@ -61,7 +62,7 @@ def _recency_score(publish_date: str | None) -> float:
     try:
         for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
             try:
-                dt = datetime.strptime(publish_date[:min(len(publish_date), 19)], fmt[:min(len(fmt), 19)])
+                dt = datetime.strptime(publish_date[: min(len(publish_date), 19)], fmt[: min(len(fmt), 19)])
                 break
             except ValueError:
                 continue
@@ -154,6 +155,7 @@ def score_web_results(
 
         try:
             from urllib.parse import urlparse
+
             raw_netloc = urlparse(url).netloc.lower()
         except Exception:
             raw_netloc = ""
@@ -177,18 +179,20 @@ def score_web_results(
             + effective_recency_w * recency_s
         )
 
-        scored.append(ScoredResult(
-            url=url,
-            domain=norm_domain,
-            raw_domain=raw_netloc,
-            score=composite,
-            rank_score=rank_s,
-            tier_score=tier_s,
-            country_score=country_s,
-            recency_score=recency_s,
-            tier_name=tier_name,
-            filtered_reason="",
-        ))
+        scored.append(
+            ScoredResult(
+                url=url,
+                domain=norm_domain,
+                raw_domain=raw_netloc,
+                score=composite,
+                rank_score=rank_s,
+                tier_score=tier_s,
+                country_score=country_s,
+                recency_score=recency_s,
+                tier_name=tier_name,
+                filtered_reason="",
+            )
+        )
 
     # Sort by composite score descending
     scored.sort(key=lambda x: -x.score)
@@ -245,7 +249,11 @@ def score_web_results(
 
     log.info(
         "web_scoring: %d candidates → %d scored → %d final (disallowed=%d, capped=%d)",
-        total, len(scored), len(final), disallowed_count, capped_count,
+        total,
+        len(scored),
+        len(final),
+        disallowed_count,
+        capped_count,
     )
 
     if scoring_diagnostics is not None:
@@ -253,12 +261,14 @@ def score_web_results(
         for sr in scored:
             if sr.filtered_reason == "diversity_capped":
                 capped_domains[sr.domain] = capped_domains.get(sr.domain, 0) + 1
-        scoring_diagnostics.update({
-            "candidates": total,
-            "disallowed": disallowed_count,
-            "capped": capped_count,
-            "capped_domains": capped_domains,
-            "kept": len(final),
-        })
+        scoring_diagnostics.update(
+            {
+                "candidates": total,
+                "disallowed": disallowed_count,
+                "capped": capped_count,
+                "capped_domains": capped_domains,
+                "kept": len(final),
+            }
+        )
 
     return final

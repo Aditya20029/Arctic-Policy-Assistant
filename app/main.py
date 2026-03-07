@@ -18,24 +18,58 @@ from pydantic import BaseModel, Field
 from prometheus_client import make_asgi_app as _make_metrics_app
 
 from app.metrics import (
-    HTTP_REQUESTS_TOTAL, HTTP_REQUEST_DURATION, REQUESTS_IN_FLIGHT,
-    CACHE_ENTRIES, init_build_info, status_class, route_label,
+    HTTP_REQUESTS_TOTAL,
+    HTTP_REQUEST_DURATION,
+    REQUESTS_IN_FLIGHT,
+    CACHE_ENTRIES,
+    init_build_info,
+    status_class,
+    route_label,
 )
 
 from app.config import (
-    OPENAI_API_KEY, EXA_API_KEY, CURATED_DB_PATH, OPS_DB_PATH,
-    ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
-    PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
+    OPENAI_API_KEY,
+    EXA_API_KEY,
+    CURATED_DB_PATH,
+    OPS_DB_PATH,
+    ANSWER_MODEL,
+    VERIFY_MODEL,
+    ESCALATE_MODEL,
+    PARSER_MODEL,
+    EVALUATOR_MODEL,
+    COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
-    CURATED_TIMEOUT_S, WEB_TIMEOUT_S, CHAT_WEB_TIMEOUT_S, ANSWER_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
-    load_allowlist_domains, API_KEY, RATE_LIMIT_PER_MINUTE, ENVIRONMENT,
-    VALID_COUNTRIES, normalize_country, normalize_question, COUNTRY_NORMALIZATION,
-    RERANK_ENABLED, LOG_LEVEL,
+    CURATED_TIMEOUT_S,
+    WEB_TIMEOUT_S,
+    CHAT_WEB_TIMEOUT_S,
+    ANSWER_TIMEOUT_S,
+    VERIFY_TIMEOUT_S,
+    SCENARIO_TIMEOUT_S,
+    load_allowlist_domains,
+    API_KEY,
+    RATE_LIMIT_PER_MINUTE,
+    ENVIRONMENT,
+    VALID_COUNTRIES,
+    normalize_country,
+    normalize_question,
+    COUNTRY_NORMALIZATION,
+    RERANK_ENABLED,
+    LOG_LEVEL,
     CURATED_MAX_CHUNKS,
-    LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_BASE_URL, LANGFUSE_ENABLED,
+    LANGFUSE_SECRET_KEY,
+    LANGFUSE_PUBLIC_KEY,
+    LANGFUSE_BASE_URL,
+    LANGFUSE_ENABLED,
     DEMO_MODE,
 )
-from app.evidence import EvidencePack, merge_packs, detect_tier_overlap, prepare_conflict_sniff_input, CONFLICT_SNIFF_SCHEMA, CONFLICT_SNIFF_PROMPT
+from app.evidence import (
+    EvidencePack,
+    merge_packs,
+    detect_tier_overlap,
+    prepare_conflict_sniff_input,
+    CONFLICT_SNIFF_SCHEMA,
+    CONFLICT_SNIFF_PROMPT,
+)
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.web_search import web_evidence, get_web_api_key, get_provider_name
 from app.retrievers.reranker import rerank_chunks
@@ -62,6 +96,7 @@ logger = logging.getLogger(__name__)
 # The old ring-buffer approach is replaced by HTTP_REQUEST_DURATION histogram
 # which provides p50/p95/p99 via Prometheus queries.
 import collections as _collections
+
 _LATENCY_BUFFER_SIZE = 200
 _latency_buffer: _collections.deque[float] = _collections.deque(maxlen=_LATENCY_BUFFER_SIZE)
 _latency_lock = threading.Lock()
@@ -87,8 +122,7 @@ async def lifespan(app):
     # ── Validate OPENAI_API_KEY at server startup (not at import time) ──
     if not OPENAI_API_KEY:
         raise RuntimeError(
-            "OPENAI_API_KEY is required for the web server. "
-            "Set OPENAI_API_KEY env var before starting."
+            "OPENAI_API_KEY is required for the web server. " "Set OPENAI_API_KEY env var before starting."
         )
 
     # ── Langfuse LLM observability ──
@@ -96,6 +130,7 @@ async def lifespan(app):
     try:
         if LANGFUSE_ENABLED and LANGFUSE_SECRET_KEY:
             from langfuse import Langfuse
+
             _langfuse = Langfuse()
             logger.info("Langfuse observability initialized (host=%s)", LANGFUSE_BASE_URL)
         else:
@@ -105,10 +140,12 @@ async def lifespan(app):
 
     # ── Initialize DB kind registry (curated vs ops boundary) ──
     from app.db_pool import init_db_kinds
+
     init_db_kinds(curated_path=CURATED_DB_PATH, ops_path=OPS_DB_PATH)
     # Auto-create ops.db if it doesn't exist (history/annotations/audit/webhooks)
     if not os.path.exists(OPS_DB_PATH):
         import sqlite3 as _sqlite3
+
         _ops_con = _sqlite3.connect(OPS_DB_PATH)
         _ops_con.execute("PRAGMA journal_mode=WAL")
         _ops_con.close()
@@ -117,8 +154,12 @@ async def lifespan(app):
     # ── Prometheus build info ──
     init_build_info(version="1.0.0")
 
-    logger.info("JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s, rerank=%s)",
-                ANSWER_MODEL, VERIFY_MODEL, RERANK_ENABLED)
+    logger.info(
+        "JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s, rerank=%s)",
+        ANSWER_MODEL,
+        VERIFY_MODEL,
+        RERANK_ENABLED,
+    )
     yield
     # ── Shutdown cleanup ──
     try:
@@ -127,12 +168,15 @@ async def lifespan(app):
     except Exception as e:
         logger.debug("Langfuse shutdown flush failed (non-fatal): %s", e)
     from app.retrievers.curated_sqlite import _faiss_lock
+
     with _faiss_lock:
         import app.retrievers.curated_sqlite as _csr
+
         _csr._faiss_index = None
         _csr._faiss_chunk_ids = []
         _csr._faiss_cache_key = ""
     from app.retrievers.curated_sqlite import _embedding_cache, _embedding_cache_lock
+
     with _embedding_cache_lock:
         _embedding_cache.clear()
     with _rate_lock:
@@ -160,7 +204,8 @@ _cors_origins = os.getenv(
     "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000,http://127.0.0.1:8000",
 )
 _cors_origin_list = [
-    o.strip() for o in _cors_origins.split(",")
+    o.strip()
+    for o in _cors_origins.split(",")
     if o.strip() and (o.strip().startswith("http://") or o.strip().startswith("https://"))
 ]
 if not _cors_origin_list:
@@ -179,6 +224,7 @@ app.mount("/metrics", _make_metrics_app())
 
 # ── Per-request context ──
 _request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="")
+
 
 # ── Prometheus metrics middleware ──
 @app.middleware("http")
@@ -222,7 +268,11 @@ async def auth_and_rate_limit(request: Request, call_next):
     path = request.url.path
 
     # Skip auth/rate-limit for health, static, docs, metrics, and CORS preflight
-    if path in ("/", "/health", "/docs", "/openapi.json", "/redoc") or path.startswith("/static") or path.startswith("/metrics"):
+    if (
+        path in ("/", "/health", "/docs", "/openapi.json", "/redoc")
+        or path.startswith("/static")
+        or path.startswith("/metrics")
+    ):
         return await call_next(request)
     if request.method == "OPTIONS":
         return await call_next(request)
@@ -232,7 +282,10 @@ async def auth_and_rate_limit(request: Request, call_next):
     if API_KEY:
         provided = request.headers.get("x-api-key", "")
         if not provided or not hmac.compare_digest(provided, API_KEY):
-            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key. Set x-api-key header.", "request_id": req_id})
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Invalid or missing API key. Set x-api-key header.", "request_id": req_id},
+            )
 
     # Rate limiting (per IP, sliding window) — thread-safe with lock
     client_ip = request.client.host if request.client else "unknown"
@@ -244,7 +297,13 @@ async def auth_and_rate_limit(request: Request, call_next):
         # Prune old timestamps for this IP only
         _rate_counters[client_ip] = [t for t in _rate_counters[client_ip] if now - t < window]
         if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
-            return JSONResponse(status_code=429, content={"detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.", "request_id": req_id})
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.",
+                    "request_id": req_id,
+                },
+            )
         _rate_counters[client_ip].append(now)
         # Prune stale IPs in the same lock to avoid TOCTOU race
         if len(_rate_counters) > 50:
@@ -270,6 +329,7 @@ async def favicon():
 async def root():
     """Redirect to API docs — the Next.js frontend runs on its own port."""
     from fastapi.responses import RedirectResponse
+
     return RedirectResponse(url="/docs")
 
 
@@ -277,13 +337,18 @@ async def root():
 async def version():
     """Build metadata for release verification."""
     import subprocess
+
     git_sha = "unknown"
     try:
-        git_sha = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL,
-            timeout=2,
-        ).decode().strip()
+        git_sha = (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+            )
+            .decode()
+            .strip()
+        )
     except Exception:
         pass
     return {
@@ -316,6 +381,7 @@ async def health():
     def _health_db_stats() -> dict:
         """Sync helper — runs in thread pool via asyncio.to_thread()."""
         from app.db_pool import get_connection
+
         stats: dict = {}
         con = get_connection(CURATED_DB_PATH)
         stats["curated_chunks"] = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
@@ -366,7 +432,9 @@ async def health():
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=10000, description="The legal question to answer")
     use_web: bool = True
-    country_filter: list[str] | None = Field(None, description="Optional country context for retrieval and reranking bias (e.g. ['US', 'Norway'])")
+    country_filter: list[str] | None = Field(
+        None, description="Optional country context for retrieval and reranking bias (e.g. ['US', 'Norway'])"
+    )
 
 
 def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[dict]:
@@ -382,7 +450,7 @@ def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[di
 import re as _re_main
 
 # ── Deterministic citation linter (cheap pre-verify check) ──
-_CITATION_PATTERN = _re_main.compile(r'[CW][a-f0-9]{8,}')  # Matches source_id patterns
+_CITATION_PATTERN = _re_main.compile(r"[CW][a-f0-9]{8,}")  # Matches source_id patterns
 
 
 def _chunk_text_overlap(answer_text: str, chunk_text: str, min_ngram: int = 5) -> float:
@@ -394,15 +462,15 @@ def _chunk_text_overlap(answer_text: str, chunk_text: str, min_ngram: int = 5) -
     if not answer_text or not chunk_text:
         return 0.0
     # Normalize: lowercase, collapse whitespace
-    a_norm = _re_main.sub(r'\s+', ' ', answer_text.lower().strip())
-    c_norm = _re_main.sub(r'\s+', ' ', chunk_text.lower().strip())
+    a_norm = _re_main.sub(r"\s+", " ", answer_text.lower().strip())
+    c_norm = _re_main.sub(r"\s+", " ", chunk_text.lower().strip())
     # Extract word n-grams from chunk
     c_words = c_norm.split()
     if len(c_words) < min_ngram:
         return 0.0
     chunk_ngrams = set()
     for i in range(len(c_words) - min_ngram + 1):
-        chunk_ngrams.add(" ".join(c_words[i:i + min_ngram]))
+        chunk_ngrams.add(" ".join(c_words[i : i + min_ngram]))
     if not chunk_ngrams:
         return 0.0
     # Count how many chunk n-grams appear in answer
@@ -451,14 +519,14 @@ def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
 
     # Check 3: legal_provision needs a quote
     if query_type == "legal_provision" and answer_text:
-        has_quote = '"' in answer_text or '\u201c' in answer_text  # straight or curly quotes
+        has_quote = '"' in answer_text or "\u201c" in answer_text  # straight or curly quotes
         if not has_quote:
             issues.append("LEGAL_NO_QUOTE: Legal provision answer contains no direct quote from primary text")
 
     # Check 4: Count sentences without any inline citation reference (informational only)
     uncited_info = None
     if answer_text and cited:
-        sentences = _re_main.split(r'(?<=[.!?])\s+', answer_text)
+        sentences = _re_main.split(r"(?<=[.!?])\s+", answer_text)
         uncited_count = 0
         for sent in sentences:
             if len(sent.strip()) < 20:
@@ -467,7 +535,9 @@ def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
                 uncited_count += 1
         total_meaningful = sum(1 for s in sentences if len(s.strip()) >= 20)
         if total_meaningful > 0 and uncited_count == total_meaningful:
-            uncited_info = f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
+            uncited_info = (
+                f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
+            )
 
     return {
         "passed": len(issues) == 0,
@@ -496,25 +566,30 @@ async def chat(req: ChatRequest):
 
     curated_task = asyncio.create_task(
         asyncio.wait_for(
-            asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, question, CURATED_MAX_CHUNKS,
-                              req.country_filter or None),
+            asyncio.to_thread(
+                curated_retrieve, CURATED_DB_PATH, question, CURATED_MAX_CHUNKS, req.country_filter or None
+            ),
             timeout=CURATED_TIMEOUT_S,
         )
     )
 
     web_task = None
     if req.use_web:
+
         async def _chat_web_search():
             from app.retrievers.chat_query_builder import build_chat_queries
+
             query_type, sub_queries, recency_wt = build_chat_queries(
-                question, country_filter=req.country_filter,
+                question,
+                country_filter=req.country_filter,
             )
             api_key = get_web_api_key()
 
             if len(sub_queries) <= 1:
                 pack = await web_evidence(
                     sub_queries[0] if sub_queries else question,
-                    allowlist, api_key,
+                    allowlist,
+                    api_key,
                     country_filter=req.country_filter,
                     recency_weight=recency_wt,
                     enable_highlights=True,
@@ -548,9 +623,7 @@ async def chat(req: ChatRequest):
             pack.diagnostics["chat_sub_queries"] = sub_queries
             return pack
 
-        web_task = asyncio.create_task(
-            asyncio.wait_for(_chat_web_search(), timeout=CHAT_WEB_TIMEOUT_S)
-        )
+        web_task = asyncio.create_task(asyncio.wait_for(_chat_web_search(), timeout=CHAT_WEB_TIMEOUT_S))
 
     try:
         curated_pack = await curated_task
@@ -570,7 +643,7 @@ async def chat(req: ChatRequest):
         except Exception as e:
             logger.info(f"  ├ Web: failed ({e})")
     else:
-        logger.info(f"  ├ Web: disabled")
+        logger.info("  ├ Web: disabled")
 
     # Hard rule: no evidence → no answer
     try:
@@ -588,6 +661,7 @@ async def chat(req: ChatRequest):
     # ── Staleness analysis (cheap, deterministic) ──
     try:
         from app.temporal import compute_staleness
+
         source_dicts = [
             {"source_id": s.source_id, "title": s.title, "publish_date": s.publish_date, "fetched_at": s.fetched_at}
             for s in pack.sources
@@ -610,30 +684,42 @@ async def chat(req: ChatRequest):
             # Launch async conflict sniff (nano, cheap — runs in parallel with reranking)
             sniff_input = prepare_conflict_sniff_input(pack)
             if sniff_input:
+
                 async def _sniff_conflicts():
                     try:
                         from app.llm.client import get_openai_client, extract_response_text, llm_call_with_retry
                         import json as _json
+
                         client = get_openai_client(OPENAI_API_KEY)
                         user_msg = (
                             f"CURATED EVIDENCE (authoritative baseline):\n{sniff_input['curated_text']}\n\n"
                             f"WEB EVIDENCE (recent):\n{sniff_input['web_text']}"
                         )
-                        resp = await llm_call_with_retry(lambda: client.responses.create(
-                            model=VERIFY_MODEL,
-                            input=[
-                                {"role": "system", "content": CONFLICT_SNIFF_PROMPT},
-                                {"role": "user", "content": user_msg},
-                            ],
-                            reasoning={"effort": "minimal"},
-                            max_output_tokens=400,
-                            text={"format": {"type": "json_schema", "name": "conflict_sniff", "strict": True, "schema": CONFLICT_SNIFF_SCHEMA}},
-                        ))
+                        resp = await llm_call_with_retry(
+                            lambda: client.responses.create(
+                                model=VERIFY_MODEL,
+                                input=[
+                                    {"role": "system", "content": CONFLICT_SNIFF_PROMPT},
+                                    {"role": "user", "content": user_msg},
+                                ],
+                                reasoning={"effort": "minimal"},
+                                max_output_tokens=400,
+                                text={
+                                    "format": {
+                                        "type": "json_schema",
+                                        "name": "conflict_sniff",
+                                        "strict": True,
+                                        "schema": CONFLICT_SNIFF_SCHEMA,
+                                    }
+                                },
+                            )
+                        )
                         raw = extract_response_text(resp)
                         return _json.loads(raw)
                     except Exception as e:
                         logger.warning(f"  ├ Conflict sniff failed: {e}")
                         return {"conflict_detected": False, "conflicts": []}
+
                 conflict_sniff_task = asyncio.create_task(asyncio.wait_for(_sniff_conflicts(), timeout=8.0))
     except Exception as e:
         logger.warning(f"  ├ Tier overlap detection failed: {e}")
@@ -650,9 +736,15 @@ async def chat(req: ChatRequest):
             _instrument_hint = pack.diagnostics.get("instrument_detected")
             _post_max = pack.diagnostics.get("post_rerank_max_per_src")
             pack = await asyncio.wait_for(
-                rerank_chunks(OPENAI_API_KEY, question, pack, country_hint=_country_hint,
-                              query_type=_query_type, instrument_hint=_instrument_hint,
-                              post_rerank_max_per_src=_post_max),
+                rerank_chunks(
+                    OPENAI_API_KEY,
+                    question,
+                    pack,
+                    country_hint=_country_hint,
+                    query_type=_query_type,
+                    instrument_hint=_instrument_hint,
+                    post_rerank_max_per_src=_post_max,
+                ),
                 timeout=10.0,
             )
         except Exception as e:
@@ -671,8 +763,10 @@ async def chat(req: ChatRequest):
 
     # ── Legal anchor gate (legal_provision queries) ──
     from app.config import LEGAL_ANCHOR_GATE_ENABLED, LEGAL_ANCHOR_GATE_MIN
+
     if LEGAL_ANCHOR_GATE_ENABLED:
         from app.guardrails.legal_anchor_gate import check_legal_anchors
+
         _lag = check_legal_anchors(
             pack,
             query_type=pack.diagnostics.get("query_type"),
@@ -697,7 +791,12 @@ async def chat(req: ChatRequest):
             "answer": f"Answer generation timed out after {ANSWER_TIMEOUT_S}s. The evidence below was retrieved successfully — try again or review the sources directly.",
             "citations": [],
             "citation_details": render_citation_details(pack, []),
-            "diagnostics": {**pack.diagnostics, "total_ms": total_ms, "timeout": True, "request_id": _request_id_var.get("")},
+            "diagnostics": {
+                **pack.diagnostics,
+                "total_ms": total_ms,
+                "timeout": True,
+                "request_id": _request_id_var.get(""),
+            },
         }
     except Exception as e:
         logger.error(f"  ├ Answer LLM failed: {e}")
@@ -731,7 +830,9 @@ async def chat(req: ChatRequest):
                 logger.info("  ├ Retrying answer with grounding fix prompt...")
                 try:
                     draft = await asyncio.wait_for(
-                        generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                        generate_answer(
+                            OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT
+                        ),
                         timeout=ANSWER_TIMEOUT_S,
                     )
                     # Re-validate
@@ -741,7 +842,9 @@ async def chat(req: ChatRequest):
                     try:
                         validate_citations(draft, pack)
                     except Exception:
-                        draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+                        draft["citations"] = [
+                            c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}
+                        ]
                     if draft.get("status") == "ok" and not draft.get("citations"):
                         draft["status"] = "insufficient_evidence"
                     lint_result = lint_grounding(draft, pack)
@@ -792,7 +895,8 @@ async def chat(req: ChatRequest):
     evidence_rescued = False
     if not verdict.get("ok", False) and _has_high_severity(verdict):
         retrieval_hints = [
-            i.get("retrieval_hint", "") for i in verdict.get("issues", [])
+            i.get("retrieval_hint", "")
+            for i in verdict.get("issues", [])
             if isinstance(i, dict) and i.get("severity") == "HIGH" and i.get("retrieval_hint")
         ]
         elapsed_so_far = time.time() - t_start
@@ -807,13 +911,16 @@ async def chat(req: ChatRequest):
                 if rescue_pack.chunks:
                     # Merge rescue chunks into pack (may add the missing evidence)
                     from app.evidence import merge_packs as _merge
+
                     pack = _merge(pack, rescue_pack)
                     evidence_rescued = True
                     logger.info(f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks")
                     # Re-answer with enriched evidence
                     try:
                         draft = await asyncio.wait_for(
-                            generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                            generate_answer(
+                                OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT
+                            ),
                             timeout=ANSWER_TIMEOUT_S,
                         )
                         answer_text, had_urls = strip_urls(draft.get("answer", ""))
@@ -822,7 +929,9 @@ async def chat(req: ChatRequest):
                         try:
                             validate_citations(draft, pack)
                         except Exception:
-                            draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+                            draft["citations"] = [
+                                c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}
+                            ]
                         # Re-verify
                         verdict = await asyncio.wait_for(
                             verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
@@ -857,7 +966,9 @@ async def chat(req: ChatRequest):
                 validate_citations(draft, pack)
             except Exception as e:
                 logger.warning(f"  ├ Escalation citation validation failed: {e}")
-                draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+                draft["citations"] = [
+                    c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}
+                ]
 
             try:
                 verdict = await asyncio.wait_for(
@@ -870,45 +981,63 @@ async def chat(req: ChatRequest):
             logger.info(f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time()-t_esc:.2f}s)")
 
             if not verdict.get("ok", False) and _has_high_severity(verdict):
-                logger.warning(f"  ├ Verifier rejected escalation too — returning with warning")
+                logger.warning("  ├ Verifier rejected escalation too — returning with warning")
                 total_ms = round((time.time() - t_start) * 1000)
                 cited_ids = draft.get("citations") or []
                 # Build reasoning trace for early return
                 early_reasoning_trace = []
                 early_answer_reasoning = draft.pop("_reasoning", [])
                 if early_answer_reasoning:
-                    early_reasoning_trace.append({
-                        "stage": "Answer Generation (Escalated)",
-                        "model": ESCALATE_MODEL,
-                        "thoughts": early_answer_reasoning,
-                    })
+                    early_reasoning_trace.append(
+                        {
+                            "stage": "Answer Generation (Escalated)",
+                            "model": ESCALATE_MODEL,
+                            "thoughts": early_answer_reasoning,
+                        }
+                    )
                 early_verifier_reasoning = verdict.pop("_reasoning", [])
                 if early_verifier_reasoning:
-                    early_reasoning_trace.append({
-                        "stage": "Verification",
-                        "model": VERIFY_MODEL,
-                        "thoughts": early_verifier_reasoning,
-                    })
+                    early_reasoning_trace.append(
+                        {
+                            "stage": "Verification",
+                            "model": VERIFY_MODEL,
+                            "thoughts": early_verifier_reasoning,
+                        }
+                    )
                 return {
                     **draft,
                     "verified": False,
                     "verifier_warnings": _verifier_warnings(verdict),
                     "citation_details": render_citation_details(pack, cited_ids),
                     "reasoning_trace": early_reasoning_trace,
-                    "diagnostics": {**pack.diagnostics, "verifier": verdict, "grounding_lint": lint_result, "evidence_rescued": evidence_rescued, "total_ms": total_ms, "escalated": True},
+                    "diagnostics": {
+                        **pack.diagnostics,
+                        "verifier": verdict,
+                        "grounding_lint": lint_result,
+                        "evidence_rescued": evidence_rescued,
+                        "total_ms": total_ms,
+                        "escalated": True,
+                    },
                 }
 
     total_ms = round((time.time() - t_start) * 1000)
     latency_stats = _record_latency(total_ms)
-    logger.info(f"  └ Done  {total_ms}ms  citations={len(draft.get('citations', []))}  p50={latency_stats['p50_ms']}ms p95={latency_stats['p95_ms']}ms")
+    logger.info(
+        f"  └ Done  {total_ms}ms  citations={len(draft.get('citations', []))}  p50={latency_stats['p50_ms']}ms p95={latency_stats['p95_ms']}ms"
+    )
 
     cost_info = cost.summary()
     await asyncio.to_thread(
         log_run,
-        endpoint="chat", request_text=question, response_status=draft.get("status", "ok"),
-        total_ms=total_ms, llm_calls=cost_info.get("llm_calls", 0),
-        cost_usd=cost_info.get("total_cost_usd", 0), evidence_chunks=len(pack.chunks),
-        verifier_ok=verdict.get("ok", True), escalated=should_escalate,
+        endpoint="chat",
+        request_text=question,
+        response_status=draft.get("status", "ok"),
+        total_ms=total_ms,
+        llm_calls=cost_info.get("llm_calls", 0),
+        cost_usd=cost_info.get("total_cost_usd", 0),
+        evidence_chunks=len(pack.chunks),
+        verifier_ok=verdict.get("ok", True),
+        escalated=should_escalate,
         metrics_json=build_metrics_json(pack.diagnostics),
     )
 
@@ -918,18 +1047,22 @@ async def chat(req: ChatRequest):
     reasoning_trace = []
     answer_reasoning = draft.pop("_reasoning", [])
     if answer_reasoning:
-        reasoning_trace.append({
-            "stage": "Answer Generation" + (" (Escalated)" if should_escalate else ""),
-            "model": ESCALATE_MODEL if should_escalate else ANSWER_MODEL,
-            "thoughts": answer_reasoning,
-        })
+        reasoning_trace.append(
+            {
+                "stage": "Answer Generation" + (" (Escalated)" if should_escalate else ""),
+                "model": ESCALATE_MODEL if should_escalate else ANSWER_MODEL,
+                "thoughts": answer_reasoning,
+            }
+        )
     verifier_reasoning = verdict.pop("_reasoning", [])
     if verifier_reasoning:
-        reasoning_trace.append({
-            "stage": "Verification",
-            "model": VERIFY_MODEL,
-            "thoughts": verifier_reasoning,
-        })
+        reasoning_trace.append(
+            {
+                "stage": "Verification",
+                "model": VERIFY_MODEL,
+                "thoughts": verifier_reasoning,
+            }
+        )
 
     return {
         **draft,
@@ -1015,6 +1148,7 @@ async def scenario_parse(req: ScenarioParseRequest):
     # ── Demo Mode: return cached parse if available ──
     if DEMO_MODE:
         from app.demo import get_cached_parse, list_cached_scenarios
+
         cached = get_cached_parse(scenario_text)
         if cached is not None:
             # Re-create session entry so /confirm works
@@ -1102,6 +1236,7 @@ async def scenario_parse(req: ScenarioParseRequest):
     # ── Demo Mode: cache the parse result ──
     if DEMO_MODE:
         from app.demo import save_parse_cache
+
         save_parse_cache(scenario_text, parse_result)
 
     return parse_result
@@ -1113,6 +1248,7 @@ async def scenario_parse(req: ScenarioParseRequest):
 async def scenario_confirm(req: ScenarioConfirmRequest):
     """Run full evaluation with user-confirmed countries/actions from /scenario/parse."""
     from app.scenario_pipeline import run_scenario_pipeline
+
     _prune_sessions()
 
     with _session_lock:
@@ -1137,6 +1273,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     # ── Demo Mode: return cached result if available ──
     if DEMO_MODE:
         from app.demo import get_cached_confirm
+
         cached = get_cached_confirm(scenario_text)
         if cached is not None:
             cached["mode"] = "demo"
@@ -1145,8 +1282,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         if not OPENAI_API_KEY or not OPENAI_API_KEY.startswith("sk-"):
             raise HTTPException(
                 400,
-                "Demo mode: this scenario is not cached. "
-                "Please use one of the pre-loaded example scenarios.",
+                "Demo mode: this scenario is not cached. " "Please use one of the pre-loaded example scenarios.",
             )
 
     run_id = uuid.uuid4().hex[:16]
@@ -1170,6 +1306,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     # ── Demo Mode: cache the result ──
     if DEMO_MODE:
         from app.demo import save_confirm_cache
+
         save_confirm_cache(scenario_text, response)
 
     return response
@@ -1181,8 +1318,9 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
         return []
     try:
         from app.db_pool import get_connection
+
         con = get_connection(CURATED_DB_PATH)
-        placeholders = ','.join('?' for _ in source_ids)
+        placeholders = ",".join("?" for _ in source_ids)
         rows = con.execute(
             f"SELECT source_id, title, canonical_url, tier FROM sources WHERE source_id IN ({placeholders})",
             source_ids,
@@ -1190,13 +1328,15 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
     except Exception as e:
         logger.warning("Failed to render citation details from DB: %s", e)
         return []
-    return [{"source_id": r["source_id"], "title": r["title"], "url": r["canonical_url"], "tier": r["tier"]} for r in rows]
+    return [
+        {"source_id": r["source_id"], "title": r["title"], "url": r["canonical_url"], "tier": r["tier"]} for r in rows
+    ]
 
 
 @app.post("/scenario/analyze")
 @observe(name="scenario-analyze")
 async def scenario_analyze(req: ScenarioRequest):
-    cost = reset_tracker()
+    reset_tracker()
     t_start = time.time()
     # For scenarios: sanitize input, collapse whitespace, do NOT strip trailing punctuation
     # (sentences like "Russia deploys icebreakers." need the period for LLM context)
@@ -1240,6 +1380,7 @@ async def scenario_analyze(req: ScenarioRequest):
     # Prune to countries that appear as actor/target in parsed actions,
     # plus any explicitly mentioned in the scenario text as standalone words.
     import re as _re_country
+
     _action_countries: set[str] = set()
     for _act in actions:
         for _field in ("actor", "target"):
@@ -1255,7 +1396,7 @@ async def scenario_analyze(req: ScenarioRequest):
                         if _canon == _vc:
                             _vc_patterns.append(_alias)
                     for _pat in _vc_patterns:
-                        if _re_country.search(r'\b' + _re_country.escape(_pat) + r'\b', _val.lower()):
+                        if _re_country.search(r"\b" + _re_country.escape(_pat) + r"\b", _val.lower()):
                             _action_countries.add(_vc)
                             break
 
@@ -1274,7 +1415,7 @@ async def scenario_analyze(req: ScenarioRequest):
                 for _alias, _canon in COUNTRY_NORMALIZATION.items():
                     if _canon == _c:
                         _c_patterns.append(_alias)
-                if any(_re_country.search(r'\b' + _re_country.escape(_p) + r'\b', _text_head) for _p in _c_patterns):
+                if any(_re_country.search(r"\b" + _re_country.escape(_p) + r"\b", _text_head) for _p in _c_patterns):
                     _pruned.append(_c)
         # Ensure at least the action countries are present
         for _ac in _action_countries:
@@ -1294,13 +1435,15 @@ async def scenario_analyze(req: ScenarioRequest):
                 if _canon == _vc:
                     _patterns.append(_alias)
             for _pat in _patterns:
-                if _re_country.search(r'\b' + _re_country.escape(_pat) + r'\b', _text_lower):
+                if _re_country.search(r"\b" + _re_country.escape(_pat) + r"\b", _text_lower):
                     countries.append(_vc)
                     break
             if len(countries) >= 4:
                 break
 
-    logger.info(f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries (pruned from {len(raw_countries)})  ({time.time()-t_parse:.2f}s)")
+    logger.info(
+        f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries (pruned from {len(raw_countries)})  ({time.time()-t_parse:.2f}s)"
+    )
 
     if not countries:
         countries = ["US", "Russia", "Norway"]
@@ -1318,6 +1461,7 @@ async def scenario_analyze(req: ScenarioRequest):
     parse_ms = round((time.time() - t_parse) * 1000)
 
     from app.scenario_pipeline import run_scenario_pipeline
+
     response = await run_scenario_pipeline(
         scenario_text=scenario_text,
         scenario_summary=scenario_summary,
@@ -1337,6 +1481,7 @@ async def scenario_analyze(req: ScenarioRequest):
 #  FEEDBACK ENDPOINT
 # ═══════════════════════════════════════════════════════════════════════
 
+
 class FeedbackRequest(BaseModel):
     endpoint: str = Field(..., pattern="^(chat|scenario)$", description="Endpoint: 'chat' or 'scenario'")
     request_text: str = Field(..., min_length=1, max_length=10000)
@@ -1348,11 +1493,18 @@ class FeedbackRequest(BaseModel):
 def _save_feedback_sync(endpoint: str, request_text: str, response_json: str, rating: int, comment: str):
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.db_pool import get_connection
+
     con = get_connection(CURATED_DB_PATH)
     con.execute(
         "INSERT INTO feedback(endpoint, request_text, response_json, rating, comment, created_at) VALUES(?,?,?,?,?,?)",
-        (endpoint, safe_truncate(sanitize_text(request_text), 5000), response_json[:50000],
-         rating, safe_truncate(sanitize_text(comment), 2000), time.strftime("%Y-%m-%dT%H:%M:%SZ")),
+        (
+            endpoint,
+            safe_truncate(sanitize_text(request_text), 5000),
+            response_json[:50000],
+            rating,
+            safe_truncate(sanitize_text(comment), 2000),
+            time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        ),
     )
     con.commit()
 
@@ -1365,8 +1517,12 @@ async def submit_feedback(req: FeedbackRequest):
 
     try:
         await asyncio.to_thread(
-            _save_feedback_sync, req.endpoint, req.request_text,
-            req.response_json, req.rating, req.comment,
+            _save_feedback_sync,
+            req.endpoint,
+            req.request_text,
+            req.response_json,
+            req.rating,
+            req.comment,
         )
     except Exception as e:
         logger.error(f"Feedback save failed: {e}")
@@ -1378,6 +1534,7 @@ async def submit_feedback(req: FeedbackRequest):
 def _get_feedback_summary_sync():
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.db_pool import get_connection
+
     con = get_connection(CURATED_DB_PATH)
     _total_row = con.execute("SELECT COUNT(*) FROM feedback").fetchone()
     total = _total_row[0] if _total_row else 0
@@ -1417,6 +1574,7 @@ async def feedback_summary():
 @app.get("/history")
 async def list_history(limit: int = 50, offset: int = 0):
     from app.history import list_analyses
+
     entries = await asyncio.to_thread(list_analyses, limit=limit, offset=offset)
     return {"entries": entries}
 
@@ -1424,6 +1582,7 @@ async def list_history(limit: int = 50, offset: int = 0):
 @app.get("/history/{run_id}")
 async def get_history(run_id: str):
     from app.history import get_analysis
+
     result = await asyncio.to_thread(get_analysis, run_id)
     if result is None:
         raise HTTPException(404, "Analysis not found")
@@ -1433,6 +1592,7 @@ async def get_history(run_id: str):
 @app.delete("/history/{run_id}")
 async def delete_history(run_id: str):
     from app.history import delete_analysis
+
     deleted = await asyncio.to_thread(delete_analysis, run_id)
     if not deleted:
         raise HTTPException(404, "Analysis not found")
@@ -1442,6 +1602,7 @@ async def delete_history(run_id: str):
 @app.delete("/history")
 async def clear_history():
     from app.history import clear_all
+
     count = await asyncio.to_thread(clear_all)
     return {"status": "ok", "deleted": count}
 
@@ -1464,11 +1625,17 @@ class AnnotationCreate(BaseModel):
 @app.post("/annotations")
 async def create_annotation(req: AnnotationCreate):
     from app.annotations import create_annotation as _create
+
     try:
         result = await asyncio.to_thread(
             _create,
-            target_type=req.target_type, target_id=req.target_id, text=req.text,
-            run_id=req.run_id, author=req.author, tags=req.tags, severity=req.severity,
+            target_type=req.target_type,
+            target_id=req.target_id,
+            text=req.text,
+            run_id=req.run_id,
+            author=req.author,
+            tags=req.tags,
+            severity=req.severity,
         )
         return result
     except ValueError as e:
@@ -1476,15 +1643,21 @@ async def create_annotation(req: AnnotationCreate):
 
 
 @app.get("/annotations")
-async def list_annotations(target_type: str | None = None, target_id: str | None = None, run_id: str | None = None, limit: int = 100):
+async def list_annotations(
+    target_type: str | None = None, target_id: str | None = None, run_id: str | None = None, limit: int = 100
+):
     from app.annotations import list_annotations as _list
-    annotations = await asyncio.to_thread(_list, target_type=target_type, target_id=target_id, run_id=run_id, limit=limit)
+
+    annotations = await asyncio.to_thread(
+        _list, target_type=target_type, target_id=target_id, run_id=run_id, limit=limit
+    )
     return {"annotations": annotations}
 
 
 @app.get("/annotations/{annotation_id}")
 async def get_annotation(annotation_id: str):
     from app.annotations import get_annotation as _get
+
     result = await asyncio.to_thread(_get, annotation_id)
     if result is None:
         raise HTTPException(404, "Annotation not found")
@@ -1494,6 +1667,7 @@ async def get_annotation(annotation_id: str):
 @app.delete("/annotations/{annotation_id}")
 async def delete_annotation(annotation_id: str):
     from app.annotations import delete_annotation as _delete
+
     deleted = await asyncio.to_thread(_delete, annotation_id)
     if not deleted:
         raise HTTPException(404, "Annotation not found")
@@ -1515,10 +1689,14 @@ class WebhookRegister(BaseModel):
 @app.post("/webhooks")
 async def register_webhook(req: WebhookRegister):
     from app.webhooks import register_webhook as _register
+
     try:
         result = await asyncio.to_thread(
-            _register, url=req.url, events=req.events,
-            secret=req.secret, description=req.description,
+            _register,
+            url=req.url,
+            events=req.events,
+            secret=req.secret,
+            description=req.description,
         )
         return result
     except ValueError as e:
@@ -1529,12 +1707,14 @@ async def register_webhook(req: WebhookRegister):
 async def webhook_events():
     # get_event_types() is pure static data, no DB access — safe to call directly
     from app.webhooks import get_event_types
+
     return {"events": get_event_types()}
 
 
 @app.get("/webhooks")
 async def list_webhooks():
     from app.webhooks import list_webhooks as _list
+
     hooks = await asyncio.to_thread(_list)
     return {"webhooks": hooks, "count": len(hooks)}
 
@@ -1542,6 +1722,7 @@ async def list_webhooks():
 @app.get("/webhooks/{webhook_id}")
 async def get_webhook(webhook_id: str):
     from app.webhooks import get_webhook as _get
+
     result = await asyncio.to_thread(_get, webhook_id)
     if result is None:
         raise HTTPException(404, "Webhook not found")
@@ -1551,6 +1732,7 @@ async def get_webhook(webhook_id: str):
 @app.delete("/webhooks/{webhook_id}")
 async def delete_webhook(webhook_id: str):
     from app.webhooks import delete_webhook as _delete
+
     deleted = await asyncio.to_thread(_delete, webhook_id)
     if not deleted:
         raise HTTPException(404, "Webhook not found")
@@ -1565,8 +1747,11 @@ async def delete_webhook(webhook_id: str):
 def _get_corpus_sync():
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.db_pool import get_connection
+
     con = get_connection(CURATED_DB_PATH)
-    sources = con.execute("SELECT source_id, title, country, instrument, authority_tier, doc_type FROM sources").fetchall()
+    sources = con.execute(
+        "SELECT source_id, title, country, instrument, authority_tier, doc_type FROM sources"
+    ).fetchall()
     chunks_count = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
     countries = sorted(set(r["country"] for r in sources if r["country"]))
     instruments = sorted(set(r["instrument"] for r in sources if r["instrument"]))
@@ -1596,6 +1781,7 @@ async def admin_corpus():
 def _get_treaties_sync():
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.db_pool import get_connection
+
     con = get_connection(CURATED_DB_PATH)
     table_check = con.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='treaty_signatories'"
@@ -1637,6 +1823,7 @@ async def admin_treaties():
 async def corpus_freshness():
     try:
         from app.corpus_freshness import scan_corpus_freshness
+
         report = await asyncio.to_thread(scan_corpus_freshness)
         return report.to_dict()
     except Exception as e:
@@ -1647,6 +1834,7 @@ def _get_corpus_languages_sync():
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.multilang import analyze_corpus_languages
     from app.db_pool import get_connection
+
     con = get_connection(CURATED_DB_PATH)
     rows = con.execute("SELECT chunk_id, text FROM chunks LIMIT 500").fetchall()
     chunks = [{"chunk_id": r["chunk_id"], "text": r["text"]} for r in rows]
@@ -1687,6 +1875,7 @@ async def retry_job(job_id: str):
     Returns the new job_id or 409 if the original job is not in a retriable state.
     """
     from app.scenario_pipeline import run_scenario_pipeline
+
     result = await _job_manager.retry_job(
         job_id,
         run_scenario_pipeline,
@@ -1702,9 +1891,11 @@ async def retry_job(job_id: str):
 #  DATA FRESHNESS ENDPOINT
 # ═══════════════════════════════════════════════════════════════════════
 
+
 def _get_data_status_sync():
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.db_pool import get_connection
+
     con = get_connection(CURATED_DB_PATH)
     _chunks_row = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
     chunks = _chunks_row[0] if _chunks_row else 0

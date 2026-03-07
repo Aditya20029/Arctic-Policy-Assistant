@@ -155,7 +155,9 @@ def run_demo(base_url: str, api_key: str | None = None):
             # Authority mix
             mix = scorecard.get("authority_mix", {})
             if mix:
-                print(f"    {'Authority mix':<35} T1={mix.get('tier1', 0)} T2={mix.get('tier2', 0)} T3={mix.get('tier3', 0)}")
+                print(
+                    f"    {'Authority mix':<35} T1={mix.get('tier1', 0)} T2={mix.get('tier2', 0)} T3={mix.get('tier3', 0)}"
+                )
         else:
             print("  (no scorecard in response)")
 

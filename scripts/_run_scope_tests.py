@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Fire 6 queries at /scenario/analyze with different scopes and print results."""
-import json, sys, time
+import json
+import sys
+import time
 import httpx
 
 BASE = "http://localhost:8000"
@@ -63,6 +65,7 @@ QUERIES = [
     },
 ]
 
+
 def fmt_scorecard(sc):
     lines = []
     keys = [
@@ -82,12 +85,25 @@ def fmt_scorecard(sc):
     for k, lbl in keys:
         v = sc.get(k)
         if v is not None:
-            flag = " ⚠" if (isinstance(v, bool) and v is True and k in ("no_primary_authority_policy_applied", "claim_audit_unsupported_bluf")) or (isinstance(v, (int, float)) and v > 0 and k not in ("primary_authority_present",)) or (k == "primary_authority_present" and v is False) else ""
+            flag = (
+                " ⚠"
+                if (
+                    isinstance(v, bool)
+                    and v is True
+                    and k in ("no_primary_authority_policy_applied", "claim_audit_unsupported_bluf")
+                )
+                or (isinstance(v, (int, float)) and v > 0 and k not in ("primary_authority_present",))
+                or (k == "primary_authority_present" and v is False)
+                else ""
+            )
             lines.append(f"    {lbl:<28} {v}{flag}")
     mix = sc.get("authority_mix", {})
     if mix:
-        lines.append(f"    {'Authority mix':<28} T1={mix.get('tier1',0)}  T2={mix.get('tier2',0)}  T3={mix.get('tier3',0)}")
+        lines.append(
+            f"    {'Authority mix':<28} T1={mix.get('tier1',0)}  T2={mix.get('tier2',0)}  T3={mix.get('tier3',0)}"
+        )
     return "\n".join(lines)
+
 
 def main():
     results = []
@@ -96,7 +112,9 @@ def main():
         print(f"  {q['label']}")
         print(f"{'='*72}")
         print(f"  Text: {q['payload']['scenario_text'][:100]}...")
-        print(f"  Web: {q['payload'].get('use_web', True)}  DAPSE: {q['payload'].get('dapse_mode', False)}  Persona: {q['payload'].get('persona', 'commander')}")
+        print(
+            f"  Web: {q['payload'].get('use_web', True)}  DAPSE: {q['payload'].get('dapse_mode', False)}  Persona: {q['payload'].get('persona', 'commander')}"
+        )
         sys.stdout.flush()
 
         t0 = time.time()
@@ -147,18 +165,21 @@ def main():
         print(f"  Timing:      total={total_ms}ms  retrieval={ret_ms}ms  eval={eval_ms}ms  compose={compose_ms}ms")
         print(f"  Eval:        batches={obj_batches}  token_budget={eval_budget}")
 
-        results.append({
-            "label": q["label"],
-            "status": "OK",
-            "elapsed": round(elapsed, 1),
-            "verdict": verdict,
-            "confidence": confidence,
-            "findings": n_findings,
-            "coas": n_coas,
-            "scorecard_clean": sc.get("invalid_cites_dropped", 0) == 0 and sc.get("bullets_dropped_no_cite", 0) == 0,
-            "primary_authority": sc.get("primary_authority_present"),
-            "tier3_caps": sc.get("tier3_confidence_caps_applied", 0),
-        })
+        results.append(
+            {
+                "label": q["label"],
+                "status": "OK",
+                "elapsed": round(elapsed, 1),
+                "verdict": verdict,
+                "confidence": confidence,
+                "findings": n_findings,
+                "coas": n_coas,
+                "scorecard_clean": sc.get("invalid_cites_dropped", 0) == 0
+                and sc.get("bullets_dropped_no_cite", 0) == 0,
+                "primary_authority": sc.get("primary_authority_present"),
+                "tier3_caps": sc.get("tier3_confidence_caps_applied", 0),
+            }
+        )
 
     # Summary table
     print(f"\n\n{'='*72}")
@@ -170,8 +191,11 @@ def main():
         if r["status"] != "OK":
             print(f"  {r['label']:<50} {r['status']:<8}")
             continue
-        print(f"  {r['label']:<50} {'OK':<8} {r['elapsed']:>5.1f}s {str(r['verdict'])[:6]:>6} {str(r['confidence'])[:6]:>6} {str(r.get('primary_authority','—')):>8} {r.get('tier3_caps',0):>6} {'✓' if r.get('scorecard_clean') else '⚠':>6}")
+        print(
+            f"  {r['label']:<50} {'OK':<8} {r['elapsed']:>5.1f}s {str(r['verdict'])[:6]:>6} {str(r['confidence'])[:6]:>6} {str(r.get('primary_authority','—')):>8} {r.get('tier3_caps',0):>6} {'✓' if r.get('scorecard_clean') else '⚠':>6}"
+        )
     print()
+
 
 if __name__ == "__main__":
     main()

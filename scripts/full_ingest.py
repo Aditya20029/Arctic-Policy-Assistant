@@ -16,6 +16,7 @@ Usage:
     python scripts/full_ingest.py --skip-obj      # skip objectives rebuild
     python scripts/full_ingest.py --local-dir /path/to/docs
 """
+
 import argparse
 import os
 import subprocess
@@ -50,23 +51,28 @@ def main():
         description="Full Arctic Policy Engine ingestion pipeline",
     )
     parser.add_argument(
-        "--full", action="store_true",
+        "--full",
+        action="store_true",
         help="Re-ingest all sources even if already in DB (default: incremental)",
     )
     parser.add_argument(
-        "--skip-embed", action="store_true",
+        "--skip-embed",
+        action="store_true",
         help="Skip the embedding generation step",
     )
     parser.add_argument(
-        "--skip-obj", action="store_true",
+        "--skip-obj",
+        action="store_true",
         help="Skip the objectives rebuild step",
     )
     parser.add_argument(
-        "--local-dir", default=None,
+        "--local-dir",
+        default=None,
         help="Override local files directory (default: data/docx/)",
     )
     parser.add_argument(
-        "--migrate-only", action="store_true",
+        "--migrate-only",
+        action="store_true",
         help="Run schema migration + country backfill only, then exit",
     )
     args = parser.parse_args()

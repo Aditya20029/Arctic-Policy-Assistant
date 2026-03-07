@@ -29,15 +29,17 @@ from app.config import OPS_DB_PATH
 log = logging.getLogger(__name__)
 
 # Event types that can trigger webhooks
-VALID_EVENTS = frozenset({
-    "analysis.complete",
-    "analysis.failed",
-    "recompose.complete",
-    "compare.complete",
-    "risk.high",           # Triggered when risk >= 0.7
-    "risk.critical",       # Triggered when risk >= 0.9
-    "test.ping",           # Used by webhook test endpoint
-})
+VALID_EVENTS = frozenset(
+    {
+        "analysis.complete",
+        "analysis.failed",
+        "recompose.complete",
+        "compare.complete",
+        "risk.high",  # Triggered when risk >= 0.7
+        "risk.critical",  # Triggered when risk >= 0.9
+        "test.ping",  # Used by webhook test endpoint
+    }
+)
 
 _TABLE_ENSURED = False
 
@@ -46,7 +48,8 @@ def _ensure_table(con: sqlite3.Connection) -> None:
     global _TABLE_ENSURED
     if _TABLE_ENSURED:
         return
-    con.execute("""
+    con.execute(
+        """
         CREATE TABLE IF NOT EXISTS webhooks(
             webhook_id   TEXT PRIMARY KEY,
             url          TEXT NOT NULL,
@@ -59,13 +62,15 @@ def _ensure_table(con: sqlite3.Connection) -> None:
             trigger_count INTEGER DEFAULT 0,
             last_status  INTEGER
         )
-    """)
+    """
+    )
     con.commit()
     _TABLE_ENSURED = True
 
 
 def _get_con() -> sqlite3.Connection:
     from app.db_pool import get_connection
+
     con = get_connection(OPS_DB_PATH)
     _ensure_table(con)
     return con
@@ -100,6 +105,7 @@ def _validate_webhook_url(url: str) -> None:
 
 
 # ── CRUD ─────────────────────────────────────────────────────────────
+
 
 def register_webhook(
     url: str,
@@ -199,7 +205,9 @@ def get_webhook(webhook_id: str, *, include_secret: bool = False) -> dict | None
         return None
 
 
-def update_webhook(webhook_id: str, active: bool | None = None, events: list[str] | None = None, url: str | None = None) -> bool:
+def update_webhook(
+    webhook_id: str, active: bool | None = None, events: list[str] | None = None, url: str | None = None
+) -> bool:
     """Update webhook settings."""
     if not os.path.exists(OPS_DB_PATH):
         return False
@@ -225,9 +233,7 @@ def update_webhook(webhook_id: str, active: bool | None = None, events: list[str
         # Build query from static column names only (no user input in SQL structure)
         set_clause = ", ".join(updates)
         params.append(webhook_id)
-        cur = con.execute(
-            f"UPDATE webhooks SET {set_clause} WHERE webhook_id = ?", params
-        )
+        cur = con.execute(f"UPDATE webhooks SET {set_clause} WHERE webhook_id = ?", params)
         con.commit()
         return cur.rowcount > 0
     except Exception as e:
@@ -250,6 +256,7 @@ def delete_webhook(webhook_id: str) -> bool:
 
 
 # ── Dispatch ─────────────────────────────────────────────────────────
+
 
 def _sign_payload(payload: bytes, secret: str) -> str:
     """Compute HMAC-SHA256 signature for webhook payload."""
@@ -275,11 +282,14 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
     if not matching:
         return []
 
-    body = json.dumps({
-        "event": event_type,
-        "timestamp": datetime.now().isoformat()[:19],
-        "payload": payload,
-    }, default=str).encode()
+    body = json.dumps(
+        {
+            "event": event_type,
+            "timestamp": datetime.now().isoformat()[:19],
+            "payload": payload,
+        },
+        default=str,
+    ).encode()
 
     def _sync_update_trigger(wid: str, status_code: int) -> None:
         try:
@@ -329,14 +339,17 @@ async def send_test(webhook_id: str) -> dict:
     if not hook:
         return {"webhook_id": webhook_id, "status_code": None, "error": "Webhook not found"}
 
-    body = json.dumps({
-        "event": "test.ping",
-        "timestamp": datetime.now().isoformat()[:19],
-        "payload": {
-            "message": "Test webhook delivery from Arctic Policy Intelligence Engine",
-            "webhook_id": webhook_id,
+    body = json.dumps(
+        {
+            "event": "test.ping",
+            "timestamp": datetime.now().isoformat()[:19],
+            "payload": {
+                "message": "Test webhook delivery from Arctic Policy Intelligence Engine",
+                "webhook_id": webhook_id,
+            },
         },
-    }, default=str).encode()
+        default=str,
+    ).encode()
 
     secret = hook.get("secret", "")
     headers: dict[str, str] = {

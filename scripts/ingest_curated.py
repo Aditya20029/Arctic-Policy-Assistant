@@ -6,6 +6,7 @@ Two async worker pools:
   - HTML pipeline (I/O-bound): fetch + BeautifulSoup parse
   - PDF pipeline  (CPU-bound): fetch + pypdf page extraction in thread pool
 """
+
 import asyncio
 import csv
 import hashlib
@@ -30,7 +31,14 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.config import CURATED_DB_PATH, SOURCE_REGISTRY_PATH, ALLOWLIST_PATH
-from app.text_utils import sanitize_text, sanitize_chunk, is_garbled, canonicalize_url, canonical_source_id, detect_language
+from app.text_utils import (
+    sanitize_text,
+    sanitize_chunk,
+    is_garbled,
+    canonicalize_url,
+    canonical_source_id,
+    detect_language,
+)
 from app.section_segmenter import segment_document, build_fts_text
 from app.ocr import is_ocr_available, ocr_pdf_pages, needs_ocr
 from app.table_extraction import extract_and_merge_tables
@@ -53,7 +61,7 @@ def cid(url: str) -> str:
     return canonical_source_id(url)
 
 
-_SENTENCE_END = re.compile(r'(?<=[.!?])\s+')
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> list[str]:
@@ -79,10 +87,10 @@ def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> l
             # Overlap: carry the last ~overlap_chars from current chunk
             if overlap_chars > 0 and len(current) > overlap_chars:
                 # Find a sentence boundary near the overlap point
-                tail = current[-(overlap_chars + 200):]
-                boundary = tail.find('. ')
+                tail = current[-(overlap_chars + 200) :]
+                boundary = tail.find(". ")
                 if boundary >= 0:
-                    current = tail[boundary + 2:]
+                    current = tail[boundary + 2 :]
                 else:
                     current = current[-overlap_chars:]
             else:
@@ -112,14 +120,14 @@ def _extract_html_sections(html: str) -> tuple[list[str], str]:
         tag.decompose()
 
     # Try section-aware extraction
-    headings = soup.find_all(re.compile(r'^h[1-4]$', re.IGNORECASE))
+    headings = soup.find_all(re.compile(r"^h[1-4]$", re.IGNORECASE))
     if len(headings) >= 2:
         sections = []
         for i, h in enumerate(headings):
             section_text = h.get_text(" ", strip=True)
             # Collect all siblings until next heading
             for sib in h.find_next_siblings():
-                if sib.name and re.match(r'^h[1-4]$', sib.name, re.IGNORECASE):
+                if sib.name and re.match(r"^h[1-4]$", sib.name, re.IGNORECASE):
                     break
                 text = sib.get_text(" ", strip=True)
                 if text:
@@ -171,7 +179,7 @@ def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int
     # Fallback: use first non-empty line of first page as title
     if not title and out:
         first_text = out[0][1].strip()
-        first_line = first_text.split('\n')[0].strip() if first_text else ""
+        first_line = first_text.split("\n")[0].strip() if first_text else ""
         if 5 < len(first_line) < 200:
             title = sanitize_text(first_line)
     return out, title
@@ -196,54 +204,113 @@ def _domain(url: str) -> str:
 
 
 _URL_COUNTRY_PATTERNS = [
-    (re.compile(r'regjeringen\.no|\.no/|barents|svalbard|sysselmesteren|sodir\.no|imr\.no|andoyaspace\.no|framsenteret\.no|folkogforsvar\.no|haavind\.no|mosj\.no|amap\.no|fni\.no|forsvaret\.no|domstol\.no', re.I), 'Norway'),
-    (re.compile(r'\.gc\.ca|canada|canadian|cirnac|rcaanc|international\.gc|cigionline|gordonfoundation|opencanada|conferenceboard\.ca', re.I), 'Canada'),
-    (re.compile(r'kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia|russiancouncil', re.I), 'Russia'),
-    (re.compile(r'government\.is|althingi|iceland|icelandic|rannis\.is|lhg\.is|svs\.is|ams\.hi\.is|sjavarklasinn|caff\.is|pame\.is', re.I), 'Iceland'),
-    (re.compile(r'um\.dk|\.dk/|naalakkersuisut|greenland|greenlandic|paartoq\.gl|stm\.dk|geus\.dk|forsvaret\.dk|polsci\.ku\.dk|polarportal\.dk|dmi\.dk|kingdom of denmark|danish', re.I), 'Denmark'),
-    (re.compile(r'\.se/|sweden|swedish|umu\.se|government\.se|riksdag|naturvardsverket|riksrevisionen|domstol\.se|lup\.lub\.lu\.se', re.I), 'Sweden'),
-    (re.compile(r'\.fi/|finland|finnish|vttresearch|valtioneuvosto\.fi|defmin\.fi|eduskunta\.fi|arcticfinland|vtt\.fi|helsinki\.fi|bof\.fi|fiia\.fi|ulapland\.fi|raja\.fi', re.I), 'Finland'),
-    (re.compile(r'arctic\.gov|state\.gov|whitehouse|noaa\.gov|nsf\.gov|doi\.gov|dni\.gov|treasury\.gov|defense\.gov|usni\.org|csis\.org|tedstevens|uscg\.mil|army\.mil|af\.mil|gao\.gov|usgs\.gov|boem\.gov|federalregister\.gov|\.alaska\.gov|cmts\.gov|sullivan\.senate|murkowski\.senate|uaf\.edu|energy\.gov|cisa\.gov|dhs\.gov|cfr\.org|irp\.fas\.org|wilson.*center|belfercenter|truman.*project|iarpccollaborations', re.I), 'US'),
-    (re.compile(r'gov\.uk|parliament\.uk|rusi\.org|bas\.ac\.uk|chathamhouse|ukdefencejournal|mod\.uk', re.I), 'UK'),
-    (re.compile(r'china|chinese|mfa\.gov\.cn|gov\.cn|xinhua|prc', re.I), 'China'),
+    (
+        re.compile(
+            r"regjeringen\.no|\.no/|barents|svalbard|sysselmesteren|sodir\.no|imr\.no|andoyaspace\.no|framsenteret\.no|folkogforsvar\.no|haavind\.no|mosj\.no|amap\.no|fni\.no|forsvaret\.no|domstol\.no",
+            re.I,
+        ),
+        "Norway",
+    ),
+    (
+        re.compile(
+            r"\.gc\.ca|canada|canadian|cirnac|rcaanc|international\.gc|cigionline|gordonfoundation|opencanada|conferenceboard\.ca",
+            re.I,
+        ),
+        "Canada",
+    ),
+    (re.compile(r"kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia|russiancouncil", re.I), "Russia"),
+    (
+        re.compile(
+            r"government\.is|althingi|iceland|icelandic|rannis\.is|lhg\.is|svs\.is|ams\.hi\.is|sjavarklasinn|caff\.is|pame\.is",
+            re.I,
+        ),
+        "Iceland",
+    ),
+    (
+        re.compile(
+            r"um\.dk|\.dk/|naalakkersuisut|greenland|greenlandic|paartoq\.gl|stm\.dk|geus\.dk|forsvaret\.dk|polsci\.ku\.dk|polarportal\.dk|dmi\.dk|kingdom of denmark|danish",
+            re.I,
+        ),
+        "Denmark",
+    ),
+    (
+        re.compile(
+            r"\.se/|sweden|swedish|umu\.se|government\.se|riksdag|naturvardsverket|riksrevisionen|domstol\.se|lup\.lub\.lu\.se",
+            re.I,
+        ),
+        "Sweden",
+    ),
+    (
+        re.compile(
+            r"\.fi/|finland|finnish|vttresearch|valtioneuvosto\.fi|defmin\.fi|eduskunta\.fi|arcticfinland|vtt\.fi|helsinki\.fi|bof\.fi|fiia\.fi|ulapland\.fi|raja\.fi",
+            re.I,
+        ),
+        "Finland",
+    ),
+    (
+        re.compile(
+            r"arctic\.gov|state\.gov|whitehouse|noaa\.gov|nsf\.gov|doi\.gov|dni\.gov|treasury\.gov|defense\.gov|usni\.org|csis\.org|tedstevens|uscg\.mil|army\.mil|af\.mil|gao\.gov|usgs\.gov|boem\.gov|federalregister\.gov|\.alaska\.gov|cmts\.gov|sullivan\.senate|murkowski\.senate|uaf\.edu|energy\.gov|cisa\.gov|dhs\.gov|cfr\.org|irp\.fas\.org|wilson.*center|belfercenter|truman.*project|iarpccollaborations",
+            re.I,
+        ),
+        "US",
+    ),
+    (re.compile(r"gov\.uk|parliament\.uk|rusi\.org|bas\.ac\.uk|chathamhouse|ukdefencejournal|mod\.uk", re.I), "UK"),
+    (re.compile(r"china|chinese|mfa\.gov\.cn|gov\.cn|xinhua|prc", re.I), "China"),
 ]
 
 # Title-based patterns for local docs (file:// URLs) where URL gives no country signal
 _TITLE_COUNTRY_PATTERNS = [
-    (re.compile(r'\bDOD\b|Department of Defense|Air Force|Coast Guard|USCG|U\.S\.|GAO-|NOAA|BOEM|USGS|NSF|Ted Stevens|Alaska|Congress\.gov|NSPD|DHS\b|CMTS|Blue\s*Arctic|IARPC', re.I), 'US'),
-    (re.compile(r'\bRussia|Russian|Moscow|Kremlin', re.I), 'Russia'),
-    (re.compile(r'\bNorway|Norwegian', re.I), 'Norway'),
-    (re.compile(r'\bDenmark|Danish|Greenland', re.I), 'Denmark'),
-    (re.compile(r'\bSweden|Swedish', re.I), 'Sweden'),
-    (re.compile(r'\bFinland|Finnish', re.I), 'Finland'),
-    (re.compile(r'\bIceland|Icelandic', re.I), 'Iceland'),
-    (re.compile(r'\bCanada|Canadian', re.I), 'Canada'),
-    (re.compile(r'\bChina|Chinese|PRC\b|Beijing', re.I), 'China'),
-    (re.compile(r'\bUnited Kingdom|Britain|British|UK\b', re.I), 'UK'),
+    (
+        re.compile(
+            r"\bDOD\b|Department of Defense|Air Force|Coast Guard|USCG|U\.S\.|GAO-|NOAA|BOEM|USGS|NSF|Ted Stevens|Alaska|Congress\.gov|NSPD|DHS\b|CMTS|Blue\s*Arctic|IARPC",
+            re.I,
+        ),
+        "US",
+    ),
+    (re.compile(r"\bRussia|Russian|Moscow|Kremlin", re.I), "Russia"),
+    (re.compile(r"\bNorway|Norwegian", re.I), "Norway"),
+    (re.compile(r"\bDenmark|Danish|Greenland", re.I), "Denmark"),
+    (re.compile(r"\bSweden|Swedish", re.I), "Sweden"),
+    (re.compile(r"\bFinland|Finnish", re.I), "Finland"),
+    (re.compile(r"\bIceland|Icelandic", re.I), "Iceland"),
+    (re.compile(r"\bCanada|Canadian", re.I), "Canada"),
+    (re.compile(r"\bChina|Chinese|PRC\b|Beijing", re.I), "China"),
+    (re.compile(r"\bUnited Kingdom|Britain|British|UK\b", re.I), "UK"),
 ]
 
 
 # ── Document type classification ──
 _DOC_TYPE_PATTERNS = [
-    (re.compile(r'treaty|convention|protocol|agreement|accord', re.I), 'treaty'),
-    (re.compile(r'\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation', re.I), 'legislation'),
-    (re.compile(r'strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security', re.I), 'strategy'),
-    (re.compile(r'journal|review|research|study|working\s*paper|thesis|dissertation', re.I), 'academic'),
-    (re.compile(r'analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony', re.I), 'commentary'),
-    (re.compile(r'news|press|release|statement|announcement|reuters|tass|xinhua', re.I), 'news'),
+    (re.compile(r"treaty|convention|protocol|agreement|accord", re.I), "treaty"),
+    (
+        re.compile(r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation", re.I),
+        "legislation",
+    ),
+    (
+        re.compile(
+            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security", re.I
+        ),
+        "strategy",
+    ),
+    (re.compile(r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I), "academic"),
+    (
+        re.compile(r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony", re.I),
+        "commentary",
+    ),
+    (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I), "news"),
 ]
 
 _INSTRUMENT_PATTERNS = [
-    (re.compile(r'unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos', re.I), 'UNCLOS'),
-    (re.compile(r'\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command', re.I), 'NATO'),
-    (re.compile(r'arctic\s*council|caff|eppr|pame|sdwg|amap', re.I), 'Arctic Council'),
-    (re.compile(r'\bimo\b|marpol|solas|polar\s*code|stcw|mepc', re.I), 'IMO'),
-    (re.compile(r'ilo\s*(convention)?\s*169|indigenous.*convention', re.I), 'ILO 169'),
-    (re.compile(r'svalbard|spitsbergen', re.I), 'Svalbard Treaty'),
-    (re.compile(r'un\s*charter|united\s*nations\s*charter', re.I), 'UN Charter'),
-    (re.compile(r'paris\s*agreement|unfccc|climate\s*convention', re.I), 'Paris Agreement'),
-    (re.compile(r'search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar', re.I), 'SAR Agreement'),
-    (re.compile(r'continental\s*shelf\s*commission|clcs|outer\s*limits', re.I), 'CLCS'),
+    (re.compile(r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I), "UNCLOS"),
+    (re.compile(r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command", re.I), "NATO"),
+    (re.compile(r"arctic\s*council|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
+    (re.compile(r"\bimo\b|marpol|solas|polar\s*code|stcw|mepc", re.I), "IMO"),
+    (re.compile(r"ilo\s*(convention)?\s*169|indigenous.*convention", re.I), "ILO 169"),
+    (re.compile(r"svalbard|spitsbergen", re.I), "Svalbard Treaty"),
+    (re.compile(r"un\s*charter|united\s*nations\s*charter", re.I), "UN Charter"),
+    (re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I), "Paris Agreement"),
+    (re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I), "SAR Agreement"),
+    (re.compile(r"continental\s*shelf\s*commission|clcs|outer\s*limits", re.I), "CLCS"),
 ]
 
 
@@ -295,23 +362,43 @@ def _detect_language(text: str) -> str:
 
 def _content_hash(text: str) -> str:
     """SHA-256 hash of content for freshness tracking."""
-    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def _store_source(cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = "", content_preview: str = ""):
+def _store_source(
+    cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = "", content_preview: str = ""
+):
     country = _detect_source_country(final_url, title=title or "")
     doc_type = _classify_doc_type(title or "", final_url)
     instrument = _classify_instrument(title or "", final_url, content_preview)
     source_perspective = _derive_source_perspective(doc_type, final_url, title or "")
     cur.execute(
         "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked,doc_type,instrument,source_perspective) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-        (source_id, title or final_url, final_url, "curated", fetched_at, country, content_hash, fetched_at, doc_type, instrument, source_perspective),
+        (
+            source_id,
+            title or final_url,
+            final_url,
+            "curated",
+            fetched_at,
+            country,
+            content_hash,
+            fetched_at,
+            doc_type,
+            instrument,
+            source_perspective,
+        ),
     )
 
 
 def _store_parent_and_children(
-    cur, source_id: str, parent_id: str, parent_text: str, loc_repr: str,
-    section_path: str = "", heading: str = "", ordinal_in_section: int = 0,
+    cur,
+    source_id: str,
+    parent_id: str,
+    parent_text: str,
+    loc_repr: str,
+    section_path: str = "",
+    heading: str = "",
+    ordinal_in_section: int = 0,
 ) -> int:
     """Store a parent chunk and its child sub-chunks for retrieval.
 
@@ -348,13 +435,21 @@ def _store_parent_and_children(
             "INSERT OR IGNORE INTO chunks"
             "(source_id, chunk_id, text, location, parent_chunk_id, section_path, heading, ordinal_in_section) "
             "VALUES(?,?,?,?,?,?,?,?)",
-            (source_id, child_id, child_clean, loc_repr, parent_id,
-             section_path, heading, ordinal_in_section + sub_idx - 1),
+            (
+                source_id,
+                child_id,
+                child_clean,
+                loc_repr,
+                parent_id,
+                section_path,
+                heading,
+                ordinal_in_section + sub_idx - 1,
+            ),
         )
         if cur.rowcount > 0:
             # For non-English, index heading/section_path (English metadata) only
             # so BM25 can discover the chunk; for English, index full enriched text
-            if lang == 'en':
+            if lang == "en":
                 fts_text = build_fts_text(heading, section_path, child_clean)
             else:
                 fts_text = build_fts_text(heading, section_path, "")
@@ -376,9 +471,7 @@ class Stats:
 
 
 # ── HTML worker ──
-async def _process_html(
-    client: httpx.AsyncClient, url: str, con: sqlite3.Connection, stats: Stats
-):
+async def _process_html(client: httpx.AsyncClient, url: str, con: sqlite3.Connection, stats: Stats):
     r = await client.get(url)
     r.raise_for_status()
     final_url = canonicalize_url(str(r.url))
@@ -390,7 +483,7 @@ async def _process_html(
     async with stats.lock:
         cur = con.cursor()
         c_hash = _content_hash(r.text)
-        full_text = '\n\n'.join(sections)
+        full_text = "\n\n".join(sections)
         _store_source(cur, source_id, title, final_url, fetched_at, c_hash, content_preview=full_text[:2000])
         # Segment by legal/policy structure
         doc_sections = segment_document(full_text, title)
@@ -400,7 +493,10 @@ async def _process_html(
                 parent_idx += 1
                 parent_id = f"{source_id}:C{parent_idx}"
                 _store_parent_and_children(
-                    cur, source_id, parent_id, parent_text,
+                    cur,
+                    source_id,
+                    parent_id,
+                    parent_text,
                     repr({"type": "html", "section": sec.heading[:80] if sec.heading else ""}),
                     section_path=sec.section_path,
                     heading=sec.heading,
@@ -447,7 +543,10 @@ async def _process_pdf(
                 ):
                     parent_id = f"{source_id}:P{page_num}:C{idx + 1}"
                     _store_parent_and_children(
-                        cur, source_id, parent_id, parent_text,
+                        cur,
+                        source_id,
+                        parent_id,
+                        parent_text,
                         repr({"type": "pdf", "page": page_num, "section": sec.heading[:80] if sec.heading else ""}),
                         section_path=sec.section_path,
                         heading=sec.heading,
@@ -459,9 +558,7 @@ async def _process_pdf(
 
 
 # ── Classify URLs by content type (HEAD request) ──
-async def _classify_url(
-    client: httpx.AsyncClient, url: str
-) -> tuple[str, str]:
+async def _classify_url(client: httpx.AsyncClient, url: str) -> tuple[str, str]:
     """Returns (url, 'html' | 'pdf' | 'skip')."""
     try:
         r = await client.head(url, follow_redirects=True)
@@ -479,9 +576,7 @@ async def _classify_url(
         return (url, "html")
 
 
-async def _run_pipeline(
-    urls: list[str], con: sqlite3.Connection, stats: Stats
-):
+async def _run_pipeline(urls: list[str], con: sqlite3.Connection, stats: Stats):
     html_sem = asyncio.Semaphore(HTML_WORKERS)
     pdf_sem = asyncio.Semaphore(PDF_WORKERS)
     executor = ThreadPoolExecutor(max_workers=PDF_WORKERS)
@@ -532,10 +627,7 @@ async def _run_pipeline(
         print(f"\nStarting HTML pipeline ({HTML_WORKERS} workers)...")
         print(f"Starting PDF pipeline  ({PDF_WORKERS} workers)...")
 
-        all_tasks = (
-            [html_worker(u) for u in html_urls]
-            + [pdf_worker(u) for u in pdf_urls]
-        )
+        all_tasks = [html_worker(u) for u in html_urls] + [pdf_worker(u) for u in pdf_urls]
         await asyncio.gather(*all_tasks)
 
     executor.shutdown(wait=True)
@@ -559,11 +651,7 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     Returns the number of sources cleared.
     """
     cur = con.cursor()
-    url_source_ids = [
-        r[0] for r in cur.execute(
-            "SELECT source_id FROM sources WHERE tier != 'local'"
-        ).fetchall()
-    ]
+    url_source_ids = [r[0] for r in cur.execute("SELECT source_id FROM sources WHERE tier != 'local'").fetchall()]
     if not url_source_ids:
         return 0
 
@@ -571,20 +659,21 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     BATCH = 500
     cleared = 0
     for i in range(0, len(url_source_ids), BATCH):
-        batch = url_source_ids[i:i + BATCH]
+        batch = url_source_ids[i : i + BATCH]
         ph = ",".join("?" for _ in batch)
         try:
             # Grab chunk rowids for FTS5 cleanup
             chunk_rowids = [
-                r[0] for r in cur.execute(
-                    f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch
-                ).fetchall()
+                r[0] for r in cur.execute(f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch).fetchall()
             ]
             if chunk_rowids:
                 rph = ",".join("?" for _ in chunk_rowids)
                 cur.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids)
-            cur.execute(f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
-                        f"(SELECT chunk_id FROM chunks WHERE source_id IN ({ph}))", batch)
+            cur.execute(
+                f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
+                f"(SELECT chunk_id FROM chunks WHERE source_id IN ({ph}))",
+                batch,
+            )
             cur.execute(f"DELETE FROM chunks WHERE source_id IN ({ph})", batch)
             cur.execute(f"DELETE FROM parent_chunks WHERE source_id IN ({ph})", batch)
             cur.execute(f"DELETE FROM sources WHERE source_id IN ({ph})", batch)
@@ -601,6 +690,7 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
 
 def main():
     import argparse
+
     parser = argparse.ArgumentParser(description="Ingest curated sources")
     parser.add_argument("--full", action="store_true", help="Re-ingest all URLs (default: incremental, skip existing)")
     parser.add_argument("--retry", action="store_true", help="Only retry URLs that failed last time (not in DB)")
@@ -657,6 +747,7 @@ def main():
 
         # Update freshness metadata
         import time
+
         con.execute(
             "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
             ("last_ingest_run", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),

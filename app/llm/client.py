@@ -2,6 +2,7 @@
 Shared AsyncOpenAI client singleton — avoids creating a new HTTP connection pool per request.
 Includes retry helper for transient API failures (429, 5xx, timeouts).
 """
+
 import asyncio
 import logging
 import random
@@ -56,11 +57,10 @@ async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay:
             return await asyncio.wait_for(coro_factory(), timeout=timeout)
         except asyncio.TimeoutError as exc:
             last_exc = exc
-            log.warning("LLM call timed out after %.0fs (attempt %d/%d)",
-                        timeout, attempt + 1, max_retries + 1)
+            log.warning("LLM call timed out after %.0fs (attempt %d/%d)", timeout, attempt + 1, max_retries + 1)
             if attempt >= max_retries:
                 raise
-            delay = base_delay * (2 ** attempt) + random.uniform(0, 0.5)
+            delay = base_delay * (2**attempt) + random.uniform(0, 0.5)
             await asyncio.sleep(delay)
             continue
         except Exception as exc:
@@ -81,9 +81,15 @@ async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay:
                 raise
 
             # Exponential backoff with jitter
-            delay = base_delay * (2 ** attempt) + random.uniform(0, 0.5)
-            log.warning("LLM call failed (attempt %d/%d, %s: %s), retrying in %.1fs...",
-                        attempt + 1, max_retries + 1, exc_name, str(exc)[:100], delay)
+            delay = base_delay * (2**attempt) + random.uniform(0, 0.5)
+            log.warning(
+                "LLM call failed (attempt %d/%d, %s: %s), retrying in %.1fs...",
+                attempt + 1,
+                max_retries + 1,
+                exc_name,
+                str(exc)[:100],
+                delay,
+            )
             await asyncio.sleep(delay)
 
     raise last_exc  # Should not reach here, but safety net
@@ -144,6 +150,7 @@ def record_usage(resp, model: str):
     """Extract usage from an OpenAI response and record it in the cost tracker."""
     try:
         from app.llm.cost_tracker import get_tracker
+
         usage = getattr(resp, "usage", None)
         if usage:
             inp = getattr(usage, "input_tokens", 0) or 0

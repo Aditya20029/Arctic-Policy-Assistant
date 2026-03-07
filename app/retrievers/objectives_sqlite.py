@@ -1,6 +1,7 @@
 """
 Retrieve government agency objectives from the objectives_fts table.
 """
+
 import logging
 import os
 import re
@@ -14,52 +15,161 @@ from app.text_utils import sanitize_text
 log = logging.getLogger(__name__)
 
 
-_FTS_STRIP = re.compile(r'[^\w\s]', re.UNICODE)
+_FTS_STRIP = re.compile(r"[^\w\s]", re.UNICODE)
 
 # Query expansion dictionary for domain-specific terms
 _QUERY_EXPANSIONS = {
     # Indigenous terms - enhanced for better Sámediggi matching
-    'indigenous': ['indigenous', 'Sami', 'Sámi', 'Samediggi', 'Sámediggi', 'reindeer', 'herding', 'consultation', 'self-determination', 'traditional', 'lands', 'rights', 'peoples', 'protection'],
-    'sami': ['Sami', 'Sámi', 'Samediggi', 'Sámediggi', 'indigenous', 'reindeer', 'herding', 'traditional', 'rights', 'peoples', 'parliament'],
-    'sámi': ['Sami', 'Sámi', 'Samediggi', 'Sámediggi', 'indigenous', 'reindeer', 'herding', 'traditional', 'rights', 'peoples', 'parliament'],
-    'samediggi': ['Samediggi', 'Sámediggi', 'Sami', 'Sámi', 'parliament', 'indigenous', 'consultation', 'rights', 'reindeer', 'herding', 'peoples', 'traditional'],
-    'sámediggi': ['Samediggi', 'Sámediggi', 'Sami', 'Sámi', 'parliament', 'indigenous', 'consultation', 'rights', 'reindeer', 'herding', 'peoples', 'traditional'],
-    'consultation': ['consultation', 'indigenous', 'Sami', 'Sámi', 'Samediggi', 'community', 'engagement', 'participation', 'rights', 'peoples', 'involvement', 'dialogue'],
-    'community': ['community', 'local', 'indigenous', 'Sami', 'peoples', 'consultation', 'participation', 'engagement', 'rights'],
-    'delay': ['delay', 'postpone', 'consultation', 'review', 'reconsider', 'pause'],
-    'formal': ['formal', 'official', 'consultation', 'procedure', 'process', 'rights'],
-    'training': ['training', 'military', 'exercise', 'deployment', 'base', 'access', 'rotational'],
-    'access': ['access', 'rights', 'permission', 'entry', 'use', 'territory'],
-    
+    "indigenous": [
+        "indigenous",
+        "Sami",
+        "Sámi",
+        "Samediggi",
+        "Sámediggi",
+        "reindeer",
+        "herding",
+        "consultation",
+        "self-determination",
+        "traditional",
+        "lands",
+        "rights",
+        "peoples",
+        "protection",
+    ],
+    "sami": [
+        "Sami",
+        "Sámi",
+        "Samediggi",
+        "Sámediggi",
+        "indigenous",
+        "reindeer",
+        "herding",
+        "traditional",
+        "rights",
+        "peoples",
+        "parliament",
+    ],
+    "sámi": [
+        "Sami",
+        "Sámi",
+        "Samediggi",
+        "Sámediggi",
+        "indigenous",
+        "reindeer",
+        "herding",
+        "traditional",
+        "rights",
+        "peoples",
+        "parliament",
+    ],
+    "samediggi": [
+        "Samediggi",
+        "Sámediggi",
+        "Sami",
+        "Sámi",
+        "parliament",
+        "indigenous",
+        "consultation",
+        "rights",
+        "reindeer",
+        "herding",
+        "peoples",
+        "traditional",
+    ],
+    "sámediggi": [
+        "Samediggi",
+        "Sámediggi",
+        "Sami",
+        "Sámi",
+        "parliament",
+        "indigenous",
+        "consultation",
+        "rights",
+        "reindeer",
+        "herding",
+        "peoples",
+        "traditional",
+    ],
+    "consultation": [
+        "consultation",
+        "indigenous",
+        "Sami",
+        "Sámi",
+        "Samediggi",
+        "community",
+        "engagement",
+        "participation",
+        "rights",
+        "peoples",
+        "involvement",
+        "dialogue",
+    ],
+    "community": [
+        "community",
+        "local",
+        "indigenous",
+        "Sami",
+        "peoples",
+        "consultation",
+        "participation",
+        "engagement",
+        "rights",
+    ],
+    "delay": ["delay", "postpone", "consultation", "review", "reconsider", "pause"],
+    "formal": ["formal", "official", "consultation", "procedure", "process", "rights"],
+    "training": ["training", "military", "exercise", "deployment", "base", "access", "rotational"],
+    "access": ["access", "rights", "permission", "entry", "use", "territory"],
     # Enforcement terms
-    'enforcement': ['enforcement', 'patrol', 'inspection', 'detention', 'arrest', 'prosecution', 'investigation'],
-    'sanctions': ['sanctions', 'enforcement', 'penalties', 'compliance', 'violations', 'evasion', 'Treasury', 'OFAC'],
-    'detention': ['detention', 'arrest', 'enforcement', 'Coast Guard', 'police', 'patrol', 'inspection'],
-    
+    "enforcement": ["enforcement", "patrol", "inspection", "detention", "arrest", "prosecution", "investigation"],
+    "sanctions": ["sanctions", "enforcement", "penalties", "compliance", "violations", "evasion", "Treasury", "OFAC"],
+    "detention": ["detention", "arrest", "enforcement", "Coast Guard", "police", "patrol", "inspection"],
     # Security terms
-    'sabotage': ['sabotage', 'attack', 'security', 'infrastructure', 'critical', 'investigation', 'threat', 'DHS'],
-    'espionage': ['espionage', 'intelligence', 'surveillance', 'security', 'threat', 'investigation'],
-    'interference': ['interference', 'jamming', 'disruption', 'GPS', 'GNSS', 'navigation', 'security', 'DHS'],
-    
+    "sabotage": ["sabotage", "attack", "security", "infrastructure", "critical", "investigation", "threat", "DHS"],
+    "espionage": ["espionage", "intelligence", "surveillance", "security", "threat", "investigation"],
+    "interference": ["interference", "jamming", "disruption", "GPS", "GNSS", "navigation", "security", "DHS"],
     # Maritime/shipping
-    'vessel': ['vessel', 'ship', 'maritime', 'shipping', 'Coast Guard', 'patrol', 'inspection', 'navigation'],
-    'shipping': ['shipping', 'maritime', 'vessel', 'commercial', 'operator', 'transit', 'Commerce'],
-    'fishing': ['fishing', 'fisheries', 'vessel', 'quota', 'stock', 'enforcement', 'patrol'],
-    
+    "vessel": ["vessel", "ship", "maritime", "shipping", "Coast Guard", "patrol", "inspection", "navigation"],
+    "shipping": ["shipping", "maritime", "vessel", "commercial", "operator", "transit", "Commerce"],
+    "fishing": ["fishing", "fisheries", "vessel", "quota", "stock", "enforcement", "patrol"],
     # Legal/Justice
-    'investigation': ['investigation', 'enforcement', 'police', 'prosecution', 'Justice', 'legal', 'authority'],
-    'legal': ['legal', 'Justice', 'law', 'enforcement', 'prosecution', 'authority', 'court'],
+    "investigation": ["investigation", "enforcement", "police", "prosecution", "Justice", "legal", "authority"],
+    "legal": ["legal", "Justice", "law", "enforcement", "prosecution", "authority", "court"],
 }
 
 # Agency-specific keywords for boosting
 _AGENCY_KEYWORDS = {
-    'DHS': ['homeland', 'security', 'critical', 'infrastructure', 'border', 'aviation', 'maritime', 'cybersecurity', 'TSA'],
-    'Treasury': ['sanctions', 'financial', 'enforcement', 'OFAC', 'money', 'laundering', 'evasion'],
-    'Commerce': ['shipping', 'operator', 'commercial', 'trade', 'economic', 'burden', 'impact', 'industry'],
-    'Sámediggi': ['Sami', 'Sámi', 'Samediggi', 'Sámediggi', 'indigenous', 'reindeer', 'herding', 'consultation', 'traditional', 'lands', 'rights', 'peoples', 'protection', 'parliament'],
-    'Ministry of Justice': ['legal', 'enforcement', 'investigation', 'police', 'prosecution', 'law'],
-    'Norwegian Coast Guard': ['maritime', 'patrol', 'vessel', 'inspection', 'fisheries', 'enforcement'],
-    'Coast Guard': ['maritime', 'patrol', 'vessel', 'inspection', 'SAR', 'enforcement'],
+    "DHS": [
+        "homeland",
+        "security",
+        "critical",
+        "infrastructure",
+        "border",
+        "aviation",
+        "maritime",
+        "cybersecurity",
+        "TSA",
+    ],
+    "Treasury": ["sanctions", "financial", "enforcement", "OFAC", "money", "laundering", "evasion"],
+    "Commerce": ["shipping", "operator", "commercial", "trade", "economic", "burden", "impact", "industry"],
+    "Sámediggi": [
+        "Sami",
+        "Sámi",
+        "Samediggi",
+        "Sámediggi",
+        "indigenous",
+        "reindeer",
+        "herding",
+        "consultation",
+        "traditional",
+        "lands",
+        "rights",
+        "peoples",
+        "protection",
+        "parliament",
+    ],
+    "Ministry of Justice": ["legal", "enforcement", "investigation", "police", "prosecution", "law"],
+    "Norwegian Coast Guard": ["maritime", "patrol", "vessel", "inspection", "fisheries", "enforcement"],
+    "Coast Guard": ["maritime", "patrol", "vessel", "inspection", "SAR", "enforcement"],
 }
 
 
@@ -76,15 +186,15 @@ class Objective:
 
 def _expand_query_terms(query: str) -> List[str]:
     """Expand query with domain-specific synonyms and related terms."""
-    clean = _FTS_STRIP.sub(' ', query)
+    clean = _FTS_STRIP.sub(" ", query)
     tokens = [t for t in clean.split() if t.lower() not in _STOP_WORDS and len(t) > 1]
-    
+
     expanded_tokens = set(tokens)
     for token in tokens:
         token_lower = token.lower()
         if token_lower in _QUERY_EXPANSIONS:
             expanded_tokens.update(_QUERY_EXPANSIONS[token_lower])
-    
+
     return list(expanded_tokens)
 
 
@@ -92,13 +202,13 @@ def _detect_agencies(query: str) -> List[str]:
     """Detect if specific agencies are mentioned in the query."""
     query_lower = query.lower()
     detected = []
-    
+
     for agency, keywords in _AGENCY_KEYWORDS.items():
         if agency.lower() in query_lower:
             detected.append(agency)
         elif any(kw.lower() in query_lower for kw in keywords):
             detected.append(agency)
-    
+
     return detected
 
 
@@ -106,23 +216,23 @@ def _build_boosted_fts_query(query: str) -> str:
     """Build FTS5 query with term boosting for agencies and expanded terms."""
     expanded_tokens = _expand_query_terms(query)
     detected_agencies = _detect_agencies(query)
-    
+
     if not expanded_tokens:
-        return 'policy'
-    
+        return "policy"
+
     # Build base query with OR for all expanded terms
     base_terms = []
-    
+
     # Add agency-specific boosting
     for agency in detected_agencies:
         if agency in _AGENCY_KEYWORDS:
             for keyword in _AGENCY_KEYWORDS[agency]:
                 # Use FTS5 column weight syntax to boost agency terms
                 base_terms.append(keyword)
-    
+
     # Add all expanded terms
     base_terms.extend(expanded_tokens)
-    
+
     # Remove duplicates while preserving order
     seen = set()
     unique_terms = []
@@ -130,12 +240,12 @@ def _build_boosted_fts_query(query: str) -> str:
         if term.lower() not in seen:
             seen.add(term.lower())
             unique_terms.append(term)
-    
+
     # Build FTS query with OR logic
     # Quote each term with double-quotes to prevent FTS5 from interpreting them as column names
     # (e.g. "determination" was being parsed as a column reference)
     quoted = [f'"{t}"' for t in unique_terms[:30]]
-    return ' OR '.join(quoted)
+    return " OR ".join(quoted)
 
 
 def _objective_vector_search(con, query: str, countries: List[str] | None, k: int) -> Dict[str, float]:
@@ -153,6 +263,7 @@ def _objective_vector_search(con, query: str, countries: List[str] | None, k: in
 
     # Get query embedding (reuse the chunk embedding function)
     from app.retrievers.curated_sqlite import _get_query_embedding
+
     q_emb = _get_query_embedding(query)
     if q_emb is None:
         return {}
@@ -167,7 +278,7 @@ def _objective_vector_search(con, query: str, countries: List[str] | None, k: in
     try:
         con.row_factory = None
         if countries:
-            placeholders = ','.join('?' for _ in countries)
+            placeholders = ",".join("?" for _ in countries)
             rows = con.execute(
                 f"""SELECT oe.objective_id, oe.embedding
                     FROM objective_embeddings oe
@@ -187,7 +298,7 @@ def _objective_vector_search(con, query: str, countries: List[str] | None, k: in
     scores = {}
     for oid, blob in rows:
         n = len(blob) // 4
-        arr = np.array(struct.unpack(f'{n}f', blob), dtype=np.float32)
+        arr = np.array(struct.unpack(f"{n}f", blob), dtype=np.float32)
         arr_norm = np.linalg.norm(arr)
         if arr_norm > 0:
             arr = arr / arr_norm
@@ -221,11 +332,12 @@ def retrieve_objectives(
 
     try:
         from app.db_pool import get_connection
+
         con = get_connection(db_path)
 
         # ── BM25 retrieval ──
         if countries:
-            placeholders = ','.join('?' for _ in countries)
+            placeholders = ",".join("?" for _ in countries)
             fts_rows = con.execute(
                 f"""
                 SELECT o.objective_id, o.country, o.agency, o.objective_text,
@@ -275,7 +387,7 @@ def retrieve_objectives(
         # Fetch any vector-only objectives not already in obj_data
         vec_only_ids = [oid for oid in rrf_scores if oid not in obj_data]
         if vec_only_ids:
-            ph = ','.join('?' for _ in vec_only_ids)
+            ph = ",".join("?" for _ in vec_only_ids)
             extra_rows = con.execute(
                 f"""SELECT objective_id, country, agency, objective_text,
                            source_id, chunk_id, location
@@ -289,8 +401,13 @@ def retrieve_objectives(
         ranked = sorted(rrf_scores.items(), key=lambda x: -x[1])[:k]
 
         vec_only_count = sum(1 for oid, _ in ranked if oid not in {r["objective_id"] for r in fts_rows})
-        log.info("retrieve_objectives: fts=%d vec=%d rrf_merged=%d vec_only=%d",
-                 len(fts_rows), len(vec_scores), len(ranked), vec_only_count)
+        log.info(
+            "retrieve_objectives: fts=%d vec=%d rrf_merged=%d vec_only=%d",
+            len(fts_rows),
+            len(vec_scores),
+            len(ranked),
+            vec_only_count,
+        )
 
     except Exception as e:
         log.error("retrieve_objectives failed: %s | fts_query_len=%d", e, len(fts_query))
@@ -301,15 +418,17 @@ def retrieve_objectives(
         r = obj_data.get(oid)
         if not r:
             continue
-        results.append(Objective(
-            objective_id=r["objective_id"],
-            country=r["country"],
-            agency=r["agency"],
-            objective_text=sanitize_text(r["objective_text"]),
-            source_id=r["source_id"],
-            chunk_id=r["chunk_id"],
-            location=r["location"] or "",
-        ))
+        results.append(
+            Objective(
+                objective_id=r["objective_id"],
+                country=r["country"],
+                agency=r["agency"],
+                objective_text=sanitize_text(r["objective_text"]),
+                source_id=r["source_id"],
+                chunk_id=r["chunk_id"],
+                location=r["location"] or "",
+            )
+        )
     return results
 
 
@@ -324,6 +443,7 @@ def retrieve_objectives_by_country(
 
     try:
         from app.db_pool import get_connection
+
         con = get_connection(db_path)
         rows = con.execute(
             "SELECT objective_id, country, agency, objective_text, source_id, chunk_id, location FROM objectives WHERE country = ? LIMIT ?",

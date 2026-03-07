@@ -14,6 +14,7 @@ Usage:
     python scripts/eval_human_attribution.py --summary          # print summary only
     python scripts/eval_human_attribution.py --create-blank PA-001  # create blank judgment form
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,8 +65,8 @@ def create_blank_judgment(scenario_id: str, claims: list[dict] | None = None) ->
         "evaluator_id": "",
         "timestamp": "",
         "overall_attribution_quality": 0,  # 1-5
-        "overall_source_quality": 0,       # 1-5
-        "balance_across_countries": 0,     # 1-5
+        "overall_source_quality": 0,  # 1-5
+        "balance_across_countries": 0,  # 1-5
         "evaluator_comments": "",
         "missing_perspectives": [],
         "over_represented": [],
@@ -74,35 +75,39 @@ def create_blank_judgment(scenario_id: str, claims: list[dict] | None = None) ->
 
     if claims:
         for i, claim in enumerate(claims):
-            judgment["claim_judgments"].append({
-                "claim_id": claim.get("claim_id", f"claim-{i+1}"),
-                "claim_text": claim.get("text", ""),
-                "attributed_to": claim.get("attributed_to", ""),
-                "source_cited": claim.get("source_id", ""),
+            judgment["claim_judgments"].append(
+                {
+                    "claim_id": claim.get("claim_id", f"claim-{i+1}"),
+                    "claim_text": claim.get("text", ""),
+                    "attributed_to": claim.get("attributed_to", ""),
+                    "source_cited": claim.get("source_id", ""),
+                    "attribution_accuracy": 0,
+                    "source_appropriateness": 0,
+                    "hedging_quality": 0,
+                    "factual_accuracy": 0,
+                    "citation_traceability": 0,
+                    "evaluator_notes": "",
+                    "correct_attribution": "",
+                    "suggested_source": "",
+                    "severity": "",
+                }
+            )
+    else:
+        # Single placeholder claim for manual population
+        judgment["claim_judgments"].append(
+            {
+                "claim_id": "claim-1",
+                "claim_text": "[PASTE CLAIM TEXT HERE]",
+                "attributed_to": "",
+                "source_cited": "",
                 "attribution_accuracy": 0,
                 "source_appropriateness": 0,
                 "hedging_quality": 0,
                 "factual_accuracy": 0,
                 "citation_traceability": 0,
                 "evaluator_notes": "",
-                "correct_attribution": "",
-                "suggested_source": "",
-                "severity": "",
-            })
-    else:
-        # Single placeholder claim for manual population
-        judgment["claim_judgments"].append({
-            "claim_id": "claim-1",
-            "claim_text": "[PASTE CLAIM TEXT HERE]",
-            "attributed_to": "",
-            "source_cited": "",
-            "attribution_accuracy": 0,
-            "source_appropriateness": 0,
-            "hedging_quality": 0,
-            "factual_accuracy": 0,
-            "citation_traceability": 0,
-            "evaluator_notes": "",
-        })
+            }
+        )
 
     return judgment
 
@@ -156,9 +161,7 @@ def compute_claim_metrics(judgments: list[dict]) -> dict:
                 "min": min(scores),
                 "max": max(scores),
                 "count": len(scores),
-                "distribution": {
-                    s: sum(1 for x in scores if x == s) for s in range(4)
-                },
+                "distribution": {s: sum(1 for x in scores if x == s) for s in range(4)},
             }
         else:
             metrics["dimensions"][dim] = {"mean": 0, "count": 0}
@@ -268,17 +271,19 @@ def print_summary(judgments: list[dict]) -> None:
             print(f"  {dim:<30} {mean:>6.2f} {count:>6}")
 
         if "composite_mean" in claim_metrics:
-            print(f"\n  Composite: {claim_metrics['composite_mean']:.2f} "
-                  f"(min={claim_metrics['composite_min']:.2f}, max={claim_metrics['composite_max']:.2f})")
+            print(
+                f"\n  Composite: {claim_metrics['composite_mean']:.2f} "
+                f"(min={claim_metrics['composite_min']:.2f}, max={claim_metrics['composite_max']:.2f})"
+            )
 
     if report_metrics:
-        print(f"\nReport-Level Scores (1-5 scale):")
+        print("\nReport-Level Scores (1-5 scale):")
         for key in ("overall_attribution_quality", "overall_source_quality", "balance_across_countries"):
             d = report_metrics.get(key, {})
             print(f"  {key:<35} mean={d.get('mean', 0):.2f} (n={d.get('count', 0)})")
 
     if iaa:
-        print(f"\nInter-Annotator Agreement:")
+        print("\nInter-Annotator Agreement:")
         print(f"  Scenarios with 2+ evaluators: {iaa['scenarios_with_multiple_evaluators']}")
         print(f"  Exact agreement rate: {iaa['exact_agreement_rate']:.1%}")
 
@@ -292,8 +297,9 @@ def print_summary(judgments: list[dict]) -> None:
 def main():
     parser = argparse.ArgumentParser(description="Process human attribution judgments")
     parser.add_argument("--summary", action="store_true", help="Print summary only")
-    parser.add_argument("--create-blank", type=str, metavar="SCENARIO_ID",
-                        help="Create a blank judgment form for a scenario")
+    parser.add_argument(
+        "--create-blank", type=str, metavar="SCENARIO_ID", help="Create a blank judgment form for a scenario"
+    )
     parser.add_argument("--output", type=str, help="Output directory for results")
     args = parser.parse_args()
 

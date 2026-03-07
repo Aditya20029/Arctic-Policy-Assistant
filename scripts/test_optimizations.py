@@ -2,6 +2,7 @@
 Quick benchmark: run 6 scenario queries against the local server
 and report objective gate + concurrency diagnostics.
 """
+
 import json
 import sys
 import time
@@ -89,17 +90,23 @@ def run_query(q: dict) -> dict:
         }
 
         print(f"  ✅ {status} in {elapsed:.1f}s ({diag.get('total_ms')}ms)")
-        print(f"  Objective gate: {gate.get('objectives_before')}→{gate.get('objectives_after')} "
-              f"(threshold={gate.get('threshold_effective')}, cap={gate.get('obj_cap')})")
+        print(
+            f"  Objective gate: {gate.get('objectives_before')}→{gate.get('objectives_after')} "
+            f"(threshold={gate.get('threshold_effective')}, cap={gate.get('obj_cap')})"
+        )
         print(f"  RRF nonzero: {gate.get('rrf_nonzero_count')}")
         print(f"  Objectives/country after gate: {gate.get('objectives_per_country_after_gate')}")
         print(f"  Batches: {diag.get('objective_batches_created')}")
-        print(f"  Concurrency: {diag.get('eval_concurrency_start')}→{diag.get('eval_concurrency_end')} "
-              f"(429s={diag.get('eval_429_count')}, rollback={diag.get('eval_rollback_activated')})")
-        print(f"  Assessments: {diag.get('assessments_total')} total, "
-              f"{diag.get('assessments_relevant')} relevant, "
-              f"{diag.get('violations_count')} violations, "
-              f"{diag.get('eval_timeouts')} timeouts")
+        print(
+            f"  Concurrency: {diag.get('eval_concurrency_start')}→{diag.get('eval_concurrency_end')} "
+            f"(429s={diag.get('eval_429_count')}, rollback={diag.get('eval_rollback_activated')})"
+        )
+        print(
+            f"  Assessments: {diag.get('assessments_total')} total, "
+            f"{diag.get('assessments_relevant')} relevant, "
+            f"{diag.get('violations_count')} violations, "
+            f"{diag.get('eval_timeouts')} timeouts"
+        )
         print(f"  Risk: {diag.get('risk_level')} ({diag.get('risk_score')})")
 
         return summary
@@ -131,20 +138,24 @@ def main():
     print(f"\n\n{'='*80}")
     print("SUMMARY")
     print(f"{'='*80}")
-    print(f"{'ID':<18} {'Status':<8} {'Time':>6} {'Obj B→A':>10} {'Batches':>8} "
-          f"{'Conc':>6} {'429s':>5} {'Assess':>7} {'Viols':>6} {'Risk':<10}")
+    print(
+        f"{'ID':<18} {'Status':<8} {'Time':>6} {'Obj B→A':>10} {'Batches':>8} "
+        f"{'Conc':>6} {'429s':>5} {'Assess':>7} {'Viols':>6} {'Risk':<10}"
+    )
     print("-" * 80)
     for r in results:
         obj_ba = f"{r.get('obj_before','?')}→{r.get('obj_after','?')}"
         conc = f"{r.get('concurrency_start','?')}→{r.get('concurrency_end','?')}"
-        print(f"{r['id']:<18} {r['status']:<8} {r.get('elapsed_s','?'):>5}s {obj_ba:>10} "
-              f"{r.get('batches_created','?'):>8} {conc:>6} {r.get('eval_429_count','?'):>5} "
-              f"{r.get('assessments_total','?'):>7} {r.get('violations','?'):>6} {r.get('risk_level','?'):<10}")
+        print(
+            f"{r['id']:<18} {r['status']:<8} {r.get('elapsed_s','?'):>5}s {obj_ba:>10} "
+            f"{r.get('batches_created','?'):>8} {conc:>6} {r.get('eval_429_count','?'):>5} "
+            f"{r.get('assessments_total','?'):>7} {r.get('violations','?'):>6} {r.get('risk_level','?'):<10}"
+        )
 
     # Save full results
     with open("scripts/optimization_benchmark_results.json", "w") as f:
         json.dump(results, f, indent=2)
-    print(f"\nFull results saved to scripts/optimization_benchmark_results.json")
+    print("\nFull results saved to scripts/optimization_benchmark_results.json")
 
 
 if __name__ == "__main__":

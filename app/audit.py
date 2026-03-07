@@ -1,6 +1,7 @@
 """
 Audit logging — records every request/response to the audit_log table.
 """
+
 import json
 import sqlite3
 import time
@@ -54,7 +55,11 @@ def build_metrics_json(diagnostics: dict | None) -> str | None:
                 "agreement": gate_signals.get("bm25_vec_jaccard", 0.0),
                 "unique_sources_top5": gate_signals.get("top5_sources", 0),
                 "top_rrf": gate_signals.get("top_rrf_score", 0.0),
-                "failure_mode": diagnostics.get("gate_quality", {}).get("failure_mode") if isinstance(diagnostics.get("gate_quality"), dict) else None,
+                "failure_mode": (
+                    diagnostics.get("gate_quality", {}).get("failure_mode")
+                    if isinstance(diagnostics.get("gate_quality"), dict)
+                    else None
+                ),
             }
 
         # General retrieval metrics
@@ -92,6 +97,7 @@ def log_run(
         return
     try:
         from app.db_pool import get_connection
+
         con = get_connection(OPS_DB_PATH)
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,

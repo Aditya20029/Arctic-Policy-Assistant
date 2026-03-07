@@ -12,6 +12,7 @@ Agreement signal: real corroboration from unique source count + tier diversity
 Freshness signal: computed from cited sources' publish/fetch dates
   — NOT hardcoded "Fresh" placeholder.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

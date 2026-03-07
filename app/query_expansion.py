@@ -16,21 +16,113 @@ import sqlite3
 log = logging.getLogger(__name__)
 
 # FTS5 special chars that break MATCH syntax
-_FTS_STRIP = re.compile(r'[^\w\s]', re.UNICODE)
+_FTS_STRIP = re.compile(r"[^\w\s]", re.UNICODE)
 
 STOP_WORDS = {
-    'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
-    'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could',
-    'should', 'may', 'might', 'shall', 'can', 'need', 'dare', 'ought',
-    'used', 'to', 'of', 'in', 'for', 'on', 'with', 'at', 'by', 'from',
-    'as', 'into', 'through', 'during', 'before', 'after', 'above', 'below',
-    'between', 'out', 'off', 'over', 'under', 'again', 'further', 'then',
-    'once', 'here', 'there', 'when', 'where', 'why', 'how', 'all', 'each',
-    'every', 'both', 'few', 'more', 'most', 'other', 'some', 'such', 'no',
-    'not', 'only', 'own', 'same', 'so', 'than', 'too', 'very', 'just',
-    'because', 'but', 'and', 'or', 'if', 'while', 'about', 'what', 'which',
-    'who', 'whom', 'this', 'that', 'these', 'those', 'am', 'it', 'its',
-    'say', 'says', 'said', 'tell', 'tells', 'told',
+    "a",
+    "an",
+    "the",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "do",
+    "does",
+    "did",
+    "will",
+    "would",
+    "could",
+    "should",
+    "may",
+    "might",
+    "shall",
+    "can",
+    "need",
+    "dare",
+    "ought",
+    "used",
+    "to",
+    "of",
+    "in",
+    "for",
+    "on",
+    "with",
+    "at",
+    "by",
+    "from",
+    "as",
+    "into",
+    "through",
+    "during",
+    "before",
+    "after",
+    "above",
+    "below",
+    "between",
+    "out",
+    "off",
+    "over",
+    "under",
+    "again",
+    "further",
+    "then",
+    "once",
+    "here",
+    "there",
+    "when",
+    "where",
+    "why",
+    "how",
+    "all",
+    "each",
+    "every",
+    "both",
+    "few",
+    "more",
+    "most",
+    "other",
+    "some",
+    "such",
+    "no",
+    "not",
+    "only",
+    "own",
+    "same",
+    "so",
+    "than",
+    "too",
+    "very",
+    "just",
+    "because",
+    "but",
+    "and",
+    "or",
+    "if",
+    "while",
+    "about",
+    "what",
+    "which",
+    "who",
+    "whom",
+    "this",
+    "that",
+    "these",
+    "those",
+    "am",
+    "it",
+    "its",
+    "say",
+    "says",
+    "said",
+    "tell",
+    "tells",
+    "told",
 }
 
 # Arctic-domain thesaurus: bidirectional synonym/abbreviation expansion
@@ -94,7 +186,11 @@ THESAURUS: dict[str, list[str]] = {
     "free prior and informed consent": ["fpic"],
     "sovereignty": ["territorial claim", "sovereign rights"],
     # ── US Policy ──
-    "nspd-66": ["national security presidential directive", "homeland security presidential directive", "arctic policy directive"],
+    "nspd-66": [
+        "national security presidential directive",
+        "homeland security presidential directive",
+        "arctic policy directive",
+    ],
     "nspd 66": ["national security presidential directive", "homeland security presidential directive"],
     "national security presidential directive": ["nspd-66", "nspd 66"],
     # ── Arctic Council ──
@@ -141,7 +237,8 @@ COUNTRY_ALIASES: dict[str, list[str]] = {
 # ── Auto-thesaurus: load corpus-mined acronyms/aliases if available ──
 _AUTO_THESAURUS_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "data", "auto_thesaurus.json",
+    "data",
+    "auto_thesaurus.json",
 )
 _auto_thesaurus: dict[str, list[str]] = {}
 
@@ -179,19 +276,59 @@ def _load_auto_thesaurus() -> dict[str, list[str]]:
 # ── IDF computation from fts5vocab ──
 
 # Country tokens that should always be forced into BM25 queries
-_COUNTRY_TOKENS = frozenset({
-    "russia", "russian", "norway", "norwegian", "canada", "canadian",
-    "denmark", "danish", "greenland", "china", "chinese", "sweden",
-    "swedish", "finland", "finnish", "iceland", "icelandic", "us",
-    "united", "states", "american", "america", "uk", "britain", "british",
-})
+_COUNTRY_TOKENS = frozenset(
+    {
+        "russia",
+        "russian",
+        "norway",
+        "norwegian",
+        "canada",
+        "canadian",
+        "denmark",
+        "danish",
+        "greenland",
+        "china",
+        "chinese",
+        "sweden",
+        "swedish",
+        "finland",
+        "finnish",
+        "iceland",
+        "icelandic",
+        "us",
+        "united",
+        "states",
+        "american",
+        "america",
+        "uk",
+        "britain",
+        "british",
+    }
+)
 
 # Instrument/legal tokens that should always be forced into BM25 queries
-_INSTRUMENT_TOKENS = frozenset({
-    "unclos", "article", "section", "treaty", "convention", "eez",
-    "polar", "code", "svalbard", "spitsbergen", "bbnj", "imo",
-    "nsr", "nwp", "fonop", "clcs", "sar", "nato",
-})
+_INSTRUMENT_TOKENS = frozenset(
+    {
+        "unclos",
+        "article",
+        "section",
+        "treaty",
+        "convention",
+        "eez",
+        "polar",
+        "code",
+        "svalbard",
+        "spitsbergen",
+        "bbnj",
+        "imo",
+        "nsr",
+        "nwp",
+        "fonop",
+        "clcs",
+        "sar",
+        "nato",
+    }
+)
 
 
 def get_idf_scores(db_path: str, tokens: list[str]) -> dict[str, float]:
@@ -286,26 +423,36 @@ def idf_select_tokens(
 
 # Legal instrument article references: "Article 234", "Art. 76", "Section 5"
 _ARTICLE_RE = re.compile(
-    r'\b((?:article|art\.?|section|sec\.?|paragraph|para\.?|rule|annex)\s+\d+(?:\s*\(\d+\))?)',
+    r"\b((?:article|art\.?|section|sec\.?|paragraph|para\.?|rule|annex)\s+\d+(?:\s*\(\d+\))?)",
     re.IGNORECASE,
 )
 
 # Domain-specific multi-word phrases that should be matched as FTS5 phrases
 _LEGAL_PHRASES = [
-    "innocent passage", "transit passage", "freedom of navigation",
-    "continental shelf", "exclusive economic zone",
-    "northern sea route", "northwest passage",
-    "law of the sea", "high seas", "territorial sea",
-    "search and rescue", "polar code", "ice-covered waters",
-    "extended continental shelf", "outer continental shelf",
-    "freedom of the seas", "flag state", "port state",
-    "marine scientific research", "marine protected area",
-    "baselines", "archipelagic waters",
+    "innocent passage",
+    "transit passage",
+    "freedom of navigation",
+    "continental shelf",
+    "exclusive economic zone",
+    "northern sea route",
+    "northwest passage",
+    "law of the sea",
+    "high seas",
+    "territorial sea",
+    "search and rescue",
+    "polar code",
+    "ice-covered waters",
+    "extended continental shelf",
+    "outer continental shelf",
+    "freedom of the seas",
+    "flag state",
+    "port state",
+    "marine scientific research",
+    "marine protected area",
+    "baselines",
+    "archipelagic waters",
 ]
-_LEGAL_PHRASE_RES = [
-    (re.compile(r'\b' + re.escape(p) + r'\b', re.IGNORECASE), p)
-    for p in _LEGAL_PHRASES
-]
+_LEGAL_PHRASE_RES = [(re.compile(r"\b" + re.escape(p) + r"\b", re.IGNORECASE), p) for p in _LEGAL_PHRASES]
 
 
 def _sanitize_fts_phrase(phrase: str) -> str:
@@ -316,9 +463,9 @@ def _sanitize_fts_phrase(phrase: str) -> str:
     Collapses whitespace.
     """
     # Strip FTS5 metacharacters
-    cleaned = re.sub(r'["\(\)\*\^{}\[\]]', ' ', phrase)
+    cleaned = re.sub(r'["\(\)\*\^{}\[\]]', " ", phrase)
     # Collapse whitespace
-    return ' '.join(cleaned.split()).strip()
+    return " ".join(cleaned.split()).strip()
 
 
 def extract_phrases(query: str) -> list[str]:
@@ -383,9 +530,9 @@ def build_idf_fts_query(must: list[str], should: list[str], phrases: list[str] |
 
     # Build SHOULD group: single-word terms + multi-word phrase boosts
     should_parts = [f'"{t}"' for t in (should or [])]
-    for phrase in (phrases or []):
+    for phrase in phrases or []:
         # Belt-and-suspenders: strip any remaining quotes/parens from phrases
-        safe = phrase.replace('"', '').replace('(', '').replace(')', '')
+        safe = phrase.replace('"', "").replace("(", "").replace(")", "")
         safe = safe.strip()
         if safe:
             should_parts.append(f'"{safe}"')
@@ -412,19 +559,20 @@ def expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansion
     expansions: list[str] = []
 
     for term, synonyms in THESAURUS.items():
-        if re.search(r'\b' + re.escape(term) + r'\b', lower):
+        if re.search(r"\b" + re.escape(term) + r"\b", lower):
             expansions.extend(synonyms[:max_synonyms_per_term])
 
     # Auto-thesaurus (corpus-mined acronyms/aliases)
     from app.config import AUTO_THESAURUS_ENABLED
+
     if AUTO_THESAURUS_ENABLED:
         auto = _load_auto_thesaurus()
         for term, synonyms in auto.items():
-            if re.search(r'\b' + re.escape(term) + r'\b', lower):
+            if re.search(r"\b" + re.escape(term) + r"\b", lower):
                 expansions.extend(synonyms[:max_synonyms_per_term])
 
     for alias, variants in COUNTRY_ALIASES.items():
-        if re.search(r'\b' + re.escape(alias) + r'\b', lower):
+        if re.search(r"\b" + re.escape(alias) + r"\b", lower):
             expansions.extend(variants[:max_synonyms_per_term])
 
     if expansions:
@@ -456,7 +604,7 @@ def selective_expand_query(
     lower = query.lower()
     query_anchors: set[str] = set()
     for t in lower.split():
-        clean_t = _FTS_STRIP.sub('', t)
+        clean_t = _FTS_STRIP.sub("", t)
         if clean_t in _COUNTRY_TOKENS or clean_t in _INSTRUMENT_TOKENS:
             query_anchors.add(clean_t)
 
@@ -529,13 +677,13 @@ def sanitize_fts_query(query: str, max_tokens: int = 40) -> str:
     Each token is double-quoted to prevent FTS5 operator interpretation
     (words like NOT, AND, NEAR, OR are valid in user queries but are FTS5 syntax).
     """
-    clean = _FTS_STRIP.sub(' ', query)
+    clean = _FTS_STRIP.sub(" ", query)
     tokens = [t for t in clean.split() if t.lower() not in STOP_WORDS and len(t) > 1]
     if not tokens:
-        clean_stripped = clean.strip() or 'arctic'
+        clean_stripped = clean.strip() or "arctic"
         return f'"{clean_stripped}"'
     tokens = tokens[:max_tokens]
-    return ' OR '.join(f'"{t}"' for t in tokens)
+    return " OR ".join(f'"{t}"' for t in tokens)
 
 
 # ── Token hygiene: filter junk tokens before IDF selection ──
@@ -587,10 +735,10 @@ def sanitize_fts_query_idf(
 
     Returns (fts_query, idf_info) where idf_info contains diagnostic data.
     """
-    clean = _FTS_STRIP.sub(' ', query)
+    clean = _FTS_STRIP.sub(" ", query)
     tokens = [t for t in clean.split() if t.lower() not in STOP_WORDS and len(t) > 1]
     if not tokens:
-        clean_stripped = clean.strip() or 'arctic'
+        clean_stripped = clean.strip() or "arctic"
         return f'"{clean_stripped}"', {"bm25_tokens_in": 0, "bm25_tokens_used": 0, "idf_selected_terms": []}
 
     tokens = tokens[:max_tokens]
@@ -601,7 +749,7 @@ def sanitize_fts_query_idf(
     hygiene_dropped = tokens_in - len(clean_tokens)
     if not clean_tokens:
         # All tokens failed hygiene — fall back to original OR query
-        fts = ' OR '.join(f'"{t}"' for t in tokens)
+        fts = " OR ".join(f'"{t}"' for t in tokens)
         return fts, {
             "bm25_tokens_in": tokens_in,
             "bm25_tokens_used": tokens_in,
@@ -614,7 +762,7 @@ def sanitize_fts_query_idf(
 
     if not idf_scores:
         # Fallback: no vocab table, use regular OR join
-        fts = ' OR '.join(f'"{t}"' for t in clean_tokens)
+        fts = " OR ".join(f'"{t}"' for t in clean_tokens)
         return fts, {
             "bm25_tokens_in": tokens_in,
             "bm25_tokens_used": len(clean_tokens),
@@ -624,8 +772,12 @@ def sanitize_fts_query_idf(
         }
 
     must, should = idf_select_tokens(
-        clean_tokens, idf_scores, top_k=top_idf, must_terms=must_terms,
-        force_country=force_country, force_instrument=force_instrument,
+        clean_tokens,
+        idf_scores,
+        top_k=top_idf,
+        must_terms=must_terms,
+        force_country=force_country,
+        force_instrument=force_instrument,
     )
 
     # Extract legal/policy phrases from original query for phrase boosting
@@ -636,12 +788,10 @@ def sanitize_fts_query_idf(
 
     # Fallback-on-empty: if IDF selection produced nothing usable, revert to OR
     if not all_selected or fts == '"arctic"':
-        fts = ' OR '.join(f'"{t}"' for t in clean_tokens)
+        fts = " OR ".join(f'"{t}"' for t in clean_tokens)
         # Still add phrases if we have them
         if phrases:
-            phrase_parts = ' OR '.join(
-                f'"{p.replace(chr(34), "")}"' for p in phrases if p.replace('"', '').strip()
-            )
+            phrase_parts = " OR ".join(f'"{p.replace(chr(34), "")}"' for p in phrases if p.replace('"', "").strip())
             if phrase_parts:
                 fts = f"({fts}) OR ({phrase_parts})"
         return fts, {

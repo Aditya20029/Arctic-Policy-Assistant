@@ -20,6 +20,7 @@ Possible outputs (PolicyAttributionLevel):
   - STALE_PRIMARY_POLICY_ONLY
   - NO_POLICY_BASIS
 """
+
 from __future__ import annotations
 
 import logging
@@ -32,6 +33,7 @@ log = logging.getLogger(__name__)
 
 class PolicyAttributionLevel(str, Enum):
     """Output level of the policy attribution gate."""
+
     DIRECT_POLICY_EVIDENCE = "DIRECT_POLICY_EVIDENCE_PRESENT"
     ONLY_SECONDARY_EVIDENCE = "ONLY_SECONDARY_EVIDENCE"
     MIXED_ATTRIBUTION = "MIXED_ATTRIBUTION"
@@ -72,6 +74,7 @@ ATTRIBUTION_WORDING: dict[PolicyAttributionLevel, dict[str, str]] = {
 @dataclass
 class PolicyAttributionResult:
     """Result from the policy attribution gate for one country."""
+
     country: str
     level: PolicyAttributionLevel
     signals: dict[str, Any] = field(default_factory=dict)
@@ -85,7 +88,9 @@ class PolicyAttributionResult:
 
     def __post_init__(self):
         if not self.wording:
-            self.wording = ATTRIBUTION_WORDING.get(self.level, ATTRIBUTION_WORDING[PolicyAttributionLevel.NO_POLICY_BASIS])
+            self.wording = ATTRIBUTION_WORDING.get(
+                self.level, ATTRIBUTION_WORDING[PolicyAttributionLevel.NO_POLICY_BASIS]
+            )
 
 
 def evaluate_policy_attribution(
@@ -120,7 +125,7 @@ def evaluate_policy_attribution(
         evidence_class = getattr(s, "evidence_class", None) or "secondary"
         publisher_country = (getattr(s, "publisher_country", None) or "").strip().lower()
         source_country = (getattr(s, "source_country", None) or "").strip().lower()
-        position_strength = getattr(s, "nation_position_strength", None) or "unknown"
+        getattr(s, "nation_position_strength", None) or "unknown"
         position_conf = getattr(s, "nation_position_confidence", None)
         published_year = getattr(s, "published_year", None)
         policy_state = getattr(s, "policy_state", None) or "unclear"
@@ -211,8 +216,12 @@ def evaluate_policy_attribution(
 
     log.info(
         "policy_attribution_gate: country=%s level=%s primary=%d nation_authored=%d secondary=%d avg_conf=%.2f",
-        country, level.value, len(primary_sources), len(nation_authored),
-        len(secondary_sources), avg_conf,
+        country,
+        level.value,
+        len(primary_sources),
+        len(nation_authored),
+        len(secondary_sources),
+        avg_conf,
     )
 
     return result
@@ -229,8 +238,7 @@ def evaluate_policy_attribution_batch(
     """
     results = {}
     for country in countries:
-        results[country] = evaluate_policy_attribution(
-            country, sources, recency_threshold_years)
+        results[country] = evaluate_policy_attribution(country, sources, recency_threshold_years)
     return results
 
 

@@ -4,12 +4,19 @@ per country before sending to the evaluator.
 
 Higher information density = better evaluator decisions with less noise.
 """
+
 import json
 import logging
 import re
 from langfuse import observe
 
-from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.llm.client import (
+    get_openai_client,
+    record_usage,
+    extract_response_text,
+    extract_reasoning,
+    llm_call_with_retry,
+)
 from app.text_utils import sanitize_chunk, safe_truncate, is_garbled, sanitize_prompt_field
 
 log = logging.getLogger(__name__)
@@ -23,17 +30,21 @@ LEGAL_MODALS = frozenset({"shall", "must", "may", "should", "prohibited", "unles
 
 # Pattern: legal modal as a whole word (case-insensitive)
 _MODAL_PATTERN = re.compile(
-    r'\b(' + '|'.join(re.escape(m) for m in sorted(LEGAL_MODALS, key=len, reverse=True)) + r')\b',
+    r"\b(" + "|".join(re.escape(m) for m in sorted(LEGAL_MODALS, key=len, reverse=True)) + r")\b",
     re.IGNORECASE,
 )
 # Pattern: [source_id/chunk_id] reference
-_CHUNK_REF_PATTERN = re.compile(r'\[([^\]]+?)/([^\]]+?)\]')
+_CHUNK_REF_PATTERN = re.compile(r"\[([^\]]+?)/([^\]]+?)\]")
 
 # Modal severity ranking: higher = stronger obligation.
 # A "downgrade" means the summary uses a weaker modal than the source.
 _MODAL_STRENGTH = {
-    "shall": 5, "must": 5, "prohibited": 5,
-    "unless": 3, "except": 3, "notwithstanding": 3,
+    "shall": 5,
+    "must": 5,
+    "prohibited": 5,
+    "unless": 3,
+    "except": 3,
+    "notwithstanding": 3,
     "should": 2,
     "may": 1,
 }
@@ -49,7 +60,8 @@ _MODAL_EQUIVALENCE: dict[str, frozenset[str]] = {
 
 # Pattern: negated modals ("shall not", "must not", "may not") — checked before single-word
 _NEGATED_MODAL_PATTERN = re.compile(
-    r'\b(shall\s+not|must\s+not|may\s+not)\b', re.IGNORECASE,
+    r"\b(shall\s+not|must\s+not|may\s+not)\b",
+    re.IGNORECASE,
 )
 
 
@@ -103,9 +115,9 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
         context = summary_text[ctx_start:ctx_end].lower()
 
         # Find modals in context — check negated forms first, then single-word
-        summary_negated = {re.sub(r'\s+', ' ', m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(context)}
+        summary_negated = {re.sub(r"\s+", " ", m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(context)}
         summary_singles = {m.lower() for m in _MODAL_PATTERN.findall(context)}
-        source_negated = {re.sub(r'\s+', ' ', m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(chunk_text)}
+        source_negated = {re.sub(r"\s+", " ", m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(chunk_text)}
         source_singles = {m.lower() for m in _MODAL_PATTERN.findall(chunk_text)}
 
         # Combine: negated modals are strength-5 prohibitions
@@ -150,7 +162,7 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
             # Check if source has a different-strength modal
             # Find the closest-strength source modal to avoid duplicate drift entries
             best_src_m = None
-            best_diff = float('inf')
+            best_diff = float("inf")
             for src_m in source_modals_all:
                 src_strength = _effective_strength(src_m)
                 diff = abs(sm_strength - src_strength)
@@ -161,12 +173,14 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
             if best_src_m is not None:
                 best_src_strength = _effective_strength(best_src_m)
                 direction = "downgrade" if sm_strength < best_src_strength else "upgrade"
-                drifts.append({
-                    "modal_in_summary": sm,
-                    "modal_in_source": best_src_m,
-                    "chunk_ref": f"{ref_sid}/{ref_cid}",
-                    "direction": direction,
-                })
+                drifts.append(
+                    {
+                        "modal_in_summary": sm,
+                        "modal_in_source": best_src_m,
+                        "chunk_ref": f"{ref_sid}/{ref_cid}",
+                        "direction": direction,
+                    }
+                )
 
     # Deduplicate drifts
     seen = set()
@@ -178,13 +192,13 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
             unique_drifts.append(d)
 
     if unique_drifts:
-        log.warning("Modal drift detected: %d instance(s) — %s",
-                     len(unique_drifts), unique_drifts[:3])
+        log.warning("Modal drift detected: %d instance(s) — %s", len(unique_drifts), unique_drifts[:3])
 
     return {
         "modal_drift_detected": len(unique_drifts) > 0,
         "drifts": unique_drifts,
     }
+
 
 SUMMARIZE_PROMPT = """You are an Arctic legal evidence summarizer supporting JAG (Judge Advocate General) analysis.
 Given a set of evidence chunks and a scenario context, produce a concise
@@ -268,35 +282,47 @@ async def summarize_evidence_for_country(
     # Build input text from chunks — sanitize before sending to LLM
     chunk_texts = []
     for c in evidence_chunks[:25]:  # Cap input to avoid token overflow
-        clean = sanitize_chunk(c.get('text', ''))
+        clean = sanitize_chunk(c.get("text", ""))
         if clean and not is_garbled(clean):
-            cid = c.get('chunk_id', '')
-            sid = c.get('source_id', '')
+            cid = c.get("chunk_id", "")
+            sid = c.get("source_id", "")
             ref = f"[{sid}/{cid}]" if cid else f"[{sid}]"
-            _persp = c.get('source_perspective', '')
-            _persp_tag = {"official_primary": "(OP)", "official_adjacent": "(OA)", "analytical_secondary": "(AN)", "news_reporting": "(NW)", "academic_research": "(AC)", "opinion": "(OPN)"}.get(_persp, "")
+            _persp = c.get("source_perspective", "")
+            _persp_tag = {
+                "official_primary": "(OP)",
+                "official_adjacent": "(OA)",
+                "analytical_secondary": "(AN)",
+                "news_reporting": "(NW)",
+                "academic_research": "(AC)",
+                "opinion": "(OPN)",
+            }.get(_persp, "")
             chunk_texts.append(f"{ref}{_persp_tag} {safe_truncate(clean, 800)}")
 
-    user_text = f"SCENARIO: {sanitize_prompt_field(scenario_summary)}\nCOUNTRY FOCUS: {sanitize_prompt_field(country, 100)}\n\nEVIDENCE CHUNKS:\n" + "\n\n".join(chunk_texts)
+    user_text = (
+        f"SCENARIO: {sanitize_prompt_field(scenario_summary)}\nCOUNTRY FOCUS: {sanitize_prompt_field(country, 100)}\n\nEVIDENCE CHUNKS:\n"
+        + "\n\n".join(chunk_texts)
+    )
 
     try:
-        resp = await llm_call_with_retry(lambda: client.responses.create(
-            model=model,
-            input=[
-                {"role": "system", "content": SUMMARIZE_PROMPT},
-                {"role": "user", "content": user_text},
-            ],
-            reasoning={"effort": "minimal"},
-            max_output_tokens=2500,
-            text={
-                "format": {
-                    "type": "json_schema",
-                    "name": "evidence_summary",
-                    "strict": True,
-                    "schema": SUMMARIZE_SCHEMA,
-                }
-            },
-        ))
+        resp = await llm_call_with_retry(
+            lambda: client.responses.create(
+                model=model,
+                input=[
+                    {"role": "system", "content": SUMMARIZE_PROMPT},
+                    {"role": "user", "content": user_text},
+                ],
+                reasoning={"effort": "minimal"},
+                max_output_tokens=2500,
+                text={
+                    "format": {
+                        "type": "json_schema",
+                        "name": "evidence_summary",
+                        "strict": True,
+                        "schema": SUMMARIZE_SCHEMA,
+                    }
+                },
+            )
+        )
 
         record_usage(resp, model)
 

@@ -9,6 +9,7 @@ and flags any unsupported BLUF claims for [CAUTION] prepending.
 Non-fatal: all errors are caught and logged. Pipeline continues without audit
 if this module fails.
 """
+
 import json
 import logging
 import re
@@ -27,8 +28,8 @@ log = logging.getLogger(__name__)
 
 # ── Claim extraction ──
 
-_SENTENCE_SPLIT = re.compile(r'(?<=[.!?])\s+')
-_SOURCE_ID_RE = re.compile(r'\b[CW][A-Za-z0-9_]+\b')
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+_SOURCE_ID_RE = re.compile(r"\b[CW][A-Za-z0-9_]+\b")
 
 
 def _extract_claims(report: dict) -> list[str]:
@@ -80,15 +81,15 @@ def _extract_claims(report: dict) -> list[str]:
 # ── Numerical claim validation (#12) ──
 
 _NUMERICAL_CLAIM_RE = re.compile(
-    r'(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*'
-    r'(%|percent|increase|decrease|growth|decline|million|billion|thousand|'
-    r'icebreakers?|vessels?|submarines?|km|miles|nautical miles)?',
+    r"(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*"
+    r"(%|percent|increase|decrease|growth|decline|million|billion|thousand|"
+    r"icebreakers?|vessels?|submarines?|km|miles|nautical miles)?",
     re.IGNORECASE,
 )
 
 # Numbers that are too generic to validate (article numbers, years, etc.)
 _SKIP_NUMERICAL_CONTEXTS = re.compile(
-    r'(?:Article|Art\.|Section|UNCLOS|paragraph|Chapter|Resolution)\s+\d',
+    r"(?:Article|Art\.|Section|UNCLOS|paragraph|Chapter|Resolution)\s+\d",
     re.IGNORECASE,
 )
 
@@ -107,18 +108,20 @@ def validate_numerical_claims(report_text: str, evidence_texts: list[str]) -> li
 
         # Skip article/section references
         start = max(0, match.start() - 30)
-        preceding = report_text[start:match.start()]
+        preceding = report_text[start : match.start()]
         if _SKIP_NUMERICAL_CONTEXTS.search(preceding + context):
             continue
 
         # Check if this number appears anywhere in evidence
         if number not in evidence_concat:
-            surrounding = report_text[max(0, match.start() - 50):match.end() + 50].strip()
-            unverified.append({
-                "number": number,
-                "context": surrounding,
-                "type": "UNVERIFIED_STATISTIC",
-            })
+            surrounding = report_text[max(0, match.start() - 50) : match.end() + 50].strip()
+            unverified.append(
+                {
+                    "number": number,
+                    "context": surrounding,
+                    "type": "UNVERIFIED_STATISTIC",
+                }
+            )
 
     return unverified
 
@@ -126,11 +129,10 @@ def validate_numerical_claims(report_text: str, evidence_texts: list[str]) -> li
 # ── Temporal hallucination detection (#13) ──
 
 _RECENCY_LANGUAGE = re.compile(
-    r'\b(currently|current|recently|recent|as of now|at present|today|'
-    r'now\b|ongoing|latest|newest|modern)',
+    r"\b(currently|current|recently|recent|as of now|at present|today|" r"now\b|ongoing|latest|newest|modern)",
     re.IGNORECASE,
 )
-_YEAR_RE = re.compile(r'\b(19|20)\d{2}\b')
+_YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
 
 
 def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) -> list[dict]:
@@ -154,6 +156,7 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
     max_evidence_year = max(evidence_years)
 
     from datetime import datetime
+
     current_year = datetime.now().year
 
     # Find recency language in report
@@ -161,15 +164,17 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
         term = match.group(0)
         # If the newest evidence is 3+ years old but report says "currently"
         if max_evidence_year < current_year - 2:
-            surrounding = report_text[max(0, match.start() - 60):match.end() + 60].strip()
-            issues.append({
-                "type": "TEMPORAL_MISMATCH",
-                "term": term,
-                "max_evidence_year": max_evidence_year,
-                "current_year": current_year,
-                "context": surrounding,
-                "severity": "medium" if max_evidence_year < current_year - 4 else "low",
-            })
+            surrounding = report_text[max(0, match.start() - 60) : match.end() + 60].strip()
+            issues.append(
+                {
+                    "type": "TEMPORAL_MISMATCH",
+                    "term": term,
+                    "max_evidence_year": max_evidence_year,
+                    "current_year": current_year,
+                    "context": surrounding,
+                    "severity": "medium" if max_evidence_year < current_year - 4 else "low",
+                }
+            )
             break  # One flag is enough per report
 
     return issues
@@ -223,12 +228,14 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
     # First: all chunks from cited sources
     for c in pack.chunks:
         if c.source_id in cited_source_ids and c.chunk_id not in seen_chunk_ids:
-            evidence.append({
-                "source_id": c.source_id,
-                "chunk_id": c.chunk_id,
-                "text": safe_truncate(sanitize_chunk(c.text), 500),
-                "source_perspective": _persp_map.get(c.source_id, "unknown"),
-            })
+            evidence.append(
+                {
+                    "source_id": c.source_id,
+                    "chunk_id": c.chunk_id,
+                    "text": safe_truncate(sanitize_chunk(c.text), 500),
+                    "source_perspective": _persp_map.get(c.source_id, "unknown"),
+                }
+            )
             seen_chunk_ids.add(c.chunk_id)
         if len(evidence) >= 15:
             break
@@ -236,12 +243,14 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
     # Then: fill with top reranked chunks for broader context
     for c in pack.chunks[:20]:
         if c.chunk_id not in seen_chunk_ids:
-            evidence.append({
-                "source_id": c.source_id,
-                "chunk_id": c.chunk_id,
-                "text": safe_truncate(sanitize_chunk(c.text), 500),
-                "source_perspective": _persp_map.get(c.source_id, "unknown"),
-            })
+            evidence.append(
+                {
+                    "source_id": c.source_id,
+                    "chunk_id": c.chunk_id,
+                    "text": safe_truncate(sanitize_chunk(c.text), 500),
+                    "source_perspective": _persp_map.get(c.source_id, "unknown"),
+                }
+            )
             seen_chunk_ids.add(c.chunk_id)
         if len(evidence) >= 15:
             break
@@ -333,7 +342,10 @@ GROUNDING_SCHEMA = {
                     "claim_index": {"type": "integer"},
                     "source_id": {"type": "string", "description": "Source ID of the best supporting chunk"},
                     "chunk_id": {"type": "string", "description": "Chunk ID of the best supporting chunk"},
-                    "span_text": {"type": "string", "description": "Verbatim excerpt from the chunk supporting the claim (10-80 words)"},
+                    "span_text": {
+                        "type": "string",
+                        "description": "Verbatim excerpt from the chunk supporting the claim (10-80 words)",
+                    },
                     "support_type": {
                         "type": "string",
                         "enum": ["SUPPORTS", "PARTIALLY_SUPPORTS", "CONTRADICTS", "UNRELATED"],
@@ -372,9 +384,12 @@ async def ground_claims(
     if not evidence:
         return [
             ClaimGrounding(
-                claim_id=f"claim_{i}", claim_text=c,
-                source_id="", chunk_id="",
-                support_type="UNRELATED", confidence=0.0,
+                claim_id=f"claim_{i}",
+                claim_text=c,
+                source_id="",
+                chunk_id="",
+                support_type="UNRELATED",
+                confidence=0.0,
                 report_section=_claim_section(i, report),
                 report_index=_claim_section_index(i, report),
             )
@@ -383,31 +398,31 @@ async def ground_claims(
 
     # Build user message
     claims_text = "\n".join(f"[{i}] {c}" for i, c in enumerate(claims))
-    evidence_text = "\n\n".join(
-        f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence
-    )
+    evidence_text = "\n\n".join(f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence)
     user_text = f"CLAIMS TO GROUND:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
 
     client = get_openai_client(openai_key)
 
     try:
-        resp = await llm_call_with_retry(lambda: client.responses.create(
-            model=model,
-            input=[
-                {"role": "system", "content": GROUNDING_PROMPT},
-                {"role": "user", "content": user_text},
-            ],
-            reasoning={"effort": "low"},
-            max_output_tokens=3000,
-            text={
-                "format": {
-                    "type": "json_schema",
-                    "name": "claim_grounding",
-                    "strict": True,
-                    "schema": GROUNDING_SCHEMA,
-                }
-            },
-        ))
+        resp = await llm_call_with_retry(
+            lambda: client.responses.create(
+                model=model,
+                input=[
+                    {"role": "system", "content": GROUNDING_PROMPT},
+                    {"role": "user", "content": user_text},
+                ],
+                reasoning={"effort": "low"},
+                max_output_tokens=3000,
+                text={
+                    "format": {
+                        "type": "json_schema",
+                        "name": "claim_grounding",
+                        "strict": True,
+                        "schema": GROUNDING_SCHEMA,
+                    }
+                },
+            )
+        )
 
         record_usage(resp, model)
         raw = extract_response_text(resp)
@@ -416,9 +431,12 @@ async def ground_claims(
         log.warning("claim grounding: LLM call failed (%s), returning SKIPPED for %d claims", e, len(claims))
         return [
             ClaimGrounding(
-                claim_id=f"claim_{i}", claim_text=c,
-                source_id="", chunk_id="",
-                support_type="SKIPPED", confidence=0.0,
+                claim_id=f"claim_{i}",
+                claim_text=c,
+                source_id="",
+                chunk_id="",
+                support_type="SKIPPED",
+                confidence=0.0,
                 report_section=_claim_section(i, report),
                 report_index=_claim_section_index(i, report),
             )
@@ -452,30 +470,37 @@ async def ground_claims(
                 start_char, end_char = find_span_in_chunk(chunk_text, span_text)
 
         grounded_indices.add(idx)
-        groundings.append(ClaimGrounding(
-            claim_id=f"claim_{idx}",
-            claim_text=claims[idx],
-            source_id=source_id,
-            chunk_id=chunk_id,
-            span_text=span_text,
-            start_char=start_char,
-            end_char=end_char,
-            support_type=support_type,
-            confidence=confidence,
-            report_section=_claim_section(idx, report),
-            report_index=_claim_section_index(idx, report),
-        ))
+        groundings.append(
+            ClaimGrounding(
+                claim_id=f"claim_{idx}",
+                claim_text=claims[idx],
+                source_id=source_id,
+                chunk_id=chunk_id,
+                span_text=span_text,
+                start_char=start_char,
+                end_char=end_char,
+                support_type=support_type,
+                confidence=confidence,
+                report_section=_claim_section(idx, report),
+                report_index=_claim_section_index(idx, report),
+            )
+        )
 
     # Fill SKIPPED for any claims the LLM didn't cover (partial response)
     for i, c in enumerate(claims):
         if i not in grounded_indices:
-            groundings.append(ClaimGrounding(
-                claim_id=f"claim_{i}", claim_text=c,
-                source_id="", chunk_id="",
-                support_type="SKIPPED", confidence=0.0,
-                report_section=_claim_section(i, report),
-                report_index=_claim_section_index(i, report),
-            ))
+            groundings.append(
+                ClaimGrounding(
+                    claim_id=f"claim_{i}",
+                    claim_text=c,
+                    source_id="",
+                    chunk_id="",
+                    support_type="SKIPPED",
+                    confidence=0.0,
+                    report_section=_claim_section(i, report),
+                    report_index=_claim_section_index(i, report),
+                )
+            )
 
     _skipped = sum(1 for g in groundings if g.support_type == "SKIPPED")
     log.info(
@@ -507,7 +532,9 @@ def _claim_section(claim_index: int, report: dict) -> str:
 
     actions = report.get("recommended_actions", []) or []
     actions_start = findings_end
-    actions_end = actions_start + len([a for a in actions if isinstance(a, dict) and len((a.get("legal_basis", "") or "").strip()) > 20])
+    actions_end = actions_start + len(
+        [a for a in actions if isinstance(a, dict) and len((a.get("legal_basis", "") or "").strip()) > 20]
+    )
 
     if actions_start <= claim_index < actions_end:
         return "recommended_action"
@@ -576,37 +603,40 @@ async def audit_claims(
     evidence = _build_audit_evidence(report, pack)
     if not evidence:
         return {
-            "claim_verdicts": [{"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "No evidence available"} for i in range(len(claims))],
+            "claim_verdicts": [
+                {"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "No evidence available"}
+                for i in range(len(claims))
+            ],
             "any_unsupported_bluf": True,
             "audit_summary": f"0/{len(claims)} supported (no evidence)",
         }
 
     # Build user message
     claims_text = "\n".join(f"[{i}] {c}" for i, c in enumerate(claims))
-    evidence_text = "\n\n".join(
-        f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence
-    )
+    evidence_text = "\n\n".join(f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence)
     user_text = f"CLAIMS TO VERIFY:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
 
     client = get_openai_client(openai_key)
 
-    resp = await llm_call_with_retry(lambda: client.responses.create(
-        model=model,
-        input=[
-            {"role": "system", "content": AUDIT_PROMPT},
-            {"role": "user", "content": user_text},
-        ],
-        reasoning={"effort": "low"},
-        max_output_tokens=2500,
-        text={
-            "format": {
-                "type": "json_schema",
-                "name": "claim_audit",
-                "strict": True,
-                "schema": AUDIT_SCHEMA,
-            }
-        },
-    ))
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": AUDIT_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": "low"},
+            max_output_tokens=2500,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "claim_audit",
+                    "strict": True,
+                    "schema": AUDIT_SCHEMA,
+                }
+            },
+        )
+    )
 
     record_usage(resp, model)
 
@@ -621,7 +651,10 @@ async def audit_claims(
     except json.JSONDecodeError:
         log.warning("claim audit: LLM returned malformed JSON, treating all claims as NOT_SUPPORTED")
         return {
-            "claim_verdicts": [{"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "Audit response was malformed"} for i in range(len(claims))],
+            "claim_verdicts": [
+                {"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "Audit response was malformed"}
+                for i in range(len(claims))
+            ],
             "any_unsupported_bluf": True,
             "audit_summary": f"0/{len(claims)} supported (malformed audit response)",
         }
@@ -633,15 +666,15 @@ async def audit_claims(
     bluf = report.get("bluf", "") or ""
     bluf_sentence_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
     any_unsupported_bluf = any(
-        v["verdict"] == "NOT_SUPPORTED"
-        for v in verdicts
-        if v.get("claim_index", 999) < bluf_sentence_count
+        v["verdict"] == "NOT_SUPPORTED" for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count
     )
 
     # ── Deterministic post-audit validators (no LLM calls) ──
-    report_text = " ".join(
-        str(report.get(f, "")) for f in ("bluf", "executive_summary")
-    ) + " " + " ".join(str(f) for f in (report.get("key_findings") or []))
+    report_text = (
+        " ".join(str(report.get(f, "")) for f in ("bluf", "executive_summary"))
+        + " "
+        + " ".join(str(f) for f in (report.get("key_findings") or []))
+    )
     evidence_texts = [e["text"] for e in evidence if e.get("text")]
 
     numerical_issues = validate_numerical_claims(report_text, evidence_texts)
@@ -729,23 +762,25 @@ async def rewrite_bluf_supported_only(
 
     client = get_openai_client(openai_key)
 
-    resp = await llm_call_with_retry(lambda: client.responses.create(
-        model=model,
-        input=[
-            {"role": "system", "content": REWRITE_PROMPT},
-            {"role": "user", "content": user_text},
-        ],
-        reasoning={"effort": "low"},
-        max_output_tokens=1000,
-        text={
-            "format": {
-                "type": "json_schema",
-                "name": "bluf_rewrite",
-                "strict": True,
-                "schema": REWRITE_SCHEMA,
-            }
-        },
-    ))
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": REWRITE_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": "low"},
+            max_output_tokens=1000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "bluf_rewrite",
+                    "strict": True,
+                    "schema": REWRITE_SCHEMA,
+                }
+            },
+        )
+    )
 
     record_usage(resp, model)
     raw = extract_response_text(resp)
@@ -765,7 +800,7 @@ async def rewrite_bluf_supported_only(
 # Deterministic: no LLM. Uses audit verdicts to re-tag unsupported key_findings
 # from their current tag to [GAP] and move them to legal_caveats.
 
-_FINDING_TAG_RE = re.compile(r'^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*', re.IGNORECASE)
+_FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
 
 def correct_unsupported_findings(
@@ -839,14 +874,16 @@ def correct_unsupported_findings(
         moved_gaps.append(caveat)
 
         # Structured gap per corrected finding
-        structured_gaps.append(EvidenceGap(
-            gap_statement=f"Key finding re-tagged to [GAP]: {re_tagged[:120]}",
-            significance="This claim was not supported by any cited evidence and has been downgraded. Decision-makers should not rely on it without additional verification.",
-            resolution_hint=f"Retrieve authoritative sources that directly support this specific claim. Search for primary documents addressing: {re_tagged[:80]}",
-            source=GAP_SOURCE_FINDINGS_CORRECTION,
-            gap_type=GAP_TYPE_UNSUPPORTED_CLAIM,
-            related_finding_index=fidx,
-        ))
+        structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"Key finding re-tagged to [GAP]: {re_tagged[:120]}",
+                significance="This claim was not supported by any cited evidence and has been downgraded. Decision-makers should not rely on it without additional verification.",
+                resolution_hint=f"Retrieve authoritative sources that directly support this specific claim. Search for primary documents addressing: {re_tagged[:80]}",
+                source=GAP_SOURCE_FINDINGS_CORRECTION,
+                gap_type=GAP_TYPE_UNSUPPORTED_CLAIM,
+                related_finding_index=fidx,
+            )
+        )
 
     if moved_gaps:
         report["legal_caveats"] = existing_caveats + moved_gaps

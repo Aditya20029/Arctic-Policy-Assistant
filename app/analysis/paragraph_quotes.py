@@ -9,6 +9,7 @@ Item 31: Document Type Classifier
 Enhanced document type classification using title patterns, domain cues,
 and structural analysis. More granular than the existing doc_type field.
 """
+
 from __future__ import annotations
 
 import logging
@@ -20,16 +21,18 @@ log = logging.getLogger(__name__)
 
 # ── Item 30: Paragraph-Level Quotes ──
 
+
 @dataclass
 class ParagraphQuote:
     """A verbatim paragraph-level quote from a source."""
+
     source_id: str
     chunk_id: str
     quote_text: str
-    context_before: str = ""   # Preceding sentence for context
-    context_after: str = ""    # Following sentence
+    context_before: str = ""  # Preceding sentence for context
+    context_after: str = ""  # Following sentence
     page_number: int | None = None
-    section_path: str = ""     # e.g., "Article 234 / Paragraph 1"
+    section_path: str = ""  # e.g., "Article 234 / Paragraph 1"
     relevance_score: float = 0.0
     country_context: str = ""  # Which country this quote is about
 
@@ -50,7 +53,7 @@ class ParagraphQuote:
 def _split_into_paragraphs(text: str) -> list[str]:
     """Split text into paragraphs (double newline or significant whitespace)."""
     # Split on double newlines
-    paragraphs = re.split(r'\n\s*\n', text)
+    paragraphs = re.split(r"\n\s*\n", text)
     # Filter out very short fragments
     return [p.strip() for p in paragraphs if len(p.strip()) >= 50]
 
@@ -59,12 +62,12 @@ def _sentence_context(text: str, start: int, end: int) -> tuple[str, str]:
     """Extract the sentence before and after a span."""
     # Find sentence ending before start
     before_text = text[:start]
-    before_sentences = re.split(r'[.!?]\s+', before_text)
+    before_sentences = re.split(r"[.!?]\s+", before_text)
     context_before = before_sentences[-1].strip() if before_sentences else ""
 
     # Find sentence starting after end
     after_text = text[end:]
-    after_sentences = re.split(r'[.!?]\s+', after_text, maxsplit=1)
+    after_sentences = re.split(r"[.!?]\s+", after_text, maxsplit=1)
     context_after = after_sentences[0].strip() if after_sentences else ""
 
     return context_before[-200:], context_after[:200]
@@ -126,17 +129,19 @@ def extract_paragraph_quotes(
             else:
                 ctx_before, ctx_after = "", ""
 
-            candidates.append(ParagraphQuote(
-                source_id=source_id,
-                chunk_id=chunk_id,
-                quote_text=para,
-                context_before=ctx_before,
-                context_after=ctx_after,
-                page_number=page,
-                section_path=section_path,
-                relevance_score=relevance,
-                country_context=pub_country,
-            ))
+            candidates.append(
+                ParagraphQuote(
+                    source_id=source_id,
+                    chunk_id=chunk_id,
+                    quote_text=para,
+                    context_before=ctx_before,
+                    context_after=ctx_after,
+                    page_number=page,
+                    section_path=section_path,
+                    relevance_score=relevance,
+                    country_context=pub_country,
+                )
+            )
 
     # Sort by relevance and deduplicate
     candidates.sort(key=lambda q: q.relevance_score, reverse=True)
@@ -165,29 +170,24 @@ DOCUMENT_TYPES = {
     "statute_regulation": "Domestic statute, regulation, or executive order",
     "court_decision": "Court ruling, advisory opinion, or arbitral award",
     "legal_commentary": "Legal analysis or commentary on instruments",
-
     # Official policy
     "official_policy_strategy": "Published government strategy or policy document",
     "doctrine_manual": "Military doctrine, operational manual, or standing order",
     "guidance_memo": "Government guidance, memo, or circular",
     "official_statement": "Official government statement, speech, or press release",
     "parliamentary_record": "Parliamentary debate record, committee report, or testimony",
-
     # Analytical
     "academic_article": "Peer-reviewed academic journal article",
     "think_tank_report": "Think tank or research institute report",
     "commissioned_study": "Government-commissioned study or report",
-
     # Media
     "news_article": "News article from a media outlet",
     "opinion_editorial": "Opinion piece, editorial, or commentary",
     "investigative_report": "In-depth investigative journalism",
-
     # Data / Reference
     "statistical_data": "Statistical dataset, census, or survey data",
     "map_geographic": "Map, chart, or geographic data",
     "reference_material": "Encyclopedia, handbook, or reference guide",
-
     # Other
     "web_other": "General web content",
     "unknown": "Document type could not be determined",
@@ -200,24 +200,23 @@ _DOC_TYPE_PATTERNS: list[tuple[str, list[str]]] = [
     ("statute_regulation", ["statute", "regulation", "executive order", "decree", "law no.", "act of"]),
     ("court_decision", ["judgment", "ruling", "advisory opinion", "arbitral", "tribunal", "icj", "itlos"]),
     ("legal_commentary", ["legal analysis", "legal commentary", "commentary on", "interpretation of"]),
-
     # Official policy
-    ("official_policy_strategy", ["strategy", "strategic", "white paper", "policy framework", "roadmap", "action plan"]),
+    (
+        "official_policy_strategy",
+        ["strategy", "strategic", "white paper", "policy framework", "roadmap", "action plan"],
+    ),
     ("doctrine_manual", ["doctrine", "manual", "field manual", "standing order", "operational guide"]),
     ("guidance_memo", ["guidance", "memorandum", "circular", "directive", "instruction"]),
     ("official_statement", ["statement", "speech", "remarks", "press release", "communique", "declaration"]),
     ("parliamentary_record", ["hearing", "testimony", "committee report", "parliamentary", "session"]),
-
     # Analytical
     ("academic_article", ["journal", "peer-reviewed", "vol.", "doi:", "issn"]),
     ("think_tank_report", ["report", "brief", "analysis", "assessment", "working paper"]),
     ("commissioned_study", ["commissioned", "study for", "prepared for", "contract"]),
-
     # Media
     ("opinion_editorial", ["opinion", "editorial", "op-ed", "commentary", "perspective"]),
     ("investigative_report", ["investigation", "investigative", "exposé", "special report"]),
     ("news_article", ["news", "breaking", "exclusive", "update", "latest"]),
-
     # Data
     ("statistical_data", ["dataset", "statistics", "census", "survey", "indicator"]),
     ("map_geographic", ["map", "chart", "atlas", "geographic"]),

@@ -8,6 +8,7 @@ Pricing (as of 2025-2026):
 - gpt-4o-mini: $0.15/M input, $0.60/M output (legacy)
 - text-embedding-3-small: $0.02/M tokens
 """
+
 import contextvars
 import logging
 
@@ -51,12 +52,14 @@ class CostTracker:
         self._total_input_tokens += input_tokens
         self._total_output_tokens += output_tokens
         self._total_cost += cost
-        self._calls.append({
-            "model": model,
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cost_usd": round(cost, 6),
-        })
+        self._calls.append(
+            {
+                "model": model,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cost_usd": round(cost, 6),
+            }
+        )
         # Record to Prometheus
         LLM_CALLS_TOTAL.labels(model=model).inc()
         LLM_TOKENS_TOTAL.labels(model=model, direction="input").inc(input_tokens)

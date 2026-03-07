@@ -6,12 +6,19 @@ Map → Reduce approach:
 - Map step: per-objective assessments (done by objective_evaluator)
 - Reduce step: deterministic summary + optional LLM narrative from compact counts only
 """
+
 import json
 import re
 from collections import Counter
 from langfuse import observe
 
-from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.llm.client import (
+    get_openai_client,
+    record_usage,
+    extract_response_text,
+    extract_reasoning,
+    llm_call_with_retry,
+)
 from app.text_utils import sanitize_text, safe_truncate
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
@@ -21,19 +28,25 @@ URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 # snippet (≤20 words) and a [source_id] citation. Auto-downgrades violations.
 
 import logging as _rc_log
+
 _rc_logger = _rc_log.getLogger(__name__)
 
 from app.evidence_gap import (
     EvidenceGap,
-    GAP_SOURCE_LAW_FORMAT, GAP_SOURCE_PROVENANCE, GAP_SOURCE_TIER, GAP_SOURCE_NO_PRIMARY,
-    GAP_TYPE_FORMAT_VIOLATION, GAP_TYPE_QUOTE_UNVERIFIED, GAP_TYPE_LOW_TIER_ONLY,
+    GAP_SOURCE_LAW_FORMAT,
+    GAP_SOURCE_PROVENANCE,
+    GAP_SOURCE_TIER,
+    GAP_SOURCE_NO_PRIMARY,
+    GAP_TYPE_FORMAT_VIOLATION,
+    GAP_TYPE_QUOTE_UNVERIFIED,
+    GAP_TYPE_LOW_TIER_ONLY,
     GAP_TYPE_PRIMARY_AUTHORITY_MISSING,
 )
 
-_LAW_TAG_RE = re.compile(r'^\[LAW\]\s*', re.IGNORECASE)
+_LAW_TAG_RE = re.compile(r"^\[LAW\]\s*", re.IGNORECASE)
 _VERBATIM_QUOTE_RE = re.compile(r'"([^"]{2,})"')  # double-quoted snippet
-_SOURCE_CITE_RE = re.compile(r'\[([CW][A-Za-z0-9_]+)\]')  # [C...] or [W...] source ref
-_FINDING_TAG_RE = re.compile(r'^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*', re.IGNORECASE)
+_SOURCE_CITE_RE = re.compile(r"\[([CW][A-Za-z0-9_]+)\]")  # [C...] or [W...] source ref
+_FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
 _LAW_MAX_SNIPPET_WORDS = 20
 
@@ -85,18 +98,21 @@ def check_law_tag_compliance(report: dict) -> dict:
             reasons.append("missing_source_citation")
 
         if reasons:
-            violations.append({
-                "index": i,
-                "finding": finding[:120],
-                "reasons": reasons,
-            })
+            violations.append(
+                {
+                    "index": i,
+                    "finding": finding[:120],
+                    "reasons": reasons,
+                }
+            )
             # Auto-downgrade: [LAW] → [INFERENCE]
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             findings[i] = downgraded
             downgrades += 1
             _rc_logger.warning(
                 "law_tag_violation: finding[%d] downgraded to [INFERENCE] — %s",
-                i, reasons,
+                i,
+                reasons,
             )
 
     # If we had violations, append a [GAP] finding
@@ -113,13 +129,15 @@ def check_law_tag_compliance(report: dict) -> dict:
         reason_set = set()
         for v in violations:
             reason_set.update(v.get("reasons", []))
-        structured_gaps.append(EvidenceGap(
-            gap_statement=f"{downgrades} [LAW] finding(s) downgraded: missing verbatim authority snippet or citation.",
-            significance="Legal conclusions lack required format (verbatim quote + source citation). Decision-makers should treat these as analytical inferences, not binding legal positions.",
-            resolution_hint="Retrieve treaty text or statute provisions containing exact quoted language. Target primary authority documents (tier 1-2) for the instruments cited in the downgraded findings.",
-            source=GAP_SOURCE_LAW_FORMAT,
-            gap_type=GAP_TYPE_FORMAT_VIOLATION,
-        ))
+        structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"{downgrades} [LAW] finding(s) downgraded: missing verbatim authority snippet or citation.",
+                significance="Legal conclusions lack required format (verbatim quote + source citation). Decision-makers should treat these as analytical inferences, not binding legal positions.",
+                resolution_hint="Retrieve treaty text or statute provisions containing exact quoted language. Target primary authority documents (tier 1-2) for the instruments cited in the downgraded findings.",
+                source=GAP_SOURCE_LAW_FORMAT,
+                gap_type=GAP_TYPE_FORMAT_VIOLATION,
+            )
+        )
 
     return {
         "violations": violations,
@@ -133,9 +151,10 @@ def check_law_tag_compliance(report: dict) -> dict:
 # Verifies that double-quoted verbatim snippets in [LAW] findings actually
 # appear in the cited chunk text. Catches "fabricated quote" failures.
 
+
 def _normalize_for_matching(text: str) -> str:
     """Normalize text for fuzzy substring matching (lowercase, collapse whitespace)."""
-    return re.sub(r'\s+', ' ', text.lower().strip())
+    return re.sub(r"\s+", " ", text.lower().strip())
 
 
 def verify_snippet_provenance(report: dict, chunks: list) -> dict:
@@ -164,16 +183,14 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
     # Build chunk text lookup: source_id -> concatenated text
     chunk_by_source: dict[str, str] = {}
     for c in chunks:
-        sid = getattr(c, 'source_id', None) or (c.get('source_id') if isinstance(c, dict) else None)
-        text = getattr(c, 'text', None) or (c.get('text') if isinstance(c, dict) else None)
+        sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
+        text = getattr(c, "text", None) or (c.get("text") if isinstance(c, dict) else None)
         if sid and text:
             existing = chunk_by_source.get(sid, "")
             chunk_by_source[sid] = existing + " " + text
 
     # Normalize all chunk texts
-    chunk_normalized: dict[str, str] = {
-        sid: _normalize_for_matching(text) for sid, text in chunk_by_source.items()
-    }
+    chunk_normalized: dict[str, str] = {sid: _normalize_for_matching(text) for sid, text in chunk_by_source.items()}
 
     checks = 0
     failures = []
@@ -210,11 +227,13 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
 
         if not snippet_found and quotes:
             best_quote = quotes[0][:80]
-            failures.append({
-                "index": i,
-                "snippet": best_quote,
-                "reason": "snippet_not_found_in_cited_chunks",
-            })
+            failures.append(
+                {
+                    "index": i,
+                    "snippet": best_quote,
+                    "reason": "snippet_not_found_in_cited_chunks",
+                }
+            )
             # Auto-downgrade: [LAW] → [INFERENCE]
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             findings[i] = downgraded
@@ -232,14 +251,16 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
     # Structured gap (1 per gate invocation)
     structured_gaps: list[EvidenceGap] = []
     if downgrades > 0:
-        snippet_summaries = "; ".join(f['snippet'][:50] for f in failures[:3])
-        structured_gaps.append(EvidenceGap(
-            gap_statement=f"{downgrades} [LAW] finding(s) contain verbatim snippets not traceable to cited evidence.",
-            significance="Quoted legal text could not be verified against source material. These findings may contain hallucinated or misattributed quotes and were downgraded to [INFERENCE].",
-            resolution_hint=f"Re-retrieve the source documents cited in the downgraded findings and verify snippet text matches. Snippets not found: {snippet_summaries}",
-            source=GAP_SOURCE_PROVENANCE,
-            gap_type=GAP_TYPE_QUOTE_UNVERIFIED,
-        ))
+        snippet_summaries = "; ".join(f["snippet"][:50] for f in failures[:3])
+        structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"{downgrades} [LAW] finding(s) contain verbatim snippets not traceable to cited evidence.",
+                significance="Quoted legal text could not be verified against source material. These findings may contain hallucinated or misattributed quotes and were downgraded to [INFERENCE].",
+                resolution_hint=f"Re-retrieve the source documents cited in the downgraded findings and verify snippet text matches. Snippets not found: {snippet_summaries}",
+                source=GAP_SOURCE_PROVENANCE,
+                gap_type=GAP_TYPE_QUOTE_UNVERIFIED,
+            )
+        )
 
     return {
         "provenance_checks": checks,
@@ -252,6 +273,7 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
 # ── D1: Authority tier validation for [LAW] findings ──
 # Verifies that [LAW]-tagged findings cite at least one source with
 # authority_tier ≤ 2 (primary legal authority).
+
 
 def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> dict:
     """Verify that [LAW] findings cite primary authority sources (tier ≤ 2).
@@ -296,18 +318,21 @@ def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> 
         has_primary = any(t <= 2 for t in cited_tiers.values())
 
         if not has_primary:
-            failures.append({
-                "index": i,
-                "cited_tiers": cited_tiers,
-                "reason": "no_primary_authority_cited",
-            })
+            failures.append(
+                {
+                    "index": i,
+                    "cited_tiers": cited_tiers,
+                    "reason": "no_primary_authority_cited",
+                }
+            )
             # Auto-downgrade: [LAW] → [INFERENCE]
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             findings[i] = downgraded
             downgrades += 1
             _rc_logger.warning(
                 "authority_tier: finding[%d] downgraded — no primary authority (tier≤2) cited, tiers=%s",
-                i, cited_tiers,
+                i,
+                cited_tiers,
             )
 
     if downgrades > 0:
@@ -318,16 +343,17 @@ def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> 
     structured_gaps: list[EvidenceGap] = []
     if downgrades > 0:
         tier_summary = "; ".join(
-            f"finding[{f['index']}] cited tiers {list(f['cited_tiers'].values())}"
-            for f in failures[:3]
+            f"finding[{f['index']}] cited tiers {list(f['cited_tiers'].values())}" for f in failures[:3]
         )
-        structured_gaps.append(EvidenceGap(
-            gap_statement=f"{downgrades} [LAW] finding(s) relied solely on commentary/analysis sources (tier 3) with no primary legal authority cited.",
-            significance="Legal conclusions rest on secondary analysis rather than treaty text or statute provisions. Decision-makers should treat these as analytical inferences, not authoritative legal positions.",
-            resolution_hint=f"Search for primary authority (tier 1-2): treaty articles, federal statutes, executive orders, or binding regulations cited in the downgraded findings. {tier_summary}",
-            source=GAP_SOURCE_TIER,
-            gap_type=GAP_TYPE_LOW_TIER_ONLY,
-        ))
+        structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"{downgrades} [LAW] finding(s) relied solely on commentary/analysis sources (tier 3) with no primary legal authority cited.",
+                significance="Legal conclusions rest on secondary analysis rather than treaty text or statute provisions. Decision-makers should treat these as analytical inferences, not authoritative legal positions.",
+                resolution_hint=f"Search for primary authority (tier 1-2): treaty articles, federal statutes, executive orders, or binding regulations cited in the downgraded findings. {tier_summary}",
+                source=GAP_SOURCE_TIER,
+                gap_type=GAP_TYPE_LOW_TIER_ONLY,
+            )
+        )
 
     return {
         "tier_checks": checks,
@@ -339,6 +365,7 @@ def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> 
 
 # ── D2: Evidence quality summary ──
 # Computes a quick authority mix summary from the evidence pack.
+
 
 def compute_evidence_quality(chunks: list, authority_tiers: dict[str, int]) -> dict:
     """Compute evidence quality metrics from chunks and authority tiers.
@@ -355,7 +382,7 @@ def compute_evidence_quality(chunks: list, authority_tiers: dict[str, int]) -> d
     tier_counts = {"tier1": 0, "tier2": 0, "tier3": 0}
 
     for c in chunks:
-        sid = getattr(c, 'source_id', None) or (c.get('source_id') if isinstance(c, dict) else None)
+        sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
         if not sid or sid in source_ids:
             continue
         source_ids.add(sid)
@@ -378,6 +405,7 @@ def compute_evidence_quality(chunks: list, authority_tiers: dict[str, int]) -> d
 # ── E2: No-primary-authority hard policy ──
 # If query_type == "legal_provision" and no primary authority (tier ≤ 2) is
 # present in the evidence pool, disallow [LAW] entirely.
+
 
 def apply_no_primary_authority_policy(
     report: dict,
@@ -446,13 +474,15 @@ def apply_no_primary_authority_policy(
 
     structured_gaps: list[EvidenceGap] = []
     if downgrades > 0:
-        structured_gaps.append(EvidenceGap(
-            gap_statement=f"No primary legal authority (treaty text, statute, regulation) found in evidence pool; {downgrades} [LAW] finding(s) disallowed entirely.",
-            significance="This is a legal_provision query but the evidence pool contains no tier 1-2 sources. All legal conclusions have been downgraded — none can be stated as binding law.",
-            resolution_hint="Target specific instruments (e.g., UNCLOS articles, relevant federal statutes, executive orders) using instrument-specific search terms. Add curated primary authority sources to the corpus.",
-            source=GAP_SOURCE_NO_PRIMARY,
-            gap_type=GAP_TYPE_PRIMARY_AUTHORITY_MISSING,
-        ))
+        structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"No primary legal authority (treaty text, statute, regulation) found in evidence pool; {downgrades} [LAW] finding(s) disallowed entirely.",
+                significance="This is a legal_provision query but the evidence pool contains no tier 1-2 sources. All legal conclusions have been downgraded — none can be stated as binding law.",
+                resolution_hint="Target specific instruments (e.g., UNCLOS articles, relevant federal statutes, executive orders) using instrument-specific search terms. Add curated primary authority sources to the corpus.",
+                source=GAP_SOURCE_NO_PRIMARY,
+                gap_type=GAP_TYPE_PRIMARY_AUTHORITY_MISSING,
+            )
+        )
 
     return {
         "no_primary_authority_policy_applied": True,
@@ -495,6 +525,7 @@ def build_deterministic_summary(assessments: list[dict], max_items: int = 3) -> 
         }
     return country_summaries
 
+
 REPORT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -515,10 +546,23 @@ REPORT_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "authority": {"type": "string", "description": "Specific legal authority with article number (e.g. 'UNCLOS Art. 87 — Freedom of Navigation')"},
-                    "applies_because": {"type": "string", "description": "2-3 sentences explaining why this authority governs the scenario facts, citing specific provisions and how they map to the actions described"},
-                    "constraint": {"type": "string", "description": "Specific operational constraint: what the commander can/cannot do, with the legal threshold or trigger that changes the analysis"},
-                    "status": {"type": "string", "enum": ["established", "contested", "emerging"], "description": "Whether this legal authority is well-established, contested between parties, or emerging/unsettled in international law"},
+                    "authority": {
+                        "type": "string",
+                        "description": "Specific legal authority with article number (e.g. 'UNCLOS Art. 87 — Freedom of Navigation')",
+                    },
+                    "applies_because": {
+                        "type": "string",
+                        "description": "2-3 sentences explaining why this authority governs the scenario facts, citing specific provisions and how they map to the actions described",
+                    },
+                    "constraint": {
+                        "type": "string",
+                        "description": "Specific operational constraint: what the commander can/cannot do, with the legal threshold or trigger that changes the analysis",
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": ["established", "contested", "emerging"],
+                        "description": "Whether this legal authority is well-established, contested between parties, or emerging/unsettled in international law",
+                    },
                 },
                 "required": ["authority", "applies_because", "constraint", "status"],
                 "additionalProperties": False,
@@ -530,10 +574,23 @@ REPORT_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "action": {"type": "string", "description": "Recommended course of action framed as a directive (2-3 sentences including the specific steps)"},
-                    "legal_basis": {"type": "string", "description": "Legal authority supporting this action with specific article numbers"},
-                    "risk_level": {"type": "string", "enum": ["low", "medium", "high"], "description": "Legal risk level of this COA"},
-                    "considerations": {"type": "string", "description": "Key factors, triggers, or conditions to monitor when executing this COA. What could change the risk calculus."},
+                    "action": {
+                        "type": "string",
+                        "description": "Recommended course of action framed as a directive (2-3 sentences including the specific steps)",
+                    },
+                    "legal_basis": {
+                        "type": "string",
+                        "description": "Legal authority supporting this action with specific article numbers",
+                    },
+                    "risk_level": {
+                        "type": "string",
+                        "enum": ["low", "medium", "high"],
+                        "description": "Legal risk level of this COA",
+                    },
+                    "considerations": {
+                        "type": "string",
+                        "description": "Key factors, triggers, or conditions to monitor when executing this COA. What could change the risk calculus.",
+                    },
                 },
                 "required": ["action", "legal_basis", "risk_level", "considerations"],
                 "additionalProperties": False,
@@ -569,10 +626,22 @@ REPORT_SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "condition": {"type": "string", "description": "If-condition describing a factual/legal scenario (e.g. 'Route transits territorial sea')"},
-                    "legal_regime": {"type": "string", "description": "Applicable legal regime with specific article (e.g. 'Innocent passage under UNCLOS Art. 17-19')"},
-                    "action_required": {"type": "string", "description": "Required action or constraint (e.g. 'Must be continuous and expeditious; no weapons exercises')"},
-                    "risk_if_violated": {"type": "string", "description": "Consequence or risk if violated (e.g. 'Coastal state may take enforcement action under UNCLOS Art. 25')"},
+                    "condition": {
+                        "type": "string",
+                        "description": "If-condition describing a factual/legal scenario (e.g. 'Route transits territorial sea')",
+                    },
+                    "legal_regime": {
+                        "type": "string",
+                        "description": "Applicable legal regime with specific article (e.g. 'Innocent passage under UNCLOS Art. 17-19')",
+                    },
+                    "action_required": {
+                        "type": "string",
+                        "description": "Required action or constraint (e.g. 'Must be continuous and expeditious; no weapons exercises')",
+                    },
+                    "risk_if_violated": {
+                        "type": "string",
+                        "description": "Consequence or risk if violated (e.g. 'Coastal state may take enforcement action under UNCLOS Art. 25')",
+                    },
                 },
                 "required": ["condition", "legal_regime", "action_required", "risk_if_violated"],
                 "additionalProperties": False,
@@ -585,7 +654,17 @@ REPORT_SCHEMA = {
             "description": "3-5 critical legal caveats. Each must specify: (1) the unresolved question, (2) what data is needed to resolve it, and (3) how the answer would change the analysis.",
         },
     },
-    "required": ["status", "bluf", "executive_summary", "authorities_and_constraints", "recommended_actions", "cross_country_impacts", "key_findings", "decision_matrix", "legal_caveats"],
+    "required": [
+        "status",
+        "bluf",
+        "executive_summary",
+        "authorities_and_constraints",
+        "recommended_actions",
+        "cross_country_impacts",
+        "key_findings",
+        "decision_matrix",
+        "legal_caveats",
+    ],
     "additionalProperties": False,
 }
 
@@ -717,6 +796,7 @@ Return JSON matching the schema.""".strip()
 def _sanitize_prompt_field(text: str, max_len: int = 2000) -> str:
     """Sanitize user-controlled text before interpolation into LLM prompts."""
     from app.text_utils import sanitize_prompt_field
+
     return sanitize_prompt_field(text, max_len)
 
 
@@ -736,7 +816,9 @@ def _build_compact_report_input(
 
     parts.append("ACTIONS:")
     for a in actions:
-        parts.append(f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}]")
+        parts.append(
+            f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}]"
+        )
     parts.append("")
 
     parts.append("ASSESSMENT SUMMARY BY COUNTRY:")
@@ -759,39 +841,55 @@ def _build_compact_report_input(
     if evidence_chunks:
         parts.append("KEY EVIDENCE (cite specific legal articles from these):")
         for c in evidence_chunks[:20]:
-            text = safe_truncate(sanitize_text(c.get('text', '')), 600)
+            text = safe_truncate(sanitize_text(c.get("text", "")), 600)
             if text:
-                sid = c.get('source_id', '?')
-                section = c.get('section_path') or c.get('heading') or ''
-                sec_tag = f" | {section}" if section else ''
+                sid = c.get("source_id", "?")
+                section = c.get("section_path") or c.get("heading") or ""
+                sec_tag = f" | {section}" if section else ""
                 parts.append(f"  [{sid}{sec_tag}] {text}")
         parts.append("")
 
     # Source provenance breakdown (enhanced with Phase 1.1 fields)
-    VALID_PERSPECTIVES = frozenset({"official_primary", "official_adjacent", "analytical_secondary", "news_reporting", "academic_research", "opinion", "unknown"})
+    VALID_PERSPECTIVES = frozenset(
+        {
+            "official_primary",
+            "official_adjacent",
+            "analytical_secondary",
+            "news_reporting",
+            "academic_research",
+            "opinion",
+            "unknown",
+        }
+    )
     if evidence_chunks:
         perspective_counts: dict[str, int] = {}
         evidence_class_counts: dict[str, int] = {"primary": 0, "secondary": 0}
         position_strength_counts: dict[str, int] = {}
         for c in evidence_chunks:
-            p = c.get('source_perspective', 'unknown')
+            p = c.get("source_perspective", "unknown")
             if p not in VALID_PERSPECTIVES:
-                p = 'unknown'
+                p = "unknown"
             perspective_counts[p] = perspective_counts.get(p, 0) + 1
             # Phase 1.1 fields
-            ec = c.get('evidence_class', 'secondary') or 'secondary'
+            ec = c.get("evidence_class", "secondary") or "secondary"
             evidence_class_counts[ec] = evidence_class_counts.get(ec, 0) + 1
-            ps = c.get('nation_position_strength', 'unknown') or 'unknown'
+            ps = c.get("nation_position_strength", "unknown") or "unknown"
             position_strength_counts[ps] = position_strength_counts.get(ps, 0) + 1
         if perspective_counts:
             parts.append("SOURCE PROVENANCE BREAKDOWN:")
             for p, count in sorted(perspective_counts.items(), key=lambda x: -x[1]):
                 parts.append(f"  {p}: {count} chunk(s)")
-            if 'official_primary' not in perspective_counts:
-                parts.append("  WARNING: No official_primary sources found. Findings rely entirely on secondary analysis.")
-            parts.append(f"  Evidence class: {evidence_class_counts.get('primary', 0)} primary, {evidence_class_counts.get('secondary', 0)} secondary")
+            if "official_primary" not in perspective_counts:
+                parts.append(
+                    "  WARNING: No official_primary sources found. Findings rely entirely on secondary analysis."
+                )
+            parts.append(
+                f"  Evidence class: {evidence_class_counts.get('primary', 0)} primary, {evidence_class_counts.get('secondary', 0)} secondary"
+            )
             # Position strength summary
-            strength_parts = [f"{k}: {v}" for k, v in sorted(position_strength_counts.items(), key=lambda x: -x[1]) if k != "unknown"]
+            strength_parts = [
+                f"{k}: {v}" for k, v in sorted(position_strength_counts.items(), key=lambda x: -x[1]) if k != "unknown"
+            ]
             if strength_parts:
                 parts.append(f"  Attribution strength: {', '.join(strength_parts)}")
             parts.append("")
@@ -823,9 +921,11 @@ def _build_policy_attribution_section(policy_attribution_results: dict | None) -
         wording = get_attribution_wording(level, country)
         parts.append(f"  {country}: {level.value}")
         parts.append(f"    Wording: {wording}")
-        parts.append(f"    Primary sources: {result.primary_source_count}, Nation-authored: {result.nation_authored_count}, Secondary: {result.secondary_source_count}")
+        parts.append(
+            f"    Primary sources: {result.primary_source_count}, Nation-authored: {result.nation_authored_count}, Secondary: {result.secondary_source_count}"
+        )
         if result.has_stale_primary and not result.has_current_primary:
-            parts.append(f"    NOTE: Primary evidence is stale — use temporal qualifiers")
+            parts.append("    NOTE: Primary evidence is stale — use temporal qualifiers")
         if result.avg_attribution_confidence > 0:
             parts.append(f"    Attribution confidence: {result.avg_attribution_confidence:.0%}")
     parts.append("")
@@ -838,11 +938,11 @@ def _build_conflicts_section(structured_conflicts: list[dict]) -> str:
         return ""
     parts = ["DETECTED CROSS-COUNTRY CONFLICTS:"]
     for cf in structured_conflicts:
-        severity = cf.get('severity', 'medium').upper()
-        ttype = cf.get('tension_type', 'unknown').replace('_', ' ')
-        ca, cb = cf.get('country_a', '?'), cf.get('country_b', '?')
-        desc = safe_truncate(sanitize_text(cf.get('description', '')), 120)
-        cites = cf.get('citations', [])
+        severity = cf.get("severity", "medium").upper()
+        ttype = cf.get("tension_type", "unknown").replace("_", " ")
+        ca, cb = cf.get("country_a", "?"), cf.get("country_b", "?")
+        desc = safe_truncate(sanitize_text(cf.get("description", "")), 120)
+        cites = cf.get("citations", [])
         cite_str = f" [{', '.join(cites[:2])}]" if cites else ""
         parts.append(f"  [{severity} | {ttype}] {ca} vs {cb}: {desc}{cite_str}")
     return "\n".join(parts)
@@ -863,7 +963,9 @@ def _build_fairness_section(fairness_report) -> str:
         parts.append(f"  - {imbalance}")
     if fairness_report.recommendation:
         parts.append(f"  ACTION: {fairness_report.recommendation}")
-    parts.append("  You MUST acknowledge these evidence imbalances in the brief. Add caveats where one country's position relies on thinner or lower-quality evidence.")
+    parts.append(
+        "  You MUST acknowledge these evidence imbalances in the brief. Add caveats where one country's position relies on thinner or lower-quality evidence."
+    )
     parts.append("")
     return "\n".join(parts)
 
@@ -873,8 +975,12 @@ def _build_evidence_quality_section(evidence_quality: dict | None) -> str:
     if not evidence_quality:
         return ""
     parts = ["EVIDENCE QUALITY SUMMARY:"]
-    parts.append(f"  Primary sources: {evidence_quality.get('primary_count', 0)}, Secondary: {evidence_quality.get('secondary_count', 0)}")
-    parts.append(f"  Average authority tier: {evidence_quality.get('avg_authority_tier', 3):.1f} (1=treaty, 2=gov, 3=secondary)")
+    parts.append(
+        f"  Primary sources: {evidence_quality.get('primary_count', 0)}, Secondary: {evidence_quality.get('secondary_count', 0)}"
+    )
+    parts.append(
+        f"  Average authority tier: {evidence_quality.get('avg_authority_tier', 3):.1f} (1=treaty, 2=gov, 3=secondary)"
+    )
     if evidence_quality.get("has_primary_authority"):
         parts.append("  Primary legal authority IS present in evidence.")
     else:
@@ -904,7 +1010,11 @@ async def compose_report(
 
     client = get_openai_client(openai_key)
     base_text = _build_compact_report_input(
-        scenario_summary, actions, det_summary, stakeholders, valid_source_ids,
+        scenario_summary,
+        actions,
+        det_summary,
+        stakeholders,
+        valid_source_ids,
         evidence_chunks=evidence_chunks,
     )
     conflicts_section = _build_conflicts_section(structured_conflicts or [])
@@ -930,23 +1040,25 @@ async def compose_report(
         _rc_logger.warning(f"Compose input too large ({len(user_text)} chars), truncating to {MAX_INPUT_CHARS}")
         user_text = user_text[:MAX_INPUT_CHARS] + "\n\n[INPUT TRUNCATED — generate report from available data]"
 
-    resp = await llm_call_with_retry(lambda: client.responses.create(
-        model=model,
-        input=[
-            {"role": "system", "content": REPORT_PROMPT},
-            {"role": "user", "content": user_text},
-        ],
-        reasoning={"effort": reasoning_effort},
-        max_output_tokens=8000,
-        text={
-            "format": {
-                "type": "json_schema",
-                "name": "scenario_report",
-                "strict": True,
-                "schema": REPORT_SCHEMA,
-            }
-        },
-    ))
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": REPORT_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": reasoning_effort},
+            max_output_tokens=8000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "scenario_report",
+                    "strict": True,
+                    "schema": REPORT_SCHEMA,
+                }
+            },
+        )
+    )
 
     record_usage(resp, model)
 
@@ -975,8 +1087,8 @@ async def compose_report(
         if not text or not URL_RE.search(text):
             return text
         # Use a more precise pattern that stops at common delimiters
-        text = re.sub(r'https?://[^\s)\]>"\']+', '[source removed]', text)
-        text = re.sub(r'www\.[^\s)\]>"\']+', '[source removed]', text)
+        text = re.sub(r'https?://[^\s)\]>"\']+', "[source removed]", text)
+        text = re.sub(r'www\.[^\s)\]>"\']+', "[source removed]", text)
         return text
 
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))

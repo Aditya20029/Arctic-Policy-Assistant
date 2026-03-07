@@ -10,6 +10,7 @@ Usage:
     python scripts/build_embeddings.py [--batch-size 100]
     python scripts/build_embeddings.py --force   # re-embed all chunks (required after CCH change)
 """
+
 import argparse
 import os
 import sys
@@ -28,13 +29,13 @@ EMBED_DIM = 1536
 
 def _float_list_to_blob(floats: list[float]) -> bytes:
     """Pack a list of floats into a compact binary blob."""
-    return struct.pack(f'{len(floats)}f', *floats)
+    return struct.pack(f"{len(floats)}f", *floats)
 
 
 def _blob_to_float_list(blob: bytes) -> list[float]:
     """Unpack a binary blob into a list of floats."""
     n = len(blob) // 4
-    return list(struct.unpack(f'{n}f', blob))
+    return list(struct.unpack(f"{n}f", blob))
 
 
 def _build_chunk_header(row) -> str:
@@ -64,7 +65,8 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
         con.row_factory = sqlite3.Row
 
         # Get all chunks with contextual metadata (CCH)
-        all_chunks = con.execute("""
+        all_chunks = con.execute(
+            """
             SELECT c.chunk_id, c.text,
                    c.heading AS chunk_heading, c.section_path AS chunk_section_path,
                    p.heading AS parent_heading, p.section_path AS parent_section_path,
@@ -72,13 +74,14 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
             FROM chunks c
             LEFT JOIN parent_chunks p ON c.parent_chunk_id = p.chunk_id
             LEFT JOIN sources s ON c.source_id = s.source_id
-        """).fetchall()
+        """
+        ).fetchall()
 
         if force:
             # Force re-embed: delete all existing embeddings
             con.execute("DELETE FROM chunk_embeddings")
             con.commit()
-            print(f"Force mode: deleted all existing embeddings")
+            print("Force mode: deleted all existing embeddings")
             existing = set()
         else:
             existing = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
@@ -86,7 +89,7 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
         to_embed = [r for r in all_chunks if r["chunk_id"] not in existing]
 
         print(f"Chunks: {len(all_chunks)} total, {len(existing)} already embedded, {len(to_embed)} to process")
-        print(f"Using Contextual Chunk Headers (CCH) for embedding enrichment")
+        print("Using Contextual Chunk Headers (CCH) for embedding enrichment")
 
         if not to_embed:
             print("All chunks already have embeddings.")
@@ -94,7 +97,7 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
 
         total = 0
         for i in range(0, len(to_embed), batch_size):
-            batch = to_embed[i:i + batch_size]
+            batch = to_embed[i : i + batch_size]
 
             # Build contextual text for each chunk: [header]\ntext
             texts = []
@@ -160,7 +163,11 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
 
         existing = {r[0] for r in con.execute("SELECT objective_id FROM objective_embeddings").fetchall()}
         all_objs = con.execute("SELECT objective_id, objective_text FROM objectives").fetchall()
-        to_embed = [(r["objective_id"], r["objective_text"]) for r in all_objs if r["objective_id"] not in existing and r["objective_text"]]
+        to_embed = [
+            (r["objective_id"], r["objective_text"])
+            for r in all_objs
+            if r["objective_id"] not in existing and r["objective_text"]
+        ]
 
         print(f"Objectives: {len(all_objs)} total, {len(existing)} already embedded, {len(to_embed)} to process")
 
@@ -170,7 +177,7 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
 
         total = 0
         for i in range(0, len(to_embed), batch_size):
-            batch = to_embed[i:i + batch_size]
+            batch = to_embed[i : i + batch_size]
             texts = [text[:8000] for _, text in batch]
 
             t0 = time.time()

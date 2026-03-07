@@ -24,6 +24,7 @@ Incorporates structured action fields (target, instrument, timeframe) from Phase
 contradiction types from Phase 3.2 conflict detection, and legal instrument citations from
 conflicts to produce more nuanced per-dimension risk boosts.
 """
+
 import re
 from dataclasses import dataclass, field
 from enum import Enum
@@ -39,6 +40,7 @@ class RiskLevel(str, Enum):
 
 class RiskBand(str, Enum):
     """Traffic-light band for a risk dimension under a given tolerance."""
+
     GREEN = "green"
     AMBER = "amber"
     RED = "red"
@@ -48,21 +50,36 @@ class RiskBand(str, Enum):
 # Each preset defines (t1, t2) thresholds:
 #   score < t1 → GREEN,  t1 ≤ score < t2 → AMBER,  score ≥ t2 → RED
 RISK_PRESETS: dict[str, dict] = {
-    "conservative": {"t1": 0.25, "t2": 0.45, "label": "Conservative", "description": "Lower thresholds — flags risk early."},
-    "balanced":     {"t1": 0.35, "t2": 0.55, "label": "Balanced",     "description": "Standard thresholds for routine planning."},
-    "aggressive":   {"t1": 0.45, "t2": 0.65, "label": "Aggressive",   "description": "Higher tolerance — only flags severe risk."},
+    "conservative": {
+        "t1": 0.25,
+        "t2": 0.45,
+        "label": "Conservative",
+        "description": "Lower thresholds — flags risk early.",
+    },
+    "balanced": {
+        "t1": 0.35,
+        "t2": 0.55,
+        "label": "Balanced",
+        "description": "Standard thresholds for routine planning.",
+    },
+    "aggressive": {
+        "t1": 0.45,
+        "t2": 0.65,
+        "label": "Aggressive",
+        "description": "Higher tolerance — only flags severe risk.",
+    },
 }
 
 # ── DIME-FIL Dimension Grouping ────────────────────────────────
 # Maps our 8 internal dimensions to DIME-FIL categories for display.
 DIME_FIL_MAP: dict[str, dict[str, str]] = {
-    "diplomatic":    {"dime_fil": "D", "label": "Diplomatic"},
-    "cascade":       {"dime_fil": "I", "label": "Information / Cross-domain"},
-    "military":      {"dime_fil": "M", "label": "Military"},
-    "economic":      {"dime_fil": "E", "label": "Economic"},
-    "sovereignty":   {"dime_fil": "L", "label": "Legal / Sovereignty"},
-    "treaty":        {"dime_fil": "L", "label": "Legal / Treaty"},
-    "maritime":      {"dime_fil": "L", "label": "Legal / Maritime"},
+    "diplomatic": {"dime_fil": "D", "label": "Diplomatic"},
+    "cascade": {"dime_fil": "I", "label": "Information / Cross-domain"},
+    "military": {"dime_fil": "M", "label": "Military"},
+    "economic": {"dime_fil": "E", "label": "Economic"},
+    "sovereignty": {"dime_fil": "L", "label": "Legal / Sovereignty"},
+    "treaty": {"dime_fil": "L", "label": "Legal / Treaty"},
+    "maritime": {"dime_fil": "L", "label": "Legal / Maritime"},
     "environmental": {"dime_fil": "E", "label": "Environmental"},
 }
 
@@ -169,9 +186,7 @@ def apply_thresholds(
     # Recompute overall score if dampening was applied
     if dim_evidence:
         weights = _derive_weights(None)  # Use default weights for dampened recalc
-        dampened_overall = sum(
-            d["score"] * w for d, w in zip(base["dimensions"], weights)
-        )
+        dampened_overall = sum(d["score"] * w for d, w in zip(base["dimensions"], weights))
         base["overall_score"] = round(min(1.0, dampened_overall), 3)
         base["raw_overall_score"] = risk.overall_score
 
@@ -189,10 +204,7 @@ def apply_thresholds(
 
     # Top 2 risk drivers (highest scoring dimensions)
     sorted_dims = sorted(base["dimensions"], key=lambda d: d["score"], reverse=True)
-    base["top_drivers"] = [
-        {"name": d["name"], "score": d["score"], "band": d["band"]}
-        for d in sorted_dims[:2]
-    ]
+    base["top_drivers"] = [{"name": d["name"], "score": d["score"], "band": d["band"]} for d in sorted_dims[:2]]
 
     return base
 
@@ -216,8 +228,7 @@ class RiskProfile:
             "overall": self.overall.value,
             "overall_score": round(self.overall_score, 3),
             "dimensions": [
-                {"name": d.name, "score": round(d.score, 3), "rationale": d.rationale}
-                for d in self.dimensions
+                {"name": d.name, "score": round(d.score, 3), "rationale": d.rationale} for d in self.dimensions
             ],
             "calibration_note": self.calibration_note,
         }
@@ -227,59 +238,133 @@ class RiskProfile:
 # Each entry is (keyword, weight) where weight >= 1.0.
 # High-signal / unambiguous terms get higher weights.
 _SOVEREIGNTY_KW: list[tuple[str, float]] = [
-    ("annexation", 2.0), ("occupation", 2.0), ("claim", 1.5),
-    ("sovereignty", 1.5), ("sovereign", 1.5), ("jurisdiction", 1.5),
-    ("territorial", 1.2), ("territory", 1.2), ("continental shelf", 1.2),
-    ("baseline", 1.0), ("internal waters", 1.0), ("border", 1.0),
+    ("annexation", 2.0),
+    ("occupation", 2.0),
+    ("claim", 1.5),
+    ("sovereignty", 1.5),
+    ("sovereign", 1.5),
+    ("jurisdiction", 1.5),
+    ("territorial", 1.2),
+    ("territory", 1.2),
+    ("continental shelf", 1.2),
+    ("baseline", 1.0),
+    ("internal waters", 1.0),
+    ("border", 1.0),
 ]
 _TREATY_KW: list[tuple[str, float]] = [
-    ("breach", 2.0), ("violat", 2.0), ("non-compliance", 2.0),
-    ("unclos", 1.5), ("obligation", 1.5), ("binding", 1.5),
-    ("treaty", 1.2), ("convention", 1.2), ("compliance", 1.2),
-    ("protocol", 1.0), ("ratif", 1.0), ("signatory", 1.0),
-    ("accession", 1.0), ("article", 0.8), ("agreement", 0.8),
+    ("breach", 2.0),
+    ("violat", 2.0),
+    ("non-compliance", 2.0),
+    ("unclos", 1.5),
+    ("obligation", 1.5),
+    ("binding", 1.5),
+    ("treaty", 1.2),
+    ("convention", 1.2),
+    ("compliance", 1.2),
+    ("protocol", 1.0),
+    ("ratif", 1.0),
+    ("signatory", 1.0),
+    ("accession", 1.0),
+    ("article", 0.8),
+    ("agreement", 0.8),
 ]
 _MILITARY_KW: list[tuple[str, float]] = [
-    ("missile", 2.0), ("warship", 2.0), ("submarine", 2.0), ("weapon", 2.0),
-    ("armed", 1.8), ("garrison", 1.5), ("deployment", 1.5),
-    ("fonop", 1.5), ("freedom of navigation", 1.5),
-    ("military", 1.2), ("naval", 1.2), ("navy", 1.2),
-    ("defense", 1.0), ("defence", 1.0), ("exercise", 1.0),
-    ("patrol", 1.0), ("icebreaker", 0.8), ("base", 0.8),
+    ("missile", 2.0),
+    ("warship", 2.0),
+    ("submarine", 2.0),
+    ("weapon", 2.0),
+    ("armed", 1.8),
+    ("garrison", 1.5),
+    ("deployment", 1.5),
+    ("fonop", 1.5),
+    ("freedom of navigation", 1.5),
+    ("military", 1.2),
+    ("naval", 1.2),
+    ("navy", 1.2),
+    ("defense", 1.0),
+    ("defence", 1.0),
+    ("exercise", 1.0),
+    ("patrol", 1.0),
+    ("icebreaker", 0.8),
+    ("base", 0.8),
 ]
 _MARITIME_KW: list[tuple[str, float]] = [
-    ("strait", 2.0), ("exclusive economic zone", 1.8), ("eez", 1.8),
-    ("nsr", 1.5), ("nwp", 1.5), ("sea route", 1.5),
-    ("maritime", 1.2), ("navigation", 1.2), ("passage", 1.2),
-    ("shipping", 1.0), ("vessel", 1.0), ("waterway", 1.0),
-    ("port", 0.8), ("fishing", 0.8), ("continental shelf", 0.8),
+    ("strait", 2.0),
+    ("exclusive economic zone", 1.8),
+    ("eez", 1.8),
+    ("nsr", 1.5),
+    ("nwp", 1.5),
+    ("sea route", 1.5),
+    ("maritime", 1.2),
+    ("navigation", 1.2),
+    ("passage", 1.2),
+    ("shipping", 1.0),
+    ("vessel", 1.0),
+    ("waterway", 1.0),
+    ("port", 0.8),
+    ("fishing", 0.8),
+    ("continental shelf", 0.8),
 ]
 _ENVIRONMENTAL_KW: list[tuple[str, float]] = [
-    ("oil spill", 2.0), ("pollution", 1.8), ("methane", 1.5),
-    ("permafrost", 1.5), ("emission", 1.2), ("climate", 1.2),
-    ("conservation", 1.0), ("ecosystem", 1.0), ("biodiversity", 1.0),
-    ("polar code", 1.0), ("protected area", 1.0),
-    ("environment", 0.8), ("ice", 0.8),
+    ("oil spill", 2.0),
+    ("pollution", 1.8),
+    ("methane", 1.5),
+    ("permafrost", 1.5),
+    ("emission", 1.2),
+    ("climate", 1.2),
+    ("conservation", 1.0),
+    ("ecosystem", 1.0),
+    ("biodiversity", 1.0),
+    ("polar code", 1.0),
+    ("protected area", 1.0),
+    ("environment", 0.8),
+    ("ice", 0.8),
 ]
 _DIPLOMATIC_KW: list[tuple[str, float]] = [
-    ("sanction", 2.0), ("expulsion", 2.0), ("protest", 1.5),
-    ("tension", 1.5), ("ambassador", 1.5),
-    ("diplomatic", 1.2), ("diplomacy", 1.2), ("alliance", 1.2),
-    ("nato", 1.2), ("arctic council", 1.2), ("negotiation", 1.0),
-    ("bilateral", 0.8), ("multilateral", 0.8), ("relationship", 0.8),
+    ("sanction", 2.0),
+    ("expulsion", 2.0),
+    ("protest", 1.5),
+    ("tension", 1.5),
+    ("ambassador", 1.5),
+    ("diplomatic", 1.2),
+    ("diplomacy", 1.2),
+    ("alliance", 1.2),
+    ("nato", 1.2),
+    ("arctic council", 1.2),
+    ("negotiation", 1.0),
+    ("bilateral", 0.8),
+    ("multilateral", 0.8),
+    ("relationship", 0.8),
     ("cooperation", 0.6),
 ]
 _ECONOMIC_KW: list[tuple[str, float]] = [
-    ("embargo", 2.0), ("tariff", 1.8), ("supply chain", 1.5),
-    ("investment", 1.2), ("trade", 1.2), ("revenue", 1.2),
-    ("resource", 1.0), ("oil", 1.0), ("gas", 1.0), ("mineral", 1.0),
-    ("economic", 0.8), ("infrastructure", 0.8), ("shipping lane", 0.8),
+    ("embargo", 2.0),
+    ("tariff", 1.8),
+    ("supply chain", 1.5),
+    ("investment", 1.2),
+    ("trade", 1.2),
+    ("revenue", 1.2),
+    ("resource", 1.0),
+    ("oil", 1.0),
+    ("gas", 1.0),
+    ("mineral", 1.0),
+    ("economic", 0.8),
+    ("infrastructure", 0.8),
+    ("shipping lane", 0.8),
 ]
 _CASCADE_KW: list[tuple[str, float]] = [
-    ("chain reaction", 2.0), ("domino", 2.0), ("spillover", 1.8),
-    ("retaliat", 1.8), ("destabili", 1.8), ("provocat", 1.5),
-    ("escalat", 1.5), ("ripple", 1.2), ("precedent", 1.2),
-    ("respond", 0.8), ("counter", 0.8), ("consequence", 0.8),
+    ("chain reaction", 2.0),
+    ("domino", 2.0),
+    ("spillover", 1.8),
+    ("retaliat", 1.8),
+    ("destabili", 1.8),
+    ("provocat", 1.5),
+    ("escalat", 1.5),
+    ("ripple", 1.2),
+    ("precedent", 1.2),
+    ("respond", 0.8),
+    ("counter", 0.8),
+    ("consequence", 0.8),
 ]
 
 
@@ -298,16 +383,18 @@ _DIMENSION_KEYWORDS: dict[str, list[tuple[str, float]]] = {
 
 def _init_dimension_keywords() -> None:
     """Re-initialize dimension keywords if needed (e.g., after hot-reload)."""
-    _DIMENSION_KEYWORDS.update({
-        "sovereignty": _SOVEREIGNTY_KW,
-        "treaty": _TREATY_KW,
-        "military": _MILITARY_KW,
-        "maritime": _MARITIME_KW,
-        "environmental": _ENVIRONMENTAL_KW,
-        "diplomatic": _DIPLOMATIC_KW,
-        "economic": _ECONOMIC_KW,
-        "cascade": _CASCADE_KW,
-    })
+    _DIMENSION_KEYWORDS.update(
+        {
+            "sovereignty": _SOVEREIGNTY_KW,
+            "treaty": _TREATY_KW,
+            "military": _MILITARY_KW,
+            "maritime": _MARITIME_KW,
+            "environmental": _ENVIRONMENTAL_KW,
+            "diplomatic": _DIPLOMATIC_KW,
+            "economic": _ECONOMIC_KW,
+            "cascade": _CASCADE_KW,
+        }
+    )
 
 
 # ── Per-dimension evidence sufficiency ──────────────────────
@@ -316,9 +403,9 @@ DimSufficiency = Literal["FULL", "QUALIFIED", "DECLINE"]
 
 # Dampener multipliers per sufficiency state
 _EVIDENCE_DAMPENERS: dict[str, float] = {
-    "FULL": 1.0,       # No dampening — strong evidence
+    "FULL": 1.0,  # No dampening — strong evidence
     "QUALIFIED": 0.85,  # Mild dampening — partial evidence
-    "DECLINE": 0.60,    # Strong dampening — insufficient evidence
+    "DECLINE": 0.60,  # Strong dampening — insufficient evidence
 }
 
 
@@ -327,9 +414,7 @@ def _match_assessment_to_dimensions(
     dim_keywords: dict[str, list[tuple[str, float]]],
 ) -> list[str]:
     """Return which dimensions an assessment is relevant to based on keyword overlap."""
-    text = " ".join(
-        str(assessment.get(k, "")) for k in ("objective_text", "reasoning", "evidence_quote")
-    ).lower()
+    text = " ".join(str(assessment.get(k, "")) for k in ("objective_text", "reasoning", "evidence_quote")).lower()
     if not text.strip():
         return []
 
@@ -401,7 +486,7 @@ def compute_dimension_evidence_profiles(
         # Tier breakdown
         cited: set[str] = set()
         for a in dim_asmts:
-            for sid in (a.get("citations") or []):
+            for sid in a.get("citations") or []:
                 cited.add(sid)
                 tier = source_tiers.get(sid, 3)
                 if tier <= 1:
@@ -419,12 +504,9 @@ def compute_dimension_evidence_profiles(
         p["evidence_quote_coverage"] = round(with_quotes / len(dim_asmts), 2)
 
         # Derive sufficiency state
-        if (p["primary_authority_present"]
-                and p["avg_confidence"] >= 0.55
-                and p["evidence_quote_coverage"] >= 0.5):
+        if p["primary_authority_present"] and p["avg_confidence"] >= 0.55 and p["evidence_quote_coverage"] >= 0.5:
             p["sufficiency_state"] = "FULL"
-        elif (p["avg_confidence"] >= 0.40
-              or p["tier1_citations"] + p["tier2_citations"] >= 1):
+        elif p["avg_confidence"] >= 0.40 or p["tier1_citations"] + p["tier2_citations"] >= 1:
             p["sufficiency_state"] = "QUALIFIED"
         else:
             p["sufficiency_state"] = "DECLINE"
@@ -444,7 +526,7 @@ def _weighted_keyword_score(text: str, keywords: list[tuple[str, float]]) -> flo
     lower = text.lower()
     weight_sum = 0.0
     for kw, weight in keywords:
-        matched = bool(re.search(r'\b' + re.escape(kw) + r'\b', lower))
+        matched = bool(re.search(r"\b" + re.escape(kw) + r"\b", lower))
         if matched:
             weight_sum += weight
     if weight_sum == 0.0:
@@ -503,26 +585,26 @@ _DEFAULT_WEIGHTS = [0.20, 0.15, 0.15, 0.10, 0.05, 0.15, 0.10, 0.10]
 
 _DOMAIN_WEIGHTS: dict[str, list[float]] = {
     # maritime / naval: maritime + treaty dominate
-    "maritime":    [0.15, 0.15, 0.12, 0.28, 0.05, 0.10, 0.05, 0.10],
-    "naval":       [0.15, 0.15, 0.15, 0.25, 0.05, 0.10, 0.05, 0.10],
+    "maritime": [0.15, 0.15, 0.12, 0.28, 0.05, 0.10, 0.05, 0.10],
+    "naval": [0.15, 0.15, 0.15, 0.25, 0.05, 0.10, 0.05, 0.10],
     # military / defense: military + sovereignty dominate
-    "military":    [0.22, 0.12, 0.28, 0.10, 0.03, 0.12, 0.05, 0.08],
-    "defense":     [0.22, 0.12, 0.28, 0.10, 0.03, 0.12, 0.05, 0.08],
+    "military": [0.22, 0.12, 0.28, 0.10, 0.03, 0.12, 0.05, 0.08],
+    "defense": [0.22, 0.12, 0.28, 0.10, 0.03, 0.12, 0.05, 0.08],
     # economic / sanctions / trade: economic + diplomatic dominate
-    "economic":    [0.10, 0.12, 0.05, 0.08, 0.03, 0.22, 0.30, 0.10],
-    "sanctions":   [0.10, 0.12, 0.05, 0.08, 0.03, 0.22, 0.30, 0.10],
-    "trade":       [0.10, 0.12, 0.05, 0.08, 0.03, 0.20, 0.32, 0.10],
+    "economic": [0.10, 0.12, 0.05, 0.08, 0.03, 0.22, 0.30, 0.10],
+    "sanctions": [0.10, 0.12, 0.05, 0.08, 0.03, 0.22, 0.30, 0.10],
+    "trade": [0.10, 0.12, 0.05, 0.08, 0.03, 0.20, 0.32, 0.10],
     # environmental: environmental + treaty dominate
     "environmental": [0.10, 0.18, 0.05, 0.10, 0.37, 0.10, 0.05, 0.05],
-    "climate":     [0.10, 0.18, 0.05, 0.08, 0.37, 0.10, 0.07, 0.05],
+    "climate": [0.10, 0.18, 0.05, 0.08, 0.37, 0.10, 0.07, 0.05],
     # indigenous / cultural: diplomatic + sovereignty dominate
-    "indigenous":  [0.22, 0.10, 0.04, 0.05, 0.12, 0.28, 0.12, 0.07],
-    "cultural":    [0.22, 0.10, 0.04, 0.05, 0.10, 0.30, 0.12, 0.07],
+    "indigenous": [0.22, 0.10, 0.04, 0.05, 0.12, 0.28, 0.12, 0.07],
+    "cultural": [0.22, 0.10, 0.04, 0.05, 0.10, 0.30, 0.12, 0.07],
     # legal / jurisdiction: treaty + sovereignty dominate
-    "legal":       [0.25, 0.28, 0.08, 0.12, 0.05, 0.10, 0.07, 0.05],
-    "jurisdiction":[0.25, 0.28, 0.08, 0.12, 0.05, 0.10, 0.07, 0.05],
+    "legal": [0.25, 0.28, 0.08, 0.12, 0.05, 0.10, 0.07, 0.05],
+    "jurisdiction": [0.25, 0.28, 0.08, 0.12, 0.05, 0.10, 0.07, 0.05],
     # diplomatic / political: diplomatic + cascade dominate
-    "diplomatic":  [0.12, 0.12, 0.10, 0.08, 0.05, 0.32, 0.08, 0.13],
+    "diplomatic": [0.12, 0.12, 0.10, 0.08, 0.05, 0.32, 0.08, 0.13],
 }
 
 
@@ -544,32 +626,38 @@ def _derive_weights(actions: list[dict] | None) -> list[float]:
     return _DEFAULT_WEIGHTS
 
 
-
 # ── Phase 3.5: Structured signal helpers ──────────────────────
 
 # Contradiction type → dimension boost mapping
 # Each contradiction type primarily affects specific risk dimensions.
 _CONTRADICTION_DIM_BOOST: dict[str, dict[str, float]] = {
-    "territorial_claim":      {"sovereignty": 0.12, "diplomatic": 0.06},
-    "treaty_interpretation":  {"treaty": 0.12, "diplomatic": 0.06},
-    "policy_divergence":      {"diplomatic": 0.10, "cascade": 0.06},
-    "resource_competition":   {"economic": 0.10, "maritime": 0.06, "environmental": 0.04},
-    "military_posture":       {"military": 0.12, "cascade": 0.08},
-    "legal_framework":        {"treaty": 0.10, "sovereignty": 0.06},
-    "sovereignty_dispute":    {"sovereignty": 0.14, "military": 0.06, "diplomatic": 0.06},
+    "territorial_claim": {"sovereignty": 0.12, "diplomatic": 0.06},
+    "treaty_interpretation": {"treaty": 0.12, "diplomatic": 0.06},
+    "policy_divergence": {"diplomatic": 0.10, "cascade": 0.06},
+    "resource_competition": {"economic": 0.10, "maritime": 0.06, "environmental": 0.04},
+    "military_posture": {"military": 0.12, "cascade": 0.08},
+    "legal_framework": {"treaty": 0.10, "sovereignty": 0.06},
+    "sovereignty_dispute": {"sovereignty": 0.14, "military": 0.06, "diplomatic": 0.06},
     "environmental_standard": {"environmental": 0.12, "treaty": 0.04},
-    "navigation_rights":      {"maritime": 0.12, "treaty": 0.06},
-    "temporal_policy_shift":  {"diplomatic": 0.08, "cascade": 0.06},
-    "unclassified":           {},
+    "navigation_rights": {"maritime": 0.12, "treaty": 0.06},
+    "temporal_policy_shift": {"diplomatic": 0.08, "cascade": 0.06},
+    "unclassified": {},
 }
 
 # Legal instrument keywords → dimension they affect
 _INSTRUMENT_DIM_MAP: dict[str, str] = {
-    "unclos": "treaty", "article": "treaty", "convention": "treaty",
-    "treaty": "treaty", "protocol": "treaty", "agreement": "treaty",
-    "arctic council": "diplomatic", "nato": "military",
-    "bilateral": "diplomatic", "multilateral": "diplomatic",
-    "polar code": "environmental", "imo": "maritime",
+    "unclos": "treaty",
+    "article": "treaty",
+    "convention": "treaty",
+    "treaty": "treaty",
+    "protocol": "treaty",
+    "agreement": "treaty",
+    "arctic council": "diplomatic",
+    "nato": "military",
+    "bilateral": "diplomatic",
+    "multilateral": "diplomatic",
+    "polar code": "environmental",
+    "imo": "maritime",
 }
 
 # Action instrument patterns → dimension boost
@@ -624,9 +712,25 @@ def _extract_structured_boosts(actions: list[dict] | None) -> dict[str, float]:
             # If the action targets another country (not just a geographic area),
             # it signals inter-state friction → diplomatic dimension
             # We check for country-like targets (capitalized proper nouns)
-            if any(kw in target for kw in ("russia", "china", "us", "canada", "norway",
-                                           "denmark", "finland", "sweden", "iceland",
-                                           "japan", "korea", "uk", "france", "germany")):
+            if any(
+                kw in target
+                for kw in (
+                    "russia",
+                    "china",
+                    "us",
+                    "canada",
+                    "norway",
+                    "denmark",
+                    "finland",
+                    "sweden",
+                    "iceland",
+                    "japan",
+                    "korea",
+                    "uk",
+                    "france",
+                    "germany",
+                )
+            ):
                 boosts["diplomatic"] = boosts.get("diplomatic", 0.0) + 0.04
                 # Military domain targeting a country → sovereignty risk
                 if domain in ("military", "legal"):
@@ -635,8 +739,9 @@ def _extract_structured_boosts(actions: list[dict] | None) -> dict[str, float]:
         # 3. Timeframe-based boost: near-term actions carry more urgency
         if timeframe:
             urgency_boost = 0.0
-            if any(kw in timeframe for kw in ("immediate", "now", "2025", "2026",
-                                               "this year", "next month", "this month")):
+            if any(
+                kw in timeframe for kw in ("immediate", "now", "2025", "2026", "this year", "next month", "this month")
+            ):
                 urgency_boost = 0.03  # Near-term → slight cascade boost
             elif any(kw in timeframe for kw in ("next year", "2027", "2028")):
                 urgency_boost = 0.01
@@ -747,10 +852,7 @@ def compute_risk(
         conflict_dampener = 0.3 + 0.7 * conflict_ratio
 
     # Average confidence of conflicts (0 if none) — used to calibrate structural boost
-    avg_conflict_conf = (
-        sum(float(a.get("confidence", 0.5)) for a in conflicts) / len(conflicts)
-        if conflicts else 0.0
-    )
+    avg_conflict_conf = sum(float(a.get("confidence", 0.5)) for a in conflicts) / len(conflicts) if conflicts else 0.0
 
     n_conflicts = len(conflicts)
     n_satisfied = len(satisfied)
@@ -784,46 +886,61 @@ def compute_risk(
     sov_raw = _weighted_keyword_score(risk_text, _SOVEREIGNTY_KW)
     sov_struct = _get_structured_boost("sovereignty")
     sov = _score(_SOVEREIGNTY_KW, risk_text, extra_boost=sov_struct)
-    dims.append(RiskDimension(
-        name="sovereignty", score=sov,
-        rationale=_dim_rationale("sovereignty", sov_raw, _struct_note("sovereignty"), n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="sovereignty",
+            score=sov,
+            rationale=_dim_rationale("sovereignty", sov_raw, _struct_note("sovereignty"), n_conflicts, n_satisfied),
+        )
+    )
 
     # 2. Treaty
     treaty_raw = _weighted_keyword_score(risk_text, _TREATY_KW)
     treaty_struct = _get_structured_boost("treaty")
     treaty = _score(_TREATY_KW, risk_text, extra_boost=treaty_struct)
-    dims.append(RiskDimension(
-        name="treaty", score=treaty,
-        rationale=_dim_rationale("treaty", treaty_raw, _struct_note("treaty"), n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="treaty",
+            score=treaty,
+            rationale=_dim_rationale("treaty", treaty_raw, _struct_note("treaty"), n_conflicts, n_satisfied),
+        )
+    )
 
     # 3. Military
     mil_raw = _weighted_keyword_score(risk_text, _MILITARY_KW)
     mil_struct = _get_structured_boost("military")
     mil = _score(_MILITARY_KW, risk_text, extra_boost=mil_struct)
-    dims.append(RiskDimension(
-        name="military", score=mil,
-        rationale=_dim_rationale("military", mil_raw, _struct_note("military"), n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="military",
+            score=mil,
+            rationale=_dim_rationale("military", mil_raw, _struct_note("military"), n_conflicts, n_satisfied),
+        )
+    )
 
     # 4. Maritime
     mar_raw = _weighted_keyword_score(risk_text, _MARITIME_KW)
     mar_struct = _get_structured_boost("maritime")
     mar = _score(_MARITIME_KW, risk_text, extra_boost=mar_struct)
-    dims.append(RiskDimension(
-        name="maritime", score=mar,
-        rationale=_dim_rationale("maritime", mar_raw, _struct_note("maritime"), n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="maritime",
+            score=mar,
+            rationale=_dim_rationale("maritime", mar_raw, _struct_note("maritime"), n_conflicts, n_satisfied),
+        )
+    )
 
     # 5. Environmental
     env_raw = _weighted_keyword_score(risk_text, _ENVIRONMENTAL_KW)
     env_struct = _get_structured_boost("environmental")
     env = _score(_ENVIRONMENTAL_KW, risk_text, extra_boost=env_struct)
-    dims.append(RiskDimension(
-        name="environmental", score=env,
-        rationale=_dim_rationale("environmental", env_raw, _struct_note("environmental"), n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="environmental",
+            score=env,
+            rationale=_dim_rationale("environmental", env_raw, _struct_note("environmental"), n_conflicts, n_satisfied),
+        )
+    )
 
     # 6. Diplomatic — additionally boosted by cross-country tension count + structured signals
     dip_raw = _weighted_keyword_score(risk_text, _DIPLOMATIC_KW)
@@ -833,10 +950,13 @@ def compute_risk(
     cross_note = f"{n_cross} cross-country tension(s) detected." if n_cross else ""
     dip_extra = _struct_note("diplomatic")
     dip_note = "; ".join(filter(None, [cross_note, dip_extra]))
-    dims.append(RiskDimension(
-        name="diplomatic", score=dip,
-        rationale=_dim_rationale("diplomatic", dip_raw, dip_note, n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="diplomatic",
+            score=dip,
+            rationale=_dim_rationale("diplomatic", dip_raw, dip_note, n_conflicts, n_satisfied),
+        )
+    )
 
     # 7. Economic — only from confidence-weighted conflict/uncertain text (not scenario freetext)
     econ_raw = _weighted_keyword_score(
@@ -845,10 +965,13 @@ def compute_risk(
     )
     econ_struct = _get_structured_boost("economic")
     econ = min(1.0, econ_raw * conflict_dampener + econ_struct)
-    dims.append(RiskDimension(
-        name="economic", score=econ,
-        rationale=_dim_rationale("economic", econ_raw, _struct_note("economic"), n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="economic",
+            score=econ,
+            rationale=_dim_rationale("economic", econ_raw, _struct_note("economic"), n_conflicts, n_satisfied),
+        )
+    )
 
     # 8. Cascade — boosted when multiple cross-country conflicts present + structured signals
     cas_raw = _weighted_keyword_score(risk_text, _CASCADE_KW)
@@ -858,10 +981,13 @@ def compute_risk(
     cas_cross_note = f"Multi-country cascade risk: {n_cross} cross-country impact(s)." if n_cross else ""
     cas_extra = _struct_note("cascade")
     cas_note = "; ".join(filter(None, [cas_cross_note, cas_extra]))
-    dims.append(RiskDimension(
-        name="cascade", score=cascade,
-        rationale=_dim_rationale("cascade", cas_raw, cas_note, n_conflicts, n_satisfied),
-    ))
+    dims.append(
+        RiskDimension(
+            name="cascade",
+            score=cascade,
+            rationale=_dim_rationale("cascade", cas_raw, cas_note, n_conflicts, n_satisfied),
+        )
+    )
 
     # Weighted overall score — adaptive to action domains
     weights = _derive_weights(actions)

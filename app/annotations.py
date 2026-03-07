@@ -31,7 +31,8 @@ def _ensure_table(con: sqlite3.Connection) -> None:
     with _table_lock:
         if _TABLE_ENSURED:
             return  # double-check after acquiring lock
-        con.execute("""
+        con.execute(
+            """
             CREATE TABLE IF NOT EXISTS annotations(
                 annotation_id TEXT PRIMARY KEY,
                 target_type   TEXT NOT NULL,
@@ -45,7 +46,8 @@ def _ensure_table(con: sqlite3.Connection) -> None:
                 created_at    TEXT NOT NULL,
                 updated_at    TEXT
             )
-        """)
+        """
+        )
         con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_target ON annotations(target_type, target_id)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_run ON annotations(run_id)")
         con.commit()
@@ -54,20 +56,23 @@ def _ensure_table(con: sqlite3.Connection) -> None:
 
 def _get_con() -> sqlite3.Connection:
     from app.db_pool import get_connection
+
     con = get_connection(OPS_DB_PATH)
     _ensure_table(con)
     return con
 
 
 # Valid target types for annotations
-VALID_TARGET_TYPES = frozenset({
-    "assessment",   # Annotate a specific assessment verdict
-    "finding",      # Annotate a key finding
-    "source",       # Annotate a source document
-    "conflict",     # Annotate a detected conflict
-    "run",          # General note on an analysis run
-    "recommendation", # Annotate a recommended action
-})
+VALID_TARGET_TYPES = frozenset(
+    {
+        "assessment",  # Annotate a specific assessment verdict
+        "finding",  # Annotate a key finding
+        "source",  # Annotate a source document
+        "conflict",  # Annotate a detected conflict
+        "run",  # General note on an analysis run
+        "recommendation",  # Annotate a recommended action
+    }
+)
 
 VALID_SEVERITIES = frozenset({"info", "warning", "correction", "dispute"})
 
@@ -189,7 +194,13 @@ def get_annotation(annotation_id: str) -> dict | None:
         return None
 
 
-def update_annotation(annotation_id: str, text: str | None = None, resolved: bool | None = None, tags: list[str] | None = None, severity: str | None = None) -> bool:
+def update_annotation(
+    annotation_id: str,
+    text: str | None = None,
+    resolved: bool | None = None,
+    tags: list[str] | None = None,
+    severity: str | None = None,
+) -> bool:
     """Update an annotation."""
     if not os.path.exists(OPS_DB_PATH):
         return False

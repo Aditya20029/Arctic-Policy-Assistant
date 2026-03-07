@@ -28,20 +28,13 @@ class StageSpec:
 
 
 STAGES: tuple[StageSpec, ...] = (
-    StageSpec(0, "retrieve", "Retrieving Legal Authorities",
-             max_retries=2, retry_delay_s=2.0, retryable=True),
-    StageSpec(1, "rerank", "Reranking Evidence",
-             max_retries=2, retry_delay_s=1.0, retryable=True),
-    StageSpec(2, "evaluate", "Legal Compliance Assessment",
-             max_retries=2, retry_delay_s=2.0, retryable=True),
-    StageSpec(3, "compose", "Composing Legal Brief",
-             max_retries=2, retry_delay_s=2.0, retryable=True),
-    StageSpec(4, "analyze", "Computing Risk Dimensions",
-             max_retries=0, retryable=False),
-    StageSpec(5, "audit", "Verifying Claims",
-             max_retries=2, retry_delay_s=2.0, retryable=True),
-    StageSpec(6, "finalize", "Building Citation Index",
-             max_retries=0, retryable=False),
+    StageSpec(0, "retrieve", "Retrieving Legal Authorities", max_retries=2, retry_delay_s=2.0, retryable=True),
+    StageSpec(1, "rerank", "Reranking Evidence", max_retries=2, retry_delay_s=1.0, retryable=True),
+    StageSpec(2, "evaluate", "Legal Compliance Assessment", max_retries=2, retry_delay_s=2.0, retryable=True),
+    StageSpec(3, "compose", "Composing Legal Brief", max_retries=2, retry_delay_s=2.0, retryable=True),
+    StageSpec(4, "analyze", "Computing Risk Dimensions", max_retries=0, retryable=False),
+    StageSpec(5, "audit", "Verifying Claims", max_retries=2, retry_delay_s=2.0, retryable=True),
+    StageSpec(6, "finalize", "Building Citation Index", max_retries=0, retryable=False),
 )
 
 STAGE_BY_NAME: dict[str, StageSpec] = {s.name: s for s in STAGES}
@@ -57,7 +50,4 @@ def progress_pct(stage_name: str) -> int:
 
 def initial_stages_json() -> list[dict]:
     """Return initial stages array for a new job (all empty)."""
-    return [
-        {"name": s.name, "label": s.label, "start_ms": None, "end_ms": None, "detail": None}
-        for s in STAGES
-    ]
+    return [{"name": s.name, "label": s.label, "start_ms": None, "end_ms": None, "detail": None} for s in STAGES]

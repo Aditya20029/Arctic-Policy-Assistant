@@ -2,6 +2,7 @@
 Import all pre-downloaded HTML/PDF files from data/raw/ into curated.db.
 This processes local files — no network fetches needed.
 """
+
 import hashlib
 import os
 import re
@@ -14,7 +15,7 @@ from app.config import CURATED_DB_PATH
 from app.text_utils import sanitize_text, sanitize_chunk, is_garbled, safe_truncate
 
 RAW_DIR = "data/raw"
-SENTENCE_END = re.compile(r'(?<=[.!?])\s+')
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 def cid(name: str) -> str:
@@ -50,6 +51,7 @@ def chunk_text(text: str, max_chars: int = 3500, overlap_chars: int = 200) -> li
 def extract_html(path: str) -> str:
     try:
         from bs4 import BeautifulSoup
+
         with open(path, "r", encoding="utf-8", errors="ignore") as f:
             soup = BeautifulSoup(f.read(), "html.parser")
         for tag in soup(["script", "style", "nav", "footer", "header", "noscript"]):
@@ -64,6 +66,7 @@ def extract_html(path: str) -> str:
 def extract_pdf(path: str) -> str:
     try:
         from pypdf import PdfReader
+
         reader = PdfReader(path)
         pages = []
         for page in reader.pages:
@@ -79,6 +82,7 @@ def extract_pdf(path: str) -> str:
 def get_title_from_html(path: str) -> str:
     try:
         from bs4 import BeautifulSoup
+
         with open(path, "r", encoding="utf-8", errors="ignore") as f:
             soup = BeautifulSoup(f.read()[:10000], "html.parser")
         title = soup.find("title")
@@ -177,7 +181,7 @@ def main():
     con.commit()
 
     # Rebuild FTS index — drop and recreate to avoid corruption
-    print(f"\nRebuilding FTS index...")
+    print("\nRebuilding FTS index...")
     cur.execute("DROP TABLE IF EXISTS chunks_fts")
     cur.execute("CREATE VIRTUAL TABLE chunks_fts USING fts5(text, content='chunks', content_rowid='rowid')")
     cur.execute("INSERT INTO chunks_fts(rowid, text) SELECT rowid, text FROM chunks")

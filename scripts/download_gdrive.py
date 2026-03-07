@@ -6,6 +6,7 @@ Uses multiple strategies to overcome the 50-file listing limit:
   3. gdown folder listing as fallback
 Then downloads each file individually.
 """
+
 import re
 import os
 import sys
@@ -21,9 +22,7 @@ def extract_from_embedded_view(folder_id: str) -> dict:
     """Try the embedded folder view which returns simpler HTML."""
     results = {}
     session = requests.Session()
-    session.headers.update({
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    })
+    session.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
     url = f"https://drive.google.com/embeddedfolderview?id={folder_id}#list"
     resp = session.get(url)
     print(f"  Embedded view: status={resp.status_code}, len={len(resp.text)}")
@@ -33,10 +32,7 @@ def extract_from_embedded_view(folder_id: str) -> dict:
         if fid != folder_id and len(fid) > 15:
             results[fid] = None
     # Try to extract names from nearby elements
-    for m in re.finditer(
-        r'data-id="([^"]+)"[^>]*>.*?<div class="flip-entry-title">([^<]+)',
-        resp.text, re.DOTALL
-    ):
+    for m in re.finditer(r'data-id="([^"]+)"[^>]*>.*?<div class="flip-entry-title">([^<]+)', resp.text, re.DOTALL):
         fid, fname = m.group(1), m.group(2).strip()
         if fid != folder_id:
             results[fid] = fname
@@ -47,9 +43,7 @@ def extract_from_main_page(folder_id: str) -> dict:
     """Extract file IDs from the main folder page's JS data."""
     results = {}
     session = requests.Session()
-    session.headers.update({
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-    })
+    session.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
     url = f"https://drive.google.com/drive/folders/{folder_id}?usp=sharing"
     resp = session.get(url, timeout=30)
     print(f"  Main page: status={resp.status_code}, len={len(resp.text)}")
@@ -139,8 +133,7 @@ def main():
     if len(all_files) == 0:
         print("Could not extract file list. Using gdown --remaining-ok as fallback.")
         gdown.download_folder(
-            f"https://drive.google.com/drive/folders/{FOLDER_ID}",
-            output=OUTPUT_DIR, remaining_ok=True, quiet=False
+            f"https://drive.google.com/drive/folders/{FOLDER_ID}", output=OUTPUT_DIR, remaining_ok=True, quiet=False
         )
         final = len([f for f in os.listdir(OUTPUT_DIR) if not f.startswith(".")])
         print(f"\nTotal files after fallback: {final}")
@@ -164,8 +157,9 @@ def main():
             failed += 1
         time.sleep(0.2)  # Rate limit
 
-    total = len([f for f in os.listdir(OUTPUT_DIR)
-                 if os.path.isfile(os.path.join(OUTPUT_DIR, f)) and not f.startswith(".")])
+    total = len(
+        [f for f in os.listdir(OUTPUT_DIR) if os.path.isfile(os.path.join(OUTPUT_DIR, f)) and not f.startswith(".")]
+    )
     print(f"\nDone: {downloaded} new, {skipped} already had, {failed} failed")
     print(f"Total files in {OUTPUT_DIR}: {total}")
 

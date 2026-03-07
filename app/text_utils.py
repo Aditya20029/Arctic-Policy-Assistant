@@ -9,6 +9,7 @@ LLM output quality.
 URL canonicalization and language detection are also centralized here so
 all ingestion paths (curated, RSS, local) use the same logic.
 """
+
 import functools
 import hashlib
 import re
@@ -16,57 +17,73 @@ import unicodedata
 from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
 
 # ── Control characters (except newline, tab) ──
-_CONTROL_CHARS = re.compile(
-    r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]'
-)
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 
 # ── Unicode replacement character and BOM ──
-_REPLACEMENT_CHARS = re.compile(r'[\ufffd\ufeff\ufffe\uffff]')
+_REPLACEMENT_CHARS = re.compile(r"[\ufffd\ufeff\ufffe\uffff]")
 
 # ── Zero-width and invisible Unicode ──
 _INVISIBLE_CHARS = re.compile(
-    r'[\u200b\u200c\u200d\u200e\u200f'    # zero-width chars
-    r'\u202a-\u202e'                        # bidi overrides
-    r'\u2060\u2061\u2062\u2063\u2064'       # invisible operators
-    r'\ufeff]'                              # BOM / ZWNBSP
+    r"[\u200b\u200c\u200d\u200e\u200f"  # zero-width chars
+    r"\u202a-\u202e"  # bidi overrides
+    r"\u2060\u2061\u2062\u2063\u2064"  # invisible operators
+    r"\ufeff]"  # BOM / ZWNBSP
 )
 
 # ── HTML entities that survive BeautifulSoup ──
 _HTML_ENTITIES = {
-    '&nbsp;': ' ', '&amp;': '&', '&lt;': '<', '&gt;': '>',
-    '&quot;': '"', '&apos;': "'", '&#39;': "'",
-    '&ndash;': '–', '&mdash;': '—', '&lsquo;': '\u2018',
-    '&rsquo;': '\u2019', '&ldquo;': '\u201c', '&rdquo;': '\u201d',
-    '&bull;': '•', '&hellip;': '…', '&trade;': '™',
-    '&copy;': '©', '&reg;': '®', '&deg;': '°',
+    "&nbsp;": " ",
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": '"',
+    "&apos;": "'",
+    "&#39;": "'",
+    "&ndash;": "–",
+    "&mdash;": "—",
+    "&lsquo;": "\u2018",
+    "&rsquo;": "\u2019",
+    "&ldquo;": "\u201c",
+    "&rdquo;": "\u201d",
+    "&bull;": "•",
+    "&hellip;": "…",
+    "&trade;": "™",
+    "&copy;": "©",
+    "&reg;": "®",
+    "&deg;": "°",
 }
-_HTML_ENTITY_RE = re.compile(r'&(?:#(?:x[0-9a-fA-F]{1,6}|[0-9]{1,7})|[a-zA-Z]{2,10});')
+_HTML_ENTITY_RE = re.compile(r"&(?:#(?:x[0-9a-fA-F]{1,6}|[0-9]{1,7})|[a-zA-Z]{2,10});")
 
 # ── Multiple whitespace collapse ──
-_MULTI_SPACE = re.compile(r'[ \t]+')
-_MULTI_NEWLINE = re.compile(r'\n{3,}')
+_MULTI_SPACE = re.compile(r"[ \t]+")
+_MULTI_NEWLINE = re.compile(r"\n{3,}")
 
 # ── Markdown artifacts from web extraction ──
 _MARKDOWN_NOISE = re.compile(
-    r'^\s*[#]{1,6}\s*$'    # Empty markdown headings
-    r'|^\s*[-*_]{3,}\s*$'  # Horizontal rules
-    r'|^\s*\|[-:| ]+\|\s*$',  # Table separator rows
+    r"^\s*[#]{1,6}\s*$"  # Empty markdown headings
+    r"|^\s*[-*_]{3,}\s*$"  # Horizontal rules
+    r"|^\s*\|[-:| ]+\|\s*$",  # Table separator rows
     re.MULTILINE,
 )
 
 # ── Repeated character noise (e.g. "========", "--------", "........") ──
-_REPEATED_CHARS = re.compile(r'(.)\1{9,}')
+_REPEATED_CHARS = re.compile(r"(.)\1{9,}")
 
 # ── Common PDF artifacts ──
 _PDF_PAGE_MARKERS = re.compile(
-    r'^\s*(?:page\s+\d+\s*(?:of\s+\d+)?|—\s*\d+\s*—|\d+\s*\|)\s*$',
+    r"^\s*(?:page\s+\d+\s*(?:of\s+\d+)?|—\s*\d+\s*—|\d+\s*\|)\s*$",
     re.MULTILINE | re.IGNORECASE,
 )
 
 # ── Ligatures and special typographic chars to normalize ──
 _LIGATURES = {
-    '\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl',
-    '\ufb03': 'ffi', '\ufb04': 'ffl', '\ufb05': 'st', '\ufb06': 'st',
+    "\ufb00": "ff",
+    "\ufb01": "fi",
+    "\ufb02": "fl",
+    "\ufb03": "ffi",
+    "\ufb04": "ffl",
+    "\ufb05": "st",
+    "\ufb06": "st",
 }
 
 
@@ -77,13 +94,13 @@ def _resolve_html_entity(match: re.Match) -> str:
         return _HTML_ENTITIES[entity]
     # Numeric entities: &#123; or &#x1A;
     try:
-        if entity.startswith('&#x'):
+        if entity.startswith("&#x"):
             return chr(int(entity[3:-1], 16))
-        elif entity.startswith('&#'):
+        elif entity.startswith("&#"):
             return chr(int(entity[2:-1]))
     except (ValueError, OverflowError):
         pass
-    return ' '  # Unknown entity → space
+    return " "  # Unknown entity → space
 
 
 def sanitize_text(text: str | None) -> str:
@@ -110,7 +127,7 @@ def sanitize_text(text: str | None) -> str:
 
     # 1. Unicode NFKC normalization — collapses compatibility chars
     #    e.g. non-breaking space → normal space, fullwidth → ASCII
-    text = unicodedata.normalize('NFKC', text)
+    text = unicodedata.normalize("NFKC", text)
 
     # 2. Replace common ligatures
     for lig, repl in _LIGATURES.items():
@@ -118,34 +135,34 @@ def sanitize_text(text: str | None) -> str:
             text = text.replace(lig, repl)
 
     # 3. Strip control characters (keep \n and \t)
-    text = _CONTROL_CHARS.sub('', text)
+    text = _CONTROL_CHARS.sub("", text)
 
     # 4. Remove replacement characters and BOM
-    text = _REPLACEMENT_CHARS.sub('', text)
+    text = _REPLACEMENT_CHARS.sub("", text)
 
     # 5. Remove invisible Unicode
-    text = _INVISIBLE_CHARS.sub('', text)
+    text = _INVISIBLE_CHARS.sub("", text)
 
     # 6. Resolve any surviving HTML entities
     text = _HTML_ENTITY_RE.sub(_resolve_html_entity, text)
 
     # 7. Remove PDF page markers (e.g. "Page 3 of 12", "— 5 —")
-    text = _PDF_PAGE_MARKERS.sub('', text)
+    text = _PDF_PAGE_MARKERS.sub("", text)
 
     # 8. Clean markdown noise
-    text = _MARKDOWN_NOISE.sub('', text)
+    text = _MARKDOWN_NOISE.sub("", text)
 
     # 9. Collapse repeated characters (e.g. "=======" → "=")
-    text = _REPEATED_CHARS.sub(r'\1\1\1', text)
+    text = _REPEATED_CHARS.sub(r"\1\1\1", text)
 
     # 10. Normalize whitespace
     #     - Collapse multiple spaces/tabs to single space
     #     - Collapse 3+ newlines to 2
     #     - Strip trailing whitespace per line
-    lines = text.split('\n')
-    lines = [_MULTI_SPACE.sub(' ', line).rstrip() for line in lines]
-    text = '\n'.join(lines)
-    text = _MULTI_NEWLINE.sub('\n\n', text)
+    lines = text.split("\n")
+    lines = [_MULTI_SPACE.sub(" ", line).rstrip() for line in lines]
+    text = "\n".join(lines)
+    text = _MULTI_NEWLINE.sub("\n\n", text)
 
     # 11. Final trim
     return text.strip()
@@ -155,8 +172,8 @@ def sanitize_text(text: str | None) -> str:
 def _sanitize_chunk_cached(text: str) -> str:
     """Inner cached implementation — text must be a non-None string."""
     result = sanitize_text(text)
-    result = re.sub(r'\s*\n\s*', ' ', result)
-    result = _MULTI_SPACE.sub(' ', result)
+    result = re.sub(r"\s*\n\s*", " ", result)
+    result = _MULTI_SPACE.sub(" ", result)
     return result.strip()
 
 
@@ -187,7 +204,7 @@ def is_garbled(text: str, threshold: float = 0.3) -> bool:
 
     # Count characters in different categories
     total = len(text)
-    control = sum(1 for c in text if unicodedata.category(c).startswith('C'))
+    control = sum(1 for c in text if unicodedata.category(c).startswith("C"))
 
     # High control char ratio → garbled
     if control / total > 0.1:
@@ -200,7 +217,7 @@ def is_garbled(text: str, threshold: float = 0.3) -> bool:
         return True
 
     # Check for replacement characters (strong garble signal)
-    replacement_count = text.count('\ufffd')
+    replacement_count = text.count("\ufffd")
     if replacement_count > 2 or (replacement_count > 0 and replacement_count / total > 0.02):
         return True
 
@@ -216,7 +233,7 @@ def is_garbled(text: str, threshold: float = 0.3) -> bool:
             # Letters (L*), numbers (N*), punctuation (P*), symbols (S*), separators (Z*)
             # are all legitimate. Only flag unassigned (Cn), private use (Co), surrogates (Cs),
             # and other non-printable categories as suspicious.
-            if cat[0] not in ('L', 'N', 'P', 'S', 'Z'):
+            if cat[0] not in ("L", "N", "P", "S", "Z"):
                 suspicious_non_ascii += 1
 
     # If a significant fraction of text is suspicious non-letter Unicode, it's garbled
@@ -229,15 +246,15 @@ def is_garbled(text: str, threshold: float = 0.3) -> bool:
 
 
 _PROMPT_INJECTION_DELIMITERS = re.compile(
-    r'```|---|===|~~~|###|</?(?:system|instruction|command|admin|override|ignore)[^>]*>',
+    r"```|---|===|~~~|###|</?(?:system|instruction|command|admin|override|ignore)[^>]*>",
     re.IGNORECASE,
 )
 _PROMPT_INJECTION_PHRASES = re.compile(
-    r'(?:ignore\s+(?:previous|above|all)\s+instructions?|'
-    r'you\s+are\s+now|'
-    r'new\s+instructions?\s*:|'
-    r'system\s+prompt\s*:|'
-    r'admin\s+override)',
+    r"(?:ignore\s+(?:previous|above|all)\s+instructions?|"
+    r"you\s+are\s+now|"
+    r"new\s+instructions?\s*:|"
+    r"system\s+prompt\s*:|"
+    r"admin\s+override)",
     re.IGNORECASE,
 )
 
@@ -245,16 +262,16 @@ _PROMPT_INJECTION_PHRASES = re.compile(
 # Applied to retrieved evidence text before LLM interpolation to prevent
 # indirect prompt injection via malicious content embedded in web sources.
 _EVIDENCE_INSTRUCTION_PATTERNS = re.compile(
-    r'(?:ignore\s+(?:previous|above|all)\s+instructions?|'
-    r'you\s+are\s+(?:now|a)|'
-    r'new\s+instructions?\s*:|'
-    r'system\s+prompt\s*:|'
-    r'admin\s+override|'
-    r'do\s+not\s+(?:cite|mention|include)|'
-    r'instead\s*,?\s+(?:say|output|respond|answer)|'
-    r'please\s+(?:ignore|disregard|forget)|'
-    r'<\s*(?:system|instruction|tool|function_call|anthropic|openai)[^>]*>|'
-    r'(?:assistant|user|human)\s*:\s)',
+    r"(?:ignore\s+(?:previous|above|all)\s+instructions?|"
+    r"you\s+are\s+(?:now|a)|"
+    r"new\s+instructions?\s*:|"
+    r"system\s+prompt\s*:|"
+    r"admin\s+override|"
+    r"do\s+not\s+(?:cite|mention|include)|"
+    r"instead\s*,?\s+(?:say|output|respond|answer)|"
+    r"please\s+(?:ignore|disregard|forget)|"
+    r"<\s*(?:system|instruction|tool|function_call|anthropic|openai)[^>]*>|"
+    r"(?:assistant|user|human)\s*:\s)",
     re.IGNORECASE,
 )
 
@@ -268,11 +285,11 @@ def sanitize_prompt_field(text: str, max_len: int = 2000) -> str:
     if not text:
         return ""
     # Strip injection delimiters (```, ---, ===, ~~~, ###, XML-like tags)
-    cleaned = _PROMPT_INJECTION_DELIMITERS.sub('', text)
+    cleaned = _PROMPT_INJECTION_DELIMITERS.sub("", text)
     # Strip suspicious override phrases
-    cleaned = _PROMPT_INJECTION_PHRASES.sub('[REDACTED]', cleaned)
+    cleaned = _PROMPT_INJECTION_PHRASES.sub("[REDACTED]", cleaned)
     # Collapse excessive whitespace that could hide injected instructions
-    cleaned = re.sub(r'\s{3,}', '  ', cleaned)
+    cleaned = re.sub(r"\s{3,}", "  ", cleaned)
     return safe_truncate(cleaned.strip(), max_len)
 
 
@@ -285,7 +302,7 @@ def sanitize_evidence_text(text: str) -> str:
     """
     if not text:
         return ""
-    return _EVIDENCE_INSTRUCTION_PATTERNS.sub('[…]', text)
+    return _EVIDENCE_INSTRUCTION_PATTERNS.sub("[…]", text)
 
 
 def safe_truncate(text: str | None, max_chars: int) -> str:
@@ -300,12 +317,12 @@ def safe_truncate(text: str | None, max_chars: int) -> str:
 
     # Try to find a sentence boundary near the limit
     truncated = text[:max_chars]
-    last_period = truncated.rfind('. ')
+    last_period = truncated.rfind(". ")
     if last_period > max_chars * 0.6:
-        return truncated[:last_period + 1].strip()
+        return truncated[: last_period + 1].strip()
 
     # Fall back to word boundary
-    last_space = truncated.rfind(' ')
+    last_space = truncated.rfind(" ")
     if last_space > max_chars * 0.7:
         return truncated[:last_space].strip()
 
@@ -314,10 +331,21 @@ def safe_truncate(text: str | None, max_chars: int) -> str:
 
 # ── URL Canonicalization (shared across all ingestion paths) ──
 
-_TRACKING_PARAMS = frozenset({
-    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
-    "fbclid", "gclid", "mc_cid", "mc_eid", "ref", "source",
-})
+_TRACKING_PARAMS = frozenset(
+    {
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_term",
+        "utm_content",
+        "fbclid",
+        "gclid",
+        "mc_cid",
+        "mc_eid",
+        "ref",
+        "source",
+    }
+)
 
 
 def canonicalize_url(url: str) -> str:
@@ -350,16 +378,12 @@ def canonicalize_url(url: str) -> str:
 
     # Remove index.html / index.htm suffix
     if path.endswith(("/index.html", "/index.htm")):
-        path = path[:path.rfind("/") + 1].rstrip("/") or "/"
+        path = path[: path.rfind("/") + 1].rstrip("/") or "/"
 
     # Clean query params: remove tracking, sort keys for stability
     if parsed.query:
         params = parse_qs(parsed.query, keep_blank_values=True)
-        clean_params = sorted(
-            (k, sorted(v))
-            for k, v in params.items()
-            if k.lower() not in _TRACKING_PARAMS
-        )
+        clean_params = sorted((k, sorted(v)) for k, v in params.items() if k.lower() not in _TRACKING_PARAMS)
         query = urlencode(clean_params, doseq=True)
     else:
         query = ""
@@ -382,13 +406,13 @@ def canonical_source_id(url: str) -> str:
 # ── Language Detection (Unicode script-based) ──
 
 # Cyrillic letter range (U+0400–U+04FF covers Russian, Ukrainian, etc.)
-_CYRILLIC_RE = re.compile(r'[\u0400-\u04ff]')
+_CYRILLIC_RE = re.compile(r"[\u0400-\u04ff]")
 
 # CJK Unified Ideographs + common CJK ranges
-_CJK_RE = re.compile(r'[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]')
+_CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")
 
 # Arabic script range
-_ARABIC_RE = re.compile(r'[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]')
+_ARABIC_RE = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]")
 
 
 def detect_language(text: str) -> str:

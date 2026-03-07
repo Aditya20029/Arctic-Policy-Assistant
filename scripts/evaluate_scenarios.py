@@ -4,6 +4,7 @@ Evaluate scenario analysis pipeline against expected outcomes.
 Usage:
     python scripts/evaluate_scenarios.py --url http://localhost:8000 --input eval/scenario_eval.jsonl
 """
+
 import argparse
 import csv
 import json
@@ -22,29 +23,29 @@ URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 # Keys MUST be lowercase, stripped, single-spaced.
 AGENCY_ALIASES: dict[str, str] = {
     # Defence / Defense spelling
-    "norway/ministry of defense":          "norway/ministry of defence",
-    "russia/ministry of defense":          "russia/ministry of defence",
-    "denmark/ministry of defense":         "denmark/ministry of defence",
-    "uk/ministry of defense":              "uk/ministry of defence",
+    "norway/ministry of defense": "norway/ministry of defence",
+    "russia/ministry of defense": "russia/ministry of defence",
+    "denmark/ministry of defense": "denmark/ministry of defence",
+    "uk/ministry of defense": "uk/ministry of defence",
     # Abbreviated forms
-    "china/mfa":                           "china/ministry of foreign affairs",
-    "russia/mfa":                          "russia/ministry of foreign affairs",
-    "norway/mfa":                          "norway/ministry of foreign affairs",
+    "china/mfa": "china/ministry of foreign affairs",
+    "russia/mfa": "russia/ministry of foreign affairs",
+    "norway/mfa": "norway/ministry of foreign affairs",
     # Coast Guard → Ministry of Defence (where GT collapses them)
-    "norway/norwegian coast guard":        "norway/norwegian coast guard",
+    "norway/norwegian coast guard": "norway/norwegian coast guard",
     # Svalbard governor variants
-    "norway/sysselmesteren":               "norway/governor of svalbard",
-    "norway/svalbard governor":            "norway/governor of svalbard",
+    "norway/sysselmesteren": "norway/governor of svalbard",
+    "norway/svalbard governor": "norway/governor of svalbard",
     "norway/office of the governor of svalbard": "norway/governor of svalbard",
     # US variants
-    "us/department of defense":            "us/dod",
-    "us/department of state":              "us/state department",
-    "us/uscg":                             "us/coast guard",
-    "us/national security council":        "us/nsc",
+    "us/department of defense": "us/dod",
+    "us/department of state": "us/state department",
+    "us/uscg": "us/coast guard",
+    "us/national security council": "us/nsc",
     # Iceland
-    "iceland/coast guard":                 "iceland/icelandic coast guard",
+    "iceland/coast guard": "iceland/icelandic coast guard",
     # Sweden
-    "sweden/sámediggi":                    "sweden/sami parliament",
+    "sweden/sámediggi": "sweden/sami parliament",
 }
 
 
@@ -115,10 +116,16 @@ def run_scenario(base_url: str, scenario: dict) -> dict:
 def evaluate_one(scenario: dict, response: dict) -> dict:
     """Compute metrics for one scenario."""
     sid = scenario["id"]
-    metrics = {"id": sid, "status_match": False, "objective_recall": 0.0,
-               "unsupported_verdicts": 0, "url_violations": 0,
-               "citation_valid_rate": 1.0, "total_assessments": 0,
-               "elapsed_ms": response.get("elapsed_ms", 0)}
+    metrics = {
+        "id": sid,
+        "status_match": False,
+        "objective_recall": 0.0,
+        "unsupported_verdicts": 0,
+        "url_violations": 0,
+        "citation_valid_rate": 1.0,
+        "total_assessments": 0,
+        "elapsed_ms": response.get("elapsed_ms", 0),
+    }
 
     if "error" in response:
         metrics["error"] = response["error"]
@@ -209,15 +216,13 @@ def evaluate_one(scenario: dict, response: dict) -> dict:
     expected_satisfied = scenario.get("expected_satisfied_agencies", [])
 
     if expected_conflicts:
-        hits = sum(1 for ec in expected_conflicts
-                   if _fuzzy_agency_match(ec, conflict_agencies))
+        hits = sum(1 for ec in expected_conflicts if _fuzzy_agency_match(ec, conflict_agencies))
         metrics["conflict_recall"] = hits / len(expected_conflicts)
     else:
         metrics["conflict_recall"] = 1.0
 
     if expected_satisfied:
-        hits = sum(1 for es in expected_satisfied
-                   if _fuzzy_agency_match(es, satisfied_agencies))
+        hits = sum(1 for es in expected_satisfied if _fuzzy_agency_match(es, satisfied_agencies))
         metrics["satisfied_recall"] = hits / len(expected_satisfied)
     else:
         metrics["satisfied_recall"] = 1.0
@@ -251,11 +256,13 @@ def main():
         metrics = evaluate_one(scenario, response)
         results.append(metrics)
         status_flag = "✓" if metrics["status_match"] else ("⚠ refusal" if metrics.get("correct_refusal") else "✗")
-        print(f"  status={status_flag}  obj={metrics['objective_recall']:.2f}  "
-              f"conf_recall={metrics.get('conflict_recall', 0):.2f}  "
-              f"sat_recall={metrics.get('satisfied_recall', 0):.2f}  "
-              f"unsup={metrics['unsupported_verdicts']}  urls={metrics['url_violations']}  "
-              f"cit={metrics['citation_valid_rate']:.2f}  time={metrics['elapsed_ms']}ms")
+        print(
+            f"  status={status_flag}  obj={metrics['objective_recall']:.2f}  "
+            f"conf_recall={metrics.get('conflict_recall', 0):.2f}  "
+            f"sat_recall={metrics.get('satisfied_recall', 0):.2f}  "
+            f"unsup={metrics['unsupported_verdicts']}  urls={metrics['url_violations']}  "
+            f"cit={metrics['citation_valid_rate']:.2f}  time={metrics['elapsed_ms']}ms"
+        )
         if metrics.get("correct_refusal"):
             print(f"  ↳ correct refusal: system returned '{metrics['actual_status']}' (KB gap likely)")
 
@@ -302,7 +309,7 @@ def main():
             print(f"  {k:30s} {v}")
     if correct_refusals:
         print(f"\n  Note: {correct_refusals} scenario(s) returned 'needs_clarification'")
-        print(f"  (correct refusal due to KB gaps — not counted as failures)")
+        print("  (correct refusal due to KB gaps — not counted as failures)")
     print(f"\nResults saved to {out_dir}/")
 
 

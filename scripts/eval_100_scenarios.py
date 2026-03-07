@@ -231,7 +231,7 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
     claim_audit_diag = diag.get("claim_audit", {})
 
     # Claim groundings
-    claim_groundings = resp.get("claim_groundings", [])
+    resp.get("claim_groundings", [])
     grounding_stats = {
         "total": diag.get("claim_grounding_total", 0),
         "supported": diag.get("claim_grounding_supported", 0),
@@ -411,15 +411,27 @@ def _build_summary(results: list[dict]) -> dict:
     errors = [r for r in results if r["status"] == "error"]
 
     if not successes:
-        return {"total": len(results), "successes": 0, "errors": len(errors),
-                "error_details": [{"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors]}
+        return {
+            "total": len(results),
+            "successes": 0,
+            "errors": len(errors),
+            "error_details": [{"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors],
+        }
 
     n = len(successes)
     times = sorted([r["elapsed_s"] for r in successes])
 
     # ── Report structure coverage ──
-    struct_keys = ["has_bluf", "has_exec_summary", "has_authorities", "has_recommended",
-                   "has_key_findings", "has_decision_matrix", "has_legal_caveats", "has_evidence_gaps"]
+    struct_keys = [
+        "has_bluf",
+        "has_exec_summary",
+        "has_authorities",
+        "has_recommended",
+        "has_key_findings",
+        "has_decision_matrix",
+        "has_legal_caveats",
+        "has_evidence_gaps",
+    ]
     struct_rates = {}
     for k in struct_keys:
         count = sum(1 for r in successes if r.get("report_structure", {}).get(k))
@@ -498,8 +510,7 @@ def _build_summary(results: list[dict]) -> dict:
     grounding_total = [r["claim_groundings"]["total"] for r in successes if r.get("claim_groundings")]
 
     # ── Fairness ──
-    fairness_scores = [r["fairness"]["score"] for r in successes
-                       if r.get("fairness", {}).get("score") is not None]
+    fairness_scores = [r["fairness"]["score"] for r in successes if r.get("fairness", {}).get("score") is not None]
     fairness_imbalanced = sum(1 for r in successes if r.get("fairness", {}).get("n_imbalances", 0) > 0)
 
     # ── Abstention ──
@@ -525,14 +536,22 @@ def _build_summary(results: list[dict]) -> dict:
     n_gaps = [r.get("n_policy_gaps", 0) for r in successes]
 
     # ── Calibration ──
-    ece_vals = [r.get("calibration", {}).get("ece") for r in successes
-                if r.get("calibration", {}).get("ece") is not None]
-    brier_vals = [r.get("calibration", {}).get("brier_score") for r in successes
-                  if r.get("calibration", {}).get("brier_score") is not None]
+    ece_vals = [
+        r.get("calibration", {}).get("ece") for r in successes if r.get("calibration", {}).get("ece") is not None
+    ]
+    brier_vals = [
+        r.get("calibration", {}).get("brier_score")
+        for r in successes
+        if r.get("calibration", {}).get("brier_score") is not None
+    ]
 
     # ── BLUF length ──
     bluf_lengths = [r["report_structure"]["bluf_length"] for r in successes if r["report_structure"].get("bluf_length")]
-    exec_lengths = [r["report_structure"]["exec_summary_length"] for r in successes if r["report_structure"].get("exec_summary_length")]
+    exec_lengths = [
+        r["report_structure"]["exec_summary_length"]
+        for r in successes
+        if r["report_structure"].get("exec_summary_length")
+    ]
 
     # ── Error patterns ──
     error_types = {}
@@ -554,7 +573,6 @@ def _build_summary(results: list[dict]) -> dict:
         "errors": len(errors),
         "error_types": error_types,
         "error_details": [{"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors],
-
         "timing": {
             "min_s": round(min(times), 2),
             "max_s": round(max(times), 2),
@@ -563,9 +581,7 @@ def _build_summary(results: list[dict]) -> dict:
             "p95_s": round(times[int(n * 0.95)], 2),
             "total_minutes": round(sum(times) / 60, 1),
         },
-
         "report_structure_rates_pct": struct_rates,
-
         "authority_format": {
             "total": total_auths,
             "objects": total_auth_obj,
@@ -580,21 +596,17 @@ def _build_summary(results: list[dict]) -> dict:
             "object_rate_pct": round(total_rec_obj / max(total_recs, 1) * 100, 1),
             "avg_per_report": round(total_recs / n, 1),
         },
-
         "bluf_length": _safe_stat(bluf_lengths),
         "exec_summary_length": _safe_stat(exec_lengths),
-
         "retrieval": {
             "evidence_chunks": _safe_stat(evidence_chunks),
             "objectives_retrieved": _safe_stat(objectives),
             "total_sources": _safe_stat(total_sources),
             "tier_mix_totals": all_tier_mixes,
         },
-
         "countries_parsed_freq": dict(sorted(country_freq.items(), key=lambda x: -x[1])),
         "countries_per_run": _safe_stat(n_countries_per_run),
         "assessments_per_run": _safe_stat(n_assessments),
-
         "agency_coverage": {
             c: {
                 "runs": v["runs"],
@@ -604,52 +616,37 @@ def _build_summary(results: list[dict]) -> dict:
             }
             for c, v in sorted(agency_coverage.items(), key=lambda x: -x[1]["runs"])
         },
-
         "risk": {
             "level_distribution": risk_levels,
             "score_stats": _safe_stat(risk_scores),
-            "dimension_means": {
-                dim: round(sum(scores) / len(scores), 3)
-                for dim, scores in sorted(dim_scores.items())
-            },
+            "dimension_means": {dim: round(sum(scores) / len(scores), 3) for dim, scores in sorted(dim_scores.items())},
         },
-
-        "confidence": {
-            k: _safe_stat(v) for k, v in sorted(conf_components.items())
-        },
-
+        "confidence": {k: _safe_stat(v) for k, v in sorted(conf_components.items())},
         "claim_groundings": {
             "total": _safe_stat(grounding_total),
             "supported": _safe_stat(grounding_supported),
-            "support_rate_pct": round(
-                sum(grounding_supported) / max(sum(grounding_total), 1) * 100, 1
-            ) if grounding_total else 0,
+            "support_rate_pct": (
+                round(sum(grounding_supported) / max(sum(grounding_total), 1) * 100, 1) if grounding_total else 0
+            ),
         },
-
         "fairness": {
             "score_stats": _safe_stat(fairness_scores),
             "runs_with_imbalances": fairness_imbalanced,
             "imbalance_rate_pct": round(fairness_imbalanced / n * 100, 1),
         },
-
         "abstention": {
             "total_decisions": abstention_total_decisions,
             "triggered": abstention_triggered,
             "trigger_rate_pct": round(abstention_triggered / max(abstention_total_decisions, 1) * 100, 1),
         },
-
         "trust_levels": trust_levels,
-
         "citations": _safe_stat(n_citations),
-
         "policy_graph": {
             "nodes": _safe_stat(graph_nodes),
             "edges": _safe_stat(graph_edges),
         },
-
         "conflicts_per_run": _safe_stat(n_conflicts),
         "policy_gaps_per_run": _safe_stat(n_gaps),
-
         "calibration": {
             "ece": _safe_stat(ece_vals),
             "brier_score": _safe_stat(brier_vals),
@@ -716,7 +713,7 @@ async def main():
 
     async with httpx.AsyncClient() as client:
         tasks = [run_with_sem(client, i) for i in indices]
-        results = await asyncio.gather(*tasks)
+        await asyncio.gather(*tasks)
 
     # Load all results (including from previous runs) for summary
     all_results = []
@@ -737,7 +734,7 @@ async def main():
 
     print()
     print(f"{'='*60}")
-    print(f"EVALUATION COMPLETE")
+    print("EVALUATION COMPLETE")
     print(f"{'='*60}")
     print(f"Total:      {summary['total']}")
     print(f"Successes:  {summary['successes']}")

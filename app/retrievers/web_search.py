@@ -6,6 +6,7 @@ of importing the provider directly.
 
 Every call is timed and logged for diagnostics.
 """
+
 import logging
 import time
 
@@ -82,7 +83,7 @@ async def web_evidence(
     finally:
         elapsed = time.time() - t0
         parts = [
-            f"provider=exa",
+            "provider=exa",
             f'query="{safe_truncate(question, 80)}"',
             f"latency={elapsed:.2f}s",
         ]

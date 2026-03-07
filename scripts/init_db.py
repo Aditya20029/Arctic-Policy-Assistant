@@ -11,7 +11,8 @@ os.makedirs(os.path.dirname(CURATED_DB_PATH) or ".", exist_ok=True)
 con = sqlite3.connect(CURATED_DB_PATH)
 cur = con.cursor()
 
-cur.executescript("""
+cur.executescript(
+    """
 CREATE TABLE IF NOT EXISTS sources(
     source_id   TEXT PRIMARY KEY,
     title       TEXT,
@@ -143,7 +144,8 @@ CREATE INDEX IF NOT EXISTS idx_sources_doc_type ON sources(doc_type);
 CREATE INDEX IF NOT EXISTS idx_sources_instrument ON sources(instrument);
 CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier);
 CREATE INDEX IF NOT EXISTS idx_sources_perspective ON sources(source_perspective);
-""")
+"""
+)
 
 # ── Migrations for existing databases ──
 # Add doc_type and instrument columns if they don't exist (safe for re-runs)
@@ -225,7 +227,8 @@ os.makedirs(os.path.dirname(OPS_DB_PATH) or ".", exist_ok=True)
 ops_con = sqlite3.connect(OPS_DB_PATH)
 ops_cur = ops_con.cursor()
 
-ops_cur.executescript("""
+ops_cur.executescript(
+    """
 -- Job orchestration
 CREATE TABLE IF NOT EXISTS jobs (
     job_id TEXT PRIMARY KEY,
@@ -276,7 +279,8 @@ CREATE TABLE IF NOT EXISTS source_versions (
     diff_summary TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_sv_source ON source_versions(source_id);
-""")
+"""
+)
 
 ops_con.commit()
 ops_con.close()

@@ -15,6 +15,7 @@ Rules:
 - Asymmetric evidence is explicitly labeled
 - Both-weak evidence downgrades to "Insufficient"
 """
+
 import logging
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -34,15 +35,16 @@ ConflictConfidenceLabel = Literal["Confirmed", "Tentative", "Insufficient"]
 @dataclass
 class CountryEvidenceProfile:
     """Per-country evidence quality snapshot for a conflict."""
+
     country: str
-    assessment_count: int = 0          # total assessments (SATISFIED + CONFLICT)
+    assessment_count: int = 0  # total assessments (SATISFIED + CONFLICT)
     conflict_count: int = 0
     satisfied_count: int = 0
     insufficient_count: int = 0
     avg_confidence: float = 0.0
-    tier1_citations: int = 0           # treaty, statute
-    tier2_citations: int = 0           # official policy
-    tier3_citations: int = 0           # analytical, news
+    tier1_citations: int = 0  # treaty, statute
+    tier2_citations: int = 0  # official policy
+    tier3_citations: int = 0  # analytical, news
     primary_authority_present: bool = False
     evidence_quote_coverage: float = 0.0  # fraction of assessments with quotes
     unique_sources: int = 0
@@ -52,12 +54,9 @@ class CountryEvidenceProfile:
         """Derive sufficiency from evidence quality signals."""
         if self.assessment_count == 0:
             return "DECLINE"
-        if (self.primary_authority_present
-                and self.avg_confidence >= 0.55
-                and self.evidence_quote_coverage >= 0.5):
+        if self.primary_authority_present and self.avg_confidence >= 0.55 and self.evidence_quote_coverage >= 0.5:
             return "FULL"
-        if (self.avg_confidence >= 0.40
-                or self.tier1_citations + self.tier2_citations >= 1):
+        if self.avg_confidence >= 0.40 or self.tier1_citations + self.tier2_citations >= 1:
             return "QUALIFIED"
         return "DECLINE"
 
@@ -186,7 +185,7 @@ def compute_country_evidence_profile(
     # Tier breakdown from cited sources
     all_cited: set[str] = set()
     for a in relevant:
-        for sid in (a.get("citations") or []):
+        for sid in a.get("citations") or []:
             all_cited.add(sid)
             tier = source_tiers.get(sid, 3)
             if tier <= 1:
@@ -309,7 +308,7 @@ def _compute_conflict_confidence(
             f"Conflict is likely real but evidence is imbalanced."
         )
         # Blend: penalize for the weak side
-        base = (strong.avg_confidence * 0.6 + weak.avg_confidence * 0.4)
+        base = strong.avg_confidence * 0.6 + weak.avg_confidence * 0.4
         # Bonus if strong side has primary authority
         if strong.primary_authority_present:
             base += 0.05
@@ -361,14 +360,32 @@ def _compute_conflict_confidence(
 
 import re as _cd_re
 
-_TERRITORIAL_KW = _cd_re.compile(r'\b(territorial|territory|border|boundary|continental\s+shelf|EEZ|exclusive\s+economic\s+zone|sovereignty|claim|claimant)\b', _cd_re.I)
-_TREATY_KW = _cd_re.compile(r'\b(UNCLOS|treaty|convention|article\s+\d+|interpretation|provision|ratif|accession)\b', _cd_re.I)
-_RESOURCE_KW = _cd_re.compile(r'\b(resource|oil|gas|mineral|fish|shipping|route|trade|commercial|economic\s+zone)\b', _cd_re.I)
-_MILITARY_KW = _cd_re.compile(r'\b(military|naval|icebreaker|vessel|submarine|deployment|exercise|FONOP|patrol|base)\b', _cd_re.I)
-_NAVIGATION_KW = _cd_re.compile(r'\b(navigation|passage|transit|freedom|innocent\s+passage|NSR|Northern\s+Sea\s+Route|Northwest\s+Passage)\b', _cd_re.I)
-_ENVIRONMENTAL_KW = _cd_re.compile(r'\b(environment|pollution|emission|climate|conservation|protected\s+area|Arctic\s+Council)\b', _cd_re.I)
-_SOVEREIGNTY_KW = _cd_re.compile(r'\b(sovereignty|self-determination|independence|autonomy|Greenland|indigenous)\b', _cd_re.I)
-_LEGAL_FRAMEWORK_KW = _cd_re.compile(r'\b(legal\s+framework|domestic\s+law|international\s+law|customary|jurisdiction)\b', _cd_re.I)
+_TERRITORIAL_KW = _cd_re.compile(
+    r"\b(territorial|territory|border|boundary|continental\s+shelf|EEZ|exclusive\s+economic\s+zone|sovereignty|claim|claimant)\b",
+    _cd_re.I,
+)
+_TREATY_KW = _cd_re.compile(
+    r"\b(UNCLOS|treaty|convention|article\s+\d+|interpretation|provision|ratif|accession)\b", _cd_re.I
+)
+_RESOURCE_KW = _cd_re.compile(
+    r"\b(resource|oil|gas|mineral|fish|shipping|route|trade|commercial|economic\s+zone)\b", _cd_re.I
+)
+_MILITARY_KW = _cd_re.compile(
+    r"\b(military|naval|icebreaker|vessel|submarine|deployment|exercise|FONOP|patrol|base)\b", _cd_re.I
+)
+_NAVIGATION_KW = _cd_re.compile(
+    r"\b(navigation|passage|transit|freedom|innocent\s+passage|NSR|Northern\s+Sea\s+Route|Northwest\s+Passage)\b",
+    _cd_re.I,
+)
+_ENVIRONMENTAL_KW = _cd_re.compile(
+    r"\b(environment|pollution|emission|climate|conservation|protected\s+area|Arctic\s+Council)\b", _cd_re.I
+)
+_SOVEREIGNTY_KW = _cd_re.compile(
+    r"\b(sovereignty|self-determination|independence|autonomy|Greenland|indigenous)\b", _cd_re.I
+)
+_LEGAL_FRAMEWORK_KW = _cd_re.compile(
+    r"\b(legal\s+framework|domestic\s+law|international\s+law|customary|jurisdiction)\b", _cd_re.I
+)
 
 
 def _classify_contradiction_type(conflict: CrossCountryConflict, actions: list[dict] | None = None) -> str:
@@ -407,14 +424,16 @@ def _extract_legal_instruments(conflict: CrossCountryConflict) -> list[str]:
     instruments = set()
 
     # UNCLOS articles
-    for m in _cd_re.finditer(r'UNCLOS\s*(?:Art(?:icle)?\.?\s*(\d+))?', text, _cd_re.I):
+    for m in _cd_re.finditer(r"UNCLOS\s*(?:Art(?:icle)?\.?\s*(\d+))?", text, _cd_re.I):
         if m.group(1):
             instruments.add(f"UNCLOS Art. {m.group(1)}")
         else:
             instruments.add("UNCLOS")
 
     # Other treaties/agreements
-    for m in _cd_re.finditer(r'\b(Svalbard Treaty|Ilulissat Declaration|CLCS|Arctic Council|NATO|Paris Agreement)\b', text, _cd_re.I):
+    for m in _cd_re.finditer(
+        r"\b(Svalbard Treaty|Ilulissat Declaration|CLCS|Arctic Council|NATO|Paris Agreement)\b", text, _cd_re.I
+    ):
         instruments.add(m.group(0))
 
     return sorted(instruments)
@@ -426,11 +445,11 @@ def _extract_affected_domains(conflict: CrossCountryConflict) -> list[str]:
     text = conflict.description.lower()
 
     domain_patterns = {
-        "military": r'\b(military|naval|defense|armed|exercise)\b',
-        "economic": r'\b(economic|trade|resource|shipping|commercial)\b',
-        "legal": r'\b(legal|treaty|law|jurisdiction|sovereignty)\b',
-        "environmental": r'\b(environment|climate|pollution|conservation)\b',
-        "diplomatic": r'\b(diplomatic|negotiation|bilateral|multilateral)\b',
+        "military": r"\b(military|naval|defense|armed|exercise)\b",
+        "economic": r"\b(economic|trade|resource|shipping|commercial)\b",
+        "legal": r"\b(legal|treaty|law|jurisdiction|sovereignty)\b",
+        "environmental": r"\b(environment|climate|pollution|conservation)\b",
+        "diplomatic": r"\b(diplomatic|negotiation|bilateral|multilateral)\b",
     }
     for domain, pat in domain_patterns.items():
         if _cd_re.search(pat, text, _cd_re.I):
@@ -447,15 +466,22 @@ def _enrich_conflict(
 ) -> CrossCountryConflict:
     """Add evidence-aware metadata to a detected conflict."""
     profile_a = compute_country_evidence_profile(
-        conflict.country_a, by_country.get(conflict.country_a, []), source_tiers,
+        conflict.country_a,
+        by_country.get(conflict.country_a, []),
+        source_tiers,
     )
     profile_b = compute_country_evidence_profile(
-        conflict.country_b, by_country.get(conflict.country_b, []), source_tiers,
+        conflict.country_b,
+        by_country.get(conflict.country_b, []),
+        source_tiers,
     )
 
     balance = _assess_evidence_balance(profile_a, profile_b)
     score, label, explanation = _compute_conflict_confidence(
-        profile_a, profile_b, balance, conflict.tension_type,
+        profile_a,
+        profile_b,
+        balance,
+        conflict.tension_type,
     )
 
     conflict.evidence_balance = balance
@@ -476,7 +502,8 @@ def _enrich_conflict(
         conflict.severity = "medium"
         log.info(
             "Downgraded severity %s vs %s from 'high' to 'medium' — insufficient evidence",
-            conflict.country_a, conflict.country_b,
+            conflict.country_a,
+            conflict.country_b,
         )
 
     return conflict
@@ -535,17 +562,19 @@ def detect_cross_country_conflicts(
             a_obj = safe_truncate(sanitize_text(a_conflicts[0].get("objective_text", "")), 80)
             b_obj = safe_truncate(sanitize_text(b_satisfied[0].get("objective_text", "")), 80)
 
-            conflicts.append(CrossCountryConflict(
-                country_a=c_a,
-                country_b=c_b,
-                tension_type="direct_opposition",
-                description=(
-                    f"{c_a} objectives conflict with the scenario while {c_b} objectives are satisfied. "
-                    f"{c_a}: \"{a_obj}...\" vs {c_b}: \"{b_obj}...\""
-                ),
-                severity=severity,
-                citations=list(set(cites))[:4],
-            ))
+            conflicts.append(
+                CrossCountryConflict(
+                    country_a=c_a,
+                    country_b=c_b,
+                    tension_type="direct_opposition",
+                    description=(
+                        f"{c_a} objectives conflict with the scenario while {c_b} objectives are satisfied. "
+                        f'{c_a}: "{a_obj}..." vs {c_b}: "{b_obj}..."'
+                    ),
+                    severity=severity,
+                    citations=list(set(cites))[:4],
+                )
+            )
 
         # Check reverse direction too
         if b_conflicts and a_satisfied:
@@ -557,28 +586,29 @@ def detect_cross_country_conflicts(
 
             # Don't duplicate if we already found a conflict for this pair
             pair_exists = any(
-                (cf.country_a == c_b and cf.country_b == c_a) or
-                (cf.country_a == c_a and cf.country_b == c_b and cf.tension_type == "direct_opposition")
+                (cf.country_a == c_b and cf.country_b == c_a)
+                or (cf.country_a == c_a and cf.country_b == c_b and cf.tension_type == "direct_opposition")
                 for cf in conflicts
             )
             if not pair_exists:
                 severity = "high" if len(b_conflicts) >= 2 else "medium"
-                conflicts.append(CrossCountryConflict(
-                    country_a=c_b,
-                    country_b=c_a,
-                    tension_type="direct_opposition",
-                    description=(
-                        f"{c_b} objectives conflict while {c_a} objectives are satisfied by the scenario."
-                    ),
-                    severity=severity,
-                    citations=list(set(cites))[:4],
-                ))
+                conflicts.append(
+                    CrossCountryConflict(
+                        country_a=c_b,
+                        country_b=c_a,
+                        tension_type="direct_opposition",
+                        description=(
+                            f"{c_b} objectives conflict while {c_a} objectives are satisfied by the scenario."
+                        ),
+                        severity=severity,
+                        citations=list(set(cites))[:4],
+                    )
+                )
 
         # 2. Shared friction: both have CONFLICTs on related objectives
         if a_conflicts and b_conflicts:
             pair_has_opposition = any(
-                cf.tension_type == "direct_opposition" and
-                {cf.country_a, cf.country_b} == {c_a, c_b}
+                cf.tension_type == "direct_opposition" and {cf.country_a, cf.country_b} == {c_a, c_b}
                 for cf in conflicts
             )
             if not pair_has_opposition:
@@ -586,27 +616,37 @@ def detect_cross_country_conflicts(
                 # indicating they're in the same domain (not unrelated issues)
                 a_words = set()
                 for ac in a_conflicts:
-                    a_words.update(w.lower() for w in (ac.get("objective_text", "") + " " + ac.get("reasoning", "")).split() if len(w) > 3)
+                    a_words.update(
+                        w.lower()
+                        for w in (ac.get("objective_text", "") + " " + ac.get("reasoning", "")).split()
+                        if len(w) > 3
+                    )
                 b_words = set()
                 for bc in b_conflicts:
-                    b_words.update(w.lower() for w in (bc.get("objective_text", "") + " " + bc.get("reasoning", "")).split() if len(w) > 3)
+                    b_words.update(
+                        w.lower()
+                        for w in (bc.get("objective_text", "") + " " + bc.get("reasoning", "")).split()
+                        if len(w) > 3
+                    )
                 shared_keywords = a_words & b_words
                 # Require at least 2 shared content words to consider them related
                 if len(shared_keywords) >= 2:
                     cites = []
                     for a in (a_conflicts + b_conflicts)[:4]:
                         cites.extend(a.get("citations", []))
-                    conflicts.append(CrossCountryConflict(
-                        country_a=c_a,
-                        country_b=c_b,
-                        tension_type="shared_friction",
-                        description=(
-                            f"Both {c_a} and {c_b} have objectives that conflict with the scenario "
-                            f"in related domains, creating shared friction."
-                        ),
-                        severity="medium",
-                        citations=list(set(cites))[:4],
-                    ))
+                    conflicts.append(
+                        CrossCountryConflict(
+                            country_a=c_a,
+                            country_b=c_b,
+                            tension_type="shared_friction",
+                            description=(
+                                f"Both {c_a} and {c_b} have objectives that conflict with the scenario "
+                                f"in related domains, creating shared friction."
+                            ),
+                            severity="medium",
+                            citations=list(set(cites))[:4],
+                        )
+                    )
 
     # ── Enrich all conflicts with evidence-aware scoring + Phase 3.2 typing ──
     for i, conflict in enumerate(conflicts):
@@ -616,21 +656,30 @@ def detect_cross_country_conflicts(
     tentative = sum(1 for c in conflicts if c.conflict_confidence_label == "Tentative")
     insufficient = sum(1 for c in conflicts if c.conflict_confidence_label == "Insufficient")
     log.info(
-        "Detected %d cross-country conflicts among %d countries "
-        "(Confirmed=%d, Tentative=%d, Insufficient=%d)",
-        len(conflicts), len(countries), confirmed, tentative, insufficient,
+        "Detected %d cross-country conflicts among %d countries " "(Confirmed=%d, Tentative=%d, Insufficient=%d)",
+        len(conflicts),
+        len(countries),
+        confirmed,
+        tentative,
+        insufficient,
     )
     return conflicts
 
 
 _GAP_DOMAIN_KEYWORDS: list[tuple[str, list[str]]] = [
-    ("maritime / navigation", ["navigation", "strait", "passage", "nsr", "nwp", "fonop", "eez", "sea route", "transit"]),
+    (
+        "maritime / navigation",
+        ["navigation", "strait", "passage", "nsr", "nwp", "fonop", "eez", "sea route", "transit"],
+    ),
     ("military / security", ["military", "naval", "defense", "defence", "armed", "warship", "patrol"]),
     ("environmental / climate", ["environment", "climate", "emission", "pollution", "conservation", "oil spill"]),
     ("economic / sanctions", ["sanction", "trade", "economic", "tariff", "investment", "revenue"]),
     ("indigenous rights", ["indigenous", "sami", "consultation", "cultural", "reindeer", "traditional"]),
     ("treaty compliance", ["treaty", "unclos", "convention", "obligation", "ratif", "signatory", "article"]),
-    ("sovereignty / jurisdiction", ["sovereignty", "sovereign", "jurisdiction", "territorial", "continental shelf", "baseline"]),
+    (
+        "sovereignty / jurisdiction",
+        ["sovereignty", "sovereign", "jurisdiction", "territorial", "continental shelf", "baseline"],
+    ),
     ("fisheries / resources", ["fisheries", "fishing", "quota", "bycatch", "stock", "aquaculture"]),
 ]
 
@@ -678,29 +727,32 @@ def detect_policy_gaps(
                 for item in items[:1]:
                     sample_objs.append(safe_truncate(sanitize_text(item.get("objective_text", "")), 60))
             sample_str = "; ".join(sample_objs[:2])
-            gaps.append(PolicyGap(
-                description=(
-                    f"{len(affected)} countries ({', '.join(affected)}) lack sufficient policy coverage "
-                    f"on {domain} ({total_insuf} objectives unresolved). "
-                    f"Example objectives: {sample_str}."
-                ),
-                countries_affected=affected,
-                domain=domain,
-            ))
+            gaps.append(
+                PolicyGap(
+                    description=(
+                        f"{len(affected)} countries ({', '.join(affected)}) lack sufficient policy coverage "
+                        f"on {domain} ({total_insuf} objectives unresolved). "
+                        f"Example objectives: {sample_str}."
+                    ),
+                    countries_affected=affected,
+                    domain=domain,
+                )
+            )
         elif len(affected) == 1:
             # Single-country gap: only emit if 3+ objectives are unresolved
             country = affected[0]
             items = by_country[country]
             if len(items) >= 3:
                 sample_str = safe_truncate(sanitize_text(items[0].get("objective_text", "")), 80)
-                gaps.append(PolicyGap(
-                    description=(
-                        f"{country} lacks evidence for {len(items)} {domain} objectives. "
-                        f"Example: {sample_str}."
-                    ),
-                    countries_affected=affected,
-                    domain=domain,
-                ))
+                gaps.append(
+                    PolicyGap(
+                        description=(
+                            f"{country} lacks evidence for {len(items)} {domain} objectives. " f"Example: {sample_str}."
+                        ),
+                        countries_affected=affected,
+                        domain=domain,
+                    )
+                )
 
     # Check for actions with no SATISFIED or CONFLICT assessments (uncovered actors)
     if actions:
@@ -712,14 +764,16 @@ def detect_policy_gaps(
             domain = action.get("domain", "") or "general"
             actor = action.get("actor", "")
             if actor and actor not in covered_countries:
-                gaps.append(PolicyGap(
-                    description=(
-                        f"No policy assessment found for {actor}'s {domain} action: "
-                        f"{safe_truncate(sanitize_text(action.get('action', '')), 100)}"
-                    ),
-                    countries_affected=[actor],
-                    domain=domain,
-                ))
+                gaps.append(
+                    PolicyGap(
+                        description=(
+                            f"No policy assessment found for {actor}'s {domain} action: "
+                            f"{safe_truncate(sanitize_text(action.get('action', '')), 100)}"
+                        ),
+                        countries_affected=[actor],
+                        domain=domain,
+                    )
+                )
 
     log.info("Detected %d policy gaps", len(gaps))
     return gaps

@@ -14,6 +14,7 @@ Key functions:
   - tables_to_markdown: Convert extracted tables to markdown format
   - merge_tables_into_text: Insert markdown tables into page text
 """
+
 from __future__ import annotations
 
 import io
@@ -27,6 +28,7 @@ log = logging.getLogger(__name__)
 _HAS_PDFPLUMBER = False
 try:
     import pdfplumber  # type: ignore
+
     _HAS_PDFPLUMBER = True
 except ImportError:
     pdfplumber = None  # type: ignore
@@ -161,7 +163,7 @@ def merge_tables_into_text(
     if not tables_by_page:
         return pages
 
-    page_lookup = {pn: text for pn, text in pages}
+    {pn: text for pn, text in pages}
     merged = []
 
     # Process all existing pages

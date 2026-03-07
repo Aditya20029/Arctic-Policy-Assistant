@@ -12,6 +12,7 @@ Multilingual Trust:
   - Handles Russian, Chinese, Japanese, Korean
   - Trust adjustments for machine-translated content
 """
+
 from __future__ import annotations
 
 import logging
@@ -23,11 +24,13 @@ log = logging.getLogger(__name__)
 
 # ── Footnote Handling ──
 
+
 @dataclass
 class Footnote:
     """Extracted footnote from a document."""
-    ref_number: int | str       # Footnote reference number or marker
-    text: str                   # Footnote text
+
+    ref_number: int | str  # Footnote reference number or marker
+    text: str  # Footnote text
     page_number: int | None = None
     source_id: str = ""
 
@@ -41,10 +44,10 @@ class Footnote:
 
 
 # Patterns for footnote detection
-_FOOTNOTE_REF_RE = re.compile(r'\[(\d{1,3})\]')  # [1], [23], etc.
-_FOOTNOTE_SUPERSCRIPT_RE = re.compile(r'(?<=[a-z.?!])\s*(\d{1,3})(?=\s+[A-Z])')  # Superscript-like numbers
+_FOOTNOTE_REF_RE = re.compile(r"\[(\d{1,3})\]")  # [1], [23], etc.
+_FOOTNOTE_SUPERSCRIPT_RE = re.compile(r"(?<=[a-z.?!])\s*(\d{1,3})(?=\s+[A-Z])")  # Superscript-like numbers
 _FOOTNOTE_BLOCK_RE = re.compile(
-    r'^(?:\d{1,3}[\.\)]\s+|fn\.\s*\d+\s*[:\-]\s*|Note\s+\d+[:\-]\s*)',
+    r"^(?:\d{1,3}[\.\)]\s+|fn\.\s*\d+\s*[:\-]\s*|Note\s+\d+[:\-]\s*)",
     re.MULTILINE | re.IGNORECASE,
 )
 
@@ -70,32 +73,35 @@ def extract_footnotes(text: str, source_id: str = "", page_number: int | None = 
     # Strategy 1: Look for a footnotes section (usually at the end)
     # Common markers: "Notes", "Footnotes", "References", "Endnotes"
     section_markers = [
-        r'\n(?:NOTES|FOOTNOTES|REFERENCES|ENDNOTES)\s*\n',
-        r'\n-{3,}\s*\n',  # Horizontal rule separator
+        r"\n(?:NOTES|FOOTNOTES|REFERENCES|ENDNOTES)\s*\n",
+        r"\n-{3,}\s*\n",  # Horizontal rule separator
     ]
 
     footnote_section = ""
     for marker in section_markers:
         match = re.search(marker, text, re.IGNORECASE)
         if match:
-            footnote_section = text[match.end():]
+            footnote_section = text[match.end() :]
             break
 
     # Extract numbered footnotes from the section
     if footnote_section:
         # Pattern: "1. Text..." or "1) Text..." or "[1] Text..."
-        fn_pattern = re.compile(r'(?:^|\n)\s*(?:\[?(\d{1,3})\]?[\.\)]\s+)(.+?)(?=\n\s*(?:\[?\d{1,3}\]?[\.\)]|$))',
-                                re.DOTALL)
+        fn_pattern = re.compile(
+            r"(?:^|\n)\s*(?:\[?(\d{1,3})\]?[\.\)]\s+)(.+?)(?=\n\s*(?:\[?\d{1,3}\]?[\.\)]|$))", re.DOTALL
+        )
         for match in fn_pattern.finditer(footnote_section):
             ref_num = int(match.group(1))
             fn_text = match.group(2).strip()
             if len(fn_text) >= 10:  # Min footnote length
-                footnotes.append(Footnote(
-                    ref_number=ref_num,
-                    text=fn_text,
-                    page_number=page_number,
-                    source_id=source_id,
-                ))
+                footnotes.append(
+                    Footnote(
+                        ref_number=ref_num,
+                        text=fn_text,
+                        page_number=page_number,
+                        source_id=source_id,
+                    )
+                )
 
     # Strategy 2: Inline [N] references that expand later
     if not footnotes:
@@ -104,16 +110,18 @@ def extract_footnotes(text: str, source_id: str = "", page_number: int | None = 
         for ref in sorted(refs):
             # Look for expanded text: "N. ..." or "[N] ..."
             expanded = re.search(
-                rf'(?:^|\n)\s*\[?{ref}\]?[\.\)]\s+(.{{20,300}})',
+                rf"(?:^|\n)\s*\[?{ref}\]?[\.\)]\s+(.{{20,300}})",
                 text,
             )
             if expanded:
-                footnotes.append(Footnote(
-                    ref_number=ref,
-                    text=expanded.group(1).strip(),
-                    page_number=page_number,
-                    source_id=source_id,
-                ))
+                footnotes.append(
+                    Footnote(
+                        ref_number=ref,
+                        text=expanded.group(1).strip(),
+                        page_number=page_number,
+                        source_id=source_id,
+                    )
+                )
 
     return footnotes
 
@@ -131,7 +139,7 @@ def preserve_footnote_refs(text: str) -> str:
         Text with preserved footnote markers.
     """
     # Replace [N] with a safe marker
-    return _FOOTNOTE_REF_RE.sub(r'[FN:\1]', text)
+    return _FOOTNOTE_REF_RE.sub(r"[FN:\1]", text)
 
 
 def restore_footnote_refs(text: str) -> str:
@@ -139,7 +147,7 @@ def restore_footnote_refs(text: str) -> str:
 
     Converts preserved [FN:N] markers back to [N] format.
     """
-    return re.sub(r'\[FN:(\d+)\]', r'[\1]', text)
+    return re.sub(r"\[FN:(\d+)\]", r"[\1]", text)
 
 
 # ── Multilingual Trust ──
@@ -147,34 +155,35 @@ def restore_footnote_refs(text: str) -> str:
 # Language trust levels: how much we trust content in each language
 # for Arctic policy analysis (English is primary analysis language)
 LANGUAGE_TRUST: dict[str, float] = {
-    "en": 1.0,      # English — primary analysis language
-    "no": 0.85,     # Norwegian — Arctic state official language
-    "sv": 0.85,     # Swedish — Arctic state
-    "da": 0.85,     # Danish — Arctic state (incl. Greenland)
-    "fi": 0.85,     # Finnish — Arctic state
-    "is": 0.80,     # Icelandic — Arctic state
-    "ru": 0.75,     # Russian — major Arctic state, but translation risk
-    "zh": 0.65,     # Chinese — machine translation more lossy
-    "ja": 0.65,     # Japanese — machine translation
-    "ko": 0.65,     # Korean — machine translation
-    "fr": 0.80,     # French — common in Canadian Arctic policy
-    "de": 0.80,     # German — EU Arctic policy
-    "sa": 0.80,     # Sami languages — indigenous Arctic language
+    "en": 1.0,  # English — primary analysis language
+    "no": 0.85,  # Norwegian — Arctic state official language
+    "sv": 0.85,  # Swedish — Arctic state
+    "da": 0.85,  # Danish — Arctic state (incl. Greenland)
+    "fi": 0.85,  # Finnish — Arctic state
+    "is": 0.80,  # Icelandic — Arctic state
+    "ru": 0.75,  # Russian — major Arctic state, but translation risk
+    "zh": 0.65,  # Chinese — machine translation more lossy
+    "ja": 0.65,  # Japanese — machine translation
+    "ko": 0.65,  # Korean — machine translation
+    "fr": 0.80,  # French — common in Canadian Arctic policy
+    "de": 0.80,  # German — EU Arctic policy
+    "sa": 0.80,  # Sami languages — indigenous Arctic language
 }
 
 # Translation quality penalties
 _TRANSLATION_PENALTY: dict[str, float] = {
-    "professional": 0.0,     # Professional human translation
-    "official": 0.02,        # Official government translation
+    "professional": 0.0,  # Professional human translation
+    "official": 0.02,  # Official government translation
     "machine_reviewed": 0.05,  # Machine translation with human review
-    "machine": 0.15,         # Machine translation (MT) only
-    "unknown": 0.10,         # Translation method unknown
+    "machine": 0.15,  # Machine translation (MT) only
+    "unknown": 0.10,  # Translation method unknown
 }
 
 
 @dataclass
 class MultilingualTrustScore:
     """Trust score for a multilingual source."""
+
     source_language: str
     target_language: str = "en"
     language_trust: float = 0.5

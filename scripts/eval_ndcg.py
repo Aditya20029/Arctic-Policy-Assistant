@@ -64,6 +64,7 @@ from app.retrievers.curated_sqlite import curated_retrieve
 # Relevance grading
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def _keyword_in_text(keyword: str, text: str) -> bool:
     return keyword.lower() in text.lower()
 
@@ -101,6 +102,7 @@ def _grade_chunk(
 # ═══════════════════════════════════════════════════════════════════════════
 # Metrics
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def _dcg(relevances: list[int], k: int = 5) -> float:
     """Discounted Cumulative Gain at k."""
@@ -235,6 +237,7 @@ def _primary_authority_present(
 # Per-query evaluation
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def evaluate_query(db_path: str, entry: dict, k: int = 12) -> dict:
     """Run retrieval for one golden query and compute nDCG metrics."""
     query = entry["query"]
@@ -250,7 +253,9 @@ def evaluate_query(db_path: str, entry: dict, k: int = 12) -> dict:
             "query_id": query_id,
             "query_type": entry.get("query_type", "unknown"),
             "error": str(e),
-            "ndcg_5": 0.0, "aw_ndcg_5": 0.0, "precision_5": 0.0,
+            "ndcg_5": 0.0,
+            "aw_ndcg_5": 0.0,
+            "precision_5": 0.0,
             "authority_5": 0.0,
             "primary_authority_present": False if pa_keywords else None,
             "truncation_pressure": 0.0,
@@ -289,10 +294,7 @@ def evaluate_query(db_path: str, entry: dict, k: int = 12) -> dict:
     authority_5 = tier12 / len(top5_sids) if top5_sids else 0.0
 
     # Per-chunk tiers for authority-weighted nDCG
-    chunk_tiers = [
-        source_info.get(c.source_id, {}).get("tier", 3)
-        for c in pack.chunks
-    ]
+    chunk_tiers = [source_info.get(c.source_id, {}).get("tier", 3) for c in pack.chunks]
     aw_ndcg_5 = _authority_weighted_ndcg(relevances, chunk_tiers, 5)
 
     # Primary authority present (None = not applicable for this query)
@@ -332,6 +334,7 @@ def evaluate_query(db_path: str, entry: dict, k: int = 12) -> dict:
 # ═══════════════════════════════════════════════════════════════════════════
 # Aggregation & reporting
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def aggregate(results: list[dict]) -> dict:
     """Compute aggregate metrics from per-query results."""
@@ -378,9 +381,7 @@ def aggregate(results: list[dict]) -> dict:
         "primary_authority_rate": pa_overall,
         "truncation_pressure": _avg(results, "truncation_pressure"),
         "avg_time_ms": round(_avg(results, "retrieval_time_ms"), 0),
-        "gate_pass_rate": round(
-            sum(1 for r in results if r.get("gate_status") == "ok") / n, 3
-        ),
+        "gate_pass_rate": round(sum(1 for r in results if r.get("gate_status") == "ok") / n, 3),
         "by_type": per_type,
     }
 
@@ -396,12 +397,15 @@ def print_report(agg: dict, label: str = "EVALUATION"):
     print(f"  Precision@5:         {agg['precision_5']:.4f}")
     print(f"  Authority@5:         {agg['authority_5']:.1%}")
     pa = agg.get("primary_authority_rate")
-    pa_n = sum(1 for r in agg.get("_results_raw", [])
-               if r.get("primary_authority_present") is not None) if "_results_raw" in agg else "?"
+    pa_n = (
+        sum(1 for r in agg.get("_results_raw", []) if r.get("primary_authority_present") is not None)
+        if "_results_raw" in agg
+        else "?"
+    )
     if pa is not None:
         print(f"  Primary auth rate:   {pa:.0%}  (n={pa_n} applicable queries)")
     else:
-        print(f"  Primary auth rate:   N/A  (no queries with primary authority keywords)")
+        print("  Primary auth rate:   N/A  (no queries with primary authority keywords)")
     print(f"  Truncation pressure: {agg['truncation_pressure']:.4f}")
     print(f"  Gate pass rate:      {agg['gate_pass_rate']:.0%}")
     print(f"  Avg retrieval time:  {agg['avg_time_ms']:.0f} ms")
@@ -409,13 +413,15 @@ def print_report(agg: dict, label: str = "EVALUATION"):
     print("  By query type:")
     for qt, info in agg["by_type"].items():
         pa_str = f"{info['primary_authority_rate']:.0%}" if info["primary_authority_rate"] is not None else "N/A"
-        print(f"    {qt:20s}  n={info['n']:2d}  "
-              f"nDCG={info['ndcg_5']:.3f}  "
-              f"AW={info['aw_ndcg_5']:.3f}  "
-              f"P@5={info['precision_5']:.3f}  "
-              f"auth={info['authority_5']:.0%}  "
-              f"PA={pa_str:>4s}  "
-              f"trunc={info['truncation_pressure']:.3f}")
+        print(
+            f"    {qt:20s}  n={info['n']:2d}  "
+            f"nDCG={info['ndcg_5']:.3f}  "
+            f"AW={info['aw_ndcg_5']:.3f}  "
+            f"P@5={info['precision_5']:.3f}  "
+            f"auth={info['authority_5']:.0%}  "
+            f"PA={pa_str:>4s}  "
+            f"trunc={info['truncation_pressure']:.3f}"
+        )
 
 
 def diff_report(current: dict, baseline: dict) -> str:
@@ -470,6 +476,7 @@ def diff_report(current: dict, baseline: dict) -> str:
 # Parameter sweep
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 def _run_sweep(
     db_path: str,
     entries: list[dict],
@@ -488,6 +495,7 @@ def _run_sweep(
         # Force reimport to pick up env var changes
         import importlib
         import app.retrievers.curated_sqlite as _mod
+
         importlib.reload(_mod)
         # Rebind the global so evaluate_query() picks up new constants
         global curated_retrieve
@@ -532,9 +540,11 @@ def _run_sweep(
         agg["guardrail_failures"] = guardrail_failures
 
         status = "PASS" if passed_guardrails else "FAIL"
-        print(f"  nDCG@5={agg['ndcg_5']:.4f}  P@5={agg['precision_5']:.4f}  "
-              f"auth={agg['authority_5']:.0%}  trunc={agg['truncation_pressure']:.3f}  "
-              f"guardrails={status}")
+        print(
+            f"  nDCG@5={agg['ndcg_5']:.4f}  P@5={agg['precision_5']:.4f}  "
+            f"auth={agg['authority_5']:.0%}  trunc={agg['truncation_pressure']:.3f}  "
+            f"guardrails={status}"
+        )
         if guardrail_failures:
             for gf in guardrail_failures:
                 print(f"    GUARDRAIL FAIL: {gf}")
@@ -556,7 +566,9 @@ def print_sweep_summary(sweep_results: list[dict]):
     print(f"\n{'=' * 70}")
     print(f"SWEEP SUMMARY: {param_name}")
     print(f"{'=' * 70}")
-    print(f"  {'Value':>8s}  {'nDCG@5':>8s}  {'AW-nDCG':>8s}  {'P@5':>8s}  {'Auth@5':>8s}  {'PA%':>6s}  {'Trunc':>8s}  {'Guard':>6s}")
+    print(
+        f"  {'Value':>8s}  {'nDCG@5':>8s}  {'AW-nDCG':>8s}  {'P@5':>8s}  {'Auth@5':>8s}  {'PA%':>6s}  {'Trunc':>8s}  {'Guard':>6s}"
+    )
     print(f"  {'-'*8}  {'-'*8}  {'-'*8}  {'-'*8}  {'-'*8}  {'-'*6}  {'-'*8}  {'-'*6}")
 
     best_ndcg = max(r["ndcg_5"] for r in sweep_results)
@@ -565,24 +577,29 @@ def print_sweep_summary(sweep_results: list[dict]):
         guard = "PASS" if r["passed_guardrails"] else "FAIL"
         pa = r.get("primary_authority_rate")
         pa_str = f"{pa:5.0%}" if pa is not None else "  N/A"
-        print(f"  {r['param_value']:8.2f}  {r['ndcg_5']:8.4f}  {r['aw_ndcg_5']:8.4f}  {r['precision_5']:8.4f}  "
-              f"{r['authority_5']:7.0%}  {pa_str}  "
-              f"{r['truncation_pressure']:8.4f}  {guard:>6s}{marker}")
+        print(
+            f"  {r['param_value']:8.2f}  {r['ndcg_5']:8.4f}  {r['aw_ndcg_5']:8.4f}  {r['precision_5']:8.4f}  "
+            f"{r['authority_5']:7.0%}  {pa_str}  "
+            f"{r['truncation_pressure']:8.4f}  {guard:>6s}{marker}"
+        )
 
     # Best passing
     passing = [r for r in sweep_results if r["passed_guardrails"]]
     if passing:
         best = max(passing, key=lambda r: r["ndcg_5"])
-        print(f"\n  Best (guardrails pass): {param_name}={best['param_value']:.2f} "
-              f"nDCG@5={best['ndcg_5']:.4f}  AW-nDCG@5={best['aw_ndcg_5']:.4f}")
+        print(
+            f"\n  Best (guardrails pass): {param_name}={best['param_value']:.2f} "
+            f"nDCG@5={best['ndcg_5']:.4f}  AW-nDCG@5={best['aw_ndcg_5']:.4f}"
+        )
     else:
-        print(f"\n  WARNING: No values passed guardrails!")
+        print("\n  WARNING: No values passed guardrails!")
     print("=" * 70)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Main
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 def main():
     parser = argparse.ArgumentParser(description="nDCG-lite evaluation harness (MVP #6)")
@@ -624,8 +641,10 @@ def main():
         print(f"  [{i:2d}/{len(entries)}] {entry['query_id']} — {entry['query'][:55]}...", end=" ", flush=True)
         r = evaluate_query(str(db_path), entry, args.k)
         results.append(r)
-        print(f"nDCG={r['ndcg_5']:.3f} P@5={r['precision_5']:.2f} "
-              f"auth={r['authority_5']:.0%} {r['gate_status']} {r['retrieval_time_ms']}ms")
+        print(
+            f"nDCG={r['ndcg_5']:.3f} P@5={r['precision_5']:.2f} "
+            f"auth={r['authority_5']:.0%} {r['gate_status']} {r['retrieval_time_ms']}ms"
+        )
 
     agg = aggregate(results)
     print_report(agg, "BASELINE" if args.save_baseline else "CURRENT")
@@ -678,7 +697,9 @@ def main():
             print("SWEEP: Lane weight (vector)")
             print("=" * 70)
             sweep = _run_sweep(
-                str(db_path), entries, args.k,
+                str(db_path),
+                entries,
+                args.k,
                 "LANE_WEIGHT_VEC",
                 [0.8, 1.0, 1.2, 1.4],
                 "LANE_WEIGHT_VEC_OVERRIDE",
@@ -697,7 +718,9 @@ def main():
             print("SWEEP: Sub-query weight")
             print("=" * 70)
             sweep = _run_sweep(
-                str(db_path), entries, args.k,
+                str(db_path),
+                entries,
+                args.k,
                 "SUB_Q_WEIGHT",
                 [0.25, 0.35, 0.45, 0.55],
                 "SUB_Q_WEIGHT_OVERRIDE",

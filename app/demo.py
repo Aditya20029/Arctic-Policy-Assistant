@@ -10,6 +10,7 @@ When DEMO_MODE=true:
 Cache is keyed by a hash of the scenario text (normalized).
 Files are stored as JSON in DEMO_RUNS_PATH (default: data/demo_runs/).
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -105,12 +106,14 @@ def list_cached_scenarios() -> list[dict]:
         seen_keys.add(key)
         try:
             data = json.loads(f.read_text())
-            entries.append({
-                "key": key,
-                "scenario_summary": data.get("scenario_summary", "")[:120],
-                "countries": data.get("diagnostics", {}).get("countries", []),
-                "size_kb": round(f.stat().st_size / 1024, 1),
-            })
+            entries.append(
+                {
+                    "key": key,
+                    "scenario_summary": data.get("scenario_summary", "")[:120],
+                    "countries": data.get("diagnostics", {}).get("countries", []),
+                    "size_kb": round(f.stat().st_size / 1024, 1),
+                }
+            )
         except Exception:
             entries.append({"key": key, "error": "unreadable"})
     return entries

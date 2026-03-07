@@ -31,7 +31,6 @@ NEW_URLS = [
     # ═══════════════════════════════════════════════════════════════════════════
     # 1. FINLAND — WORST COUNTRY GAP
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Finland Arctic Strategy (2021)
     "https://julkaisut.valtioneuvosto.fi/handle/10024/163247",
     "https://valtioneuvosto.fi/en/areas-of-activity/arctic-policy",
@@ -52,11 +51,9 @@ NEW_URLS = [
     "https://vayla.fi/en/transport-network/projects/arctic-railway",
     # Finnish Lapland development
     "https://www.lapland.fi/business/arctic-business/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 2. ICELAND — SECOND-WORST GAP
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Iceland's Arctic Policy (Parliamentary Resolution)
     "https://www.government.is/topics/foreign-affairs/arctic-region/",
     "https://www.government.is/diplomatic-missions/embassy-article/2021/10/14/Icelands-Policy-on-Matters-Concerning-the-Arctic-Region-Parliamentary-resolution/",
@@ -72,11 +69,9 @@ NEW_URLS = [
     "https://www.sjavarklasinn.is/en/",
     # Iceland Chairship of the Arctic Council (2019-2021)
     "https://arctic-council.org/about/previous-chairmanships/iceland-chair/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 3. NORTHWEST PASSAGE GOVERNANCE
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Canada's NWP internal waters claim
     "https://www.international.gc.ca/world-monde/issues_development-enjeux_developpement/environment-environnement/arctic-arctique.aspx",
     "https://www.canada.ca/en/army/corporate/1-canadian-ranger-patrol-group.html",
@@ -90,11 +85,9 @@ NEW_URLS = [
     "https://www.thearcticinstitute.org/northwest-passage-shipping-route-geopolitics/",
     # NWP transit history and precedent
     "https://www.thecanadianencyclopedia.ca/en/article/northwest-passage",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 4. ARCTIC COUNCIL MINISTERIAL DECLARATIONS ARCHIVE
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Ottawa Declaration (1996) — founding document
     "https://oaarchive.arctic-council.org/items/2e1c0f6c-b8d3-4bab-8f8d-e0919b2aa8d8",
     # Barrow Declaration (2000)
@@ -111,11 +104,9 @@ NEW_URLS = [
     "https://oaarchive.arctic-council.org/items/63e5cdfe-c535-4592-86a0-e0be14b0f489",
     # Reykjavik Declaration (2021)
     "https://oaarchive.arctic-council.org/items/e3b6caf4-157b-48cf-bebc-66eb770e4dda",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 5. 2024-2025 STRATEGY DOCUMENTS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # NATO's first Arctic strategy (2024)
     "https://www.nato.int/cps/en/natohq/topics_127802.htm",
     "https://www.nato.int/cps/en/natohq/official_texts.htm",
@@ -131,11 +122,9 @@ NEW_URLS = [
     # Norway High North white paper (latest)
     "https://www.regjeringen.no/en/topics/high-north/id1154/",
     "https://www.regjeringen.no/en/whatsnew/press-releases/2024/id3054073/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 6. OBSERVER STATE PRIMARY DOCS (supplement failed ingestions)
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Singapore (entirely absent)
     "https://www.mfa.gov.sg/Overseas-Mission/Geneva/Mission-Updates/2022/05/Arctic-Council-Observer",
     "https://www.thearcticinstitute.org/countries/singapore/",
@@ -148,37 +137,29 @@ NEW_URLS = [
     "https://www.thearcticinstitute.org/countries/italy/",
     # Poland
     "https://www.thearcticinstitute.org/countries/poland/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 7. AC WORKING GROUP SUBSTANTIVE REPORTS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # AMAP assessments
     "https://www.amap.no/documents/doc/arctic-climate-change-update-2021-key-trends-and-impacts/3594",
     "https://www.amap.no/documents/doc/amap-assessment-2021-mercury-in-the-arctic/3665",
     "https://www.amap.no/documents/doc/amap-assessment-2021-impacts-of-short-lived-climate-forcers-on-arctic-climate-air-quality-and-human-health/3614",
-
     # CAFF reports
     "https://www.caff.is/work/projects/arctic-biodiversity-assessment/",
     "https://www.caff.is/marine/marine-monitoring-publications/state-of-the-arctic-marine-biodiversity-report",
     "https://www.caff.is/actions-for-arctic-biodiversity",
-
     # PAME shipping & marine
     "https://pame.is/arctic-shipping/arctic-shipping-status-reports/",
     "https://pame.is/mpa/",
     "https://pame.is/projects/arctic-marine-shipping/arctic-marine-shipping-assessment-amsa/",
-
     # SDWG human development
     "https://sdwg.org/what-we-do/projects/arctic-human-development-report/",
     "https://sdwg.org/what-we-do/projects/",
-
     # ACAP (entirely absent)
     "https://arctic-council.org/about/working-groups/acap/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 8. IMO / WMO / IAEA
     # ═══════════════════════════════════════════════════════════════════════════
-
     # IMO HFO ban in Arctic
     "https://www.imo.org/en/MediaCentre/HotTopics/Pages/Polar-default.aspx",
     "https://www.imo.org/en/MediaCentre/PressBriefings/Pages/HFO-Arctic.aspx",
@@ -188,20 +169,16 @@ NEW_URLS = [
     # IAEA nuclear safety (icebreakers, Kola waste)
     "https://www.iaea.org/topics/nuclear-safety",
     "https://www.iaea.org/newscenter/news/iaea-report-on-radioactive-waste-and-spent-fuel-management",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 9. CRITICAL MINERALS & RARE EARTHS
     # ═══════════════════════════════════════════════════════════════════════════
-
     "https://single-market-economy.ec.europa.eu/sectors/raw-materials/areas-specific-interest/critical-raw-materials/critical-raw-materials-act_en",
     "https://www.canada.ca/en/campaign/critical-minerals-in-canada.html",
     "https://govmin.gl/minerals/",
     "https://www.doi.gov/critical-minerals",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 10. ICEBREAKER FLEETS
     # ═══════════════════════════════════════════════════════════════════════════
-
     # Russia nuclear icebreakers
     "https://rosatom.ru/en/rosatom-group/nuclear-icebreaker-fleet/",
     # US Polar Security Cutter
@@ -212,28 +189,22 @@ NEW_URLS = [
     "https://www.arctia.fi/en.html",
     # Canada's icebreaker program
     "https://www.canada.ca/en/public-services-procurement/services/defence-equipment/polar-icebreaker.html",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 11. BBNJ TREATY (2023)
     # ═══════════════════════════════════════════════════════════════════════════
-
     "https://www.un.org/bbnj/",
     "https://www.un.org/bbnj/sites/www.un.org.bbnj/files/bbnj_agreement_advance_unedited.pdf",
     "https://www.thearcticinstitute.org/bbnj-treaty-arctic-implications/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 12. ARCTIC TOURISM / CRUISE
     # ═══════════════════════════════════════════════════════════════════════════
-
     "https://www.aeco.no/",
     "https://www.aeco.no/guidelines/",
     "https://pame.is/arctic-shipping-best-practice-information-forum/",
     "https://www.sysselmesteren.no/en/tourism/",
-
     # ═══════════════════════════════════════════════════════════════════════════
     # 13. BEAC (BARENTS EURO-ARCTIC COUNCIL)
     # ═══════════════════════════════════════════════════════════════════════════
-
     "https://barents-council.org/",
     "https://barents-council.org/about-us",
     "https://barents-council.org/themes/environment",
@@ -320,10 +291,9 @@ def main():
         ("BEAC", 89, len(NEW_URLS)),
     ]
 
-    print(f"\nNew URLs by category:")
+    print("\nNew URLs by category:")
     for cat, start, end in categories:
-        cat_urls = [u for u in NEW_URLS[start:end]
-                    if u.strip().rstrip("/") in seen]
+        cat_urls = [u for u in NEW_URLS[start:end] if u.strip().rstrip("/") in seen]
         print(f"  {cat}: {len(cat_urls)}")
 
 

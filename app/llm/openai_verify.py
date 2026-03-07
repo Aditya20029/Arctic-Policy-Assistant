@@ -4,7 +4,13 @@ from langfuse import observe
 import logging
 
 from app.evidence import EvidencePack
-from app.llm.client import get_openai_client, record_usage, extract_response_text, extract_reasoning, llm_call_with_retry
+from app.llm.client import (
+    get_openai_client,
+    record_usage,
+    extract_response_text,
+    extract_reasoning,
+    llm_call_with_retry,
+)
 from app.config import MAX_VERIFY_OUTPUT_TOKENS, VERIFY_REASONING_EFFORT
 from app.text_utils import sanitize_chunk, sanitize_evidence_text
 from app.config import EVIDENCE_DEINSTRUCTION_ENABLED as _DEINSTRUCT
@@ -22,8 +28,14 @@ VERIFY_SCHEMA = {
                 "properties": {
                     "severity": {"type": "string", "enum": ["HIGH", "LOW"]},
                     "description": {"type": "string"},
-                    "problem_claim": {"type": "string", "description": "The specific claim text that is problematic (empty if N/A)"},
-                    "retrieval_hint": {"type": "string", "description": "Search terms that could find supporting evidence for this claim (empty if N/A)"},
+                    "problem_claim": {
+                        "type": "string",
+                        "description": "The specific claim text that is problematic (empty if N/A)",
+                    },
+                    "retrieval_hint": {
+                        "type": "string",
+                        "description": "Search terms that could find supporting evidence for this claim (empty if N/A)",
+                    },
                 },
                 "required": ["severity", "description", "problem_claim", "retrieval_hint"],
                 "additionalProperties": False,
@@ -123,7 +135,7 @@ Return ONLY JSON matching the schema.
 
 import re
 
-_CITE_ID_RE = re.compile(r'\b([CW][A-Za-z0-9_]+)\b')
+_CITE_ID_RE = re.compile(r"\b([CW][A-Za-z0-9_]+)\b")
 
 
 def _extract_draft_cited_ids(draft: dict) -> set[str]:
@@ -202,30 +214,34 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
     if must_cite:
         user_parts.append(f"\nMUST-CITE SOURCES (answer MUST cite these): {', '.join(must_cite)}")
     if must_cite_chunks:
-        user_parts.append(f"\nMUST-CITE CHUNKS (answer must reference content from these): {', '.join(must_cite_chunks)}")
+        user_parts.append(
+            f"\nMUST-CITE CHUNKS (answer must reference content from these): {', '.join(must_cite_chunks)}"
+        )
     if query_type:
         user_parts.append(f"\nQUERY TYPE: {query_type}")
     user_parts.append(f"\n{_pack_text(pack, draft=draft)}")
     user_message = "\n".join(user_parts)
 
     client = get_openai_client(openai_key)
-    resp = await llm_call_with_retry(lambda: client.responses.create(
-        model=model,
-        input=[
-            {"role": "system", "content": VERIFY_PROMPT},
-            {"role": "user", "content": user_message},
-        ],
-        reasoning={"effort": VERIFY_REASONING_EFFORT},
-        max_output_tokens=MAX_VERIFY_OUTPUT_TOKENS,
-        text={
-            "format": {
-                "type": "json_schema",
-                "name": "policy_verify",
-                "strict": True,
-                "schema": VERIFY_SCHEMA,
-            }
-        },
-    ))
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": VERIFY_PROMPT},
+                {"role": "user", "content": user_message},
+            ],
+            reasoning={"effort": VERIFY_REASONING_EFFORT},
+            max_output_tokens=MAX_VERIFY_OUTPUT_TOKENS,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "policy_verify",
+                    "strict": True,
+                    "schema": VERIFY_SCHEMA,
+                }
+            },
+        )
+    )
 
     record_usage(resp, model)
 
@@ -243,4 +259,8 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
         return result
     except json.JSONDecodeError:
         # Truncated or malformed response — fail-safe: trigger escalation
-        return {"ok": False, "issues": [{"severity": "HIGH", "description": "verifier_response_truncated"}], "_reasoning": reasoning}
+        return {
+            "ok": False,
+            "issues": [{"severity": "HIGH", "description": "verifier_response_truncated"}],
+            "_reasoning": reasoning,
+        }

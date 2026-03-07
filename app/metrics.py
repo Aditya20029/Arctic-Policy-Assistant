@@ -17,7 +17,19 @@ from prometheus_client import (
 
 # ── Histogram buckets (ms → seconds) ──
 _LATENCY_BUCKETS = (
-    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0,
+    30.0,
+    60.0,
 )
 
 # ── HTTP request metrics ──
@@ -127,17 +139,22 @@ def init_build_info(version: str = "1.0.0"):
     """Set build info gauge once at startup."""
     git_sha = "unknown"
     try:
-        git_sha = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL,
-            timeout=2,
-        ).decode().strip()
+        git_sha = (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+            )
+            .decode()
+            .strip()
+        )
     except Exception:
         pass
     BUILD_INFO.info({"version": version, "git_sha": git_sha})
 
 
 # ── Helpers ──
+
 
 def status_class(status_code: int) -> str:
     """Map HTTP status code to bucket label."""

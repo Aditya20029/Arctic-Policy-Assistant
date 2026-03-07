@@ -1,4 +1,5 @@
 """Structured evidence gap model for decision-maker-readable gap reporting."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -48,6 +49,7 @@ class EvidenceGap:
         gap_type: Classification of the gap (use GAP_TYPE_* constants).
         related_finding_index: Index into key_findings[] that triggered this gap, or None.
     """
+
     gap_statement: str
     significance: str
     resolution_hint: str

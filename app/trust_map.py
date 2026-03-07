@@ -10,6 +10,7 @@ Loads the structured trust_map.yaml and provides query-time functions:
 
 The trust map is loaded once and cached. Reload with load_trust_map(force=True).
 """
+
 from __future__ import annotations
 
 import logging
@@ -23,7 +24,8 @@ log = logging.getLogger(__name__)
 
 _TRUST_MAP_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "data", "trust_map.yaml",
+    "data",
+    "trust_map.yaml",
 )
 
 # Module-level cache
@@ -75,11 +77,11 @@ def _build_domain_caches() -> None:
 
     # Country official + adjacent domains
     for country_code, info in (tm.get("countries") or {}).items():
-        for domain in (info.get("official_domains") or []):
+        for domain in info.get("official_domains") or []:
             d = domain.lower().strip()
             _domain_to_country[d] = country_code
             _domain_to_trust[d] = 1.0  # Official = full trust
-        for domain in (info.get("adjacent_domains") or []):
+        for domain in info.get("adjacent_domains") or []:
             d = domain.lower().strip()
             _domain_to_country[d] = country_code
             _domain_to_trust[d] = 0.7  # Adjacent = high but not full
@@ -87,7 +89,7 @@ def _build_domain_caches() -> None:
     # International organizations
     for org_name, info in (tm.get("international_organizations") or {}).items():
         trust = info.get("trust_level", 0.9)
-        for domain in (info.get("domains") or []):
+        for domain in info.get("domains") or []:
             d = domain.lower().strip()
             _io_domains[d] = org_name
             _domain_to_trust[d] = trust
@@ -105,7 +107,7 @@ def _extract_domain(url_or_domain: str) -> str:
     # Strip protocol
     for prefix in ("https://", "http://", "//"):
         if d.startswith(prefix):
-            d = d[len(prefix):]
+            d = d[len(prefix) :]
     # Strip path
     d = d.split("/")[0]
     # Strip port
@@ -262,7 +264,7 @@ def verify_source_authority(
             "trust_level": trust,
             "source_country": source_country,
             "authority_reason": f"Source from {source_country}, not {claimed_country}. "
-                                f"May provide external analysis but not official {claimed_country} position.",
+            f"May provide external analysis but not official {claimed_country} position.",
         }
 
     return {
@@ -325,10 +327,6 @@ def get_trust_map_summary() -> dict[str, Any]:
         "countries": list(countries.keys()),
         "io_count": len(ios),
         "organizations": list(ios.keys()),
-        "total_official_domains": sum(
-            len(c.get("official_domains") or []) for c in countries.values()
-        ),
-        "total_adjacent_domains": sum(
-            len(c.get("adjacent_domains") or []) for c in countries.values()
-        ),
+        "total_official_domains": sum(len(c.get("official_domains") or []) for c in countries.values()),
+        "total_adjacent_domains": sum(len(c.get("adjacent_domains") or []) for c in countries.values()),
     }

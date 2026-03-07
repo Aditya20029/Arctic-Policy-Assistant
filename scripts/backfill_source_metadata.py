@@ -7,6 +7,7 @@ Canonicalizes doc_type values to the standard taxonomy.
 
 Usage: python scripts/backfill_source_metadata.py
 """
+
 import datetime
 import logging
 import os
@@ -37,18 +38,20 @@ CANONICAL_DOC_TYPE: dict[str, str] = {
 
 # Valid canonical values (superset — includes types that aren't emitted by
 # the current classifier but may appear after manual edits or future classifiers)
-CANONICAL_DOC_TYPE_SET = frozenset({
-    "treaty_text",
-    "statute_regulation",
-    "official_policy_strategy",
-    "doctrine_manual",
-    "guidance_memo",
-    "press_release_statement",
-    "analysis_report",
-    "news",
-    "web_other",
-    "unknown",
-})
+CANONICAL_DOC_TYPE_SET = frozenset(
+    {
+        "treaty_text",
+        "statute_regulation",
+        "official_policy_strategy",
+        "doctrine_manual",
+        "guidance_memo",
+        "press_release_statement",
+        "analysis_report",
+        "news",
+        "web_other",
+        "unknown",
+    }
+)
 
 
 def canonicalize_doc_type(raw: str | None) -> str:
@@ -69,25 +72,36 @@ def canonicalize_doc_type(raw: str | None) -> str:
 # ── Classification patterns (reused from ingest_curated.py) ──
 
 _DOC_TYPE_PATTERNS = [
-    (re.compile(r'treaty|convention|protocol|agreement|accord', re.I), 'treaty'),
-    (re.compile(r'\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation', re.I), 'legislation'),
-    (re.compile(r'strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security', re.I), 'strategy'),
-    (re.compile(r'journal|review|research|study|working\s*paper|thesis|dissertation', re.I), 'academic'),
-    (re.compile(r'analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony', re.I), 'commentary'),
-    (re.compile(r'news|press|release|statement|announcement|reuters|tass|xinhua', re.I), 'news'),
+    (re.compile(r"treaty|convention|protocol|agreement|accord", re.I), "treaty"),
+    (
+        re.compile(r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation", re.I),
+        "legislation",
+    ),
+    (
+        re.compile(
+            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security", re.I
+        ),
+        "strategy",
+    ),
+    (re.compile(r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I), "academic"),
+    (
+        re.compile(r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony", re.I),
+        "commentary",
+    ),
+    (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I), "news"),
 ]
 
 _INSTRUMENT_PATTERNS = [
-    (re.compile(r'unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos', re.I), 'UNCLOS'),
-    (re.compile(r'\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command', re.I), 'NATO'),
-    (re.compile(r'arctic\s*council|caff|eppr|pame|sdwg|amap', re.I), 'Arctic Council'),
-    (re.compile(r'\bimo\b|marpol|solas|polar\s*code|stcw|mepc', re.I), 'IMO'),
-    (re.compile(r'ilo\s*(convention)?\s*169|indigenous.*convention', re.I), 'ILO 169'),
-    (re.compile(r'svalbard|spitsbergen', re.I), 'Svalbard Treaty'),
-    (re.compile(r'un\s*charter|united\s*nations\s*charter', re.I), 'UN Charter'),
-    (re.compile(r'paris\s*agreement|unfccc|climate\s*convention', re.I), 'Paris Agreement'),
-    (re.compile(r'search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar', re.I), 'SAR Agreement'),
-    (re.compile(r'continental\s*shelf\s*commission|clcs|outer\s*limits', re.I), 'CLCS'),
+    (re.compile(r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I), "UNCLOS"),
+    (re.compile(r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command", re.I), "NATO"),
+    (re.compile(r"arctic\s*council|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
+    (re.compile(r"\bimo\b|marpol|solas|polar\s*code|stcw|mepc", re.I), "IMO"),
+    (re.compile(r"ilo\s*(convention)?\s*169|indigenous.*convention", re.I), "ILO 169"),
+    (re.compile(r"svalbard|spitsbergen", re.I), "Svalbard Treaty"),
+    (re.compile(r"un\s*charter|united\s*nations\s*charter", re.I), "UN Charter"),
+    (re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I), "Paris Agreement"),
+    (re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I), "SAR Agreement"),
+    (re.compile(r"continental\s*shelf\s*commission|clcs|outer\s*limits", re.I), "CLCS"),
 ]
 
 
@@ -112,20 +126,20 @@ def _classify_instrument(title: str, url: str) -> str | None:
 # ── Domain trust patterns (reused from source_quality.py) ──
 
 _TRUSTED_TIER1_DOMAINS = re.compile(
-    r'\.gov$|\.gov\.\w+$|\.mil$|'
-    r'imo\.org$|un\.org$|nato\.int$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|'
-    r'regjeringen\.no$|stortinget\.no$|government\.se$|riksdagen\.se$|'
-    r'government\.no$|valtioneuvosto\.fi$|government\.is$|'
-    r'kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|'
-    r'gc\.ca$|canada\.ca$'
+    r"\.gov$|\.gov\.\w+$|\.mil$|"
+    r"imo\.org$|un\.org$|nato\.int$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|"
+    r"regjeringen\.no$|stortinget\.no$|government\.se$|riksdagen\.se$|"
+    r"government\.no$|valtioneuvosto\.fi$|government\.is$|"
+    r"kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|"
+    r"gc\.ca$|canada\.ca$"
     # NOTE: samediggi.no, norden.org → official_adjacent; npolar.no, fni.no, nupi.no → official_adjacent;
     # sipri.org → analytical_secondary.  These are handled by _OFFICIAL_ADJACENT_DOMAINS / _ANALYSIS_DOMAINS.
 )
 
 _TRUSTED_TIER2_DOMAINS = re.compile(
-    r'csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|'
-    r'thearcticinstitute\.org$|highnorthnews\.com$|'
-    r'\.edu$|\.ac\.\w+$|reuters\.com$|bbc\.co\.uk$|bbc\.com$'
+    r"csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|"
+    r"thearcticinstitute\.org$|highnorthnews\.com$|"
+    r"\.edu$|\.ac\.\w+$|reuters\.com$|bbc\.co\.uk$|bbc\.com$"
 )
 
 
@@ -157,6 +171,7 @@ def _is_trusted_domain(url: str) -> int:
 
 
 # ── Authority tier derivation ──
+
 
 def _derive_authority_tier(doc_type: str | None, tier: str, url: str) -> int:
     """Derive authority_tier from doc_type + source tier + domain trust.
@@ -199,41 +214,41 @@ def _derive_authority_tier(doc_type: str | None, tier: str, url: str) -> int:
 # Government-affiliated research institutions with formal mandates/funding
 # but independent publication (not central government authorship).
 _OFFICIAL_ADJACENT_DOMAINS = re.compile(
-    r'npolar\.no$|fni\.no$|nupi\.no$|'            # Norwegian Polar Inst, Fridtjof Nansen Inst, NUPI
-    r'norden\.org$|'                                # Nordic Council of Ministers
-    r'rosatom\.ru$|nsra\.ru$|nsr\.rosatom\.ru$|'    # Russian state corp (nuclear/Arctic fleet operator)
-    r'samediggi\.no$'                               # Sami Parliament (indigenous governance body)
+    r"npolar\.no$|fni\.no$|nupi\.no$|"  # Norwegian Polar Inst, Fridtjof Nansen Inst, NUPI
+    r"norden\.org$|"  # Nordic Council of Ministers
+    r"rosatom\.ru$|nsra\.ru$|nsr\.rosatom\.ru$|"  # Russian state corp (nuclear/Arctic fleet operator)
+    r"samediggi\.no$"  # Sami Parliament (indigenous governance body)
 )
 
 # Think tanks & analysis organisations.
 # SIPRI: independent international institute — highly credible but not government-authored.
 _ANALYSIS_DOMAINS = re.compile(
-    r'csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|'
-    r'thearcticinstitute\.org$|carnegieendowment\.org$|swp-berlin\.org$|'
-    r'ecfr\.eu$|europeanleadershipnetwork\.org$|wilsoncenter\.org$|'
-    r'russiancouncil\.ru$|asil\.org$|russiamatters\.org$|iiss\.org$|rusi\.org$|'
-    r'sipri\.org$'
+    r"csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|"
+    r"thearcticinstitute\.org$|carnegieendowment\.org$|swp-berlin\.org$|"
+    r"ecfr\.eu$|europeanleadershipnetwork\.org$|wilsoncenter\.org$|"
+    r"russiancouncil\.ru$|asil\.org$|russiamatters\.org$|iiss\.org$|rusi\.org$|"
+    r"sipri\.org$"
 )
 
 # News outlets — all domains fully anchored with $.
 _NEWS_DOMAINS = re.compile(
-    r'reuters\.com$|bbc\.co\.uk$|bbc\.com$|highnorthnews\.com$|'
-    r'tass\.com$|xinhuanet\.com$|xinhua\.com$|news\.xinhuanet\.com$|'
-    r'arctictoday\.com$|barentsobserver\.com$|thebarentsobserver\.com$'
+    r"reuters\.com$|bbc\.co\.uk$|bbc\.com$|highnorthnews\.com$|"
+    r"tass\.com$|xinhuanet\.com$|xinhua\.com$|news\.xinhuanet\.com$|"
+    r"arctictoday\.com$|barentsobserver\.com$|thebarentsobserver\.com$"
 )
 
 # Title-based opinion detection.
 _OPINION_TITLE_PATTERNS = re.compile(
-    r'\bopinion\b|\beditorial\b|\bop[\-\s]?ed\b|\bcommentary\b|\bperspective\b|\bviewpoint\b',
+    r"\bopinion\b|\beditorial\b|\bop[\-\s]?ed\b|\bcommentary\b|\bperspective\b|\bviewpoint\b",
     re.IGNORECASE,
 )
 
 # Academic domain pattern (not in _ANALYSIS_DOMAINS).
-_ACADEMIC_DOMAIN_RE = re.compile(r'\.edu$|\.ac\.\w+$')
+_ACADEMIC_DOMAIN_RE = re.compile(r"\.edu$|\.ac\.\w+$")
 
 # Academic title heuristic — reinforces .edu classification for pure research.
 _ACADEMIC_TITLE_RE = re.compile(
-    r'\bjournal\b|\breview\b|\bresearch\b|\bstudy\b|\bthesis\b|\bdissertation\b|\bworking\s*paper\b',
+    r"\bjournal\b|\breview\b|\bresearch\b|\bstudy\b|\bthesis\b|\bdissertation\b|\bworking\s*paper\b",
     re.IGNORECASE,
 )
 
@@ -297,68 +312,99 @@ def _derive_source_perspective(doc_type: str | None, url: str, title: str) -> st
 # Domain → publisher_country mapping (government/IGO domains)
 _PUBLISHER_COUNTRY_MAP: list[tuple[re.Pattern, str]] = [
     # US
-    (re.compile(r'\.gov$|\.mil$', re.I), "US"),
-    (re.compile(r'state\.gov$|defense\.gov$|whitehouse\.gov$|congress\.gov$', re.I), "US"),
+    (re.compile(r"\.gov$|\.mil$", re.I), "US"),
+    (re.compile(r"state\.gov$|defense\.gov$|whitehouse\.gov$|congress\.gov$", re.I), "US"),
     # Russia
-    (re.compile(r'kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|minpromtorg\.gov\.ru$', re.I), "Russia"),
-    (re.compile(r'rosatom\.ru$|nsra\.ru$', re.I), "Russia"),
+    (
+        re.compile(
+            r"kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|minpromtorg\.gov\.ru$", re.I
+        ),
+        "Russia",
+    ),
+    (re.compile(r"rosatom\.ru$|nsra\.ru$", re.I), "Russia"),
     # Norway
-    (re.compile(r'regjeringen\.no$|stortinget\.no$|government\.no$|samediggi\.no$', re.I), "Norway"),
-    (re.compile(r'npolar\.no$|fni\.no$|nupi\.no$', re.I), "Norway"),
+    (re.compile(r"regjeringen\.no$|stortinget\.no$|government\.no$|samediggi\.no$", re.I), "Norway"),
+    (re.compile(r"npolar\.no$|fni\.no$|nupi\.no$", re.I), "Norway"),
     # Denmark
-    (re.compile(r'\.dk$.*gov|naalakkersuisut\.gl$|stm\.dk$|um\.dk$|fmn\.dk$', re.I), "Denmark"),
+    (re.compile(r"\.dk$.*gov|naalakkersuisut\.gl$|stm\.dk$|um\.dk$|fmn\.dk$", re.I), "Denmark"),
     # Sweden
-    (re.compile(r'government\.se$|riksdagen\.se$', re.I), "Sweden"),
+    (re.compile(r"government\.se$|riksdagen\.se$", re.I), "Sweden"),
     # Finland
-    (re.compile(r'valtioneuvosto\.fi$|\.fi$.*gov', re.I), "Finland"),
+    (re.compile(r"valtioneuvosto\.fi$|\.fi$.*gov", re.I), "Finland"),
     # Iceland
-    (re.compile(r'government\.is$|althingi\.is$', re.I), "Iceland"),
+    (re.compile(r"government\.is$|althingi\.is$", re.I), "Iceland"),
     # Canada
-    (re.compile(r'gc\.ca$|canada\.ca$', re.I), "Canada"),
+    (re.compile(r"gc\.ca$|canada\.ca$", re.I), "Canada"),
     # China
-    (re.compile(r'\.gov\.cn$|xinhua\.com$|xinhuanet\.com$', re.I), "China"),
+    (re.compile(r"\.gov\.cn$|xinhua\.com$|xinhuanet\.com$", re.I), "China"),
     # UK
-    (re.compile(r'\.gov\.uk$', re.I), "UK"),
+    (re.compile(r"\.gov\.uk$", re.I), "UK"),
 ]
 
 # Domain → publisher_entity mapping
 _PUBLISHER_ENTITY_MAP: list[tuple[re.Pattern, str]] = [
-    (re.compile(r'kremlin\.ru$'), "Office of the President of Russia"),
-    (re.compile(r'mid\.ru$'), "Ministry of Foreign Affairs (Russia)"),
-    (re.compile(r'state\.gov$'), "US Department of State"),
-    (re.compile(r'defense\.gov$'), "US Department of Defense"),
-    (re.compile(r'regjeringen\.no$'), "Norwegian Government"),
-    (re.compile(r'un\.org$'), "United Nations"),
-    (re.compile(r'nato\.int$'), "NATO"),
-    (re.compile(r'imo\.org$'), "International Maritime Organization"),
-    (re.compile(r'arcticcouncil\.org$|arctic-council\.org$'), "Arctic Council"),
-    (re.compile(r'csis\.org$'), "CSIS"),
-    (re.compile(r'rand\.org$'), "RAND Corporation"),
-    (re.compile(r'brookings\.edu$'), "Brookings Institution"),
-    (re.compile(r'cfr\.org$'), "Council on Foreign Relations"),
-    (re.compile(r'chathamhouse\.org$'), "Chatham House"),
-    (re.compile(r'reuters\.com$'), "Reuters"),
-    (re.compile(r'bbc\.co\.uk$|bbc\.com$'), "BBC"),
-    (re.compile(r'thearcticinstitute\.org$'), "Arctic Institute"),
-    (re.compile(r'highnorthnews\.com$'), "High North News"),
-    (re.compile(r'sipri\.org$'), "SIPRI"),
-    (re.compile(r'gc\.ca$|canada\.ca$'), "Government of Canada"),
-    (re.compile(r'npolar\.no$'), "Norwegian Polar Institute"),
-    (re.compile(r'nupi\.no$'), "NUPI"),
-    (re.compile(r'fni\.no$'), "Fridtjof Nansen Institute"),
+    (re.compile(r"kremlin\.ru$"), "Office of the President of Russia"),
+    (re.compile(r"mid\.ru$"), "Ministry of Foreign Affairs (Russia)"),
+    (re.compile(r"state\.gov$"), "US Department of State"),
+    (re.compile(r"defense\.gov$"), "US Department of Defense"),
+    (re.compile(r"regjeringen\.no$"), "Norwegian Government"),
+    (re.compile(r"un\.org$"), "United Nations"),
+    (re.compile(r"nato\.int$"), "NATO"),
+    (re.compile(r"imo\.org$"), "International Maritime Organization"),
+    (re.compile(r"arcticcouncil\.org$|arctic-council\.org$"), "Arctic Council"),
+    (re.compile(r"csis\.org$"), "CSIS"),
+    (re.compile(r"rand\.org$"), "RAND Corporation"),
+    (re.compile(r"brookings\.edu$"), "Brookings Institution"),
+    (re.compile(r"cfr\.org$"), "Council on Foreign Relations"),
+    (re.compile(r"chathamhouse\.org$"), "Chatham House"),
+    (re.compile(r"reuters\.com$"), "Reuters"),
+    (re.compile(r"bbc\.co\.uk$|bbc\.com$"), "BBC"),
+    (re.compile(r"thearcticinstitute\.org$"), "Arctic Institute"),
+    (re.compile(r"highnorthnews\.com$"), "High North News"),
+    (re.compile(r"sipri\.org$"), "SIPRI"),
+    (re.compile(r"gc\.ca$|canada\.ca$"), "Government of Canada"),
+    (re.compile(r"npolar\.no$"), "Norwegian Polar Institute"),
+    (re.compile(r"nupi\.no$"), "NUPI"),
+    (re.compile(r"fni\.no$"), "Fridtjof Nansen Institute"),
 ]
 
 # Domain → publisher_type mapping
 _PUBLISHER_TYPE_MAP: list[tuple[re.Pattern, str]] = [
-    (re.compile(r'kremlin\.ru$|whitehouse\.gov$|regjeringen\.no$|government\.(no|se|is|ru)$|valtioneuvosto\.fi$|gc\.ca$|canada\.ca$', re.I), "government_ministry"),
-    (re.compile(r'mid\.ru$|state\.gov$|um\.dk$', re.I), "government_ministry"),
-    (re.compile(r'\.mil$|mil\.ru$|defense\.gov$|fmn\.dk$', re.I), "military"),
-    (re.compile(r'stortinget\.no$|riksdagen\.se$|althingi\.is$|congress\.gov$', re.I), "parliament"),
-    (re.compile(r'un\.org$|nato\.int$|imo\.org$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|norden\.org$', re.I), "io"),
-    (re.compile(r'csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|thearcticinstitute\.org$|sipri\.org$|carnegieendowment\.org$|swp-berlin\.org$|wilsoncenter\.org$|russiancouncil\.ru$', re.I), "think_tank"),
-    (re.compile(r'\.edu$|\.ac\.\w+$', re.I), "academic"),
-    (re.compile(r'reuters\.com$|bbc\.co\.uk$|bbc\.com$|highnorthnews\.com$|tass\.com$|arctictoday\.com$|barentsobserver\.com$', re.I), "media"),
-    (re.compile(r'npolar\.no$|fni\.no$|nupi\.no$|rosatom\.ru$', re.I), "government_ministry"),  # gov-adjacent treated as gov
+    (
+        re.compile(
+            r"kremlin\.ru$|whitehouse\.gov$|regjeringen\.no$|government\.(no|se|is|ru)$|valtioneuvosto\.fi$|gc\.ca$|canada\.ca$",
+            re.I,
+        ),
+        "government_ministry",
+    ),
+    (re.compile(r"mid\.ru$|state\.gov$|um\.dk$", re.I), "government_ministry"),
+    (re.compile(r"\.mil$|mil\.ru$|defense\.gov$|fmn\.dk$", re.I), "military"),
+    (re.compile(r"stortinget\.no$|riksdagen\.se$|althingi\.is$|congress\.gov$", re.I), "parliament"),
+    (
+        re.compile(
+            r"un\.org$|nato\.int$|imo\.org$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|norden\.org$", re.I
+        ),
+        "io",
+    ),
+    (
+        re.compile(
+            r"csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|thearcticinstitute\.org$|sipri\.org$|carnegieendowment\.org$|swp-berlin\.org$|wilsoncenter\.org$|russiancouncil\.ru$",
+            re.I,
+        ),
+        "think_tank",
+    ),
+    (re.compile(r"\.edu$|\.ac\.\w+$", re.I), "academic"),
+    (
+        re.compile(
+            r"reuters\.com$|bbc\.co\.uk$|bbc\.com$|highnorthnews\.com$|tass\.com$|arctictoday\.com$|barentsobserver\.com$",
+            re.I,
+        ),
+        "media",
+    ),
+    (
+        re.compile(r"npolar\.no$|fni\.no$|nupi\.no$|rosatom\.ru$", re.I),
+        "government_ministry",
+    ),  # gov-adjacent treated as gov
 ]
 
 
@@ -373,8 +419,15 @@ def _derive_publisher_country(url: str, title: str, existing_country: str | None
             return country
 
     # IO domains don't map to a single country
-    for io_pat in [r'un\.org$', r'nato\.int$', r'imo\.org$', r'arcticcouncil\.org$',
-                   r'arctic-council\.org$', r'norden\.org$', r'iho\.int$']:
+    for io_pat in [
+        r"un\.org$",
+        r"nato\.int$",
+        r"imo\.org$",
+        r"arcticcouncil\.org$",
+        r"arctic-council\.org$",
+        r"norden\.org$",
+        r"iho\.int$",
+    ]:
         if re.search(io_pat, host):
             return None  # IOs are not nation-authored
 
@@ -487,8 +540,12 @@ def _derive_evidence_class(perspective: str, policy_expression: str, publisher_t
 
 
 def _derive_nation_position_strength(
-    perspective: str, publisher_country: str | None, publisher_type: str,
-    authorship_role: str, policy_expression: str, source_country: str | None,
+    perspective: str,
+    publisher_country: str | None,
+    publisher_type: str,
+    authorship_role: str,
+    policy_expression: str,
+    source_country: str | None,
 ) -> str:
     """Derive how strongly this source reflects a nation's position."""
     # For this to be 'direct', the publisher must be a government of a specific country
@@ -527,7 +584,7 @@ def _derive_nation_position_confidence(strength: str, evidence_class: str) -> fl
 
 # ── Published year extraction ──
 
-_YEAR_PATTERN = re.compile(r'\b(19\d{2}|20\d{2})\b')
+_YEAR_PATTERN = re.compile(r"\b(19\d{2}|20\d{2})\b")
 _CURRENT_YEAR = datetime.datetime.now().year
 
 
@@ -547,6 +604,7 @@ def _extract_year(title: str, url: str) -> int | None:
 
 
 # ── Main backfill ──
+
 
 def backfill(db_path: str):
     """Backfill metadata for all sources with missing fields.
@@ -643,8 +701,12 @@ def backfill(db_path: str):
         subject_countries = _derive_subject_countries(title, url, existing_country)
         evidence_class = _derive_evidence_class(source_perspective, policy_expression, publisher_type)
         position_strength = _derive_nation_position_strength(
-            source_perspective, publisher_country, publisher_type,
-            authorship_role, policy_expression, existing_country,
+            source_perspective,
+            publisher_country,
+            publisher_type,
+            authorship_role,
+            policy_expression,
+            existing_country,
         )
         position_confidence = _derive_nation_position_confidence(position_strength, evidence_class)
         is_policy_attr = 1 if position_strength in ("direct", "strong_indirect") else 0
@@ -744,12 +806,25 @@ def backfill(db_path: str):
                     ELSE is_policy_attributable
                 END
             WHERE source_id = ?""",
-            (canonical_dt, canonical_dt, instrument, authority_tier, published_year,
-             source_perspective,
-             publisher_country, publisher_entity, publisher_type, subject_countries,
-             authorship_role, policy_expression, position_strength, position_confidence,
-             evidence_class, is_policy_attr,
-             sid),
+            (
+                canonical_dt,
+                canonical_dt,
+                instrument,
+                authority_tier,
+                published_year,
+                source_perspective,
+                publisher_country,
+                publisher_entity,
+                publisher_type,
+                subject_countries,
+                authorship_role,
+                policy_expression,
+                position_strength,
+                position_confidence,
+                evidence_class,
+                is_policy_attr,
+                sid,
+            ),
         )
         updated += 1
 

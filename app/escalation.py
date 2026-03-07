@@ -17,12 +17,42 @@ log = logging.getLogger(__name__)
 # ── Escalation ladder stages ─────────────────────────────────────────
 
 ESCALATION_STAGES = [
-    {"stage": 1, "name": "Diplomatic Protest", "description": "Formal diplomatic note or protest filed through ambassadorial channels", "threshold": 0.0},
-    {"stage": 2, "name": "Economic Measures", "description": "Sanctions, trade restrictions, or asset freezes targeting specific sectors", "threshold": 0.25},
-    {"stage": 3, "name": "Naval Posturing", "description": "Increased naval presence, freedom-of-navigation operations, or maritime exclusion zones", "threshold": 0.40},
-    {"stage": 4, "name": "Military Escalation", "description": "Military exercises near contested areas, airspace violations, or troop mobilization", "threshold": 0.55},
-    {"stage": 5, "name": "Armed Confrontation", "description": "Direct military confrontation, seizure of vessels, or use of force", "threshold": 0.75},
-    {"stage": 6, "name": "Regional Conflict", "description": "Sustained armed conflict with potential for alliance activation and broader war", "threshold": 0.90},
+    {
+        "stage": 1,
+        "name": "Diplomatic Protest",
+        "description": "Formal diplomatic note or protest filed through ambassadorial channels",
+        "threshold": 0.0,
+    },
+    {
+        "stage": 2,
+        "name": "Economic Measures",
+        "description": "Sanctions, trade restrictions, or asset freezes targeting specific sectors",
+        "threshold": 0.25,
+    },
+    {
+        "stage": 3,
+        "name": "Naval Posturing",
+        "description": "Increased naval presence, freedom-of-navigation operations, or maritime exclusion zones",
+        "threshold": 0.40,
+    },
+    {
+        "stage": 4,
+        "name": "Military Escalation",
+        "description": "Military exercises near contested areas, airspace violations, or troop mobilization",
+        "threshold": 0.55,
+    },
+    {
+        "stage": 5,
+        "name": "Armed Confrontation",
+        "description": "Direct military confrontation, seizure of vessels, or use of force",
+        "threshold": 0.75,
+    },
+    {
+        "stage": 6,
+        "name": "Regional Conflict",
+        "description": "Sustained armed conflict with potential for alliance activation and broader war",
+        "threshold": 0.90,
+    },
 ]
 
 # Risk dimension weights for escalation probability
@@ -43,9 +73,9 @@ class EscalationStep:
     stage: int
     name: str
     description: str
-    probability: float          # 0-1 likelihood of reaching this stage
-    triggers: list[str]         # what would trigger this escalation
-    mitigations: list[str]      # what could prevent it
+    probability: float  # 0-1 likelihood of reaching this stage
+    triggers: list[str]  # what would trigger this escalation
+    mitigations: list[str]  # what could prevent it
     involved_countries: list[str]
 
     def to_dict(self) -> dict:
@@ -64,7 +94,7 @@ class EscalationStep:
 class EscalationResult:
     max_likely_stage: int = 1
     max_likely_name: str = "Diplomatic Protest"
-    escalation_score: float = 0.0   # 0-1 composite
+    escalation_score: float = 0.0  # 0-1 composite
     stages: list[EscalationStep] = field(default_factory=list)
     key_drivers: list[str] = field(default_factory=list)
     de_escalation_options: list[str] = field(default_factory=list)
@@ -84,24 +114,53 @@ class EscalationResult:
 
 _TRIGGERS = {
     1: ["Formal protest lodged at UN or through bilateral channels", "Public statements condemning the action"],
-    2: ["Sanctions on involved entities", "Trade restrictions on Arctic-related goods", "Suspension of bilateral agreements"],
-    3: ["Deployment of naval vessels to contested waters", "FONOP in disputed maritime zones", "Coast guard interdiction operations"],
-    4: ["Military exercises near border areas", "Air defense zone declarations", "Mobilization of Arctic-capable forces"],
+    2: [
+        "Sanctions on involved entities",
+        "Trade restrictions on Arctic-related goods",
+        "Suspension of bilateral agreements",
+    ],
+    3: [
+        "Deployment of naval vessels to contested waters",
+        "FONOP in disputed maritime zones",
+        "Coast guard interdiction operations",
+    ],
+    4: [
+        "Military exercises near border areas",
+        "Air defense zone declarations",
+        "Mobilization of Arctic-capable forces",
+    ],
     5: ["Vessel seizure or boarding", "Warning shots or use of force against intruders", "Direct military engagement"],
-    6: ["Alliance treaty activation (NATO Art. 5, CSTO)", "Sustained combat operations", "Blockade of strategic waterways"],
+    6: [
+        "Alliance treaty activation (NATO Art. 5, CSTO)",
+        "Sustained combat operations",
+        "Blockade of strategic waterways",
+    ],
 }
 
 _MITIGATIONS = {
     1: ["Engage through Arctic Council dialogue", "Invoke existing bilateral communication channels"],
-    2: ["Offer diplomatic off-ramps", "Propose joint economic development zones", "Request mediation through neutral party"],
+    2: [
+        "Offer diplomatic off-ramps",
+        "Propose joint economic development zones",
+        "Request mediation through neutral party",
+    ],
     3: ["Establish maritime deconfliction protocols", "Propose joint patrols", "Invoke UNCLOS dispute resolution"],
     4: ["Military hotline communications", "Unilateral de-escalation gestures", "Third-party mediation offers"],
-    5: ["Immediate ceasefire proposals", "UN Security Council emergency session", "Evacuation of non-essential personnel"],
-    6: ["International peacekeeping deployment", "Comprehensive ceasefire agreement", "Strategic arms limitation talks"],
+    5: [
+        "Immediate ceasefire proposals",
+        "UN Security Council emergency session",
+        "Evacuation of non-essential personnel",
+    ],
+    6: [
+        "International peacekeeping deployment",
+        "Comprehensive ceasefire agreement",
+        "Strategic arms limitation talks",
+    ],
 }
 
 
 # ── Core simulation ──────────────────────────────────────────────────
+
 
 def simulate_escalation(
     risk: dict[str, Any] | None = None,
@@ -179,7 +238,11 @@ def simulate_escalation(
         # Determine involved countries for this stage
         involved = list(countries)
         if stage_num >= 4 and conflicts:
-            involved = list(set(involved + [c.get("country_a", "") for c in conflicts] + [c.get("country_b", "") for c in conflicts]))
+            involved = list(
+                set(
+                    involved + [c.get("country_a", "") for c in conflicts] + [c.get("country_b", "") for c in conflicts]
+                )
+            )
             involved = [c for c in involved if c]
 
         step = EscalationStep(
@@ -224,8 +287,10 @@ def simulate_escalation(
 
     log.info(
         "escalation: score=%.2f, max_stage=%d (%s), drivers=%d",
-        result.escalation_score, result.max_likely_stage,
-        result.max_likely_name, len(result.key_drivers),
+        result.escalation_score,
+        result.max_likely_stage,
+        result.max_likely_name,
+        len(result.key_drivers),
     )
 
     return result

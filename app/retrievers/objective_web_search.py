@@ -5,6 +5,7 @@ web searches for objectives that lack curated evidence coverage.
 This directly fills corpus gaps by searching for specific policy topics
 rather than generic scenario text.
 """
+
 import asyncio
 import logging
 from collections import defaultdict
@@ -16,20 +17,54 @@ from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
 
-_OBJECTIVE_STOP_WORDS = frozenset({
-    # Modal/auxiliary verbs — no content value in key term extraction
-    "shall", "should", "would", "could", "might",
-    # Prepositions / conjunctions
-    "under", "within", "through", "between", "against", "during",
-    "after", "before", "about", "across", "along", "toward",
-    "without", "beyond", "despite",
-    # Determiners / pronouns
-    "their", "which", "where", "there", "these", "those",
-    "other", "another", "every", "either",
-    # Participle fillers
-    "being", "having", "making", "taking", "including",
-    "using", "based", "given", "ensure", "support",
-})
+_OBJECTIVE_STOP_WORDS = frozenset(
+    {
+        # Modal/auxiliary verbs — no content value in key term extraction
+        "shall",
+        "should",
+        "would",
+        "could",
+        "might",
+        # Prepositions / conjunctions
+        "under",
+        "within",
+        "through",
+        "between",
+        "against",
+        "during",
+        "after",
+        "before",
+        "about",
+        "across",
+        "along",
+        "toward",
+        "without",
+        "beyond",
+        "despite",
+        # Determiners / pronouns
+        "their",
+        "which",
+        "where",
+        "there",
+        "these",
+        "those",
+        "other",
+        "another",
+        "every",
+        "either",
+        # Participle fillers
+        "being",
+        "having",
+        "making",
+        "taking",
+        "including",
+        "using",
+        "based",
+        "given",
+        "ensure",
+        "support",
+    }
+)
 
 
 def _find_under_evidenced_objectives(
@@ -46,8 +81,8 @@ def _find_under_evidenced_objectives(
 
     for obj in objectives:
         obj_text = obj.get("objective_text", "").lower()
-        agency = obj.get("agency", "")
-        country = obj.get("country", "")
+        obj.get("agency", "")
+        obj.get("country", "")
 
         # Check how many evidence chunks mention key terms from this objective
         # Extract content words only — skip common stop words and short tokens
@@ -67,11 +102,13 @@ def _find_under_evidenced_objectives(
 
         # If fewer than 2 chunks match, this objective is under-evidenced
         if match_count < 2:
-            under_evidenced.append({
-                "objective": obj,
-                "match_count": match_count,
-                "key_terms": key_terms,
-            })
+            under_evidenced.append(
+                {
+                    "objective": obj,
+                    "match_count": match_count,
+                    "key_terms": key_terms,
+                }
+            )
 
     # Sort by match_count ascending (least evidence first)
     under_evidenced.sort(key=lambda x: x["match_count"])
@@ -107,9 +144,7 @@ async def objective_aware_web_search(
     Uses basic search + advanced extract for best quality on supplemental queries.
     Each query has its own 12s timeout so one slow extract can't kill the whole batch.
     """
-    under_evidenced = _find_under_evidenced_objectives(
-        objectives, evidence_chunks, max_queries=max_queries
-    )
+    under_evidenced = _find_under_evidenced_objectives(objectives, evidence_chunks, max_queries=max_queries)
 
     if not under_evidenced:
         log.info("  ├ Objective-aware search: all objectives have sufficient evidence")
@@ -120,9 +155,7 @@ async def objective_aware_web_search(
     # Build targeted queries + extract country filters
     queries = [_build_objective_query(info) for info in under_evidenced]
     country_filters = [
-        [sanitize_text(info["objective"].get("country", ""))]
-        if info["objective"].get("country")
-        else None
+        [sanitize_text(info["objective"].get("country", ""))] if info["objective"].get("country") else None
         for info in under_evidenced
     ]
 
@@ -135,8 +168,8 @@ async def objective_aware_web_search(
                     allowed_domains,
                     api_key,
                     max_results=5,
-                    keep_top_n=2,            # fewer results = faster
-                    search_depth="basic",     # fast search (supplemental); router maps to "keyword" for Exa
+                    keep_top_n=2,  # fewer results = faster
+                    search_depth="basic",  # fast search (supplemental); router maps to "keyword" for Exa
                     chunks_per_source=2,
                     country_filter=country_filter,
                     enable_highlights=True,
@@ -156,7 +189,8 @@ async def objective_aware_web_search(
 
     if not packs:
         return EvidencePack(
-            sources=[], chunks=[],
+            sources=[],
+            chunks=[],
             diagnostics={"obj_search": "all_failed", "obj_queries": len(queries)},
         )
 

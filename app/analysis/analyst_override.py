@@ -10,6 +10,7 @@ Item 28: Provenance Badges
 Generates provenance badge data for each finding/claim in the report,
 indicating the quality and type of evidence behind it.
 """
+
 from __future__ import annotations
 
 import logging
@@ -22,15 +23,17 @@ log = logging.getLogger(__name__)
 
 # ── Item 28: Provenance Badges ──
 
+
 class ProvenanceBadge(str, Enum):
     """Evidence provenance badges for report findings."""
-    OFFICIAL_PRIMARY = "official_primary"      # Green: Official government primary source
-    OFFICIAL_ADJACENT = "official_adjacent"    # Blue: Official-adjacent source
-    ANALYTICAL = "analytical"                   # Yellow: Think tank / academic analysis
-    NEWS_REPORTING = "news_reporting"           # Orange: News reporting
-    MIXED_SOURCES = "mixed_sources"             # Grey: Mix of source types
-    INSUFFICIENT = "insufficient"               # Red: Weak or no evidence
-    OVERRIDDEN = "overridden"                   # Purple: Analyst override applied
+
+    OFFICIAL_PRIMARY = "official_primary"  # Green: Official government primary source
+    OFFICIAL_ADJACENT = "official_adjacent"  # Blue: Official-adjacent source
+    ANALYTICAL = "analytical"  # Yellow: Think tank / academic analysis
+    NEWS_REPORTING = "news_reporting"  # Orange: News reporting
+    MIXED_SOURCES = "mixed_sources"  # Grey: Mix of source types
+    INSUFFICIENT = "insufficient"  # Red: Weak or no evidence
+    OVERRIDDEN = "overridden"  # Purple: Analyst override applied
 
 
 BADGE_DISPLAY = {
@@ -47,6 +50,7 @@ BADGE_DISPLAY = {
 @dataclass
 class FindingProvenance:
     """Provenance information for a single finding/claim."""
+
     finding_id: str
     badge: ProvenanceBadge
     source_types: list[str] = field(default_factory=list)  # ["primary", "secondary"]
@@ -171,27 +175,31 @@ def generate_provenance_badges(
         avg_conf = sum(confidences) / max(1, len(confidences))
         badge = compute_provenance_badge(evidence_classes, publisher_types, avg_conf)
 
-        provenances.append(FindingProvenance(
-            finding_id=f"finding-{i}",
-            badge=badge,
-            source_types=list(set(publisher_types)),
-            publisher_countries=list(set(publisher_countries)),
-            source_count=len(groundings),
-            avg_confidence=avg_conf,
-            has_official_source=any(pt in ("government_ministry", "military", "io") for pt in publisher_types),
-        ))
+        provenances.append(
+            FindingProvenance(
+                finding_id=f"finding-{i}",
+                badge=badge,
+                source_types=list(set(publisher_types)),
+                publisher_countries=list(set(publisher_countries)),
+                source_count=len(groundings),
+                avg_confidence=avg_conf,
+                has_official_source=any(pt in ("government_ministry", "military", "io") for pt in publisher_types),
+            )
+        )
 
     return provenances
 
 
 # ── Item 29: Analyst Override ──
 
+
 @dataclass
 class AnalystOverride:
     """A single analyst override on a pipeline output."""
+
     override_id: str
-    target_type: str     # "confidence" | "risk_dimension" | "finding" | "verdict" | "risk_level"
-    target_id: str       # e.g., "assessment-5", "risk.sovereignty", "finding-2"
+    target_type: str  # "confidence" | "risk_dimension" | "finding" | "verdict" | "risk_level"
+    target_id: str  # e.g., "assessment-5", "risk.sovereignty", "finding-2"
     original_value: Any
     override_value: Any
     reason: str

@@ -22,6 +22,7 @@ N_BINS = 10
 @dataclass
 class CalibrationBin:
     """A single bin in a calibration diagram."""
+
     bin_start: float
     bin_end: float
     mean_confidence: float
@@ -41,13 +42,14 @@ class CalibrationBin:
 @dataclass
 class CalibrationReport:
     """Full calibration analysis for a set of assessments."""
+
     total_assessments: int = 0
     bins: list[CalibrationBin] = field(default_factory=list)
     expected_calibration_error: float = 0.0  # ECE: weighted avg |conf - acc| across bins
-    max_calibration_error: float = 0.0       # MCE: max |conf - acc| across bins
-    overconfidence_ratio: float = 0.0        # fraction of bins where conf > acc
-    underconfidence_ratio: float = 0.0       # fraction of bins where conf < acc
-    brier_score: float = 0.0                 # mean squared error of confidence
+    max_calibration_error: float = 0.0  # MCE: max |conf - acc| across bins
+    overconfidence_ratio: float = 0.0  # fraction of bins where conf > acc
+    underconfidence_ratio: float = 0.0  # fraction of bins where conf < acc
+    brier_score: float = 0.0  # mean squared error of confidence
     by_verdict: dict = field(default_factory=dict)
     by_country: dict = field(default_factory=dict)
     confidence_stats: dict = field(default_factory=dict)
@@ -159,23 +161,30 @@ def compute_calibration(assessments: list[dict[str, Any]]) -> CalibrationReport:
             bin_pairs = [(c, p) for c, p in pairs if bin_start <= c < bin_end]
 
         if not bin_pairs:
-            report.bins.append(CalibrationBin(
-                bin_start=bin_start, bin_end=bin_end,
-                mean_confidence=bin_start + bin_width / 2,
-                actual_positive_rate=0.0, count=0,
-            ))
+            report.bins.append(
+                CalibrationBin(
+                    bin_start=bin_start,
+                    bin_end=bin_end,
+                    mean_confidence=bin_start + bin_width / 2,
+                    actual_positive_rate=0.0,
+                    count=0,
+                )
+            )
             continue
 
         mean_conf_bin = sum(c for c, _ in bin_pairs) / len(bin_pairs)
         actual_rate = sum(p for _, p in bin_pairs) / len(bin_pairs)
         gap = abs(mean_conf_bin - actual_rate)
 
-        report.bins.append(CalibrationBin(
-            bin_start=bin_start, bin_end=bin_end,
-            mean_confidence=mean_conf_bin,
-            actual_positive_rate=actual_rate,
-            count=len(bin_pairs),
-        ))
+        report.bins.append(
+            CalibrationBin(
+                bin_start=bin_start,
+                bin_end=bin_end,
+                mean_confidence=mean_conf_bin,
+                actual_positive_rate=actual_rate,
+                count=len(bin_pairs),
+            )
+        )
 
         # ECE contribution (weighted by bin size)
         ece_sum += (len(bin_pairs) / n_total) * gap
@@ -200,9 +209,12 @@ def compute_calibration(assessments: list[dict[str, Any]]) -> CalibrationReport:
 
     log.info(
         "calibration: %d assessments, ECE=%.4f, MCE=%.4f, Brier=%.4f, overconf=%.0f%%, underconf=%.0f%%",
-        len(assessments), report.expected_calibration_error,
-        report.max_calibration_error, report.brier_score,
-        report.overconfidence_ratio * 100, report.underconfidence_ratio * 100,
+        len(assessments),
+        report.expected_calibration_error,
+        report.max_calibration_error,
+        report.brier_score,
+        report.overconfidence_ratio * 100,
+        report.underconfidence_ratio * 100,
     )
 
     return report

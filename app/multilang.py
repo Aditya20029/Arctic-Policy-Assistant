@@ -20,13 +20,172 @@ log = logging.getLogger(__name__)
 
 # Common stop words per Arctic language for heuristic detection
 _STOP_WORDS: dict[str, set[str]] = {
-    "en": {"the", "and", "of", "to", "in", "is", "for", "that", "with", "on", "as", "are", "by", "this", "an", "be", "or", "from", "at", "was", "not", "but", "have", "has"},
-    "ru": {"и", "в", "на", "с", "что", "не", "по", "для", "как", "из", "это", "от", "но", "за", "все", "его", "она", "они", "так", "было", "бы", "быть", "уже"},
-    "no": {"og", "i", "er", "det", "en", "for", "av", "på", "som", "med", "til", "den", "har", "at", "ikke", "fra", "om", "vi", "kan", "var", "de", "skal"},
-    "da": {"og", "i", "er", "det", "en", "for", "af", "på", "som", "med", "til", "den", "har", "at", "ikke", "fra", "om", "vi", "kan", "var", "de", "skal"},
-    "sv": {"och", "i", "att", "en", "det", "som", "för", "av", "med", "den", "har", "på", "är", "till", "var", "från", "om", "inte", "kan", "ett", "vi"},
-    "fi": {"ja", "on", "ei", "se", "että", "kun", "tai", "niin", "mutta", "oli", "ovat", "ole", "hän", "tämä", "kuin", "myös", "nyt", "voi", "sen", "olla", "jos"},
-    "is": {"og", "er", "að", "í", "sem", "en", "um", "til", "var", "við", "það", "ekki", "með", "hafa", "frá", "hún", "hann", "vera", "þetta"},
+    "en": {
+        "the",
+        "and",
+        "of",
+        "to",
+        "in",
+        "is",
+        "for",
+        "that",
+        "with",
+        "on",
+        "as",
+        "are",
+        "by",
+        "this",
+        "an",
+        "be",
+        "or",
+        "from",
+        "at",
+        "was",
+        "not",
+        "but",
+        "have",
+        "has",
+    },
+    "ru": {
+        "и",
+        "в",
+        "на",
+        "с",
+        "что",
+        "не",
+        "по",
+        "для",
+        "как",
+        "из",
+        "это",
+        "от",
+        "но",
+        "за",
+        "все",
+        "его",
+        "она",
+        "они",
+        "так",
+        "было",
+        "бы",
+        "быть",
+        "уже",
+    },
+    "no": {
+        "og",
+        "i",
+        "er",
+        "det",
+        "en",
+        "for",
+        "av",
+        "på",
+        "som",
+        "med",
+        "til",
+        "den",
+        "har",
+        "at",
+        "ikke",
+        "fra",
+        "om",
+        "vi",
+        "kan",
+        "var",
+        "de",
+        "skal",
+    },
+    "da": {
+        "og",
+        "i",
+        "er",
+        "det",
+        "en",
+        "for",
+        "af",
+        "på",
+        "som",
+        "med",
+        "til",
+        "den",
+        "har",
+        "at",
+        "ikke",
+        "fra",
+        "om",
+        "vi",
+        "kan",
+        "var",
+        "de",
+        "skal",
+    },
+    "sv": {
+        "och",
+        "i",
+        "att",
+        "en",
+        "det",
+        "som",
+        "för",
+        "av",
+        "med",
+        "den",
+        "har",
+        "på",
+        "är",
+        "till",
+        "var",
+        "från",
+        "om",
+        "inte",
+        "kan",
+        "ett",
+        "vi",
+    },
+    "fi": {
+        "ja",
+        "on",
+        "ei",
+        "se",
+        "että",
+        "kun",
+        "tai",
+        "niin",
+        "mutta",
+        "oli",
+        "ovat",
+        "ole",
+        "hän",
+        "tämä",
+        "kuin",
+        "myös",
+        "nyt",
+        "voi",
+        "sen",
+        "olla",
+        "jos",
+    },
+    "is": {
+        "og",
+        "er",
+        "að",
+        "í",
+        "sem",
+        "en",
+        "um",
+        "til",
+        "var",
+        "við",
+        "það",
+        "ekki",
+        "með",
+        "hafa",
+        "frá",
+        "hún",
+        "hann",
+        "vera",
+        "þetta",
+    },
 }
 
 # Character-based detection for Cyrillic (Russian)
@@ -52,9 +211,10 @@ SUPPORTED_LANGUAGES = {
 @dataclass
 class LanguageDetection:
     """Language detection result for a text segment."""
-    language: str           # ISO 639-1 code
+
+    language: str  # ISO 639-1 code
     language_name: str
-    confidence: float       # 0-1
+    confidence: float  # 0-1
     is_english: bool
     char_indicators: list[str] = field(default_factory=list)
 
@@ -71,6 +231,7 @@ class LanguageDetection:
 @dataclass
 class IngestionReport:
     """Report on multi-language ingestion analysis."""
+
     total_chunks: int = 0
     by_language: dict = field(default_factory=dict)
     non_english_count: int = 0
@@ -88,6 +249,7 @@ class IngestionReport:
 
 
 # ── Detection logic ──────────────────────────────────────────────────
+
 
 def detect_language(text: str) -> LanguageDetection:
     """Detect the language of a text segment using heuristic analysis.
@@ -116,7 +278,7 @@ def detect_language(text: str) -> LanguageDetection:
 
     nordic_chars = len(_NORDIC_CHARS.findall(text))
     swedish_chars = len(_SWEDISH_CHARS.findall(text))
-    finnish_chars = len(_FINNISH_CHARS.findall(text))
+    len(_FINNISH_CHARS.findall(text))
 
     # 2. Stop word frequency analysis
     scores: dict[str, float] = {}
@@ -197,13 +359,15 @@ def analyze_corpus_languages(chunks: list[dict[str, Any]]) -> IngestionReport:
 
         if not detection.is_english:
             report.non_english_count += 1
-            report.language_details.append({
-                "chunk_index": i,
-                "chunk_id": chunk.get("chunk_id", ""),
-                "source_id": chunk.get("source_id", ""),
-                "language": detection.to_dict(),
-                "text_preview": text[:100],
-            })
+            report.language_details.append(
+                {
+                    "chunk_index": i,
+                    "chunk_id": chunk.get("chunk_id", ""),
+                    "source_id": chunk.get("source_id", ""),
+                    "language": detection.to_dict(),
+                    "text_preview": text[:100],
+                }
+            )
 
     report.by_language = {
         lang: {"count": count, "name": SUPPORTED_LANGUAGES.get(lang, lang)}
@@ -213,7 +377,8 @@ def analyze_corpus_languages(chunks: list[dict[str, Any]]) -> IngestionReport:
 
     log.info(
         "multilang: %d chunks, %d non-English (%.1f%%), languages: %s",
-        report.total_chunks, report.non_english_count,
+        report.total_chunks,
+        report.non_english_count,
         report.non_english_ratio * 100,
         ", ".join(f"{k}:{v}" for k, v in lang_counts.items()),
     )
