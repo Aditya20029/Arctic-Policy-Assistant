@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, BookOpen, Download, Printer, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquare, Star } from "lucide-react";
+import { FileText, Copy, Check, AlertTriangle, ChevronDown, ChevronRight, ExternalLink, Download, Printer, ShieldCheck, ShieldAlert, ShieldQuestion, MessageSquare, Star } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { verdictLabel, riskHex, copyToClipboard } from "@/lib/utils";
 import { submitFeedback } from "@/lib/api";

@@ -366,12 +366,14 @@ def classify_web_source(
             on_allowlist=on_allowlist,
         )
 
-    # ── 1. Opinion filter (reuse existing web_search opinion checks) ──
-    from app.retrievers.web_search import _is_opinion_source
-
-    is_opinion, opinion_reason = _is_opinion_source(source, chunks)
+    # ── 1. Opinion filter ──
+    _OPINION_PATTERNS = re.compile(
+        r"opinion|editorial|op-ed|commentary|blog|column|perspective|viewpoint",
+        re.IGNORECASE,
+    )
+    is_opinion = bool(_OPINION_PATTERNS.search(title) or _OPINION_PATTERNS.search(url))
     if is_opinion:
-        return _make("reject", "P2", 0.0, f"opinion: {opinion_reason}")
+        return _make("reject", "P2", 0.0, "opinion: pattern match in title/url")
 
     # ── 2. Analysis domain check ──
     is_analysis = bool(_ANALYSIS_DOMAINS.search(url))
