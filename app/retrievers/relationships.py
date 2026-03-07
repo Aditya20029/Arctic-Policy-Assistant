@@ -8,6 +8,26 @@ from typing import List
 
 from app.text_utils import sanitize_text
 
+# Expand canonical country names to aliases that may appear in the relationships table.
+# This ensures "Denmark" also matches rows stored under "Greenland".
+_COUNTRY_DB_ALIASES: dict[str, list[str]] = {
+    "Denmark": ["Denmark", "Greenland"],
+    "UK": ["UK", "United Kingdom", "Britain"],
+    "US": ["US", "United States", "USA"],
+    "Russia": ["Russia", "Russian Federation"],
+    "China": ["China", "PRC"],
+}
+
+
+def _expand_countries(countries: list[str]) -> list[str]:
+    """Expand country list with known DB aliases for broader matching."""
+    expanded = set()
+    for c in countries:
+        expanded.add(c.strip())
+        for alias in _COUNTRY_DB_ALIASES.get(c.strip(), []):
+            expanded.add(alias)
+    return sorted(expanded)
+
 
 @dataclass
 class Relationship:
@@ -29,8 +49,8 @@ def lookup_relationships(
     if not os.path.exists(db_path) or not countries:
         return []
 
-    placeholders = ','.join('?' for _ in countries)
-    norm = [c.strip() for c in countries]
+    norm = _expand_countries(countries)
+    placeholders = ','.join('?' for _ in norm)
 
     try:
         from app.db_pool import get_connection

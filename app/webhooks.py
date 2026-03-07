@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app.config import CURATED_DB_PATH
+from app.config import OPS_DB_PATH
 
 log = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def _ensure_table(con: sqlite3.Connection) -> None:
 
 def _get_con() -> sqlite3.Connection:
     from app.db_pool import get_connection
-    con = get_connection(CURATED_DB_PATH)
+    con = get_connection(OPS_DB_PATH)
     _ensure_table(con)
     return con
 
@@ -142,7 +142,7 @@ def register_webhook(
 
 def list_webhooks() -> list[dict]:
     """List all registered webhooks."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return []
     try:
         con = _get_con()
@@ -170,7 +170,7 @@ def list_webhooks() -> list[dict]:
 
 def get_webhook(webhook_id: str, *, include_secret: bool = False) -> dict | None:
     """Get a single webhook by ID. Secret is excluded by default."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return None
     try:
         con = _get_con()
@@ -201,7 +201,7 @@ def get_webhook(webhook_id: str, *, include_secret: bool = False) -> dict | None
 
 def update_webhook(webhook_id: str, active: bool | None = None, events: list[str] | None = None, url: str | None = None) -> bool:
     """Update webhook settings."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return False
     try:
         con = _get_con()
@@ -237,7 +237,7 @@ def update_webhook(webhook_id: str, active: bool | None = None, events: list[str
 
 def delete_webhook(webhook_id: str) -> bool:
     """Delete a webhook."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return False
     try:
         con = _get_con()
@@ -261,7 +261,7 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
 
     Returns list of delivery results: [{webhook_id, status_code, error}]
     """
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return []
 
     results: list[dict] = []

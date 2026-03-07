@@ -16,6 +16,7 @@ from langfuse import observe
 
 from app.llm.client import get_openai_client, record_usage, extract_response_text, llm_call_with_retry
 from app.text_utils import sanitize_chunk, safe_truncate
+from app.evidence import ClaimGrounding, find_span_in_chunk
 from app.evidence_gap import (
     EvidenceGap,
     GAP_SOURCE_FINDINGS_CORRECTION,
@@ -73,7 +74,7 @@ def _extract_claims(report: dict) -> list[str]:
                 if len(text) > 20:
                     claims.append(text)
 
-    return claims[:20]
+    return claims[:15]
 
 
 # ── Numerical claim validation (#12) ──
@@ -225,22 +226,24 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
             evidence.append({
                 "source_id": c.source_id,
                 "chunk_id": c.chunk_id,
-                "text": safe_truncate(sanitize_chunk(c.text), 600),
+                "text": safe_truncate(sanitize_chunk(c.text), 500),
                 "source_perspective": _persp_map.get(c.source_id, "unknown"),
             })
             seen_chunk_ids.add(c.chunk_id)
+        if len(evidence) >= 15:
+            break
 
     # Then: fill with top reranked chunks for broader context
-    for c in pack.chunks[:25]:
+    for c in pack.chunks[:20]:
         if c.chunk_id not in seen_chunk_ids:
             evidence.append({
                 "source_id": c.source_id,
                 "chunk_id": c.chunk_id,
-                "text": safe_truncate(sanitize_chunk(c.text), 600),
+                "text": safe_truncate(sanitize_chunk(c.text), 500),
                 "source_perspective": _persp_map.get(c.source_id, "unknown"),
             })
             seen_chunk_ids.add(c.chunk_id)
-        if len(evidence) >= 20:
+        if len(evidence) >= 15:
             break
 
     return evidence
@@ -296,6 +299,256 @@ AUDIT_SCHEMA = {
 }
 
 
+# ── Phase 1.5: Claim-to-span grounding ──
+
+GROUNDING_PROMPT = """You are a claim-to-evidence grounding engine for legal intelligence reports.
+
+Given a list of claims from a legal analysis report and evidence excerpts, for EACH claim:
+1. Identify the BEST supporting evidence chunk (source_id/chunk_id)
+2. Extract the EXACT supporting text span from that chunk (verbatim, 10-80 words)
+3. Classify the support type
+
+SUPPORT TYPES:
+- SUPPORTS: The evidence directly supports the claim (same fact, same conclusion)
+- PARTIALLY_SUPPORTS: Evidence supports the general topic but not the specific detail
+- CONTRADICTS: Evidence directly contradicts the claim
+- UNRELATED: No relevant evidence found for this claim
+
+RULES:
+- span_text MUST be a verbatim excerpt from the evidence chunk — do NOT paraphrase
+- If no evidence supports the claim, use source_id="" and chunk_id="" with support_type="UNRELATED"
+- Prefer primary/official sources over secondary when multiple chunks support a claim
+- confidence should reflect how strongly the span supports the claim (0.0-1.0)
+
+Return ONLY JSON matching the schema.""".strip()
+
+GROUNDING_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "groundings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "claim_index": {"type": "integer"},
+                    "source_id": {"type": "string", "description": "Source ID of the best supporting chunk"},
+                    "chunk_id": {"type": "string", "description": "Chunk ID of the best supporting chunk"},
+                    "span_text": {"type": "string", "description": "Verbatim excerpt from the chunk supporting the claim (10-80 words)"},
+                    "support_type": {
+                        "type": "string",
+                        "enum": ["SUPPORTS", "PARTIALLY_SUPPORTS", "CONTRADICTS", "UNRELATED"],
+                    },
+                    "confidence": {"type": "number", "description": "0.0-1.0 confidence in this grounding"},
+                },
+                "required": ["claim_index", "source_id", "chunk_id", "span_text", "support_type", "confidence"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["groundings"],
+    "additionalProperties": False,
+}
+
+
+@observe(name="claim-grounding")
+async def ground_claims(
+    openai_key: str,
+    report: dict,
+    pack,
+    model: str = "gpt-5-nano",
+) -> list[ClaimGrounding]:
+    """Ground each claim in the report to specific evidence spans.
+
+    Extracts claims from BLUF + key_findings + authorities and maps each
+    to the best-matching evidence chunk with character-level offsets.
+
+    Returns list of ClaimGrounding objects for the pipeline output.
+    """
+    claims = _extract_claims(report)
+    if not claims:
+        return []
+
+    evidence = _build_audit_evidence(report, pack)
+    if not evidence:
+        return [
+            ClaimGrounding(
+                claim_id=f"claim_{i}", claim_text=c,
+                source_id="", chunk_id="",
+                support_type="UNRELATED", confidence=0.0,
+                report_section=_claim_section(i, report),
+                report_index=_claim_section_index(i, report),
+            )
+            for i, c in enumerate(claims)
+        ]
+
+    # Build user message
+    claims_text = "\n".join(f"[{i}] {c}" for i, c in enumerate(claims))
+    evidence_text = "\n\n".join(
+        f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence
+    )
+    user_text = f"CLAIMS TO GROUND:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
+
+    client = get_openai_client(openai_key)
+
+    try:
+        resp = await llm_call_with_retry(lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": GROUNDING_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": "low"},
+            max_output_tokens=3000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "claim_grounding",
+                    "strict": True,
+                    "schema": GROUNDING_SCHEMA,
+                }
+            },
+        ))
+
+        record_usage(resp, model)
+        raw = extract_response_text(resp)
+        parsed = json.loads(raw)
+    except Exception as e:
+        log.warning("claim grounding: LLM call failed (%s), returning SKIPPED for %d claims", e, len(claims))
+        return [
+            ClaimGrounding(
+                claim_id=f"claim_{i}", claim_text=c,
+                source_id="", chunk_id="",
+                support_type="SKIPPED", confidence=0.0,
+                report_section=_claim_section(i, report),
+                report_index=_claim_section_index(i, report),
+            )
+            for i, c in enumerate(claims)
+        ]
+
+    # Build chunk text lookup for span offset computation
+    _chunk_texts: dict[str, str] = {}
+    for c in pack.chunks:
+        _chunk_texts[c.chunk_id] = c.text
+
+    # Convert LLM groundings to ClaimGrounding objects
+    grounded_indices: set[int] = set()
+    groundings: list[ClaimGrounding] = []
+    for g in parsed.get("groundings", []):
+        idx = g.get("claim_index", -1)
+        if idx < 0 or idx >= len(claims):
+            continue
+
+        source_id = g.get("source_id", "")
+        chunk_id = g.get("chunk_id", "")
+        span_text = g.get("span_text", "")
+        support_type = g.get("support_type", "UNRELATED")
+        confidence = g.get("confidence", 0.0)
+
+        # Compute character offsets by finding span in chunk text
+        start_char, end_char = None, None
+        if chunk_id and span_text:
+            chunk_text = _chunk_texts.get(chunk_id, "")
+            if chunk_text:
+                start_char, end_char = find_span_in_chunk(chunk_text, span_text)
+
+        grounded_indices.add(idx)
+        groundings.append(ClaimGrounding(
+            claim_id=f"claim_{idx}",
+            claim_text=claims[idx],
+            source_id=source_id,
+            chunk_id=chunk_id,
+            span_text=span_text,
+            start_char=start_char,
+            end_char=end_char,
+            support_type=support_type,
+            confidence=confidence,
+            report_section=_claim_section(idx, report),
+            report_index=_claim_section_index(idx, report),
+        ))
+
+    # Fill SKIPPED for any claims the LLM didn't cover (partial response)
+    for i, c in enumerate(claims):
+        if i not in grounded_indices:
+            groundings.append(ClaimGrounding(
+                claim_id=f"claim_{i}", claim_text=c,
+                source_id="", chunk_id="",
+                support_type="SKIPPED", confidence=0.0,
+                report_section=_claim_section(i, report),
+                report_index=_claim_section_index(i, report),
+            ))
+
+    _skipped = sum(1 for g in groundings if g.support_type == "SKIPPED")
+    log.info(
+        "claim_grounding: %d claims, %d SUPPORTS, %d PARTIAL, %d UNRELATED, %d SKIPPED",
+        len(groundings),
+        sum(1 for g in groundings if g.support_type == "SUPPORTS"),
+        sum(1 for g in groundings if g.support_type == "PARTIALLY_SUPPORTS"),
+        sum(1 for g in groundings if g.support_type == "UNRELATED"),
+        _skipped,
+    )
+
+    return groundings
+
+
+def _claim_section(claim_index: int, report: dict) -> str:
+    """Determine which report section a claim belongs to based on its index."""
+    bluf = report.get("bluf", "") or ""
+    bluf_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+
+    if claim_index < bluf_count:
+        return "bluf"
+
+    findings = report.get("key_findings", []) or []
+    findings_start = bluf_count
+    findings_end = findings_start + len(findings)
+
+    if findings_start <= claim_index < findings_end:
+        return "key_finding"
+
+    actions = report.get("recommended_actions", []) or []
+    actions_start = findings_end
+    actions_end = actions_start + len([a for a in actions if isinstance(a, dict) and len((a.get("legal_basis", "") or "").strip()) > 20])
+
+    if actions_start <= claim_index < actions_end:
+        return "recommended_action"
+
+    return "authority"
+
+
+def _claim_section_index(claim_index: int, report: dict) -> int:
+    """Compute the index within the claim's report section."""
+    bluf = report.get("bluf", "") or ""
+    bluf_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+
+    if claim_index < bluf_count:
+        return claim_index
+
+    findings = report.get("key_findings", []) or []
+    findings_start = bluf_count
+
+    if claim_index >= findings_start and claim_index < findings_start + len(findings):
+        return claim_index - findings_start
+
+    return max(0, claim_index - findings_start - len(findings))
+
+
+def grounding_to_dict(g: ClaimGrounding) -> dict:
+    """Serialize a ClaimGrounding to a JSON-safe dict for API output."""
+    return {
+        "claim_id": g.claim_id,
+        "claim_text": g.claim_text,
+        "source_id": g.source_id,
+        "chunk_id": g.chunk_id,
+        "span_text": g.span_text,
+        "start_char": g.start_char,
+        "end_char": g.end_char,
+        "support_type": g.support_type,
+        "confidence": g.confidence,
+        "report_section": g.report_section,
+        "report_index": g.report_index,
+    }
+
+
 @observe(name="claim-audit")
 async def audit_claims(
     openai_key: str,
@@ -343,8 +596,8 @@ async def audit_claims(
             {"role": "system", "content": AUDIT_PROMPT},
             {"role": "user", "content": user_text},
         ],
-        reasoning={"effort": "minimal"},
-        max_output_tokens=1500,
+        reasoning={"effort": "low"},
+        max_output_tokens=2500,
         text={
             "format": {
                 "type": "json_schema",
@@ -482,8 +735,8 @@ async def rewrite_bluf_supported_only(
             {"role": "system", "content": REWRITE_PROMPT},
             {"role": "user", "content": user_text},
         ],
-        reasoning={"effort": "minimal"},
-        max_output_tokens=800,
+        reasoning={"effort": "low"},
+        max_output_tokens=1000,
         text={
             "format": {
                 "type": "json_schema",
@@ -515,12 +768,19 @@ async def rewrite_bluf_supported_only(
 _FINDING_TAG_RE = re.compile(r'^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*', re.IGNORECASE)
 
 
-def correct_unsupported_findings(report: dict, audit_result: dict) -> dict:
+def correct_unsupported_findings(
+    report: dict,
+    audit_result: dict,
+    original_bluf_sentence_count: int | None = None,
+) -> dict:
     """Re-tag NOT_SUPPORTED key_findings to [GAP] and move to legal_caveats.
 
     Uses the claim index mapping from _extract_claims():
     - Indices 0..N-1 = BLUF sentences (handled by rewrite_bluf_supported_only)
     - Indices N..N+5 = key_findings[0..5]
+
+    IMPORTANT: ``original_bluf_sentence_count`` must reflect the BLUF that was
+    audited (before any corrective rewrite), otherwise finding indices shift.
 
     Deterministic — no LLM call.
 
@@ -536,9 +796,13 @@ def correct_unsupported_findings(report: dict, audit_result: dict) -> dict:
     if not verdicts or not findings:
         return {"findings_corrected": 0, "findings_moved_to_gaps": []}
 
-    # Compute BLUF sentence count to map claim indices to key_findings
-    bluf = report.get("bluf", "") or ""
-    bluf_sentence_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+    # Use the caller-supplied count (from the *original* BLUF that was audited)
+    # to correctly map claim indices → key_findings indices.
+    if original_bluf_sentence_count is not None:
+        bluf_sentence_count = original_bluf_sentence_count
+    else:
+        bluf = report.get("bluf", "") or ""
+        bluf_sentence_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
 
     # Find NOT_SUPPORTED verdicts that map to key_findings (not BLUF)
     unsupported_finding_indices = set()

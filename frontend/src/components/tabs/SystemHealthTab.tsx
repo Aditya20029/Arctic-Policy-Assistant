@@ -167,8 +167,12 @@ export default function SystemHealthTab() {
             label={health?.openai_key === "configured" ? "OpenAI Key OK" : "OpenAI Key Missing"}
           />
           <StatusPill
-            ok={(health?.exa_key === "configured") || false}
-            label={health?.exa_key === "configured" ? "Web Search OK" : "Web Search N/A"}
+            ok={health?.exa_key === "configured" || false}
+            label={
+              health?.exa_key === "configured"
+                ? "Web Search OK (Exa)"
+                : "Web Search N/A"
+            }
           />
           <StatusPill
             ok={!dataStatus?.needs_reingest}

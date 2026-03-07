@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from app.config import CURATED_DB_PATH
+from app.config import OPS_DB_PATH
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def _ensure_table(con: sqlite3.Connection) -> None:
 
 def _get_con() -> sqlite3.Connection:
     from app.db_pool import get_connection
-    con = get_connection(CURATED_DB_PATH)
+    con = get_connection(OPS_DB_PATH)
     _ensure_table(con)
     return con
 
@@ -122,7 +122,7 @@ def list_annotations(
     limit: int = 100,
 ) -> list[dict]:
     """List annotations with optional filters."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return []
     try:
         con = _get_con()
@@ -164,7 +164,7 @@ def list_annotations(
 
 def get_annotation(annotation_id: str) -> dict | None:
     """Get a single annotation."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return None
     try:
         con = _get_con()
@@ -191,7 +191,7 @@ def get_annotation(annotation_id: str) -> dict | None:
 
 def update_annotation(annotation_id: str, text: str | None = None, resolved: bool | None = None, tags: list[str] | None = None, severity: str | None = None) -> bool:
     """Update an annotation."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return False
     try:
         con = _get_con()
@@ -233,7 +233,7 @@ def update_annotation(annotation_id: str, text: str | None = None, resolved: boo
 
 def delete_annotation(annotation_id: str) -> bool:
     """Delete an annotation."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return False
     try:
         con = _get_con()

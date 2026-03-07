@@ -9,6 +9,7 @@ import asyncio
 import logging
 
 from app.evidence import EvidencePack, merge_packs
+from app.config import load_tiered_allowlist
 from app.retrievers.web_search import web_evidence
 from app.text_utils import safe_truncate
 
@@ -111,6 +112,7 @@ async def multi_query_web_search(
     countries: list[str],
     allowed_domains: list[str],
     api_key: str,
+    country_filter: list[str] | None = None,
 ) -> EvidencePack:
     """
     Execute multiple web searches with different queries and merge results.
@@ -124,6 +126,8 @@ async def multi_query_web_search(
     queries = _generate_scenario_queries(scenario_summary, actions, countries)
     log.info("  ├ Multi-query: %d queries generated", len(queries))
 
+    tiered = load_tiered_allowlist()
+
     async def _dual_main_search(query: str) -> EvidencePack | None:
         """Main query: restricted + unrestricted in parallel, merged."""
         try:
@@ -132,8 +136,9 @@ async def multi_query_web_search(
                     query, allowed_domains, api_key,
                     max_results=8, keep_top_n=5,
                     search_depth="advanced", chunks_per_source=3,
-                    include_domains=allowed_domains[:100],
+                    include_domains=tiered.official_primary,
                     enable_highlights=True,
+                    country_filter=country_filter,
                 ),
                 timeout=25.0,
             )
@@ -143,6 +148,7 @@ async def multi_query_web_search(
                     max_results=8, keep_top_n=5,
                     search_depth="advanced", chunks_per_source=3,
                     enable_highlights=True,
+                    country_filter=country_filter,
                 ),
                 timeout=25.0,
             )
@@ -169,6 +175,7 @@ async def multi_query_web_search(
                     query, allowed_domains, api_key,
                     max_results=5, keep_top_n=3,
                     search_depth="basic", chunks_per_source=2,
+                    country_filter=country_filter,
                 ),
                 timeout=15.0,
             )

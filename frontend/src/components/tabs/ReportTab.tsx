@@ -67,6 +67,13 @@ export default function ReportTab() {
         <FeedbackButton data={data} />
       </div>
 
+      {/* BLUF — Bottom Line Up Front */}
+      {data.bluf && (
+        <ReportCard title="BOTTOM LINE UP FRONT" idx={0.8} accentBorder="var(--accent)" copyKey="bluf" data={data} citeTitleMap={citeTitleMap}>
+          <p className="text-xs leading-relaxed text-[var(--text)] font-medium"><CiteLinked text={data.bluf} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} /></p>
+        </ReportCard>
+      )}
+
       {/* Executive Summary */}
       {data.executive_summary && (
         <ReportCard title="EXECUTIVE SUMMARY" idx={1} accentBorder="var(--accent)" copyKey="executive_summary" data={data} citeTitleMap={citeTitleMap}>
@@ -82,6 +89,57 @@ export default function ReportTab() {
               <div key={i} className="flex gap-3">
                 <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[10px] font-bold text-[var(--accent)]">{i + 1}</span>
                 <span className="text-xs leading-relaxed text-[var(--text)]"><CiteLinked text={f} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} /></span>
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Authorities & Constraints */}
+      {(data.authorities_and_constraints || []).length > 0 && (
+        <ReportCard title="APPLICABLE AUTHORITIES & CONSTRAINTS" idx={2.3} accentBorder="var(--accent)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            {(data.authorities_and_constraints || []).map((auth: any, i: number) => (
+              <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[var(--text)]">{typeof auth === "string" ? auth : auth.authority}</span>
+                  {typeof auth === "object" && auth.status && (
+                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${auth.status === "established" ? "bg-emerald-500/10 text-emerald-400" : auth.status === "contested" ? "bg-amber-500/10 text-amber-400" : "bg-blue-500/10 text-blue-400"}`}>{auth.status}</span>
+                  )}
+                </div>
+                {typeof auth === "object" && auth.applies_because && (
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]"><CiteLinked text={auth.applies_because} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} /></p>
+                )}
+                {typeof auth === "object" && auth.constraint && (
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--text)]"><strong>Constraint:</strong> {auth.constraint}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Recommended Actions */}
+      {(data.recommended_actions || []).length > 0 && (
+        <ReportCard title="RECOMMENDED COURSES OF ACTION" idx={2.6} citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            {(data.recommended_actions || []).map((coa: any, i: number) => (
+              <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[10px] font-bold text-[var(--accent)]">{i + 1}</span>
+                  {typeof coa === "object" && coa.risk_level && (
+                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${coa.risk_level === "low" ? "bg-emerald-500/10 text-emerald-400" : coa.risk_level === "high" ? "bg-red-500/10 text-red-400" : "bg-amber-500/10 text-amber-400"}`}>{coa.risk_level} risk</span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--text)]">
+                  <CiteLinked text={typeof coa === "string" ? coa : coa.action || ""} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} />
+                </p>
+                {typeof coa === "object" && coa.legal_basis && (
+                  <p className="mt-1 text-[10px] text-[var(--muted)]"><strong>Legal basis:</strong> <CiteLinked text={coa.legal_basis} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} /></p>
+                )}
+                {typeof coa === "object" && coa.considerations && (
+                  <p className="mt-1 text-[10px] text-[var(--dim)]"><strong>Considerations:</strong> {coa.considerations}</p>
+                )}
               </div>
             ))}
           </div>

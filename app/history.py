@@ -10,7 +10,7 @@ import os
 import time
 import uuid
 
-from app.config import CURATED_DB_PATH
+from app.config import OPS_DB_PATH
 from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
@@ -53,11 +53,11 @@ def save_analysis(
     persona: str = "commander",
 ):
     """Persist a completed analysis result. Non-blocking, never raises."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return
     try:
         from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
+        con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
 
         diag = response.get("diagnostics", {})
@@ -117,11 +117,11 @@ def save_analysis(
 
 def list_analyses(limit: int = 50, offset: int = 0) -> list[dict]:
     """Return recent analyses (metadata only, no full response)."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return []
     try:
         from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
+        con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
 
         rows = con.execute(
@@ -159,11 +159,11 @@ def list_analyses(limit: int = 50, offset: int = 0) -> list[dict]:
 
 def get_analysis(run_id: str) -> dict | None:
     """Return full analysis result for a given run_id."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return None
     try:
         from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
+        con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
 
         row = con.execute(
@@ -184,11 +184,11 @@ def get_analysis(run_id: str) -> dict | None:
 
 def delete_analysis(run_id: str) -> bool:
     """Delete a single history entry. Returns True if deleted."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return False
     try:
         from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
+        con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
         cur = con.execute("DELETE FROM analysis_history WHERE run_id = ?", (run_id,))
         con.commit()
@@ -200,11 +200,11 @@ def delete_analysis(run_id: str) -> bool:
 
 def clear_all() -> int:
     """Clear all history entries. Returns count deleted."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return 0
     try:
         from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
+        con = get_connection(OPS_DB_PATH)
         _ensure_table(con)
         cur = con.execute("DELETE FROM analysis_history")
         con.commit()

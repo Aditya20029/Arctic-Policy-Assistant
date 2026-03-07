@@ -2722,13 +2722,60 @@ def test_correct_unsupported_findings_adds_to_caveats():
 
 
 def test_correct_unsupported_findings_function_signature():
-    """correct_unsupported_findings accepts (report, audit_result)."""
+    """correct_unsupported_findings accepts (report, audit_result, original_bluf_sentence_count)."""
     import inspect
     from app.llm.claim_audit import correct_unsupported_findings
     sig = inspect.signature(correct_unsupported_findings)
     params = list(sig.parameters.keys())
     assert "report" in params
     assert "audit_result" in params
+    assert "original_bluf_sentence_count" in params
+
+
+def test_correct_unsupported_findings_uses_original_bluf_count():
+    """When BLUF is rewritten shorter, original_bluf_sentence_count prevents index shift."""
+    from app.llm.claim_audit import correct_unsupported_findings
+    # Original BLUF had 3 sentences → audited indices: 0,1,2 = BLUF; 3,4 = findings
+    # But BLUF was rewritten to 1 sentence before this function is called
+    report = {
+        "bluf": "Rewritten single sentence.",  # only 1 sentence now
+        "key_findings": [
+            "[LAW] First finding about UNCLOS.",
+            "[POLICY] Second finding about strategy.",
+        ],
+        "legal_caveats": [],
+    }
+    audit_result = {
+        "claim_verdicts": [
+            {"claim_index": 0, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 1, "verdict": "NOT_SUPPORTED", "reason": "removed in rewrite"},
+            {"claim_index": 2, "verdict": "SUPPORTED", "reason": "ok"},
+            {"claim_index": 3, "verdict": "NOT_SUPPORTED", "reason": "no evidence"},  # findings[0]
+            {"claim_index": 4, "verdict": "SUPPORTED", "reason": "ok"},               # findings[1]
+        ],
+    }
+    # WITHOUT fix: bluf has 1 sentence, so finding_idx = 3-1 = 2 (out of bounds!)
+    # and claim_index=1 maps to finding_idx 0, wrongly tagging finding[0]
+    result_wrong = correct_unsupported_findings(
+        {**report, "key_findings": list(report["key_findings"]), "legal_caveats": []},
+        audit_result,
+    )
+    # WITH fix: pass original count of 3
+    report2 = {
+        "bluf": "Rewritten single sentence.",
+        "key_findings": [
+            "[LAW] First finding about UNCLOS.",
+            "[POLICY] Second finding about strategy.",
+        ],
+        "legal_caveats": [],
+    }
+    result_fixed = correct_unsupported_findings(
+        report2, audit_result, original_bluf_sentence_count=3,
+    )
+    # Fixed version: claim_index=3 → finding_idx = 3-3 = 0 → correctly tags findings[0]
+    assert result_fixed["findings_corrected"] == 1
+    assert report2["key_findings"][0].startswith("[GAP]")
+    assert report2["key_findings"][1].startswith("[POLICY]")
 
 
 def test_report_prompt_double_quote_convention():
@@ -3481,18 +3528,11 @@ def test_evidence_gaps_by_source_and_type_counts():
 #  WEB SEARCH PROVIDER ROUTING
 # ═══════════════════════════════════════════════════════════════════════
 
-def test_web_search_provider_config_default():
-    """WEB_SEARCH_PROVIDER defaults to 'exa'."""
-    from app.config import WEB_SEARCH_PROVIDER
-    assert WEB_SEARCH_PROVIDER in ("exa", "tavily"), f"Unexpected provider: {WEB_SEARCH_PROVIDER}"
-
-
-def test_web_search_get_provider_name():
-    """get_provider_name() returns the configured provider."""
+def test_web_search_provider_is_exa():
+    """Web search provider is Exa."""
     from app.retrievers.web_search import get_provider_name, get_web_api_key
-    name = get_provider_name()
-    assert name in ("exa", "tavily")
-    # API key should be non-empty for the active provider
+    assert get_provider_name() == "exa"
+    # API key should be a string
     key = get_web_api_key()
     assert isinstance(key, str)
 

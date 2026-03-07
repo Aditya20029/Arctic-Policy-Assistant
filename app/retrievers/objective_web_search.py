@@ -117,11 +117,17 @@ async def objective_aware_web_search(
 
     log.info("  ├ Objective-aware search: %d under-evidenced objectives found", len(under_evidenced))
 
-    # Build targeted queries
+    # Build targeted queries + extract country filters
     queries = [_build_objective_query(info) for info in under_evidenced]
+    country_filters = [
+        [sanitize_text(info["objective"].get("country", ""))]
+        if info["objective"].get("country")
+        else None
+        for info in under_evidenced
+    ]
 
     # Wrap each query in its own timeout so one slow extract doesn't kill the batch
-    async def _search_with_timeout(query: str, idx: int) -> EvidencePack | None:
+    async def _search_with_timeout(query: str, idx: int, country_filter: list[str] | None) -> EvidencePack | None:
         try:
             return await asyncio.wait_for(
                 web_evidence(
@@ -132,6 +138,8 @@ async def objective_aware_web_search(
                     keep_top_n=2,            # fewer results = faster
                     search_depth="basic",     # fast search (supplemental); router maps to "keyword" for Exa
                     chunks_per_source=2,
+                    country_filter=country_filter,
+                    enable_highlights=True,
                 ),
                 timeout=per_query_timeout,
             )
@@ -141,7 +149,7 @@ async def objective_aware_web_search(
 
     # Execute searches in parallel — each with independent timeout
     results = await asyncio.gather(
-        *[_search_with_timeout(q, i) for i, q in enumerate(queries)]
+        *[_search_with_timeout(q, i, cf) for i, (q, cf) in enumerate(zip(queries, country_filters))]
     )
 
     packs = [r for r in results if r is not None and r.chunks]

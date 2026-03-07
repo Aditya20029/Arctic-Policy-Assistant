@@ -1,0 +1,292 @@
+# Phase 4.3: Official Source Registry / Trust Map
+# Structured mapping of official sources per country and organization.
+# Used at query time to verify evidence authority and flag unofficial sourcing.
+#
+# trust_level: 1.0 = official government primary, 0.8 = official adjacent,
+#              0.6 = recognized analytical, 0.4 = news, 0.2 = opinion/blog
+
+version: "1.0"
+
+# ── Country Official Sources ─────────────────────────────────
+countries:
+  US:
+    official_domains:
+      - state.gov
+      - 2009-2017.state.gov
+      - defense.gov
+      - navy.mil
+      - uscg.mil
+      - whitehouse.gov
+      - congress.gov
+      - energy.gov
+      - noaa.gov
+      - usgs.gov
+      - commerce.gov
+      - justice.gov
+    adjacent_domains:
+      - csis.org
+      - cfr.org
+      - rand.org
+      - brookings.edu
+      - heritage.org
+      - wilsoncenter.org
+    primary_entities:
+      - US Department of State
+      - US Department of Defense
+      - US Navy
+      - US Coast Guard
+      - US Congress
+      - White House
+    policy_domains:
+      - arctic
+      - maritime
+      - defense
+      - foreign_policy
+
+  Russia:
+    official_domains:
+      - kremlin.ru
+      - mid.ru
+      - government.ru
+      - mil.ru
+      - duma.gov.ru
+      - arctic.gov.ru
+    adjacent_domains:
+      - tass.com
+      - rt.com
+      - valdaiclub.com
+    primary_entities:
+      - Russian Federation Government
+      - Russian Ministry of Foreign Affairs
+      - Russian Ministry of Defence
+      - Russian Navy
+      - Rosatom
+    policy_domains:
+      - arctic
+      - maritime
+      - defense
+      - energy
+      - northern_sea_route
+
+  Canada:
+    official_domains:
+      - canada.ca
+      - gc.ca
+      - forces.gc.ca
+      - international.gc.ca
+      - dfo-mpo.gc.ca
+      - rcaanc-cirnac.gc.ca
+    adjacent_domains:
+      - cigionline.org
+      - opencanada.org
+    primary_entities:
+      - Government of Canada
+      - Canadian Armed Forces
+      - Canadian Coast Guard
+      - Global Affairs Canada
+    policy_domains:
+      - arctic
+      - maritime
+      - defense
+      - indigenous
+
+  Norway:
+    official_domains:
+      - regjeringen.no
+      - government.no
+      - forsvaret.no
+      - npolar.no
+      - udi.no
+    adjacent_domains:
+      - fni.no
+      - nupi.no
+      - prio.org
+    primary_entities:
+      - Norwegian Government
+      - Norwegian Ministry of Foreign Affairs
+      - Norwegian Armed Forces
+      - Norwegian Polar Institute
+    policy_domains:
+      - arctic
+      - maritime
+      - defense
+      - svalbard
+
+  Denmark:
+    official_domains:
+      - um.dk
+      - fmn.dk
+      - naalakkersuisut.gl
+      - gov.gl
+    adjacent_domains:
+      - diis.dk
+    primary_entities:
+      - Danish Government
+      - Danish Ministry of Foreign Affairs
+      - Government of Greenland
+    policy_domains:
+      - arctic
+      - greenland
+      - defense
+
+  Finland:
+    official_domains:
+      - valtioneuvosto.fi
+      - government.fi
+      - um.fi
+      - defmin.fi
+    primary_entities:
+      - Finnish Government
+      - Finnish Ministry for Foreign Affairs
+      - Finnish Ministry of Defence
+    policy_domains:
+      - arctic
+      - defense
+      - eu_policy
+
+  Sweden:
+    official_domains:
+      - government.se
+      - riksdagen.se
+      - forsvarsmakten.se
+    primary_entities:
+      - Swedish Government
+      - Swedish Armed Forces
+    policy_domains:
+      - arctic
+      - defense
+      - eu_policy
+
+  Iceland:
+    official_domains:
+      - government.is
+      - mfa.is
+    primary_entities:
+      - Icelandic Government
+      - Icelandic Ministry for Foreign Affairs
+    policy_domains:
+      - arctic
+      - maritime
+      - fisheries
+
+  China:
+    official_domains:
+      - gov.cn
+      - fmprc.gov.cn
+      - mod.gov.cn
+      - xinhuanet.com
+    adjacent_domains:
+      - chinadaily.com.cn
+      - globaltimes.cn
+    primary_entities:
+      - Chinese Government
+      - Chinese Ministry of Foreign Affairs
+      - Chinese Ministry of National Defense
+      - PLA Navy
+    policy_domains:
+      - arctic
+      - polar_silk_road
+      - maritime
+
+  Japan:
+    official_domains:
+      - mofa.go.jp
+      - mod.go.jp
+      - kantei.go.jp
+    primary_entities:
+      - Japanese Government
+      - Japanese Ministry of Foreign Affairs
+    policy_domains:
+      - arctic
+      - maritime
+
+  UK:
+    official_domains:
+      - gov.uk
+      - parliament.uk
+      - royalnavy.mod.uk
+    adjacent_domains:
+      - chathamhouse.org
+      - iiss.org
+      - rusi.org
+    primary_entities:
+      - UK Government
+      - UK Ministry of Defence
+      - Royal Navy
+    policy_domains:
+      - arctic
+      - maritime
+      - defense
+
+# ── International Organizations ──────────────────────────────
+international_organizations:
+  Arctic Council:
+    domains:
+      - arctic-council.org
+    trust_level: 1.0
+    scope:
+      - arctic
+      - governance
+      - environmental
+
+  United Nations:
+    domains:
+      - un.org
+      - imo.org
+      - itlos.org
+      - legal.un.org
+      - icj-cij.org
+    trust_level: 1.0
+    scope:
+      - maritime
+      - legal
+      - treaty
+      - environmental
+
+  NATO:
+    domains:
+      - nato.int
+    trust_level: 1.0
+    scope:
+      - defense
+      - military
+      - security
+
+  European Union:
+    domains:
+      - europa.eu
+      - ec.europa.eu
+      - eeas.europa.eu
+    trust_level: 0.9
+    scope:
+      - arctic
+      - environmental
+      - diplomatic
+
+  CLCS:
+    domains:
+      - un.org
+    trust_level: 1.0
+    scope:
+      - continental_shelf
+      - maritime
+      - legal
+
+# ── Publisher Type Trust Levels ──────────────────────────────
+publisher_type_trust:
+  government_ministry: 1.0
+  military: 0.95
+  parliament: 0.95
+  judiciary: 1.0
+  io: 0.95            # International organization
+  think_tank: 0.65
+  academic: 0.60
+  media: 0.40
+  ngo: 0.50
+  industry: 0.35
+  unknown: 0.20
+
+# ── Evidence Class Trust Levels ──────────────────────────────
+evidence_class_trust:
+  primary: 1.0
+  secondary: 0.55

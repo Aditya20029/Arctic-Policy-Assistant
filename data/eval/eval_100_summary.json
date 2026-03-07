@@ -1,0 +1,345 @@
+{
+  "total": 100,
+  "successes": 100,
+  "errors": 0,
+  "error_types": {},
+  "error_details": [],
+  "timing": {
+    "min_s": 117.52,
+    "max_s": 209.5,
+    "mean_s": 151.57,
+    "median_s": 147.89,
+    "p95_s": 193.34,
+    "total_minutes": 252.6
+  },
+  "report_structure_rates_pct": {
+    "has_bluf": 99.0,
+    "has_exec_summary": 100.0,
+    "has_authorities": 99.0,
+    "has_recommended": 99.0,
+    "has_key_findings": 100.0,
+    "has_decision_matrix": 99.0,
+    "has_legal_caveats": 100.0,
+    "has_evidence_gaps": 100.0
+  },
+  "authority_format": {
+    "total": 497,
+    "objects": 497,
+    "strings": 0,
+    "object_rate_pct": 100.0,
+    "avg_per_report": 5.0
+  },
+  "recommendation_format": {
+    "total": 359,
+    "objects": 359,
+    "strings": 0,
+    "object_rate_pct": 100.0,
+    "avg_per_report": 3.6
+  },
+  "bluf_length": {
+    "min": 567,
+    "max": 1528,
+    "mean": 1095.53,
+    "median": 1096
+  },
+  "exec_summary_length": {
+    "min": 80,
+    "max": 6145,
+    "mean": 4522.42,
+    "median": 4522
+  },
+  "retrieval": {
+    "evidence_chunks": {
+      "min": 8,
+      "max": 64,
+      "mean": 34.3,
+      "median": 34
+    },
+    "objectives_retrieved": {
+      "min": 40,
+      "max": 40,
+      "mean": 40.0,
+      "median": 40
+    },
+    "total_sources": {
+      "min": 6,
+      "max": 24,
+      "mean": 16.16,
+      "median": 16
+    },
+    "tier_mix_totals": {
+      "web": 1616
+    }
+  },
+  "countries_parsed_freq": {
+    "US": 100,
+    "Norway": 100,
+    "Russia": 98,
+    "Canada": 85,
+    "Denmark": 85,
+    "Iceland": 83,
+    "Finland": 80,
+    "Sweden": 80,
+    "UK": 11
+  },
+  "countries_per_run": {
+    "min": 2,
+    "max": 9,
+    "mean": 7.22,
+    "median": 8
+  },
+  "assessments_per_run": {
+    "min": 6,
+    "max": 29,
+    "mean": 19.28,
+    "median": 20
+  },
+  "agency_coverage": {
+    "US": {
+      "runs": 100,
+      "avg_agencies": 3.8,
+      "avg_objectives": 8.8,
+      "top_agencies": {
+        "U.S. Department of Defense": 84,
+        "U.S. Department of State": 61,
+        "EPA": 35,
+        "Coast Guard": 31,
+        "U.S. National Security Council": 31,
+        "NOAA": 27,
+        "(unmapped)": 26,
+        "Treasury": 22,
+        "DOE": 19,
+        "DHS": 18,
+        "DOI": 15,
+        "Arctic Executive Steering Committee": 11,
+        "Commerce Department": 1
+      }
+    },
+    "Russia": {
+      "runs": 88,
+      "avg_agencies": 2.3,
+      "avg_objectives": 4.9,
+      "top_agencies": {
+        "Ministry of Defence": 70,
+        "Ministry of Foreign Affairs": 44,
+        "(unmapped)": 43,
+        "Rosatom State Atomic Energy Corporation": 32,
+        "Ministry of Natural Resources": 9,
+        "Ministry of Transport": 4
+      }
+    },
+    "Norway": {
+      "runs": 84,
+      "avg_agencies": 2.5,
+      "avg_objectives": 3.7,
+      "top_agencies": {
+        "Ministry of Foreign Affairs": 56,
+        "Ministry of Trade and Fisheries": 34,
+        "Ministry of Defence": 30,
+        "Norwegian Coast Guard (Kystvakten)": 24,
+        "Ministry of Climate and Environment": 16,
+        "S\u00e1mediggi": 15,
+        "Norwegian Petroleum Directorate": 14,
+        "(unmapped)": 11,
+        "Governor of Svalbard": 6,
+        "Ministry of Justice": 2
+      }
+    },
+    "Finland": {
+      "runs": 52,
+      "avg_agencies": 1.4,
+      "avg_objectives": 2.9,
+      "top_agencies": {
+        "Ministry of Foreign Affairs": 41,
+        "Finnish Defence Forces": 30,
+        "(unmapped)": 3
+      }
+    },
+    "Canada": {
+      "runs": 39,
+      "avg_agencies": 1.4,
+      "avg_objectives": 1.8,
+      "top_agencies": {
+        "DND": 24,
+        "Global Affairs Canada": 13,
+        "Fisheries and Oceans Canada (DFO)": 6,
+        "Transport Canada": 3,
+        "Canadian Coast Guard": 3,
+        "(unmapped)": 2,
+        "CIRNAC": 2
+      }
+    },
+    "Denmark": {
+      "runs": 24,
+      "avg_agencies": 1.3,
+      "avg_objectives": 1.7,
+      "top_agencies": {
+        "Ministry of Foreign Affairs": 15,
+        "Naalakkersuisut": 11,
+        "Danish Defence": 3,
+        "(unmapped)": 2,
+        "GEUS": 1
+      }
+    },
+    "Sweden": {
+      "runs": 17,
+      "avg_agencies": 1.2,
+      "avg_objectives": 1.2,
+      "top_agencies": {
+        "Ministry of Foreign Affairs": 9,
+        "Swedish Armed Forces": 7,
+        "(unmapped)": 2,
+        "S\u00e1mi Parliament (Samediggi)": 2
+      }
+    },
+    "Iceland": {
+      "runs": 16,
+      "avg_agencies": 1.0,
+      "avg_objectives": 1.1,
+      "top_agencies": {
+        "Ministry of Foreign Affairs": 15,
+        "Arctic Council Chairmanship": 1
+      }
+    },
+    "UK": {
+      "runs": 3,
+      "avg_agencies": 1.0,
+      "avg_objectives": 1.0,
+      "top_agencies": {
+        "Ministry of Defence": 3
+      }
+    }
+  },
+  "risk": {
+    "level_distribution": {
+      "high": 65,
+      "low": 16,
+      "medium": 16,
+      "critical": 3
+    },
+    "score_stats": {
+      "min": 0.03,
+      "max": 0.46,
+      "mean": 0.21,
+      "median": 0.2
+    },
+    "dimension_means": {}
+  },
+  "confidence": {
+    "attribution": {
+      "min": 0.35,
+      "max": 0.35,
+      "mean": 0.35,
+      "median": 0.35
+    },
+    "composite": {
+      "min": 0.26,
+      "max": 0.26,
+      "mean": 0.26,
+      "median": 0.26
+    },
+    "diversity": {
+      "min": 0.2,
+      "max": 0.2,
+      "mean": 0.2,
+      "median": 0.2
+    },
+    "legal_anchor": {
+      "min": 0.2,
+      "max": 0.2,
+      "mean": 0.2,
+      "median": 0.2
+    },
+    "retrieval": {
+      "min": 0.1,
+      "max": 0.1,
+      "mean": 0.1,
+      "median": 0.1
+    },
+    "temporal": {
+      "min": 0.5,
+      "max": 0.5,
+      "mean": 0.5,
+      "median": 0.5
+    }
+  },
+  "claim_groundings": {
+    "total": {
+      "min": 0,
+      "max": 20,
+      "mean": 5.33,
+      "median": 0
+    },
+    "supported": {
+      "min": 0,
+      "max": 7,
+      "mean": 0.43,
+      "median": 0
+    },
+    "support_rate_pct": 8.1
+  },
+  "fairness": {
+    "score_stats": {
+      "min": 0.8,
+      "max": 1.0,
+      "mean": 0.81,
+      "median": 0.8
+    },
+    "runs_with_imbalances": 93,
+    "imbalance_rate_pct": 93.0
+  },
+  "abstention": {
+    "total_decisions": 1100,
+    "triggered": 0,
+    "trigger_rate_pct": 0.0
+  },
+  "trust_levels": {
+    "Weak": 100
+  },
+  "citations": {
+    "min": 8,
+    "max": 17,
+    "mean": 12.49,
+    "median": 12
+  },
+  "policy_graph": {
+    "nodes": {
+      "min": 2,
+      "max": 12,
+      "mean": 7.54,
+      "median": 8
+    },
+    "edges": {
+      "min": 5,
+      "max": 54,
+      "mean": 19.53,
+      "median": 19
+    }
+  },
+  "conflicts_per_run": {
+    "min": 0,
+    "max": 28,
+    "mean": 3.97,
+    "median": 3
+  },
+  "policy_gaps_per_run": {
+    "min": 0,
+    "max": 8,
+    "mean": 3.31,
+    "median": 3
+  },
+  "calibration": {
+    "ece": {
+      "min": 0.03,
+      "max": 0.54,
+      "mean": 0.23,
+      "median": 0.22
+    },
+    "brier_score": {
+      "min": 0.06,
+      "max": 0.47,
+      "mean": 0.2,
+      "median": 0.19
+    }
+  }
+}

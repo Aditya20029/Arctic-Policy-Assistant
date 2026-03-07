@@ -79,6 +79,22 @@ class CountryEvidenceProfile:
         }
 
 
+# Phase 3.2: Contradiction types (more granular than tension_type)
+CONTRADICTION_TYPES = {
+    "territorial_claim": "Overlapping or competing territorial/jurisdictional claims",
+    "treaty_interpretation": "Different interpretations of the same treaty provision",
+    "policy_divergence": "Stated national policies that are mutually incompatible",
+    "resource_competition": "Competing claims over resources (oil, gas, fish, minerals, routes)",
+    "military_posture": "Conflicting military deployments or exercises in contested areas",
+    "legal_framework": "Disagreement over which legal framework applies (e.g. UNCLOS vs domestic law)",
+    "sovereignty_dispute": "Fundamental disagreement over sovereignty or governance",
+    "environmental_standard": "Different standards for environmental protection in shared areas",
+    "navigation_rights": "Competing claims over freedom of navigation or passage rights",
+    "temporal_policy_shift": "One country's current policy contradicts the other's historical position",
+    "unclassified": "Contradiction type could not be determined",
+}
+
+
 @dataclass
 class CrossCountryConflict:
     country_a: str
@@ -94,6 +110,10 @@ class CrossCountryConflict:
     evidence_explanation: str = ""
     country_a_evidence: dict = field(default_factory=dict)
     country_b_evidence: dict = field(default_factory=dict)
+    # ── Phase 3.2: Typed contradiction ──
+    contradiction_type: str = "unclassified"  # See CONTRADICTION_TYPES keys
+    legal_instruments_involved: list[str] = field(default_factory=list)
+    affected_domains: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -109,6 +129,9 @@ class CrossCountryConflict:
             "evidence_explanation": self.evidence_explanation,
             "country_a_evidence": self.country_a_evidence,
             "country_b_evidence": self.country_b_evidence,
+            "contradiction_type": self.contradiction_type,
+            "legal_instruments_involved": self.legal_instruments_involved,
+            "affected_domains": self.affected_domains,
         }
 
 
@@ -334,10 +357,93 @@ def _compute_conflict_confidence(
 # ── Enriched conflict detection ──
 
 
+# ── Phase 3.2: Contradiction type classifier ──
+
+import re as _cd_re
+
+_TERRITORIAL_KW = _cd_re.compile(r'\b(territorial|territory|border|boundary|continental\s+shelf|EEZ|exclusive\s+economic\s+zone|sovereignty|claim|claimant)\b', _cd_re.I)
+_TREATY_KW = _cd_re.compile(r'\b(UNCLOS|treaty|convention|article\s+\d+|interpretation|provision|ratif|accession)\b', _cd_re.I)
+_RESOURCE_KW = _cd_re.compile(r'\b(resource|oil|gas|mineral|fish|shipping|route|trade|commercial|economic\s+zone)\b', _cd_re.I)
+_MILITARY_KW = _cd_re.compile(r'\b(military|naval|icebreaker|vessel|submarine|deployment|exercise|FONOP|patrol|base)\b', _cd_re.I)
+_NAVIGATION_KW = _cd_re.compile(r'\b(navigation|passage|transit|freedom|innocent\s+passage|NSR|Northern\s+Sea\s+Route|Northwest\s+Passage)\b', _cd_re.I)
+_ENVIRONMENTAL_KW = _cd_re.compile(r'\b(environment|pollution|emission|climate|conservation|protected\s+area|Arctic\s+Council)\b', _cd_re.I)
+_SOVEREIGNTY_KW = _cd_re.compile(r'\b(sovereignty|self-determination|independence|autonomy|Greenland|indigenous)\b', _cd_re.I)
+_LEGAL_FRAMEWORK_KW = _cd_re.compile(r'\b(legal\s+framework|domestic\s+law|international\s+law|customary|jurisdiction)\b', _cd_re.I)
+
+
+def _classify_contradiction_type(conflict: CrossCountryConflict, actions: list[dict] | None = None) -> str:
+    """Classify the type of contradiction using keyword analysis of the description and actions."""
+    text = conflict.description.lower()
+    # Also incorporate action domains
+    action_text = ""
+    if actions:
+        action_text = " ".join(a.get("action", "") + " " + a.get("domain", "") for a in actions).lower()
+    combined = text + " " + action_text
+
+    scores: dict[str, int] = {}
+    for ctype, pattern in [
+        ("territorial_claim", _TERRITORIAL_KW),
+        ("treaty_interpretation", _TREATY_KW),
+        ("resource_competition", _RESOURCE_KW),
+        ("military_posture", _MILITARY_KW),
+        ("navigation_rights", _NAVIGATION_KW),
+        ("environmental_standard", _ENVIRONMENTAL_KW),
+        ("sovereignty_dispute", _SOVEREIGNTY_KW),
+        ("legal_framework", _LEGAL_FRAMEWORK_KW),
+    ]:
+        matches = pattern.findall(combined)
+        if matches:
+            scores[ctype] = len(matches)
+
+    if not scores:
+        return "policy_divergence"  # fallback for general policy conflicts
+
+    return max(scores, key=scores.get)
+
+
+def _extract_legal_instruments(conflict: CrossCountryConflict) -> list[str]:
+    """Extract legal instruments mentioned in the conflict description."""
+    text = conflict.description
+    instruments = set()
+
+    # UNCLOS articles
+    for m in _cd_re.finditer(r'UNCLOS\s*(?:Art(?:icle)?\.?\s*(\d+))?', text, _cd_re.I):
+        if m.group(1):
+            instruments.add(f"UNCLOS Art. {m.group(1)}")
+        else:
+            instruments.add("UNCLOS")
+
+    # Other treaties/agreements
+    for m in _cd_re.finditer(r'\b(Svalbard Treaty|Ilulissat Declaration|CLCS|Arctic Council|NATO|Paris Agreement)\b', text, _cd_re.I):
+        instruments.add(m.group(0))
+
+    return sorted(instruments)
+
+
+def _extract_affected_domains(conflict: CrossCountryConflict) -> list[str]:
+    """Extract affected domains from the conflict description."""
+    domains = set()
+    text = conflict.description.lower()
+
+    domain_patterns = {
+        "military": r'\b(military|naval|defense|armed|exercise)\b',
+        "economic": r'\b(economic|trade|resource|shipping|commercial)\b',
+        "legal": r'\b(legal|treaty|law|jurisdiction|sovereignty)\b',
+        "environmental": r'\b(environment|climate|pollution|conservation)\b',
+        "diplomatic": r'\b(diplomatic|negotiation|bilateral|multilateral)\b',
+    }
+    for domain, pat in domain_patterns.items():
+        if _cd_re.search(pat, text, _cd_re.I):
+            domains.add(domain)
+
+    return sorted(domains) if domains else ["general"]
+
+
 def _enrich_conflict(
     conflict: CrossCountryConflict,
     by_country: dict[str, list[dict]],
     source_tiers: dict[str, int] | None = None,
+    actions: list[dict] | None = None,
 ) -> CrossCountryConflict:
     """Add evidence-aware metadata to a detected conflict."""
     profile_a = compute_country_evidence_profile(
@@ -358,6 +464,11 @@ def _enrich_conflict(
     conflict.evidence_explanation = explanation
     conflict.country_a_evidence = profile_a.to_dict()
     conflict.country_b_evidence = profile_b.to_dict()
+
+    # Phase 3.2: Classify contradiction type
+    conflict.contradiction_type = _classify_contradiction_type(conflict, actions)
+    conflict.legal_instruments_involved = _extract_legal_instruments(conflict)
+    conflict.affected_domains = _extract_affected_domains(conflict)
 
     # Adjust severity based on evidence confidence (don't over-claim)
     # If evidence says Insufficient, cap severity at "medium"
@@ -497,9 +608,9 @@ def detect_cross_country_conflicts(
                         citations=list(set(cites))[:4],
                     ))
 
-    # ── Enrich all conflicts with evidence-aware scoring ──
+    # ── Enrich all conflicts with evidence-aware scoring + Phase 3.2 typing ──
     for i, conflict in enumerate(conflicts):
-        conflicts[i] = _enrich_conflict(conflict, by_country, source_tiers)
+        conflicts[i] = _enrich_conflict(conflict, by_country, source_tiers, actions)
 
     confirmed = sum(1 for c in conflicts if c.conflict_confidence_label == "Confirmed")
     tentative = sum(1 for c in conflicts if c.conflict_confidence_label == "Tentative")

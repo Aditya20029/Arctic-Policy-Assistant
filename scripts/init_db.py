@@ -178,6 +178,42 @@ for col in ("etag", "last_modified_header", "discovered_via", "feed_url"):
     except sqlite3.OperationalError:
         pass
 
+# ── Phase 1.1: Source authorship vs subject disambiguation columns ──
+for col, col_type, default in [
+    ("publisher_country", "TEXT", None),
+    ("publisher_entity", "TEXT", None),
+    ("publisher_type", "TEXT", "'unknown'"),
+    ("subject_countries", "TEXT", None),
+    ("authorship_role", "TEXT", "'unknown'"),
+    ("policy_expression_type", "TEXT", "'unknown'"),
+    ("nation_position_strength", "TEXT", "'unknown'"),
+    ("nation_position_confidence", "REAL", None),
+    # Phase 1.2: Evidence classification
+    ("evidence_class", "TEXT", "'secondary'"),
+    ("is_policy_attributable", "INTEGER", "0"),
+    # Phase 1.6: Policy timeline tracking
+    ("effective_date", "TEXT", None),
+    ("supersedes_source_id", "TEXT", None),
+    ("policy_state", "TEXT", "'unclear'"),
+]:
+    try:
+        default_clause = f" DEFAULT {default}" if default else ""
+        cur.execute(f"ALTER TABLE sources ADD COLUMN {col} {col_type}{default_clause}")
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+
+# Indexes for new columns
+for idx_sql in [
+    "CREATE INDEX IF NOT EXISTS idx_sources_publisher_country ON sources(publisher_country)",
+    "CREATE INDEX IF NOT EXISTS idx_sources_publisher_type ON sources(publisher_type)",
+    "CREATE INDEX IF NOT EXISTS idx_sources_evidence_class ON sources(evidence_class)",
+    "CREATE INDEX IF NOT EXISTS idx_sources_policy_state ON sources(policy_state)",
+]:
+    try:
+        cur.execute(idx_sql)
+    except Exception:
+        pass
+
 con.commit()
 con.close()
 print(f"Initialized {CURATED_DB_PATH}")

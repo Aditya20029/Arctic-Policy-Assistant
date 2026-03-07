@@ -1,246 +1,261 @@
-domains:
-- 2009-2017.state.gov
-- 2021-2025.state.gov
-- 2025.minexeurope.com
-- andoyaspace.no
-- arcsar.eu
-- arctic-council.org
-- arctic.review
-- arcticeconomiccouncil.com
-- arcticreview.no
-- arcticyearbook.com
-- assets.nationbuilder.com
-- carnegieendowment.org
-- centerformaritimestrategy.org
-- climaterightsdatabase.com
-- crd.org
-- data.riksdagen.se
-- defence-industry.eu
-- digitalcommons.mainelaw.maine.edu
-- diplomacybeyond.com
-- eeas.europa.eu
-- en.wikipedia.org
-- eu-arctic-forum.org
-- europeanleadershipnetwork.org
-- folkogforsvar.no
-- framsenteret.no
-- govmin.gl
-- grist.org
-- haavind.no
-- home.treasury.gov
-- jsis.washington.edu
-- link.springer.com
-- lup.lub.lu.se
-- maritime-forum.ec.europa.eu
-- media.defense.gov
-- modeldiplomacy.cfr.org
-- mosj.no
-- naalakkersuisut.gl
-- natoassociation.ca
-- naturalgasintel.com
-- nsm.no
-- oaarchive.arctic-council.org
-- ofac.treasury.gov
-- overthecircle.com
-- oxfordenergy.org
-- paartoq.gl
-- polarconnection.org
-- polarjournal.net
-- researchbriefings.files.parliament.uk
-- russiancouncil.ru
-- site.uit.no
-- socialism.com
-- thefishingdaily.com
-- ww2.eagle.org
-- www.aa.com.tr
-- www.arcticcircle.org
-- www.arcticcoastguardforum.com
-- www.arctictoday.com
-- www.arcticwwf.org
-- www.atlanticcouncil.org
-- www.belfercenter.org
-- www.change.org
-- www.cisa.gov
-- www.congress.gov
-- www.cov.com
-- www.cryopolitics.com
-- www.defensenews.com
-- www.dhs.gov
-- www.diis.dk
-- www.doi.gov
-- www.domstol.no
-- www.domstol.se
-- www.earthisland.org
-- www.eeas.europa.eu
-- www.energy.gov
-- www.eurasiareview.com
-- www.europarl.europa.eu
-- www.fmn.dk
-- www.fni.no
-- www.forskningsradet.no
-- www.forsvaret.no
-- www.gc.noaa.gov
-- www.government.se
-- www.greenpeace.org
-- www.hi.no
-- www.highnorthnews.com
-- www.ilo.org
-- www.jstor.org
-- www.marinetraffic.com
-- www.maritime.dot.gov
-- www.murkowski.senate.gov
-- www.nature.com
-- www.naturvardsverket.se
-- www.nefco.int
-- www.nhri.no
-- www.noaa.gov
-- www.npd.no
-- www.ocimf.org
-- www.ohchr.org
-- www.pst.no
-- www.regjeringen.no
-- www.researchgate.net
-- www.reuters.com
-- www.riksrevisionen.se
-- www.sciencedirect.com
-- www.scup.com
-- www.sipri.org
-- www.sodir.no
-- www.state.gov
-- www.stortinget.no
-- www.sysselmesteren.no
-- www.tandfonline.com
-- www.thearcticinstitute.org
-- www.trumanproject.org
-- www.umu.se
-- www.un.org
-- www.usni.org
-- www.voices-ngo.ch
-- www.woodmac.com
-# ── US Military / Defense ──
-- www.uscg.mil
-- www.dco.uscg.mil
-- www.dcms.uscg.mil
-- www.army.mil
-- www.af.mil
-- dod.defense.gov
-- www.dmva.alaska.gov
-# ── US Federal Agencies ──
-- www.gao.gov
-- pubs.usgs.gov
-- www.usgs.gov
-- www.boem.gov
-- www.nsf.gov
-- www.arctic.gov
-- www.federalregister.gov
-- www.cmts.gov
-- www.iarpccollaborations.org
-# ── US Presidential Archives ──
-- trumpwhitehouse.archives.gov
-- bidenwhitehouse.archives.gov
-- www.whitehouse.gov
-- www.presidency.ucsb.edu
-- irp.fas.org
-# ── US Congressional ──
-- www.sullivan.senate.gov
-# ── US Arctic Research / Alaska ──
-- tedstevensarcticcenter.org
-- dot.alaska.gov
-- www.uaf.edu
-# ── UK domains ──
-- www.gov.uk
-- committees.parliament.uk
-- www.royalnavy.mod.uk
-- www.bas.ac.uk
-- www.chathamhouse.org
-- ukdefencejournal.org.uk
-- rusi.org
-# ── China domains ──
-- english.www.gov.cn
-- www.fmprc.gov.cn
-- www.mfa.gov.cn
-- english.mod.gov.cn
-- www.mod.gov.cn
-- eng.chinamil.com.cn
-- ndupress.ndu.edu
-- thediplomat.com
-- www.csis.org
-- jamestown.org
-- www.iiss.org
-- www.nbr.org
-- www.cfr.org
-- www.stimson.org
-# ── Finland domains ──
-- julkaisut.valtioneuvosto.fi
-- um.fi
-- www.defmin.fi
-- www.eduskunta.fi
-- www.lapland.fi
-- www.arcticfinland.fi
-- www.vtt.fi
-- www.helsinki.fi
-- www.bof.fi
-- www.fiia.fi
-- arcticcentre.ulapland.fi
-- www.raja.fi
-# ── Canada domains ──
-- www.rcaanc-cirnac.gc.ca
-- www.canada.ca
-- www.international.gc.ca
-- tc.canada.ca
-- science.ised-isde.canada.ca
-- www.dfo-mpo.gc.ca
-- www.cigionline.org
-- gordonfoundation.ca
-- opencanada.org
-- www.conferenceboard.ca
-# ── Iceland domains ──
-- www.government.is
-- www.lhg.is
-- en.rannis.is
-- www.arcticiceland.is
-- arcticparl.org
-- www.svs.is
-- ams.hi.is
-- sjavarklasinn.is
-# ── Russia (English-language) domains ──
-- en.kremlin.ru
-- mid.ru
-- nsr.rosatom.ru
-- rosatom.ru
-- www.russiamatters.org
-- usnwc.edu
-- www.wilsoncenter.org
-- ecfr.eu
-- www.swp-berlin.org
-- arcticreview.no
-- www.asil.org
-- www.tearline.mil
-# ── Denmark / Greenland supplementary ──
-- um.dk
-- english.stm.dk
-- stm.dk
-- www.forsvaret.dk
-- a76.dk
-- eng.geus.dk
-- polarportal.dk
-- research.dmi.dk
-- cms.polsci.ku.dk
-# ── Treaty / Legal framework ──
-- www.imo.org
-- wwwcdn.imo.org
-- arcticportal.org
-- www.jus.uio.no
-- normlex.ilo.org
-- social.desa.un.org
-- www.ospar.org
-- pame.is
-- www.pame.is
-- www.caff.is
-- www.amap.no
-- eppr.org
-- sdwg.org
-- www.neafc.org
-- eur-lex.europa.eu
-- www.nato.int
-- www.fisheries.noaa.gov
+tiers:
+  official_primary:
+    # ── US Federal Government ──
+    - www.state.gov
+    - 2009-2017.state.gov
+    - 2021-2025.state.gov
+    - www.whitehouse.gov
+    - trumpwhitehouse.archives.gov
+    - bidenwhitehouse.archives.gov
+    - www.congress.gov
+    - www.gao.gov
+    - www.dhs.gov
+    - www.noaa.gov
+    - www.gc.noaa.gov
+    - www.fisheries.noaa.gov
+    - www.doi.gov
+    - www.energy.gov
+    - www.boem.gov
+    - www.nsf.gov
+    - www.arctic.gov
+    - www.federalregister.gov
+    - www.usgs.gov
+    - pubs.usgs.gov
+    - www.maritime.dot.gov
+    - home.treasury.gov
+    # ── US Military / Defense ──
+    - dod.defense.gov
+    - media.defense.gov
+    - www.uscg.mil
+    - www.army.mil
+    - www.af.mil
+    # ── Norway Government ──
+    - www.regjeringen.no
+    - www.stortinget.no
+    - www.forsvaret.no
+    - www.domstol.no
+    - www.pst.no
+    - nsm.no
+    - www.npd.no
+    - www.sodir.no
+    - www.sysselmesteren.no
+    - folkogforsvar.no
+    - www.nhri.no
+    # ── Denmark / Greenland Government ──
+    - um.dk
+    - english.stm.dk
+    - stm.dk
+    - www.forsvaret.dk
+    - govmin.gl
+    - naalakkersuisut.gl
+    - paartoq.gl
+    # ── Sweden Government ──
+    - www.government.se
+    - data.riksdagen.se
+    - www.riksrevisionen.se
+    - www.domstol.se
+    - www.naturvardsverket.se
+    # ── Finland Government ──
+    - julkaisut.valtioneuvosto.fi
+    - um.fi
+    - www.defmin.fi
+    - www.eduskunta.fi
+    - www.raja.fi
+    # ── Iceland Government ──
+    - www.government.is
+    # ── Canada Government ──
+    - www.canada.ca
+    - www.rcaanc-cirnac.gc.ca
+    - www.international.gc.ca
+    - tc.canada.ca
+    - science.ised-isde.canada.ca
+    - www.dfo-mpo.gc.ca
+    # ── UK Government ──
+    - www.gov.uk
+    - committees.parliament.uk
+    - www.royalnavy.mod.uk
+    - researchbriefings.files.parliament.uk
+    # ── China Government ──
+    - english.www.gov.cn
+    - www.fmprc.gov.cn
+    - www.mfa.gov.cn
+    - english.mod.gov.cn
+    - www.mod.gov.cn
+    - eng.chinamil.com.cn
+    # ── Russia Government ──
+    - en.kremlin.ru
+    - mid.ru
+    - nsr.rosatom.ru
+    - rosatom.ru
+    # ── International Organizations / Treaty Bodies ──
+    - arctic-council.org
+    - oaarchive.arctic-council.org
+    - www.un.org
+    - social.desa.un.org
+    - www.imo.org
+    - wwwcdn.imo.org
+    - www.nato.int
+    - www.ilo.org
+    - normlex.ilo.org
+    - www.ohchr.org
+    - www.ospar.org
+    - eur-lex.europa.eu
+    - eeas.europa.eu
+    - www.eeas.europa.eu
+    - www.europarl.europa.eu
+    - www.nefco.int
+    # ── Arctic Council Working Groups ──
+    - pame.is
+    - www.pame.is
+    - www.caff.is
+    - www.amap.no
+    - eppr.org
+    - sdwg.org
+    - www.neafc.org
+    - arcticportal.org
+
+  trusted_secondary:
+    # ── Government (supplementary — authoritative but less central) ──
+    - www.cisa.gov
+    - www.cmts.gov
+    - ofac.treasury.gov
+    - www.sullivan.senate.gov
+    - www.murkowski.senate.gov
+    - www.dco.uscg.mil
+    - www.dcms.uscg.mil
+    - www.tearline.mil
+    - dot.alaska.gov
+    - www.dmva.alaska.gov
+    - www.fmn.dk
+    # ── Think Tanks / Policy Research ──
+    - www.csis.org
+    - rusi.org
+    - www.cfr.org
+    - www.chathamhouse.org
+    - carnegieendowment.org
+    - www.atlanticcouncil.org
+    - www.belfercenter.org
+    - www.sipri.org
+    - www.stimson.org
+    - www.iiss.org
+    - www.nbr.org
+    - www.thearcticinstitute.org
+    - www.wilsoncenter.org
+    - www.russiamatters.org
+    - www.swp-berlin.org
+    - ecfr.eu
+    - europeanleadershipnetwork.org
+    - www.fni.no
+    - www.diis.dk
+    - www.fiia.fi
+    - jamestown.org
+    - www.cigionline.org
+    - gordonfoundation.ca
+    - www.conferenceboard.ca
+    - centerformaritimestrategy.org
+    - modeldiplomacy.cfr.org
+    - ndupress.ndu.edu
+    - usnwc.edu
+    - irp.fas.org
+    - www.asil.org
+    - russiancouncil.ru
+    - www.trumanproject.org
+    - natoassociation.ca
+    - opencanada.org
+    - www.usni.org
+    # ── Academic Institutions ──
+    - www.jstor.org
+    - www.sciencedirect.com
+    - www.tandfonline.com
+    - link.springer.com
+    - www.nature.com
+    - www.researchgate.net
+    - lup.lub.lu.se
+    - digitalcommons.mainelaw.maine.edu
+    - jsis.washington.edu
+    - www.umu.se
+    - www.uaf.edu
+    - tedstevensarcticcenter.org
+    - arcticcentre.ulapland.fi
+    - www.helsinki.fi
+    - cms.polsci.ku.dk
+    - www.jus.uio.no
+    - www.bas.ac.uk
+    - ams.hi.is
+    - www.presidency.ucsb.edu
+    - site.uit.no
+    # ── Arctic-Focused Media / Journals ──
+    - www.highnorthnews.com
+    - www.arctictoday.com
+    - arcticyearbook.com
+    - arcticreview.no
+    - arctic.review
+    - polarjournal.net
+    - polarconnection.org
+    - www.arcticcircle.org
+    - arcticparl.org
+    - eu-arctic-forum.org
+    - www.cryopolitics.com
+    # ── Quality Wire Services / Defense Press ──
+    - www.reuters.com
+    - www.defensenews.com
+    - ukdefencejournal.org.uk
+    - thediplomat.com
+    # ── Specialized Research / Sector ──
+    - www.hi.no
+    - www.forskningsradet.no
+    - mosj.no
+    - framsenteret.no
+    - www.vtt.fi
+    - www.lapland.fi
+    - www.arcticfinland.fi
+    - www.bof.fi
+    - www.arcticwwf.org
+    - www.greenpeace.org
+    - climaterightsdatabase.com
+    - arcsar.eu
+    - www.arcticcoastguardforum.com
+    - arcticeconomiccouncil.com
+    - maritime-forum.ec.europa.eu
+    - www.iarpccollaborations.org
+    # ── Denmark / Greenland Supplementary ──
+    - a76.dk
+    - eng.geus.dk
+    - polarportal.dk
+    - research.dmi.dk
+    # ── Iceland Supplementary ──
+    - www.lhg.is
+    - en.rannis.is
+    - www.arcticiceland.is
+    - www.svs.is
+    - sjavarklasinn.is
+    # ── Energy / Maritime / Industry ──
+    - oxfordenergy.org
+    - www.cov.com
+    - www.ocimf.org
+    - ww2.eagle.org
+    - www.marinetraffic.com
+    - defence-industry.eu
+    - andoyaspace.no
+    - haavind.no
+    - 2025.minexeurope.com
+    - naturalgasintel.com
+    - www.woodmac.com
+    - www.aa.com.tr
+    # ── NGO / Civil Society ──
+    - crd.org
+    - www.voices-ngo.ch
+    - www.earthisland.org
+    - thefishingdaily.com
+    - grist.org
+    - www.scup.com
+
+  disallowed:
+    # Domains to never include in results
+    - www.change.org         # Petition platform, no analytical value
+    - socialism.com          # Opinion/advocacy, no policy authority
+    - en.wikipedia.org       # Crowd-sourced, unreliable for JAG legal analysis
+    - assets.nationbuilder.com  # Generic hosting platform
+    - overthecircle.com      # Blog, unverified commentary
+    - diplomacybeyond.com    # Commentary blog
+    - www.eurasiareview.com  # Low editorial standards

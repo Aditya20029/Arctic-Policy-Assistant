@@ -130,8 +130,12 @@ _MOCK_REPORT = {
         "[LAW] UNCLOS Article 76 defines continental shelf rights applicable to Norway's claims.",
         "[POLICY] Norway's Arctic Strategy commits to strengthening High North presence.",
     ],
-    "recommended_actions": ["Monitor Norwegian military deployments."],
-    "authorities_and_constraints": ["UNCLOS Art. 76"],
+    "recommended_actions": [
+        {"action": "Monitor Norwegian military deployments in the High North.", "legal_basis": "UNCLOS Art. 76", "risk_level": "low", "considerations": "Watch for changes in Norwegian force posture."},
+    ],
+    "authorities_and_constraints": [
+        {"authority": "UNCLOS Art. 76 — Continental Shelf", "applies_because": "Defines continental shelf rights applicable to Norway's claims.", "constraint": "Must not extend beyond 200nm without CLCS recommendation.", "status": "established"},
+    ],
     "decision_matrix": [],
     "legal_caveats": [],
 }

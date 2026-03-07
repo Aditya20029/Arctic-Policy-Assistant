@@ -28,6 +28,8 @@ from pypdf import PdfReader
 from app.config import CURATED_DB_PATH
 from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
 from app.section_segmenter import segment_document, build_fts_text
+from app.ocr import is_ocr_available, ocr_pdf_pages, needs_ocr
+from app.table_extraction import extract_and_merge_tables
 
 # Import shared helpers from ingest_curated
 from scripts.ingest_curated import (
@@ -57,7 +59,11 @@ def _local_source_id(filepath: str) -> str:
 
 
 def _extract_pdf(filepath: str) -> tuple[str, str]:
-    """Extract text and title from a PDF file."""
+    """Extract text and title from a PDF file.
+
+    Phase 4.1: If pypdf extracts little/no text from pages (image-only PDF),
+    falls back to OCR via pytesseract + pdf2image when available.
+    """
     with open(filepath, "rb") as f:
         reader = PdfReader(f)
         title = ""
@@ -70,6 +76,25 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
             if page_text and not is_garbled(page_text):
                 pages.append((i, page_text))
 
+    # Phase 4.1: OCR fallback for image-only pages
+    ocr_used = False
+    if is_ocr_available():
+        # Check if most pages produced little/no text (image-only PDF)
+        total_pages_in_pdf = min(120, len(reader.pages)) if 'reader' in dir() else 120
+        ocr_needed_count = sum(1 for _, t in pages if needs_ocr(t)) if pages else total_pages_in_pdf
+        empty_pages = total_pages_in_pdf - len(pages)
+
+        if empty_pages > total_pages_in_pdf * 0.5 or (pages and ocr_needed_count > len(pages) * 0.5):
+            log.info("  OCR fallback: %d/%d pages empty/garbled, running OCR on %s",
+                     empty_pages + ocr_needed_count, total_pages_in_pdf, os.path.basename(filepath))
+            ocr_pages = ocr_pdf_pages(filepath, max_pages=120, pypdf_texts=pages)
+            if ocr_pages:
+                pages = [(pn, sanitize_text(t)) for pn, t in ocr_pages if t.strip() and not is_garbled(t)]
+                ocr_used = True
+
+    # Phase 4.2: Table-aware extraction
+    pages = extract_and_merge_tables(filepath, pages, max_pages=120)
+
     if not title and pages:
         first_line = pages[0][1].strip().split('\n')[0].strip()
         if 5 < len(first_line) < 200:
@@ -81,6 +106,8 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
         title = basename.replace("_", " ").replace("-", " ").strip()
 
     full_text = "\n\n".join(text for _, text in pages)
+    if ocr_used:
+        log.info("  OCR extracted %d pages from %s", len(pages), os.path.basename(filepath))
     return full_text, title
 
 

@@ -137,7 +137,9 @@ Format rules:
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.
 - Source perspective tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
+- Evidence class tags: [P]=primary (government docs, official statements), [S]=secondary (analysis, news, academic)
 - OP sources (authored BY the nation) carry more weight for that nation's policy positions than AN or NW sources.
+- EVIDENCE-TYPE AWARENESS (Phase 3.3): When evaluating policy objectives, prefer primary [P] evidence from the nation in question. If only secondary [S] evidence supports a verdict, lower confidence by ~0.1 and note the evidence limitation in reasoning.
 
 EXAMPLE OUTPUT (for calibration):
 {"assessments": [
@@ -184,7 +186,13 @@ def _build_eval_input(
             sec_tag = f" | {section}" if section else ''
             _persp = c.get('source_perspective', '')
             persp_tag = {"official_primary": "(OP)", "official_adjacent": "(OA)", "analytical_secondary": "(AN)", "news_reporting": "(NW)", "academic_research": "(AC)", "opinion": "(OPN)"}.get(_persp, "")
-            parts.append(f"  [{c['source_id']}{sec_tag}]{persp_tag} {safe_truncate(clean, 1200)}")
+            # Phase 3.3: Add evidence class tag [P]rimary / [S]econdary
+            _ev_class = c.get('evidence_class', 'secondary') or 'secondary'
+            class_tag = "[P]" if _ev_class == "primary" else "[S]"
+            # Phase 2.1: Add publisher_country if available
+            _pub_country = c.get('publisher_country') or ''
+            pub_tag = f"({_pub_country})" if _pub_country else ""
+            parts.append(f"  [{c['source_id']}{sec_tag}]{persp_tag}{class_tag}{pub_tag} {safe_truncate(clean, 1200)}")
     parts.append("")
 
     return "\n".join(parts)

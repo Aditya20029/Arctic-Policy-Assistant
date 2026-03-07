@@ -686,6 +686,31 @@ SOURCE PROVENANCE:
 - Distinguish: what a nation SAYS (OP, nation-authored) vs. what analysts SAY ABOUT a nation (AN).
 - Source tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
 
+POLICY ATTRIBUTION WORDING CONTROLS (CRITICAL):
+You MUST use calibrated language when describing a nation's policy based on the evidence class:
+- If DIRECT primary evidence (nation-authored official policy) exists:
+  USE: "[Country]'s official Arctic policy emphasizes..."
+  USE: "[Country]'s [ministry] states that..."
+- If strong but indirect evidence (official adjacent, IO docs about the country):
+  USE: "[Country] government materials indicate..."
+  USE: "Official documents suggest [Country]'s position is..."
+- If ONLY secondary/analytical evidence (think tank reports, academic papers, news):
+  USE: "External analysis characterizes [Country]'s position as..."
+  USE: "Third-party assessments suggest [Country] may..."
+  NEVER: "[Country]'s policy is..." (requires direct evidence)
+- If weak/conflicted evidence:
+  USE: "Open-source evidence is insufficient to confidently attribute a unified [Country] national position."
+  USE: "Available evidence presents conflicting signals regarding [Country]'s position."
+Check the SOURCE PROVENANCE BREAKDOWN and evidence_class counts. If a country has 0 primary sources, you MUST NOT state their policy as fact.
+The attribution strength field tells you: direct/strong_indirect can be stated firmly, interpretive/speculative must be hedged.
+
+CLAIM GROUNDING RULE (Phase 1.5):
+Every factual claim in the BLUF and key_findings MUST be traceable to a specific evidence chunk.
+- For each [LAW] or [FACT] finding, ensure the cited [source_id] contains text that directly supports the claim.
+- Prefer citing the specific chunk whose text you are drawing from, not a general source reference.
+- If you quote or paraphrase from a chunk, keep close to the original wording to enable downstream span matching.
+- Claims that cannot be traced to any evidence chunk should be tagged [INFERENCE] or [GAP], not [LAW] or [FACT].
+
 Return JSON matching the schema.""".strip()
 
 
@@ -733,7 +758,7 @@ def _build_compact_report_input(
     # Include top evidence chunks so the LLM can cite specific legal provisions
     if evidence_chunks:
         parts.append("KEY EVIDENCE (cite specific legal articles from these):")
-        for c in evidence_chunks[:12]:
+        for c in evidence_chunks[:20]:
             text = safe_truncate(sanitize_text(c.get('text', '')), 600)
             if text:
                 sid = c.get('source_id', '?')
@@ -742,22 +767,33 @@ def _build_compact_report_input(
                 parts.append(f"  [{sid}{sec_tag}] {text}")
         parts.append("")
 
-    # Source provenance breakdown
+    # Source provenance breakdown (enhanced with Phase 1.1 fields)
     VALID_PERSPECTIVES = frozenset({"official_primary", "official_adjacent", "analytical_secondary", "news_reporting", "academic_research", "opinion", "unknown"})
     if evidence_chunks:
         perspective_counts: dict[str, int] = {}
+        evidence_class_counts: dict[str, int] = {"primary": 0, "secondary": 0}
+        position_strength_counts: dict[str, int] = {}
         for c in evidence_chunks:
             p = c.get('source_perspective', 'unknown')
-            # Validate perspective value to prevent injection of arbitrary strings
             if p not in VALID_PERSPECTIVES:
                 p = 'unknown'
             perspective_counts[p] = perspective_counts.get(p, 0) + 1
+            # Phase 1.1 fields
+            ec = c.get('evidence_class', 'secondary') or 'secondary'
+            evidence_class_counts[ec] = evidence_class_counts.get(ec, 0) + 1
+            ps = c.get('nation_position_strength', 'unknown') or 'unknown'
+            position_strength_counts[ps] = position_strength_counts.get(ps, 0) + 1
         if perspective_counts:
             parts.append("SOURCE PROVENANCE BREAKDOWN:")
             for p, count in sorted(perspective_counts.items(), key=lambda x: -x[1]):
                 parts.append(f"  {p}: {count} chunk(s)")
             if 'official_primary' not in perspective_counts:
                 parts.append("  WARNING: No official_primary sources found. Findings rely entirely on secondary analysis.")
+            parts.append(f"  Evidence class: {evidence_class_counts.get('primary', 0)} primary, {evidence_class_counts.get('secondary', 0)} secondary")
+            # Position strength summary
+            strength_parts = [f"{k}: {v}" for k, v in sorted(position_strength_counts.items(), key=lambda x: -x[1]) if k != "unknown"]
+            if strength_parts:
+                parts.append(f"  Attribution strength: {', '.join(strength_parts)}")
             parts.append("")
 
     parts.append("STAKEHOLDER RELATIONSHIPS:")
@@ -767,6 +803,32 @@ def _build_compact_report_input(
         parts.append(f"  ADVERSARY: {opp['country_a']} <-> {opp['country_b']} [{', '.join(opp.get('citations', []))}]")
     parts.append("")
 
+    return "\n".join(parts)
+
+
+def _build_policy_attribution_section(policy_attribution_results: dict | None) -> str:
+    """Build policy attribution guidance section for the report prompt.
+
+    Tells the LLM exactly what wording to use for each country based on
+    the policy attribution gate results.
+    """
+    if not policy_attribution_results:
+        return ""
+
+    from app.guardrails.policy_attribution_gate import get_attribution_wording
+
+    parts = ["POLICY ATTRIBUTION GUIDANCE PER COUNTRY:"]
+    for country, result in policy_attribution_results.items():
+        level = result.level
+        wording = get_attribution_wording(level, country)
+        parts.append(f"  {country}: {level.value}")
+        parts.append(f"    Wording: {wording}")
+        parts.append(f"    Primary sources: {result.primary_source_count}, Nation-authored: {result.nation_authored_count}, Secondary: {result.secondary_source_count}")
+        if result.has_stale_primary and not result.has_current_primary:
+            parts.append(f"    NOTE: Primary evidence is stale — use temporal qualifiers")
+        if result.avg_attribution_confidence > 0:
+            parts.append(f"    Attribution confidence: {result.avg_attribution_confidence:.0%}")
+    parts.append("")
     return "\n".join(parts)
 
 
@@ -786,6 +848,41 @@ def _build_conflicts_section(structured_conflicts: list[dict]) -> str:
     return "\n".join(parts)
 
 
+def _build_fairness_section(fairness_report) -> str:
+    """Build a compact comparison fairness section for the report prompt."""
+    if fairness_report is None:
+        return ""
+    if not getattr(fairness_report, "is_comparison_query", False):
+        return ""
+    if not getattr(fairness_report, "imbalances", []):
+        return ""
+
+    parts = ["COMPARISON FAIRNESS WARNINGS:"]
+    parts.append(f"  Fairness score: {fairness_report.fairness_score:.2f} (1.0 = balanced, lower = imbalanced)")
+    for imbalance in fairness_report.imbalances:
+        parts.append(f"  - {imbalance}")
+    if fairness_report.recommendation:
+        parts.append(f"  ACTION: {fairness_report.recommendation}")
+    parts.append("  You MUST acknowledge these evidence imbalances in the brief. Add caveats where one country's position relies on thinner or lower-quality evidence.")
+    parts.append("")
+    return "\n".join(parts)
+
+
+def _build_evidence_quality_section(evidence_quality: dict | None) -> str:
+    """Build a compact evidence quality summary so the composer can hedge appropriately."""
+    if not evidence_quality:
+        return ""
+    parts = ["EVIDENCE QUALITY SUMMARY:"]
+    parts.append(f"  Primary sources: {evidence_quality.get('primary_count', 0)}, Secondary: {evidence_quality.get('secondary_count', 0)}")
+    parts.append(f"  Average authority tier: {evidence_quality.get('avg_authority_tier', 3):.1f} (1=treaty, 2=gov, 3=secondary)")
+    if evidence_quality.get("has_primary_authority"):
+        parts.append("  Primary legal authority IS present in evidence.")
+    else:
+        parts.append("  WARNING: No primary legal authority found. Hedge legal claims accordingly.")
+    parts.append("")
+    return "\n".join(parts)
+
+
 @observe(name="compose-report")
 async def compose_report(
     openai_key: str,
@@ -798,6 +895,9 @@ async def compose_report(
     structured_conflicts: list[dict] | None = None,
     reasoning_effort: str = "low",
     evidence_chunks: list[dict] | None = None,
+    policy_attribution_results: dict | None = None,
+    fairness_report=None,
+    evidence_quality: dict | None = None,
 ) -> dict:
     # Build deterministic summary first (always available, never truncates)
     det_summary = build_deterministic_summary(assessments)
@@ -808,8 +908,21 @@ async def compose_report(
         evidence_chunks=evidence_chunks,
     )
     conflicts_section = _build_conflicts_section(structured_conflicts or [])
-    valid_ids_line = f"\nVALID SOURCE IDS: {', '.join(valid_source_ids[:20])}"
-    user_text = base_text + ("\n" + conflicts_section if conflicts_section else "") + valid_ids_line
+    # Phase 1.3/1.4: Policy attribution guidance for wording controls
+    attribution_section = _build_policy_attribution_section(policy_attribution_results)
+    fairness_section = _build_fairness_section(fairness_report)
+    eq_section = _build_evidence_quality_section(evidence_quality)
+    valid_ids_line = f"\nVALID SOURCE IDS: {', '.join(valid_source_ids)}"
+    user_text = base_text
+    if attribution_section:
+        user_text += "\n" + attribution_section
+    if fairness_section:
+        user_text += "\n" + fairness_section
+    if eq_section:
+        user_text += "\n" + eq_section
+    if conflicts_section:
+        user_text += "\n" + conflicts_section
+    user_text += valid_ids_line
 
     # Safeguard: truncate input if too large (prevent context window overflow)
     MAX_INPUT_CHARS = 40000  # ~10k tokens, leaves room for system prompt + 8k output
@@ -868,10 +981,28 @@ async def compose_report(
 
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
 
-    # Strip URLs from key_findings and legal_caveats
+    # Strip URLs from BLUF
+    if parsed.get("bluf"):
+        parsed["bluf"] = _strip_urls(parsed["bluf"])
+
+    # Strip URLs from key_findings, legal_caveats (flat string lists)
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
             parsed[field] = [_strip_urls(str(item)) for item in parsed[field]]
+
+    # Strip URLs from authorities_and_constraints (list of objects per schema)
+    for auth in parsed.get("authorities_and_constraints", []):
+        if isinstance(auth, dict):
+            for key in ("authority", "applies_because", "constraint"):
+                if key in auth and isinstance(auth[key], str):
+                    auth[key] = _strip_urls(auth[key])
+
+    # Strip URLs from recommended_actions text fields
+    for action in parsed.get("recommended_actions", []):
+        if isinstance(action, dict):
+            for key in ("action", "legal_basis", "considerations"):
+                if key in action and isinstance(action[key], str):
+                    action[key] = _strip_urls(action[key])
 
     # Strip URLs from decision_matrix rows
     for row in parsed.get("decision_matrix", []):

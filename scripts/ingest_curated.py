@@ -32,6 +32,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.config import CURATED_DB_PATH, SOURCE_REGISTRY_PATH, ALLOWLIST_PATH
 from app.text_utils import sanitize_text, sanitize_chunk, is_garbled, canonicalize_url, canonical_source_id, detect_language
 from app.section_segmenter import segment_document, build_fts_text
+from app.ocr import is_ocr_available, ocr_pdf_pages, needs_ocr
+from app.table_extraction import extract_and_merge_tables
 from scripts.backfill_source_metadata import _derive_source_perspective
 
 # Concurrency limits
@@ -134,7 +136,10 @@ def _extract_html_sections(html: str) -> tuple[list[str], str]:
 
 
 def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int, str]], str]:
-    """Extract pages and title from PDF. Returns (pages, title)."""
+    """Extract pages and title from PDF. Returns (pages, title).
+
+    Phase 4.1: Falls back to OCR for image-only pages when pytesseract is available.
+    """
     reader = PdfReader(io.BytesIO(data))
     title = ""
     if reader.metadata and reader.metadata.title:
@@ -147,6 +152,22 @@ def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int
             out.append((i, page_text))
         elif page_text:
             out.append((i, ""))  # Preserve page numbering but drop garbled text
+
+    # Phase 4.1: OCR fallback for image-only PDFs
+    if is_ocr_available():
+        total_pages = min(max_pages, len(reader.pages))
+        pages_with_text = sum(1 for _, t in out if t.strip() and not needs_ocr(t))
+        empty_or_thin = total_pages - pages_with_text
+
+        if total_pages > 0 and empty_or_thin > total_pages * 0.5:
+            log.info("  OCR fallback: %d/%d pages empty/thin, running OCR", empty_or_thin, total_pages)
+            ocr_pages = ocr_pdf_pages(data, max_pages=max_pages, pypdf_texts=out)
+            if ocr_pages:
+                out = [(pn, sanitize_text(t)) for pn, t in ocr_pages if t.strip() and not is_garbled(t)]
+
+    # Phase 4.2: Table-aware extraction
+    out = extract_and_merge_tables(data, out, max_pages=max_pages)
+
     # Fallback: use first non-empty line of first page as title
     if not title and out:
         first_text = out[0][1].strip()

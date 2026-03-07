@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { ScenarioResult, ParseResponse, ChatResponse } from "./api";
+import { fetchHistoryDetail } from "./api";
 
 export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "chat" | "health";
 
@@ -46,7 +47,7 @@ interface AppState {
   saveToHistory: (data: ScenarioResult) => void;
   deleteHistoryEntry: (id: string) => void;
   clearHistory: () => void;
-  restoreHistoryEntry: (id: string) => void;
+  restoreHistoryEntry: (id: string) => void | Promise<void>;
 
   chatMessages: ChatMessage[];
   addChatMessage: (msg: ChatMessage) => void;
@@ -130,8 +131,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   history: [],
   loadHistory: () => set({ history: getStoredHistory() }),
   saveToHistory: (data) => {
+    // Prefer backend run_id for stable cross-session identity
+    const runId = data.run_manifest?.run_id || data.diagnostics?.request_id || "";
     const entry: HistoryEntry = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      id: runId || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
       timestamp: Date.now(),
       scenario_summary: data.scenario_summary || data.executive_summary?.substring(0, 120) || "Analysis",
       countries: data.diagnostics?.countries || [],
@@ -156,7 +159,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     setStoredHistory([]);
     set({ history: [] });
   },
-  restoreHistoryEntry: (id) => {
+  restoreHistoryEntry: async (id) => {
     // First check in-memory history (has full data for current session entries)
     const inMemEntry = get().history.find((e) => e.id === id);
     if (inMemEntry?.data) {
@@ -170,12 +173,29 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
       return;
     }
-    // Fallback: entry from localStorage (summary-only, no full data)
-    // Caller should use fetchHistoryDetail() from api.ts for server-persisted runs
-    const stored = getStoredHistory().find((e) => e.id === id);
-    if (!stored) return;
-    // No full data available — cannot restore
-    set({ historyOpen: false });
+    // Fallback: fetch full data from server using run_id
+    set({ historyOpen: false, scenarioRunning: true });
+    try {
+      const data = await fetchHistoryDetail(id);
+      if (data) {
+        // Rehydrate in-memory history with fetched data
+        const history = get().history.map((e) =>
+          e.id === id ? { ...e, data } : e,
+        );
+        set({
+          scenarioData: data,
+          vizBadge: (data.assessments || []).length,
+          reportBadge: (data.key_findings || []).length,
+          activeTab: "report",
+          history,
+          scenarioRunning: false,
+        });
+      } else {
+        set({ scenarioRunning: false });
+      }
+    } catch {
+      set({ scenarioRunning: false });
+    }
   },
 
   chatMessages: [],

@@ -18,6 +18,11 @@ Tier 1.3: Evidence-aware risk dampening (March 2026).
 Each risk dimension gets a per-dimension evidence sufficiency profile. Dimensions with
 weak evidence (DECLINE) are dampened so they don't show red when there's no real evidence
 behind the claim. Principle: "Strong claims require strong evidence."
+
+Phase 3.5: Structured signal integration (March 2026).
+Incorporates structured action fields (target, instrument, timeframe) from Phase 3.1 parser,
+contradiction types from Phase 3.2 conflict detection, and legal instrument citations from
+conflicts to produce more nuanced per-dimension risk boosts.
 """
 import re
 from dataclasses import dataclass, field
@@ -539,6 +544,155 @@ def _derive_weights(actions: list[dict] | None) -> list[float]:
     return _DEFAULT_WEIGHTS
 
 
+
+# ── Phase 3.5: Structured signal helpers ──────────────────────
+
+# Contradiction type → dimension boost mapping
+# Each contradiction type primarily affects specific risk dimensions.
+_CONTRADICTION_DIM_BOOST: dict[str, dict[str, float]] = {
+    "territorial_claim":      {"sovereignty": 0.12, "diplomatic": 0.06},
+    "treaty_interpretation":  {"treaty": 0.12, "diplomatic": 0.06},
+    "policy_divergence":      {"diplomatic": 0.10, "cascade": 0.06},
+    "resource_competition":   {"economic": 0.10, "maritime": 0.06, "environmental": 0.04},
+    "military_posture":       {"military": 0.12, "cascade": 0.08},
+    "legal_framework":        {"treaty": 0.10, "sovereignty": 0.06},
+    "sovereignty_dispute":    {"sovereignty": 0.14, "military": 0.06, "diplomatic": 0.06},
+    "environmental_standard": {"environmental": 0.12, "treaty": 0.04},
+    "navigation_rights":      {"maritime": 0.12, "treaty": 0.06},
+    "temporal_policy_shift":  {"diplomatic": 0.08, "cascade": 0.06},
+    "unclassified":           {},
+}
+
+# Legal instrument keywords → dimension they affect
+_INSTRUMENT_DIM_MAP: dict[str, str] = {
+    "unclos": "treaty", "article": "treaty", "convention": "treaty",
+    "treaty": "treaty", "protocol": "treaty", "agreement": "treaty",
+    "arctic council": "diplomatic", "nato": "military",
+    "bilateral": "diplomatic", "multilateral": "diplomatic",
+    "polar code": "environmental", "imo": "maritime",
+}
+
+# Action instrument patterns → dimension boost
+_INSTRUMENT_BOOST: dict[str, dict[str, float]] = {
+    "unclos": {"treaty": 0.08, "maritime": 0.06},
+    "arctic council": {"diplomatic": 0.08},
+    "nato": {"military": 0.08, "diplomatic": 0.05},
+    "polar code": {"environmental": 0.08, "maritime": 0.04},
+    "bilateral": {"diplomatic": 0.05},
+    "imo": {"maritime": 0.06},
+}
+
+# Domain from actions → affected risk dimensions (for target/timeframe enrichment)
+_ACTION_DOMAIN_DIM: dict[str, list[str]] = {
+    "military": ["military", "cascade"],
+    "diplomatic": ["diplomatic"],
+    "economic": ["economic"],
+    "environmental": ["environmental"],
+    "legal": ["treaty", "sovereignty"],
+    "scientific": ["environmental"],
+    "infrastructure": ["economic", "maritime"],
+}
+
+
+def _extract_structured_boosts(actions: list[dict] | None) -> dict[str, float]:
+    """Extract per-dimension boosts from Phase 3.1 structured action fields.
+
+    Analyzes action `instrument`, `target`, and `timeframe` to provide
+    targeted risk dimension adjustments beyond what keyword scoring alone captures.
+
+    Returns: dict mapping dimension name → cumulative boost (0.0+).
+    """
+    boosts: dict[str, float] = {}
+    if not actions:
+        return boosts
+
+    for action in actions:
+        instrument = (action.get("instrument") or "").strip().lower()
+        target = (action.get("target") or "").strip().lower()
+        timeframe = (action.get("timeframe") or "").strip().lower()
+        domain = (action.get("domain") or "").strip().lower()
+
+        # 1. Instrument-based boost: specific legal instruments signal treaty/legal risk
+        if instrument:
+            for pattern, dim_boosts in _INSTRUMENT_BOOST.items():
+                if pattern in instrument:
+                    for dim, val in dim_boosts.items():
+                        boosts[dim] = boosts.get(dim, 0.0) + val
+
+        # 2. Target-based boost: actions targeting a country imply diplomatic/sovereignty risk
+        if target:
+            # If the action targets another country (not just a geographic area),
+            # it signals inter-state friction → diplomatic dimension
+            # We check for country-like targets (capitalized proper nouns)
+            if any(kw in target for kw in ("russia", "china", "us", "canada", "norway",
+                                           "denmark", "finland", "sweden", "iceland",
+                                           "japan", "korea", "uk", "france", "germany")):
+                boosts["diplomatic"] = boosts.get("diplomatic", 0.0) + 0.04
+                # Military domain targeting a country → sovereignty risk
+                if domain in ("military", "legal"):
+                    boosts["sovereignty"] = boosts.get("sovereignty", 0.0) + 0.04
+
+        # 3. Timeframe-based boost: near-term actions carry more urgency
+        if timeframe:
+            urgency_boost = 0.0
+            if any(kw in timeframe for kw in ("immediate", "now", "2025", "2026",
+                                               "this year", "next month", "this month")):
+                urgency_boost = 0.03  # Near-term → slight cascade boost
+            elif any(kw in timeframe for kw in ("next year", "2027", "2028")):
+                urgency_boost = 0.01
+            if urgency_boost > 0:
+                # Apply urgency to the domain's primary risk dimensions
+                dim_targets = _ACTION_DOMAIN_DIM.get(domain, ["cascade"])
+                for dim in dim_targets:
+                    boosts[dim] = boosts.get(dim, 0.0) + urgency_boost
+
+    # Cap each dimension's structured boost at 0.15 to prevent inflation
+    return {dim: min(0.15, val) for dim, val in boosts.items()}
+
+
+def _extract_contradiction_boosts(cross_country_impacts: list[dict]) -> dict[str, float]:
+    """Extract per-dimension boosts from Phase 3.2 contradiction types and legal instruments.
+
+    Analyzes each cross-country impact's contradiction_type, legal_instruments_involved,
+    and affected_domains to produce targeted risk dimension boosts.
+
+    Returns: dict mapping dimension name → cumulative boost (0.0+).
+    """
+    boosts: dict[str, float] = {}
+    if not cross_country_impacts:
+        return boosts
+
+    for impact in cross_country_impacts:
+        # 1. Contradiction type → targeted dimension boosts
+        ctype = (impact.get("contradiction_type") or "unclassified").strip().lower()
+        severity = (impact.get("severity") or "medium").strip().lower()
+        severity_mult = {"high": 1.0, "medium": 0.7, "low": 0.4}.get(severity, 0.7)
+
+        dim_boosts = _CONTRADICTION_DIM_BOOST.get(ctype, {})
+        for dim, val in dim_boosts.items():
+            boosts[dim] = boosts.get(dim, 0.0) + val * severity_mult
+
+        # 2. Legal instruments cited in the conflict → treaty/legal boost
+        instruments = impact.get("legal_instruments_involved") or []
+        for instr in instruments:
+            instr_lower = instr.lower()
+            for pattern, dim in _INSTRUMENT_DIM_MAP.items():
+                if pattern in instr_lower:
+                    boosts[dim] = boosts.get(dim, 0.0) + 0.04
+                    break  # One boost per instrument
+
+        # 3. Affected domains → targeted dimension boost
+        affected = impact.get("affected_domains") or []
+        for ad in affected:
+            ad_lower = ad.strip().lower()
+            dim_targets = _ACTION_DOMAIN_DIM.get(ad_lower, [])
+            for dim in dim_targets:
+                boosts[dim] = boosts.get(dim, 0.0) + 0.03
+
+    # Cap each dimension boost at 0.20 (contradiction signals can be strong)
+    return {dim: min(0.20, val) for dim, val in boosts.items()}
+
+
 def compute_risk(
     assessments: list[dict],
     cross_country_impacts: list[dict],
@@ -552,12 +706,18 @@ def compute_risk(
         assessments: list of assessment dicts (with verdict, confidence, etc.)
         cross_country_impacts: list of cross-country impact dicts
         scenario_text: original scenario for keyword scanning
+        actions: parsed actions from scenario parser (with target, instrument, timeframe)
 
     Tier 1.1 upgrades:
     - Weighted keywords: high-signal terms score more than generic terms
     - Confidence-weighted text corpus: high-confidence CONFLICTs dominate signal
     - Per-dimension rationale strings describing what drove the score
     - Structural conflict-count boost capped more conservatively
+
+    Phase 3.5 upgrades:
+    - Structured action boosts from parser fields (instrument, target, timeframe)
+    - Contradiction-type dimension boosts from Phase 3.2 typed conflicts
+    - Legal instrument citation boosts for treaty/sovereignty dimensions
     """
     # Separate by verdict
     conflicts = [a for a in assessments if a.get("verdict") == "CONFLICT"]
@@ -570,16 +730,17 @@ def compute_risk(
     uncertain_risk_text = _confidence_weighted_text(uncertain)
     conflict_only_text = _confidence_weighted_text(conflicts)  # for economic dim
 
-    # Full risk text includes scenario for baseline signal
-    risk_text = " ".join([conflict_risk_text, uncertain_risk_text, scenario_text])
+    # Risk text from assessment outcomes only — scenario_text excluded to prevent
+    # user-authored descriptions from inflating risk scores via keyword matching.
+    risk_text = " ".join([conflict_risk_text, uncertain_risk_text])
 
     # De-escalation signal: high satisfied count relative to conflicts
     # Use a floor of 0.3 so that scenarios with only keyword signal (no assessments)
     # still register risk, while conflicts amplify toward 1.0.
     total_assessed = len(conflicts) + len(satisfied)
     if total_assessed == 0:
-        # No assessments at all — rely purely on keyword signal from scenario text
-        conflict_dampener = 0.5
+        # No assessments — risk should be low (no evidence of conflict)
+        conflict_dampener = 0.3
     else:
         conflict_ratio = len(conflicts) / total_assessed
         # Floor of 0.3 (pure satisfied) up to 1.0 (all conflicts)
@@ -596,58 +757,85 @@ def compute_risk(
     n_cross = len(cross_country_impacts)
     dims: list[RiskDimension] = []
 
+    # Phase 3.5: Extract structured boosts from action fields + contradiction types
+    struct_boosts = _extract_structured_boosts(actions)
+    contra_boosts = _extract_contradiction_boosts(cross_country_impacts)
+
+    def _get_structured_boost(dim_name: str) -> float:
+        """Sum structured action + contradiction boosts for a dimension, capped at 0.25."""
+        return min(0.25, struct_boosts.get(dim_name, 0.0) + contra_boosts.get(dim_name, 0.0))
+
     def _score(kw_set, text, extra_boost=0.0):
         raw = _weighted_keyword_score(text, kw_set) * conflict_dampener
         return min(1.0, raw + extra_boost)
 
+    def _struct_note(dim_name: str) -> str:
+        """Build a note describing structured signal contribution for a dimension."""
+        sb = struct_boosts.get(dim_name, 0.0)
+        cb = contra_boosts.get(dim_name, 0.0)
+        parts = []
+        if sb > 0:
+            parts.append(f"+{sb:.2f} from action instruments/targets")
+        if cb > 0:
+            parts.append(f"+{cb:.2f} from contradiction signals")
+        return "; ".join(parts)
+
     # 1. Sovereignty
     sov_raw = _weighted_keyword_score(risk_text, _SOVEREIGNTY_KW)
-    sov = _score(_SOVEREIGNTY_KW, risk_text)
+    sov_struct = _get_structured_boost("sovereignty")
+    sov = _score(_SOVEREIGNTY_KW, risk_text, extra_boost=sov_struct)
     dims.append(RiskDimension(
         name="sovereignty", score=sov,
-        rationale=_dim_rationale("sovereignty", sov_raw, "", n_conflicts, n_satisfied),
+        rationale=_dim_rationale("sovereignty", sov_raw, _struct_note("sovereignty"), n_conflicts, n_satisfied),
     ))
 
     # 2. Treaty
     treaty_raw = _weighted_keyword_score(risk_text, _TREATY_KW)
-    treaty = _score(_TREATY_KW, risk_text)
+    treaty_struct = _get_structured_boost("treaty")
+    treaty = _score(_TREATY_KW, risk_text, extra_boost=treaty_struct)
     dims.append(RiskDimension(
         name="treaty", score=treaty,
-        rationale=_dim_rationale("treaty", treaty_raw, "", n_conflicts, n_satisfied),
+        rationale=_dim_rationale("treaty", treaty_raw, _struct_note("treaty"), n_conflicts, n_satisfied),
     ))
 
     # 3. Military
     mil_raw = _weighted_keyword_score(risk_text, _MILITARY_KW)
-    mil = _score(_MILITARY_KW, risk_text)
+    mil_struct = _get_structured_boost("military")
+    mil = _score(_MILITARY_KW, risk_text, extra_boost=mil_struct)
     dims.append(RiskDimension(
         name="military", score=mil,
-        rationale=_dim_rationale("military", mil_raw, "", n_conflicts, n_satisfied),
+        rationale=_dim_rationale("military", mil_raw, _struct_note("military"), n_conflicts, n_satisfied),
     ))
 
     # 4. Maritime
     mar_raw = _weighted_keyword_score(risk_text, _MARITIME_KW)
-    mar = _score(_MARITIME_KW, risk_text)
+    mar_struct = _get_structured_boost("maritime")
+    mar = _score(_MARITIME_KW, risk_text, extra_boost=mar_struct)
     dims.append(RiskDimension(
         name="maritime", score=mar,
-        rationale=_dim_rationale("maritime", mar_raw, "", n_conflicts, n_satisfied),
+        rationale=_dim_rationale("maritime", mar_raw, _struct_note("maritime"), n_conflicts, n_satisfied),
     ))
 
     # 5. Environmental
     env_raw = _weighted_keyword_score(risk_text, _ENVIRONMENTAL_KW)
-    env = _score(_ENVIRONMENTAL_KW, risk_text)
+    env_struct = _get_structured_boost("environmental")
+    env = _score(_ENVIRONMENTAL_KW, risk_text, extra_boost=env_struct)
     dims.append(RiskDimension(
         name="environmental", score=env,
-        rationale=_dim_rationale("environmental", env_raw, "", n_conflicts, n_satisfied),
+        rationale=_dim_rationale("environmental", env_raw, _struct_note("environmental"), n_conflicts, n_satisfied),
     ))
 
-    # 6. Diplomatic — additionally boosted by cross-country tension count
+    # 6. Diplomatic — additionally boosted by cross-country tension count + structured signals
     dip_raw = _weighted_keyword_score(risk_text, _DIPLOMATIC_KW)
     cross_boost = min(0.30, 0.10 * n_cross)  # cap cross-country boost at +0.30
-    dip = _score(_DIPLOMATIC_KW, risk_text, extra_boost=cross_boost)
+    dip_struct = _get_structured_boost("diplomatic")
+    dip = _score(_DIPLOMATIC_KW, risk_text, extra_boost=cross_boost + dip_struct)
     cross_note = f"{n_cross} cross-country tension(s) detected." if n_cross else ""
+    dip_extra = _struct_note("diplomatic")
+    dip_note = "; ".join(filter(None, [cross_note, dip_extra]))
     dims.append(RiskDimension(
         name="diplomatic", score=dip,
-        rationale=_dim_rationale("diplomatic", dip_raw, cross_note, n_conflicts, n_satisfied),
+        rationale=_dim_rationale("diplomatic", dip_raw, dip_note, n_conflicts, n_satisfied),
     ))
 
     # 7. Economic — only from confidence-weighted conflict/uncertain text (not scenario freetext)
@@ -655,17 +843,21 @@ def compute_risk(
         conflict_only_text + " " + _confidence_weighted_text(uncertain),
         _ECONOMIC_KW,
     )
-    econ = min(1.0, econ_raw * conflict_dampener)
+    econ_struct = _get_structured_boost("economic")
+    econ = min(1.0, econ_raw * conflict_dampener + econ_struct)
     dims.append(RiskDimension(
         name="economic", score=econ,
-        rationale=_dim_rationale("economic", econ_raw, "", n_conflicts, n_satisfied),
+        rationale=_dim_rationale("economic", econ_raw, _struct_note("economic"), n_conflicts, n_satisfied),
     ))
 
-    # 8. Cascade — boosted when multiple cross-country conflicts present
+    # 8. Cascade — boosted when multiple cross-country conflicts present + structured signals
     cas_raw = _weighted_keyword_score(risk_text, _CASCADE_KW)
     cascade_boost = 0.25 if n_cross >= 2 else (0.10 if n_cross == 1 else 0.0)
-    cascade = _score(_CASCADE_KW, risk_text, extra_boost=cascade_boost)
-    cas_note = f"Multi-country cascade risk: {n_cross} cross-country impact(s)." if n_cross else ""
+    cas_struct = _get_structured_boost("cascade")
+    cascade = _score(_CASCADE_KW, risk_text, extra_boost=cascade_boost + cas_struct)
+    cas_cross_note = f"Multi-country cascade risk: {n_cross} cross-country impact(s)." if n_cross else ""
+    cas_extra = _struct_note("cascade")
+    cas_note = "; ".join(filter(None, [cas_cross_note, cas_extra]))
     dims.append(RiskDimension(
         name="cascade", score=cascade,
         rationale=_dim_rationale("cascade", cas_raw, cas_note, n_conflicts, n_satisfied),

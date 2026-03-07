@@ -292,6 +292,239 @@ def _derive_source_perspective(doc_type: str | None, url: str, title: str) -> st
     return "unknown"
 
 
+# ── Phase 1.1: Publisher/authorship derivation ──
+
+# Domain → publisher_country mapping (government/IGO domains)
+_PUBLISHER_COUNTRY_MAP: list[tuple[re.Pattern, str]] = [
+    # US
+    (re.compile(r'\.gov$|\.mil$', re.I), "US"),
+    (re.compile(r'state\.gov$|defense\.gov$|whitehouse\.gov$|congress\.gov$', re.I), "US"),
+    # Russia
+    (re.compile(r'kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|minpromtorg\.gov\.ru$', re.I), "Russia"),
+    (re.compile(r'rosatom\.ru$|nsra\.ru$', re.I), "Russia"),
+    # Norway
+    (re.compile(r'regjeringen\.no$|stortinget\.no$|government\.no$|samediggi\.no$', re.I), "Norway"),
+    (re.compile(r'npolar\.no$|fni\.no$|nupi\.no$', re.I), "Norway"),
+    # Denmark
+    (re.compile(r'\.dk$.*gov|naalakkersuisut\.gl$|stm\.dk$|um\.dk$|fmn\.dk$', re.I), "Denmark"),
+    # Sweden
+    (re.compile(r'government\.se$|riksdagen\.se$', re.I), "Sweden"),
+    # Finland
+    (re.compile(r'valtioneuvosto\.fi$|\.fi$.*gov', re.I), "Finland"),
+    # Iceland
+    (re.compile(r'government\.is$|althingi\.is$', re.I), "Iceland"),
+    # Canada
+    (re.compile(r'gc\.ca$|canada\.ca$', re.I), "Canada"),
+    # China
+    (re.compile(r'\.gov\.cn$|xinhua\.com$|xinhuanet\.com$', re.I), "China"),
+    # UK
+    (re.compile(r'\.gov\.uk$', re.I), "UK"),
+]
+
+# Domain → publisher_entity mapping
+_PUBLISHER_ENTITY_MAP: list[tuple[re.Pattern, str]] = [
+    (re.compile(r'kremlin\.ru$'), "Office of the President of Russia"),
+    (re.compile(r'mid\.ru$'), "Ministry of Foreign Affairs (Russia)"),
+    (re.compile(r'state\.gov$'), "US Department of State"),
+    (re.compile(r'defense\.gov$'), "US Department of Defense"),
+    (re.compile(r'regjeringen\.no$'), "Norwegian Government"),
+    (re.compile(r'un\.org$'), "United Nations"),
+    (re.compile(r'nato\.int$'), "NATO"),
+    (re.compile(r'imo\.org$'), "International Maritime Organization"),
+    (re.compile(r'arcticcouncil\.org$|arctic-council\.org$'), "Arctic Council"),
+    (re.compile(r'csis\.org$'), "CSIS"),
+    (re.compile(r'rand\.org$'), "RAND Corporation"),
+    (re.compile(r'brookings\.edu$'), "Brookings Institution"),
+    (re.compile(r'cfr\.org$'), "Council on Foreign Relations"),
+    (re.compile(r'chathamhouse\.org$'), "Chatham House"),
+    (re.compile(r'reuters\.com$'), "Reuters"),
+    (re.compile(r'bbc\.co\.uk$|bbc\.com$'), "BBC"),
+    (re.compile(r'thearcticinstitute\.org$'), "Arctic Institute"),
+    (re.compile(r'highnorthnews\.com$'), "High North News"),
+    (re.compile(r'sipri\.org$'), "SIPRI"),
+    (re.compile(r'gc\.ca$|canada\.ca$'), "Government of Canada"),
+    (re.compile(r'npolar\.no$'), "Norwegian Polar Institute"),
+    (re.compile(r'nupi\.no$'), "NUPI"),
+    (re.compile(r'fni\.no$'), "Fridtjof Nansen Institute"),
+]
+
+# Domain → publisher_type mapping
+_PUBLISHER_TYPE_MAP: list[tuple[re.Pattern, str]] = [
+    (re.compile(r'kremlin\.ru$|whitehouse\.gov$|regjeringen\.no$|government\.(no|se|is|ru)$|valtioneuvosto\.fi$|gc\.ca$|canada\.ca$', re.I), "government_ministry"),
+    (re.compile(r'mid\.ru$|state\.gov$|um\.dk$', re.I), "government_ministry"),
+    (re.compile(r'\.mil$|mil\.ru$|defense\.gov$|fmn\.dk$', re.I), "military"),
+    (re.compile(r'stortinget\.no$|riksdagen\.se$|althingi\.is$|congress\.gov$', re.I), "parliament"),
+    (re.compile(r'un\.org$|nato\.int$|imo\.org$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|norden\.org$', re.I), "io"),
+    (re.compile(r'csis\.org$|rand\.org$|brookings\.edu$|cfr\.org$|chathamhouse\.org$|thearcticinstitute\.org$|sipri\.org$|carnegieendowment\.org$|swp-berlin\.org$|wilsoncenter\.org$|russiancouncil\.ru$', re.I), "think_tank"),
+    (re.compile(r'\.edu$|\.ac\.\w+$', re.I), "academic"),
+    (re.compile(r'reuters\.com$|bbc\.co\.uk$|bbc\.com$|highnorthnews\.com$|tass\.com$|arctictoday\.com$|barentsobserver\.com$', re.I), "media"),
+    (re.compile(r'npolar\.no$|fni\.no$|nupi\.no$|rosatom\.ru$', re.I), "government_ministry"),  # gov-adjacent treated as gov
+]
+
+
+def _derive_publisher_country(url: str, title: str, existing_country: str | None) -> str | None:
+    """Derive the country that published/authored this source from URL domain."""
+    host = _extract_hostname(url)
+    if not host:
+        return existing_country
+
+    for pattern, country in _PUBLISHER_COUNTRY_MAP:
+        if pattern.search(host):
+            return country
+
+    # IO domains don't map to a single country
+    for io_pat in [r'un\.org$', r'nato\.int$', r'imo\.org$', r'arcticcouncil\.org$',
+                   r'arctic-council\.org$', r'norden\.org$', r'iho\.int$']:
+        if re.search(io_pat, host):
+            return None  # IOs are not nation-authored
+
+    return existing_country
+
+
+def _derive_publisher_entity(url: str) -> str | None:
+    """Derive the publishing entity name from URL domain."""
+    host = _extract_hostname(url)
+    if not host:
+        return None
+    for pattern, entity in _PUBLISHER_ENTITY_MAP:
+        if pattern.search(host):
+            return entity
+    return None
+
+
+def _derive_publisher_type(url: str, doc_type: str | None) -> str:
+    """Derive publisher type from URL domain."""
+    host = _extract_hostname(url)
+    if not host:
+        return "unknown"
+    for pattern, ptype in _PUBLISHER_TYPE_MAP:
+        if pattern.search(host):
+            return ptype
+    return "unknown"
+
+
+def _derive_authorship_role(perspective: str, publisher_type: str) -> str:
+    """Derive authorship role from source perspective and publisher type."""
+    if perspective == "official_primary":
+        if publisher_type in ("government_ministry", "military", "parliament"):
+            return "primary_policy_issuer"
+        if publisher_type == "io":
+            return "primary_policy_issuer"
+        return "official_spokesperson"
+    if perspective == "official_adjacent":
+        return "official_spokesperson"
+    if perspective == "analytical_secondary":
+        return "external_analyst"
+    if perspective == "academic_research":
+        return "external_analyst"
+    if perspective == "news_reporting":
+        return "journalist"
+    if perspective == "opinion":
+        return "commentator"
+    return "unknown"
+
+
+def _derive_policy_expression_type(doc_type: str | None, perspective: str, publisher_type: str) -> str:
+    """Derive what kind of policy expression this source represents."""
+    canonical = canonicalize_doc_type(doc_type)
+
+    if canonical == "treaty_text":
+        return "legal_instrument"
+    if canonical == "statute_regulation":
+        return "legal_instrument"
+    if canonical == "official_policy_strategy":
+        if perspective == "official_primary":
+            return "official_policy_text"
+        return "analysis"
+    if canonical == "doctrine_manual":
+        return "official_policy_text"
+    if canonical == "guidance_memo":
+        return "official_statement"
+    if canonical == "press_release_statement":
+        return "official_statement"
+    if perspective == "official_primary" and publisher_type in ("government_ministry", "military", "parliament"):
+        return "implementation_signal"
+    if perspective in ("analytical_secondary", "academic_research"):
+        return "analysis"
+    if perspective == "opinion":
+        return "opinion"
+    return "unknown"
+
+
+def _derive_subject_countries(title: str, url: str, existing_country: str | None) -> str | None:
+    """Derive which countries the source is primarily about from title/URL keywords."""
+    from app.config import VALID_COUNTRIES, COUNTRY_NORMALIZATION
+
+    text = f"{title} {url}".lower()
+    found: set[str] = set()
+
+    # Check canonical names
+    for country in VALID_COUNTRIES:
+        if country.lower() in text:
+            found.add(country)
+
+    # Check aliases
+    for alias, canonical in COUNTRY_NORMALIZATION.items():
+        if alias in text:
+            found.add(canonical)
+
+    # Also include existing source country if set
+    if existing_country and existing_country in VALID_COUNTRIES:
+        found.add(existing_country)
+
+    return ",".join(sorted(found)) if found else None
+
+
+def _derive_evidence_class(perspective: str, policy_expression: str, publisher_type: str) -> str:
+    """Classify as primary or secondary evidence."""
+    if perspective in ("official_primary", "official_adjacent"):
+        return "primary"
+    if policy_expression in ("official_policy_text", "official_statement", "legal_instrument", "implementation_signal"):
+        return "primary"
+    if publisher_type in ("government_ministry", "military", "parliament"):
+        return "primary"
+    return "secondary"
+
+
+def _derive_nation_position_strength(
+    perspective: str, publisher_country: str | None, publisher_type: str,
+    authorship_role: str, policy_expression: str, source_country: str | None,
+) -> str:
+    """Derive how strongly this source reflects a nation's position."""
+    # For this to be 'direct', the publisher must be a government of a specific country
+    if perspective == "official_primary" and publisher_type in ("government_ministry", "military", "parliament"):
+        if policy_expression in ("official_policy_text", "legal_instrument", "official_statement"):
+            return "direct"
+        return "strong_indirect"
+
+    if perspective == "official_primary" and publisher_type == "io":
+        return "strong_indirect"  # IO docs are authoritative but not nation-specific
+
+    if perspective == "official_adjacent":
+        return "weak_indirect"
+
+    if perspective in ("analytical_secondary", "academic_research"):
+        return "interpretive"
+
+    if perspective in ("news_reporting", "opinion"):
+        return "speculative"
+
+    return "unknown"
+
+
+def _derive_nation_position_confidence(strength: str, evidence_class: str) -> float:
+    """Derive numeric confidence in policy attribution."""
+    _CONF_MAP = {
+        "direct": 0.95,
+        "strong_indirect": 0.80,
+        "weak_indirect": 0.55,
+        "interpretive": 0.35,
+        "speculative": 0.15,
+        "unknown": 0.10,
+    }
+    return _CONF_MAP.get(strength, 0.10)
+
+
 # ── Published year extraction ──
 
 _YEAR_PATTERN = re.compile(r'\b(19\d{2}|20\d{2})\b')
@@ -329,11 +562,28 @@ def backfill(db_path: str):
 
     # Ensure columns exist (safe migration)
     for col, col_type, default in [
+        ("country", "TEXT", None),
         ("doc_type", "TEXT", None),
         ("instrument", "TEXT", None),
         ("authority_tier", "INTEGER", "3"),
         ("published_year", "INTEGER", None),
         ("source_perspective", "TEXT", "'unknown'"),
+        # Phase 1.1: Source authorship fields
+        ("publisher_country", "TEXT", None),
+        ("publisher_entity", "TEXT", None),
+        ("publisher_type", "TEXT", "'unknown'"),
+        ("subject_countries", "TEXT", None),
+        ("authorship_role", "TEXT", "'unknown'"),
+        ("policy_expression_type", "TEXT", "'unknown'"),
+        ("nation_position_strength", "TEXT", "'unknown'"),
+        ("nation_position_confidence", "REAL", None),
+        # Phase 1.2: Evidence classification
+        ("evidence_class", "TEXT", "'secondary'"),
+        ("is_policy_attributable", "INTEGER", "0"),
+        # Phase 1.6: Policy timeline
+        ("effective_date", "TEXT", None),
+        ("supersedes_source_id", "TEXT", None),
+        ("policy_state", "TEXT", "'unclear'"),
     ]:
         try:
             default_clause = f" DEFAULT {default}" if default else ""
@@ -342,21 +592,28 @@ def backfill(db_path: str):
             pass
 
     # Ensure indexes
-    try:
-        con.execute("CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier)")
-    except Exception as e:
-        log.warning("Failed to create idx_sources_authority_tier index: %s", e)
-    try:
-        con.execute("CREATE INDEX IF NOT EXISTS idx_sources_perspective ON sources(source_perspective)")
-    except Exception as e:
-        log.warning("Failed to create idx_sources_perspective index: %s", e)
+    for idx_sql in [
+        "CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier)",
+        "CREATE INDEX IF NOT EXISTS idx_sources_perspective ON sources(source_perspective)",
+        "CREATE INDEX IF NOT EXISTS idx_sources_publisher_country ON sources(publisher_country)",
+        "CREATE INDEX IF NOT EXISTS idx_sources_publisher_type ON sources(publisher_type)",
+        "CREATE INDEX IF NOT EXISTS idx_sources_evidence_class ON sources(evidence_class)",
+        "CREATE INDEX IF NOT EXISTS idx_sources_policy_state ON sources(policy_state)",
+    ]:
+        try:
+            con.execute(idx_sql)
+        except Exception as e:
+            log.warning("Failed to create index: %s", e)
 
     con.commit()
 
-    # Fetch all sources that may need classification
+    # Fetch all sources
     rows = con.execute(
         "SELECT source_id, title, canonical_url, tier, doc_type, instrument, "
-        "authority_tier, published_year, source_perspective FROM sources"
+        "authority_tier, published_year, source_perspective, country, "
+        "publisher_country, publisher_entity, publisher_type, subject_countries, "
+        "authorship_role, policy_expression_type, nation_position_strength, "
+        "nation_position_confidence, evidence_class FROM sources"
     ).fetchall()
 
     updated = 0
@@ -367,8 +624,9 @@ def backfill(db_path: str):
         title = row["title"] or ""
         url = row["canonical_url"] or ""
         tier = row["tier"] or "web"
+        existing_country = row["country"]
 
-        # Classify
+        # ── Original classification ──
         raw_doc_type = _classify_doc_type(title, url)
         canonical_dt = canonicalize_doc_type(raw_doc_type)
         instrument = _classify_instrument(title, url)
@@ -376,12 +634,31 @@ def backfill(db_path: str):
         published_year = _extract_year(title, url)
         source_perspective = _derive_source_perspective(raw_doc_type, url, title)
 
-        # Check if anything needs updating
+        # ── Phase 1.1: Publisher/authorship derivation ──
+        publisher_country = _derive_publisher_country(url, title, existing_country)
+        publisher_entity = _derive_publisher_entity(url)
+        publisher_type = _derive_publisher_type(url, raw_doc_type)
+        authorship_role = _derive_authorship_role(source_perspective, publisher_type)
+        policy_expression = _derive_policy_expression_type(raw_doc_type, source_perspective, publisher_type)
+        subject_countries = _derive_subject_countries(title, url, existing_country)
+        evidence_class = _derive_evidence_class(source_perspective, policy_expression, publisher_type)
+        position_strength = _derive_nation_position_strength(
+            source_perspective, publisher_country, publisher_type,
+            authorship_role, policy_expression, existing_country,
+        )
+        position_confidence = _derive_nation_position_confidence(position_strength, evidence_class)
+        is_policy_attr = 1 if position_strength in ("direct", "strong_indirect") else 0
+
+        # ── Check if anything needs updating ──
         existing_dt = row["doc_type"]
         existing_inst = row["instrument"]
         existing_tier = row["authority_tier"]
         existing_year = row["published_year"]
         existing_perspective = row["source_perspective"] if "source_perspective" in row.keys() else None
+        existing_pub_country = row["publisher_country"]
+        existing_pub_entity = row["publisher_entity"]
+        existing_pub_type = row["publisher_type"]
+        existing_evidence_class = row["evidence_class"]
 
         needs_update = False
         if not existing_dt and canonical_dt != "unknown":
@@ -395,6 +672,22 @@ def backfill(db_path: str):
             needs_update = True
         if (not existing_perspective or existing_perspective == "unknown") and source_perspective != "unknown":
             needs_update = True
+        # Phase 1.1 fields — always backfill if missing
+        if not existing_pub_country and publisher_country:
+            needs_update = True
+        if not existing_pub_entity and publisher_entity:
+            needs_update = True
+        if (not existing_pub_type or existing_pub_type == "unknown") and publisher_type != "unknown":
+            needs_update = True
+        if (not existing_evidence_class or existing_evidence_class == "secondary") and evidence_class == "primary":
+            needs_update = True
+        # Always update authorship fields if they're at defaults
+        if row["authorship_role"] in (None, "unknown") and authorship_role != "unknown":
+            needs_update = True
+        if row["policy_expression_type"] in (None, "unknown") and policy_expression != "unknown":
+            needs_update = True
+        if row["nation_position_strength"] in (None, "unknown") and position_strength != "unknown":
+            needs_update = True
 
         # Also canonicalize existing doc_type if it's in raw form
         if existing_dt and existing_dt in CANONICAL_DOC_TYPE:
@@ -405,7 +698,6 @@ def backfill(db_path: str):
             skipped += 1
             continue
 
-        # Update with COALESCE to preserve existing values
         con.execute(
             """UPDATE sources SET
                 doc_type = CASE
@@ -422,9 +714,42 @@ def backfill(db_path: str):
                 source_perspective = CASE
                     WHEN source_perspective IS NULL OR source_perspective = '' OR source_perspective = 'unknown' THEN ?
                     ELSE source_perspective
+                END,
+                publisher_country = COALESCE(publisher_country, ?),
+                publisher_entity = COALESCE(publisher_entity, ?),
+                publisher_type = CASE
+                    WHEN publisher_type IS NULL OR publisher_type = '' OR publisher_type = 'unknown' THEN ?
+                    ELSE publisher_type
+                END,
+                subject_countries = COALESCE(subject_countries, ?),
+                authorship_role = CASE
+                    WHEN authorship_role IS NULL OR authorship_role = '' OR authorship_role = 'unknown' THEN ?
+                    ELSE authorship_role
+                END,
+                policy_expression_type = CASE
+                    WHEN policy_expression_type IS NULL OR policy_expression_type = '' OR policy_expression_type = 'unknown' THEN ?
+                    ELSE policy_expression_type
+                END,
+                nation_position_strength = CASE
+                    WHEN nation_position_strength IS NULL OR nation_position_strength = '' OR nation_position_strength = 'unknown' THEN ?
+                    ELSE nation_position_strength
+                END,
+                nation_position_confidence = COALESCE(nation_position_confidence, ?),
+                evidence_class = CASE
+                    WHEN evidence_class IS NULL OR evidence_class = '' OR evidence_class = 'secondary' THEN ?
+                    ELSE evidence_class
+                END,
+                is_policy_attributable = CASE
+                    WHEN is_policy_attributable IS NULL OR is_policy_attributable = 0 THEN ?
+                    ELSE is_policy_attributable
                 END
             WHERE source_id = ?""",
-            (canonical_dt, canonical_dt, instrument, authority_tier, published_year, source_perspective, sid),
+            (canonical_dt, canonical_dt, instrument, authority_tier, published_year,
+             source_perspective,
+             publisher_country, publisher_entity, publisher_type, subject_countries,
+             authorship_role, policy_expression, position_strength, position_confidence,
+             evidence_class, is_policy_attr,
+             sid),
         )
         updated += 1
 

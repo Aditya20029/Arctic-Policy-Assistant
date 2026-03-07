@@ -13,7 +13,7 @@ from langfuse import observe
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import make_asgi_app as _make_metrics_app
 
@@ -23,13 +23,13 @@ from app.metrics import (
 )
 
 from app.config import (
-    OPENAI_API_KEY, EXA_API_KEY, TAVILY_API_KEY, CURATED_DB_PATH,
+    OPENAI_API_KEY, EXA_API_KEY, CURATED_DB_PATH, OPS_DB_PATH,
     ANSWER_MODEL, VERIFY_MODEL, ESCALATE_MODEL,
     PARSER_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
-    CURATED_TIMEOUT_S, WEB_TIMEOUT_S, ANSWER_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
+    CURATED_TIMEOUT_S, WEB_TIMEOUT_S, CHAT_WEB_TIMEOUT_S, ANSWER_TIMEOUT_S, VERIFY_TIMEOUT_S, SCENARIO_TIMEOUT_S,
     load_allowlist_domains, API_KEY, RATE_LIMIT_PER_MINUTE, ENVIRONMENT,
-    VALID_COUNTRIES, normalize_country, normalize_question,
+    VALID_COUNTRIES, normalize_country, normalize_question, COUNTRY_NORMALIZATION,
     RERANK_ENABLED, LOG_LEVEL,
     CURATED_MAX_CHUNKS,
     LANGFUSE_SECRET_KEY, LANGFUSE_PUBLIC_KEY, LANGFUSE_BASE_URL, LANGFUSE_ENABLED,
@@ -102,6 +102,17 @@ async def lifespan(app):
             logger.info("Langfuse disabled (no keys configured)")
     except Exception as e:
         logger.warning("Langfuse init failed (non-fatal): %s", e)
+
+    # ── Initialize DB kind registry (curated vs ops boundary) ──
+    from app.db_pool import init_db_kinds
+    init_db_kinds(curated_path=CURATED_DB_PATH, ops_path=OPS_DB_PATH)
+    # Auto-create ops.db if it doesn't exist (history/annotations/audit/webhooks)
+    if not os.path.exists(OPS_DB_PATH):
+        import sqlite3 as _sqlite3
+        _ops_con = _sqlite3.connect(OPS_DB_PATH)
+        _ops_con.execute("PRAGMA journal_mode=WAL")
+        _ops_con.close()
+        logger.info("Created ops.db at %s", OPS_DB_PATH)
 
     # ── Prometheus build info ──
     init_build_info(version="1.0.0")
@@ -247,8 +258,7 @@ async def auth_and_rate_limit(request: Request, call_next):
     return response
 
 
-# ── Serve frontend ──
-_STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+# ── Root / favicon ──
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -256,11 +266,11 @@ async def favicon():
     return Response(status_code=204)
 
 
-@app.get("/", response_class=HTMLResponse)
-async def dashboard():
-    index = os.path.join(_STATIC_DIR, "index.html")
-    with open(index, "r", encoding="utf-8") as f:
-        return HTMLResponse(content=f.read())
+@app.get("/", include_in_schema=False)
+async def root():
+    """Redirect to API docs — the Next.js frontend runs on its own port."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/version")
@@ -301,10 +311,7 @@ async def health():
         info["status"] = "degraded"
 
     info["web_search_provider"] = get_provider_name()
-    if get_provider_name() == "exa":
-        info["exa_key"] = "configured" if EXA_API_KEY and len(EXA_API_KEY) > 10 else "missing_or_invalid"
-    else:
-        info["tavily_key"] = "configured" if TAVILY_API_KEY and len(TAVILY_API_KEY) > 10 else "missing_or_invalid"
+    info["exa_key"] = "configured" if EXA_API_KEY and len(EXA_API_KEY) > 10 else "missing_or_invalid"
 
     def _health_db_stats() -> dict:
         """Sync helper — runs in thread pool via asyncio.to_thread()."""
@@ -497,11 +504,52 @@ async def chat(req: ChatRequest):
 
     web_task = None
     if req.use_web:
-        web_task = asyncio.create_task(
-            asyncio.wait_for(
-                web_evidence(question, allowlist, get_web_api_key()),
-                timeout=WEB_TIMEOUT_S,
+        async def _chat_web_search():
+            from app.retrievers.chat_query_builder import build_chat_queries
+            query_type, sub_queries, recency_wt = build_chat_queries(
+                question, country_filter=req.country_filter,
             )
+            api_key = get_web_api_key()
+
+            if len(sub_queries) <= 1:
+                pack = await web_evidence(
+                    sub_queries[0] if sub_queries else question,
+                    allowlist, api_key,
+                    country_filter=req.country_filter,
+                    recency_weight=recency_wt,
+                    enable_highlights=True,
+                )
+            else:
+                tasks = []
+                for i, sq in enumerate(sub_queries):
+                    kw = {
+                        "max_results": 8 if i == 0 else 5,
+                        "keep_top_n": 5 if i == 0 else 3,
+                        "country_filter": req.country_filter,
+                        "recency_weight": recency_wt,
+                    }
+                    if i == 0:
+                        kw["enable_highlights"] = True
+                    tasks.append(
+                        asyncio.wait_for(
+                            web_evidence(sq, allowlist, api_key, **kw),
+                            timeout=CHAT_WEB_TIMEOUT_S,
+                        )
+                    )
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+                packs = [r for r in results if isinstance(r, EvidencePack)]
+                if not packs:
+                    return EvidencePack(sources=[], chunks=[], diagnostics={"chat_web": "all_failed"})
+                pack = packs[0]
+                for p in packs[1:]:
+                    pack = merge_packs(pack, p)
+
+            pack.diagnostics["chat_query_type"] = query_type.value
+            pack.diagnostics["chat_sub_queries"] = sub_queries
+            return pack
+
+        web_task = asyncio.create_task(
+            asyncio.wait_for(_chat_web_search(), timeout=CHAT_WEB_TIMEOUT_S)
         )
 
     try:
@@ -1187,29 +1235,72 @@ async def scenario_analyze(req: ScenarioRequest):
         if norm and norm in VALID_COUNTRIES and norm not in countries:
             countries.append(norm)
 
-    # ── Force-add countries explicitly mentioned in the scenario text ─────
-    # The LLM parser sometimes omits a country that is clearly named in the
-    # scenario (e.g. "Russia" in SVALBARD-01).  Scan the raw text for every
-    # VALID_COUNTRY and its common demonyms/aliases so we never miss one.
-    # Uses COUNTRY_NORMALIZATION from config.py as the single source of truth.
-    _text_lower = scenario_text.lower()
-    # Build reverse map: {canonical_country: [alias1, alias2, ...]}
-    from collections import defaultdict as _defaultdict
-    _surface_forms: dict[str, list[str]] = _defaultdict(list)
-    for _alias, _canon in COUNTRY_NORMALIZATION.items():
-        _surface_forms[_canon].append(_alias)
-    # Also add the canonical names themselves (lowered)
-    for _vc in VALID_COUNTRIES:
-        _surface_forms[_vc].append(_vc.lower())
-    for canon, forms in _surface_forms.items():
-        if canon in countries:
-            continue
-        for f in forms:
-            if f in _text_lower:
-                countries.append(canon)
+    # ── Deterministic country pruning ─────────────────────────────────────
+    # The parser often returns 8-9 countries when only 2-3 are actual actors.
+    # Prune to countries that appear as actor/target in parsed actions,
+    # plus any explicitly mentioned in the scenario text as standalone words.
+    import re as _re_country
+    _action_countries: set[str] = set()
+    for _act in actions:
+        for _field in ("actor", "target"):
+            _val = (_act.get(_field) or "").strip()
+            if _val:
+                _norm = normalize_country(_val)
+                if _norm and _norm in VALID_COUNTRIES:
+                    _action_countries.add(_norm)
+                # Also try partial match for multi-word values like "US Coast Guard"
+                for _vc in VALID_COUNTRIES:
+                    _vc_patterns = [_vc.lower()]
+                    for _alias, _canon in COUNTRY_NORMALIZATION.items():
+                        if _canon == _vc:
+                            _vc_patterns.append(_alias)
+                    for _pat in _vc_patterns:
+                        if _re_country.search(r'\b' + _re_country.escape(_pat) + r'\b', _val.lower()):
+                            _action_countries.add(_vc)
+                            break
+
+    if _action_countries:
+        # Keep only countries that are actors/targets in parsed actions
+        # Also keep any country from the parser list that appears as a
+        # standalone word in the first 200 chars (likely the user's focus)
+        _text_head = scenario_text[:200].lower()
+        _pruned: list[str] = []
+        for _c in countries:
+            if _c in _action_countries:
+                _pruned.append(_c)
+            elif len(_pruned) < 5:
+                # Check if country appears in the scenario head text
+                _c_patterns = [_c.lower()]
+                for _alias, _canon in COUNTRY_NORMALIZATION.items():
+                    if _canon == _c:
+                        _c_patterns.append(_alias)
+                if any(_re_country.search(r'\b' + _re_country.escape(_p) + r'\b', _text_head) for _p in _c_patterns):
+                    _pruned.append(_c)
+        # Ensure at least the action countries are present
+        for _ac in _action_countries:
+            if _ac not in _pruned:
+                _pruned.append(_ac)
+        if len(_pruned) >= 2:
+            countries = _pruned[:6]  # hard cap at 6
+
+    # Safety net: if still fewer than 2, scan for countries in full text
+    if len(countries) < 2:
+        _text_lower = scenario_text.lower()
+        for _vc in VALID_COUNTRIES:
+            if _vc in countries:
+                continue
+            _patterns = [_vc.lower()]
+            for _alias, _canon in COUNTRY_NORMALIZATION.items():
+                if _canon == _vc:
+                    _patterns.append(_alias)
+            for _pat in _patterns:
+                if _re_country.search(r'\b' + _re_country.escape(_pat) + r'\b', _text_lower):
+                    countries.append(_vc)
+                    break
+            if len(countries) >= 4:
                 break
 
-    logger.info(f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries  ({time.time()-t_parse:.2f}s)")
+    logger.info(f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries (pruned from {len(raw_countries)})  ({time.time()-t_parse:.2f}s)")
 
     if not countries:
         countries = ["US", "Russia", "Norway"]
@@ -1361,13 +1452,13 @@ async def clear_history():
 
 
 class AnnotationCreate(BaseModel):
-    target_type: str = Field(..., pattern="^(assessment|finding|conflict|run|source|chunk)$")
+    target_type: str = Field(..., pattern="^(assessment|finding|conflict|run|source|recommendation)$")
     target_id: str
     text: str
     run_id: str | None = None
     author: str = "analyst"
     tags: list[str] | None = None
-    severity: str = Field("info", pattern="^(info|warning|critical)$")
+    severity: str = Field("info", pattern="^(info|warning|correction|dispute)$")
 
 
 @app.post("/annotations")

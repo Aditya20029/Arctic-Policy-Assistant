@@ -220,28 +220,57 @@ def tmp_curated_db():
     os.unlink(db_path)
 
 
+@pytest.fixture(scope="session")
+def tmp_ops_db():
+    """Create a temporary ops.db for history/annotations/audit/webhooks.
+
+    Yields the file path. Cleaned up after the test session.
+    """
+    fd, db_path = tempfile.mkstemp(suffix=".db", prefix="test_ops_")
+    os.close(fd)
+
+    con = sqlite3.connect(db_path)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.commit()
+    con.close()
+
+    yield db_path
+
+    os.unlink(db_path)
+
+
 @pytest.fixture(autouse=True)
-def _patch_config(tmp_curated_db):
+def _patch_config(tmp_curated_db, tmp_ops_db):
     """Patch critical config values for all tests."""
     with patch.dict(os.environ, {}, clear=False):
         import app.config
         with (
             patch.object(app.config, "CURATED_DB_PATH", tmp_curated_db),
+            patch.object(app.config, "OPS_DB_PATH", tmp_ops_db),
             patch.object(app.config, "API_KEY", TEST_API_KEY),
             patch.object(app.config, "RATE_LIMIT_PER_MINUTE", 200),
         ):
             # Also patch the module-level imports in main.py
             import app.main as main_mod
             orig_db = main_mod.CURATED_DB_PATH
+            orig_ops = main_mod.OPS_DB_PATH
             orig_key = main_mod.API_KEY
             orig_rate = main_mod.RATE_LIMIT_PER_MINUTE
             main_mod.CURATED_DB_PATH = tmp_curated_db
+            main_mod.OPS_DB_PATH = tmp_ops_db
             main_mod.API_KEY = TEST_API_KEY
             main_mod.RATE_LIMIT_PER_MINUTE = 200
+            # Patch ops modules
+            import app.history, app.annotations, app.audit, app.webhooks
+            app.history.OPS_DB_PATH = tmp_ops_db
+            app.annotations.OPS_DB_PATH = tmp_ops_db
+            app.audit.OPS_DB_PATH = tmp_ops_db
+            app.webhooks.OPS_DB_PATH = tmp_ops_db
             try:
                 yield
             finally:
                 main_mod.CURATED_DB_PATH = orig_db
+                main_mod.OPS_DB_PATH = orig_ops
                 main_mod.API_KEY = orig_key
                 main_mod.RATE_LIMIT_PER_MINUTE = orig_rate
 

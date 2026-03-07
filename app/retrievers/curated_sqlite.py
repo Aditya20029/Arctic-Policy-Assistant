@@ -1857,6 +1857,51 @@ def _corrective_reformulate(query: str, gate: dict) -> str | None:
     return query + " Arctic international law policy"
 
 
+def _row_to_chunk_data(r, cid: str) -> dict:
+    """Convert a DB row to the chunk_data dict, including Phase 1.1 fields."""
+    d = {
+        "source_id": r["source_id"], "title": r["title"],
+        "canonical_url": r["canonical_url"], "chunk_id": cid,
+        "text": r["text"], "location": r["location"],
+        "parent_chunk_id": r["parent_chunk_id"],
+        "published_year": r["published_year"],
+        "fetched_at": r["fetched_at"],
+        "source_perspective": r["source_perspective"],
+        "country": r["country"],
+    }
+    # Phase 1.1 fields (gracefully handle missing columns in older DBs)
+    for col in ("publisher_country", "publisher_entity", "publisher_type",
+                "subject_countries", "authorship_role", "policy_expression_type",
+                "nation_position_strength", "nation_position_confidence",
+                "evidence_class", "is_policy_attributable",
+                "effective_date", "supersedes_source_id", "policy_state"):
+        try:
+            d[col] = r[col]
+        except (IndexError, KeyError):
+            pass
+    return d
+
+
+_SOURCE_SELECT_COLS = (
+    "s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, "
+    "c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country, "
+    "s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries, "
+    "s.authorship_role, s.policy_expression_type, s.nation_position_strength, "
+    "s.nation_position_confidence, s.evidence_class, s.is_policy_attributable, "
+    "s.effective_date, s.supersedes_source_id, s.policy_state"
+)
+
+_FTS_SOURCE_SELECT_COLS = (
+    "s.source_id, s.title, s.canonical_url, "
+    "c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, "
+    "s.source_perspective, s.country, "
+    "s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries, "
+    "s.authorship_role, s.policy_expression_type, s.nation_position_strength, "
+    "s.nation_position_confidence, s.evidence_class, s.is_policy_attributable, "
+    "s.effective_date, s.supersedes_source_id, s.policy_state"
+)
+
+
 def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None) -> EvidencePack:
     """
     Multi-query hybrid BM25 + vector retrieval with structure-aware ranking.
@@ -2027,7 +2072,15 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 bm25_rows = con.execute(
                     """
                     SELECT s.source_id, s.title, s.canonical_url,
-                           c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                           c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                     FROM chunks_fts f
                     JOIN chunks c ON c.rowid = f.rowid
                     JOIN sources s ON s.source_id = c.source_id
@@ -2046,16 +2099,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 cid = r["chunk_id"]
                 bm25_chunk_ids.append(cid)
                 if cid not in chunk_data:
-                    chunk_data[cid] = {
-                        "source_id": r["source_id"], "title": r["title"],
-                        "canonical_url": r["canonical_url"], "chunk_id": cid,
-                        "text": r["text"], "location": r["location"],
-                        "parent_chunk_id": r["parent_chunk_id"],
-                        "published_year": r["published_year"],
-                        "fetched_at": r["fetched_at"],
-                        "source_perspective": r["source_perspective"],
-                        "country": r["country"],
-                    }
+                    chunk_data[cid] = _row_to_chunk_data(r, cid)
             qw = _PRIMARY_Q_WEIGHT if q_idx == 0 else eff_sub_q_weight
             all_contribs += _make_rrf_contribs(
                 bm25_chunk_ids, "bm25", q_idx, RRF_K, eff_lane_bm25, qw)
@@ -2103,23 +2147,14 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         if missing_ids:
             placeholders = ','.join('?' for _ in missing_ids)
             rows = con.execute(
-                f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                f"""SELECT {_SOURCE_SELECT_COLS}
                     FROM chunks c JOIN sources s ON s.source_id = c.source_id
                     WHERE c.chunk_id IN ({placeholders})""",
                 missing_ids,
             ).fetchall()
             for row in rows:
                 cid = row["chunk_id"]
-                chunk_data[cid] = {
-                    "source_id": row["source_id"], "title": row["title"],
-                    "canonical_url": row["canonical_url"], "chunk_id": cid,
-                    "text": row["text"], "location": row["location"],
-                    "parent_chunk_id": row["parent_chunk_id"],
-                    "published_year": row["published_year"],
-                    "fetched_at": row["fetched_at"],
-                    "source_perspective": row["source_perspective"],
-                    "country": row["country"],
-                }
+                chunk_data[cid] = _row_to_chunk_data(row, cid)
 
         # ── Dual-profile secondary retrieval (low confidence → try secondary type) ──
         dual_profile_used = False
@@ -2142,7 +2177,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 try:
                     s_bm25_rows = con.execute(
                         """SELECT s.source_id, s.title, s.canonical_url,
-                                  c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                                  c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                            FROM chunks_fts f
                            JOIN chunks c ON c.rowid = f.rowid
                            JOIN sources s ON s.source_id = c.source_id
@@ -2159,16 +2198,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     cid = r["chunk_id"]
                     s_bm25_ids.append(cid)
                     if cid not in chunk_data:
-                        chunk_data[cid] = {
-                            "source_id": r["source_id"], "title": r["title"],
-                            "canonical_url": r["canonical_url"], "chunk_id": cid,
-                            "text": r["text"], "location": r["location"],
-                            "parent_chunk_id": r["parent_chunk_id"],
-                            "published_year": r["published_year"],
-                            "fetched_at": r["fetched_at"],
-                            "source_perspective": r["source_perspective"],
-                            "country": r["country"],
-                        }
+                        chunk_data[cid] = _row_to_chunk_data(r, cid)
                         secondary_added_candidates += 1
                 all_contribs += _make_rrf_contribs(
                     s_bm25_ids, "bm25", 100 + sq_idx, RRF_K,
@@ -2199,23 +2229,18 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             if s_missing:
                 s_ph = ','.join('?' for _ in s_missing)
                 s_rows = con.execute(
-                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                    f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                         FROM chunks c JOIN sources s ON s.source_id = c.source_id
                         WHERE c.chunk_id IN ({s_ph})""",
                     s_missing,
                 ).fetchall()
                 for row in s_rows:
                     cid = row["chunk_id"]
-                    chunk_data[cid] = {
-                        "source_id": row["source_id"], "title": row["title"],
-                        "canonical_url": row["canonical_url"], "chunk_id": cid,
-                        "text": row["text"], "location": row["location"],
-                        "parent_chunk_id": row["parent_chunk_id"],
-                        "published_year": row["published_year"],
-                        "fetched_at": row["fetched_at"],
-                        "source_perspective": row["source_perspective"],
-                        "country": row["country"],
-                    }
+                    chunk_data[cid] = _row_to_chunk_data(row, cid)
                     secondary_added_candidates += 1
 
             # Use max(primary_k, secondary_k) for final effective_k
@@ -2525,7 +2550,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         c_bm25_rows = con.execute(
                             """
                             SELECT s.source_id, s.title, s.canonical_url,
-                                   c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                                   c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                             FROM chunks_fts f
                             JOIN chunks c ON c.rowid = f.rowid
                             JOIN sources s ON s.source_id = c.source_id
@@ -2543,16 +2572,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         cid = r["chunk_id"]
                         c_bm25_ids.append(cid)
                         if cid not in chunk_data:
-                            chunk_data[cid] = {
-                                "source_id": r["source_id"], "title": r["title"],
-                                "canonical_url": r["canonical_url"], "chunk_id": cid,
-                                "text": r["text"], "location": r["location"],
-                                "parent_chunk_id": r["parent_chunk_id"],
-                                "published_year": r["published_year"],
-                                "fetched_at": r["fetched_at"],
-                                "source_perspective": r["source_perspective"],
-                                "country": r["country"],
-                            }
+                            chunk_data[cid] = _row_to_chunk_data(r, cid)
                     c_qw = _PRIMARY_Q_WEIGHT if cq_idx == 0 else eff_sub_q_weight
                     all_contribs += _make_rrf_contribs(
                         c_bm25_ids, "bm25", 200 + cq_idx, RRF_K,
@@ -2584,23 +2604,18 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 if c_missing:
                     c_ph = ','.join('?' for _ in c_missing)
                     c_rows = con.execute(
-                        f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                        f"""SELECT s.source_id, s.title, s.canonical_url, c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                             FROM chunks c JOIN sources s ON s.source_id = c.source_id
                             WHERE c.chunk_id IN ({c_ph})""",
                         c_missing,
                     ).fetchall()
                     for row in c_rows:
                         cid = row["chunk_id"]
-                        chunk_data[cid] = {
-                            "source_id": row["source_id"], "title": row["title"],
-                            "canonical_url": row["canonical_url"], "chunk_id": cid,
-                            "text": row["text"], "location": row["location"],
-                            "parent_chunk_id": row["parent_chunk_id"],
-                            "published_year": row["published_year"],
-                            "fetched_at": row["fetched_at"],
-                            "source_perspective": row["source_perspective"],
-                            "country": row["country"],
-                        }
+                        chunk_data[cid] = _row_to_chunk_data(row, cid)
 
                 # Re-fuse with corrective contributions
                 rrf_scores, contrib_trace, n_rrf_capped = _fuse_bounded_weighted_rrf(
@@ -2642,7 +2657,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     try:
                         anchor_rows = con.execute(
                             """SELECT s.source_id, s.title, s.canonical_url,
-                                      c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                                      c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                                FROM chunks_fts f
                                JOIN chunks c ON c.rowid = f.rowid
                                JOIN sources s ON s.source_id = c.source_id
@@ -2660,16 +2679,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                             cid = r["chunk_id"]
                             anch_ids.append(cid)
                             if cid not in chunk_data:
-                                chunk_data[cid] = {
-                                    "source_id": r["source_id"], "title": r["title"],
-                                    "canonical_url": r["canonical_url"], "chunk_id": cid,
-                                    "text": r["text"], "location": r["location"],
-                                    "parent_chunk_id": r["parent_chunk_id"],
-                                    "published_year": r["published_year"],
-                                    "fetched_at": r["fetched_at"],
-                                    "source_perspective": r["source_perspective"],
-                                    "country": r["country"],
-                                }
+                                chunk_data[cid] = _row_to_chunk_data(r, cid)
                         all_contribs += _make_rrf_contribs(
                             anch_ids, "bm25", 300, RRF_K,
                             eff_lane_bm25, _PRIMARY_Q_WEIGHT)
@@ -2726,7 +2736,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 try:
                     a2_rows = con.execute(
                         """SELECT s.source_id, s.title, s.canonical_url,
-                                  c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country
+                                  c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, s.source_perspective, s.country,
+                           s.publisher_country, s.publisher_entity, s.publisher_type, s.subject_countries,
+                           s.authorship_role, s.policy_expression_type, s.nation_position_strength,
+                           s.nation_position_confidence, s.evidence_class, s.is_policy_attributable,
+                           s.effective_date, s.supersedes_source_id, s.policy_state
                            FROM chunks_fts f
                            JOIN chunks c ON c.rowid = f.rowid
                            JOIN sources s ON s.source_id = c.source_id
@@ -2744,16 +2758,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         cid = r["chunk_id"]
                         a2_ids.append(cid)
                         if cid not in chunk_data:
-                            chunk_data[cid] = {
-                                "source_id": r["source_id"], "title": r["title"],
-                                "canonical_url": r["canonical_url"], "chunk_id": cid,
-                                "text": r["text"], "location": r["location"],
-                                "parent_chunk_id": r["parent_chunk_id"],
-                                "published_year": r["published_year"],
-                                "fetched_at": r["fetched_at"],
-                                "source_perspective": r["source_perspective"],
-                                "country": r["country"],
-                            }
+                            chunk_data[cid] = _row_to_chunk_data(r, cid)
                     all_contribs += _make_rrf_contribs(
                         a2_ids, "bm25", 400, RRF_K,
                         eff_lane_bm25, _PRIMARY_Q_WEIGHT)
@@ -2933,6 +2938,22 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 source_perspective=r.get("source_perspective") or "unknown",
                 source_country=r.get("country"),
                 published_year=_pub_year,
+                # Phase 1.1: Source authorship fields
+                publisher_country=r.get("publisher_country"),
+                publisher_entity=r.get("publisher_entity"),
+                publisher_type=r.get("publisher_type"),
+                subject_countries=r.get("subject_countries"),
+                authorship_role=r.get("authorship_role"),
+                policy_expression_type=r.get("policy_expression_type"),
+                nation_position_strength=r.get("nation_position_strength"),
+                nation_position_confidence=r.get("nation_position_confidence"),
+                # Phase 1.2: Evidence classification
+                evidence_class=r.get("evidence_class"),
+                is_policy_attributable=bool(r.get("is_policy_attributable")),
+                # Phase 1.6: Policy timeline
+                effective_date=r.get("effective_date"),
+                supersedes_source_id=r.get("supersedes_source_id"),
+                policy_state=r.get("policy_state"),
             ),
         )
         try:

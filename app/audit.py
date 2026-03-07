@@ -7,7 +7,7 @@ import time
 import logging
 import os
 
-from app.config import CURATED_DB_PATH
+from app.config import OPS_DB_PATH
 from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
@@ -88,11 +88,11 @@ def log_run(
     metrics_json: str | None = None,
 ):
     """Log a completed run to the audit_log table. Non-blocking, never raises."""
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return
     try:
         from app.db_pool import get_connection
-        con = get_connection(CURATED_DB_PATH)
+        con = get_connection(OPS_DB_PATH)
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
                llm_calls, cost_usd, evidence_chunks, assessments, violations,

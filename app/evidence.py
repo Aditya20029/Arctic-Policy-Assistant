@@ -16,6 +16,22 @@ class Source:
     source_perspective: str = "unknown"  # official_primary | official_adjacent | analytical_secondary | news_reporting | academic_research | opinion | unknown
     source_country: str | None = None     # country from sources table (e.g. "Norway", "US")
     published_year: int | None = None     # integer year from sources table
+    # ── Phase 1.1: Source authorship vs subject disambiguation ──
+    publisher_country: str | None = None        # country that authored/published (e.g. "Russia" for kremlin.ru)
+    publisher_entity: str | None = None         # e.g. "Ministry of Foreign Affairs", "CSIS", "Reuters"
+    publisher_type: str | None = None           # government_ministry | military | parliament | io | think_tank | academic | media | opinion | ngo | unknown
+    subject_countries: str | None = None        # comma-separated countries the source is ABOUT (e.g. "Russia,US")
+    authorship_role: str | None = None          # primary_policy_issuer | official_spokesperson | external_analyst | journalist | commentator | unknown
+    policy_expression_type: str | None = None   # official_policy_text | official_statement | legal_instrument | implementation_signal | analysis | opinion | unknown
+    nation_position_strength: str | None = None # direct | strong_indirect | weak_indirect | interpretive | speculative | unknown
+    nation_position_confidence: float | None = None  # 0.0–1.0 confidence in the policy attribution
+    # ── Phase 1.2: Primary/secondary evidence class ──
+    evidence_class: str | None = None           # primary | secondary
+    is_policy_attributable: bool = False         # whether acceptable for attributing a nation's policy
+    # ── Phase 1.6: Policy timeline tracking ──
+    effective_date: str | None = None           # when this policy took effect
+    supersedes_source_id: str | None = None     # source_id this replaces
+    policy_state: str | None = None             # current | historical | transitional | unclear
 
 
 def is_nation_authored(source_perspective: str, source_country: str | None, target_country: str) -> bool:
@@ -32,6 +48,117 @@ def is_nation_authored(source_perspective: str, source_country: str | None, targ
     return source_country.strip().lower() == target_country.strip().lower()
 
 
+# ── Phase 2.1: Country-authored vs country-mentioned classification ──
+
+def classify_country_relevance(source: "Source", target_country: str) -> str:
+    """Classify how a source relates to a target country.
+
+    Returns:
+      - "authored_by": The source was published BY this country's government/institutions
+      - "subject_of": The source explicitly discusses this country (subject_countries field)
+      - "mentions": The country appears in the source's text/title
+      - "unrelated": No connection found
+
+    This distinction matters for JAG defensibility:
+      authored_by > subject_of > mentions > unrelated
+    """
+    target = target_country.strip().lower()
+
+    # Check publisher_country
+    pub_country = (source.publisher_country or source.source_country or "").strip().lower()
+    if pub_country == target:
+        return "authored_by"
+
+    # Check subject_countries
+    subjects = source.subject_countries or ""
+    subject_set = {sc.strip().lower() for sc in subjects.split(",") if sc.strip()}
+    if target in subject_set:
+        return "subject_of"
+
+    # Check title for country mention
+    title = (source.title or "").lower()
+    if target in title:
+        return "mentions"
+
+    return "unrelated"
+
+
+# ── Phase 1.1: Enhanced policy attribution helpers ──
+
+def compute_nation_position_strength(source: "Source", target_country: str) -> str:
+    """Compute how strongly a source reflects a target nation's position.
+
+    Returns: direct | strong_indirect | weak_indirect | interpretive | speculative | unknown
+    """
+    pub_country = (source.publisher_country or source.source_country or "").strip().lower()
+    target = target_country.strip().lower()
+    perspective = source.source_perspective or "unknown"
+    pub_type = source.publisher_type or "unknown"
+    authorship = source.authorship_role or "unknown"
+    expression = source.policy_expression_type or "unknown"
+
+    # Direct: nation-authored official policy
+    if pub_country == target and perspective == "official_primary":
+        if expression in ("official_policy_text", "legal_instrument", "official_statement"):
+            return "direct"
+        if authorship == "primary_policy_issuer":
+            return "direct"
+        return "strong_indirect"
+
+    # Strong indirect: official adjacent or spokesperson from same country
+    if pub_country == target and perspective == "official_adjacent":
+        return "strong_indirect"
+    if pub_country == target and authorship == "official_spokesperson":
+        return "strong_indirect"
+
+    # Weak indirect: analysis from same country (e.g. Russian think tank on Russia)
+    if pub_country == target and perspective in ("analytical_secondary", "academic_research"):
+        return "weak_indirect"
+
+    # Interpretive: external analyst/academic writing about the country
+    if perspective in ("analytical_secondary", "academic_research"):
+        return "interpretive"
+
+    # Speculative: news, opinion, commentary
+    if perspective in ("news_reporting", "opinion"):
+        return "speculative"
+
+    return "unknown"
+
+
+def compute_evidence_class(source: "Source") -> str:
+    """Classify evidence as primary or secondary.
+
+    Primary: government strategy docs, ministry statements, white papers,
+             official filings, laws, treaties, decrees, defense/foreign ministry comms.
+    Secondary: news, analysis, academic, opinion.
+    """
+    perspective = source.source_perspective or "unknown"
+    expression = source.policy_expression_type or "unknown"
+    pub_type = source.publisher_type or "unknown"
+
+    # Primary policy evidence
+    if perspective in ("official_primary", "official_adjacent"):
+        return "primary"
+    if expression in ("official_policy_text", "official_statement", "legal_instrument", "implementation_signal"):
+        return "primary"
+    if pub_type in ("government_ministry", "military", "parliament"):
+        return "primary"
+
+    # Everything else is secondary
+    return "secondary"
+
+
+def is_policy_attributable_check(source: "Source", target_country: str) -> bool:
+    """Whether this source is acceptable for attributing a nation's policy.
+
+    True when: nation-authored official material OR strong official adjacent,
+    AND the publisher country matches the target.
+    """
+    strength = compute_nation_position_strength(source, target_country)
+    return strength in ("direct", "strong_indirect")
+
+
 @dataclass
 class Chunk:
     source_id: str
@@ -40,6 +167,87 @@ class Chunk:
     location: Dict[str, Any]  # {"type":"pdf","page":3} or {"type":"html"}
     section_path: str | None = None   # e.g. "US Arctic Strategy > Chapter II > Article 5"
     heading: str | None = None        # immediate section heading
+
+
+# ── Phase 1.5: Claim-to-span grounding ──
+
+@dataclass
+class ClaimGrounding:
+    """Maps a single report claim to its supporting evidence span.
+
+    Every claim in the report (BLUF sentences, key findings, etc.) should
+    have one or more ClaimGrounding objects linking it to the specific
+    evidence chunk and character range that supports it.
+    """
+    claim_id: str                      # unique ID, e.g. "claim_0", "claim_1"
+    claim_text: str                    # the claim sentence from the report
+    source_id: str                     # evidence source supporting this claim
+    chunk_id: str                      # specific chunk within the source
+    span_text: str = ""                # the supporting text excerpt from the chunk
+    start_char: int | None = None      # start offset within the chunk text
+    end_char: int | None = None        # end offset within the chunk text
+    support_type: str = "SUPPORTS"     # SUPPORTS | PARTIALLY_SUPPORTS | CONTRADICTS | UNRELATED
+    confidence: float = 0.0            # 0.0–1.0 confidence in this grounding link
+    report_section: str = ""           # "bluf" | "key_finding" | "authority" | "recommended_action"
+    report_index: int = -1             # index within the section (e.g. finding #3)
+
+
+def find_span_in_chunk(chunk_text: str, span_text: str) -> tuple[int | None, int | None]:
+    """Find the start/end character offsets of span_text within chunk_text.
+
+    Uses normalized matching (case-insensitive, whitespace-collapsed) to handle
+    minor LLM paraphrasing in the span text.
+
+    Returns (start_char, end_char) or (None, None) if not found.
+    """
+    import re
+    if not span_text or not chunk_text:
+        return None, None
+
+    # Try exact match first
+    idx = chunk_text.find(span_text)
+    if idx >= 0:
+        return idx, idx + len(span_text)
+
+    # Try case-insensitive
+    idx = chunk_text.lower().find(span_text.lower())
+    if idx >= 0:
+        return idx, idx + len(span_text)
+
+    # Try normalized whitespace matching
+    def _normalize(t: str) -> str:
+        return re.sub(r'\s+', ' ', t.strip().lower())
+
+    norm_chunk = _normalize(chunk_text)
+    norm_span = _normalize(span_text)
+
+    idx = norm_chunk.find(norm_span)
+    if idx >= 0:
+        # Map back to original offsets approximately
+        # Walk through original text counting normalized chars
+        orig_pos = 0
+        norm_pos = 0
+        start_orig = None
+        chunk_len = len(chunk_text)
+
+        while orig_pos < chunk_len and norm_pos < len(norm_chunk):
+            if norm_pos == idx and start_orig is None:
+                start_orig = orig_pos
+            if norm_pos == idx + len(norm_span):
+                return start_orig, orig_pos
+            if chunk_text[orig_pos].isspace():
+                # Skip extra whitespace in original
+                while orig_pos < chunk_len and chunk_text[orig_pos].isspace():
+                    orig_pos += 1
+                norm_pos += 1  # normalized has single space
+            else:
+                orig_pos += 1
+                norm_pos += 1
+
+        if start_orig is not None:
+            return start_orig, min(orig_pos, chunk_len)
+
+    return None, None
 
 
 @dataclass
