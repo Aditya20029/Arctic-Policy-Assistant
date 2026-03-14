@@ -134,17 +134,21 @@ def fuse_web_rrf(
             total_sources_before_ids.add(_canonicalize_source_id(s))
 
     if not successful:
-        return [], [], {
-            "web_rrf_queries": len(branches),
-            "web_rrf_sources_before": 0,
-            "web_rrf_sources_after": 0,
-            "web_rrf_chunks_before": 0,
-            "web_rrf_chunks_after": 0,
-            "web_rrf_multi_query_sources": 0,
-            "web_rrf_capped": 0,
-            "web_query_branches": branch_diag,
-            "web_rrf_agreement_top5": {},
-        }
+        return (
+            [],
+            [],
+            {
+                "web_rrf_queries": len(branches),
+                "web_rrf_sources_before": 0,
+                "web_rrf_sources_after": 0,
+                "web_rrf_chunks_before": 0,
+                "web_rrf_chunks_after": 0,
+                "web_rrf_multi_query_sources": 0,
+                "web_rrf_capped": 0,
+                "web_query_branches": branch_diag,
+                "web_rrf_agreement_top5": {},
+            },
+        )
 
     # ── Single-branch passthrough ──
     if len(successful) == 1:
@@ -178,17 +182,21 @@ def fuse_web_rrf(
                 c.location["web_fused_score"] = all_chunk_scores.get(c.chunk_id, 0.0)
                 out_chunks.append(c)
 
-        return out_chunks, list(out_sources_map.values()), {
-            "web_rrf_queries": len(branches),
-            "web_rrf_sources_before": len(total_sources_before_ids),
-            "web_rrf_sources_after": len(out_sources_map),
-            "web_rrf_chunks_before": total_chunks_before,
-            "web_rrf_chunks_after": len(out_chunks),
-            "web_rrf_multi_query_sources": 0,
-            "web_rrf_capped": 0,
-            "web_query_branches": branch_diag,
-            "web_rrf_agreement_top5": {},
-        }
+        return (
+            out_chunks,
+            list(out_sources_map.values()),
+            {
+                "web_rrf_queries": len(branches),
+                "web_rrf_sources_before": len(total_sources_before_ids),
+                "web_rrf_sources_after": len(out_sources_map),
+                "web_rrf_chunks_before": total_chunks_before,
+                "web_rrf_chunks_after": len(out_chunks),
+                "web_rrf_multi_query_sources": 0,
+                "web_rrf_capped": 0,
+                "web_query_branches": branch_diag,
+                "web_rrf_agreement_top5": {},
+            },
+        )
 
     # ── Multi-branch RRF fusion ──
 
@@ -291,9 +299,7 @@ def fuse_web_rrf(
             out_sources.append(source_registry[cid])
 
     # 4. Build agreement diagnostics (top 5 by query count, then fused score)
-    multi_query_sources = {
-        cid: ids for cid, ids in source_branch_queries.items() if len(ids) > 1
-    }
+    multi_query_sources = {cid: ids for cid, ids in source_branch_queries.items() if len(ids) > 1}
     agreement_top5_items = sorted(
         multi_query_sources.items(),
         key=lambda x: (len(x[1]), fused_scores.get(x[0], 0.0)),

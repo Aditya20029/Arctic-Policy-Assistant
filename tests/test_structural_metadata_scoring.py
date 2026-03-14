@@ -44,8 +44,7 @@ def _make_sources_db(
     )
     for sid, tier, doc_type, pex in sources:
         con.execute(
-            "INSERT INTO sources (source_id, tier, doc_type, policy_expression_type) "
-            "VALUES (?, ?, ?, ?)",
+            "INSERT INTO sources (source_id, tier, doc_type, policy_expression_type) " "VALUES (?, ?, ?, ?)",
             (sid, tier, doc_type, pex),
         )
     con.commit()
@@ -72,9 +71,7 @@ class TestCuratedMultiplier:
     def test_curated_tier3_gets_bonus(self):
         """Curated tier-3 source gets 1.03x boost."""
         con = _make_sources_db([("S1", "curated", "analysis", None)])
-        rows = con.execute(
-            "SELECT source_id FROM sources WHERE tier = 'curated'"
-        ).fetchall()
+        rows = con.execute("SELECT source_id FROM sources WHERE tier = 'curated'").fetchall()
         curated_ids = {r["source_id"] for r in rows}
         assert "S1" in curated_ids
         # Multiplier constant is correct
@@ -87,14 +84,14 @@ class TestCuratedMultiplier:
 
     def test_non_curated_unaffected(self):
         """Web-sourced (non-curated) sources don't appear in curated set."""
-        con = _make_sources_db([
-            ("S1", "curated", "analysis", None),
-            ("S2", "web", "news_article", None),
-            ("S3", None, "report", None),
-        ])
-        rows = con.execute(
-            "SELECT source_id FROM sources WHERE tier = 'curated'"
-        ).fetchall()
+        con = _make_sources_db(
+            [
+                ("S1", "curated", "analysis", None),
+                ("S2", "web", "news_article", None),
+                ("S3", None, "report", None),
+            ]
+        )
+        rows = con.execute("SELECT source_id FROM sources WHERE tier = 'curated'").fetchall()
         curated_ids = {r["source_id"] for r in rows}
         assert curated_ids == {"S1"}
         assert "S2" not in curated_ids
@@ -111,10 +108,12 @@ class TestExpressionTypeScoring:
 
     def test_legal_provision_boosts_legal_instrument(self):
         """legal_provision query boosts legal_instrument sources by 1.05x."""
-        con = _make_sources_db([
-            ("S1", "curated", "treaty_text", "legal_instrument"),
-            ("S2", "curated", "analysis", "analysis"),
-        ])
+        con = _make_sources_db(
+            [
+                ("S1", "curated", "treaty_text", "legal_instrument"),
+                ("S2", "curated", "analysis", "analysis"),
+            ]
+        )
         preferred = _EXPRESSION_TYPE_PREFERENCE["legal_provision"]
         matched = _resolve_expression_type_source_ids(con, preferred)
         assert "S1" in matched
@@ -123,10 +122,12 @@ class TestExpressionTypeScoring:
 
     def test_analytical_boosts_analysis(self):
         """analytical query boosts analysis sources by 1.05x."""
-        con = _make_sources_db([
-            ("S1", "curated", "analysis", "analysis"),
-            ("S2", "curated", "news", "opinion"),
-        ])
+        con = _make_sources_db(
+            [
+                ("S1", "curated", "analysis", "analysis"),
+                ("S2", "curated", "news", "opinion"),
+            ]
+        )
         preferred = _EXPRESSION_TYPE_PREFERENCE["analytical"]
         matched = _resolve_expression_type_source_ids(con, preferred)
         assert "S1" in matched
@@ -134,10 +135,12 @@ class TestExpressionTypeScoring:
 
     def test_non_matching_types_no_boost(self):
         """Sources with non-matching expression types get no boost."""
-        con = _make_sources_db([
-            ("S1", "curated", "news", "opinion"),
-            ("S2", "web", "blog", "commentary"),
-        ])
+        con = _make_sources_db(
+            [
+                ("S1", "curated", "news", "opinion"),
+                ("S2", "web", "blog", "commentary"),
+            ]
+        )
         preferred = _EXPRESSION_TYPE_PREFERENCE["legal_provision"]
         matched = _resolve_expression_type_source_ids(con, preferred)
         assert matched == set()
@@ -192,15 +195,10 @@ class TestPreGateAuthorityDiversity:
         """Run pre-gate with minimal inputs for authority diversity testing."""
         source_ids = source_ids or ["S1", "S2", "S3"]
         rrf = {f"C{i}": top_score - i * 0.001 for i, _ in enumerate(source_ids)}
-        sorted_merged = [
-            {"source_id": sid, "chunk_id": f"C{i}"}
-            for i, sid in enumerate(source_ids)
-        ]
+        sorted_merged = [{"source_id": sid, "chunk_id": f"C{i}"} for i, sid in enumerate(source_ids)]
         source_meta = {}
         if publisher_types:
-            source_meta = {
-                sid: {"publisher_type": pt} for sid, pt in publisher_types.items()
-            }
+            source_meta = {sid: {"publisher_type": pt} for sid, pt in publisher_types.items()}
         return _evidence_pre_gate(
             rrf_scores=rrf,
             primary_bm25_ids=list(rrf.keys()),
@@ -282,9 +280,7 @@ class TestRerankerAuthorityHint:
 
     def test_prompt_includes_authority_context(self):
         """_build_rerank_prompt with authority_hint includes AUTHORITY CONTEXT."""
-        prompt = _build_rerank_prompt(
-            authority_hint="This query targets primary legal text."
-        )
+        prompt = _build_rerank_prompt(authority_hint="This query targets primary legal text.")
         assert "AUTHORITY CONTEXT:" in prompt
         assert "This query targets primary legal text." in prompt
 

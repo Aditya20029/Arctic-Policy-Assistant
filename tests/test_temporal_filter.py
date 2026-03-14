@@ -166,10 +166,7 @@ class TestFreshnessUnification:
         # Regex alone wouldn't trigger (no recency signals in query)
         assert not _RECENCY_QUERY_SIGNALS.search(query)
         # But with timeframe constraint, recency intent is True
-        _has_recency_intent = (
-            bool(_RECENCY_QUERY_SIGNALS.search(query))
-            or bool(constraints.get("timeframe"))
-        )
+        _has_recency_intent = bool(_RECENCY_QUERY_SIGNALS.search(query)) or bool(constraints.get("timeframe"))
         assert _has_recency_intent is True
 
     def test_regex_still_triggers(self):
@@ -180,10 +177,7 @@ class TestFreshnessUnification:
         constraints = {}
 
         assert _RECENCY_QUERY_SIGNALS.search(query)
-        _has_recency_intent = (
-            bool(_RECENCY_QUERY_SIGNALS.search(query))
-            or bool(constraints.get("timeframe"))
-        )
+        _has_recency_intent = bool(_RECENCY_QUERY_SIGNALS.search(query)) or bool(constraints.get("timeframe"))
         assert _has_recency_intent is True
 
     def test_neither_skips_freshness(self):
@@ -193,10 +187,7 @@ class TestFreshnessUnification:
         query = "What does UNCLOS Article 76 say about continental shelves"
         constraints = {}
 
-        _has_recency_intent = (
-            bool(_RECENCY_QUERY_SIGNALS.search(query))
-            or bool(constraints.get("timeframe"))
-        )
+        _has_recency_intent = bool(_RECENCY_QUERY_SIGNALS.search(query)) or bool(constraints.get("timeframe"))
         assert _has_recency_intent is False
 
 

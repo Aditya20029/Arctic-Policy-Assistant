@@ -614,9 +614,7 @@ async def chat(req: ChatRequest):
             )
 
             # Merge rule-based chat queries with curated sub-queries for parity
-            final_queries = merge_chat_and_curated_queries(
-                chat_queries, curated_subs, max_total=3
-            )
+            final_queries = merge_chat_and_curated_queries(chat_queries, curated_subs, max_total=3)
 
             api_key = get_web_api_key()
 
@@ -652,22 +650,26 @@ async def chat(req: ChatRequest):
                     for pos, c in enumerate(r.chunks):
                         chunk_scores[c.chunk_id] = 1.0 / (1 + pos)  # rank-based, not calibrated
 
-                    branch_results.append(BranchResult(
-                        q_idx=i,
-                        query=query_str,
-                        ok=True,
-                        chunks=r.chunks,
-                        sources=r.sources,
-                        chunk_scores=chunk_scores,
-                    ))
+                    branch_results.append(
+                        BranchResult(
+                            q_idx=i,
+                            query=query_str,
+                            ok=True,
+                            chunks=r.chunks,
+                            sources=r.sources,
+                            chunk_scores=chunk_scores,
+                        )
+                    )
                 else:
                     error_msg = str(r) if r is not None else "unknown"
-                    branch_results.append(BranchResult(
-                        q_idx=i,
-                        query=query_str,
-                        ok=False,
-                        error=error_msg,
-                    ))
+                    branch_results.append(
+                        BranchResult(
+                            q_idx=i,
+                            query=query_str,
+                            ok=False,
+                            error=error_msg,
+                        )
+                    )
 
             # Fuse via web RRF instead of naive merge
             fused_chunks, fused_sources, rrf_diag = fuse_web_rrf(branch_results)

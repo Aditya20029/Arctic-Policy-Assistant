@@ -564,7 +564,11 @@ async def rerank_chunks(
                         {
                             "role": "system",
                             "content": _build_rerank_prompt(
-                                country_hint, query_type, instrument_hint, timeframe_hint, jurisdiction_hint,
+                                country_hint,
+                                query_type,
+                                instrument_hint,
+                                timeframe_hint,
+                                jurisdiction_hint,
                                 authority_hint,
                             ),
                         },

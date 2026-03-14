@@ -1180,9 +1180,7 @@ def _evidence_pre_gate(
         pt = meta.get("publisher_type", "")
         if pt:
             top5_publisher_types.add(pt)
-    authority_diversity_weak = (
-        bool(source_metadata) and not (top5_publisher_types & _AUTHORITATIVE_PUBLISHER_TYPES)
-    )
+    authority_diversity_weak = bool(source_metadata) and not (top5_publisher_types & _AUTHORITATIVE_PUBLISHER_TYPES)
 
     insufficient = score_weak and (diversity_weak or agreement_weak or authority_diversity_weak)
     # Only report reasons when gate actually fires — prevents eval misreporting
@@ -2560,9 +2558,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             # Resolve doc_types for foundational law exemption
             _tf_foundational_ids = _resolve_doc_type_source_ids(con, list(_FRESHNESS_FOUNDATIONAL_TYPES))
             # Collect source_ids with NULL published_year (don't penalize unknowns)
-            _tf_null_year_rows = con.execute(
-                "SELECT source_id FROM sources WHERE published_year IS NULL"
-            ).fetchall()
+            _tf_null_year_rows = con.execute("SELECT source_id FROM sources WHERE published_year IS NULL").fetchall()
             _tf_null_year_ids = {r["source_id"] if hasattr(r, "keys") else r[0] for r in _tf_null_year_rows}
 
             for cid, entry in merged.items():
@@ -2671,9 +2667,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
 
             # Phase 4: Curated corpus source IDs
             try:
-                _curated_rows = con.execute(
-                    "SELECT source_id FROM sources WHERE tier = 'curated'"
-                ).fetchall()
+                _curated_rows = con.execute("SELECT source_id FROM sources WHERE tier = 'curated'").fetchall()
                 curated_source_ids = {r["source_id"] for r in _curated_rows}
             except Exception:
                 curated_source_ids = set()
@@ -2785,10 +2779,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         # ── Freshness-aware scoring (recency-intent queries) ──
         from app.config import FRESHNESS_SCORING_ENABLED
 
-        _has_recency_intent = (
-            bool(_RECENCY_QUERY_SIGNALS.search(query))
-            or bool(query_constraints.get("timeframe"))
-        )
+        _has_recency_intent = bool(_RECENCY_QUERY_SIGNALS.search(query)) or bool(query_constraints.get("timeframe"))
         _src_freshness: dict[str, tuple[str, str]] = {}  # source_id -> (freshness_tier, doc_type)
         if FRESHNESS_SCORING_ENABLED and _has_recency_intent:
             try:

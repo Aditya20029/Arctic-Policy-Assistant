@@ -37,9 +37,7 @@ def _pack(sources: list[Source], chunks: list[Chunk]) -> EvidencePack:
     return EvidencePack(sources=sources, chunks=chunks, diagnostics={})
 
 
-def _grounding(
-    idx: int, source_id: str, chunk_id: str, support_type: str = "SUPPORTS"
-) -> ClaimGrounding:
+def _grounding(idx: int, source_id: str, chunk_id: str, support_type: str = "SUPPORTS") -> ClaimGrounding:
     return ClaimGrounding(
         claim_id=f"claim_{idx}",
         claim_text=f"Claim number {idx}.",
