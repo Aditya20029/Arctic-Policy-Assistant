@@ -572,6 +572,92 @@ The application is built around **five layers** that work together to answer que
  └─────────────────────────────────┘
 ```
 
+### Data Pipeline Architecture
+
+```
+                    Arctic Policy Intelligence Engine
+                         DATA PIPELINE ARCHITECTURE
+
+                              ↓
+                   ┌──────────────────────┐
+                   │ ANALYST / DEFENSE    │
+                   │ STRATEGIST           │
+                   └──────────────────────┘
+                              ↓
+                        ASKS QUESTION
+                              ↓
+                   ┌──────────────────────┐
+                   │ FRONTEND DASHBOARD   │
+                   │ • User Interface     │
+                   │ • Query Input        │
+                   │ • Response Display   │
+                   │ • Visualization      │
+                   └──────────────────────┘
+                              ↓
+                        SENDS QUERY
+                              ↓
+                   ┌──────────────────────┐
+                   │ BACKEND + LLM        │
+                   │ • RestAPI            │
+                   │ • Query Processing   │
+                   │ • Hybrid Retrieval   │
+                   │ • Answer Generation  │
+                   └──────────────────────┘
+                         ↓          ↑
+                   QUERY CHUNKS  RETURNS ANSWER
+                         ↓          ↑
+                   ┌─────────────────────────────────┐         TECH STACK
+                   │         DATA LAYER              │         • React
+                   │                                 │         • Python
+                   │ ┌─────────────────────────────┐ │         • SQL
+                   │ │  RDBMS (SQL DATABASE)       │ │         • FAISS + LLM
+                   │ │ • chunk records             │ │         • embeddings + LLM
+                   │ │ • source IDs                │ │         • HTML
+                   │ │ • chunk vectors             │ │
+                   │ │ • relationships             │ │
+                   │ │ • FAISS vectors             │ │
+                   │ │ • FTSS indexes              │ │
+                   │ │ • audit logs                │ │
+                   │ └─────────────────────────────┘ │
+                   │              ↑                  │
+                   │    STORES CHUNKS & METADATA    │
+                   │              ↑                  │
+                   │ ┌─────────────────────────────┐ │
+                   │ │ RAG CHUNKS & PROCESS        │ │
+                   │ │ • document parsing          │ │
+                   │ │ • parent-2048 chars         │ │
+                   │ │ • embedding generation      │ │
+                   │ │ • hierarchical chunking     │ │
+                   │ │ • child-512 chars           │ │
+                   │ │ • text-embedding-3-small    │ │
+                   │ │ • quality validation        │ │
+                   │ └─────────────────────────────┘ │
+                   │              ↑                  │
+                   │      INGEST & PROCESS          │
+                   │              ↑                  │
+                   │ ┌─────────────────────────────┐ │
+                   │ │ DOC FILES / MANUAL INGESTION│ │
+                   │ │ • PDF Files                 │ │
+                   │ │ • HTML Web Pages            │ │
+                   │ │ • News Releases             │ │
+                   │ │ • Arctic Policy Docs        │ │
+                   │ └─────────────────────────────┘ │
+                   │                                 │
+                   │  ┌──────────────────┐           │
+                   │  │ CATALOG          │           │
+                   │  │ • docx           │           │
+                   │  │ • name           │           │
+                   │  │ • size           │           │
+                   │  │ • language       │           │
+                   │  │ • version        │           │
+                   │  │ • date           │           │
+                   │  │ • entity         │           │
+                   │  └──────────────────┘           │
+                   └─────────────────────────────────┘
+
+              End-to-End RAG System Architecture
+```
+
 ### How a Chat Request Flows (step by step)
 
 1. You ask a question (e.g., *"What is Russia's Northern Sea Route policy?"*)
