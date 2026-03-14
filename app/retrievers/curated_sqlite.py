@@ -1111,6 +1111,7 @@ def _evidence_pre_gate(
     min_sources: int = 2,
     jaccard_threshold: float = 0.18,
     chunk_data: dict[str, dict] | None = None,
+    source_metadata: dict[str, dict] | None = None,
 ) -> dict:
     """
     3-signal pre-gate: detect weak/narrow evidence before LLM evaluation.
@@ -1168,7 +1169,22 @@ def _evidence_pre_gate(
     # agreement is undefined — don't penalize.  This makes BM25-only mode viable.
     agreement_weak = jaccard < jaccard_threshold if _chunk_available else False
 
-    insufficient = score_weak and (diversity_weak or agreement_weak)
+    # ── Authority diversity signal (Phase 4) ──
+    # Check if top-5 sources include at least one authoritative publisher type.
+    # Conjunctive with score_weak — only matters when scores are already low.
+    source_metadata = source_metadata or {}
+    top5_publisher_types: set[str] = set()
+    for r in sorted_merged[:5]:
+        sid = r.get("source_id", "")
+        meta = source_metadata.get(sid, {})
+        pt = meta.get("publisher_type", "")
+        if pt:
+            top5_publisher_types.add(pt)
+    authority_diversity_weak = (
+        bool(source_metadata) and not (top5_publisher_types & _AUTHORITATIVE_PUBLISHER_TYPES)
+    )
+
+    insufficient = score_weak and (diversity_weak or agreement_weak or authority_diversity_weak)
     # Only report reasons when gate actually fires — prevents eval misreporting
     # gate failures when individual signals are weak but insufficient=False.
     if insufficient:
@@ -1176,6 +1192,7 @@ def _evidence_pre_gate(
             (["low_score"] if score_weak else [])
             + (["low_diversity"] if diversity_weak else [])
             + (["low_agreement"] if agreement_weak else [])
+            + (["low_authority_diversity"] if authority_diversity_weak else [])
         )
     else:
         reasons = []
@@ -1237,6 +1254,8 @@ def _evidence_pre_gate(
             "agreement_weak": agreement_weak,
             "agreement_chunk_set_sizes": {"bm25": len(bm25_set), "vec": len(vec_set)},
             "agreement_source_set_sizes": {"bm25": len(bm25_src_set), "vec": len(vec_src_set)},
+            "authority_diversity_weak": authority_diversity_weak,
+            "top5_publisher_types": len(top5_publisher_types),
         },
         "score_distribution": score_distribution,
     }
@@ -1679,6 +1698,21 @@ def _resolve_doc_type_source_ids(con, doc_types: list[str]) -> set[str]:
         return set()
 
 
+def _resolve_expression_type_source_ids(con, expression_types: list[str]) -> set[str]:
+    """Return source_ids matching any of the given policy_expression_type values."""
+    if not expression_types:
+        return set()
+    try:
+        ph = ",".join("?" for _ in expression_types)
+        rows = con.execute(
+            f"SELECT source_id FROM sources WHERE LOWER(policy_expression_type) IN ({ph})",
+            [et.lower() for et in expression_types],
+        ).fetchall()
+        return {r["source_id"] for r in rows}
+    except Exception:
+        return set()
+
+
 def _resolve_authority_tier_source_ids(con, max_tier: int) -> set[str]:
     """Return source_ids with authority_tier <= max_tier (lower = more authoritative)."""
     try:
@@ -1698,6 +1732,24 @@ _DOC_TYPE_PREFERENCE: dict[str, list[str]] = {
     "factual": ["official_policy_strategy", "treaty_text", "statute_regulation"],
     "analytical": ["official_policy_strategy", "analysis_report"],
 }
+
+# ── Policy expression type preference per query type (Phase 4) ──
+_EXPRESSION_TYPE_MULTIPLIER = 1.05
+_EXPRESSION_TYPE_PREFERENCE: dict[str, list[str]] = {
+    "legal_provision": ["legal_instrument", "official_policy_text"],
+    "factual": ["official_policy_text", "official_statement", "legal_instrument"],
+    "comparison": ["official_policy_text", "official_statement"],
+    "analytical": ["analysis", "official_statement"],
+}
+
+# ── Query-type-specific tier-1 override (Phase 4) ──
+# Legal provision queries deserve stronger tier-1 boost (treaties/statutes ARE the answer)
+_AUTHORITY_TIER1_OVERRIDE: dict[str, float] = {
+    "legal_provision": 1.15,
+}
+
+# ── Authoritative publisher types for pre-gate diversity (Phase 4) ──
+_AUTHORITATIVE_PUBLISHER_TYPES = frozenset({"government_ministry", "military", "parliament", "io"})
 
 # RRF constant for floor calculations (must match curated_retrieve)
 _RRF_K = 60
@@ -2490,6 +2542,51 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     _AUTHORITY_FIRST_MIN_K,
                 )
 
+        # ── Timeframe-aware soft weighting (Phase 3) ──
+        # When a timeframe constraint is present (e.g., "post-2022"), apply a
+        # soft score penalty to sources outside the year range.  Foundational
+        # law (treaties, statutes) is explicitly exempt — a 1982 UNCLOS text
+        # is foundational law, not stale evidence.
+        from app.retrievers.temporal_filter import parse_timeframe, resolve_timeframe_source_ids
+
+        _tf_timeframe = query_constraints.get("timeframe")
+        _tf_year_range = parse_timeframe(_tf_timeframe) if _tf_timeframe else None
+        _tf_source_ids: set[str] = set()
+        _tf_penalty_count = 0
+
+        if _tf_year_range and METADATA_FILTER_ENABLED:
+            _tf_min_yr, _tf_max_yr = _tf_year_range
+            _tf_source_ids = resolve_timeframe_source_ids(con, _tf_min_yr, _tf_max_yr)
+            # Resolve doc_types for foundational law exemption
+            _tf_foundational_ids = _resolve_doc_type_source_ids(con, list(_FRESHNESS_FOUNDATIONAL_TYPES))
+            # Collect source_ids with NULL published_year (don't penalize unknowns)
+            _tf_null_year_rows = con.execute(
+                "SELECT source_id FROM sources WHERE published_year IS NULL"
+            ).fetchall()
+            _tf_null_year_ids = {r["source_id"] if hasattr(r, "keys") else r[0] for r in _tf_null_year_rows}
+
+            for cid, entry in merged.items():
+                sid = entry["source_id"]
+                # Exempt foundational law
+                if sid in _tf_foundational_ids:
+                    continue
+                # Don't penalize sources with unknown publication year
+                if sid in _tf_null_year_ids:
+                    continue
+                # Soft penalty for out-of-range sources
+                if sid not in _tf_source_ids:
+                    entry["hybrid_score"] *= 0.6
+                    _tf_penalty_count += 1
+
+            log.debug(
+                "timeframe_weighting: range=%d-%d in_range=%d penalized=%d foundational_exempt=%d",
+                _tf_min_yr,
+                _tf_max_yr,
+                len(_tf_source_ids),
+                _tf_penalty_count,
+                len(_tf_foundational_ids),
+            )
+
         # ── Conditional authority multipliers (MVP #2) ──────────────────────
         # All metadata boosts are now multiplicative and gated behind an
         # RRF floor: chunks below the floor get NO authority/metadata boost.
@@ -2549,9 +2646,12 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "tier3": 0,
             "doc_type": 0,
             "perspective": 0,
+            "curated": 0,
+            "expression_type": 0,
             "below_floor": 0,
         }
         authority_examples: list[dict] = []  # top-3 examples of applied multipliers
+        _tier1_override_applied = query_type in _AUTHORITY_TIER1_OVERRIDE
 
         if METADATA_FILTER_ENABLED:
             # Resolve source sets once
@@ -2569,6 +2669,24 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 _cs_ids = country_source_ids if country_source_ids else set()
                 nation_authored_ids = op_ids & _cs_ids
 
+            # Phase 4: Curated corpus source IDs
+            try:
+                _curated_rows = con.execute(
+                    "SELECT source_id FROM sources WHERE tier = 'curated'"
+                ).fetchall()
+                curated_source_ids = {r["source_id"] for r in _curated_rows}
+            except Exception:
+                curated_source_ids = set()
+
+            # Phase 4: Expression type preference
+            preferred_expr_types = _EXPRESSION_TYPE_PREFERENCE.get(query_type, [])
+            expression_type_source_ids = (
+                _resolve_expression_type_source_ids(con, preferred_expr_types) if preferred_expr_types else set()
+            )
+
+            # Phase 4: Query-type-specific tier-1 multiplier
+            _tier1_mult = _AUTHORITY_TIER1_OVERRIDE.get(query_type, _AUTHORITY_MULTIPLIER_TIER1)
+
             # ── Apply conditional multipliers per chunk ──
             for cid, entry in merged.items():
                 base_score = entry["hybrid_score"]
@@ -2582,9 +2700,9 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 sid = entry["source_id"]
                 multiplier = 1.0
 
-                # Authority tier multiplier
+                # Authority tier multiplier (with legal_provision override)
                 if sid in tier1_source_ids:
-                    multiplier *= _AUTHORITY_MULTIPLIER_TIER1
+                    multiplier *= _tier1_mult
                     authority_multiplier_counts["tier1"] += 1
                 elif sid in tier2_source_ids:
                     multiplier *= _AUTHORITY_MULTIPLIER_TIER2
@@ -2602,6 +2720,16 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     multiplier *= _OFFICIAL_PRIMARY_MULTIPLIER
                     authority_multiplier_counts["perspective"] += 1
 
+                # Phase 4: Curated corpus bonus
+                if curated_source_ids and sid in curated_source_ids:
+                    multiplier *= _AUTHORITY_MULTIPLIER_CURATED
+                    authority_multiplier_counts["curated"] += 1
+
+                # Phase 4: Expression type preference
+                if expression_type_source_ids and sid in expression_type_source_ids:
+                    multiplier *= _EXPRESSION_TYPE_MULTIPLIER
+                    authority_multiplier_counts["expression_type"] += 1
+
                 entry["hybrid_score"] = base_score * multiplier
 
                 # Collect top-3 multiplier examples (sorted by base_score desc later)
@@ -2615,7 +2743,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                             "components": {
                                 "tier": round(
                                     (
-                                        _AUTHORITY_MULTIPLIER_TIER1
+                                        _tier1_mult
                                         if sid in tier1_source_ids
                                         else (
                                             _AUTHORITY_MULTIPLIER_TIER2
@@ -2629,6 +2757,13 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                                 "perspective": round(
                                     _OFFICIAL_PRIMARY_MULTIPLIER if sid in nation_authored_ids else 1.0, 2
                                 ),
+                                "curated": round(
+                                    _AUTHORITY_MULTIPLIER_CURATED if sid in curated_source_ids else 1.0, 2
+                                ),
+                                "expression_type": round(
+                                    _EXPRESSION_TYPE_MULTIPLIER if sid in expression_type_source_ids else 1.0, 2
+                                ),
+                                "tier1_override": _tier1_override_applied,
                             },
                         }
                     )
@@ -2650,9 +2785,13 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         # ── Freshness-aware scoring (recency-intent queries) ──
         from app.config import FRESHNESS_SCORING_ENABLED
 
-        if FRESHNESS_SCORING_ENABLED and _RECENCY_QUERY_SIGNALS.search(query):
+        _has_recency_intent = (
+            bool(_RECENCY_QUERY_SIGNALS.search(query))
+            or bool(query_constraints.get("timeframe"))
+        )
+        _src_freshness: dict[str, tuple[str, str]] = {}  # source_id -> (freshness_tier, doc_type)
+        if FRESHNESS_SCORING_ENABLED and _has_recency_intent:
             try:
-                _src_freshness: dict[str, tuple[str, str]] = {}  # source_id -> (freshness_tier, doc_type)
                 _src_ids = {e["source_id"] for e in merged.values()}
                 if _src_ids:
                     placeholders = ",".join("?" * len(_src_ids))
@@ -2704,6 +2843,14 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         # top-score signal reflects the *filtered* result set, not a removed chunk.
         filtered_rrf = {cid: s for cid, s in rrf_scores.items() if cid in merged} if country_filter else rrf_scores
         sorted_for_gate = sorted(merged.values(), key=lambda x: -x["hybrid_score"])
+
+        # Build source_metadata for pre-gate authority diversity signal (Phase 4)
+        _gate_source_meta: dict[str, dict] = {}
+        for _entry in sorted_for_gate[:10]:
+            _sid = _entry.get("source_id", "")
+            if _sid and _sid not in _gate_source_meta:
+                _gate_source_meta[_sid] = {"publisher_type": _entry.get("publisher_type", "")}
+
         gate = _evidence_pre_gate(
             filtered_rrf,
             primary_bm25_ids,
@@ -2711,6 +2858,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             sorted_for_gate,
             top_rrf_threshold=profile["pre_gate_threshold"],
             chunk_data=chunk_data,
+            source_metadata=_gate_source_meta,
         )
 
         # ── Agreement-aware expansion signal: detect anchored-but-disagree ──
@@ -3236,6 +3384,9 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "authority_floor_dropped": authority_floor_dropped,
             "authority_multiplier_counts": authority_multiplier_counts,
             "authority_multiplier_examples": authority_examples,
+            "curated_boosted_count": authority_multiplier_counts.get("curated", 0),
+            "expression_type_boosted_count": authority_multiplier_counts.get("expression_type", 0),
+            "tier1_override_applied": _tier1_override_applied,
             "authority_first_mode": authority_first_mode,
             "authority_first_pass": authority_first_pass,
             "authority_first_reason": authority_first_reason,
@@ -3290,5 +3441,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "pre_rerank_max_per_src": MAX_PER_SOURCE,
             "post_rerank_max_per_src": profile.get("post_rerank_max_per_src", profile.get("max_per_source", 4)),
             "source_authority_meta": _source_authority_meta,
+            # Phase 3: Temporal diagnostics
+            "timeframe_applied": _tf_timeframe if _tf_year_range else None,
+            "timeframe_range": list(_tf_year_range) if _tf_year_range else None,
+            "timeframe_in_range_count": len(_tf_source_ids) if _tf_year_range else 0,
+            "timeframe_penalty_count": _tf_penalty_count,
+            "freshness_tiers": {sid: tier for sid, (tier, _) in _src_freshness.items()},
         },
     )

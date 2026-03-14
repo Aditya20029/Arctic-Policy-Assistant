@@ -833,5 +833,66 @@ def backfill(db_path: str):
     print(f"Backfilled {updated} sources ({skipped} already populated, {len(rows)} total)")
 
 
+def dry_run_summary(db_path: str):
+    """Print a summary of what backfill would produce without modifying the DB."""
+    if not os.path.exists(db_path):
+        print(f"Database not found: {db_path}")
+        return
+
+    con = sqlite3.connect(db_path)
+    con.row_factory = sqlite3.Row
+
+    rows = con.execute(
+        "SELECT source_id, title, canonical_url, tier, doc_type, "
+        "source_perspective, publisher_type, authority_tier, evidence_class "
+        "FROM sources"
+    ).fetchall()
+
+    # Count current evidence_class distribution
+    current_classes: dict[str, int] = {}
+    for row in rows:
+        ec = row["evidence_class"] or "NULL"
+        current_classes[ec] = current_classes.get(ec, 0) + 1
+
+    # Count what backfill would produce
+    projected_classes: dict[str, int] = {"primary": 0, "secondary": 0}
+    for row in rows:
+        title = row["title"] or ""
+        url = row["canonical_url"] or ""
+        raw_doc_type = _classify_doc_type(title, url)
+        source_perspective = _derive_source_perspective(raw_doc_type, url, title)
+        publisher_type = _derive_publisher_type(url, raw_doc_type)
+        policy_expression = _derive_policy_expression_type(raw_doc_type, source_perspective, publisher_type)
+        evidence_class = _derive_evidence_class(source_perspective, policy_expression, publisher_type)
+        projected_classes[evidence_class] = projected_classes.get(evidence_class, 0) + 1
+
+    # Count published_year coverage
+    year_rows = con.execute(
+        "SELECT COUNT(*) as total, "
+        "SUM(CASE WHEN published_year IS NOT NULL THEN 1 ELSE 0 END) as has_year "
+        "FROM sources"
+    ).fetchone()
+
+    con.close()
+
+    print(f"=== Backfill Dry Run Summary ({len(rows)} sources) ===")
+    print("\nCurrent evidence_class distribution:")
+    for cls, count in sorted(current_classes.items()):
+        print(f"  {cls}: {count}")
+    print("\nProjected evidence_class distribution:")
+    for cls, count in sorted(projected_classes.items()):
+        print(f"  {cls}: {count}")
+    print(f"\nPublished year coverage: {year_rows['has_year']}/{year_rows['total']}")
+
+
 if __name__ == "__main__":
-    backfill(CURATED_DB_PATH)
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Backfill source metadata in curated.db")
+    parser.add_argument("--dry-run", action="store_true", help="Show summary without modifying DB")
+    args = parser.parse_args()
+
+    if args.dry_run:
+        dry_run_summary(CURATED_DB_PATH)
+    else:
+        backfill(CURATED_DB_PATH)

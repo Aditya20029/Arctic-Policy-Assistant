@@ -176,3 +176,117 @@ def _extract_countries_from_text(text: str) -> list[str]:
             seen.add(norm)
             result.append(norm)
     return result
+
+
+# ── Multi-query merge ──
+
+
+def _word_set(text: str) -> set[str]:
+    """Lowercase word set for Jaccard similarity."""
+    return {w for w in text.lower().split() if len(w) > 1}
+
+
+def _jaccard(a: set[str], b: set[str]) -> float:
+    """Jaccard similarity between two word sets."""
+    if not a or not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+def merge_chat_and_curated_queries(
+    chat_queries: list[str],
+    curated_sub_queries: list[str] | None,
+    max_total: int = 3,
+) -> list[str]:
+    """Merge rule-based chat queries with curated query-understanding sub-queries.
+
+    Merge priority:
+      1. Raw query always first (chat_queries[0])
+      2. Curated sub-queries that add entity/country coverage absent from raw query
+      3. Curated sub-queries that add comparison/policy reformulations
+      4. Remaining curated sub-queries by word-set Jaccard dissimilarity (< 0.6)
+      5. Fall back to rule-based chat queries if curated adds nothing new
+      6. Cap at ``max_total``
+
+    Entity-aware selection: Prefer sub-queries containing relevant entities
+    (countries, organizations, treaties) absent from the raw query. Phase 1
+    implements this first for country names via ``_COUNTRY_NAMES``.
+
+    Args:
+        chat_queries: Rule-based queries from ``build_chat_queries()``.
+        curated_sub_queries: Sub-queries from curated ``_query_understanding()``.
+        max_total: Maximum number of queries to return.
+
+    Returns:
+        Merged list of queries, length <= max_total, raw query always at index 0.
+    """
+    if not chat_queries:
+        return []
+
+    raw = chat_queries[0]
+    result = [raw]
+
+    if len(result) >= max_total:
+        return result[:max_total]
+
+    if not curated_sub_queries:
+        # No curated queries — use remaining chat queries
+        for q in chat_queries[1:]:
+            if len(result) >= max_total:
+                break
+            result.append(q)
+        return result[:max_total]
+
+    # Extract entities from raw query for entity-aware ranking
+    raw_countries = set(_extract_countries_from_text(raw.lower()))
+    raw_words = _word_set(raw)
+
+    # Score each curated sub-query for merge priority
+    scored_candidates: list[tuple[float, str]] = []
+    for sq in curated_sub_queries:
+        sq_stripped = sq.strip()
+        if not sq_stripped:
+            continue
+        # Skip if too similar to raw query
+        sq_words = _word_set(sq_stripped)
+        sim = _jaccard(raw_words, sq_words)
+        if sim >= 0.6:
+            continue
+
+        # Entity-aware boost: new countries not in raw query
+        sq_countries = set(_extract_countries_from_text(sq_stripped.lower()))
+        new_entities = sq_countries - raw_countries
+        entity_bonus = min(len(new_entities) * 0.3, 0.6)  # up to 0.6 bonus
+
+        # Dissimilarity score (higher = more different = more valuable)
+        dissimilarity = 1.0 - sim
+        priority = dissimilarity + entity_bonus
+
+        scored_candidates.append((priority, sq_stripped))
+
+    # Sort by priority descending (most valuable first)
+    scored_candidates.sort(key=lambda x: x[0], reverse=True)
+
+    for _priority, sq in scored_candidates:
+        if len(result) >= max_total:
+            break
+        result.append(safe_truncate(sq, 390))
+
+    # If still under max_total, fill with remaining chat queries
+    if len(result) < max_total:
+        existing_lower = {q.lower() for q in result}
+        for q in chat_queries[1:]:
+            if len(result) >= max_total:
+                break
+            if q.lower() not in existing_lower:
+                result.append(q)
+                existing_lower.add(q.lower())
+
+    log.info(
+        "merge_queries: %d chat + %d curated → %d merged (max=%d)",
+        len(chat_queries),
+        len(curated_sub_queries),
+        len(result),
+        max_total,
+    )
+    return result[:max_total]

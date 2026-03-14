@@ -797,6 +797,12 @@ async def run_scenario_pipeline(
             _timeframe_hint = _qc.get("timeframe")
             _jurisdiction_hint = _qc.get("jurisdiction")
             _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+            # Phase 4: Authority context hint for reranker
+            _AUTHORITY_HINTS = {
+                "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
+                "factual": "Official government sources and primary documents are preferred over commentary.",
+            }
+            _authority_hint = _AUTHORITY_HINTS.get(_query_type)
             pack = await asyncio.wait_for(
                 rerank_chunks(
                     OPENAI_API_KEY,
@@ -808,6 +814,7 @@ async def run_scenario_pipeline(
                     timeframe_hint=_timeframe_hint,
                     jurisdiction_hint=_jurisdiction_hint,
                     post_rerank_max_per_src=_post_max,
+                    authority_hint=_authority_hint,
                 ),
                 timeout=10.0,
             )

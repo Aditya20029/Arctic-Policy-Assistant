@@ -133,17 +133,32 @@ _RECENCY_LANGUAGE = re.compile(
     re.IGNORECASE,
 )
 _YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
+# "in 2024", "during 2023", "since 2022" — specific year claims in report
+_SPECIFIC_YEAR_CLAIM_RE = re.compile(
+    r"\b(?:in|during|since|by|from|after)\s+((?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
+# "as of 2025", "as of January 2024"
+_AS_OF_YEAR_RE = re.compile(
+    r"\bas\s+of\s+(?:\w+\s+)?((?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
 
 
 def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) -> list[dict]:
-    """Detect when report uses recency language but evidence is outdated.
+    """Detect temporal mismatches between report claims and evidence.
 
-    Returns list of temporal mismatches for flagging.
+    Three checks (all deterministic, no LLM cost):
+    1. Recency language ("currently", "recent") + evidence >3yr old
+    2. Specific year claim in report not found in any evidence
+    3. "as of YYYY" where YYYY > max year in evidence (future-dating)
+
+    Returns list of temporal mismatch dicts for flagging.
     """
     issues = []
 
     # Extract years from evidence
-    evidence_years = set()
+    evidence_years: set[int] = set()
     for text in evidence_texts:
         for m in _YEAR_RE.finditer(text):
             y = int(m.group(0))
@@ -159,10 +174,9 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
 
     current_year = datetime.now().year
 
-    # Find recency language in report
+    # ── Check 1: Recency language + outdated evidence ──
     for match in _RECENCY_LANGUAGE.finditer(report_text):
         term = match.group(0)
-        # If the newest evidence is 3+ years old but report says "currently"
         if max_evidence_year < current_year - 2:
             surrounding = report_text[max(0, match.start() - 60) : match.end() + 60].strip()
             issues.append(
@@ -175,7 +189,44 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
                     "severity": "medium" if max_evidence_year < current_year - 4 else "low",
                 }
             )
-            break  # One flag is enough per report
+            break  # One flag is enough per check type
+
+    # ── Check 2: Specific year claim not in evidence ──
+    report_claimed_years: set[int] = set()
+    for match in _SPECIFIC_YEAR_CLAIM_RE.finditer(report_text):
+        y = int(match.group(1))
+        if 1950 <= y <= 2099:
+            report_claimed_years.add(y)
+
+    unsupported_years = report_claimed_years - evidence_years
+    for y in sorted(unsupported_years):
+        # Only flag if the year is specific enough to matter (not just context)
+        # and not the current year (which is implicit general knowledge)
+        if y != current_year:
+            issues.append(
+                {
+                    "type": "UNSUPPORTED_YEAR_CLAIM",
+                    "claimed_year": y,
+                    "evidence_years": sorted(evidence_years),
+                    "max_evidence_year": max_evidence_year,
+                    "severity": "medium",
+                }
+            )
+
+    # ── Check 3: "as of YYYY" beyond evidence range ──
+    for match in _AS_OF_YEAR_RE.finditer(report_text):
+        as_of_year = int(match.group(1))
+        if 1950 <= as_of_year <= 2099 and as_of_year > max_evidence_year:
+            surrounding = report_text[max(0, match.start() - 40) : match.end() + 40].strip()
+            issues.append(
+                {
+                    "type": "FUTURE_DATING_BEYOND_EVIDENCE",
+                    "as_of_year": as_of_year,
+                    "max_evidence_year": max_evidence_year,
+                    "context": surrounding,
+                    "severity": "high",
+                }
+            )
 
     return issues
 

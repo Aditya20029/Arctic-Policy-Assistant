@@ -1,12 +1,11 @@
 """Tests for app.retrievers.chat_query_builder — rule-based query classification."""
 
-import pytest
-
 from app.retrievers.chat_query_builder import (
     build_chat_queries,
     ChatQueryType,
     RECENCY_WEIGHTS,
     _extract_countries_from_text,
+    merge_chat_and_curated_queries,
 )
 
 
@@ -196,3 +195,90 @@ class TestCountryExtraction:
     def test_no_countries(self):
         countries = _extract_countries_from_text("Arctic shipping routes")
         assert countries == []
+
+
+# ── merge_chat_and_curated_queries tests ──
+
+
+class TestMergeChatAndCuratedQueries:
+    """Tests for merge_chat_and_curated_queries()."""
+
+    def test_no_curated_returns_chat_queries(self):
+        result = merge_chat_and_curated_queries(
+            ["raw query", "chat sub 1"], None, max_total=3
+        )
+        assert result[0] == "raw query"
+        assert "chat sub 1" in result
+        assert len(result) <= 3
+
+    def test_no_curated_empty_list(self):
+        result = merge_chat_and_curated_queries(
+            ["raw query"], [], max_total=3
+        )
+        assert result == ["raw query"]
+
+    def test_novel_curated_queries_added(self):
+        result = merge_chat_and_curated_queries(
+            ["Arctic shipping policy"],
+            ["Russia icebreaker fleet capabilities", "Norway maritime boundary disputes"],
+            max_total=3,
+        )
+        assert result[0] == "Arctic shipping policy"
+        assert len(result) >= 2
+        assert len(result) <= 3
+
+    def test_duplicate_curated_filtered(self):
+        """High-similarity curated sub-query should be filtered out."""
+        result = merge_chat_and_curated_queries(
+            ["Arctic shipping policy overview"],
+            ["Arctic shipping policy overview details"],  # very similar
+            max_total=3,
+        )
+        # Should not add the near-duplicate
+        assert len(result) <= 2
+
+    def test_entity_aware_prefers_new_countries(self):
+        """Sub-queries with new country names should be preferred."""
+        result = merge_chat_and_curated_queries(
+            ["Arctic shipping routes"],
+            [
+                "Russia Arctic shipping Northern Sea Route",  # adds Russia
+                "Arctic maritime transportation logistics",  # no new entities
+            ],
+            max_total=2,
+        )
+        assert result[0] == "Arctic shipping routes"
+        # Should prefer Russia sub-query over the generic one
+        assert len(result) == 2
+        assert any("Russia" in q for q in result)
+
+    def test_max_cap_respected(self):
+        result = merge_chat_and_curated_queries(
+            ["raw query"],
+            ["sub 1 Norway policy", "sub 2 Russia defense", "sub 3 Canada Arctic", "sub 4 Denmark Greenland"],
+            max_total=3,
+        )
+        assert len(result) <= 3
+
+    def test_raw_query_always_first(self):
+        result = merge_chat_and_curated_queries(
+            ["my raw question about Arctic"],
+            ["Russia Arctic policy developments", "Norway defense strategy Arctic"],
+            max_total=3,
+        )
+        assert result[0] == "my raw question about Arctic"
+
+    def test_empty_chat_queries(self):
+        result = merge_chat_and_curated_queries([], ["sub 1"], max_total=3)
+        assert result == []
+
+    def test_fills_with_chat_queries_if_curated_too_similar(self):
+        """If all curated are too similar, fall back to chat queries."""
+        result = merge_chat_and_curated_queries(
+            ["Arctic policy overview", "Norway Arctic policy overview"],
+            ["Arctic policy overview analysis"],  # too similar to raw
+            max_total=3,
+        )
+        assert result[0] == "Arctic policy overview"
+        # Should include the chat sub-query since curated was filtered
+        assert len(result) >= 2

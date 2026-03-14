@@ -194,6 +194,7 @@ def _build_rerank_prompt(
     instrument_hint: str | None = None,
     timeframe_hint: str | None = None,
     jurisdiction_hint: str | None = None,
+    authority_hint: str | None = None,
 ) -> str:
     """Build the reranker system prompt with optional context hints."""
     prompt = _RERANK_PROMPT_BASE
@@ -222,6 +223,12 @@ def _build_rerank_prompt(
             f"\n\nJURISDICTION CONTEXT: The query concerns {jurisdiction_hint}. "
             f"Chunks discussing this specific jurisdiction (territorial waters, EEZ, continental shelf, "
             f"high seas, etc.) should score higher than generic references."
+        )
+    if authority_hint:
+        prompt += (
+            f"\n\nAUTHORITY CONTEXT: {authority_hint} "
+            "Chunks from official government or treaty sources should receive a slight "
+            "scoring preference over media commentary or opinion pieces when relevance is similar."
         )
     return prompt
 
@@ -490,6 +497,7 @@ async def rerank_chunks(
     timeframe_hint: str | None = None,
     jurisdiction_hint: str | None = None,
     post_rerank_max_per_src: int | None = None,
+    authority_hint: str | None = None,
 ) -> EvidencePack:
     """
     Rerank evidence pack chunks by LLM-judged relevance to query.
@@ -556,7 +564,8 @@ async def rerank_chunks(
                         {
                             "role": "system",
                             "content": _build_rerank_prompt(
-                                country_hint, query_type, instrument_hint, timeframe_hint, jurisdiction_hint
+                                country_hint, query_type, instrument_hint, timeframe_hint, jurisdiction_hint,
+                                authority_hint,
                             ),
                         },
                         {"role": "user", "content": user_text},

@@ -70,11 +70,13 @@ from app.evidence import (
     CONFLICT_SNIFF_SCHEMA,
     CONFLICT_SNIFF_PROMPT,
 )
-from app.retrievers.curated_sqlite import curated_retrieve
+from app.retrievers.curated_sqlite import curated_retrieve, _query_understanding
 from app.retrievers.web_search import web_evidence, get_web_api_key, get_provider_name
+from app.retrievers.web_rrf import fuse_web_rrf, BranchResult
 from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
 from app.llm.openai_verify import verify_answer
+from app.llm.chat_provenance import run_chat_provenance
 from app.llm.scenario_parser import parse_scenario
 from app.guardrails.validators import (
     validate_pack_nonempty,
@@ -443,7 +445,20 @@ def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[di
     for cid in cited_ids:
         s = by_id.get(cid)
         if s:
-            out.append({"source_id": s.source_id, "title": s.title, "url": s.canonical_url, "tier": s.tier})
+            detail = {
+                "source_id": s.source_id,
+                "title": s.title,
+                "url": s.canonical_url,
+                "tier": s.tier,
+                # ── Provenance fields ──
+                "evidence_class": getattr(s, "evidence_class", None),
+                "policy_expression_type": getattr(s, "policy_expression_type", None),
+                "publisher_entity": getattr(s, "publisher_entity", None),
+                "publisher_type": getattr(s, "publisher_type", None),
+                "effective_date": getattr(s, "effective_date", None),
+                "nation_position_strength": getattr(s, "nation_position_strength", None),
+            }
+            out.append({k: v for k, v in detail.items() if v is not None})
     return out
 
 
@@ -561,9 +576,23 @@ async def chat(req: ChatRequest):
     logger.info(f"▶ CHAT  q={question[:80]}...  web={req.use_web}")
     allowlist = load_allowlist_domains()
 
-    # ── Job 1 & 2: retrieval (parallel — curated + web at the same time) ──
+    # ── Job 0: query understanding (cached, ~0ms repeat / ~200ms first) ──
     t_ret = time.time()
+    from app.config import QUERY_UNDERSTANDING_ENABLED
 
+    qu_result = None
+    if QUERY_UNDERSTANDING_ENABLED:
+        try:
+            qu_result = await asyncio.wait_for(
+                asyncio.to_thread(_query_understanding, question),
+                timeout=2.0,
+            )
+        except Exception as e:
+            logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
+
+    curated_sub_queries = qu_result["sub_queries"] if qu_result else None
+
+    # ── Job 1 & 2: retrieval (parallel — curated + web at the same time) ──
     curated_task = asyncio.create_task(
         asyncio.wait_for(
             asyncio.to_thread(
@@ -576,54 +605,97 @@ async def chat(req: ChatRequest):
     web_task = None
     if req.use_web:
 
-        async def _chat_web_search():
-            from app.retrievers.chat_query_builder import build_chat_queries
+        async def _chat_web_search(curated_subs: list[str] | None):
+            from app.retrievers.chat_query_builder import build_chat_queries, merge_chat_and_curated_queries
 
-            query_type, sub_queries, recency_wt = build_chat_queries(
+            query_type, chat_queries, recency_wt = build_chat_queries(
                 question,
                 country_filter=req.country_filter,
             )
+
+            # Merge rule-based chat queries with curated sub-queries for parity
+            final_queries = merge_chat_and_curated_queries(
+                chat_queries, curated_subs, max_total=3
+            )
+
             api_key = get_web_api_key()
 
-            if len(sub_queries) <= 1:
-                pack = await web_evidence(
-                    sub_queries[0] if sub_queries else question,
-                    allowlist,
-                    api_key,
-                    country_filter=req.country_filter,
-                    recency_weight=recency_wt,
-                    enable_highlights=True,
-                )
-            else:
-                tasks = []
-                for i, sq in enumerate(sub_queries):
-                    kw = {
-                        "max_results": 8 if i == 0 else 5,
-                        "keep_top_n": 5 if i == 0 else 3,
-                        "country_filter": req.country_filter,
-                        "recency_weight": recency_wt,
-                    }
-                    if i == 0:
-                        kw["enable_highlights"] = True
-                    tasks.append(
-                        asyncio.wait_for(
-                            web_evidence(sq, allowlist, api_key, **kw),
-                            timeout=CHAT_WEB_TIMEOUT_S,
-                        )
+            # Fire parallel Exa calls
+            tasks = []
+            for i, sq in enumerate(final_queries):
+                kw = {
+                    "max_results": 8 if i == 0 else 5,
+                    "keep_top_n": 5 if i == 0 else 3,
+                    "country_filter": req.country_filter,
+                    "recency_weight": recency_wt,
+                }
+                if i == 0:
+                    kw["enable_highlights"] = True
+                tasks.append(
+                    asyncio.wait_for(
+                        web_evidence(sq, allowlist, api_key, **kw),
+                        timeout=CHAT_WEB_TIMEOUT_S,
                     )
-                results = await asyncio.gather(*tasks, return_exceptions=True)
-                packs = [r for r in results if isinstance(r, EvidencePack)]
-                if not packs:
-                    return EvidencePack(sources=[], chunks=[], diagnostics={"chat_web": "all_failed"})
-                pack = packs[0]
-                for p in packs[1:]:
-                    pack = merge_packs(pack, p)
+                )
 
-            pack.diagnostics["chat_query_type"] = query_type.value
-            pack.diagnostics["chat_sub_queries"] = sub_queries
-            return pack
+            results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        web_task = asyncio.create_task(asyncio.wait_for(_chat_web_search(), timeout=CHAT_WEB_TIMEOUT_S))
+            # Build branch results for RRF fusion
+            branch_results: list[BranchResult] = []
+            for i, r in enumerate(results):
+                query_str = final_queries[i] if i < len(final_queries) else ""
+                if isinstance(r, EvidencePack):
+                    # Chunks are ordered by source score (highlights first, then content,
+                    # each group ordered by source rank from web_scoring). Assign
+                    # positional scores so representative selection picks the best chunk.
+                    chunk_scores: dict[str, float] = {}
+                    for pos, c in enumerate(r.chunks):
+                        chunk_scores[c.chunk_id] = 1.0 / (1 + pos)  # rank-based, not calibrated
+
+                    branch_results.append(BranchResult(
+                        q_idx=i,
+                        query=query_str,
+                        ok=True,
+                        chunks=r.chunks,
+                        sources=r.sources,
+                        chunk_scores=chunk_scores,
+                    ))
+                else:
+                    error_msg = str(r) if r is not None else "unknown"
+                    branch_results.append(BranchResult(
+                        q_idx=i,
+                        query=query_str,
+                        ok=False,
+                        error=error_msg,
+                    ))
+
+            # Fuse via web RRF instead of naive merge
+            fused_chunks, fused_sources, rrf_diag = fuse_web_rrf(branch_results)
+
+            # Build diagnostics
+            diag: dict = {
+                "chat_query_type": query_type.value,
+                "chat_sub_queries": final_queries,
+                "chat_curated_subs_available": curated_subs is not None,
+            }
+            diag.update(rrf_diag)
+            # Carry forward per-branch scoring diagnostics
+            for br in branch_results:
+                if br.ok:
+                    # Get the original pack to extract its diagnostics
+                    idx = br.q_idx
+                    if idx < len(results) and isinstance(results[idx], EvidencePack):
+                        orig_pack = results[idx]
+                        for k, v in orig_pack.diagnostics.items():
+                            prefixed = f"web_branch{idx}_{k}" if idx > 0 else k
+                            if prefixed not in diag:
+                                diag[prefixed] = v
+
+            return EvidencePack(sources=fused_sources, chunks=fused_chunks, diagnostics=diag)
+
+        web_task = asyncio.create_task(
+            asyncio.wait_for(_chat_web_search(curated_sub_queries), timeout=CHAT_WEB_TIMEOUT_S)
+        )
 
     try:
         curated_pack = await curated_task
@@ -735,6 +807,11 @@ async def chat(req: ChatRequest):
             _query_type = pack.diagnostics.get("query_type")
             _instrument_hint = pack.diagnostics.get("instrument_detected")
             _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+            _AUTHORITY_HINTS = {
+                "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
+                "factual": "Official government sources and primary documents are preferred over commentary.",
+            }
+            _authority_hint = _AUTHORITY_HINTS.get(_query_type)
             pack = await asyncio.wait_for(
                 rerank_chunks(
                     OPENAI_API_KEY,
@@ -744,6 +821,7 @@ async def chat(req: ChatRequest):
                     query_type=_query_type,
                     instrument_hint=_instrument_hint,
                     post_rerank_max_per_src=_post_max,
+                    authority_hint=_authority_hint,
                 ),
                 timeout=10.0,
             )
@@ -1009,12 +1087,20 @@ async def chat(req: ChatRequest):
                     "verified": False,
                     "verifier_warnings": _verifier_warnings(verdict),
                     "citation_details": render_citation_details(pack, cited_ids),
+                    "claim_groundings": [],
+                    "grounding_summary": None,
                     "reasoning_trace": early_reasoning_trace,
                     "diagnostics": {
                         **pack.diagnostics,
                         "verifier": verdict,
                         "grounding_lint": lint_result,
                         "evidence_rescued": evidence_rescued,
+                        "provenance": {
+                            "status": "skipped_budget",
+                            "numerical_issues": [],
+                            "temporal_issues": [],
+                            "grounding_summary": None,
+                        },
                         "total_ms": total_ms,
                         "escalated": True,
                     },
@@ -1064,15 +1150,64 @@ async def chat(req: ChatRequest):
             }
         )
 
+    # ── Job 4: Provenance chain (post-composition, non-blocking) ──
+    provenance_result: dict = {}
+    provenance_status = "skipped_budget"
+    elapsed_prov = time.time() - t_start
+    time_budget_prov = max(0, 50 - elapsed_prov)
+
+    if draft.get("status") == "ok" and time_budget_prov > 5:
+        try:
+            provenance_result = await asyncio.wait_for(
+                run_chat_provenance(
+                    OPENAI_API_KEY,
+                    draft.get("answer", ""),
+                    cited_ids,
+                    pack,
+                    model=VERIFY_MODEL,
+                ),
+                timeout=min(time_budget_prov, 8.0),
+            )
+            provenance_status = provenance_result.get("status", "completed")
+            logger.info(
+                f"  ├ Provenance: status={provenance_status}  "
+                f"groundings={len(provenance_result.get('claim_groundings', []))}  "
+                f"({time.time() - t_start - elapsed_prov:.2f}s)"
+            )
+        except asyncio.TimeoutError:
+            provenance_status = "timed_out"
+            logger.warning("  ├ Provenance chain timed out — skipping")
+        except Exception as e:
+            provenance_status = "failed"
+            logger.warning(f"  ├ Provenance chain failed: {e} — skipping")
+
+    # Always run deterministic validators if provenance didn't (instant, no LLM)
+    if not provenance_result.get("numerical_issues") and not provenance_result.get("temporal_issues"):
+        from app.llm.chat_provenance import _run_deterministic_validators
+
+        det_num, det_temp = _run_deterministic_validators(draft.get("answer", ""), pack)
+        if "numerical_issues" not in provenance_result:
+            provenance_result["numerical_issues"] = det_num
+        if "temporal_issues" not in provenance_result:
+            provenance_result["temporal_issues"] = det_temp
+
     return {
         **draft,
         "citation_details": render_citation_details(pack, cited_ids),
+        "claim_groundings": provenance_result.get("claim_groundings", []),
+        "grounding_summary": provenance_result.get("grounding_summary"),
         "reasoning_trace": reasoning_trace,
         "diagnostics": {
             **pack.diagnostics,
             "verifier": verdict,
             "grounding_lint": lint_result,
             "evidence_rescued": evidence_rescued,
+            "provenance": {
+                "status": provenance_status,
+                "numerical_issues": provenance_result.get("numerical_issues", []),
+                "temporal_issues": provenance_result.get("temporal_issues", []),
+                "grounding_summary": provenance_result.get("grounding_summary"),
+            },
             "total_ms": total_ms,
             "latency_percentiles": latency_stats,
             "cost": cost_info,
