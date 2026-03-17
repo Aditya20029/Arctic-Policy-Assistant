@@ -95,9 +95,7 @@ def main():
     con.row_factory = sqlite3.Row
 
     # Phase 1: Fix false 2026 values
-    bad_2026 = con.execute(
-        "SELECT source_id, title, canonical_url FROM sources WHERE published_year = 2026"
-    ).fetchall()
+    bad_2026 = con.execute("SELECT source_id, title, canonical_url FROM sources WHERE published_year = 2026").fetchall()
     print(f"Phase 1: {len(bad_2026)} sources with published_year=2026 to fix\n")
 
     fixes_2026: list[tuple[str, int | None, str]] = []
@@ -123,9 +121,7 @@ def main():
     print(f"  Reset to NULL:        {reset_count}")
 
     # Phase 2: Fill NULLs
-    nulls = con.execute(
-        "SELECT source_id, title, canonical_url FROM sources WHERE published_year IS NULL"
-    ).fetchall()
+    nulls = con.execute("SELECT source_id, title, canonical_url FROM sources WHERE published_year IS NULL").fetchall()
     print(f"\nPhase 2: {len(nulls)} sources with NULL published_year\n")
 
     fills: list[tuple[str, int, str]] = []

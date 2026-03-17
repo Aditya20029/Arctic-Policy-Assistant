@@ -152,16 +152,19 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Finland — Finnish-language titles
     (re.compile(r"\bSuomi\b|\bValtioneuvosto\b|Vaarallisimpien|vapauttamisen|edellytykset", re.I), "Finland"),
     # US
-    (re.compile(
-        r"\bDOD\b|Department\s+of\s+Defense|Air\s+(?:and\s+Space\s+)?Force|Coast\s+Guard|USCG|"
-        r"U\.S\.|GAO-|NOAA|BOEM|USGS|NSF|Ted\s+Stevens|Alaska|Congress\.gov|NSPD|"
-        r"DHS\b|CMTS|Blue\s*Arctic|IARPC|Arctic\s*Strategy\.pdf|Navy\s+Arctic|"
-        r"National\s+Strategy\s+for\s+the\s+Arctic|Air\s+and\s+Space\s+Forces|"
-        r"US\s+military|Report\s+to\s+Congress|GOVPUB|CNAS|"
-        r"Promise\s+of\s+the\s+Arctic.*coast.guard|allen-coast-guard|"
-        r"arctic-research-crosscut|USA\d{6}",
-        re.I,
-    ), "US"),
+    (
+        re.compile(
+            r"\bDOD\b|Department\s+of\s+Defense|Air\s+(?:and\s+Space\s+)?Force|Coast\s+Guard|USCG|"
+            r"U\.S\.|GAO-|NOAA|BOEM|USGS|NSF|Ted\s+Stevens|Alaska|Congress\.gov|NSPD|"
+            r"DHS\b|CMTS|Blue\s*Arctic|IARPC|Arctic\s*Strategy\.pdf|Navy\s+Arctic|"
+            r"National\s+Strategy\s+for\s+the\s+Arctic|Air\s+and\s+Space\s+Forces|"
+            r"US\s+military|Report\s+to\s+Congress|GOVPUB|CNAS|"
+            r"Promise\s+of\s+the\s+Arctic.*coast.guard|allen-coast-guard|"
+            r"arctic-research-crosscut|USA\d{6}",
+            re.I,
+        ),
+        "US",
+    ),
     # Russia
     (re.compile(r"\bRussia\b|\bRussian\b|\bMoscow\b|\bKremlin\b", re.I), "Russia"),
     # Denmark / Greenland
@@ -189,29 +192,32 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Germany
     (re.compile(r"\bGermany\b|\bGerman\b|EUROPÄISCHE|MSC_Sonderheft", re.I), "Germany"),
     # International — catch-all IO titles
-    (re.compile(
-        r"Arctic\s+Council|UNCLOS|Law\s+of\s+the\s+Sea|"
-        r"CLCS|Submissions.*Commission|"
-        r"Indigenous\s+Peoples|ILO.?169|Convention\s+C169|"
-        r"Polar\s+Code|IMO\b|MARPOL|SOLAS|"
-        r"Antarctic\s+Treaty|"
-        r"SAR\s+Agreement|Search\s+and\s+Rescue|"
-        r"Svalbard\s+Treaty|"
-        r"\bAMAP\b|Arctic\s+Monitoring.*Assessment|"
-        r"\bPAME\b|\bCAFF\b|\bEPPR\b|\bSDWG\b|"
-        r"AC\s+quickguide|AOA\s+Policy|"
-        r"declaration.*resource.*development|"
-        r"Onepage-AOA|\bWMO\b|"
-        r"High\s+Seas\s+Fisheries.*Agreement|"
-        r"Central.*Arctic.*Ocean.*Fisheries|"
-        r"Mercury\s+Assessment|Key.Findings.*AMAP|"
-        r"INCREASE.*ARCTIC.*SHIPPING|"
-        r"Ecosystem.*assessment.*Central.*Arctic|"
-        r"REYKJAVIK.*PAME|REYKJAVIK.*Strategic.Plan|"
-        r"ICC-Compiled|Food\s+Sovereignty.*Indigenous|"
-        r"INDIGENOUS\s+FOOD",
-        re.I,
-    ), "International"),
+    (
+        re.compile(
+            r"Arctic\s+Council|UNCLOS|Law\s+of\s+the\s+Sea|"
+            r"CLCS|Submissions.*Commission|"
+            r"Indigenous\s+Peoples|ILO.?169|Convention\s+C169|"
+            r"Polar\s+Code|IMO\b|MARPOL|SOLAS|"
+            r"Antarctic\s+Treaty|"
+            r"SAR\s+Agreement|Search\s+and\s+Rescue|"
+            r"Svalbard\s+Treaty|"
+            r"\bAMAP\b|Arctic\s+Monitoring.*Assessment|"
+            r"\bPAME\b|\bCAFF\b|\bEPPR\b|\bSDWG\b|"
+            r"AC\s+quickguide|AOA\s+Policy|"
+            r"declaration.*resource.*development|"
+            r"Onepage-AOA|\bWMO\b|"
+            r"High\s+Seas\s+Fisheries.*Agreement|"
+            r"Central.*Arctic.*Ocean.*Fisheries|"
+            r"Mercury\s+Assessment|Key.Findings.*AMAP|"
+            r"INCREASE.*ARCTIC.*SHIPPING|"
+            r"Ecosystem.*assessment.*Central.*Arctic|"
+            r"REYKJAVIK.*PAME|REYKJAVIK.*Strategic.Plan|"
+            r"ICC-Compiled|Food\s+Sovereignty.*Indigenous|"
+            r"INDIGENOUS\s+FOOD",
+            re.I,
+        ),
+        "International",
+    ),
     # Catch-all filename patterns for local docs
     (re.compile(r"RAND_RR|RAND_RRA", re.I), "US"),  # RAND Corporation → US
     (re.compile(r"\bCIGI\b", re.I), "Canada"),  # Centre for International Governance Innovation
@@ -451,9 +457,7 @@ def backfill_country(db_path: str, apply: bool = False, verbose: bool = False):
         print("  Refreshed subject_countries")
 
         # Count remaining
-        remaining = con.execute(
-            "SELECT COUNT(*) FROM sources WHERE country IS NULL OR country = ''"
-        ).fetchone()[0]
+        remaining = con.execute("SELECT COUNT(*) FROM sources WHERE country IS NULL OR country = ''").fetchone()[0]
         print(f"  Remaining unassigned: {remaining}")
 
         # Show updated distribution
@@ -481,9 +485,7 @@ def backfill_country(db_path: str, apply: bool = False, verbose: bool = False):
 def _refresh_subject_countries(con: sqlite3.Connection, source_ids: list[str]):
     """Re-derive subject_countries for the given sources using title+url+country."""
     for sid in source_ids:
-        row = con.execute(
-            "SELECT title, canonical_url, country FROM sources WHERE source_id = ?", (sid,)
-        ).fetchone()
+        row = con.execute("SELECT title, canonical_url, country FROM sources WHERE source_id = ?", (sid,)).fetchone()
         if not row:
             continue
         title = row["title"] or ""

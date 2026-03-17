@@ -7,7 +7,12 @@ Usage:
     python scripts/backfill_publisher_entity.py            # dry-run
     python scripts/backfill_publisher_entity.py --apply
 """
-import argparse, os, re, sqlite3, sys
+
+import argparse
+import os
+import re
+import sqlite3
+import sys
 from collections import Counter
 from pathlib import Path
 

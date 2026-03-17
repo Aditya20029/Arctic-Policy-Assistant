@@ -45,7 +45,9 @@ from app.evidence_gap import (
 
 _LAW_TAG_RE = re.compile(r"^\[LAW\]\s*", re.IGNORECASE)
 _VERBATIM_QUOTE_RE = re.compile(r'"([^"]{2,})"')  # double-quoted snippet
-_SOURCE_CITE_RE = re.compile(r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]")  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
+_SOURCE_CITE_RE = re.compile(
+    r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]"
+)  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
 _FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
 _LAW_MAX_SNIPPET_WORDS = 30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
@@ -374,7 +376,9 @@ def verify_law_authority_tier(
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             if reason == "no_binding_authority":
                 # Add note about lacking binding authority
-                downgraded += " (Legal conclusion lacks binding authority citation — based on official statements only.)"
+                downgraded += (
+                    " (Legal conclusion lacks binding authority citation — based on official statements only.)"
+                )
             findings[i] = downgraded
             downgrades += 1
             _rc_logger.warning(
@@ -719,7 +723,7 @@ def gate_recommendation_evidence(
     has_primary = evidence_quality.get("primary_authority_present", False)
     authority_mix = evidence_quality.get("authority_mix", {})
     tier1_count = authority_mix.get(1, 0) + authority_mix.get("1", 0)
-    tier2_count = authority_mix.get(2, 0) + authority_mix.get("2", 0)
+    _tier2_count = authority_mix.get(2, 0) + authority_mix.get("2", 0)  # noqa: F841
     unique_sources = evidence_quality.get("unique_sources", 0)
 
     # Check for weak attribution across any discussed country
@@ -763,7 +767,9 @@ def gate_recommendation_evidence(
         # Determine confidence flag (standard gates)
         if not has_primary and not citation_grounded:
             rec["confidence_flag"] = "low_evidence"
-            rec["risk_note"] = "No primary legal authority in evidence pool; legal basis is inferred from secondary sources."
+            rec["risk_note"] = (
+                "No primary legal authority in evidence pool; legal basis is inferred from secondary sources."
+            )
             gated += 1
         elif not citation_grounded and cited_ids:
             rec["confidence_flag"] = "unverified_citation"
@@ -791,7 +797,9 @@ def gate_recommendation_evidence(
                     reasons.append("nation-authored sources for discussed countries")
                 rec["confidence_flag"] = "escalation_requires_primary_verification"
                 rec["risk_note"] = (
-                    "Military/security recommendation lacks " + " and ".join(reasons) + ". Escalation actions require verified primary authority before execution."
+                    "Military/security recommendation lacks "
+                    + " and ".join(reasons)
+                    + ". Escalation actions require verified primary authority before execution."
                 )
                 # Cap risk_level: cannot be "high" without proper authority
                 if rec.get("risk_level") == "high":
@@ -928,14 +936,9 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
         # Label compatibility check
         required_labels = _LABEL_COMPAT.get(draft_label, set())
         if required_labels:
-            has_compatible = any(
-                set(assertion_labels.get(aid, [])) & required_labels
-                for aid in fs_aids
-            )
+            has_compatible = any(set(assertion_labels.get(aid, [])) & required_labels for aid in fs_aids)
             if not has_compatible:
-                issues.append(
-                    f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion"
-                )
+                issues.append(f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion")
                 continue
 
         supported_non_gap += 1
@@ -1013,10 +1016,12 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
         old_entry = bluf_supports_by_idx.get(old_idx)
         if old_entry and old_entry.get("assertion_ids"):
             valid_aids = [a for a in old_entry["assertion_ids"] if a in assertion_ids_valid]
-            new_bluf_supports.append({
-                "sentence_index": new_idx,
-                "assertion_ids": valid_aids if valid_aids else old_entry["assertion_ids"],
-            })
+            new_bluf_supports.append(
+                {
+                    "sentence_index": new_idx,
+                    "assertion_ids": valid_aids if valid_aids else old_entry["assertion_ids"],
+                }
+            )
         else:
             # Try to find assertion from structured_findings that match this sentence
             # Minimal heuristic: use first finding's evidence_ids if available
@@ -1025,10 +1030,12 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
             if new_idx < len(sf_list):
                 eids = sf_list[new_idx].get("evidence_ids", [])
                 fallback_aids = [e for e in eids if e in assertion_ids_valid][:2]
-            new_bluf_supports.append({
-                "sentence_index": new_idx,
-                "assertion_ids": fallback_aids,
-            })
+            new_bluf_supports.append(
+                {
+                    "sentence_index": new_idx,
+                    "assertion_ids": fallback_aids,
+                }
+            )
 
     # Apply repairs
     report["bluf_sentences"] = new_sentences
@@ -1037,7 +1044,11 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
     report["support_map"] = support_map
 
     dropped = original_count - len(new_sentences)
-    return {"repaired": dropped > 0 or original_count > 3, "dropped_sentences": dropped, "final_count": len(new_sentences)}
+    return {
+        "repaired": dropped > 0 or original_count > 3,
+        "dropped_sentences": dropped,
+        "final_count": len(new_sentences),
+    }
 
 
 def validate_authorities_source_discipline(report: dict, evidence_bundle=None) -> dict:
@@ -1606,8 +1617,14 @@ def _build_evidence_first_input(
 
     # ── Group assertions by eligibility tier ──
     law_assertions = [ea for ea in evidence_bundle.assertions if "LAW" in ea.eligible_labels]
-    policy_assertions = [ea for ea in evidence_bundle.assertions if "POLICY" in ea.eligible_labels and "LAW" not in ea.eligible_labels]
-    other_assertions = [ea for ea in evidence_bundle.assertions if "LAW" not in ea.eligible_labels and "POLICY" not in ea.eligible_labels]
+    policy_assertions = [
+        ea for ea in evidence_bundle.assertions if "POLICY" in ea.eligible_labels and "LAW" not in ea.eligible_labels
+    ]
+    other_assertions = [
+        ea
+        for ea in evidence_bundle.assertions
+        if "LAW" not in ea.eligible_labels and "POLICY" not in ea.eligible_labels
+    ]
 
     def _format_assertion(ea, *, show_law_detail: bool = False) -> list[str]:
         """Format a single assertion for the composer prompt."""
@@ -1621,7 +1638,9 @@ def _build_evidence_first_input(
         lines.append(f"  Mode: {ea.assertion_mode} | Topic: {ea.topic_cluster}")
         if show_law_detail:
             # Surface whether exact wording matters (quoted_proposition = yes)
-            wording_note = "exact wording matters" if ea.assertion_mode == "quoted_proposition" else "paraphrase sufficient"
+            wording_note = (
+                "exact wording matters" if ea.assertion_mode == "quoted_proposition" else "paraphrase sufficient"
+            )
             lines.append(f"  LAW note: binding authority (tier {ea.best_authority_sub_tier}), {wording_note}")
         if ea.reasoning_note:
             lines.append(f"  Reasoning: {ea.reasoning_note}")
@@ -1630,7 +1649,9 @@ def _build_evidence_first_input(
 
     # LAW-ELIGIBLE section first (most prominent)
     if law_assertions:
-        parts.append(f"LAW-ELIGIBLE ASSERTIONS ({len(law_assertions)} — these support [LAW] findings when directly answering the legal issue):\n")
+        parts.append(
+            f"LAW-ELIGIBLE ASSERTIONS ({len(law_assertions)} — these support [LAW] findings when directly answering the legal issue):\n"
+        )
         for ea in law_assertions:
             parts.extend(_format_assertion(ea, show_law_detail=True))
 
@@ -1650,7 +1671,9 @@ def _build_evidence_first_input(
     # Precomputed shortlist of the strongest LAW-eligible assertions for quick model reference
     if law_assertions:
         law_candidates = sorted(law_assertions, key=lambda a: -a.confidence)[:8]
-        parts.append("LAW CANDIDATES (top LAW-eligible assertions — use [LAW] when these directly answer the legal issue):")
+        parts.append(
+            "LAW CANDIDATES (top LAW-eligible assertions — use [LAW] when these directly answer the legal issue):"
+        )
         for ea in law_candidates:
             source_ids = sorted({s["source_id"] for s in ea.evidence_spans})
             wording = "exact wording" if ea.assertion_mode == "quoted_proposition" else "paraphrase OK"
@@ -1689,18 +1712,21 @@ def _build_evidence_first_input(
         parts.append("BLUF CANDIDATES (derive BLUF from these top assertions — summarize, do not copy):")
         for ea in bluf_candidates:
             labels = ", ".join(ea.eligible_labels[:3])
-            parts.append(f"  [{ea.assertion_id}] ({labels}, conf={ea.confidence:.2f}) {safe_truncate(ea.assertion_text, 200)}")
+            parts.append(
+                f"  [{ea.assertion_id}] ({labels}, conf={ea.confidence:.2f}) {safe_truncate(ea.assertion_text, 200)}"
+            )
         parts.append("")
 
     # ── Approved quotes pool (provenance-verified verbatim snippets) ──
     try:
         from app.llm.evidence_synthesis import extract_approved_quotes
+
         approved_quotes = extract_approved_quotes(evidence_bundle, pack=evidence_pack)
         verified_quotes = [aq for aq in approved_quotes if aq.get("provenance_verified")]
         if verified_quotes:
             parts.append("═══ APPROVED VERBATIM QUOTES ═══")
             parts.append("CRITICAL: When writing a [LAW] finding, you MUST include a double-quoted")
-            parts.append('verbatim snippet. Use ONLY the exact text below — copy it character-for-character.')
+            parts.append("verbatim snippet. Use ONLY the exact text below — copy it character-for-character.")
             parts.append("Do NOT rephrase, abbreviate, or reconstruct quotes from memory.")
             parts.append("If no approved quote fits your finding, paraphrase WITHOUT quotation marks.\n")
             for aq in verified_quotes:
@@ -1957,8 +1983,13 @@ async def compose_report(
     use_evidence_first = evidence_bundle is not None
     if use_evidence_first:
         user_text = _build_evidence_first_input(
-            scenario_summary, actions, det_summary, stakeholders, valid_source_ids,
-            evidence_bundle, evidence_pack=evidence_pack,
+            scenario_summary,
+            actions,
+            det_summary,
+            stakeholders,
+            valid_source_ids,
+            evidence_bundle,
+            evidence_pack=evidence_pack,
         )
         prompt = REPORT_PROMPT_V2
         schema = REPORT_SCHEMA_V2

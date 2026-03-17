@@ -1,5 +1,9 @@
 """Run N scenarios with web and dump cascade + legal_anchor diagnostics."""
-import json, sys, requests, time
+
+import json
+import sys
+import requests
+import time
 from collections import Counter
 
 start = int(sys.argv[1]) if len(sys.argv) > 1 else 0
@@ -67,11 +71,13 @@ for idx in range(start, min(end, len(scenarios))):
         results.append(row)
 
         passes = ",".join(wc.get("passes_executed", []))
-        print(f"  OK {elapsed:.0f}s | cascade={passes}({wc.get('total_api_calls',0)} calls) | "
-              f"1a={am.get('tier1a',0)} 1b={am.get('tier1b',0)} | "
-              f"inst={len(eq.get('distinct_institutions',[]))} | "
-              f"legal_anchor={cd.get('legal_anchor','?')} | "
-              f"law_dg={diag.get('law_tag_downgrades',0)}")
+        print(
+            f"  OK {elapsed:.0f}s | cascade={passes}({wc.get('total_api_calls',0)} calls) | "
+            f"1a={am.get('tier1a',0)} 1b={am.get('tier1b',0)} | "
+            f"inst={len(eq.get('distinct_institutions',[]))} | "
+            f"legal_anchor={cd.get('legal_anchor','?')} | "
+            f"law_dg={diag.get('law_tag_downgrades',0)}"
+        )
 
     except Exception as e:
         elapsed = time.time() - t0
@@ -82,7 +88,9 @@ for idx in range(start, min(end, len(scenarios))):
 print("\n\n" + "=" * 120)
 print("SUMMARY")
 print("=" * 120)
-print(f"{'#':>3} | {'cascade':>8} | {'calls':>5} | {'1a':>3} | {'1b':>3} | {'t2':>3} | {'t3':>3} | {'inst':>4} | {'legal_anch':>10} | {'diversity':>9} | {'composite':>9} | {'law_dg':>6} | {'reason':>25}")
+print(
+    f"{'#':>3} | {'cascade':>8} | {'calls':>5} | {'1a':>3} | {'1b':>3} | {'t2':>3} | {'t3':>3} | {'inst':>4} | {'legal_anch':>10} | {'diversity':>9} | {'composite':>9} | {'law_dg':>6} | {'reason':>25}"
+)
 print("-" * 120)
 
 legal_anchors = []
@@ -94,21 +102,30 @@ for r in results:
     la = r["legal_anchor"]
     if la is not None:
         legal_anchors.append(la)
-    print(f"{r['idx']:>3} | {passes:>8} | {r['cascade_calls']:>5} | {r['tier1a']:>3} | {r['tier1b']:>3} | {r['tier2']:>3} | {r['tier3']:>3} | {r['institutions']:>4} | {la if la else '?':>10} | {r['diversity'] if r['diversity'] else '?':>9} | {r['composite'] if r['composite'] else '?':>9} | {r['law_downgrades']:>6} | {r['cascade_reason']:>25}")
+    print(
+        f"{r['idx']:>3} | {passes:>8} | {r['cascade_calls']:>5} | {r['tier1a']:>3} | {r['tier1b']:>3} | {r['tier2']:>3} | {r['tier3']:>3} | {r['institutions']:>4} | {la if la else '?':>10} | {r['diversity'] if r['diversity'] else '?':>9} | {r['composite'] if r['composite'] else '?':>9} | {r['law_downgrades']:>6} | {r['cascade_reason']:>25}"
+    )
 
 print("-" * 120)
 if legal_anchors:
     print(f"\nLegal anchor distribution (n={len(legal_anchors)}):")
-    print(f"  min={min(legal_anchors):.3f}  max={max(legal_anchors):.3f}  mean={sum(legal_anchors)/len(legal_anchors):.3f}")
+    print(
+        f"  min={min(legal_anchors):.3f}  max={max(legal_anchors):.3f}  mean={sum(legal_anchors)/len(legal_anchors):.3f}"
+    )
     print(f"  median={sorted(legal_anchors)[len(legal_anchors)//2]:.3f}")
     # Buckets
     buckets = {"<0.50": 0, "0.50-0.70": 0, "0.70-0.85": 0, "0.85-0.95": 0, "=0.95": 0}
     for la in legal_anchors:
-        if la < 0.50: buckets["<0.50"] += 1
-        elif la < 0.70: buckets["0.50-0.70"] += 1
-        elif la < 0.85: buckets["0.70-0.85"] += 1
-        elif la < 0.95: buckets["0.85-0.95"] += 1
-        else: buckets["=0.95"] += 1
+        if la < 0.50:
+            buckets["<0.50"] += 1
+        elif la < 0.70:
+            buckets["0.50-0.70"] += 1
+        elif la < 0.85:
+            buckets["0.70-0.85"] += 1
+        elif la < 0.95:
+            buckets["0.85-0.95"] += 1
+        else:
+            buckets["=0.95"] += 1
     for k, v in buckets.items():
         bar = "#" * v
         print(f"  {k:>9}: {v:>3} {bar}")
@@ -126,4 +143,4 @@ if ok_results:
 # Save raw results
 with open("data/eval/smoke_batch_results.json", "w") as f:
     json.dump(results, f, indent=2)
-print(f"\nRaw results saved to data/eval/smoke_batch_results.json")
+print("\nRaw results saved to data/eval/smoke_batch_results.json")

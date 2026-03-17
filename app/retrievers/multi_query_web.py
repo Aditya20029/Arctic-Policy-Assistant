@@ -21,10 +21,10 @@ log = logging.getLogger(__name__)
 # ── Sufficiency thresholds per query type ──
 # (min_tier1, min_combined, allow_pass_c_authority)
 _CASCADE_THRESHOLDS: dict[str, tuple[int, int, bool]] = {
-    "legal_provision": (4, 6, False),   # strict: never let Tier 3 anchor legal claims
+    "legal_provision": (4, 6, False),  # strict: never let Tier 3 anchor legal claims
     "policy_position": (3, 5, True),
     "factual": (2, 4, True),
-    "news": (0, 3, True),              # skip straight to unrestricted for news
+    "news": (0, 3, True),  # skip straight to unrestricted for news
 }
 _DEFAULT_THRESHOLD = (2, 4, True)
 
@@ -138,10 +138,7 @@ def _is_pass_sufficient(
         return False
 
     if require_1a:
-        has_1a = any(
-            getattr(s, "authority_sub_tier", "") == "1A"
-            for s in pack.sources
-        )
+        has_1a = any(getattr(s, "authority_sub_tier", "") == "1A" for s in pack.sources)
         if not has_1a:
             return False
 
@@ -171,9 +168,7 @@ async def _cascading_main_search(
     Returns (pack, cascade_diagnostics).
     """
     tiered = load_tiered_allowlist()
-    min_tier1, min_combined, allow_pass_c_authority = _CASCADE_THRESHOLDS.get(
-        query_type or "", _DEFAULT_THRESHOLD
-    )
+    min_tier1, min_combined, allow_pass_c_authority = _CASCADE_THRESHOLDS.get(query_type or "", _DEFAULT_THRESHOLD)
     is_legal = query_type == "legal_provision"
     is_news = query_type == "news"
 
@@ -310,9 +305,7 @@ async def _cascading_main_search(
             else:
                 combined_pack = pass_c
 
-            cascade_diag["cascade_reason"] = (
-                "news_query" if is_news else "all_tiers_searched"
-            )
+            cascade_diag["cascade_reason"] = "news_query" if is_news else "all_tiers_searched"
             log.info(
                 "  ├ Cascade[C]: %d unrestricted sources added (%d total, authority_eligible=%s)",
                 len(pass_c.sources),
@@ -378,11 +371,7 @@ async def multi_query_web_search(
     cascade_task_idx = None
     if queries:
         cascade_task_idx = 0
-        tasks.append(
-            _cascading_main_search(
-                queries[0], allowed_domains, api_key, query_type, country_filter
-            )
-        )
+        tasks.append(_cascading_main_search(queries[0], allowed_domains, api_key, query_type, country_filter))
     for i, q in enumerate(queries[1:], start=1):
         tasks.append(_supplementary_search(q, i))
 

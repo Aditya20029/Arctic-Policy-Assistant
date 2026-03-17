@@ -119,10 +119,10 @@ _EVIDENCE_CLASS_BOOST: dict[str, float] = {
 
 # Boost by authority sub-tier (Phase 5: tier-aware retrieval)
 _SUB_TIER_BOOST: dict[str, float] = {
-    "1A": 0.08,   # binding/formal authority (treaty, statute, strategy)
-    "1B": 0.03,   # official but non-binding (press release, fact sheet)
-    "2": 0.0,     # think tank / academic
-    "3": -0.02,   # generic web
+    "1A": 0.08,  # binding/formal authority (treaty, statute, strategy)
+    "1B": 0.03,  # official but non-binding (press release, fact sheet)
+    "2": 0.0,  # think tank / academic
+    "3": -0.02,  # generic web
 }
 
 # Boost by publisher_type

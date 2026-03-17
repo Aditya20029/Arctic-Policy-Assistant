@@ -94,10 +94,17 @@ A country is relevant only if the scenario describes it taking an action, being 
 Return JSON matching the schema.""".strip()
 
 # ── Valid domains (must match PARSER_SCHEMA enum) ───────────────────────────
-VALID_DOMAINS = frozenset({
-    "military", "diplomatic", "economic", "environmental",
-    "legal", "scientific", "infrastructure",
-})
+VALID_DOMAINS = frozenset(
+    {
+        "military",
+        "diplomatic",
+        "economic",
+        "environmental",
+        "legal",
+        "scientific",
+        "infrastructure",
+    }
+)
 
 # ── Default countries when parser returns none ──────────────────────────────
 # US, Russia, Norway are the most common actors in Arctic scenarios and provide
@@ -114,23 +121,24 @@ DEFAULT_COUNTRIES = ["US", "Russia", "Norway"]
 #   soft  — item was auto-corrected or defaulted (no data loss)
 
 WarningCode = Literal[
-    "country_unrecognized_dropped",   # soft: unknown country name removed
+    "country_unrecognized_dropped",  # soft: unknown country name removed
     "country_long_string_extracted",  # soft: extracted country from long string
-    "countries_defaulted",            # soft: no valid countries → used defaults
-    "action_empty_actor_dropped",     # hard: action missing actor, removed
-    "action_empty_action_dropped",    # hard: action missing action field, removed
+    "countries_defaulted",  # soft: no valid countries → used defaults
+    "action_empty_actor_dropped",  # hard: action missing actor, removed
+    "action_empty_action_dropped",  # hard: action missing action field, removed
     "action_unknown_domain_defaulted",  # soft: unknown domain → "military"
-    "summary_too_short_fallback",     # soft: summary < 10 chars → truncated input
-    "summary_truncated",             # soft: summary > 500 chars → trimmed
-    "top_level_shape_invalid",       # hard: parsed output not a dict
-    "actions_not_list",              # hard: actions field not a list
-    "countries_not_list",            # hard: countries field not a list
+    "summary_too_short_fallback",  # soft: summary < 10 chars → truncated input
+    "summary_truncated",  # soft: summary > 500 chars → trimmed
+    "top_level_shape_invalid",  # hard: parsed output not a dict
+    "actions_not_list",  # hard: actions field not a list
+    "countries_not_list",  # hard: countries field not a list
 ]
 
 
 @dataclass(frozen=True, slots=True)
 class ParseWarning:
     """Structured warning emitted during parse validation."""
+
     code: WarningCode
     detail: str
 
@@ -186,10 +194,12 @@ def validate_parse_output(
                     seen.add(vc)
             if extracted:
                 countries.extend(extracted)
-                warnings.append(ParseWarning(
-                    "country_long_string_extracted",
-                    f"extracted {extracted} from '{key[:50]}...'",
-                ))
+                warnings.append(
+                    ParseWarning(
+                        "country_long_string_extracted",
+                        f"extracted {extracted} from '{key[:50]}...'",
+                    )
+                )
             continue
         norm = normalize_country(key)
         if norm and norm in VALID_COUNTRIES and norm not in seen:
@@ -231,10 +241,12 @@ def validate_parse_output(
         domain = (action.get("domain") or "").strip().lower()
         if domain not in VALID_DOMAINS:
             if domain:
-                warnings.append(ParseWarning(
-                    "action_unknown_domain_defaulted",
-                    f"action index {i}: '{domain}' → 'military'",
-                ))
+                warnings.append(
+                    ParseWarning(
+                        "action_unknown_domain_defaulted",
+                        f"action index {i}: '{domain}' → 'military'",
+                    )
+                )
             action["domain"] = "military"
 
         # Ensure all optional string fields are strings (not None)
@@ -304,9 +316,7 @@ async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dic
     # Post-LLM deterministic validation
     result, parse_warnings = validate_parse_output(result, clean_text)
     if parse_warnings:
-        result["_parse_warnings"] = [
-            {"code": w.code, "detail": w.detail} for w in parse_warnings
-        ]
+        result["_parse_warnings"] = [{"code": w.code, "detail": w.detail} for w in parse_warnings]
         logger.info(
             "parse_scenario: %d validation warnings: %s",
             len(parse_warnings),

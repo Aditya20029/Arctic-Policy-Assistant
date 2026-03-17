@@ -10,7 +10,13 @@ Usage:
     python scripts/backfill_doc_type.py              # dry-run
     python scripts/backfill_doc_type.py --apply
 """
-import argparse, logging, os, re, sqlite3, sys
+
+import argparse
+import logging
+import os
+import re
+import sqlite3
+import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -21,11 +27,41 @@ log = logging.getLogger(__name__)
 
 # Title → doc_type patterns (checked in order, first match wins)
 _PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"treaty|convention|protocol|agreement|accord|UNCLOS|Law\s+of\s+the\s+Sea|Svalbard\s+Treaty|ILO.?169|Charter", re.I), "treaty_text"),
-    (re.compile(r"\bact\b|statute|regulation|code\s+of|decree|executive\s*order|directive|proclamation|Federal\s+Register|law\s+on\b|Basic\s+Act", re.I), "statute_regulation"),
-    (re.compile(r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security|blueprint|declaration|chairmanship|engagement", re.I), "official_policy_strategy"),
-    (re.compile(r"journal|review\s+(?:of|volume)|research\s+(?:paper|article)|thesis|dissertation|working\s*paper|yearbook|Polar\s+Record", re.I), "analysis_report"),
-    (re.compile(r"analysis|commentary|brief(?:ing)?|assessment|evaluation|overview|fact\s*sheet|testimony|report(?!\s+to\s+the\s+Storting)|backgrounder|implications|perspectives|challenges|opportunities", re.I), "analysis_report"),
+    (
+        re.compile(
+            r"treaty|convention|protocol|agreement|accord|UNCLOS|Law\s+of\s+the\s+Sea|Svalbard\s+Treaty|ILO.?169|Charter",
+            re.I,
+        ),
+        "treaty_text",
+    ),
+    (
+        re.compile(
+            r"\bact\b|statute|regulation|code\s+of|decree|executive\s*order|directive|proclamation|Federal\s+Register|law\s+on\b|Basic\s+Act",
+            re.I,
+        ),
+        "statute_regulation",
+    ),
+    (
+        re.compile(
+            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security|blueprint|declaration|chairmanship|engagement",
+            re.I,
+        ),
+        "official_policy_strategy",
+    ),
+    (
+        re.compile(
+            r"journal|review\s+(?:of|volume)|research\s+(?:paper|article)|thesis|dissertation|working\s*paper|yearbook|Polar\s+Record",
+            re.I,
+        ),
+        "analysis_report",
+    ),
+    (
+        re.compile(
+            r"analysis|commentary|brief(?:ing)?|assessment|evaluation|overview|fact\s*sheet|testimony|report(?!\s+to\s+the\s+Storting)|backgrounder|implications|perspectives|challenges|opportunities",
+            re.I,
+        ),
+        "analysis_report",
+    ),
     (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua|BBC|Statista", re.I), "news"),
 ]
 
@@ -99,7 +135,9 @@ def backfill_doc_type(db_path: str, apply: bool = False):
         con.commit()
         print(f"\nApplied {len(updates)} updates")
         print("\nFinal doc_type distribution:")
-        for r in con.execute("SELECT COALESCE(doc_type,'NULL'), COUNT(*) FROM sources GROUP BY 1 ORDER BY 2 DESC").fetchall():
+        for r in con.execute(
+            "SELECT COALESCE(doc_type,'NULL'), COUNT(*) FROM sources GROUP BY 1 ORDER BY 2 DESC"
+        ).fetchall():
             print(f"  {r[0]:30s} {r[1]:4d}")
     else:
         print("\n  DRY RUN — use --apply to commit")

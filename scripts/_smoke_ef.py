@@ -1,5 +1,9 @@
 """Smoke test: evidence-first claim composition on N scenarios."""
-import json, sys, requests, time
+
+import json
+import sys
+import requests
+import time
 
 idx_start = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 idx_end = int(sys.argv[2]) if len(sys.argv) > 2 else 5
@@ -43,7 +47,7 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
             n_spans = len(ea.get("evidence_spans", []))
             print(f"    [{ea['assertion_id']}] {mode} | {tier} | conf={conf:.2f}(raw={raw_conf:.2f}) | {labels}")
             print(f"      topic={topic} | spans={n_spans}")
-            print(f"      \"{text}\"")
+            print(f'      "{text}"')
 
         # Structured findings
         sf_list = data.get("structured_findings", [])
@@ -58,7 +62,7 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
             reason = sf.get("reasoning_note", "")[:80]
             print(f"    [{sf['claim_id']}] [{label}] type={ctype} support={support} auth={auth_req}")
             print(f"      evidence_ids={eids}")
-            print(f"      \"{text}\"")
+            print(f'      "{text}"')
             if reason:
                 print(f"      reason: {reason}")
 
@@ -79,8 +83,10 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
         diag = data.get("diagnostics", {})
         es_diag = diag.get("evidence_synthesis", {})
         if es_diag:
-            print(f"\n  SYNTHESIS DIAGNOSTICS:")
-            print(f"    time={es_diag.get('synthesis_time_s', '?')}s | clusters={es_diag.get('total_clusters', '?')} | assertions={es_diag.get('total_assertions', '?')}")
+            print("\n  SYNTHESIS DIAGNOSTICS:")
+            print(
+                f"    time={es_diag.get('synthesis_time_s', '?')}s | clusters={es_diag.get('total_clusters', '?')} | assertions={es_diag.get('total_assertions', '?')}"
+            )
             print(f"    modes={es_diag.get('assertion_modes', {})}")
             print(f"    tiers={es_diag.get('assertion_tiers', {})}")
             corrections = es_diag.get("validator_corrections", [])
@@ -92,7 +98,7 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
         # Shadow audit comparison
         shadow = diag.get("shadow_audit_comparison", {})
         if shadow:
-            print(f"\n  SHADOW COMPARISON:")
+            print("\n  SHADOW COMPARISON:")
             print(f"    shadow_unsupported={shadow.get('shadow_unsupported_claims', '?')}")
             print(f"    ef_groundings={shadow.get('ef_grounding_count', '?')}")
             print(f"    shadow_groundings={shadow.get('shadow_grounding_count', '?')}")
@@ -103,7 +109,7 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
         print(f"\n  CONFIDENCE: composite={cd.get('composite', '?')} legal_anchor={cd.get('legal_anchor', '?')}")
 
         # Validation: check label consistency
-        print(f"\n  VALIDATION CHECKS:")
+        print("\n  VALIDATION CHECKS:")
         # Check: [LAW] findings backed by LAW-eligible assertions
         law_findings = [sf for sf in sf_list if sf.get("draft_label") == "LAW"]
         law_ok = 0
@@ -178,4 +184,4 @@ if ok:
 
 with open("data/eval/smoke_ef_results.json", "w") as f:
     json.dump(results, f, indent=2)
-print(f"\nResults saved to data/eval/smoke_ef_results.json")
+print("\nResults saved to data/eval/smoke_ef_results.json")

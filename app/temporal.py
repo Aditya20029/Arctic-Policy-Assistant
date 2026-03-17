@@ -225,8 +225,18 @@ def _is_durable_legal_instrument(src: dict[str, Any]) -> bool:
 
     # doc_type indicating formal legal instruments
     doc_type = (src.get("doc_type") or "").lower()
-    _legal_doc_types = {"treaty", "convention", "regulation", "statute", "executive_order",
-                        "declaration", "agreement", "protocol", "resolution", "law"}
+    _legal_doc_types = {
+        "treaty",
+        "convention",
+        "regulation",
+        "statute",
+        "executive_order",
+        "declaration",
+        "agreement",
+        "protocol",
+        "resolution",
+        "law",
+    }
     if doc_type in _legal_doc_types:
         return True
 
@@ -303,8 +313,11 @@ def compute_staleness(
                         "is_legal_instrument": is_legal,
                         "warning": (
                             f"Source is {round(days_old / 365.25, 1)} years old — "
-                            + ("established legal instrument, still authoritative" if is_legal
-                               else "verify current applicability")
+                            + (
+                                "established legal instrument, still authoritative"
+                                if is_legal
+                                else "verify current applicability"
+                            )
                         ),
                     }
                 )

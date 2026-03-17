@@ -50,16 +50,11 @@ def _record_daily_cost(cost: float, model: str) -> None:
         _daily_cost_usd += cost
         LLM_DAILY_COST_USD.set(_daily_cost_usd)
 
-        if (
-            DAILY_COST_ALERT_USD > 0
-            and _daily_cost_usd >= DAILY_COST_ALERT_USD
-            and not _daily_threshold_fired
-        ):
+        if DAILY_COST_ALERT_USD > 0 and _daily_cost_usd >= DAILY_COST_ALERT_USD and not _daily_threshold_fired:
             _daily_threshold_fired = True
             LLM_COST_THRESHOLD_EXCEEDED.inc()
             _cost_log.warning(
-                "COST ALERT: Daily LLM spend $%.4f has exceeded threshold $%.2f "
-                "(model=%s triggered the crossing)",
+                "COST ALERT: Daily LLM spend $%.4f has exceeded threshold $%.2f " "(model=%s triggered the crossing)",
                 _daily_cost_usd,
                 DAILY_COST_ALERT_USD,
                 model,

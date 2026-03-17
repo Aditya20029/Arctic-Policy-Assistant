@@ -36,8 +36,19 @@ def _infer_query_type(scenario_summary: str) -> str | None:
     so we use simple keyword matching for the cascade search policy.
     """
     lower = scenario_summary.lower()
-    legal_kw = ["treaty", "law", "statute", "regulation", "convention", "unclos", "ilo 169",
-                 "legal", "jurisdiction", "sovereignty", "territorial"]
+    legal_kw = [
+        "treaty",
+        "law",
+        "statute",
+        "regulation",
+        "convention",
+        "unclos",
+        "ilo 169",
+        "legal",
+        "jurisdiction",
+        "sovereignty",
+        "territorial",
+    ]
     news_kw = ["breaking", "reported", "news", "media reports", "according to reports"]
     if any(kw in lower for kw in legal_kw):
         return "legal_provision"
@@ -134,7 +145,11 @@ async def retrieve_scenario_evidence(
         web_task = asyncio.create_task(
             asyncio.wait_for(
                 multi_query_web_search(
-                    scenario_summary, actions, countries, allowlist, get_web_api_key(),
+                    scenario_summary,
+                    actions,
+                    countries,
+                    allowlist,
+                    get_web_api_key(),
                     country_filter=countries,
                     query_type=_infer_query_type(scenario_summary),
                 ),

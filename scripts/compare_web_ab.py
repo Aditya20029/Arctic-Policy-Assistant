@@ -5,6 +5,7 @@ Arm B data: loaded from data/eval/web_ab_arm_b_raw.json
 
 This script re-uses the _extract_metrics and comparison logic from eval_web_ab.py.
 """
+
 import json
 import sys
 import re
@@ -34,8 +35,7 @@ BASE_URL = "http://127.0.0.1:8000"
 with open("scripts/eval_100_scenarios.json") as f:
     scenarios = json.load(f)
 
-HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28,
-                30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
+HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
 indices = HARD_INDICES[:N]
 
 
@@ -107,18 +107,14 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
     law_ok = law_bad = 0
     for sf in law_findings:
         has_law_eligible = any(
-            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", [])
-            for eid in sf.get("evidence_ids", [])
+            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", []) for eid in sf.get("evidence_ids", [])
         )
         if has_law_eligible:
             law_ok += 1
         else:
             law_bad += 1
 
-    orphan_refs = sum(
-        1 for sf in sf_list for eid in sf.get("evidence_ids", [])
-        if eid not in all_ea_ids
-    )
+    orphan_refs = sum(1 for sf in sf_list for eid in sf.get("evidence_ids", []) if eid not in all_ea_ids)
 
     label_dist = {}
     for sf in sf_list:
@@ -308,7 +304,7 @@ def _compare_sum(label, key, a_results, b_results, higher_is_better=True):
 
 
 # ── Quality ──
-print(f"\n  ── QUALITY METRICS ──")
+print("\n  ── QUALITY METRICS ──")
 print(f"  {'Metric':<45} {'A (no-web)':>12} {'B (web)':>12} {'Delta':>10}")
 print(f"  {'-' * 79}")
 
@@ -349,7 +345,7 @@ print(f"\n  Label distribution A:  {_agg_labels(a_ok)}")
 print(f"  Label distribution B:  {_agg_labels(b_ok)}")
 
 # ── Retrieval & Source ──
-print(f"\n  ── RETRIEVAL & SOURCE COMPOSITION ──")
+print("\n  ── RETRIEVAL & SOURCE COMPOSITION ──")
 print(f"  {'Metric':<45} {'A (no-web)':>12} {'B (web)':>12} {'Delta':>10}")
 print(f"  {'-' * 79}")
 
@@ -373,7 +369,7 @@ for r in b_ok:
 print(f"  Web source tiers (B total): {web_tier_totals}")
 
 # ── Web impact ──
-print(f"\n  ── WEB IMPACT (Arm B only) ──")
+print("\n  ── WEB IMPACT (Arm B only) ──")
 scenarios_with_web = sum(1 for r in b_ok if r["web_sources"] > 0)
 total_assertions_b = sum(r["assertions"] for r in b_ok)
 total_web_assertions = sum(r["assertions_using_web"] for r in b_ok)
@@ -382,12 +378,18 @@ total_findings_b = sum(r["structured_findings"] for r in b_ok)
 total_web_findings = sum(r["findings_with_web_support"] for r in b_ok)
 
 print(f"  Scenarios where web added sources:   {scenarios_with_web}/{len(b_ok)}")
-print(f"  Assertions using web sources:        {total_web_assertions}/{total_assertions_b} ({total_web_assertions/max(total_assertions_b,1):.0%})")
-print(f"  Assertions from web ONLY:            {total_web_only}/{total_assertions_b} ({total_web_only/max(total_assertions_b,1):.0%})")
-print(f"  Findings with web support:           {total_web_findings}/{total_findings_b} ({total_web_findings/max(total_findings_b,1):.0%})")
+print(
+    f"  Assertions using web sources:        {total_web_assertions}/{total_assertions_b} ({total_web_assertions/max(total_assertions_b,1):.0%})"
+)
+print(
+    f"  Assertions from web ONLY:            {total_web_only}/{total_assertions_b} ({total_web_only/max(total_assertions_b,1):.0%})"
+)
+print(
+    f"  Findings with web support:           {total_web_findings}/{total_findings_b} ({total_web_findings/max(total_findings_b,1):.0%})"
+)
 
 # ── Per-scenario comparison ──
-print(f"\n  ── Per-Scenario Web Impact (B vs A) ──")
+print("\n  ── Per-Scenario Web Impact (B vs A) ──")
 helped = neutral = hurt = 0
 per_scenario_details = []
 for ra, rb in zip(a_ok, b_ok):
@@ -414,38 +416,44 @@ for ra, rb in zip(a_ok, b_ok):
         neutral += 1
         verdict = "NEUTRAL"
 
-    per_scenario_details.append({
-        "idx": ra["idx"],
-        "verdict": verdict,
-        "a_path": ra["path"],
-        "b_path": rb["path"],
-        "a_sc": a_sc,
-        "b_sc": b_sc,
-        "b_web_sources": rb["web_sources"],
-    })
+    per_scenario_details.append(
+        {
+            "idx": ra["idx"],
+            "verdict": verdict,
+            "a_path": ra["path"],
+            "b_path": rb["path"],
+            "a_sc": a_sc,
+            "b_sc": b_sc,
+            "b_web_sources": rb["web_sources"],
+        }
+    )
 
 print(f"  Web HELPED:   {helped}/{len(per_scenario_details)}")
 print(f"  Web HURT:     {hurt}/{len(per_scenario_details)}")
 print(f"  Web NEUTRAL:  {neutral}/{len(per_scenario_details)}")
 
 if helped > 0:
-    print(f"\n  Scenarios where web HELPED:")
+    print("\n  Scenarios where web HELPED:")
     for d in per_scenario_details:
         if d["verdict"] == "HELPED":
             sc = scenarios[d["idx"]]["scenario"][:80]
             print(f"    idx={d['idx']}: {sc}...")
-            print(f"      A: path={d['a_path']} sc={d['a_sc']:.2f} → B: path={d['b_path']} sc={d['b_sc']:.2f} web_src={d['b_web_sources']}")
+            print(
+                f"      A: path={d['a_path']} sc={d['a_sc']:.2f} → B: path={d['b_path']} sc={d['b_sc']:.2f} web_src={d['b_web_sources']}"
+            )
 
 if hurt > 0:
-    print(f"\n  Scenarios where web HURT:")
+    print("\n  Scenarios where web HURT:")
     for d in per_scenario_details:
         if d["verdict"] == "HURT":
             sc = scenarios[d["idx"]]["scenario"][:80]
             print(f"    idx={d['idx']}: {sc}...")
-            print(f"      A: path={d['a_path']} sc={d['a_sc']:.2f} → B: path={d['b_path']} sc={d['b_sc']:.2f} web_src={d['b_web_sources']}")
+            print(
+                f"      A: path={d['a_path']} sc={d['a_sc']:.2f} → B: path={d['b_path']} sc={d['b_sc']:.2f} web_src={d['b_web_sources']}"
+            )
 
 # ── Latency ──
-print(f"\n  ── LATENCY ──")
+print("\n  ── LATENCY ──")
 print(f"  {'Metric':<45} {'A (no-web)':>12} {'B (web)':>12} {'Delta':>10}")
 print(f"  {'-' * 79}")
 
@@ -455,14 +463,14 @@ _compare("Total latency mean (s)", lat_a, lat_b, fmt=".1f", higher_is_better=Fal
 
 if lat_a:
     sorted_a = sorted(lat_a)
-    p50_a = sorted_a[len(sorted_a)//2]
-    p95_a = sorted_a[int(len(sorted_a)*0.95)]
+    p50_a = sorted_a[len(sorted_a) // 2]
+    p95_a = sorted_a[int(len(sorted_a) * 0.95)]
 else:
     p50_a = p95_a = 0
 if lat_b:
     sorted_b = sorted(lat_b)
-    p50_b = sorted_b[len(sorted_b)//2]
-    p95_b = sorted_b[int(len(sorted_b)*0.95)]
+    p50_b = sorted_b[len(sorted_b) // 2]
+    p95_b = sorted_b[int(len(sorted_b) * 0.95)]
 else:
     p50_b = p95_b = 0
 print(f"  {'p50 latency (s)':<45} {p50_a:>12.1f} {p50_b:>12.1f}   {p50_b-p50_a:>+7.1f}")
@@ -472,27 +480,29 @@ syn_a = [r["synthesis_time"] for r in a_ok if r["path"] == "evidence_first"]
 syn_b = [r["synthesis_time"] for r in b_ok if r["path"] == "evidence_first"]
 _compare("Synthesis time mean (s)", syn_a, syn_b, fmt=".1f", higher_is_better=False)
 
-over300_a = sum(1 for l in lat_a if l > 300)
-over300_b = sum(1 for l in lat_b if l > 300)
+over300_a = sum(1 for t in lat_a if t > 300)
+over300_b = sum(1 for t in lat_b if t > 300)
 print(f"  {'Scenarios > 300s':<45} {over300_a:>12} {over300_b:>12}")
 
 # ── Abstention ──
-print(f"\n  ── ABSTENTION ──")
+print("\n  ── ABSTENTION ──")
 _compare_sum("Total ABSTAIN", "abstain_count", a_ok, b_ok)
 _compare_sum("Total HEDGE", "hedge_count", a_ok, b_ok)
-_compare("Abstention rate",
-         [r["abstention_rate"] for r in a_ok],
-         [r["abstention_rate"] for r in b_ok])
+_compare("Abstention rate", [r["abstention_rate"] for r in a_ok], [r["abstention_rate"] for r in b_ok])
 
 # ── Verdict ──
 print(f"\n  {'=' * 60}")
-print(f"  VERDICT SUMMARY")
+print("  VERDICT SUMMARY")
 print(f"  {'=' * 60}")
 print(f"  EF routing:       A={ef_a}/{len(a_ok)} vs B={ef_b}/{len(b_ok)}")
 print(f"  EF fallback:      A={fb_a} vs B={fb_b}")
 print(f"  Support coverage: A={mean(sc_a) if sc_a else 0:.3f} vs B={mean(sc_b) if sc_b else 0:.3f}")
-print(f"  LAW ok/bad:       A={sum(r['law_ok'] for r in a_ok)}/{sum(r['law_bad'] for r in a_ok)} vs B={sum(r['law_ok'] for r in b_ok)}/{sum(r['law_bad'] for r in b_ok)}")
-print(f"  Latency mean:     A={mean(lat_a) if lat_a else 0:.1f}s vs B={mean(lat_b) if lat_b else 0:.1f}s (+{mean(lat_b)-mean(lat_a):.1f}s)")
+print(
+    f"  LAW ok/bad:       A={sum(r['law_ok'] for r in a_ok)}/{sum(r['law_bad'] for r in a_ok)} vs B={sum(r['law_ok'] for r in b_ok)}/{sum(r['law_bad'] for r in b_ok)}"
+)
+print(
+    f"  Latency mean:     A={mean(lat_a) if lat_a else 0:.1f}s vs B={mean(lat_b) if lat_b else 0:.1f}s (+{mean(lat_b)-mean(lat_a):.1f}s)"
+)
 print(f"  Web helped/hurt:  {helped} helped / {hurt} hurt / {neutral} neutral")
 print(f"  Web adds sources: {scenarios_with_web}/{len(b_ok)} scenarios")
 
@@ -523,4 +533,4 @@ results = {
 
 with open("data/eval/web_ab_comparison.json", "w") as f:
     json.dump(results, f, indent=2, default=str)
-print(f"\n  Results saved to data/eval/web_ab_comparison.json")
+print("\n  Results saved to data/eval/web_ab_comparison.json")

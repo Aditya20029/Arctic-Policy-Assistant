@@ -607,6 +607,7 @@ def _evidence_pre_gate(
     min_sources: int = 2,
     jaccard_threshold: float = 0.18,
     chunk_data: dict[str, dict] | None = None,
+    source_metadata: dict[str, dict] | None = None,
 ) -> dict:
     """
     3-signal pre-gate: detect weak/narrow evidence before LLM evaluation.
@@ -615,6 +616,7 @@ def _evidence_pre_gate(
       1. Score    — top RRF score below threshold (weak retrieval overall)
       2. Diversity — top-5 results from fewer than min_sources (narrow evidence)
       3. Agreement — Blended Jaccard (0.5*chunk + 0.5*source) below threshold
+      4. Authority diversity — top-5 lacks government/igo/military publisher types
 
     Short-circuits to insufficient when: signal_1 AND (signal_2 OR signal_3)
     This avoids false positives when one strong single source dominates (e.g. a treaty article).
@@ -664,7 +666,20 @@ def _evidence_pre_gate(
     # agreement is undefined — don't penalize.  This makes BM25-only mode viable.
     agreement_weak = jaccard < jaccard_threshold if _chunk_available else False
 
-    insufficient = score_weak and (diversity_weak or agreement_weak)
+    # ── Signal 4: Authority diversity — top-5 publisher types ──
+    _AUTHORITATIVE_PUBLISHER_TYPES = {"government_ministry", "igo", "military", "legislature", "judiciary"}
+    top5_publisher_types: list[str] = []
+    authority_diversity_weak = False
+    if source_metadata and sorted_merged:
+        for entry in sorted_merged[:5]:
+            sid = entry.get("source_id", "")
+            meta = source_metadata.get(sid, {})
+            pt = meta.get("publisher_type", "unknown")
+            top5_publisher_types.append(pt)
+        has_authoritative = bool(set(top5_publisher_types) & _AUTHORITATIVE_PUBLISHER_TYPES)
+        authority_diversity_weak = not has_authoritative
+
+    insufficient = score_weak and (diversity_weak or agreement_weak or authority_diversity_weak)
     # Only report reasons when gate actually fires — prevents eval misreporting
     # gate failures when individual signals are weak but insufficient=False.
     if insufficient:
@@ -733,6 +748,8 @@ def _evidence_pre_gate(
             "agreement_weak": agreement_weak,
             "agreement_chunk_set_sizes": {"bm25": len(bm25_set), "vec": len(vec_set)},
             "agreement_source_set_sizes": {"bm25": len(bm25_src_set), "vec": len(vec_src_set)},
+            "authority_diversity_weak": authority_diversity_weak,
+            "top5_publisher_types": top5_publisher_types,
         },
         "score_distribution": score_distribution,
     }
@@ -880,11 +897,33 @@ _INSTRUMENT_BOOST = 1.3  # 30% RRF score boost for chunks from matching instrume
 # (above the RRF floor).  This prevents weakly-related treaty paragraphs
 # from floating above the best topical match.
 _AUTHORITY_MULTIPLIER_TIER1 = 1.10  # top-tier official sources
+_AUTHORITY_TIER1_OVERRIDE: dict[str, float] = {
+    "legal_provision": 1.15,  # extra boost for legal/treaty queries
+}
 _AUTHORITY_MULTIPLIER_TIER2 = 1.05  # secondary official sources
 _AUTHORITY_MULTIPLIER_TIER3 = 1.00  # no boost (baseline)
 _AUTHORITY_MULTIPLIER_CURATED = 1.03  # small curated-corpus bonus
 _DOC_TYPE_MULTIPLIER = 1.06  # preferred doc-type for query type
 _OFFICIAL_PRIMARY_MULTIPLIER = 1.04  # nation-authored official sources
+_EXPRESSION_TYPE_MULTIPLIER = 1.05  # preferred expression type for query type
+_EXPRESSION_TYPE_PREFERENCE: dict[str, list[str]] = {
+    "legal_provision": ["legal_instrument"],
+    "analytical": ["analysis"],
+    "policy_comparison": ["policy_statement", "legal_instrument"],
+}
+
+
+def _resolve_expression_type_source_ids(con, preferred_types: list[str]) -> set[str]:
+    """Return source IDs whose policy_expression_type matches any of the preferred types."""
+    if not preferred_types:
+        return set()
+    placeholders = ",".join("?" for _ in preferred_types)
+    rows = con.execute(
+        f"SELECT source_id FROM sources WHERE policy_expression_type IN ({placeholders})",
+        preferred_types,
+    ).fetchall()
+    return {r["source_id"] if hasattr(r, "keys") else r[0] for r in rows}
+
 
 # Floor: chunks below this RRF score get NO authority/metadata boosts.
 # Two-pronged: absolute minimum (never boost true junk) plus a query-type-

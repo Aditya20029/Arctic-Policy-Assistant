@@ -6,7 +6,11 @@ Tracks:
   - Assertion utilization (synthesized vs referenced by findings)
   - Per-scenario detail for manual inspection
 """
-import json, sys, requests, time
+
+import json
+import sys
+import requests
+import time
 
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 20
 START = int(sys.argv[2]) if len(sys.argv) > 2 else 0
@@ -59,8 +63,7 @@ for idx in range(START, min(START + N, len(scenarios))):
         law_ok = law_bad = 0
         for sf in law_findings:
             has_law_eligible = any(
-                "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", [])
-                for eid in sf.get("evidence_ids", [])
+                "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", []) for eid in sf.get("evidence_ids", [])
             )
             if has_law_eligible:
                 law_ok += 1
@@ -68,10 +71,7 @@ for idx in range(START, min(START + N, len(scenarios))):
                 law_bad += 1
 
         # ── Orphan refs ──
-        orphan_refs = sum(
-            1 for sf in sf_list for eid in sf.get("evidence_ids", [])
-            if eid not in all_ea_ids
-        )
+        orphan_refs = sum(1 for sf in sf_list for eid in sf.get("evidence_ids", []) if eid not in all_ea_ids)
 
         # ── Label distribution ──
         label_dist = {}
@@ -90,15 +90,19 @@ for idx in range(START, min(START + N, len(scenarios))):
         print(f"  utilization={utilization:.0%} ({len(referenced_ea_ids)}/{len(all_ea_ids)})")
         print(f"  labels={label_dist}")
         print(f"  law_ok/bad={law_ok}/{law_bad} | orphans={orphan_refs}")
-        print(f"  latency: total={elapsed:.0f}s synth={synthesis_time:.1f}s (cluster={cluster_time:.1f}s extract={extraction_time:.1f}s) clusters={n_clusters}")
+        print(
+            f"  latency: total={elapsed:.0f}s synth={synthesis_time:.1f}s (cluster={cluster_time:.1f}s extract={extraction_time:.1f}s) clusters={n_clusters}"
+        )
         print(f"  corrections={len(es_diag.get('validator_corrections', []))}")
         if shadow:
-            src_j = shadow.get('source_overlap_jaccard', '?')
-            chunk_j = shadow.get('chunk_overlap_jaccard', shadow.get('grounding_overlap_jaccard', '?'))
-            print(f"  SHADOW: unsupported={shadow.get('shadow_unsupported_claims','?')} "
-                  f"ef_ground={shadow.get('ef_grounding_count','?')} "
-                  f"shadow_ground={shadow.get('shadow_grounding_count','?')} "
-                  f"src_jaccard={src_j} chunk_jaccard={chunk_j}")
+            src_j = shadow.get("source_overlap_jaccard", "?")
+            chunk_j = shadow.get("chunk_overlap_jaccard", shadow.get("grounding_overlap_jaccard", "?"))
+            print(
+                f"  SHADOW: unsupported={shadow.get('shadow_unsupported_claims','?')} "
+                f"ef_ground={shadow.get('ef_grounding_count','?')} "
+                f"shadow_ground={shadow.get('shadow_grounding_count','?')} "
+                f"src_jaccard={src_j} chunk_jaccard={chunk_j}"
+            )
             ns = shadow.get("chunk_namespace", {})
             if ns:
                 print(f"    namespaces: ef={ns.get('ef',{})} shadow={ns.get('shadow',{})}")
@@ -107,7 +111,7 @@ for idx in range(START, min(START + N, len(scenarios))):
                 inter = src_detail.get("intersection", [])
                 print(f"    source intersection: {len(inter)} sources")
         else:
-            print(f"  SHADOW: not available")
+            print("  SHADOW: not available")
 
         row = {
             "idx": idx,
@@ -150,13 +154,13 @@ print(f"\n  PASS/FAIL: {len(ok)} ok / {len(err)} errors out of {len(results)}")
 
 if ok:
     # Basic stats
-    print(f"\n  ── Assertions & Findings ──")
+    print("\n  ── Assertions & Findings ──")
     print(f"  Avg assertions:          {sum(r['assertions'] for r in ok)/len(ok):.1f}")
     print(f"  Avg structured findings: {sum(r['structured_findings'] for r in ok)/len(ok):.1f}")
     print(f"  Avg groundings:          {sum(r['groundings'] for r in ok)/len(ok):.1f}")
 
     # Assertion utilization
-    print(f"\n  ── Assertion Utilization ──")
+    print("\n  ── Assertion Utilization ──")
     utils = [r["utilization"] for r in ok]
     print(f"  Avg utilization:  {sum(utils)/len(utils):.1%}")
     print(f"  Min utilization:  {min(utils):.1%}")
@@ -166,7 +170,7 @@ if ok:
         print(f"  WARNING: {zero_util} scenarios with 0% utilization")
 
     # Label integrity
-    print(f"\n  ── Label Integrity ──")
+    print("\n  ── Label Integrity ──")
     print(f"  Total [LAW] ok/bad:  {sum(r['law_ok'] for r in ok)}/{sum(r['law_bad'] for r in ok)}")
     print(f"  Total orphan refs:   {sum(r['orphan_refs'] for r in ok)}")
     print(f"  Total corrections:   {sum(r['corrections'] for r in ok)}")
@@ -179,7 +183,7 @@ if ok:
     print(f"  Label distribution:  {agg_labels}")
 
     # Latency breakdown
-    print(f"\n  ── Latency Breakdown ──")
+    print("\n  ── Latency Breakdown ──")
     print(f"  Avg total elapsed:   {sum(r['elapsed'] for r in ok)/len(ok):.0f}s")
     print(f"  Avg synthesis:       {sum(r['synthesis_time'] for r in ok)/len(ok):.1f}s")
     print(f"  Avg clustering:      {sum(r['cluster_time'] for r in ok)/len(ok):.1f}s")
@@ -199,10 +203,14 @@ if ok:
         print(f"  EF structured findings:      {ef_finding_total}")
 
         # 2. Grounding overlap (Jaccard) — chunk-level and source-level
-        jaccards = [r["shadow"].get("chunk_overlap_jaccard", r["shadow"].get("grounding_overlap_jaccard"))
-                    for r in shadow_ok
-                    if "chunk_overlap_jaccard" in r["shadow"] or "grounding_overlap_jaccard" in r["shadow"]]
-        src_jaccards = [r["shadow"]["source_overlap_jaccard"] for r in shadow_ok if "source_overlap_jaccard" in r["shadow"]]
+        jaccards = [
+            r["shadow"].get("chunk_overlap_jaccard", r["shadow"].get("grounding_overlap_jaccard"))
+            for r in shadow_ok
+            if "chunk_overlap_jaccard" in r["shadow"] or "grounding_overlap_jaccard" in r["shadow"]
+        ]
+        src_jaccards = [
+            r["shadow"]["source_overlap_jaccard"] for r in shadow_ok if "source_overlap_jaccard" in r["shadow"]
+        ]
         if jaccards:
             avg_jaccard = sum(jaccards) / len(jaccards)
             min_jaccard = min(jaccards)
@@ -222,11 +230,11 @@ if ok:
         print(f"  EF grounding count:          avg={sum(ef_grounds)/len(ef_grounds):.1f}")
         print(f"  Shadow grounding count:      avg={sum(sh_grounds)/len(sh_grounds):.1f}")
     else:
-        print(f"\n  ── Shadow: NO shadow data available ──")
-        print(f"  Ensure EVIDENCE_FIRST_SHADOW=true is set")
+        print("\n  ── Shadow: NO shadow data available ──")
+        print("  Ensure EVIDENCE_FIRST_SHADOW=true is set")
 
     # Assertion mode distribution
-    print(f"\n  ── Assertion Mode Distribution ──")
+    print("\n  ── Assertion Mode Distribution ──")
     agg_modes = {}
     for r in ok:
         for mode, cnt in r.get("modes", {}).items():
@@ -236,13 +244,15 @@ if ok:
         print(f"  {mode:25s}: {cnt:4d} ({cnt/total_assertions:.0%})" if total_assertions else f"  {mode}: {cnt}")
 
     # Tier distribution
-    print(f"\n  ── Authority Tier Distribution ──")
+    print("\n  ── Authority Tier Distribution ──")
     agg_tiers = {}
     for r in ok:
         for tier, cnt in r.get("tiers", {}).items():
             agg_tiers[tier] = agg_tiers.get(tier, 0) + cnt
     for tier, cnt in sorted(agg_tiers.items()):
-        print(f"  Tier {tier:4s}: {cnt:4d} ({cnt/total_assertions:.0%})" if total_assertions else f"  Tier {tier}: {cnt}")
+        print(
+            f"  Tier {tier:4s}: {cnt:4d} ({cnt/total_assertions:.0%})" if total_assertions else f"  Tier {tier}: {cnt}"
+        )
 
 # Save detailed results
 outpath = "data/eval/shadow_20_results.json"

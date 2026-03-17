@@ -526,7 +526,11 @@ def _build_summary(results: list[dict]) -> dict:
     # ── Claim groundings ──
     grounding_supported = [r["claim_groundings"]["supported"] for r in successes if r.get("claim_groundings")]
     grounding_partial = [r["claim_groundings"].get("partial", 0) for r in successes if r.get("claim_groundings")]
-    grounding_grounded = [r["claim_groundings"]["supported"] + r["claim_groundings"].get("partial", 0) for r in successes if r.get("claim_groundings")]
+    grounding_grounded = [
+        r["claim_groundings"]["supported"] + r["claim_groundings"].get("partial", 0)
+        for r in successes
+        if r.get("claim_groundings")
+    ]
     grounding_total = [r["claim_groundings"]["total"] for r in successes if r.get("claim_groundings")]
 
     # ── Fairness ──

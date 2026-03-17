@@ -24,13 +24,17 @@ def _get_corpus_sync(offset: int = 0, limit: int = 50):
     countries = sorted(
         set(
             r[0]
-            for r in con.execute("SELECT DISTINCT country FROM sources WHERE country IS NOT NULL AND country != ''").fetchall()
+            for r in con.execute(
+                "SELECT DISTINCT country FROM sources WHERE country IS NOT NULL AND country != ''"
+            ).fetchall()
         )
     )
     instruments = sorted(
         set(
             r[0]
-            for r in con.execute("SELECT DISTINCT instrument FROM sources WHERE instrument IS NOT NULL AND instrument != ''").fetchall()
+            for r in con.execute(
+                "SELECT DISTINCT instrument FROM sources WHERE instrument IS NOT NULL AND instrument != ''"
+            ).fetchall()
         )
     )
     return [dict(r) for r in sources], chunks_count, countries, instruments, total_sources

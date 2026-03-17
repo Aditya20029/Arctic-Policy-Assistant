@@ -477,7 +477,10 @@ async def evaluate_objectives(
         has_primary_cite = False
         for cite in cites:
             base = cite.split(":")[0] if ":" in cite else cite
-            if _chunk_class_map.get(cite, "secondary") == "primary" or _chunk_class_map.get(base, "secondary") == "primary":
+            if (
+                _chunk_class_map.get(cite, "secondary") == "primary"
+                or _chunk_class_map.get(base, "secondary") == "primary"
+            ):
                 has_primary_cite = True
                 break
         if not has_primary_cite:

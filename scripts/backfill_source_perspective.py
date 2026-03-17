@@ -300,6 +300,7 @@ def _pass3_path(url: str) -> dict | None:
 # Pass 4: Cascade — derive authority_tier + position_strength
 # ─────────────────────────────────────────────────────────────
 
+
 def _derive_authority_tier(perspective: str, doc_type: str | None) -> int:
     """Derive authority tier from perspective + doc_type."""
     dt = (doc_type or "").lower()
@@ -341,6 +342,7 @@ _CONF_MAP = {
 # ─────────────────────────────────────────────────────────────
 # Main
 # ─────────────────────────────────────────────────────────────
+
 
 def backfill_perspective(db_path: str, apply: bool = False):
     if not os.path.exists(db_path):

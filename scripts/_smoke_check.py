@@ -1,5 +1,8 @@
 """Quick smoke check: run one scenario with web and dump diagnostics."""
-import json, sys, requests
+
+import json
+import sys
+import requests
 from collections import Counter
 
 idx = int(sys.argv[1]) if len(sys.argv) > 1 else 0

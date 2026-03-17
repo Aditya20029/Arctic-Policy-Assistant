@@ -455,23 +455,17 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # quoted_proposition validation
     if assertion.assertion_mode == "quoted_proposition":
         if best_overlap < 0.7:
-            corrections.append(
-                f"quoted_proposition downgraded to near_paraphrase (overlap={best_overlap:.2f})"
-            )
+            corrections.append(f"quoted_proposition downgraded to near_paraphrase (overlap={best_overlap:.2f})")
             assertion.assertion_mode = "near_paraphrase"
 
     # near_paraphrase strict demotion
     if assertion.assertion_mode == "near_paraphrase":
         if best_overlap < 0.5:
-            corrections.append(
-                f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < 0.5)"
-            )
+            corrections.append(f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < 0.5)")
             assertion.assertion_mode = "inference"
         elif best_overlap < 0.7:
             # Keep as near_paraphrase but strip LAW eligibility (handled by recompute)
-            corrections.append(
-                f"near_paraphrase: weak overlap ({best_overlap:.2f}), LAW stripped at recompute"
-            )
+            corrections.append(f"near_paraphrase: weak overlap ({best_overlap:.2f}), LAW stripped at recompute")
 
     # inference cannot be LAW-eligible (enforced by recompute, but flag it)
     if assertion.assertion_mode == "inference":

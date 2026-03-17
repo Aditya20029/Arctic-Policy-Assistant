@@ -737,11 +737,15 @@ async def chat(req: ChatRequest):
 
         source_dicts = [
             {
-                "source_id": s.source_id, "title": s.title,
-                "publish_date": s.publish_date, "fetched_at": s.fetched_at,
+                "source_id": s.source_id,
+                "title": s.title,
+                "publish_date": s.publish_date,
+                "fetched_at": s.fetched_at,
                 # Authority metadata for legal-instrument-aware staleness scoring:
                 # treaties/conventions/statutes remain authoritative regardless of age
-                "authority_tier": int(s.authority_sub_tier[0]) if s.authority_sub_tier and s.authority_sub_tier[0].isdigit() else 3,
+                "authority_tier": (
+                    int(s.authority_sub_tier[0]) if s.authority_sub_tier and s.authority_sub_tier[0].isdigit() else 3
+                ),
                 "policy_state": s.policy_state,
                 "doc_type": s.policy_expression_type,
             }
@@ -1433,6 +1437,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
 
     # Web retrieval policy resolution (same as /scenario/analyze)
     from app.config import WEB_RETRIEVAL_ENABLED, WEB_RETRIEVAL_STRATEGY
+
     _use_web = req.use_web
     if not WEB_RETRIEVAL_ENABLED or WEB_RETRIEVAL_STRATEGY == "off":
         _use_web = False
@@ -1611,6 +1616,7 @@ async def scenario_analyze(req: ScenarioRequest):
     # ── Web retrieval policy resolution ──
     # Global killswitch from config; per-request flag can force off but not override killswitch
     from app.config import WEB_RETRIEVAL_ENABLED, WEB_RETRIEVAL_STRATEGY
+
     _use_web = req.use_web
     if not WEB_RETRIEVAL_ENABLED or WEB_RETRIEVAL_STRATEGY == "off":
         _use_web = False

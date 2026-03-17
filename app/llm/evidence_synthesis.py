@@ -11,6 +11,7 @@ All label eligibility is computed deterministically after LLM calls.
 import asyncio
 import json
 import logging
+import re
 import time
 from collections import Counter, defaultdict
 
@@ -299,9 +300,7 @@ def _build_assertion_input(cluster_chunks: list[dict], topic: str) -> str:
             else:
                 parts.append("\n── TIER 2-3 (secondary/tertiary: commentary, analysis, reporting) ──")
 
-        parts.append(
-            f"[{chunk_id}] (source={source_id}, tier={sub_tier}, perspective={perspective})\n{text}"
-        )
+        parts.append(f"[{chunk_id}] (source={source_id}, tier={sub_tier}, perspective={perspective})\n{text}")
     return "\n".join(parts)
 
 
@@ -428,13 +427,15 @@ async def synthesize_evidence_bundle(
     chunk_dicts: list[dict] = []
     for c in pack.chunks:
         src = source_map.get(c.source_id)
-        chunk_dicts.append({
-            "chunk_id": c.chunk_id,
-            "source_id": c.source_id,
-            "text": c.text,
-            "authority_sub_tier": getattr(src, "authority_sub_tier", "3") or "3" if src else "3",
-            "source_perspective": getattr(src, "source_perspective", "unknown") or "unknown" if src else "unknown",
-        })
+        chunk_dicts.append(
+            {
+                "chunk_id": c.chunk_id,
+                "source_id": c.source_id,
+                "text": c.text,
+                "authority_sub_tier": getattr(src, "authority_sub_tier", "3") or "3" if src else "3",
+                "source_perspective": getattr(src, "source_perspective", "unknown") or "unknown" if src else "unknown",
+            }
+        )
 
     if not chunk_dicts:
         return EvidenceBundle(
@@ -454,8 +455,10 @@ async def synthesize_evidence_bundle(
         chunk_dicts = _tier1_chunks + _other_chunks[:_budget]
         log.info(
             "Capped synthesis input: %d → %d chunks (kept %d tier-1, %d other)",
-            len(_tier1_chunks) + len(_other_chunks), len(chunk_dicts),
-            len(_tier1_chunks), min(_budget, len(_other_chunks)),
+            len(_tier1_chunks) + len(_other_chunks),
+            len(chunk_dicts),
+            len(_tier1_chunks),
+            min(_budget, len(_other_chunks)),
         )
 
     # Step 1: Topic clustering
@@ -526,9 +529,13 @@ async def synthesize_evidence_bundle(
         else:
             _merged_clusters[topic] = topic_chunks
     if _small_chunks:
-        _merged_label = "+".join(_small_topics[:5]) if len(_small_topics) <= 5 else f"combined_{len(_small_topics)}_small"
+        _merged_label = (
+            "+".join(_small_topics[:5]) if len(_small_topics) <= 5 else f"combined_{len(_small_topics)}_small"
+        )
         _merged_clusters[_merged_label] = _small_chunks
-        log.info("Merged %d small clusters (%d chunks) into '%s'", len(_small_topics), len(_small_chunks), _merged_label)
+        log.info(
+            "Merged %d small clusters (%d chunks) into '%s'", len(_small_topics), len(_small_chunks), _merged_label
+        )
 
     # Cap extraction to top 8 clusters by size to limit LLM calls and improve utilization
     _sorted_clusters = sorted(_merged_clusters.items(), key=lambda x: -len(x[1]))[:8]
@@ -543,9 +550,7 @@ async def synthesize_evidence_bundle(
 
     for topic, topic_chunks in _sorted_clusters:
         topic_order.append(topic)
-        extraction_tasks.append(
-            _rate_limited_extract(topic_chunks, topic, assertion_id_counter)
-        )
+        extraction_tasks.append(_rate_limited_extract(topic_chunks, topic, assertion_id_counter))
         assertion_id_counter += len(topic_chunks)  # generous ID spacing
 
     all_assertions: list[EvidenceAssertion] = []
@@ -733,28 +738,33 @@ def extract_approved_quotes(
             # If no pack provided, trust span_text at 0.7 overlap threshold
             if not pack:
                 from app.evidence import _token_overlap_ratio
+
                 overlap = _token_overlap_ratio(snippet, span_text)
                 provenance_verified = overlap >= 0.7
 
-            candidates.append({
-                "assertion_id": ea.assertion_id,
-                "quote_text": snippet,
-                "source_id": source_id,
-                "chunk_id": chunk_id,
-                "authority_sub_tier": ea.best_authority_sub_tier,
-                "confidence": ea.confidence,
-                "provenance_verified": provenance_verified,
-                "is_law_eligible": "LAW" in ea.eligible_labels,
-                "word_count": len(snippet.split()),
-            })
+            candidates.append(
+                {
+                    "assertion_id": ea.assertion_id,
+                    "quote_text": snippet,
+                    "source_id": source_id,
+                    "chunk_id": chunk_id,
+                    "authority_sub_tier": ea.best_authority_sub_tier,
+                    "confidence": ea.confidence,
+                    "provenance_verified": provenance_verified,
+                    "is_law_eligible": "LAW" in ea.eligible_labels,
+                    "word_count": len(snippet.split()),
+                }
+            )
 
     # Prioritize: LAW-eligible first, then provenance-verified, then confidence
-    candidates.sort(key=lambda c: (
-        -int(c["is_law_eligible"]),
-        -int(c["provenance_verified"]),
-        -c["confidence"],
-        c["word_count"],
-    ))
+    candidates.sort(
+        key=lambda c: (
+            -int(c["is_law_eligible"]),
+            -int(c["provenance_verified"]),
+            -c["confidence"],
+            c["word_count"],
+        )
+    )
 
     # Deduplicate by normalized text (keep first = highest priority)
     seen_texts: set[str] = set()

@@ -1035,7 +1035,7 @@ def validate_assertion_references(
 
         if shared:
             # Pick strongest from shared set
-            best = max(shared, key=lambda l: _LABEL_RANK.get(l, 0))
+            best = max(shared, key=lambda lbl: _LABEL_RANK.get(lbl, 0))
         elif all_eligible - {"INFERENCE", "GAP"}:
             # No shared labels but some non-trivial support exists → INFERENCE
             best = "INFERENCE"
@@ -1084,16 +1084,18 @@ def build_groundings_from_structured_findings(
         draft_label = sf.get("draft_label", "INFERENCE")
 
         if not evidence_ids or draft_label == "GAP":
-            groundings.append(ClaimGrounding(
-                claim_id=claim_id,
-                claim_text=claim_text,
-                source_id="",
-                chunk_id="",
-                support_type="NO_EVIDENCE",
-                confidence=0.0,
-                report_section="structured_finding",
-                report_index=i,
-            ))
+            groundings.append(
+                ClaimGrounding(
+                    claim_id=claim_id,
+                    claim_text=claim_text,
+                    source_id="",
+                    chunk_id="",
+                    support_type="NO_EVIDENCE",
+                    confidence=0.0,
+                    report_section="structured_finding",
+                    report_index=i,
+                )
+            )
             continue
 
         # Find best assertion (highest confidence with a span)
@@ -1112,28 +1114,32 @@ def build_groundings_from_structured_findings(
 
         if best_ea and best_span:
             support = "SUPPORTS" if best_ea.support_type == "direct" else "PARTIALLY_SUPPORTS"
-            groundings.append(ClaimGrounding(
-                claim_id=claim_id,
-                claim_text=claim_text,
-                source_id=best_span.get("source_id", ""),
-                chunk_id=best_span.get("chunk_id", ""),
-                span_text=best_span.get("text", ""),
-                support_type=support,
-                confidence=best_ea.confidence,
-                report_section="structured_finding",
-                report_index=i,
-            ))
+            groundings.append(
+                ClaimGrounding(
+                    claim_id=claim_id,
+                    claim_text=claim_text,
+                    source_id=best_span.get("source_id", ""),
+                    chunk_id=best_span.get("chunk_id", ""),
+                    span_text=best_span.get("text", ""),
+                    support_type=support,
+                    confidence=best_ea.confidence,
+                    report_section="structured_finding",
+                    report_index=i,
+                )
+            )
         else:
-            groundings.append(ClaimGrounding(
-                claim_id=claim_id,
-                claim_text=claim_text,
-                source_id="",
-                chunk_id="",
-                support_type="NO_EVIDENCE",
-                confidence=0.0,
-                report_section="structured_finding",
-                report_index=i,
-            ))
+            groundings.append(
+                ClaimGrounding(
+                    claim_id=claim_id,
+                    claim_text=claim_text,
+                    source_id="",
+                    chunk_id="",
+                    support_type="NO_EVIDENCE",
+                    confidence=0.0,
+                    report_section="structured_finding",
+                    report_index=i,
+                )
+            )
 
     return groundings
 
@@ -1156,9 +1162,7 @@ async def audit_and_ground_claims(
     audit_task = audit_claims(openai_key, report, pack, model=model)
     ground_task = ground_claims(openai_key, report, pack, model=model)
 
-    audit_result, grounding_list = await asyncio.gather(
-        audit_task, ground_task, return_exceptions=True
-    )
+    audit_result, grounding_list = await asyncio.gather(audit_task, ground_task, return_exceptions=True)
 
     # Handle exceptions gracefully
     if isinstance(audit_result, Exception):

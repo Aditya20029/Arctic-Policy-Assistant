@@ -43,9 +43,7 @@ _INLINE_CITATION_RE = re.compile(
     re.IGNORECASE,
 )
 _MULTI_CITATION_RE = re.compile(
-    r'["\u201c\u201d].{10,120}["\u201c\u201d].{0,60};'
-    r".{5,150}"
-    r'["\u201c\u201d].{10,120}["\u201c\u201d]',
+    r'["\u201c\u201d].{10,120}["\u201c\u201d].{0,60};' r".{5,150}" r'["\u201c\u201d].{10,120}["\u201c\u201d]',
     re.IGNORECASE,
 )
 _ANALYTICAL_PROSE_RE = re.compile(
@@ -701,5 +699,10 @@ def retrieve_objectives_by_country(
             )
         )
     if _low_quality or _contaminated:
-        log.info("retrieve_objectives_by_country(%s): filtered %d low-quality, %d contaminated", country, _low_quality, _contaminated)
+        log.info(
+            "retrieve_objectives_by_country(%s): filtered %d low-quality, %d contaminated",
+            country,
+            _low_quality,
+            _contaminated,
+        )
     return results

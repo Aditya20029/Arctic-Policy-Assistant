@@ -20,6 +20,7 @@ try:
     import requests
 except ImportError:
     import subprocess
+
     subprocess.check_call([sys.executable, "-m", "pip", "install", "requests", "-q"])
     import requests
 
@@ -44,13 +45,19 @@ def run_scenario(scenario: dict, timeout: int = 300) -> dict:
         )
         elapsed = round(time.time() - t0, 2)
         if resp.status_code != 200:
-            return {"id": sid, "status": "HTTP_ERROR", "code": resp.status_code, "elapsed_s": elapsed, "error": resp.text[:300]}
+            return {
+                "id": sid,
+                "status": "HTTP_ERROR",
+                "code": resp.status_code,
+                "elapsed_s": elapsed,
+                "error": resp.text[:300],
+            }
 
         data = resp.json()
         # Extract metrics
         report = data.get("report", {})
         assessments = data.get("assessments", [])
-        violations = [a for a in assessments if a.get("impact") in ("CONFLICT", "SATISFIED")]
+        _violations = [a for a in assessments if a.get("impact") in ("CONFLICT", "SATISFIED")]  # noqa: F841
         sources = data.get("sources", [])
         diagnostics = data.get("diagnostics", {})
         parsed = data.get("parsed", {})
@@ -107,7 +114,9 @@ def main():
 
             if result["status"] == "OK":
                 ok_count += 1
-                print(f" OK  {result['elapsed_s']:5.1f}s  assessments={result['total_assessments']}  sources={result['source_count']}")
+                print(
+                    f" OK  {result['elapsed_s']:5.1f}s  assessments={result['total_assessments']}  sources={result['source_count']}"
+                )
             else:
                 print(f" {result['status']}  {result['elapsed_s']:5.1f}s")
 
@@ -135,10 +144,16 @@ def main():
             "max_s": round(max(times), 2) if times else 0,
         },
         "report_quality": {
-            "has_executive_summary_pct": round(sum(1 for r in ok_results if r["has_executive_summary"]) / max(len(ok_results), 1) * 100, 1),
+            "has_executive_summary_pct": round(
+                sum(1 for r in ok_results if r["has_executive_summary"]) / max(len(ok_results), 1) * 100, 1
+            ),
             "avg_summary_length": round(statistics.mean(summary_lens), 0) if summary_lens else 0,
-            "has_cross_country_pct": round(sum(1 for r in ok_results if r["has_cross_country"]) / max(len(ok_results), 1) * 100, 1),
-            "avg_key_findings": round(statistics.mean([r["key_findings_count"] for r in ok_results]), 1) if ok_results else 0,
+            "has_cross_country_pct": round(
+                sum(1 for r in ok_results if r["has_cross_country"]) / max(len(ok_results), 1) * 100, 1
+            ),
+            "avg_key_findings": (
+                round(statistics.mean([r["key_findings_count"] for r in ok_results]), 1) if ok_results else 0
+            ),
         },
         "assessments": {
             "avg_total": round(statistics.mean(assessment_counts), 1) if assessment_counts else 0,

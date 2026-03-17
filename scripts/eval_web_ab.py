@@ -11,6 +11,7 @@ Usage:
   python scripts/eval_web_ab.py 25       # 25 scenarios from hard-scenario list
   python scripts/eval_web_ab.py 10 5     # 10 scenarios starting at index 5
 """
+
 import json
 import sys
 import time
@@ -25,12 +26,9 @@ BASE_URL = "http://127.0.0.1:8000"
 with open("scripts/eval_100_scenarios.json") as f:
     scenarios = json.load(f)
 
-HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28,
-                30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
+HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
 indices = (
-    HARD_INDICES[:N]
-    if START == 0 and N <= len(HARD_INDICES)
-    else list(range(START, min(START + N, len(scenarios))))
+    HARD_INDICES[:N] if START == 0 and N <= len(HARD_INDICES) else list(range(START, min(START + N, len(scenarios))))
 )
 
 
@@ -99,9 +97,11 @@ def run_arm(arm_label: str, use_web: bool) -> list[dict]:
             law_ok = row["law_ok"]
             law_bad = row["law_bad"]
             sc = row.get("support_coverage_ratio", "?")
-            print(f"    path={path} | src={n_src}(C{n_cur}+W{n_web}+L{n_loc}) | "
-                  f"law={law_ok}ok/{law_bad}bad | "
-                  f"support_cov={sc} | {elapsed:.0f}s")
+            print(
+                f"    path={path} | src={n_src}(C{n_cur}+W{n_web}+L{n_loc}) | "
+                f"law={law_ok}ok/{law_bad}bad | "
+                f"support_cov={sc} | {elapsed:.0f}s"
+            )
 
         except Exception as e:
             elapsed = time.time() - t0
@@ -162,18 +162,14 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
     law_ok = law_bad = 0
     for sf in law_findings:
         has_law_eligible = any(
-            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", [])
-            for eid in sf.get("evidence_ids", [])
+            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", []) for eid in sf.get("evidence_ids", [])
         )
         if has_law_eligible:
             law_ok += 1
         else:
             law_bad += 1
 
-    orphan_refs = sum(
-        1 for sf in sf_list for eid in sf.get("evidence_ids", [])
-        if eid not in all_ea_ids
-    )
+    orphan_refs = sum(1 for sf in sf_list for eid in sf.get("evidence_ids", []) if eid not in all_ea_ids)
 
     # ── Label distribution ──
     label_dist = {}
@@ -313,7 +309,7 @@ print(f"{'=' * 80}")
 print(f"\n  Successful runs: A={len(a_ok)} | B={len(b_ok)}")
 
 # ── 1. Quality Metrics ──
-print(f"\n  ── QUALITY METRICS ──")
+print("\n  ── QUALITY METRICS ──")
 print(f"  {'Metric':<45} {'A (no-web)':>12} {'B (web)':>12} {'Delta':>10}")
 print(f"  {'-' * 79}")
 
@@ -420,7 +416,7 @@ print(f"  {'Label distribution B:':<45} {b_labels}")
 
 
 # ── 2. Retrieval / Source Composition ──
-print(f"\n  ── RETRIEVAL & SOURCE COMPOSITION ──")
+print("\n  ── RETRIEVAL & SOURCE COMPOSITION ──")
 print(f"  {'Metric':<45} {'A (no-web)':>12} {'B (web)':>12} {'Delta':>10}")
 print(f"  {'-' * 79}")
 
@@ -446,22 +442,28 @@ print(f"  {'Web source tiers (B total):':<45} {agg_web_tiers}")
 
 
 # ── 3. Web Impact ──
-print(f"\n  ── WEB IMPACT (Arm B only) ──")
+print("\n  ── WEB IMPACT (Arm B only) ──")
 scenarios_with_web = sum(1 for r in b_ok if r["web_sources"] > 0)
 print(f"  Scenarios where web added sources:   {scenarios_with_web}/{len(b_ok)}")
 
 assertions_web = sum(r["assertions_using_web"] for r in b_ok)
 assertions_web_only = sum(r["assertions_web_only"] for r in b_ok)
 total_assertions_b = sum(r["assertions"] for r in b_ok)
-print(f"  Assertions using web sources:        {assertions_web}/{total_assertions_b} ({assertions_web/max(total_assertions_b,1):.0%})")
-print(f"  Assertions from web ONLY:            {assertions_web_only}/{total_assertions_b} ({assertions_web_only/max(total_assertions_b,1):.0%})")
+print(
+    f"  Assertions using web sources:        {assertions_web}/{total_assertions_b} ({assertions_web/max(total_assertions_b,1):.0%})"
+)
+print(
+    f"  Assertions from web ONLY:            {assertions_web_only}/{total_assertions_b} ({assertions_web_only/max(total_assertions_b,1):.0%})"
+)
 
 findings_web = sum(r["findings_with_web_support"] for r in b_ok)
 total_findings_b = sum(r["structured_findings"] for r in b_ok)
-print(f"  Findings with web support:           {findings_web}/{total_findings_b} ({findings_web/max(total_findings_b,1):.0%})")
+print(
+    f"  Findings with web support:           {findings_web}/{total_findings_b} ({findings_web/max(total_findings_b,1):.0%})"
+)
 
 # Per-scenario web impact detail
-print(f"\n  ── Per-Scenario Web Impact (B vs A) ──")
+print("\n  ── Per-Scenario Web Impact (B vs A) ──")
 # Match by idx
 a_by_idx = {r["idx"]: r for r in a_ok}
 b_by_idx = {r["idx"]: r for r in b_ok}
@@ -489,8 +491,9 @@ for idx in sorted(set(a_by_idx.keys()) & set(b_by_idx.keys())):
     else:
         web_neutral += 1
         status = f"neutral ({sc_diff:+.2f} coverage, +{web_src}W)"
-    finding_changes.append({"idx": idx, "status": status, "web_sources": web_src,
-                            "sc_diff": sc_diff, "law_a": a_law, "law_b": b_law})
+    finding_changes.append(
+        {"idx": idx, "status": status, "web_sources": web_src, "sc_diff": sc_diff, "law_a": a_law, "law_b": b_law}
+    )
 
 print(f"  Web HELPED:   {web_helped}/{len(finding_changes)}")
 print(f"  Web HURT:     {web_hurt}/{len(finding_changes)}")
@@ -506,7 +509,7 @@ for fc in finding_changes:
 
 
 # ── 4. Latency ──
-print(f"\n  ── LATENCY ──")
+print("\n  ── LATENCY ──")
 print(f"  {'Metric':<45} {'A (no-web)':>12} {'B (web)':>12} {'Delta':>10}")
 print(f"  {'-' * 79}")
 
@@ -537,7 +540,7 @@ print(f"  {'Scenarios > 300s':<45} {timeout_a:>12} {timeout_b:>12}")
 
 
 # ── 5. Abstention ──
-print(f"\n  ── ABSTENTION ──")
+print("\n  ── ABSTENTION ──")
 _compare_sum("Total ABSTAIN", "abstain_count", a_ok, b_ok, higher_is_better=False)
 _compare_sum("Total HEDGE", "hedge_count", a_ok, b_ok)
 abs_a = [r["abstention_rate"] for r in a_ok]
@@ -547,7 +550,7 @@ _compare("Abstention rate", abs_a, abs_b, higher_is_better=False)
 
 # ── Summary Verdict ──
 print(f"\n  {'=' * 60}")
-print(f"  VERDICT SUMMARY")
+print("  VERDICT SUMMARY")
 print(f"  {'=' * 60}")
 
 # Compute overall quality delta
@@ -595,13 +598,13 @@ for v in verdicts:
     print(f"  • {v}")
 
 if web_helped > 0 and web_hurt == 0:
-    print(f"\n  RECOMMENDATION: Web retrieval is safe to enable globally.")
+    print("\n  RECOMMENDATION: Web retrieval is safe to enable globally.")
 elif web_helped > web_hurt * 2:
-    print(f"\n  RECOMMENDATION: Web retrieval net-positive; consider adaptive gating.")
+    print("\n  RECOMMENDATION: Web retrieval net-positive; consider adaptive gating.")
 elif web_hurt >= web_helped:
-    print(f"\n  RECOMMENDATION: Web retrieval not justified globally; gate behind evidence gaps.")
+    print("\n  RECOMMENDATION: Web retrieval not justified globally; gate behind evidence gaps.")
 else:
-    print(f"\n  RECOMMENDATION: Mixed results; adaptive gating recommended.")
+    print("\n  RECOMMENDATION: Mixed results; adaptive gating recommended.")
 
 
 # ── Save ──

@@ -211,10 +211,10 @@ def compute_confidence_decomposition(
     if tier1a_count > 0 or tier1b_count > 0:
         # Phase 5: Authority-aware legal anchor with 1A/1B distinction
         legal_anchor = 0.15  # base
-        legal_anchor += min(0.35, tier1a_count * 0.06)   # 1A binding authority (saturates at 6)
-        legal_anchor += min(0.15, tier1b_count * 0.05)    # 1B official non-binding (saturates at 3)
-        legal_anchor += min(0.10, tier2_count * 0.04)     # think tanks/academic
-        legal_anchor += min(0.03, tier3_count * 0.005)    # generic web (minimal)
+        legal_anchor += min(0.35, tier1a_count * 0.06)  # 1A binding authority (saturates at 6)
+        legal_anchor += min(0.15, tier1b_count * 0.05)  # 1B official non-binding (saturates at 3)
+        legal_anchor += min(0.10, tier2_count * 0.04)  # think tanks/academic
+        legal_anchor += min(0.03, tier3_count * 0.005)  # generic web (minimal)
     else:
         # Original formula (backward compat for curated-only evidence)
         legal_anchor = 0.15
@@ -237,7 +237,11 @@ def compute_confidence_decomposition(
 
         # Country diversity weighted by query type: weaker for domestic queries
         _qi = query_intent or {}
-        _attr_sens = _qi.get("attribution_sensitivity", 0.5) if isinstance(_qi, dict) else getattr(_qi, "attribution_sensitivity", 0.5)
+        _attr_sens = (
+            _qi.get("attribution_sensitivity", 0.5)
+            if isinstance(_qi, dict)
+            else getattr(_qi, "attribution_sensitivity", 0.5)
+        )
         _n_countries = len(pack_diagnostics.get("countries", [])) if isinstance(pack_diagnostics, dict) else 0
         is_domestic = _n_countries <= 1 and _attr_sens < 0.6
         country_weight = 0.3 if is_domestic else 1.0
@@ -245,7 +249,11 @@ def compute_confidence_decomposition(
         diversity_bonus = 0.10 * (0.4 * institution_div + 0.3 * type_div + country_weight * country_div)
         # Normalize if country_weight < 1.0
         total_w = 0.4 + 0.3 + country_weight
-        diversity_bonus = 0.10 * (0.4 * institution_div + 0.3 * type_div + country_weight * country_div) / (total_w if total_w != 1.0 else 1.0)
+        diversity_bonus = (
+            0.10
+            * (0.4 * institution_div + 0.3 * type_div + country_weight * country_div)
+            / (total_w if total_w != 1.0 else 1.0)
+        )
 
         # Cross-confirmation bonus: multiple independent sources corroborating
         cross_confirm = 0.05 if len(distinct_institutions) >= 3 and tier1a_count >= 2 else 0.0
@@ -253,10 +261,9 @@ def compute_confidence_decomposition(
 
     # Inflation guard: legal_anchor > 0.80 requires strong justification
     if legal_anchor > 0.80:
-        strong_justification = (
-            tier1a_count >= 2  # ≥2 distinct 1A sources
-            or (tier1a_count >= 1 and len(distinct_institutions) >= 3)  # 1A + cross-institution
-        )
+        strong_justification = tier1a_count >= 2 or (  # ≥2 distinct 1A sources
+            tier1a_count >= 1 and len(distinct_institutions) >= 3
+        )  # 1A + cross-institution
         if not strong_justification:
             legal_anchor = min(legal_anchor, 0.80)
 
@@ -315,11 +322,7 @@ def evaluate_abstention(
     # (retrieval, attribution, diversity) are all strong, don't let
     # structurally-weak dimensions (temporal, legal_anchor) force hedging.
     # Those dimensions reflect corpus properties, not analysis quality.
-    _strong_evidence = (
-        confidence.retrieval >= 0.65
-        and confidence.attribution >= 0.60
-        and confidence.diversity >= 0.55
-    )
+    _strong_evidence = confidence.retrieval >= 0.65 and confidence.attribution >= 0.60 and confidence.diversity >= 0.55
     # Dimensions exempt from hedge (not abstain) when evidence is strong
     _structural_dims = {"temporal", "legal_anchor"}
 
@@ -342,7 +345,11 @@ def evaluate_abstention(
             if _strong_evidence and dim_name in _structural_dims:
                 log.info(
                     "abstention: skipping hedge for %s (%.2f) — strong evidence override (ret=%.2f, attr=%.2f, div=%.2f)",
-                    dim_name, dim_val, confidence.retrieval, confidence.attribution, confidence.diversity,
+                    dim_name,
+                    dim_val,
+                    confidence.retrieval,
+                    confidence.attribution,
+                    confidence.diversity,
                 )
                 continue
             decisions.append(

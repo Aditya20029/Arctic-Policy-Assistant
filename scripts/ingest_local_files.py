@@ -242,11 +242,21 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
             if not country:
                 parent_folder = os.path.basename(os.path.dirname(fpath))
                 _folder_country_map = {
-                    "US": "US", "USA": "US", "Norway": "Norway", "Russia": "Russia",
-                    "Canada": "Canada", "Sweden": "Sweden", "Finland": "Finland",
-                    "Iceland": "Iceland", "Denmark": "Denmark", "Greenland": "Denmark",
-                    "China": "China", "UK": "UK", "Japan": "Japan",
-                    "South_Korea": "South Korea", "India": "India",
+                    "US": "US",
+                    "USA": "US",
+                    "Norway": "Norway",
+                    "Russia": "Russia",
+                    "Canada": "Canada",
+                    "Sweden": "Sweden",
+                    "Finland": "Finland",
+                    "Iceland": "Iceland",
+                    "Denmark": "Denmark",
+                    "Greenland": "Denmark",
+                    "China": "China",
+                    "UK": "UK",
+                    "Japan": "Japan",
+                    "South_Korea": "South Korea",
+                    "India": "India",
                 }
                 country = _folder_country_map.get(parent_folder, country)
 

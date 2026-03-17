@@ -1,4 +1,5 @@
 """Run Arm B (web-enabled) of the A/B comparison and save raw results."""
+
 import json
 import sys
 import time
@@ -10,8 +11,7 @@ BASE_URL = "http://127.0.0.1:8000"
 with open("scripts/eval_100_scenarios.json") as f:
     scenarios = json.load(f)
 
-HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28,
-                30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
+HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
 indices = HARD_INDICES[:N]
 
 results = []

@@ -201,9 +201,14 @@ LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in ("true", "1
 # ── Authority sub-tier classification ──
 
 # Doc types that represent binding / formal authority (Tier 1A)
-TIER_1A_DOC_TYPES = frozenset({
-    "treaty_text", "statute_regulation", "official_policy_strategy", "doctrine_manual",
-})
+TIER_1A_DOC_TYPES = frozenset(
+    {
+        "treaty_text",
+        "statute_regulation",
+        "official_policy_strategy",
+        "doctrine_manual",
+    }
+)
 
 # Sub-tier weight mapping
 _SUB_TIER_WEIGHTS: dict[str, float] = {

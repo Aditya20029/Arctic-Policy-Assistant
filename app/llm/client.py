@@ -22,8 +22,8 @@ _client_lock = threading.Lock()
 # ── Circuit breaker for LLM failures ──
 # After N consecutive failures, short-circuit new calls for a cooldown period
 # to avoid hammering a degraded API and burning timeout budget.
-_CB_THRESHOLD = 5          # consecutive failures to trip the breaker
-_CB_COOLDOWN_S = 30.0      # seconds to wait before retrying after trip
+_CB_THRESHOLD = 5  # consecutive failures to trip the breaker
+_CB_COOLDOWN_S = 30.0  # seconds to wait before retrying after trip
 _cb_consecutive_failures = 0
 _cb_tripped_at: float = 0.0
 _cb_lock = threading.Lock()
@@ -38,13 +38,13 @@ def _cb_record_success():
 def _cb_record_failure():
     global _cb_consecutive_failures, _cb_tripped_at
     import time as _t
+
     with _cb_lock:
         _cb_consecutive_failures += 1
         if _cb_consecutive_failures >= _CB_THRESHOLD:
             _cb_tripped_at = _t.time()
             log.warning(
-                "LLM circuit breaker TRIPPED after %d consecutive failures — "
-                "short-circuiting for %.0fs",
+                "LLM circuit breaker TRIPPED after %d consecutive failures — " "short-circuiting for %.0fs",
                 _cb_consecutive_failures,
                 _CB_COOLDOWN_S,
             )
@@ -53,6 +53,7 @@ def _cb_record_failure():
 def _cb_is_open() -> bool:
     global _cb_consecutive_failures
     import time as _t
+
     with _cb_lock:
         if _cb_consecutive_failures < _CB_THRESHOLD:
             return False

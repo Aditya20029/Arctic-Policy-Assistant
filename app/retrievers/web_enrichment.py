@@ -298,8 +298,7 @@ _TITLE_1A_RE = re.compile(
 
 # Title patterns suggesting non-binding official content (1B)
 _TITLE_1B_RE = re.compile(
-    r"(?:press\s*release|fact\s*sheet|speech|remarks|briefing|"
-    r"testimony|interview|announcement|news)",
+    r"(?:press\s*release|fact\s*sheet|speech|remarks|briefing|" r"testimony|interview|announcement|news)",
     re.IGNORECASE,
 )
 
