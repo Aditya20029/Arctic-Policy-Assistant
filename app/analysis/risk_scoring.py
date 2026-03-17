@@ -93,14 +93,25 @@ def _band_for_score(score: float, t1: float, t2: float) -> RiskBand:
     return RiskBand.RED
 
 
-def _overall_decision(bands: list[RiskBand], overall_score: float, t2: float) -> str:
-    """Derive a Go / Caution / No-Go label from dimension bands."""
+def _overall_decision(
+    bands: list[RiskBand],
+    overall_score: float,
+    t2: float,
+    has_evidence_gaps: bool = False,
+) -> str:
+    """Derive a Go / Caution / No-Go label from dimension bands.
+
+    When evidence gaps exist, a plain GO is upgraded to CONDITIONAL GO
+    to signal that the green-light depends on unverified predicates.
+    """
     red_count = sum(1 for b in bands if b == RiskBand.RED)
     amber_count = sum(1 for b in bands if b == RiskBand.AMBER)
     if red_count >= 2 or overall_score >= t2:
         return "NO-GO"
     if red_count >= 1 or amber_count >= 2 or overall_score >= (t2 + (t2 - 0.1)) / 2:
         return "CAUTION"
+    if has_evidence_gaps:
+        return "CONDITIONAL GO"
     return "GO"
 
 
@@ -190,9 +201,17 @@ def apply_thresholds(
         base["overall_score"] = round(min(1.0, dampened_overall), 3)
         base["raw_overall_score"] = risk.overall_score
 
-    # Overall decision
+    # Overall decision — detect evidence gaps from DECLINE sufficiency or high INSUFFICIENT rate
+    _has_gaps = False
+    if dim_evidence:
+        decline_count = sum(1 for ev in dim_evidence.values() if ev["sufficiency_state"] == "DECLINE")
+        _has_gaps = decline_count >= 1
+    if assessments:
+        insuf_count = sum(1 for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE")
+        _has_gaps = _has_gaps or (insuf_count >= 3)
+
     overall_for_decision = base["overall_score"] if dim_evidence else risk.overall_score
-    decision = _overall_decision(bands, overall_for_decision, default_t2)
+    decision = _overall_decision(bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps)
     base["decision"] = decision
     base["risk_preset"] = {
         "name": preset,
@@ -463,7 +482,7 @@ def compute_dimension_evidence_profiles(
         }
 
     # Match each assessment to dimensions
-    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONFLICT")]
+    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")]
 
     dim_assessments: dict[str, list[dict]] = {d: [] for d in _DIMENSION_KEYWORDS}
     for a in relevant:
@@ -826,7 +845,7 @@ def compute_risk(
     """
     # Separate by verdict
     conflicts = [a for a in assessments if a.get("verdict") == "CONFLICT"]
-    satisfied = [a for a in assessments if a.get("verdict") == "SATISFIED"]
+    satisfied = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH")]
     uncertain = [a for a in assessments if a.get("verdict") in ("UNCERTAIN", "INSUFFICIENT_EVIDENCE")]
 
     # Confidence-weighted text corpus for conflict + uncertain assessments

@@ -199,6 +199,40 @@ _STALENESS_THRESHOLDS = {
 }
 
 
+def _is_durable_legal_instrument(src: dict[str, Any]) -> bool:
+    """Detect sources that are established legal instruments (treaties, conventions,
+    regulations, executive orders) which remain authoritative regardless of age.
+
+    JAG officers interpret these instruments based on their text, not their age.
+    UNCLOS (1982), the Svalbard Treaty (1920), and similar instruments are *current
+    binding law* — penalizing them for being "old" conflates publication date with
+    legal validity.
+    """
+    # authority_tier 1 = primary legal authority (treaties, statutes, regulations)
+    tier = src.get("authority_tier")
+    if isinstance(tier, (int, float)) and tier <= 1:
+        return True
+
+    # Has a named instrument (e.g., "UNCLOS", "Svalbard Treaty")
+    instrument = src.get("instrument")
+    if instrument and str(instrument).strip():
+        return True
+
+    # policy_state explicitly marked as "current" in the corpus
+    policy_state = src.get("policy_state", "")
+    if policy_state == "current":
+        return True
+
+    # doc_type indicating formal legal instruments
+    doc_type = (src.get("doc_type") or "").lower()
+    _legal_doc_types = {"treaty", "convention", "regulation", "statute", "executive_order",
+                        "declaration", "agreement", "protocol", "resolution", "law"}
+    if doc_type in _legal_doc_types:
+        return True
+
+    return False
+
+
 def compute_staleness(
     sources: list[dict[str, Any]],
     reference_date: datetime | None = None,
@@ -206,11 +240,19 @@ def compute_staleness(
     """Compute staleness for each source. Returns (warnings, recency_score).
 
     recency_score: weighted average where fresh=1.0, aging=0.7, stale=0.3, very_stale=0.1
+
+    Legal instruments (treaties, conventions, statutes) receive a reduced staleness
+    penalty because their authority derives from legal force, not recency. A JAG
+    officer citing UNCLOS Article 234 doesn't need it to have been "recently published"
+    — it's binding law until explicitly superseded.
     """
     if reference_date is None:
         reference_date = datetime.now()
 
     weights = {"fresh": 1.0, "aging": 0.7, "stale": 0.3, "very_stale": 0.1}
+    # Durable legal instruments get a floor: even very old treaties score at least
+    # "aging" level (0.7) because they remain authoritative until superseded.
+    legal_weights = {"fresh": 1.0, "aging": 0.85, "stale": 0.7, "very_stale": 0.6}
     warnings: list[dict] = []
     scores: list[float] = []
 
@@ -245,7 +287,9 @@ def compute_staleness(
             else:
                 category = "very_stale"
 
-            scores.append(weights[category])
+            is_legal = _is_durable_legal_instrument(src)
+            score_map = legal_weights if is_legal else weights
+            scores.append(score_map[category])
 
             if category in ("stale", "very_stale"):
                 warnings.append(
@@ -256,11 +300,17 @@ def compute_staleness(
                         "days_old": days_old,
                         "years_old": round(days_old / 365.25, 1),
                         "category": category,
-                        "warning": f"Source is {round(days_old / 365.25, 1)} years old — verify current applicability",
+                        "is_legal_instrument": is_legal,
+                        "warning": (
+                            f"Source is {round(days_old / 365.25, 1)} years old — "
+                            + ("established legal instrument, still authoritative" if is_legal
+                               else "verify current applicability")
+                        ),
                     }
                 )
 
-        except Exception:
+        except Exception as e:
+            log.debug("Temporal evidence processing skipped for chunk: %s", e)
             continue
 
     recency = sum(scores) / len(scores) if scores else 1.0

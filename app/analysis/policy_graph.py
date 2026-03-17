@@ -178,7 +178,7 @@ def build_policy_graph(
         verdict = assessment.get("verdict", "")
         if country and country in graph.nodes:
             obj_text = assessment.get("objective_text", "")[:100]
-            if verdict == "SATISFIED":
+            if verdict in ("SATISFIED", "CONSISTENT_WITH"):
                 graph.add_edge(
                     PolicyEdge(
                         source_id=country,

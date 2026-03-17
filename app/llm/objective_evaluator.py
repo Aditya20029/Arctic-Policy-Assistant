@@ -49,7 +49,7 @@ EVAL_SCHEMA = {
                     "objective_id": {"type": "string"},
                     "verdict": {
                         "type": "string",
-                        "enum": ["SATISFIED", "CONFLICT", "NOT_RELEVANT", "INSUFFICIENT_EVIDENCE"],
+                        "enum": ["SATISFIED", "CONSISTENT_WITH", "CONFLICT", "NOT_RELEVANT", "INSUFFICIENT_EVIDENCE"],
                     },
                     "confidence": {
                         "type": "number",
@@ -112,7 +112,8 @@ DIRECT CAUSAL LINK — A link exists ONLY when one of these criteria is met:
 A link does NOT exist for: thematic overlap, geographic proximity, or indirect second-order effects.
 
 Verdicts:
-- SATISFIED: Action meets one of the 3 causal link criteria above AND advances this objective. The connection must be specific and concrete. Requires evidence_quote + citations.
+- SATISFIED: Action meets one of the 3 causal link criteria above AND directly advances this objective. The connection must be specific, concrete, and traceable to a named action or legal mechanism. Requires evidence_quote + citations.
+- CONSISTENT_WITH: Action is aligned with this objective's direction but the causal link is indirect — e.g., the action broadly supports the policy area without explicitly fulfilling the objective. Use this instead of SATISFIED when the connection requires inference. Requires evidence_quote + citations.
 - CONFLICT: Action meets one of the 3 causal link criteria above AND contradicts or undermines this objective under applicable law or treaty obligations, OR demonstrably undermines the policy goal. Requires evidence_quote + citations.
 - NOT_RELEVANT: None of the 3 causal link criteria are met, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
 - INSUFFICIENT_EVIDENCE: One of the causal link criteria IS met but evidence is ambiguous, conflicting, or insufficient to determine the direction of impact. Use this when you cannot determine whether the action SATISFIES or CONFLICTS. Empty quote.
@@ -121,7 +122,8 @@ Decision hierarchy when in doubt:
 1. If the objective has NO connection to the scenario action → NOT_RELEVANT.
 2. If the objective IS relevant but evidence is ambiguous/conflicting → INSUFFICIENT_EVIDENCE.
 3. When in doubt between CONFLICT and NOT_RELEVANT → NOT_RELEVANT.
-4. When in doubt between SATISFIED and NOT_RELEVANT → NOT_RELEVANT.
+4. When in doubt between SATISFIED and CONSISTENT_WITH → CONSISTENT_WITH.
+5. When in doubt between CONSISTENT_WITH and NOT_RELEVANT → NOT_RELEVANT.
 
 Procedural Rights: If an objective requires consultation, notification, or approval under treaty law, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
 
@@ -387,8 +389,8 @@ async def evaluate_objectives(
             if not scope_hook_found and _OBLIGATION_HOOKS.search(eq):
                 scope_hook_found = True
 
-        # Downgrade to INSUFFICIENT_EVIDENCE if SATISFIED/CONFLICT lacks evidence
-        if verdict in ("SATISFIED", "CONFLICT"):
+        # Downgrade to INSUFFICIENT_EVIDENCE if SATISFIED/CONSISTENT_WITH/CONFLICT lacks evidence
+        if verdict in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):
             if not eq.strip() or not cites:
                 verdict = "INSUFFICIENT_EVIDENCE"
                 confidence = 0.0
@@ -441,7 +443,7 @@ async def evaluate_objectives(
             base = c.split(":")[0] if ":" in c else c
             unique_sources.add(base)
 
-        if v["verdict"] in ("SATISFIED", "CONFLICT"):
+        if v["verdict"] in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):
             if len(unique_sources) >= 2:
                 # Multiple independent sources agree → boost confidence
                 v["confidence"] = min(1.0, v["confidence"] + 0.1)
@@ -452,6 +454,37 @@ async def evaluate_objectives(
                 v["confidence"] = min(v["confidence"], 0.7)
                 if "[Single source]" not in v.get("reasoning", ""):
                     v["reasoning"] = v["reasoning"] + " [Single source]"
+
+    # ── Evidence type confidence adjustment (primary vs secondary) ──
+    # Build evidence_class lookup from evidence chunks
+    _chunk_class_map: dict[str, str] = {}
+    for c in evidence_chunks:
+        _cid = c.get("chunk_id", "") or c.get("source_id", "")
+        _sid = c.get("source_id", "")
+        _cls = c.get("evidence_class", "secondary") or "secondary"
+        if _cid:
+            _chunk_class_map[_cid] = _cls
+        if _sid:
+            _chunk_class_map[_sid] = _cls
+
+    for v in validated:
+        if v["verdict"] not in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):
+            continue
+        cites = v.get("citations", [])
+        if not cites:
+            continue
+        # Check if ANY cited source is primary
+        has_primary_cite = False
+        for cite in cites:
+            base = cite.split(":")[0] if ":" in cite else cite
+            if _chunk_class_map.get(cite, "secondary") == "primary" or _chunk_class_map.get(base, "secondary") == "primary":
+                has_primary_cite = True
+                break
+        if not has_primary_cite:
+            # Secondary-only evidence: reduce confidence by 0.08
+            v["confidence"] = max(0.35, v["confidence"] - 0.08)
+            if "[Secondary only]" not in v.get("reasoning", ""):
+                v["reasoning"] = v["reasoning"] + " [Secondary only: -0.08 confidence]"
 
     # Fill in INSUFFICIENT_EVIDENCE for any objectives the LLM didn't return
     missing_obj_ids = set(obj_map.keys()) - assessed_obj_ids

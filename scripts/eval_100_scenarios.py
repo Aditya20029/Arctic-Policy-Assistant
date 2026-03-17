@@ -8,6 +8,22 @@ Usage:
 
 Results are saved incrementally to data/eval/eval_100_results.jsonl
 Final summary is written to data/eval/eval_100_summary.json
+
+── Full Eval Execution Guide ──────────────────────────────────────────────
+These eval scripts require real LLM API keys and a populated curated.db.
+They are NOT run in CI (too expensive / slow).
+
+To run locally:
+    export OPENAI_API_KEY="sk-..."
+    export EXA_API_KEY="exa-..."
+    python scripts/eval_100_scenarios.py
+
+CI only validates eval data integrity (schema, IDs, types) via:
+    python -m pytest tests/test_eval_data.py -v
+
+To run eval-marked pytest tests (if any exist):
+    python -m pytest -m eval --tb=short
+────────────────────────────────────────────────────────────────────────────
 """
 import argparse
 import asyncio
@@ -246,7 +262,8 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
 
     # Abstention
     abstention_decisions = resp.get("abstention_decisions", [])
-    abstention_triggered = sum(1 for a in abstention_decisions if isinstance(a, dict) and a.get("should_abstain"))
+    abstention_triggered = sum(1 for a in abstention_decisions if isinstance(a, dict) and a.get("level") == "ABSTAIN")
+    hedge_triggered = sum(1 for a in abstention_decisions if isinstance(a, dict) and a.get("level") == "HEDGE")
 
     # Trust summary
     trust_summary = resp.get("trust_summary", {})
@@ -323,6 +340,7 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
         "abstention": {
             "total_decisions": len(abstention_decisions),
             "triggered": abstention_triggered,
+            "hedged": hedge_triggered,
         },
         "trust": trust_summary,
         "defensibility": defensibility,
@@ -345,7 +363,7 @@ async def run_single(client: httpx.AsyncClient, idx: int, scenario: str) -> dict
     try:
         resp = await client.post(
             f"{BASE_URL}/scenario/analyze",
-            json={"scenario_text": scenario, "use_web": True, "include_evidence": False},
+            json={"scenario_text": scenario, "use_web": False, "include_evidence": False},
             timeout=300.0,  # 5 min per scenario
         )
         elapsed = time.time() - t0
@@ -507,6 +525,8 @@ def _build_summary(results: list[dict]) -> dict:
 
     # ── Claim groundings ──
     grounding_supported = [r["claim_groundings"]["supported"] for r in successes if r.get("claim_groundings")]
+    grounding_partial = [r["claim_groundings"].get("partial", 0) for r in successes if r.get("claim_groundings")]
+    grounding_grounded = [r["claim_groundings"]["supported"] + r["claim_groundings"].get("partial", 0) for r in successes if r.get("claim_groundings")]
     grounding_total = [r["claim_groundings"]["total"] for r in successes if r.get("claim_groundings")]
 
     # ── Fairness ──
@@ -515,6 +535,7 @@ def _build_summary(results: list[dict]) -> dict:
 
     # ── Abstention ──
     abstention_triggered = sum(r.get("abstention", {}).get("triggered", 0) for r in successes)
+    hedge_triggered = sum(r.get("abstention", {}).get("hedged", 0) for r in successes)
     abstention_total_decisions = sum(r.get("abstention", {}).get("total_decisions", 0) for r in successes)
 
     # ── Trust ──
@@ -625,8 +646,13 @@ def _build_summary(results: list[dict]) -> dict:
         "claim_groundings": {
             "total": _safe_stat(grounding_total),
             "supported": _safe_stat(grounding_supported),
+            "partial": _safe_stat(grounding_partial),
+            "grounded": _safe_stat(grounding_grounded),
             "support_rate_pct": (
                 round(sum(grounding_supported) / max(sum(grounding_total), 1) * 100, 1) if grounding_total else 0
+            ),
+            "grounded_rate_pct": (
+                round(sum(grounding_grounded) / max(sum(grounding_total), 1) * 100, 1) if grounding_total else 0
             ),
         },
         "fairness": {
@@ -637,7 +663,9 @@ def _build_summary(results: list[dict]) -> dict:
         "abstention": {
             "total_decisions": abstention_total_decisions,
             "triggered": abstention_triggered,
+            "hedged": hedge_triggered,
             "trigger_rate_pct": round(abstention_triggered / max(abstention_total_decisions, 1) * 100, 1),
+            "hedge_rate_pct": round(hedge_triggered / max(abstention_total_decisions, 1) * 100, 1),
         },
         "trust_levels": trust_levels,
         "citations": _safe_stat(n_citations),

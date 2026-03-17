@@ -1,0 +1,281 @@
+"""FAISS index singleton and vector search functions.
+
+Lazy-loaded, thread-safe FAISS index built from chunk_embeddings table.
+Supports both flat (brute-force) and IVF (approximate) indices depending
+on dataset size.  Includes source-to-vector mapping for metadata-filtered
+search.
+"""
+
+import logging
+import sqlite3
+import struct
+import threading
+from collections import defaultdict
+
+import faiss
+import numpy as np
+
+log = logging.getLogger(__name__)
+
+EMBED_DIM = 1536
+
+
+def _blob_to_array(blob: bytes) -> np.ndarray:
+    """Unpack embedding blob to numpy array."""
+    n = len(blob) // 4
+    return np.array(struct.unpack(f"{n}f", blob), dtype=np.float32)
+
+
+# ── FAISS index singleton (lazy-loaded, thread-safe) ──
+_faiss_index: faiss.IndexFlatIP | None = None
+_faiss_chunk_ids: list[str] = []
+_faiss_cache_key: str = ""
+_faiss_lock = threading.Lock()
+
+# ── Source-to-vector-ID mapping (built at index load time for metadata filtering) ──
+# Maps source_id -> numpy array of FAISS vector positions (int64)
+_source_to_vector_ids: dict[str, np.ndarray] = {}
+
+# ── IDSelector cache (LRU, keyed by sorted filter tuples) ──
+_selector_cache: dict[tuple, np.ndarray] = {}
+_SELECTOR_CACHE_MAX = 64
+
+
+_IVF_THRESHOLD = 5000  # Use IVF index when vector count exceeds this
+
+
+def _load_faiss_index(con: sqlite3.Connection, db_path: str) -> tuple[faiss.IndexFlatIP | None, list[str]]:
+    """Build or return cached FAISS index from chunk_embeddings table.
+
+    Uses IndexIVFFlat for large datasets (>5000 vectors) for ~10x faster search,
+    and IndexFlatIP for smaller datasets where brute-force is fast enough.
+    """
+    global _faiss_index, _faiss_chunk_ids, _faiss_cache_key
+
+    # Always acquire lock to prevent TOCTOU race on cache key check
+    with _faiss_lock:
+        # Check staleness: cache key includes DB path + embedding count
+        try:
+            row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
+            emb_count = row[0] if row else 0
+        except Exception:
+            emb_count = 0
+        cache_key = f"{db_path}:{emb_count}"
+
+        # Fast path: return cached if same DB + same embedding count
+        if _faiss_index is not None and _faiss_cache_key == cache_key:
+            return _faiss_index, _faiss_chunk_ids
+
+        try:
+            # Index ALL embeddings — text-embedding-3-small is multilingual,
+            # and non-English chunks are discoverable via their English headings
+            rows = con.execute("SELECT chunk_id, embedding FROM chunk_embeddings").fetchall()
+        except Exception:
+            return None, []
+
+        if not rows:
+            return None, []
+
+        chunk_ids = []
+        vectors = []
+        for chunk_id, blob in rows:
+            arr = _blob_to_array(blob)
+            # Normalize for cosine similarity via inner product
+            norm = np.linalg.norm(arr)
+            if norm > 0:
+                arr = arr / norm
+            vectors.append(arr)
+            chunk_ids.append(chunk_id)
+
+        matrix = np.stack(vectors).astype(np.float32)
+        n_vectors = len(chunk_ids)
+
+        if n_vectors >= _IVF_THRESHOLD:
+            # IVF index: sqrt(n) centroids, nprobe=10 gives ~95% recall at ~10x speed
+            import math
+
+            nlist = max(16, int(math.sqrt(n_vectors)))
+            quantizer = faiss.IndexFlatIP(EMBED_DIM)
+            index = faiss.IndexIVFFlat(quantizer, EMBED_DIM, nlist, faiss.METRIC_INNER_PRODUCT)
+            index.train(matrix)
+            index.add(matrix)
+            index.nprobe = min(10, nlist)
+            log.info(
+                "FAISS IVF index built: %d vectors, dim=%d, nlist=%d, nprobe=%d",
+                n_vectors,
+                EMBED_DIM,
+                nlist,
+                index.nprobe,
+            )
+        else:
+            index = faiss.IndexFlatIP(EMBED_DIM)
+            index.add(matrix)
+            log.info("FAISS flat index built: %d vectors, dim=%d", n_vectors, EMBED_DIM)
+
+        _faiss_index = index
+        _faiss_chunk_ids = chunk_ids
+        _faiss_cache_key = cache_key
+
+        # Build source_id -> vector position mapping for metadata-filtered search
+        global _source_to_vector_ids, _selector_cache
+        _selector_cache = {}  # Invalidate selector cache on index rebuild
+        src_map: dict[str, list[int]] = defaultdict(list)
+        try:
+            src_rows = con.execute(
+                "SELECT ce.chunk_id, c.source_id FROM chunk_embeddings ce " "JOIN chunks c ON c.chunk_id = ce.chunk_id"
+            ).fetchall()
+            # Build chunk_id -> position lookup
+            chunk_id_to_pos = {cid: pos for pos, cid in enumerate(chunk_ids)}
+            for r in src_rows:
+                pos = chunk_id_to_pos.get(r[0] if isinstance(r, (tuple, list)) else r["chunk_id"])
+                sid = r[1] if isinstance(r, (tuple, list)) else r["source_id"]
+                if pos is not None and sid:
+                    src_map[sid].append(pos)
+            _source_to_vector_ids = {sid: np.array(positions, dtype=np.int64) for sid, positions in src_map.items()}
+            log.info(
+                "FAISS source mapping built: %d sources, %d vectors mapped",
+                len(_source_to_vector_ids),
+                sum(len(v) for v in _source_to_vector_ids.values()),
+            )
+        except Exception as exc:
+            log.warning("Failed to build source-to-vector mapping: %s", exc)
+            _source_to_vector_ids = {}
+
+        return index, chunk_ids
+
+
+def _vector_search(
+    con: sqlite3.Connection, query_embedding: np.ndarray, db_path: str, k: int = 30
+) -> list[tuple[str, float]]:
+    """FAISS-accelerated cosine similarity search."""
+    index, chunk_ids = _load_faiss_index(con, db_path)
+    if index is None or not chunk_ids:
+        return []
+
+    # Normalize query
+    q = query_embedding.copy()
+    norm = np.linalg.norm(q)
+    if norm > 0:
+        q = q / norm
+    q = q.reshape(1, -1).astype(np.float32)
+
+    n_search = min(k, index.ntotal)
+    scores, indices = index.search(q, n_search)
+
+    results = []
+    for i in range(n_search):
+        idx = indices[0][i]
+        if 0 <= idx < len(chunk_ids):
+            results.append((chunk_ids[idx], float(scores[0][i])))
+    return results
+
+
+def _get_selector_ids(allowed_source_ids: frozenset[str]) -> np.ndarray | None:
+    """Get or build a cached numpy array of FAISS vector positions for the given source IDs.
+
+    Returns None if no vectors match the filter (callers should fall back to full search).
+    Uses an LRU-style cache keyed by sorted source ID tuple, capped at _SELECTOR_CACHE_MAX.
+    """
+    global _selector_cache
+    if not _source_to_vector_ids or not allowed_source_ids:
+        return None
+
+    cache_key = tuple(sorted(allowed_source_ids))
+
+    if cache_key in _selector_cache:
+        return _selector_cache[cache_key]
+
+    # Build the ID array from source->vector mapping
+    arrays = [_source_to_vector_ids[sid] for sid in allowed_source_ids if sid in _source_to_vector_ids]
+    if not arrays:
+        return None
+
+    ids_array = np.concatenate(arrays).astype(np.int64)
+
+    # LRU eviction: drop oldest entries when cache is full
+    if len(_selector_cache) >= _SELECTOR_CACHE_MAX:
+        # Remove first (oldest) entry
+        oldest_key = next(iter(_selector_cache))
+        del _selector_cache[oldest_key]
+
+    _selector_cache[cache_key] = ids_array
+    return ids_array
+
+
+def _filtered_vector_search(
+    con: sqlite3.Connection,
+    query_embedding: np.ndarray,
+    db_path: str,
+    allowed_source_ids: frozenset[str],
+    k: int = 30,
+    min_results: int = 5,
+) -> list[tuple[str, float]]:
+    """FAISS vector search restricted to vectors from allowed source IDs.
+
+    For IVF indices: uses faiss.search_with_parameters with IDSelectorArray
+    for native pre-filtering (skips irrelevant inverted lists).
+    For flat indices: overfetches from the full index and post-filters to
+    allowed positions (optimal for brute-force search).
+
+    Falls back to full unfiltered search if the filtered result count is
+    below min_results.
+    """
+    index, chunk_ids = _load_faiss_index(con, db_path)
+    if index is None or not chunk_ids:
+        return []
+
+    selector_ids = _get_selector_ids(allowed_source_ids)
+    if selector_ids is None or len(selector_ids) == 0:
+        # No vectors match the filter — fall back to full search
+        return _vector_search(con, query_embedding, db_path, k)
+
+    allowed_positions = set(selector_ids.tolist())
+
+    # Normalize query
+    q = query_embedding.copy()
+    norm = np.linalg.norm(q)
+    if norm > 0:
+        q = q / norm
+    q = q.reshape(1, -1).astype(np.float32)
+
+    results = []
+
+    if isinstance(index, faiss.IndexIVFFlat):
+        # IVF index: use native ID selector for efficient pre-filtering
+        selector = faiss.IDSelectorArray(len(selector_ids), faiss.swig_ptr(selector_ids))
+        params = faiss.IVFSearchParameters()
+        params.nprobe = index.nprobe
+        params.sel = selector
+        n_search = min(k, len(selector_ids))
+        scores, indices = faiss.search_with_parameters(index, q, n_search, params)
+        for i in range(n_search):
+            idx = indices[0][i]
+            if 0 <= idx < len(chunk_ids):
+                results.append((chunk_ids[idx], float(scores[0][i])))
+    else:
+        # Flat index: overfetch from full index, post-filter to allowed positions
+        overfetch_k = min(index.ntotal, k * 5)  # 5x overfetch for filtering headroom
+        scores, indices = index.search(q, overfetch_k)
+        for i in range(overfetch_k):
+            idx = indices[0][i]
+            if 0 <= idx < len(chunk_ids) and idx in allowed_positions:
+                results.append((chunk_ids[idx], float(scores[0][i])))
+                if len(results) >= k:
+                    break
+
+    # Fallback: if filtered search yielded too few results, expand to full index
+    if len(results) < min_results:
+        log.info(
+            "filtered_vector_search: only %d results (need %d), expanding to full index", len(results), min_results
+        )
+        full_results = _vector_search(con, query_embedding, db_path, k)
+        # Merge: filtered results first (they're more relevant), then fill from full
+        seen = {cid for cid, _ in results}
+        for cid, score in full_results:
+            if cid not in seen:
+                results.append((cid, score))
+                seen.add(cid)
+            if len(results) >= k:
+                break
+
+    return results

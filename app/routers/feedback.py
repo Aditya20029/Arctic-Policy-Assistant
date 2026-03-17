@@ -1,0 +1,104 @@
+"""Feedback endpoints — POST /feedback, GET /feedback/summary."""
+
+import asyncio
+import logging
+import os
+import time
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from app.config import CURATED_DB_PATH, OPS_DB_PATH
+from app.text_utils import sanitize_text, safe_truncate
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+class FeedbackRequest(BaseModel):
+    endpoint: str = Field(..., pattern="^(chat|scenario)$", description="Endpoint: 'chat' or 'scenario'")
+    request_text: str = Field(..., min_length=1, max_length=10000)
+    response_json: str = Field("", max_length=50000)
+    rating: int = Field(..., ge=1, le=5, description="Rating from 1 to 5")
+    comment: str = Field("", max_length=2000)
+
+
+def _save_feedback_sync(endpoint: str, request_text: str, response_json: str, rating: int, comment: str):
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+
+    con = get_connection(OPS_DB_PATH)
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS feedback("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT, request_text TEXT, "
+        "response_json TEXT, rating INTEGER, comment TEXT, created_at TEXT)"
+    )
+    con.execute(
+        "INSERT INTO feedback(endpoint, request_text, response_json, rating, comment, created_at) VALUES(?,?,?,?,?,?)",
+        (
+            endpoint,
+            safe_truncate(sanitize_text(request_text), 5000),
+            response_json[:50000],
+            rating,
+            safe_truncate(sanitize_text(comment), 2000),
+            time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        ),
+    )
+    con.commit()
+
+
+@router.post("/feedback")
+async def submit_feedback(req: FeedbackRequest):
+    # Rating range now enforced by Pydantic Field(ge=1, le=5)
+    if not os.path.exists(CURATED_DB_PATH):
+        raise HTTPException(500, "Database not initialized.")
+
+    try:
+        await asyncio.to_thread(
+            _save_feedback_sync,
+            req.endpoint,
+            req.request_text,
+            req.response_json,
+            req.rating,
+            req.comment,
+        )
+    except Exception as e:
+        logger.error(f"Feedback save failed: {e}")
+        raise HTTPException(500, "Failed to save feedback. Please try again.")
+
+    return {"status": "ok", "message": "Feedback recorded. Thank you."}
+
+
+def _get_feedback_summary_sync():
+    """Sync helper — runs in thread pool via asyncio.to_thread()."""
+    from app.db_pool import get_connection
+
+    con = get_connection(OPS_DB_PATH)
+    _total_row = con.execute("SELECT COUNT(*) FROM feedback").fetchone()
+    total = _total_row[0] if _total_row else 0
+    _avg_row = con.execute("SELECT AVG(rating) FROM feedback").fetchone()
+    avg = (_avg_row[0] if _avg_row else 0) or 0
+    by_ep = con.execute(
+        "SELECT endpoint, COUNT(*) as cnt, AVG(rating) as avg_r FROM feedback GROUP BY endpoint"
+    ).fetchall()
+    low = con.execute(
+        "SELECT endpoint, request_text, comment, rating, created_at FROM feedback WHERE rating <= 2 ORDER BY created_at DESC LIMIT 10"
+    ).fetchall()
+    return total, avg, by_ep, low
+
+
+@router.get("/feedback/summary")
+async def feedback_summary():
+    if not os.path.exists(CURATED_DB_PATH):
+        return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
+    try:
+        total, avg, by_ep, low = await asyncio.to_thread(_get_feedback_summary_sync)
+    except Exception:
+        return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
+
+    return {
+        "total": total,
+        "avg_rating": round(avg, 2),
+        "by_endpoint": {r["endpoint"]: {"count": r["cnt"], "avg_rating": round(r["avg_r"], 2)} for r in by_ep},
+        "low_ratings": [dict(r) for r in low],
+    }

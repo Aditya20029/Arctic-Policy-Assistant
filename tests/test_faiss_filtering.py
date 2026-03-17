@@ -19,7 +19,7 @@ from app.retrievers.curated_sqlite import (
     _SELECTOR_CACHE_MAX,
     EMBED_DIM,
 )
-import app.retrievers.curated_sqlite as cs_module
+import app.retrievers.faiss_index as cs_module
 
 
 def _array_to_blob(arr: np.ndarray) -> bytes:

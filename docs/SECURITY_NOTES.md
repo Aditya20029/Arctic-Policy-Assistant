@@ -1,7 +1,7 @@
 # Security Notes
 
 > Classification: UNCLASSIFIED / OPEN WEB
-> Last updated: 2026-03-04
+> Last updated: 2026-03-16
 
 ---
 
@@ -9,7 +9,7 @@
 
 This system operates on **unclassified, open-web data only**.
 
-- All 956 curated sources are publicly available documents (treaties, government publications, academic papers, IGO reports)
+- All 955+ curated sources are publicly available documents (treaties, government publications, academic papers, IGO reports)
 - No classified, CUI, or FOUO material is ingested or stored
 - No Personally Identifiable Information (PII) is collected, stored, or transmitted
 - Scenario text entered by users is processed in-memory and optionally cached locally; it is never transmitted to third parties beyond the configured LLM provider
@@ -20,9 +20,8 @@ This system operates on **unclassified, open-web data only**.
 
 | Key | Purpose | Storage |
 |-----|---------|---------|
-| `OPENAI_API_KEY` | LLM inference (answer generation, verification, parsing) | `.env` file, never committed to git |
-| `EXA_API_KEY` | Optional web search enrichment | `.env` file |
-| `TAVILY_API_KEY` | Alternative web search provider | `.env` file |
+| `OPENAI_API_KEY` | LLM inference (answer generation, verification, synthesis, parsing) | `.env` file, never committed to git |
+| `EXA_API_KEY` | Web search enrichment (enabled by default since Phase G) | `.env` file |
 | `API_KEY` | Server authentication (optional, empty = dev mode) | `.env` file |
 
 - All API keys are loaded from environment variables via `.env` (git-ignored)
@@ -52,10 +51,12 @@ This system operates on **unclassified, open-web data only**.
 
 ## Allowlist Policy
 
-Web search enrichment is gated by a domain allowlist (`data/allowlist_domains.yaml`):
+Web search enrichment is **enabled by default** (Phase G) and gated by a domain allowlist (`data/allowlist_domains.yaml`):
 - Only URLs from allowlisted domains are fetched during web enrichment
 - The allowlist is curated to include government domains (.gov, .mil), IGO domains, and reputable academic sources
 - Domains not on the allowlist are silently skipped
+- An adaptive quality guard automatically suppresses web results when they would dilute tier-1 evidence density
+- Web retrieval can be disabled via `WEB_RETRIEVAL_ENABLED=false` or `WEB_RETRIEVAL_STRATEGY=off`
 
 ---
 
@@ -73,14 +74,14 @@ FastAPI Backend (local)
     │    └── Data sent: scenario text + retrieved evidence chunks
     │    └── Data received: structured JSON assessments
     │
-    └──► Exa/Tavily API (optional web search — query terms only)
+    └──► Exa API (web search — enabled by default, query terms only)
          └── Data sent: search query strings
          └── Data received: search result URLs + snippets
 ```
 
 - Scenario text and retrieved evidence are sent to OpenAI for inference
 - OpenAI's data usage policy applies — review at https://openai.com/policies/
-- No user data is stored by the Exa/Tavily search APIs beyond their standard terms
+- No user data is stored by the Exa search API beyond their standard terms
 - Langfuse observability (optional) stores LLM traces locally in a self-hosted PostgreSQL instance
 
 ---

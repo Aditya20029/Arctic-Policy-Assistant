@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { motion } from "framer-motion";
 import { Crosshair, BarChart3, Globe2, FileText, MessageSquare, Activity } from "lucide-react";
 import { useAppStore, type TabId } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 
 const tabs: { id: TabId; label: string; icon: React.ReactNode; badgeKey?: "vizBadge" | "reportBadge" | "mapBadge" }[] = [
   { id: "scenario", label: "Scenario Analysis", icon: <Crosshair size={15} /> },
@@ -15,7 +16,9 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode; badgeKey?: "vizBa
 ];
 
 export default function TabNavigation() {
-  const { activeTab, setActiveTab, vizBadge, reportBadge, mapBadge } = useAppStore();
+  const { activeTab, setActiveTab, vizBadge, reportBadge, mapBadge } = useAppStore(useShallow((s) => ({
+    activeTab: s.activeTab, setActiveTab: s.setActiveTab, vizBadge: s.vizBadge, reportBadge: s.reportBadge, mapBadge: s.mapBadge,
+  })));
   const tablistRef = useRef<HTMLDivElement>(null);
 
   const badges: Record<string, number> = { vizBadge, reportBadge, mapBadge };

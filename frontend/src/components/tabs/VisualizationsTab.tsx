@@ -8,6 +8,8 @@ import RiskGauge from "@/components/charts/RiskGauge";
 import DonutChart from "@/components/charts/DonutChart";
 import RadarChart from "@/components/charts/RadarChart";
 import ProgressRing from "@/components/charts/ProgressRing";
+import PolicyTimeline from "@/components/charts/PolicyTimeline";
+import EvidenceGraph from "@/components/charts/EvidenceGraph";
 import { BarChart3, Target, Shield, Clock, Globe, BookOpen, AlertTriangle, Users, Building2, Activity, TrendingUp } from "lucide-react";
 
 // ═══════════════════════════════════════════════════
@@ -628,6 +630,26 @@ export default function VisualizationsTab() {
           )}
         </VizCard>
       </div>
+
+      {/* ── Policy Timeline ── */}
+      {data.policy_timelines && Object.keys(data.policy_timelines).length > 0 && (
+        <motion.div custom={14} variants={cardVariant}>
+          <PolicyTimeline timelines={data.policy_timelines} />
+        </motion.div>
+      )}
+
+      {/* ── Evidence Knowledge Graph ── */}
+      {((data.claim_groundings && data.claim_groundings.length > 0) ||
+        (data.evidence_assertions && data.evidence_assertions.length > 0) ||
+        (data.structured_findings && data.structured_findings.length > 0)) && (
+        <motion.div custom={15} variants={cardVariant}>
+          <EvidenceGraph
+            claims={data.claim_groundings}
+            assertions={data.evidence_assertions}
+            findings={data.structured_findings}
+          />
+        </motion.div>
+      )}
     </motion.div>
   );
 }

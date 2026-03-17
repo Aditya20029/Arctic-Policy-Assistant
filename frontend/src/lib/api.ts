@@ -45,6 +45,37 @@ export interface ConfirmRequest {
   risk_profile: "conservative" | "balanced" | "aggressive";
 }
 
+export interface StructuredFinding {
+  claim_id: string;
+  claim_text: string;
+  claim_type: string;
+  draft_label: string;
+  support_type: string;
+  authority_requirement: string;
+  evidence_ids: string[];
+}
+
+export interface EvidenceAssertionSummary {
+  assertion_id: string;
+  assertion_text: string;
+  assertion_mode: string;
+  confidence: number;
+  best_authority_sub_tier: string;
+  support_type: string;
+  eligible_labels: string[];
+  topic_cluster: string;
+}
+
+export interface ClaimGroundingSummary {
+  claim_id: string;
+  claim_text: string;
+  source_id: string;
+  chunk_id: string;
+  span_text?: string;
+  support_type: string;
+  confidence: number;
+}
+
 export interface EvidenceGap {
   gap_statement: string;
   significance: string;
@@ -83,6 +114,32 @@ export interface ScenarioResult {
   source_manifest?: SourceManifest;
   trust_summary?: TrustSummary;
   run_manifest?: RunManifest;
+  structured_findings?: StructuredFinding[];
+  evidence_assertions?: EvidenceAssertionSummary[];
+  claim_groundings?: ClaimGroundingSummary[];
+  confidence_decomposition?: ConfidenceDecompositionData;
+  policy_timelines?: Record<string, PolicyTimeline>;
+}
+
+export interface PolicyTimelineEntry {
+  source_id: string;
+  title: string;
+  effective_date: string | null;
+  published_year: number | null;
+  policy_state: "current" | "historical" | "transitional" | "unclear";
+  supersedes_source_id: string | null;
+  superseded_by?: string | null;
+  domain: string;
+  is_current: boolean;
+}
+
+export interface PolicyTimeline {
+  country: string;
+  entries: PolicyTimelineEntry[];
+  current_policy_source_ids: string[];
+  historical_source_ids: string[];
+  has_supersession: boolean;
+  staleness_warnings: string[];
 }
 
 export interface SourceManifest {
@@ -199,8 +256,18 @@ export interface DiagnosticsData {
   audit_summary?: string;
   recency_score?: number;
   staleness_warnings_count?: number;
-  numerical_issues?: number;
-  temporal_issues?: number;
+  numerical_issues?: { claim: string; issue: string; severity: string }[];
+  temporal_issues?: { claim: string; issue: string; severity: string }[];
+}
+
+export interface ConfidenceDecompositionData {
+  retrieval: number;
+  attribution: number;
+  temporal: number;
+  diversity: number;
+  legal_anchor: number;
+  composite: number;
+  weakest_dimension: string;
 }
 
 export interface ConfidenceDrivers {
@@ -518,6 +585,106 @@ export async function fetchCorpusSummary(): Promise<CorpusSummaryResponse> {
   const { data, jsonOk } = await safeJson(r);
   if (!r.ok || !jsonOk) return { status: "error" };
   return data;
+}
+
+// ── Corpus Intelligence APIs ──
+
+export interface FreshnessReport {
+  total_sources: number;
+  by_freshness: Record<string, unknown>;
+  by_country: Record<string, unknown>;
+  by_tier: Record<string, unknown>;
+  needs_recheck: number;
+  stale_sources: { source_id: string; title: string; country: string; tier: string; freshness: string; days_since_check: number | null }[];
+  freshness_score: number;
+  checked_at: string;
+}
+
+export interface TreatyData {
+  status: string;
+  total_entries: number;
+  treaties: Record<string, { country: string; status: string; date: string; notes: string | null }[]>;
+}
+
+export async function fetchCorpusFreshness(): Promise<FreshnessReport | null> {
+  const r = await fetch(`${API_BASE}/corpus/freshness`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return null;
+  return data;
+}
+
+export async function fetchCorpusLanguages(): Promise<Record<string, unknown> | null> {
+  const r = await fetch(`${API_BASE}/corpus/languages`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return null;
+  return data;
+}
+
+export async function fetchTreaties(): Promise<TreatyData | null> {
+  const r = await fetch(`${API_BASE}/admin/treaties`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return null;
+  return data;
+}
+
+/* ── Annotation Types & CRUD ──────────────────────────────── */
+
+export interface Annotation {
+  id: string;
+  target_type: string;
+  target_id: string;
+  text: string;
+  run_id: string | null;
+  author: string;
+  tags: string[];
+  severity: "info" | "warning" | "correction" | "dispute";
+  created_at: string;
+}
+
+export interface AnnotationCreatePayload {
+  target_type: string;
+  target_id: string;
+  text: string;
+  run_id?: string;
+  author?: string;
+  tags?: string[];
+  severity?: "info" | "warning" | "correction" | "dispute";
+}
+
+export async function createAnnotation(payload: AnnotationCreatePayload): Promise<Annotation | null> {
+  const r = await fetch(`${API_BASE}/annotations`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return null;
+  return data;
+}
+
+export async function listAnnotations(params: {
+  target_type?: string;
+  target_id?: string;
+  run_id?: string;
+  limit?: number;
+}): Promise<Annotation[]> {
+  const qs = new URLSearchParams();
+  if (params.target_type) qs.set("target_type", params.target_type);
+  if (params.target_id) qs.set("target_id", params.target_id);
+  if (params.run_id) qs.set("run_id", params.run_id);
+  if (params.limit) qs.set("limit", String(params.limit));
+  const r = await fetch(`${API_BASE}/annotations?${qs}`, { headers: getHeaders() });
+  const { data, jsonOk } = await safeJson(r);
+  if (!r.ok || !jsonOk) return [];
+  return data.annotations ?? [];
+}
+
+export async function deleteAnnotation(id: string): Promise<boolean> {
+  const r = await fetch(`${API_BASE}/annotations/${id}`, {
+    method: "DELETE",
+    headers: getHeaders(),
+  });
+  return r.ok;
 }
 
 export async function sendChat(question: string, useWeb: boolean): Promise<{ data: ChatResponse; requestId: string; latency: number }> {

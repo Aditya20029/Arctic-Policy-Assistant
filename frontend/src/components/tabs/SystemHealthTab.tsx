@@ -17,6 +17,8 @@ import {
   type FeedbackSummaryResponse,
   type CorpusSummaryResponse,
 } from "@/lib/api";
+import SourceIntelligencePanel from "@/components/tabs/SourceIntelligencePanel";
+import TreatyBrowser from "@/components/tabs/TreatyBrowser";
 
 const cardVariant = {
   hidden: { opacity: 0, y: 16 },
@@ -342,6 +344,12 @@ export default function SystemHealthTab() {
           </p>
         )}
       </motion.div>
+
+      {/* ── Source Intelligence ─────────────────────────────── */}
+      <SourceIntelligencePanel />
+
+      {/* ── Treaty & Authority Browser ────────────────────────── */}
+      <TreatyBrowser />
 
       {/* ── Ingestion Metadata ──────────────────────────────── */}
       {dataStatus?.ingestion_meta && Object.keys(dataStatus.ingestion_meta).length > 0 && (

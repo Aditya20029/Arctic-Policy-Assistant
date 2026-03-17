@@ -5,12 +5,16 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Sun, Moon, History, Shield, Wifi, WifiOff, Zap } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 import { checkHealth } from "@/lib/api";
 
 export default function TopBar() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const { historyOpen, setHistoryOpen, history, loadHistory, healthStatus, setHealthStatus } = useAppStore();
+  const { historyOpen, setHistoryOpen, history, loadHistory, healthStatus, setHealthStatus } = useAppStore(useShallow((s) => ({
+    historyOpen: s.historyOpen, setHistoryOpen: s.setHistoryOpen, history: s.history,
+    loadHistory: s.loadHistory, healthStatus: s.healthStatus, setHealthStatus: s.setHealthStatus,
+  })));
 
   useEffect(() => {
     setMounted(true);

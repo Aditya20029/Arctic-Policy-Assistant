@@ -1,0 +1,82 @@
+[
+  {
+    "idx": 0,
+    "status": "error",
+    "elapsed": 360.01150608062744,
+    "error": "HTTPConnectionPool(host='127.0.0.1', port=8000): Read timed out. (read timeout=360)"
+  },
+  {
+    "idx": 1,
+    "status": "ok",
+    "elapsed": 187.4,
+    "assertions": 26,
+    "findings": 6,
+    "utilization": 0.538,
+    "chunk_jaccard": 0.0,
+    "source_jaccard": 0.4,
+    "ef_groundings": 14,
+    "shadow_groundings": 15,
+    "unsupported": 0,
+    "ef_chunk_sample": [
+      "L69975afed0",
+      "L713c2ce76a",
+      "L8fcd49c838:C34",
+      "Lbc690cc891",
+      "Lc251911b55:C10"
+    ],
+    "shadow_chunk_sample": [
+      "C23:S5",
+      "C34",
+      "C4:S2",
+      "C62",
+      "C8"
+    ]
+  },
+  {
+    "idx": 4,
+    "status": "ok",
+    "elapsed": 207.0,
+    "assertions": 16,
+    "findings": 5,
+    "utilization": 0.312,
+    "chunk_jaccard": 0.0,
+    "source_jaccard": 0.0,
+    "ef_groundings": 8,
+    "shadow_groundings": 15,
+    "unsupported": 0,
+    "ef_chunk_sample": [
+      "L13a57d4dd6",
+      "L743d39a6b6",
+      "Ld4df389299",
+      "Wcf8944f162"
+    ],
+    "shadow_chunk_sample": [
+      "C1",
+      "C15",
+      "C28",
+      "C29:S5",
+      "C30"
+    ]
+  },
+  {
+    "idx": 5,
+    "status": "ok",
+    "elapsed": 168.6,
+    "assertions": 0,
+    "findings": 6,
+    "utilization": 0.0,
+    "chunk_jaccard": 1.0,
+    "source_jaccard": 1.0,
+    "ef_groundings": 0,
+    "shadow_groundings": 15,
+    "unsupported": 0,
+    "ef_chunk_sample": [],
+    "shadow_chunk_sample": []
+  },
+  {
+    "idx": 6,
+    "status": "error",
+    "elapsed": 360.0027389526367,
+    "error": "HTTPConnectionPool(host='127.0.0.1', port=8000): Read timed out. (read timeout=360)"
+  }
+]

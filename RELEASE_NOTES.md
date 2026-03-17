@@ -1,3 +1,76 @@
+# Arctic Policy Intelligence Engine — v1.1.0-ef-stable
+
+**Release Date:** 2026-03-16
+**Git Tag:** v1.1.0-ef-stable
+**Milestone:** Evidence-First Pipeline — Stable Release
+
+---
+
+## What's New in v1.1.0
+
+### Evidence-First Composition Pipeline (Phases B1–B3, F, G, H)
+
+A structured reasoning path where pre-validated assertions feed into report composition, replacing unconstrained generation with evidence-grounded output.
+
+**Key capabilities:**
+- Authority-first assertion selection: tier 1A evidence prioritized for legal claims
+- Quote-safe provenance: approved verbatim quotes pool with pre-verification
+- 3-gate LAW validation: tag compliance → snippet provenance → authority tier
+- Synthesis chunk capping (50 max, tier-1 preserved) with 45s timeout budget
+- Deterministic BLUF hard cap (3 sentences)
+
+**Evaluation results (25-scenario Phase E):**
+- EF routing: 88% (22/25 scenarios)
+- Fallback rate: 9% (2/22)
+- LAW integrity: 6 ok / 0 unsupported
+- Support coverage: 0.98 mean
+- BLUF compliance: 0/25 over 3 sentences
+- All 6/6 success criteria passed
+
+### Web Retrieval — Default On (Phase G)
+
+Controlled A/B evaluation (25 scenarios) demonstrated web retrieval is net positive:
+- EF routing: 56% → 88% with web
+- 12 scenarios helped, 0 web-caused regressions, 12 neutral
+- 8 LAW-ok findings (vs 0 without web)
+- Only +3.7s mean latency overhead
+- Web sources predominantly tier 1B (67%)
+
+**Policy:** Web enabled by default with adaptive suppression guard.
+
+**Controls:**
+- `WEB_RETRIEVAL_ENABLED=true|false` — global killswitch
+- `WEB_RETRIEVAL_STRATEGY=default_on|off|force` — policy mode
+- Per-request `use_web` flag — runtime override
+- Automatic suppression when web dilutes tier-1 density >20pp
+
+### Observability (Phase H)
+
+Web policy diagnostics surfaced in every scenario response:
+- `web_requested`, `web_used`, `quality_guard_suppressed`
+- Pre/post tier-1 density, suppression reason
+- EF path, fallback reason, web source/chunk counts
+
+### Default Configuration
+
+| Setting | Value |
+|---|---|
+| `WEB_RETRIEVAL_ENABLED` | `true` |
+| `WEB_RETRIEVAL_STRATEGY` | `default_on` |
+| `EVIDENCE_FIRST_ENABLED` | `false` (smart routing handles activation) |
+| `_MAX_SYNTHESIS_CHUNKS` | `50` |
+| `_BLUF_MAX_SENTENCES` | `3` |
+| `_LAW_MAX_SNIPPET_WORDS` | `30` |
+
+### Known Limitations
+
+- EF fallback to classic still occurs on ~9% of scenarios (low chunk count or clustering failure)
+- Quote provenance occasionally rejects valid snippets due to normalization edge cases (~1 per 25 scenarios)
+- Web retrieval adds ~4s mean latency per scenario
+- Non-deterministic EF routing on borderline scenarios (tier1b threshold variance)
+
+---
+
 # Arctic Policy Intelligence Engine — v1.0.0-demo
 
 **Release Date:** March 2026

@@ -74,20 +74,30 @@ EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-nano")
 COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
 
 MAX_ANSWER_OUTPUT_TOKENS = _safe_int("MAX_ANSWER_OUTPUT_TOKENS", "1200")
-MAX_VERIFY_OUTPUT_TOKENS = _safe_int("MAX_VERIFY_OUTPUT_TOKENS", "600")
+MAX_VERIFY_OUTPUT_TOKENS = _safe_int("MAX_VERIFY_OUTPUT_TOKENS", "1200")
+
+# Token budget for input context (system + user message).
+# Models typically support 128K, but we cap at 100K to leave headroom for
+# output tokens + internal overhead.  Uses char/4 estimation (no tiktoken dep).
+INPUT_TOKEN_BUDGET = _safe_int("INPUT_TOKEN_BUDGET", "100000")
+
+# Daily LLM spend threshold in USD. When cumulative daily spend exceeds this
+# value, a warning is logged and a Prometheus counter is incremented.
+# Set to 0 to disable alerting.  Default $10 is generous for dev/staging.
+DAILY_COST_ALERT_USD = _safe_float("DAILY_COST_ALERT_USD", "10.0")
 
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "medium")
 VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
 EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
 COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
 
-CURATED_TIMEOUT_S = _safe_float("CURATED_TIMEOUT_S", "2.0")
+CURATED_TIMEOUT_S = _safe_float("CURATED_TIMEOUT_S", "4.0")
 WEB_TIMEOUT_S = _safe_float("WEB_TIMEOUT_S", "6.0")
 ANSWER_TIMEOUT_S = _safe_float("ANSWER_TIMEOUT_S", "30.0")
 VERIFY_TIMEOUT_S = _safe_float("VERIFY_TIMEOUT_S", "10.0")
 SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "300.0")
 EVAL_TIMEOUT_S = _safe_float("EVAL_TIMEOUT_S", "180.0")
-EVAL_CONCURRENCY = _safe_int("EVAL_CONCURRENCY", "3")
+EVAL_CONCURRENCY = _safe_int("EVAL_CONCURRENCY", "5")
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
@@ -111,7 +121,7 @@ METADATA_FILTER_ENABLED = os.getenv("METADATA_FILTER_ENABLED", "true").lower() i
 AUTHORITY_FIRST_ENABLED = os.getenv("AUTHORITY_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
 DUAL_PROFILE_ENABLED = os.getenv("DUAL_PROFILE_ENABLED", "true").lower() in ("true", "1", "yes")
 CLAIM_AUDIT_ENABLED = os.getenv("CLAIM_AUDIT_ENABLED", "true").lower() in ("true", "1", "yes")
-CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "20.0")
+CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "60.0")
 EVIDENCE_DEINSTRUCTION_ENABLED = os.getenv("EVIDENCE_DEINSTRUCTION_ENABLED", "true").lower() in ("true", "1", "yes")
 FRESHNESS_SCORING_ENABLED = os.getenv("FRESHNESS_SCORING_ENABLED", "true").lower() in ("true", "1", "yes")
 LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
@@ -127,6 +137,21 @@ SELECTIVE_SYNONYM_EXPANSION_ENABLED = os.getenv("SELECTIVE_SYNONYM_EXPANSION_ENA
 )
 RSS_INGEST_ENABLED = os.getenv("RSS_INGEST_ENABLED", "true").lower() in ("true", "1", "yes")
 DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
+
+# Web retrieval policy — A/B eval showed web-on is net positive (12 helped, 1 hurt, 12 neutral)
+WEB_RETRIEVAL_ENABLED = os.getenv("WEB_RETRIEVAL_ENABLED", "true").lower() in ("true", "1", "yes")
+WEB_RETRIEVAL_STRATEGY = os.getenv("WEB_RETRIEVAL_STRATEGY", "default_on")  # default_on | off | force
+
+# Evidence-first claim composition (Phase B-G — default on)
+EVIDENCE_FIRST_ENABLED = os.getenv("EVIDENCE_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
+EVIDENCE_FIRST_SHADOW = os.getenv("EVIDENCE_FIRST_SHADOW", "false").lower() in ("true", "1", "yes")
+SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-5-mini")
+
+# Evidence-first smart routing thresholds
+EVIDENCE_FIRST_TIER1A_THRESHOLD = _safe_int("EVIDENCE_FIRST_TIER1A_THRESHOLD", "2")
+EVIDENCE_FIRST_MIN_CHUNKS = _safe_int("EVIDENCE_FIRST_MIN_CHUNKS", "5")
+EVIDENCE_FIRST_MIN_ASSERTIONS = _safe_int("EVIDENCE_FIRST_MIN_ASSERTIONS", "3")
+EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN = _safe_float("EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN", "0.8")
 
 # Job orchestration
 JOB_REUSE_TTL_S = _safe_float("JOB_REUSE_TTL_S", "3600")  # Dedupe window for completed jobs
@@ -145,7 +170,7 @@ LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Retrieval tuning
 CURATED_MAX_CHUNKS = _safe_int("CURATED_MAX_CHUNKS", "12")
-SCENARIO_MAX_CHUNKS = _safe_int("SCENARIO_MAX_CHUNKS", "20")
+SCENARIO_MAX_CHUNKS = _safe_int("SCENARIO_MAX_CHUNKS", "50")
 
 # IDF-weighted BM25 tuning
 BM25_TOP_IDF = _safe_int("BM25_TOP_IDF", "12")
@@ -158,7 +183,7 @@ SYNONYM_ANCHOR_THRESHOLD = _safe_float("SYNONYM_ANCHOR_THRESHOLD", "0.6")
 MAX_OBJ_PER_COUNTRY = _safe_int("MAX_OBJ_PER_COUNTRY", "15")
 MIN_CONFIDENCE = _safe_float("MIN_CONFIDENCE", "0.4")
 
-MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "3")
+MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "5")
 
 # Web search tuning — Exa.ai
 EXA_MAX_RESULTS = _safe_int("EXA_MAX_RESULTS", "12")
@@ -171,6 +196,28 @@ LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
 LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL") or os.getenv("LANGFUSE_HOST") or "https://us.cloud.langfuse.com"
 LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in ("true", "1", "yes")
+
+
+# ── Authority sub-tier classification ──
+
+# Doc types that represent binding / formal authority (Tier 1A)
+TIER_1A_DOC_TYPES = frozenset({
+    "treaty_text", "statute_regulation", "official_policy_strategy", "doctrine_manual",
+})
+
+# Sub-tier weight mapping
+_SUB_TIER_WEIGHTS: dict[str, float] = {
+    "1A": 1.0,
+    "1B": 0.80,
+    "2": 0.6,
+    "3": 0.3,
+    "disallowed": 0.0,
+}
+
+
+def weight_for_sub_tier(sub_tier: str) -> float:
+    """Return authority weight for a sub-tier: 1A=1.0, 1B=0.80, 2=0.6, 3=0.3."""
+    return _SUB_TIER_WEIGHTS.get(sub_tier, 0.3)
 
 
 _allowlist_lock = __import__("threading").Lock()
@@ -216,6 +263,25 @@ class TieredAllowlist:
     def is_disallowed(self, domain: str) -> bool:
         d = domain.lower().strip()
         return any(d == dd or d.endswith("." + dd) for dd in self.disallowed)
+
+    def sub_tier_for_source(self, domain: str, doc_type: str | None = None) -> str:
+        """Classify a source into authority sub-tier.
+
+        Returns '1A' | '1B' | '2' | '3' | 'disallowed'.
+
+        For official_primary domains, distinguishes binding authority (1A) from
+        non-binding official content (1B) based on doc_type.
+        """
+        if self.is_disallowed(domain):
+            return "disallowed"
+        tier = self.tier_for_domain(domain)
+        if tier == "official_primary":
+            if doc_type and doc_type in TIER_1A_DOC_TYPES:
+                return "1A"
+            return "1B"  # conservative default for official sources
+        if tier == "trusted_secondary":
+            return "2"
+        return "3"
 
 
 _tiered_cache: TieredAllowlist | None = None

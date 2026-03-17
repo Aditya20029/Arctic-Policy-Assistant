@@ -61,6 +61,14 @@ interface AppState {
 
   healthStatus: { ok: boolean; indexed?: number; demoMode?: boolean } | null;
   setHealthStatus: (s: { ok: boolean; indexed?: number; demoMode?: boolean } | null) => void;
+
+  // Comparison mode
+  compareIds: [string, string] | null;
+  setCompareIds: (ids: [string, string] | null) => void;
+  compareData: [ScenarioResult | null, ScenarioResult | null];
+  setCompareData: (data: [ScenarioResult | null, ScenarioResult | null]) => void;
+  compareOpen: boolean;
+  setCompareOpen: (open: boolean) => void;
 }
 
 export interface ChatMessage {
@@ -215,4 +223,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   healthStatus: null,
   setHealthStatus: (s) => set({ healthStatus: s }),
+
+  compareIds: null,
+  setCompareIds: (ids) => set({ compareIds: ids }),
+  compareData: [null, null],
+  setCompareData: (data) => set({ compareData: data }),
+  compareOpen: false,
+  setCompareOpen: (open) => set({ compareOpen: open }),
 }));

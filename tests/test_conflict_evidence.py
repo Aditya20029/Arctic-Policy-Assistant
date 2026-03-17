@@ -197,7 +197,7 @@ class TestConflictConfidence:
             tier1_citations=2, tier2_citations=1, primary_authority_present=True,
             evidence_quote_coverage=0.8, unique_sources=3,
         )
-        score, label, explanation = _compute_conflict_confidence(a, b, "symmetric", "direct_opposition")
+        score, label, explanation = _compute_conflict_confidence(a, b, "symmetric", "strategic_tension")
         assert label == "Confirmed"
         assert score >= 0.75
         assert "well-supported" in explanation.lower() or "both cite" in explanation.lower()
@@ -213,7 +213,7 @@ class TestConflictConfidence:
             tier3_citations=1, primary_authority_present=False,
             evidence_quote_coverage=0.5, unique_sources=1,
         )
-        score, label, explanation = _compute_conflict_confidence(a, b, "asymmetric", "direct_opposition")
+        score, label, explanation = _compute_conflict_confidence(a, b, "asymmetric", "strategic_tension")
         assert label == "Tentative"
         assert 0.45 <= score <= 0.70
         assert "imbalanced" in explanation.lower() or "weaker" in explanation.lower()
@@ -221,7 +221,7 @@ class TestConflictConfidence:
     def test_both_weak_insufficient(self):
         a = CountryEvidenceProfile(country="A", assessment_count=0, avg_confidence=0.0)
         b = CountryEvidenceProfile(country="B", assessment_count=0, avg_confidence=0.0)
-        score, label, explanation = _compute_conflict_confidence(a, b, "weak", "direct_opposition")
+        score, label, explanation = _compute_conflict_confidence(a, b, "weak", "strategic_tension")
         assert label == "Insufficient"
         assert score <= 0.40
         assert "hypothesis" in explanation.lower()
@@ -233,7 +233,7 @@ class TestConflictConfidence:
             unique_sources=3, evidence_quote_coverage=0.9,
         )
         b = CountryEvidenceProfile(country="China", assessment_count=0)
-        score, label, explanation = _compute_conflict_confidence(a, b, "asymmetric", "direct_opposition")
+        score, label, explanation = _compute_conflict_confidence(a, b, "asymmetric", "strategic_tension")
         assert label == "Insufficient"
         assert "weak/missing" in explanation.lower() or "tentative" in explanation.lower()
 
@@ -267,7 +267,7 @@ class TestConflictConfidence:
                 evidence_quote_coverage=avg * 0.8,
             )
             balance = _assess_evidence_balance(a, b)
-            score, _, _ = _compute_conflict_confidence(a, b, balance, "direct_opposition")
+            score, _, _ = _compute_conflict_confidence(a, b, balance, "strategic_tension")
             assert 0.0 <= score <= 1.0, f"Score {score} out of bounds for avg={avg}"
 
 
@@ -280,7 +280,7 @@ class TestSeverityDowngrade:
         conflict = CrossCountryConflict(
             country_a="Russia",
             country_b="Denmark",
-            tension_type="direct_opposition",
+            tension_type="strategic_tension",
             description="Test",
             severity="high",
             citations=["S001"],
@@ -306,7 +306,7 @@ class TestSeverityDowngrade:
         }
         conflict = CrossCountryConflict(
             country_a="Russia", country_b="USA",
-            tension_type="direct_opposition",
+            tension_type="strategic_tension",
             description="Test",
             severity="high",
             citations=["S001"],
@@ -320,7 +320,7 @@ class TestSeverityDowngrade:
 
 class TestDetectConflictsWithEvidence:
     def test_basic_conflict_detection_still_works(self):
-        """Existing behavior preserved: direct_opposition detected when A=CONFLICT, B=SATISFIED."""
+        """Existing behavior preserved: strategic_tension detected when A=CONFLICT, B=SATISFIED."""
         assessments = [
             _make_assessment("Russia", "CONFLICT", 0.80, ["S001"], objective_text="Northern Sea Route sovereignty"),
             _make_assessment("USA", "SATISFIED", 0.75, ["S003"], objective_text="Freedom of navigation operations"),
@@ -328,7 +328,7 @@ class TestDetectConflictsWithEvidence:
         conflicts = detect_cross_country_conflicts(assessments, source_tiers=TIER_MAP)
         assert len(conflicts) >= 1
         c = conflicts[0]
-        assert c.tension_type == "direct_opposition"
+        assert c.tension_type == "strategic_tension"
         assert {c.country_a, c.country_b} == {"Russia", "USA"}
 
     def test_conflicts_have_evidence_fields(self):

@@ -50,7 +50,19 @@ Re-search OR INSUFFICIENT_EVIDENCE
   |  - Hard abort: sufficiency < 0.25 AND chunks < MIN_CHUNKS_FOR_EVAL
   |
   v
-Evaluation --> Composition --> Report
+Web Retrieval (default on since Phase G)
+  |  - Multi-query web search (Exa API, allowlisted domains)
+  |  - Objective-aware web gap-fill
+  |  - Quality guard: suppress if tier-1 density dilution > 20pp
+  |
+  v
+Merge + Quality Guard
+  |  - merge_packs(curated_pack, web_pack)
+  |  - _web_quality_guard: curated_density >= 0.5 AND dilution > 0.20 → SUPPRESS
+  |  - Per-request diagnostics in pack.diagnostics["web_policy"]
+  |
+  v
+Evaluation --> EF Routing Gate --> Synthesis/Composition --> Report
 ```
 
 ---
@@ -174,6 +186,16 @@ Every pipeline run emits these diagnostic keys:
 - `sufficiency_score`: composite 0-1 score
 - `sufficiency_signals`: dict with anchor_coverage, source_diversity, country_coverage, anchors_checked, unique_sources
 
+### Web Policy Stage (new in Phase G)
+- `web_requested`: whether web search was requested
+- `web_used`: whether web results were actually merged
+- `web_source_count`: number of web sources retrieved
+- `web_chunk_count`: number of web chunks merged
+- `quality_guard_suppressed`: whether the quality guard suppressed web results
+- `quality_guard_reason`: reason for suppression (e.g., `"tier1_dilution"`)
+- `curated_tier1_density`: tier-1 evidence density from curated sources only
+- `merged_tier1_density`: tier-1 evidence density after web merge
+
 ---
 
 ## Constants Reference
@@ -193,6 +215,13 @@ Every pipeline run emits these diagnostic keys:
 | Max anchors | 3 | query_expansion.py |
 | Max expansion tokens | 15 | objectives_sqlite.py |
 | Max FTS terms | 18 | objectives_sqlite.py |
+| `SCENARIO_MAX_CHUNKS` | 50 | config.py |
+| `SCENARIO_TIMEOUT_S` | 45 | config.py |
+| `MAX_WEB_QUERIES` | 5 | config.py |
+| `WEB_RETRIEVAL_ENABLED` | true | config.py (env) |
+| `WEB_RETRIEVAL_STRATEGY` | default_on | config.py (env) |
+| Web quality guard density threshold | 0.50 | retrieval.py |
+| Web quality guard dilution tolerance | 0.20 | retrieval.py |
 
 ---
 
@@ -205,3 +234,6 @@ Every pipeline run emits these diagnostic keys:
 5. Start with `score_threshold = 0.25`, rescue to `0.20`; tune via benchmark
 6. Anchor extraction uses thesaurus/legal regex priority, NOT capitalization heuristic
 7. Re-search triggers on EITHER low sufficiency OR low chunk count (not both required)
+8. Web quality guard compares curated-only tier-1 density vs merged density; suppresses when curated >= 0.5 AND dilution > 0.20
+9. Objective-aware web search is skipped if quality guard suppresses (web_pack set to None)
+10. Web retrieval timeout is 50% of SCENARIO_TIMEOUT_S; objective-aware web timeout is 25%

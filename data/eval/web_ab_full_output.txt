@@ -1,0 +1,90 @@
+
+
+################################################################################
+  ARM A (no-web): use_web=False
+################################################################################
+
+  [A (no-web)][1/25] idx=0: The US Department of the Treasury expands sanctions on a Russian Arctic LNG proj...
+    path=classic | src=15(C2+W0+L13) | law=0ok/0bad | support_cov=None | 5s
+
+  [A (no-web)][2/25] idx=1: The US Coast Guard increases joint Arctic search-and-rescue exercises with Norwa...
+    path=evidence_first | src=20(C3+W0+L17) | law=0ok/0bad | support_cov=1.0 | 131s
+
+  [A (no-web)][3/25] idx=2: The US Department of Energy funds a large Arctic critical-minerals processing pa...
+    path=evidence_first | src=16(C6+W0+L10) | law=0ok/0bad | support_cov=1.0 | 130s
+
+  [A (no-web)][4/25] idx=4: The US National Oceanic and Atmospheric Administration proposes a new US-Norway ...
+    path=classic | src=8(C2+W0+L6) | law=0ok/0bad | support_cov=None | 138s
+
+  [A (no-web)][5/25] idx=5: The US Department of the Interior supports opening additional Arctic offshore le...
+    path=evidence_first | src=17(C4+W0+L13) | law=0ok/0bad | support_cov=1.0 | 151s
+
+  [A (no-web)][6/25] idx=6: The US Department of Homeland Security increases scrutiny of cargo entering Alas...
+    path=classic | src=12(C1+W0+L11) | law=0ok/0bad | support_cov=None | 128s
+
+  [A (no-web)][7/25] idx=8: The US Navy escorts a research vessel through a disputed Arctic maritime area to...
+    path=classic | src=19(C4+W0+L15) | law=0ok/0bad | support_cov=None | 100s
+
+  [A (no-web)][8/25] idx=10: The US government backs a subsea cable project linking Alaska, northern Norway, ...
+    path=classic | src=6(C4+W0+L2) | law=0ok/0bad | support_cov=None | 101s
+
+  [A (no-web)][9/25] idx=12: The US Department of Defense deploys additional missile-tracking assets to north...
+    path=classic | src=24(C5+W0+L19) | law=0ok/0bad | support_cov=None | 158s
+
+  [A (no-web)][10/25] idx=15: The US Department of State publicly supports Norwegian enforcement actions again...
+    path=classic | src=16(C6+W0+L10) | law=0ok/0bad | support_cov=None | 128s
+
+  [A (no-web)][11/25] idx=18: The US Department of Energy and Norway launch a joint initiative on Arctic offsh...
+    path=evidence_first | src=24(C6+W0+L18) | law=0ok/0bad | support_cov=1.0 | 127s
+
+  [A (no-web)][12/25] idx=20: The US Navy increases under-ice submarine patrols in areas where Russia is expan...
+    path=evidence_first | src=18(C3+W0+L15) | law=0ok/0bad | support_cov=1.0 | 145s
+
+  [A (no-web)][13/25] idx=22: The US State Department presses Norway to tighten restrictions on Russian touris...
+    path=evidence_first | src=7(C1+W0+L6) | law=0ok/0bad | support_cov=1.0 | 152s
+
+  [A (no-web)][14/25] idx=25: The US Navy conducts a FONOP near the Northern Sea Route to challenge what it se...
+    path=evidence_first | src=21(C9+W0+L12) | law=0ok/0bad | support_cov=1.0 | 147s
+
+  [A (no-web)][15/25] idx=28: The US Department of Energy backs small modular reactor cooperation with Norway ...
+    path=evidence_first | src=10(C3+W0+L7) | law=0ok/0bad | support_cov=1.0 | 134s
+
+  [A (no-web)][16/25] idx=30: The US Department of Homeland Security expands customs screening of Arctic seafo...
+    path=evidence_first | src=31(C4+W0+L26) | law=0ok/0bad | support_cov=1.0 | 116s
+
+  [A (no-web)][17/25] idx=33: The US Department of Commerce pushes export controls on advanced ice-navigation ...
+    path=evidence_first | src=22(C5+W0+L17) | law=0ok/0bad | support_cov=1.0 | 144s
+
+  [A (no-web)][18/25] idx=35: The US State Department supports Norwegian mediation to avoid a fisheries enforc...
+    path=classic | src=6(C4+W0+L2) | law=0ok/0bad | support_cov=None | 106s
+
+  [A (no-web)][19/25] idx=38: The US Coast Guard boards a vessel in international waters north of Norway suspe...
+    path=classic | src=11(C5+W0+L6) | law=0ok/0bad | support_cov=None | 104s
+
+  [A (no-web)][20/25] idx=40: The US government supports new restrictions on cruise tourism in ecologically fr...
+    path=evidence_first | src=13(C5+W0+L8) | law=0ok/0bad | support_cov=1.0 | 127s
+
+  [A (no-web)][21/25] idx=42: The US Navy transits a surface combatant through waters near Franz Josef Land to...
+    path=classic | src=26(C5+W0+L21) | law=0ok/0bad | support_cov=None | 150s
+
+  [A (no-web)][22/25] idx=45: The US government funds broadband and satellite resilience projects for remote A...
+    path=evidence_first | src=27(C4+W0+L23) | law=0ok/0bad | support_cov=1.0 | 127s
+
+  [A (no-web)][23/25] idx=48: The US Coast Guard and NOAA conduct expanded Arctic domain awareness patrols tha...
+    path=evidence_first | src=9(C1+W0+L8) | law=0ok/0bad | support_cov=1.0 | 128s
+
+  [A (no-web)][24/25] idx=50: The US Department of State supports a negotiated confidence-building arrangement...
+    path=evidence_first | src=20(C2+W0+L18) | law=0ok/0bad | support_cov=1.0 | 112s
+
+  [A (no-web)][25/25] idx=55: The US Department of Energy seeks closer nuclear safety cooperation with Norway ...
+    path=evidence_first | src=6(C2+W0+L4) | law=0ok/0bad | support_cov=1.0 | 112s
+
+
+################################################################################
+  ARM B (web): use_web=True
+################################################################################
+
+  [B (web)][1/25] idx=0: The US Department of the Treasury expands sanctions on a Russian Arctic LNG proj...
+    path=evidence_first | src=13(C0+W8+L5) | law=0ok/0bad | support_cov=1.0 | 139s
+
+  [B (web)][2/25] idx=1: The US Coast Guard increases joint Arctic search-and-rescue exercises with Norwa...

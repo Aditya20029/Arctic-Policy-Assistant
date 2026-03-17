@@ -73,6 +73,29 @@ LLM_LATENCY = Histogram(
     buckets=_LATENCY_BUCKETS,
 )
 
+# ── Cost observability ──
+
+LLM_COST_USD_TOTAL = Counter(
+    "llm_cost_usd_total",
+    "Cumulative LLM API cost in USD (monotonic, multiply by 1e6 for micro-dollars)",
+    ["model"],
+)
+
+LLM_DAILY_COST_USD = Gauge(
+    "llm_daily_cost_usd",
+    "LLM API cost in USD for the current UTC day (resets at midnight)",
+)
+
+LLM_COST_THRESHOLD_EXCEEDED = Counter(
+    "llm_cost_threshold_exceeded_total",
+    "Number of times the daily cost threshold was exceeded",
+)
+
+EVIDENCE_TRUNCATIONS_TOTAL = Counter(
+    "evidence_truncations_total",
+    "Number of times evidence chunks were dropped to fit token budget",
+)
+
 # ── Cache metrics ──
 
 CACHE_HITS_TOTAL = Counter(

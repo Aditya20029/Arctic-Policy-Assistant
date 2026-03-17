@@ -1,7 +1,7 @@
 # Arctic Policy Intelligence Engine — Test Plan
 
-**Version:** 1.0
-**Date:** March 2026
+**Version:** 1.1
+**Date:** March 2026 (updated 2026-03-16)
 **Team:** GMU DAEN WatchTower Capstone
 
 ---
@@ -17,6 +17,8 @@ The Arctic Policy Intelligence Engine uses a **four-layer testing strategy** to 
 | **Frontend** | Utility functions, state management | vitest + jsdom | 36 |
 | **Retrieval Quality** | Search relevance and ranking fidelity | nDCG@K, golden queries/labels | 30 labeled queries |
 | **Scenario Evaluation** | End-to-end scenario correctness | Eval harness + golden scenarios | 14 scenarios |
+| **Phase E Evaluation** | Evidence-first pipeline quality | 25-scenario benchmark + 6 success criteria | 25 scenarios |
+| **Web A/B Comparison** | Web retrieval impact assessment | Controlled 25-scenario comparison (web-on vs web-off) | 25 scenarios |
 
 **Total automated tests:** 799 (763 backend + 36 frontend, all passing as of March 2026)
 
@@ -168,6 +170,46 @@ python scripts/eval_retrieval_quality.py
 python scripts/evaluate_performance.py
 ```
 
+### 5.4 Phase E: Evidence-First Pipeline Evaluation
+
+**25-scenario benchmark** (`scripts/eval_phase_e.py`) evaluating the evidence-first composition pipeline:
+
+| Criterion | Target | Post-G Result |
+|-----------|--------|---------------|
+| EF routing rate | >= 80% | 88% (22/25) |
+| EF fallback rate | < 15% | 5% (1/22) |
+| Support coverage | >= 0.95 | 1.00 |
+| BLUF support | >= 0.95 | 1.00 |
+| Authority violations | 0 | 0 |
+| LAW ok / bad ratio | ok > 0, bad = 0 | 8/0 |
+
+```bash
+# Run Phase E evaluation
+python scripts/eval_phase_e.py
+```
+
+### 5.5 Web A/B Comparison
+
+**Controlled 25-scenario comparison** (`scripts/compare_web_ab.py`) measuring web retrieval impact:
+
+- **Arm A**: `use_web=False` (curated sources only)
+- **Arm B**: `use_web=True` (web retrieval enabled)
+- All other pipeline settings held constant
+
+Results: 12 scenarios helped by web, 0 web-caused regressions, 12 neutral. EF routing improved from 56% (Arm A) to 88% (Arm B).
+
+```bash
+# Run web A/B comparison (requires pre-computed Arm B results)
+python scripts/compare_web_ab.py
+
+# Run Arm B separately (takes ~60 min for 25 scenarios)
+python scripts/run_arm_b.py
+```
+
+Saved results: `data/eval/web_ab_comparison.json`, `data/eval/web_ab_arm_b_raw.json`
+
+Full evaluation progression documented in `data/eval/evaluation_progression.md`.
+
 ---
 
 ## 6. Invariants (Properties That Must Always Hold)
@@ -181,9 +223,12 @@ These are properties we enforce regardless of input:
 5. **Risk bounds**: All risk dimension scores must be in [0.0, 1.0]
 6. **Country normalization**: All country names in output must be from VALID_COUNTRIES set
 7. **No empty verdicts**: Every assessment must have a verdict from the valid enum
-8. **Quote provenance**: Quoted evidence must appear in the evidence pack (verified by D2 gate)
+8. **Quote provenance**: Quoted evidence must appear in the evidence pack (verified by D2 gate or approved quotes pool on EF path)
 9. **Offline safety**: When OPENAI_API_KEY is unset, no LLM calls are attempted
 10. **Rate limiting**: Requests exceeding RATE_LIMIT_PER_MINUTE receive 429 responses
+11. **BLUF discipline**: BLUF must not exceed 3 sentences (deterministic hard cap on EF path)
+12. **Authority-first selection**: Evidence-first synthesis prioritizes tier-1A sources when available
+13. **Web quality guard**: Web results automatically suppressed when tier-1 density dilution exceeds 20pp
 
 ---
 
@@ -254,6 +299,10 @@ The system previously included Expected Calibration Error (ECE) and Brier score 
 
 ## 10. How We Prevent Hallucinations
 
+The pipeline supports two composition paths: **Evidence-First (EF)** and **Classic**.
+
+### Evidence-First Path (activated when sufficient tier-1 evidence exists)
+
 ```
 Input Scenario
      │
@@ -264,8 +313,9 @@ Input Scenario
        │
        ▼
 ┌──────────────┐
-│ Retrieve     │── BM25 + FAISS hybrid search
-│ (no LLM)     │── Pre-gate: score + diversity + agreement check
+│ Retrieve     │── BM25 + FAISS hybrid + web search (default on)
+│ (no LLM)     │── Multi-query decomposition + relationship queries
+│              │── Web quality guard (adaptive suppression)
 └──────┬───────┘
        │
        ▼
@@ -276,26 +326,38 @@ Input Scenario
 └──────┬───────┘
        │
        ▼
+┌─────────────────┐
+│ EF Routing Gate │── Tier-1A threshold, chunk count, intent check
+│ (deterministic) │── Falls back to classic if insufficient evidence
+└──────┬──────────┘
+       │
+       ▼
 ┌──────────────┐
-│ Evaluate     │── Quote verification anchoring (3-anchor system)
-│ (mini)       │── Scope hook validation
-│              │── Multi-source triangulation (+/-0.1 adjustment)
+│ Synthesize   │── Topic clustering → assertion extraction
+│ (mini)       │── Authority-first selection (tier 1A prioritized)
+│              │── Approved quotes pool (pre-verified spans)
 └──────┬───────┘
        │
        ▼
 ┌──────────────┐
-│ Compose      │── Generate report from evidence only
-│ (mini)       │── D1: Legal tag compliance (deterministic)
-│              │── D2: Snippet provenance (deterministic)
-│              │── D3: Authority tier validation (deterministic)
+│ Evaluate     │── Quote verification anchoring (3-anchor system)
+│ (mini)       │── Scope hook validation
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Compose      │── Findings-first BLUF (max 3 sentences)
+│ (mini)       │── Structured findings with support_map
+│              │── Approved quotes only (no fabrication)
+│              │── D1-D3 gates + support_map validation
 └──────┬───────┘
        │
        ▼
 ┌──────────────┐
 │ Claim Audit  │── Post-composition verification (nano)
-│ (nano)       │── Numerical validation
-│              │── Temporal hallucination detection
-│              │── BLUF rewrite if unsupported
+│ (nano)       │── Numerical + temporal validation
+│              │── Assertion reference validation
+│              │── Label downgrade enforcement
 └──────┬───────┘
        │
        ▼
@@ -306,5 +368,9 @@ Input Scenario
 │              │── URL stripping + citation validation
 └──────────────┘
 ```
+
+### Classic Path (fallback when evidence is insufficient for EF)
+
+Uses direct evidence-to-report composition with the same post-hoc quality gates (D1-D4, E1-E2, claim audit).
 
 Every claim in the output is traceable to a specific evidence chunk from the curated corpus or verified web source. The system never generates claims without citation backing.

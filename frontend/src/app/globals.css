@@ -472,7 +472,8 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(15,23,42,0.92) 40%, rgba(15,23,42,0.7) 100%);
   border: 2px solid var(--marker-color, #3B82F6);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--marker-color, #3B82F6) 35%, transparent),
+  box-shadow: 0 0 16px color-mix(in srgb, var(--marker-color, #3B82F6) 40%, transparent),
+              0 0 32px color-mix(in srgb, var(--marker-color, #3B82F6) 15%, transparent),
               inset 0 0 8px rgba(0,0,0,0.4);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
@@ -481,13 +482,15 @@ body {
 
 .arctic-country-marker:hover {
   transform: scale(1.15);
-  box-shadow: 0 0 20px color-mix(in srgb, var(--marker-color, #3B82F6) 50%, transparent),
+  box-shadow: 0 0 24px color-mix(in srgb, var(--marker-color, #3B82F6) 55%, transparent),
+              0 0 48px color-mix(in srgb, var(--marker-color, #3B82F6) 20%, transparent),
               inset 0 0 8px rgba(0,0,0,0.4);
 }
 
 .arctic-marker-selected {
   border-width: 2.5px;
-  box-shadow: 0 0 24px color-mix(in srgb, var(--marker-color, #3B82F6) 60%, transparent),
+  box-shadow: 0 0 28px color-mix(in srgb, var(--marker-color, #3B82F6) 65%, transparent),
+              0 0 56px color-mix(in srgb, var(--marker-color, #3B82F6) 25%, transparent),
               inset 0 0 8px rgba(0,0,0,0.4);
   transform: scale(1.1);
 }
@@ -810,6 +813,8 @@ body {
 
 [data-theme="light"] .arctic-country-marker {
   background: radial-gradient(circle, rgba(255,255,255,0.95) 40%, rgba(241,245,249,0.85) 100%);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--marker-color, #3B82F6) 20%, transparent),
+              inset 0 0 4px rgba(0,0,0,0.06);
 }
 
 [data-theme="light"] .arctic-marker-label {
@@ -897,38 +902,86 @@ body {
 /* ═══════════════════════════════════════════════════
    PRINT STYLES — PDF Export
    ═══════════════════════════════════════════════════ */
+
+/* Print-only header (hidden on screen) */
+.print-header {
+  display: none;
+}
+
 @media print {
   /* Force light background for printing */
   :root {
     --bg: #ffffff !important;
     --surface: #ffffff !important;
     --surface2: #f3f4f6 !important;
+    --surface3: #e5e7eb !important;
     --text: #111827 !important;
     --muted: #4b5563 !important;
+    --dim: #9ca3af !important;
     --border-color: #e5e7eb !important;
+    --accent: #3b82f6 !important;
+    --accent-glow: rgba(59,130,246,0.08) !important;
+    --green: #16a34a !important;
+    --red: #dc2626 !important;
+    --yellow: #ca8a04 !important;
   }
 
   body {
     background: white !important;
     color: #111827 !important;
+    font-size: 11px !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Hide navigation, sidebar, tabs, footer, buttons */
+  /* Show print header */
+  .print-header {
+    display: block !important;
+    text-align: center;
+    border-bottom: 2px solid #3b82f6;
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+  }
+
+  .print-header h1 {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #1e3a5f;
+    margin: 0;
+  }
+
+  .print-header p {
+    font-size: 10px;
+    color: #6b7280;
+    margin: 2px 0 0;
+  }
+
+  .print-header .print-classification {
+    font-size: 11px;
+    font-weight: 700;
+    color: #dc2626;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  /* Hide navigation, sidebar, tabs, all interactive elements */
   nav, header, aside, footer,
   [data-print-hide],
-  button:not([data-print-show]) {
+  button, .leaflet-container,
+  svg.leaflet-zoom-animated {
     display: none !important;
   }
 
-  /* Show only the report content */
+  /* Show the report content area fully */
   .glass-card {
     box-shadow: none !important;
-    border: 1px solid #e5e7eb !important;
+    border: 1px solid #d1d5db !important;
     break-inside: avoid;
     background: white !important;
     background-image: none !important;
+    border-radius: 4px !important;
+    margin-bottom: 8px !important;
   }
 
   .glass-card:hover {
@@ -937,9 +990,10 @@ body {
 
   /* Make gradient banner print-friendly */
   .bg-gradient-to-r {
-    background: #4f46e5 !important;
+    background: #4338ca !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    border-radius: 4px !important;
   }
 
   /* Clean up badges for print */
@@ -948,14 +1002,80 @@ body {
     print-color-adjust: exact !important;
   }
 
-  /* Page margins */
+  /* Collapse expandable panels for clean print */
+  [data-print-expand] {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Remove hover effects and transitions */
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* Tab content: show all, remove scroll */
+  [role="tabpanel"] {
+    display: block !important;
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* Page setup */
   @page {
-    margin: 1cm 1.5cm;
+    margin: 1.5cm 1.5cm;
     size: letter;
   }
 
+  @page :first {
+    margin-top: 1cm;
+  }
+
   /* Avoid breaking inside sections */
-  section, article, .glass-card {
+  section, article, .glass-card, table, tr {
     break-inside: avoid;
+  }
+
+  h2, h3 {
+    break-after: avoid;
+  }
+
+  /* Print footer with page numbers (WebKit) */
+  @page {
+    @bottom-center {
+      content: "Page " counter(page) " of " counter(pages);
+      font-size: 9px;
+      color: #9ca3af;
+    }
+  }
+
+  /* Table print styles */
+  table {
+    border-collapse: collapse !important;
+  }
+
+  th, td {
+    border: 1px solid #e5e7eb !important;
+    padding: 4px 8px !important;
+  }
+
+  th {
+    background: #f3f4f6 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Links: show URL */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 8px;
+    color: #6b7280;
+    word-break: break-all;
+  }
+
+  /* Limit link URL display for cite tags */
+  .cite-tag a::after,
+  .cite-tag-link::after {
+    content: none !important;
   }
 }

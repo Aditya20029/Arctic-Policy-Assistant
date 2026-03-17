@@ -1,0 +1,778 @@
+"""
+Evidence-first synthesis: cluster chunks by topic, extract constrained assertions.
+
+Two-step LLM process:
+  1. Topic clustering (single call) — assign chunks to topic labels
+  2. Assertion extraction (parallel, one per cluster) — extract EvidenceAssertions
+
+All label eligibility is computed deterministically after LLM calls.
+"""
+
+import asyncio
+import json
+import logging
+import time
+from collections import Counter, defaultdict
+
+from langfuse import observe
+
+from app.evidence import (
+    EvidenceAssertion,
+    EvidenceBundle,
+    _best_sub_tier,
+    normalize_assertion_confidence,
+    validate_assertion,
+)
+from app.llm.client import (
+    get_openai_client,
+    llm_call_with_retry,
+    record_usage,
+    extract_response_text,
+)
+from app.text_utils import sanitize_prompt_field, safe_truncate
+
+log = logging.getLogger(__name__)
+
+# ── Schemas ──
+
+CLUSTER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "assignments": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "chunk_id": {"type": "string"},
+                    "topic": {"type": "string", "description": "Short topic label, e.g. 'UNCLOS_navigation'"},
+                    "confidence": {"type": "number", "description": "0.0-1.0 confidence in topic assignment"},
+                },
+                "required": ["chunk_id", "topic", "confidence"],
+                "additionalProperties": False,
+            },
+        },
+        "gap_topics": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Scenario-critical topics with NO matching evidence chunks. Only action-linked or legally material topics.",
+        },
+    },
+    "required": ["assignments", "gap_topics"],
+    "additionalProperties": False,
+}
+
+ASSERTION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "assertions": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "assertion_text": {
+                        "type": "string",
+                        "description": "What this evidence proves. Must be a quoted proposition, near-paraphrase, or labeled inference. NOT a mini-conclusion.",
+                    },
+                    "assertion_mode": {
+                        "type": "string",
+                        "enum": ["quoted_proposition", "near_paraphrase", "inference"],
+                        "description": "quoted_proposition = verbatim from source. near_paraphrase = close restatement. inference = synthesis across sources.",
+                    },
+                    "span_chunk_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "chunk_ids that back this assertion",
+                    },
+                    "span_texts": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Verbatim excerpts (max 200 chars each) from the chunks that support this assertion",
+                    },
+                    "support_type": {
+                        "type": "string",
+                        "enum": ["direct", "partial", "inferred"],
+                    },
+                    "confidence": {
+                        "type": "number",
+                        "description": "0.0-1.0 confidence in this assertion",
+                    },
+                    "reasoning_note": {
+                        "type": "string",
+                        "description": "Brief explanation of why these chunks support this assertion. If a lower-tier chunk was chosen over a higher-tier chunk, explain why.",
+                    },
+                },
+                "required": [
+                    "assertion_text",
+                    "assertion_mode",
+                    "span_chunk_ids",
+                    "span_texts",
+                    "support_type",
+                    "confidence",
+                    "reasoning_note",
+                ],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["assertions"],
+    "additionalProperties": False,
+}
+
+# ── Prompts ──
+
+CLUSTER_PROMPT = """You are a topic clustering engine for Arctic policy evidence.
+
+Given scenario context and a list of evidence chunks, assign each chunk to a topic label.
+
+Rules:
+- Topic labels should be short (1-4 words), e.g. "UNCLOS_navigation", "Russia_NSR_permits", "fisheries_regulation"
+- Use the scenario actions and legal instruments to seed your topic vocabulary
+- Each chunk gets exactly ONE primary topic
+- If a chunk doesn't clearly fit any topic, assign topic "misc_relevant" with lower confidence
+- Only list gap_topics for topics that are scenario-critical (action-linked or legally material) but have NO matching chunks
+- Do NOT invent gap_topics for every conceivable subtopic
+- Aim for 3-8 topic clusters total. Merge closely related topics into a single label.
+
+EXAMPLE:
+Scenario: "US Navy vessel conducts FONOP through Russian-claimed waters on NSR"
+Chunks: [C1] UNCLOS Art. 87 freedom text, [C2] Russia NSR permit law, [C3] US FONOP policy, [C4] UNCLOS Art. 234 ice-covered, [C5] Russia icebreaker fleet stats
+
+Output:
+{"assignments": [
+  {"chunk_id": "C1", "topic": "UNCLOS_navigation_rights", "confidence": 0.95},
+  {"chunk_id": "C2", "topic": "Russia_NSR_regulation", "confidence": 0.9},
+  {"chunk_id": "C3", "topic": "US_FONOP_policy", "confidence": 0.85},
+  {"chunk_id": "C4", "topic": "UNCLOS_navigation_rights", "confidence": 0.8},
+  {"chunk_id": "C5", "topic": "Russia_NSR_regulation", "confidence": 0.7}
+], "gap_topics": ["bilateral_transit_agreements"]}
+
+Return JSON matching the schema.""".strip()
+
+ASSERTION_PROMPT = """You are an evidence assertion extractor for Arctic policy analysis.
+
+Given a cluster of evidence chunks on the same topic, extract 1-3 constrained assertions.
+
+AUTHORITY-FIRST SELECTION (HARD RULE — not a suggestion):
+Chunks are presented in authority-tier order. You MUST follow this selection priority:
+1. Use Tier 1A chunks (treaties, statutes, regulations) FIRST when they contain relevant support.
+2. Use Tier 1B chunks (official government statements, doctrine) only when no Tier 1A chunk supports the assertion.
+3. Use Tier 2/3 chunks only for supplementation, background, or when no Tier 1 chunk supports the claim.
+4. If a lower-tier chunk is chosen over a higher-tier chunk available in this cluster, you MUST explain why in reasoning_note.
+5. For legal, jurisdictional, treaty, or navigation-rights claims: ground the assertion in treaty text, statute, regulation, or other Tier 1A authority if ANY is present. Do NOT draft a legal assertion from commentary or analysis when primary authority is available.
+
+ASSERTION MODES — assertions are NOT mini-conclusions:
+- quoted_proposition: Reproduces text almost verbatim from a source. Use when a chunk explicitly states the proposition. PREFER this mode when quoting from Tier 1A sources.
+- near_paraphrase: Closely restates what a source says. Must stay very close to original wording.
+- inference: Synthesizes across multiple sources. Label clearly. Only use when no single source states the proposition directly.
+
+For each assertion:
+- assertion_text: What the evidence proves (one clear proposition)
+- assertion_mode: One of the three modes above
+- span_chunk_ids: Which chunks back this assertion — prefer highest-tier chunks
+- span_texts: Verbatim excerpts (max 200 chars each) from those chunks
+- support_type: "direct" (chunk explicitly states it), "partial" (chunk supports part), "inferred" (derived across chunks)
+- confidence: 0.0-1.0
+- reasoning_note: Explain chunk selection. If you used a lower-tier chunk when higher-tier was available, state why.
+
+Do NOT fabricate quotes. span_texts must be actual text from the provided chunks.
+Do NOT produce more than 3 assertions per cluster.
+
+Return JSON matching the schema.""".strip()
+
+
+# ── Topic Clustering ──
+
+
+def _build_cluster_input(
+    chunks: list[dict],
+    scenario_summary: str,
+    actions: list[dict],
+) -> str:
+    """Build user text for the clustering LLM call."""
+    parts = [f"SCENARIO: {safe_truncate(scenario_summary, 300)}"]
+
+    if actions:
+        action_labels = [a.get("action", a.get("label", "")) for a in actions[:10]]
+        parts.append(f"ACTIONS: {', '.join(action_labels)}")
+
+    # Cap to 20 chunks to keep clustering output within token limits
+    # and reduce downstream cluster count
+    capped_chunks = chunks[:20]
+    parts.append(f"\nCHUNKS ({len(capped_chunks)}):")
+    for c in capped_chunks:
+        chunk_id = c.get("chunk_id", "?")
+        text = safe_truncate(sanitize_prompt_field(c.get("text", "")), 200)
+        source_id = c.get("source_id", "?")
+        parts.append(f"[{chunk_id}] (src={source_id}) {text}")
+
+    return "\n".join(parts)
+
+
+@observe(name="evidence-cluster-topics")
+async def _cluster_topics(
+    client,
+    model: str,
+    chunks: list[dict],
+    scenario_summary: str,
+    actions: list[dict],
+) -> tuple[dict[str, str], dict[str, float], list[str]]:
+    """Cluster chunks into topics. Returns (chunk_id→topic, chunk_id→confidence, gap_topics)."""
+    user_text = _build_cluster_input(chunks, scenario_summary, actions)
+
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": CLUSTER_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": "low"},
+            max_output_tokens=6000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "topic_clustering",
+                    "strict": True,
+                    "schema": CLUSTER_SCHEMA,
+                }
+            },
+        ),
+        timeout=45.0,
+    )
+
+    record_usage(resp, model)
+    raw = json.loads(extract_response_text(resp))
+
+    chunk_to_topic: dict[str, str] = {}
+    chunk_to_conf: dict[str, float] = {}
+
+    for assignment in raw.get("assignments", []):
+        cid = assignment["chunk_id"]
+        topic = assignment["topic"]
+        conf = assignment.get("confidence", 0.5)
+        # Escape hatch: weak assignments go to misc_relevant
+        if conf < 0.3:
+            topic = "misc_relevant"
+        chunk_to_topic[cid] = topic
+        chunk_to_conf[cid] = conf
+
+    gap_topics = raw.get("gap_topics", [])
+    return chunk_to_topic, chunk_to_conf, gap_topics
+
+
+# ── Assertion Extraction ──
+
+
+_TIER_SORT_ORDER = {"1A": 0, "1B": 1, "2": 2, "3": 3}
+
+
+def _build_assertion_input(cluster_chunks: list[dict], topic: str) -> str:
+    """Build user text for assertion extraction from a single cluster.
+
+    Chunks are sorted by authority tier (1A first) so the model sees the
+    highest-authority evidence at the top of the prompt window.
+    """
+    # Sort: highest authority first, stable within tier
+    sorted_chunks = sorted(
+        cluster_chunks,
+        key=lambda c: _TIER_SORT_ORDER.get(c.get("authority_sub_tier", "3"), 3),
+    )
+
+    parts = [f"TOPIC: {topic}", f"\nCLUSTER CHUNKS ({len(sorted_chunks)}) — ordered by authority tier, highest first:"]
+
+    current_tier_group = None
+    for c in sorted_chunks:
+        chunk_id = c.get("chunk_id", "?")
+        source_id = c.get("source_id", "?")
+        sub_tier = c.get("authority_sub_tier", "?")
+        perspective = c.get("source_perspective", "?")
+        text = safe_truncate(sanitize_prompt_field(c.get("text", "")), 500)
+
+        # Insert tier group header for visual separation
+        tier_group = sub_tier if sub_tier in ("1A", "1B") else "lower"
+        if tier_group != current_tier_group:
+            current_tier_group = tier_group
+            if sub_tier == "1A":
+                parts.append("\n── TIER 1A (binding authority: treaties, statutes, regulations) ──")
+            elif sub_tier == "1B":
+                parts.append("\n── TIER 1B (official non-binding: government statements, doctrine) ──")
+            else:
+                parts.append("\n── TIER 2-3 (secondary/tertiary: commentary, analysis, reporting) ──")
+
+        parts.append(
+            f"[{chunk_id}] (source={source_id}, tier={sub_tier}, perspective={perspective})\n{text}"
+        )
+    return "\n".join(parts)
+
+
+@observe(name="evidence-extract-assertions")
+async def _extract_cluster_assertions(
+    client,
+    model: str,
+    cluster_chunks: list[dict],
+    topic: str,
+    assertion_id_start: int,
+) -> list[EvidenceAssertion]:
+    """Extract assertions from a single topic cluster."""
+    user_text = _build_assertion_input(cluster_chunks, topic)
+
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": ASSERTION_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": "low"},
+            max_output_tokens=2000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "assertion_extraction",
+                    "strict": True,
+                    "schema": ASSERTION_SCHEMA,
+                }
+            },
+        ),
+        timeout=30.0,
+    )
+
+    record_usage(resp, model)
+    raw = json.loads(extract_response_text(resp))
+
+    # Build chunk_id → metadata lookup for this cluster
+    chunk_meta: dict[str, dict] = {}
+    for c in cluster_chunks:
+        chunk_meta[c.get("chunk_id", "")] = c
+
+    def _resolve_chunk_meta(cid: str) -> dict:
+        """Resolve chunk metadata with prefix-match fallback for LLM-truncated IDs."""
+        meta = chunk_meta.get(cid)
+        if meta:
+            return meta
+        # Prefix match: LLM may truncate or append sub-chunk refs (e.g. "Lf029abc90d:C29")
+        base = cid.split(":")[0] if ":" in cid else cid
+        for full_id, m in chunk_meta.items():
+            if full_id.startswith(base) or base.startswith(full_id.split(":")[0]):
+                return m
+        return {}
+
+    assertions: list[EvidenceAssertion] = []
+    for i, raw_a in enumerate(raw.get("assertions", [])[:3]):  # cap at 3
+        # Build evidence_spans from span_chunk_ids + span_texts
+        span_chunk_ids = raw_a.get("span_chunk_ids", [])
+        span_texts = raw_a.get("span_texts", [])
+        evidence_spans: list[dict] = []
+        for j, cid in enumerate(span_chunk_ids):
+            meta = _resolve_chunk_meta(cid)
+            span = {
+                "chunk_id": cid,
+                "source_id": meta.get("source_id", ""),
+                "text": span_texts[j] if j < len(span_texts) else "",
+                "authority_sub_tier": meta.get("authority_sub_tier", "3"),
+            }
+            evidence_spans.append(span)
+
+        # Compute authority_mix and best_authority_sub_tier
+        tiers = [s["authority_sub_tier"] for s in evidence_spans]
+        authority_mix = dict(Counter(tiers))
+        best_tier = _best_sub_tier(tiers) if tiers else "3"
+
+        raw_conf = raw_a.get("confidence", 0.5)
+
+        ea = EvidenceAssertion(
+            assertion_id=f"ea_{assertion_id_start + i}",
+            assertion_text=raw_a.get("assertion_text", ""),
+            assertion_mode=raw_a.get("assertion_mode", "inference"),
+            evidence_spans=evidence_spans,
+            best_authority_sub_tier=best_tier,
+            authority_mix=authority_mix,
+            support_type=raw_a.get("support_type", "inferred"),
+            confidence=raw_conf,  # will be normalized later
+            raw_confidence=raw_conf,
+            topic_cluster=topic,
+            reasoning_note=raw_a.get("reasoning_note", ""),
+        )
+        assertions.append(ea)
+
+    return assertions
+
+
+# ── Main Entry Point ──
+
+
+@observe(name="synthesize-evidence-bundle")
+async def synthesize_evidence_bundle(
+    api_key: str,
+    pack,  # EvidencePack
+    scenario_summary: str,
+    actions: list[dict],
+    query_intent: str = "",
+) -> EvidenceBundle:
+    """Synthesize evidence assertions from an EvidencePack.
+
+    Two-step process:
+    1. Topic clustering (single LLM call)
+    2. Assertion extraction (parallel, one per cluster)
+
+    Returns EvidenceBundle with validated, confidence-normalized assertions.
+    """
+    from app.config import SYNTHESIS_MODEL
+
+    t0 = time.time()
+    client = get_openai_client(api_key)
+    model = SYNTHESIS_MODEL
+
+    # Build chunk dicts with metadata for LLM input
+    source_map = {s.source_id: s for s in pack.sources}
+    chunk_dicts: list[dict] = []
+    for c in pack.chunks:
+        src = source_map.get(c.source_id)
+        chunk_dicts.append({
+            "chunk_id": c.chunk_id,
+            "source_id": c.source_id,
+            "text": c.text,
+            "authority_sub_tier": getattr(src, "authority_sub_tier", "3") or "3" if src else "3",
+            "source_perspective": getattr(src, "source_perspective", "unknown") or "unknown" if src else "unknown",
+        })
+
+    if not chunk_dicts:
+        return EvidenceBundle(
+            assertions=[],
+            gap_topics=[],
+            diagnostics={"synthesis_time_s": 0, "error": "no_chunks"},
+        )
+
+    # Phase F: Cap chunks entering synthesis to reduce timeout risk.
+    # Chunks are already ranked by rerank score (pack.chunks order).
+    # Priority: keep all tier 1A/1B chunks, then fill from top-ranked.
+    _MAX_SYNTHESIS_CHUNKS = 50
+    if len(chunk_dicts) > _MAX_SYNTHESIS_CHUNKS:
+        _tier1_chunks = [c for c in chunk_dicts if c["authority_sub_tier"] in ("1A", "1B")]
+        _other_chunks = [c for c in chunk_dicts if c["authority_sub_tier"] not in ("1A", "1B")]
+        _budget = max(0, _MAX_SYNTHESIS_CHUNKS - len(_tier1_chunks))
+        chunk_dicts = _tier1_chunks + _other_chunks[:_budget]
+        log.info(
+            "Capped synthesis input: %d → %d chunks (kept %d tier-1, %d other)",
+            len(_tier1_chunks) + len(_other_chunks), len(chunk_dicts),
+            len(_tier1_chunks), min(_budget, len(_other_chunks)),
+        )
+
+    # Step 1: Topic clustering
+    t1 = time.time()
+    try:
+        chunk_to_topic, chunk_to_conf, gap_topics = await _cluster_topics(
+            client, model, chunk_dicts, scenario_summary, actions
+        )
+    except Exception as e:
+        log.error("Evidence synthesis clustering failed: %s", e)
+        return EvidenceBundle(
+            assertions=[],
+            gap_topics=[],
+            diagnostics={"synthesis_time_s": time.time() - t0, "error": f"clustering_failed: {e}"},
+        )
+    cluster_time = time.time() - t1
+
+    # Group chunks by topic (uncapped chunks that weren't sent to clustering get misc_relevant)
+    clusters: dict[str, list[dict]] = defaultdict(list)
+    _assigned_count = 0
+    for cd in chunk_dicts:
+        topic = chunk_to_topic.get(cd["chunk_id"], "misc_relevant")
+        if cd["chunk_id"] in chunk_to_topic:
+            _assigned_count += 1
+        clusters[topic].append(cd)
+
+    # If LLM didn't return matching chunk_ids, all chunks end up in misc_relevant
+    if _assigned_count == 0 and chunk_dicts:
+        log.warning(
+            "Clustering returned 0 matching chunk_ids (LLM returned: %s, actual: %s). "
+            "Falling back to single-cluster extraction.",
+            list(chunk_to_topic.keys())[:5],
+            [cd["chunk_id"] for cd in chunk_dicts[:5]],
+        )
+        clusters = defaultdict(list)
+        clusters["all_evidence"] = chunk_dicts
+
+    # Log clustering results for debugging
+    log.info(
+        "Clustering: %d chunks → %d topics (%s), %d assigned, %d unassigned",
+        len(chunk_dicts),
+        len(clusters),
+        ", ".join(f"{t}:{len(cs)}" for t, cs in sorted(clusters.items())),
+        sum(1 for cid in chunk_to_topic if chunk_to_topic[cid] != "misc_relevant"),
+        sum(1 for cid in chunk_to_topic if chunk_to_topic[cid] == "misc_relevant"),
+    )
+
+    # Step 2: Parallel assertion extraction (skip misc_relevant as standalone cluster)
+    t2 = time.time()
+    extraction_tasks = []
+    assertion_id_counter = 0
+    topic_order: list[str] = []
+
+    non_misc_clusters = {t: cs for t, cs in clusters.items() if t != "misc_relevant"}
+    if not non_misc_clusters and clusters:
+        # All chunks assigned to misc_relevant — run extraction on misc_relevant
+        log.warning("All chunks assigned to misc_relevant — extracting from full cluster")
+        non_misc_clusters = clusters
+
+    # Merge small clusters (<=1 chunk) into a combined cluster to reduce LLM calls
+    _merged_clusters: dict[str, list[dict]] = {}
+    _small_chunks: list[dict] = []
+    _small_topics: list[str] = []
+    for topic, topic_chunks in non_misc_clusters.items():
+        if len(topic_chunks) <= 1:
+            _small_chunks.extend(topic_chunks)
+            _small_topics.append(topic)
+        else:
+            _merged_clusters[topic] = topic_chunks
+    if _small_chunks:
+        _merged_label = "+".join(_small_topics[:5]) if len(_small_topics) <= 5 else f"combined_{len(_small_topics)}_small"
+        _merged_clusters[_merged_label] = _small_chunks
+        log.info("Merged %d small clusters (%d chunks) into '%s'", len(_small_topics), len(_small_chunks), _merged_label)
+
+    # Cap extraction to top 8 clusters by size to limit LLM calls and improve utilization
+    _sorted_clusters = sorted(_merged_clusters.items(), key=lambda x: -len(x[1]))[:8]
+    if len(_merged_clusters) > 8:
+        log.info("Capping extraction to 8 of %d clusters", len(_merged_clusters))
+
+    _LLM_CONCURRENCY = asyncio.Semaphore(4)  # cap concurrent LLM calls to avoid rate limits
+
+    async def _rate_limited_extract(topic_chunks, topic, id_start):
+        async with _LLM_CONCURRENCY:
+            return await _extract_cluster_assertions(client, model, topic_chunks, topic, id_start)
+
+    for topic, topic_chunks in _sorted_clusters:
+        topic_order.append(topic)
+        extraction_tasks.append(
+            _rate_limited_extract(topic_chunks, topic, assertion_id_counter)
+        )
+        assertion_id_counter += len(topic_chunks)  # generous ID spacing
+
+    all_assertions: list[EvidenceAssertion] = []
+    try:
+        results = await asyncio.gather(*extraction_tasks, return_exceptions=True)
+        for idx, result in enumerate(results):
+            if isinstance(result, Exception):
+                log.warning("Assertion extraction failed for topic '%s': %s", topic_order[idx], result)
+                continue
+            all_assertions.extend(result)
+    except Exception as e:
+        log.error("Evidence synthesis assertion extraction failed: %s", e)
+
+    extraction_time = time.time() - t2
+
+    # Re-number assertion IDs sequentially
+    for i, ea in enumerate(all_assertions):
+        ea.assertion_id = f"ea_{i}"
+
+    # Normalize confidence and compute labels
+    for ea in all_assertions:
+        ea.confidence = normalize_assertion_confidence(ea.raw_confidence, ea)
+        ea.recompute_eligible_labels()
+
+    # Run pre-composition validator
+    total_corrections: list[str] = []
+    for ea in all_assertions:
+        corrections = validate_assertion(ea)
+        total_corrections.extend(corrections)
+
+    total_time = time.time() - t0
+
+    diagnostics = {
+        "synthesis_time_s": round(total_time, 2),
+        "cluster_time_s": round(cluster_time, 2),
+        "extraction_time_s": round(extraction_time, 2),
+        "total_chunks": len(chunk_dicts),
+        "total_clusters": len(clusters),
+        "extraction_clusters": len(_sorted_clusters),
+        "cluster_sizes": {t: len(cs) for t, cs in _sorted_clusters},
+        "total_assertions": len(all_assertions),
+        "gap_topics": gap_topics,
+        "validator_corrections": total_corrections,
+        "assertion_modes": dict(Counter(ea.assertion_mode for ea in all_assertions)),
+        "assertion_tiers": dict(Counter(ea.best_authority_sub_tier for ea in all_assertions)),
+    }
+
+    log.info(
+        "Evidence synthesis: %d chunks → %d clusters → %d assertions in %.1fs (%d corrections)",
+        len(chunk_dicts),
+        len(clusters),
+        len(all_assertions),
+        total_time,
+        len(total_corrections),
+    )
+
+    return EvidenceBundle(
+        assertions=all_assertions,
+        gap_topics=gap_topics,
+        diagnostics=diagnostics,
+    )
+
+
+def _normalize_for_provenance(text: str) -> str:
+    """Normalize text for provenance substring matching (lowercase, collapse whitespace)."""
+    return re.sub(r"\s+", " ", text.lower().strip())
+
+
+def _extract_best_snippet(span_text: str, max_words: int = 20) -> str | None:
+    """Extract a provenance-safe snippet from span text.
+
+    Removes chunk-header prefixes like [ChunkID:C4] and leading metadata,
+    then takes up to max_words from the clean text.
+    """
+    if not span_text:
+        return None
+
+    # Remove common chunk-header patterns: [source_id:C##], [SECTION HEADERS]
+    cleaned = re.sub(r"^\[[^\]]{1,40}\]\s*", "", span_text.strip())
+    # Remove leading section-header-style ALL-CAPS prefixes
+    cleaned = re.sub(r"^[A-Z][A-Z _/]{2,40}\]\s*", "", cleaned)
+
+    if len(cleaned) < 15:
+        return None
+
+    # Take up to max_words, preferring sentence boundaries
+    words = cleaned.split()
+    if len(words) <= max_words:
+        return cleaned.strip()
+
+    # Try to end at a sentence boundary within max_words
+    candidate = " ".join(words[:max_words])
+    # Look for last sentence-end within the candidate
+    for end_marker in [". ", "? ", "! "]:
+        last_end = candidate.rfind(end_marker)
+        if last_end > 20:
+            return candidate[: last_end + 1].strip()
+
+    return candidate.strip()
+
+
+def extract_approved_quotes(
+    bundle,
+    pack=None,
+    max_quotes: int = 12,
+) -> list[dict]:
+    """Extract provenance-verified verbatim quotes from evidence assertions.
+
+    Phase B3: Uses actual span_texts (verbatim from source chunks) rather than
+    assertion_text (model's distillation). Each quote is pre-verified against
+    the source chunk text using the same normalization as the provenance checker.
+
+    The composer should use ONLY these pre-approved quotes for verbatim citation.
+    Anything not in this pool should be paraphrased.
+
+    Args:
+        bundle: EvidenceBundle with assertions
+        pack: Optional EvidencePack with source chunks for provenance verification
+        max_quotes: Maximum approved quotes to return
+
+    Returns:
+        List of {
+            "assertion_id": str,
+            "quote_text": str (≤20 words, provenance-verified),
+            "source_id": str,
+            "chunk_id": str,
+            "authority_sub_tier": str,
+            "provenance_verified": bool,
+        }
+    """
+    if bundle is None or not bundle.assertions:
+        return []
+
+    # Build chunk text lookup for provenance verification
+    chunk_text_map: dict[str, str] = {}  # chunk_id -> full text
+    source_text_map: dict[str, str] = {}  # source_id -> concatenated text
+    if pack is not None:
+        for c in pack.chunks:
+            cid = getattr(c, "chunk_id", None) or (c.get("chunk_id") if isinstance(c, dict) else None)
+            sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
+            text = getattr(c, "text", None) or (c.get("text") if isinstance(c, dict) else None)
+            if cid and text:
+                chunk_text_map[cid] = text
+            if sid and text:
+                existing = source_text_map.get(sid, "")
+                source_text_map[sid] = existing + " " + text
+
+    candidates = []
+    for ea in bundle.assertions:
+        # Accept quoted_proposition and near_paraphrase for quote extraction
+        if ea.assertion_mode not in ("quoted_proposition", "near_paraphrase"):
+            continue
+        if not ea.evidence_spans:
+            continue
+
+        for span in ea.evidence_spans:
+            span_text = span.get("text", "")
+            if not span_text or len(span_text) < 15:
+                continue
+
+            source_id = span.get("source_id", "")
+            chunk_id = span.get("chunk_id", "")
+
+            # Extract a clean, word-bounded snippet from the span text
+            snippet = _extract_best_snippet(span_text, max_words=28)
+            if not snippet or len(snippet) < 15:
+                continue
+
+            # Pre-verify provenance: does this snippet appear in the actual chunk?
+            provenance_verified = False
+            norm_snippet = _normalize_for_provenance(snippet)
+
+            # Check chunk text first (most precise)
+            if chunk_id and chunk_id in chunk_text_map:
+                norm_chunk = _normalize_for_provenance(chunk_text_map[chunk_id])
+                if norm_snippet in norm_chunk:
+                    provenance_verified = True
+
+            # Fallback: check all text from the source
+            if not provenance_verified and source_id and source_id in source_text_map:
+                norm_source = _normalize_for_provenance(source_text_map[source_id])
+                if norm_snippet in norm_source:
+                    provenance_verified = True
+
+            # If no pack provided, trust span_text at 0.7 overlap threshold
+            if not pack:
+                from app.evidence import _token_overlap_ratio
+                overlap = _token_overlap_ratio(snippet, span_text)
+                provenance_verified = overlap >= 0.7
+
+            candidates.append({
+                "assertion_id": ea.assertion_id,
+                "quote_text": snippet,
+                "source_id": source_id,
+                "chunk_id": chunk_id,
+                "authority_sub_tier": ea.best_authority_sub_tier,
+                "confidence": ea.confidence,
+                "provenance_verified": provenance_verified,
+                "is_law_eligible": "LAW" in ea.eligible_labels,
+                "word_count": len(snippet.split()),
+            })
+
+    # Prioritize: LAW-eligible first, then provenance-verified, then confidence
+    candidates.sort(key=lambda c: (
+        -int(c["is_law_eligible"]),
+        -int(c["provenance_verified"]),
+        -c["confidence"],
+        c["word_count"],
+    ))
+
+    # Deduplicate by normalized text (keep first = highest priority)
+    seen_texts: set[str] = set()
+    deduped = []
+    for c in candidates:
+        norm = _normalize_for_provenance(c["quote_text"])
+        if norm not in seen_texts:
+            seen_texts.add(norm)
+            deduped.append(c)
+
+    return [
+        {
+            "assertion_id": c["assertion_id"],
+            "quote_text": c["quote_text"],
+            "source_id": c["source_id"],
+            "chunk_id": c["chunk_id"],
+            "authority_sub_tier": c["authority_sub_tier"],
+            "provenance_verified": c["provenance_verified"],
+        }
+        for c in deduped[:max_quotes]
+    ]

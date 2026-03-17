@@ -2,6 +2,7 @@
 
 > Repeatable walkthrough for partner meetings, capstone defense, and recorded demos.
 > Two contrasting scenarios demonstrate evidence-aware analysis.
+> Last updated: 2026-03-16
 
 ---
 
@@ -18,9 +19,14 @@
 
 > "This is the Arctic Policy Intelligence Engine — a RAG-based legal analysis
 > platform built for JAG officers who need defensible assessments of Arctic
-> geopolitical scenarios. It ingests 956 curated sources across 8 Arctic
+> geopolitical scenarios. It ingests 955+ curated sources across 8 Arctic
 > nations, including UNCLOS, bilateral treaties, national Arctic strategies,
 > and academic analysis.
+>
+> The system now features an evidence-first composition pipeline that
+> extracts structured assertions from evidence before writing the report,
+> with web retrieval enabled by default to fill evidence gaps. Every claim
+> is traceable to a specific source with authority-tier labeling.
 >
 > I'll walk through two contrasting scenarios to show how the system handles
 > both strong and weak evidence."
@@ -71,11 +77,19 @@ Northwest Passage sovereignty claims.
    - Conflict lines between Russia-US should be solid (Confirmed)
    - Hover to show confidence tooltip
 
+6. **Report Tab — Evidence-First Indicators** (new in v1.1)
+   - Check the `composition_path` field: should show `evidence_first`
+   - Show `structured_findings` with [LAW] tags backed by tier-1A assertions
+   - Point out the `support_map` linking each BLUF sentence to assertion IDs
+   - Show `web_policy` diagnostics: web sources contributed, quality guard status
+
 ### Talking Point
 
 > "Notice that every high-risk finding is backed by primary-authority sources.
 > The system won't flag something as Confirmed unless tier 1/2 sources support
-> both sides of the conflict. This is the defensibility guarantee."
+> both sides of the conflict. With the evidence-first pipeline, the system
+> extracts structured assertions before writing the report — every [LAW] tag
+> traces back to a specific treaty provision. This is the defensibility guarantee."
 
 ---
 
@@ -166,6 +180,8 @@ For the capstone report and partner handoff, capture these screens:
 4. **Visualizations — Risk breakdown** with dampened bars + Weak badges (Scenario B)
 5. **Map Tab** showing solid vs dashed conflict lines
 6. **Health endpoint** (`/health` JSON output in terminal)
+7. **Evidence-First diagnostics** showing `composition_path: evidence_first` and `web_policy` block
+8. **Structured findings** with [LAW] tag and assertion ID traceability
 
 ---
 

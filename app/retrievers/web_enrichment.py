@@ -12,6 +12,7 @@ import re
 from urllib.parse import urlparse
 
 from app.evidence import Source
+from app.config import TIER_1A_DOC_TYPES
 
 
 # ── Domain normalizer ──
@@ -266,6 +267,89 @@ def domain_publisher_type(url_or_domain: str) -> str | None:
     return None
 
 
+# ── Authority sub-tier classification (1A binding vs 1B non-binding) ──
+
+# URL path patterns suggesting binding/formal authority (1A)
+_URL_1A_RE = re.compile(
+    r"/(?:treat(?:y|ies)|convention|law|statute|regulat|executive[_-]?order|"
+    r"directive|strateg(?:y|ic)|doctrine|framework|white[_-]?paper|"
+    r"agreement|protocol|decree|polar[_-]?code|plan|policy|resolution|"
+    r"national[_-]?security|defense[_-]?strategy|arctic[_-]?strategy)",
+    re.IGNORECASE,
+)
+
+# URL path patterns suggesting non-binding official content (1B)
+_URL_1B_RE = re.compile(
+    r"/(?:press[_-]?release|news|media|fact[_-]?sheet|speech|"
+    r"briefing|statement|announcement|blog|event|remarks|"
+    r"testimony|interview|opinion|editorial)",
+    re.IGNORECASE,
+)
+
+# Title patterns suggesting binding authority (1A) — from backfill_doc_type.py patterns
+_TITLE_1A_RE = re.compile(
+    r"(?:treaty|convention|protocol|agreement|statute|regulation|"
+    r"executive\s*order|directive|decree|strategy|strategic|doctrine|"
+    r"framework|white\s*paper|national\s*security|polar\s*code|"
+    r"arctic\s*(?:strategy|policy|framework)|defense\s*strategy|"
+    r"plan\s*of\s*action|roadmap|policy\s*(?:statement|framework))",
+    re.IGNORECASE,
+)
+
+# Title patterns suggesting non-binding official content (1B)
+_TITLE_1B_RE = re.compile(
+    r"(?:press\s*release|fact\s*sheet|speech|remarks|briefing|"
+    r"testimony|interview|announcement|news)",
+    re.IGNORECASE,
+)
+
+
+def _classify_sub_tier(source: Source, domain_tier: str) -> str:
+    """Classify a source into authority sub-tier using layered precedence.
+
+    Precedence order:
+    1. Explicit doc_type metadata (from ingestion/DB)
+    2. URL path heuristics
+    3. Title heuristics
+    4. Conservative fallback (official_primary → 1B)
+
+    Returns: '1A' | '1B' | '2' | '3'
+    """
+    if domain_tier == "trusted_secondary":
+        return "2"
+    if domain_tier not in ("official_primary",):
+        return "3"
+
+    # official_primary domain — distinguish 1A vs 1B
+
+    # 1. Explicit doc_type metadata (strongest signal)
+    doc_type = getattr(source, "doc_type", None)
+    if doc_type and doc_type in TIER_1A_DOC_TYPES:
+        return "1A"
+
+    url = source.canonical_url or ""
+    title = source.title or ""
+
+    # 2. URL path heuristics
+    # Check 1B first — /press/ and /news/ on official sites should NOT get 1A
+    # even if the title sounds formal
+    if _URL_1B_RE.search(url):
+        return "1B"
+    if _URL_1A_RE.search(url):
+        return "1A"
+
+    # 3. Title heuristics (weaker than URL)
+    if _TITLE_1B_RE.search(title):
+        return "1B"
+    if _TITLE_1A_RE.search(title):
+        return "1A"
+
+    # 4. Conservative fallback — ambiguous official content defaults to 1B
+    # TODO: Check linked PDF filenames for treaty/strategy/regulation clues
+    #       to reduce false 1B assignments on official landing pages.
+    return "1B"
+
+
 # ── Source enrichment ──
 
 
@@ -281,6 +365,11 @@ def enrich_web_source(source: Source, tiered_allowlist=None) -> Source:
     if not domain:
         return source
 
+    # Determine domain tier for sub-tier classification
+    domain_tier = "unknown"
+    if tiered_allowlist:
+        domain_tier = tiered_allowlist.tier_for_domain(domain)
+
     # 1. Government domain
     match = _match_suffix(domain, _GOVERNMENT_DOMAIN_MAP)
     if match:
@@ -292,6 +381,8 @@ def enrich_web_source(source: Source, tiered_allowlist=None) -> Source:
         source.source_perspective = "official_primary"
         source.evidence_class = "primary"
         source.authorship_role = "primary_policy_issuer"
+        # Sub-tier: binding (1A) vs non-binding (1B)
+        source.authority_sub_tier = _classify_sub_tier(source, "official_primary")
         return source
 
     # 2. Think tank
@@ -303,6 +394,7 @@ def enrich_web_source(source: Source, tiered_allowlist=None) -> Source:
         source.source_perspective = "analytical_secondary"
         source.evidence_class = "secondary"
         source.authorship_role = "external_analyst"
+        source.authority_sub_tier = "2"
         return source
 
     # 3. Academic (.edu, .ac.*)
@@ -311,16 +403,22 @@ def enrich_web_source(source: Source, tiered_allowlist=None) -> Source:
         source.source_perspective = "academic_research"
         source.evidence_class = "secondary"
         source.authorship_role = "external_analyst"
+        source.authority_sub_tier = "2"
         return source
 
     # 4. Tier-based fallback
     if tiered_allowlist:
-        tier = tiered_allowlist.tier_for_domain(domain)
-        if tier == "official_primary":
+        if domain_tier == "official_primary":
             source.source_perspective = "official_primary"
             source.evidence_class = "primary"
-        elif tier == "trusted_secondary":
+            source.authority_sub_tier = _classify_sub_tier(source, "official_primary")
+        elif domain_tier == "trusted_secondary":
             source.source_perspective = "analytical_secondary"
             source.evidence_class = "secondary"
+            source.authority_sub_tier = "2"
+        else:
+            source.authority_sub_tier = "3"
+    else:
+        source.authority_sub_tier = "3"
 
     return source

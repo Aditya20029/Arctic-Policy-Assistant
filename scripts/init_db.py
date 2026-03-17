@@ -213,8 +213,8 @@ for idx_sql in [
 ]:
     try:
         cur.execute(idx_sql)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"  ⚠ Index creation skipped (may already exist): {e}")
 
 con.commit()
 con.close()

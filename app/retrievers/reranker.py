@@ -668,21 +668,24 @@ async def rerank_chunks(
 
         reranked = [c for _, c in indexed]
 
-        # ── Comparison entity diversity enforcement ──
-        if query_type == "comparison":
-            from app.retrievers.curated_sqlite import _extract_comparison_entities
+        # ── Entity diversity enforcement (all multi-country queries) ──
+        from app.retrievers.curated_sqlite import _extract_comparison_entities
 
-            comp_entities = _extract_comparison_entities(query)
-            if len(comp_entities) >= 2:
-                target_k = top_k or len(reranked)
+        comp_entities = _extract_comparison_entities(query)
+        if len(comp_entities) >= 2:
+            target_k = top_k or len(reranked)
+            # Comparison queries get stronger minimum; other types get softer minimum
+            if query_type == "comparison":
                 min_per = max(2, target_k // len(comp_entities))
-                reranked = _enforce_entity_diversity(
-                    reranked,
-                    comp_entities,
-                    score_map,
-                    original_chunks,
-                    min_per_entity=min_per,
-                )
+            else:
+                min_per = max(1, target_k // (len(comp_entities) * 2))
+            reranked = _enforce_entity_diversity(
+                reranked,
+                comp_entities,
+                score_map,
+                original_chunks,
+                min_per_entity=min_per,
+            )
 
         if top_k:
             reranked = reranked[:top_k]

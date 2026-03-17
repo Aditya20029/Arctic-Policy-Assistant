@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import TopBar from "@/components/TopBar";
 import TabNavigation from "@/components/TabNavigation";
 import HistoryPanel from "@/components/HistoryPanel";
+import ComparisonDrawer from "@/components/ComparisonDrawer";
 import { useAppStore } from "@/lib/store";
 
 const ScenarioTab = dynamic(() => import("@/components/tabs/ScenarioTab"), { ssr: false });
@@ -71,8 +72,8 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)]">
-      <TopBar />
-      <TabNavigation />
+      <div data-print-hide><TopBar /></div>
+      <div data-print-hide><TabNavigation /></div>
 
       <main className="flex-1">
         <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">
@@ -83,13 +84,14 @@ export default function Home() {
       </main>
 
       {/* Classification Banner */}
-      <footer className="border-t border-[var(--border-color)] bg-[var(--surface)] px-4 py-1.5 text-center">
+      <footer data-print-hide className="border-t border-[var(--border-color)] bg-[var(--surface)] px-4 py-1.5 text-center">
         <p className="text-[9px] font-bold tracking-[3px] text-[var(--dim)] uppercase">
           Unclassified // For Demonstration Purposes Only
         </p>
       </footer>
 
-      <HistoryPanel />
+      <div data-print-hide><HistoryPanel /></div>
+      <div data-print-hide><ComparisonDrawer /></div>
     </div>
   );
 }

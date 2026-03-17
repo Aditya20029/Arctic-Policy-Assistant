@@ -7,6 +7,7 @@ import {
   AlertTriangle, CheckCircle2, Clock, ChevronRight, Shield,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 import { parseScenario, confirmScenario, type ParseResponse, type Action } from "@/lib/api";
 import { riskHex, formatMs } from "@/lib/utils";
 
@@ -30,7 +31,12 @@ export default function ScenarioTab() {
     scenarioRunning, setScenarioRunning,
     setScenarioData, setVizBadge, setReportBadge, setMapBadge,
     setActiveTab, saveToHistory,
-  } = useAppStore();
+  } = useAppStore(useShallow((s) => ({
+    pendingSession: s.pendingSession, setPendingSession: s.setPendingSession,
+    scenarioRunning: s.scenarioRunning, setScenarioRunning: s.setScenarioRunning,
+    setScenarioData: s.setScenarioData, setVizBadge: s.setVizBadge, setReportBadge: s.setReportBadge, setMapBadge: s.setMapBadge,
+    setActiveTab: s.setActiveTab, saveToHistory: s.saveToHistory,
+  })));
 
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("");
@@ -111,9 +117,17 @@ export default function ScenarioTab() {
     }, 100);
 
     let stepIdx = 0;
+    // Mark step 0 as in-progress immediately, then advance every 25s
+    setCompletedSteps(new Set());
+    setCurrentStep(0);
     stepTimerRef.current = setInterval(() => {
       if (stepIdx < EVAL_STEPS.length - 1) {
-        setCompletedSteps((prev) => new Set([...prev, stepIdx]));
+        setCompletedSteps((prev) => {
+          const next = new Set(prev);
+          // Mark all steps up to and including current as complete
+          for (let i = 0; i <= stepIdx; i++) next.add(i);
+          return next;
+        });
         stepIdx++;
         setCurrentStep(stepIdx);
       }

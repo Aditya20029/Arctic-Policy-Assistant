@@ -947,3 +947,227 @@ def correct_unsupported_findings(
         "findings_moved_to_gaps": moved_gaps,
         "structured_gaps": structured_gaps,
     }
+
+
+# ── Evidence-first deterministic validation ──
+# These functions operate on structured_findings produced by REPORT_SCHEMA_V2
+# and the EvidenceBundle from evidence_synthesis.  No LLM calls.
+
+# Label strength order — higher index = stronger
+_LABEL_RANK = {"GAP": 0, "INFERENCE": 1, "FACT": 2, "POLICY": 3, "LAW": 4}
+
+
+def validate_assertion_references(
+    report: dict,
+    evidence_bundle,  # EvidenceBundle
+) -> dict:
+    """Check structured_findings reference valid ea_* IDs and enforce label constraints.
+
+    Deterministic — no LLM call.
+
+    Rule-based downgrade logic:
+    - No referenced assertion exists or all IDs invalid → GAP
+    - Assertions exist but label too strong → downgrade to strongest eligible
+      shared label (intersection of eligible_labels across referenced assertions;
+      if intersection empty, use INFERENCE when some support exists, else GAP)
+    - Legal label without LAW-eligible support → best fallback
+
+    Returns:
+        {"corrections": [str], "invalid_refs": [str], "label_downgrades": int}
+    """
+    corrections: list[str] = []
+    invalid_refs: list[str] = []
+    label_downgrades = 0
+    law_downgrades = 0
+
+    findings = report.get("structured_findings", [])
+    if not findings or evidence_bundle is None:
+        return {"corrections": corrections, "invalid_refs": invalid_refs, "label_downgrades": 0, "law_downgrades": 0}
+
+    assertion_map = {a.assertion_id: a for a in evidence_bundle.assertions}
+
+    for sf in findings:
+        claim_id = sf.get("claim_id", "?")
+        evidence_ids = sf.get("evidence_ids", [])
+        draft_label = sf.get("draft_label", "INFERENCE")
+
+        # 1. Validate ea_* references exist
+        valid_ids: list[str] = []
+        for eid in evidence_ids:
+            if eid in assertion_map:
+                valid_ids.append(eid)
+            else:
+                invalid_refs.append(eid)
+                corrections.append(f"{claim_id}: invalid reference {eid}")
+        sf["evidence_ids"] = valid_ids
+
+        # 2. Rule-based label enforcement
+        if draft_label == "GAP":
+            continue  # GAP findings need no assertion backing
+
+        if not valid_ids:
+            # No valid support at all → GAP
+            if draft_label != "GAP":
+                corrections.append(f"{claim_id}: {draft_label}→GAP (no valid evidence_ids)")
+                sf["draft_label"] = "GAP"
+                label_downgrades += 1
+            continue
+
+        # Collect eligible_labels per referenced assertion
+        per_assertion_labels: list[set[str]] = []
+        all_eligible: set[str] = set()
+        for eid in valid_ids:
+            ea = assertion_map[eid]
+            ea_labels = set(ea.eligible_labels)
+            per_assertion_labels.append(ea_labels)
+            all_eligible.update(ea_labels)
+
+        # Check if current draft_label is supported by at least one assertion
+        label_supported = draft_label in all_eligible
+        if label_supported:
+            continue  # Label is fine
+
+        # Need to downgrade — find strongest eligible shared label
+        # Compute intersection of all referenced assertion label sets
+        shared = per_assertion_labels[0].copy()
+        for labels in per_assertion_labels[1:]:
+            shared &= labels
+
+        if shared:
+            # Pick strongest from shared set
+            best = max(shared, key=lambda l: _LABEL_RANK.get(l, 0))
+        elif all_eligible - {"INFERENCE", "GAP"}:
+            # No shared labels but some non-trivial support exists → INFERENCE
+            best = "INFERENCE"
+        elif "INFERENCE" in all_eligible:
+            best = "INFERENCE"
+        else:
+            best = "GAP"
+
+        if best != draft_label:
+            corrections.append(f"{claim_id}: {draft_label}→{best} (no {draft_label}-eligible assertion)")
+            if draft_label == "LAW":
+                law_downgrades += 1
+            sf["draft_label"] = best
+            label_downgrades += 1
+
+    return {
+        "corrections": corrections,
+        "invalid_refs": invalid_refs,
+        "label_downgrades": label_downgrades,
+        "law_downgrades": law_downgrades,
+    }
+
+
+def build_groundings_from_structured_findings(
+    report: dict,
+    evidence_bundle,  # EvidenceBundle
+) -> list[ClaimGrounding]:
+    """Build deterministic ClaimGrounding objects from structured_findings.
+
+    Maps each structured finding to its best supporting assertion's evidence
+    span.  Produces NO_EVIDENCE grounding for GAP findings or missing refs.
+
+    Deterministic — no LLM call.
+    """
+    findings = report.get("structured_findings", [])
+    if not findings or evidence_bundle is None:
+        return []
+
+    assertion_map = {a.assertion_id: a for a in evidence_bundle.assertions}
+    groundings: list[ClaimGrounding] = []
+
+    for i, sf in enumerate(findings):
+        claim_id = sf.get("claim_id", f"sf_{i}")
+        claim_text = sf.get("claim_text", "")
+        evidence_ids = sf.get("evidence_ids", [])
+        draft_label = sf.get("draft_label", "INFERENCE")
+
+        if not evidence_ids or draft_label == "GAP":
+            groundings.append(ClaimGrounding(
+                claim_id=claim_id,
+                claim_text=claim_text,
+                source_id="",
+                chunk_id="",
+                support_type="NO_EVIDENCE",
+                confidence=0.0,
+                report_section="structured_finding",
+                report_index=i,
+            ))
+            continue
+
+        # Find best assertion (highest confidence with a span)
+        best_ea = None
+        best_span = None
+        best_confidence = -1.0
+
+        for eid in evidence_ids:
+            ea = assertion_map.get(eid)
+            if not ea:
+                continue
+            if ea.confidence > best_confidence and ea.evidence_spans:
+                best_ea = ea
+                best_span = ea.evidence_spans[0]
+                best_confidence = ea.confidence
+
+        if best_ea and best_span:
+            support = "SUPPORTS" if best_ea.support_type == "direct" else "PARTIALLY_SUPPORTS"
+            groundings.append(ClaimGrounding(
+                claim_id=claim_id,
+                claim_text=claim_text,
+                source_id=best_span.get("source_id", ""),
+                chunk_id=best_span.get("chunk_id", ""),
+                span_text=best_span.get("text", ""),
+                support_type=support,
+                confidence=best_ea.confidence,
+                report_section="structured_finding",
+                report_index=i,
+            ))
+        else:
+            groundings.append(ClaimGrounding(
+                claim_id=claim_id,
+                claim_text=claim_text,
+                source_id="",
+                chunk_id="",
+                support_type="NO_EVIDENCE",
+                confidence=0.0,
+                report_section="structured_finding",
+                report_index=i,
+            ))
+
+    return groundings
+
+
+@observe(name="audit-and-ground-claims")
+async def audit_and_ground_claims(
+    openai_key: str,
+    report: dict,
+    pack,  # EvidencePack
+    model: str = "gpt-5-nano",
+) -> dict:
+    """Combined audit + grounding for classic (non-evidence-first) path.
+
+    Runs audit_claims and ground_claims concurrently.
+
+    Returns dict with keys from audit_claims plus 'groundings' list.
+    """
+    import asyncio
+
+    audit_task = audit_claims(openai_key, report, pack, model=model)
+    ground_task = ground_claims(openai_key, report, pack, model=model)
+
+    audit_result, grounding_list = await asyncio.gather(
+        audit_task, ground_task, return_exceptions=True
+    )
+
+    # Handle exceptions gracefully
+    if isinstance(audit_result, Exception):
+        log.warning("audit_claims failed in combined call: %s", audit_result)
+        audit_result = {"claim_verdicts": [], "error": str(audit_result)}
+    if isinstance(grounding_list, Exception):
+        log.warning("ground_claims failed in combined call: %s", grounding_list)
+        grounding_list = []
+
+    result = dict(audit_result) if isinstance(audit_result, dict) else {"claim_verdicts": []}
+    result["groundings"] = [grounding_to_dict(g) for g in grounding_list] if isinstance(grounding_list, list) else []
+    return result

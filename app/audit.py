@@ -72,6 +72,11 @@ def build_metrics_json(diagnostics: dict | None) -> str | None:
             "sources": diagnostics.get("curated_sources", 0),
         }
 
+        # Generation quality metrics (evidence-first + classic)
+        gen_quality = diagnostics.get("generation_quality")
+        if gen_quality:
+            metrics["generation"] = gen_quality
+
         return json.dumps(metrics, separators=(",", ":")) if metrics else None
     except Exception as exc:
         log.debug("build_metrics_json failed: %s", exc)

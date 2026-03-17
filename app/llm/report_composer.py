@@ -45,19 +45,40 @@ from app.evidence_gap import (
 
 _LAW_TAG_RE = re.compile(r"^\[LAW\]\s*", re.IGNORECASE)
 _VERBATIM_QUOTE_RE = re.compile(r'"([^"]{2,})"')  # double-quoted snippet
-_SOURCE_CITE_RE = re.compile(r"\[([CW][A-Za-z0-9_]+)\]")  # [C...] or [W...] source ref
+_SOURCE_CITE_RE = re.compile(r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]")  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
 _FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
-_LAW_MAX_SNIPPET_WORDS = 20
+_LAW_MAX_SNIPPET_WORDS = 30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
+
+# ── Canonical BLUF sentence splitter ──
+# Used by: composer post-processing, validate_support_map(), eval script, BLUF repair.
+# Single source of truth for BLUF sentence segmentation.
+
+_BLUF_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def split_bluf_sentences(bluf_text: str) -> list[str]:
+    """Split BLUF text into sentences using canonical segmentation.
+
+    This is the single authoritative splitter — used by the validator,
+    the metrics collection, the eval script, and the BLUF repair path.
+    """
+    text = (bluf_text or "").strip()
+    if not text:
+        return []
+    return _BLUF_SENTENCE_SPLIT_RE.split(text)
 
 
 def check_law_tag_compliance(report: dict) -> dict:
     """Deterministic post-check: validate [LAW]-tagged key findings.
 
+    Phase B3 update: verbatim quotes are no longer required for [LAW].
+    A paraphrase with [source_id] citation is sufficient.
+
     For each [LAW] finding, verifies:
-    1. Contains at least one double-quoted verbatim snippet ("...")
-    2. Snippet is ≤ 20 words
-    3. Contains at least one [source_id] citation
+    1. Contains at least one [source_id] citation (REQUIRED)
+    2. If double-quoted snippets are present, they must be ≤ 20 words
+       (provenance verification is handled by verify_snippet_provenance)
 
     Violations are auto-downgraded: [LAW] → [INFERENCE] with a [GAP] appended.
 
@@ -80,19 +101,16 @@ def check_law_tag_compliance(report: dict) -> dict:
 
         reasons = []
 
-        # Check 1: double-quoted verbatim snippet present
+        # Check 1 (soft): if quotes are present, validate length
         quotes = _VERBATIM_QUOTE_RE.findall(finding)
-        if not quotes:
-            reasons.append("missing_verbatim_quote")
-        else:
-            # Check 2: snippet ≤ 20 words
+        if quotes:
             for q in quotes:
                 word_count = len(q.split())
                 if word_count > _LAW_MAX_SNIPPET_WORDS:
                     reasons.append(f"snippet_too_long ({word_count} words, max {_LAW_MAX_SNIPPET_WORDS})")
                     break
 
-        # Check 3: source citation present
+        # Check 2 (REQUIRED): source citation present
         citations = _SOURCE_CITE_RE.findall(finding)
         if not citations:
             reasons.append("missing_source_citation")
@@ -275,24 +293,37 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
 # authority_tier ≤ 2 (primary legal authority).
 
 
-def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> dict:
-    """Verify that [LAW] findings cite primary authority sources (tier ≤ 2).
+def verify_law_authority_tier(
+    report: dict,
+    authority_tiers: dict[str, int],
+    authority_sub_tiers: dict[str, str] | None = None,
+) -> dict:
+    """Verify that [LAW] findings cite primary authority sources.
 
-    For each [LAW] finding, checks that at least one cited source has
-    authority_tier ≤ 2. Downgrades to [INFERENCE] if all citations are tier 3+.
+    Two-level check:
+    1. Original: at least one cited source has authority_tier ≤ 2 (not tier 3 only)
+    2. New (Phase 5): at least one cited source has sub-tier "1A" (binding authority).
+       If all citations are "1B" only (official but non-binding), downgrade to [INFERENCE]
+       with note about lacking binding authority.
+
+    Mixed-citation rule: A claim citing at least one supportive 1A source passes
+    the gate, regardless of other citations being 1B/2/3.
 
     Args:
         report: The composed report dict.
         authority_tiers: Mapping of source_id → authority_tier (int, 1-3).
+        authority_sub_tiers: Mapping of source_id → sub-tier ("1A"|"1B"|"2"|"3").
 
     Returns:
         {
             "tier_checks": int,
-            "tier_failures": [{"index": int, "cited_tiers": dict, "reason": str}],
+            "tier_failures": [{"index": int, ..., "reason": str}],
             "tier_downgrades": int,
+            "structured_gaps": [...],
         }
     """
     findings = report.get("key_findings", []) or []
+    sub_tiers = authority_sub_tiers or {}
 
     if not authority_tiers:
         return {"tier_checks": 0, "tier_failures": [], "tier_downgrades": 0}
@@ -313,43 +344,63 @@ def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> 
 
         checks += 1
 
-        # Check if any cited source has tier ≤ 2
+        # Check authority tiers for cited sources
         cited_tiers = {sid: authority_tiers.get(sid, 3) for sid in cited_sources}
+        cited_sub = {sid: sub_tiers.get(sid, "3") for sid in cited_sources}
         has_primary = any(t <= 2 for t in cited_tiers.values())
+        has_1a = any(st == "1A" for st in cited_sub.values())
+        has_1b = any(st == "1B" for st in cited_sub.values())
 
+        reason = None
         if not has_primary:
+            # Original gate: no tier ≤ 2 at all → downgrade
+            reason = "no_primary_authority_cited"
+        elif sub_tiers and not has_1a and has_1b:
+            # Phase 5 gate: has official sources but none are binding → softer downgrade
+            reason = "no_binding_authority"
+
+        if reason:
             failures.append(
                 {
                     "index": i,
                     "cited_tiers": cited_tiers,
-                    "reason": "no_primary_authority_cited",
+                    "cited_sub_tiers": cited_sub,
+                    "reason": reason,
+                    "input_label": "LAW",
+                    "output_label": "INFERENCE",
                 }
             )
             # Auto-downgrade: [LAW] → [INFERENCE]
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
+            if reason == "no_binding_authority":
+                # Add note about lacking binding authority
+                downgraded += " (Legal conclusion lacks binding authority citation — based on official statements only.)"
             findings[i] = downgraded
             downgrades += 1
             _rc_logger.warning(
-                "authority_tier: finding[%d] downgraded — no primary authority (tier≤2) cited, tiers=%s",
+                "authority_tier: finding[%d] downgraded (%s) — sub_tiers=%s, tiers=%s",
                 i,
+                reason,
+                cited_sub,
                 cited_tiers,
             )
 
     if downgrades > 0:
-        gap_msg = f"[GAP] {downgrades} finding(s) cited only commentary/analysis sources (tier 3) without primary legal authority and were downgraded from [LAW] to [INFERENCE]."
+        gap_msg = f"[GAP] {downgrades} finding(s) lacked sufficient binding legal authority and were downgraded from [LAW] to [INFERENCE]."
         findings.append(gap_msg)
         report["key_findings"] = findings
 
     structured_gaps: list[EvidenceGap] = []
     if downgrades > 0:
         tier_summary = "; ".join(
-            f"finding[{f['index']}] cited tiers {list(f['cited_tiers'].values())}" for f in failures[:3]
+            f"finding[{f['index']}] sub_tiers={list(f.get('cited_sub_tiers', {}).values())} reason={f['reason']}"
+            for f in failures[:3]
         )
         structured_gaps.append(
             EvidenceGap(
-                gap_statement=f"{downgrades} [LAW] finding(s) relied solely on commentary/analysis sources (tier 3) with no primary legal authority cited.",
-                significance="Legal conclusions rest on secondary analysis rather than treaty text or statute provisions. Decision-makers should treat these as analytical inferences, not authoritative legal positions.",
-                resolution_hint=f"Search for primary authority (tier 1-2): treaty articles, federal statutes, executive orders, or binding regulations cited in the downgraded findings. {tier_summary}",
+                gap_statement=f"{downgrades} [LAW] finding(s) lacked binding legal authority (treaty text, statute, or formal policy).",
+                significance="Legal conclusions rest on non-binding official statements or secondary analysis rather than treaty text or statute provisions. Decision-makers should treat these as analytical inferences, not authoritative legal positions.",
+                resolution_hint=f"Search for binding authority (sub-tier 1A): treaty articles, federal statutes, executive orders, or binding regulations. {tier_summary}",
                 source=GAP_SOURCE_TIER,
                 gap_type=GAP_TYPE_LOW_TIER_ONLY,
             )
@@ -363,23 +414,90 @@ def verify_law_authority_tier(report: dict, authority_tiers: dict[str, int]) -> 
     }
 
 
+# ── Publisher entity normalization (Phase 5: authority diversity) ──
+
+# Canonical aliases for common Arctic policy actors to prevent diversity over-counting
+_ENTITY_CANONICAL: dict[str, str] = {
+    "department of state": "us_state_dept",
+    "u.s. department of state": "us_state_dept",
+    "us state department": "us_state_dept",
+    "state.gov": "us_state_dept",
+    "department of defense": "us_dod",
+    "u.s. department of defense": "us_dod",
+    "white house": "us_white_house",
+    "the white house": "us_white_house",
+    "us congress": "us_congress",
+    "us senate": "us_congress",
+    "us coast guard": "us_coast_guard",
+    "norwegian government": "norway_govt",
+    "regjeringen": "norway_govt",
+    "norwegian armed forces": "norway_military",
+    "kremlin": "russia_kremlin",
+    "russian mfa": "russia_mfa",
+    "united nations": "un",
+    "nato": "nato",
+    "arctic council": "arctic_council",
+    "imo": "imo",
+    "international maritime organization": "imo",
+    "government of canada": "canada_govt",
+    "uk government": "uk_govt",
+    "prc government": "china_govt",
+    "prc mfa": "china_mfa",
+}
+
+
+def _normalize_entity(entity: str) -> str:
+    """Normalize publisher entity name for diversity counting.
+
+    Collapses common aliases to prevent over-counting diversity
+    (e.g. 'U.S. Department of State' and 'Department of State' → same entity).
+    """
+    if not entity:
+        return ""
+    clean = entity.strip().lower()
+    clean = clean.removeprefix("the ")
+    # Check canonical map
+    canonical = _ENTITY_CANONICAL.get(clean)
+    if canonical:
+        return canonical
+    # Fallback: lowercase stripped
+    return clean
+
+
 # ── D2: Evidence quality summary ──
 # Computes a quick authority mix summary from the evidence pack.
 
 
-def compute_evidence_quality(chunks: list, authority_tiers: dict[str, int]) -> dict:
+def compute_evidence_quality(
+    chunks: list,
+    authority_tiers: dict[str, int],
+    sources: list | None = None,
+    authority_sub_tiers: dict[str, str] | None = None,
+) -> dict:
     """Compute evidence quality metrics from chunks and authority tiers.
+
+    Args:
+        chunks: Evidence chunks.
+        authority_tiers: Mapping of source_id → authority_tier (int, 1-3).
+        sources: Optional list of Source objects for diversity metrics.
+        authority_sub_tiers: Mapping of source_id → sub-tier ("1A"|"1B"|"2"|"3").
 
     Returns:
         {
             "primary_authority_present": bool,
-            "authority_mix": {"tier1": int, "tier2": int, "tier3": int},
+            "binding_authority_present": bool,  # has at least one 1A source
+            "authority_mix": {"tier1": int, "tier2": int, "tier3": int,
+                             "tier1a": int, "tier1b": int},
             "unique_sources": int,
             "total_chunks": int,
+            "distinct_institutions": set,
+            "distinct_authority_types": set,
+            "distinct_countries": set,
         }
     """
+    sub_tiers = authority_sub_tiers or {}
     source_ids = set()
-    tier_counts = {"tier1": 0, "tier2": 0, "tier3": 0}
+    tier_counts = {"tier1": 0, "tier2": 0, "tier3": 0, "tier1a": 0, "tier1b": 0}
 
     for c in chunks:
         sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
@@ -394,11 +512,53 @@ def compute_evidence_quality(chunks: list, authority_tiers: dict[str, int]) -> d
         else:
             tier_counts["tier3"] += 1
 
+        # Sub-tier counting
+        st = sub_tiers.get(sid, "")
+        if st == "1A":
+            tier_counts["tier1a"] += 1
+        elif st == "1B":
+            tier_counts["tier1b"] += 1
+
+    # Diversity metrics (Phase 5: authority diversity scoring)
+    distinct_institutions: set[str] = set()
+    distinct_authority_types: set[str] = set()
+    distinct_countries: set[str] = set()
+
+    _PUB_TYPE_TO_AUTHORITY = {
+        "parliament": "legislative",
+        "government_ministry": "executive",
+        "military": "military",
+        "io": "international",
+    }
+
+    if sources:
+        for s in sources:
+            if s.source_id not in source_ids:
+                continue  # Only count sources with chunks in evidence
+
+            entity = getattr(s, "publisher_entity", None)
+            if entity:
+                distinct_institutions.add(_normalize_entity(entity))
+
+            pub_type = getattr(s, "publisher_type", None)
+            if pub_type:
+                auth_type = _PUB_TYPE_TO_AUTHORITY.get(pub_type)
+                if auth_type:
+                    distinct_authority_types.add(auth_type)
+
+            country = getattr(s, "publisher_country", None) or getattr(s, "source_country", None)
+            if country:
+                distinct_countries.add(country.strip())
+
     return {
         "primary_authority_present": tier_counts["tier1"] > 0 or tier_counts["tier2"] > 0,
+        "binding_authority_present": tier_counts["tier1a"] > 0,
         "authority_mix": tier_counts,
         "unique_sources": len(source_ids),
         "total_chunks": len(chunks),
+        "distinct_institutions": distinct_institutions,
+        "distinct_authority_types": distinct_authority_types,
+        "distinct_countries": distinct_countries,
     }
 
 
@@ -412,29 +572,53 @@ def apply_no_primary_authority_policy(
     evidence_quality: dict,
     query_type: str | None,
 ) -> dict:
-    """Disallow [LAW] findings when primary authority is absent for legal-provision queries.
+    """Disallow or downgrade [LAW] findings when authority is insufficient.
 
-    Gate condition (ALL must be true):
-    - query_type == "legal_provision"
-    - evidence_quality["primary_authority_present"] == False
-
-    Effect:
-    - Every [LAW] finding is downgraded to [GAP]
-    - A [GAP] explanation is appended
-    - BLUF is prepended with a conservative disclaimer
+    Three tiers of response for legal_provision queries:
+    1. No tier ≤2 at all → [LAW] → [GAP] (original behavior)
+    2. Has 1B but no 1A (binding_authority_present=False) → [LAW] → [INFERENCE] + caveat
+    3. Has 1A → pass (no action)
 
     Returns:
         {
             "no_primary_authority_policy_applied": bool,
             "no_primary_authority_law_downgrades": int,
+            "downgrade_target": "GAP" | "INFERENCE" | None,
         }
     """
-    # Only applies to legal_provision queries without primary authority
-    if query_type != "legal_provision" or evidence_quality.get("primary_authority_present", True):
+    if query_type != "legal_provision":
         return {
             "no_primary_authority_policy_applied": False,
             "no_primary_authority_law_downgrades": 0,
         }
+
+    has_primary = evidence_quality.get("primary_authority_present", True)
+    has_binding = evidence_quality.get("binding_authority_present", True)
+
+    # Case 3: Has binding authority → no action
+    if has_primary and has_binding:
+        return {
+            "no_primary_authority_policy_applied": False,
+            "no_primary_authority_law_downgrades": 0,
+        }
+
+    # Determine downgrade level
+    if not has_primary:
+        # Case 1: No tier ≤ 2 at all → downgrade to [GAP]
+        target_tag = "[GAP] "
+        downgrade_target = "GAP"
+        disclaimer = (
+            "[NOTE: Insufficient primary legal authority retrieved to state binding legal "
+            "requirements; findings below are limited to inference and evidence gaps.] "
+        )
+    else:
+        # Case 2: Has 1B but no 1A → downgrade to [INFERENCE] (softer)
+        target_tag = "[INFERENCE] "
+        downgrade_target = "INFERENCE"
+        disclaimer = (
+            "[NOTE: Legal conclusions based on official statements rather than binding "
+            "legal text (treaty, statute, regulation). Treat as inferences, not authoritative law.] "
+        )
 
     findings = report.get("key_findings", []) or []
     downgrades = 0
@@ -444,31 +628,28 @@ def apply_no_primary_authority_policy(
             continue
         if not _LAW_TAG_RE.match(finding):
             continue
-        # Downgrade [LAW] → [GAP]
-        downgraded = _LAW_TAG_RE.sub("[GAP] ", finding)
+        downgraded = _LAW_TAG_RE.sub(target_tag, finding)
         findings[i] = downgraded
         downgrades += 1
 
     if downgrades > 0:
         gap_msg = (
-            f"[GAP] Primary authority not present in evidence pool; "
-            f"{downgrades} finding(s) could not be stated as [LAW]. "
-            f"Treaty text, statute, or regulation needed to support legal conclusions."
+            f"[GAP] {downgrades} finding(s) lacked {'any primary' if not has_primary else 'binding'} "
+            f"legal authority and were downgraded from [LAW] to [{downgrade_target}]."
         )
         findings.append(gap_msg)
         report["key_findings"] = findings
         _rc_logger.warning(
-            "no_primary_authority_policy: %d [LAW] finding(s) downgraded — no tier≤2 sources",
+            "no_primary_authority_policy: %d [LAW] → [%s] (has_primary=%s, has_binding=%s)",
             downgrades,
+            downgrade_target,
+            has_primary,
+            has_binding,
         )
 
-    # Prepend conservative disclaimer to BLUF
+    # Prepend disclaimer to BLUF
     bluf = report.get("bluf", "")
     if bluf and downgrades > 0:
-        disclaimer = (
-            "[NOTE: Insufficient primary legal authority retrieved to state binding legal "
-            "requirements; findings below are limited to inference and evidence gaps.] "
-        )
         if not bluf.startswith("[NOTE:"):
             report["bluf"] = disclaimer + bluf
 
@@ -476,9 +657,9 @@ def apply_no_primary_authority_policy(
     if downgrades > 0:
         structured_gaps.append(
             EvidenceGap(
-                gap_statement=f"No primary legal authority (treaty text, statute, regulation) found in evidence pool; {downgrades} [LAW] finding(s) disallowed entirely.",
-                significance="This is a legal_provision query but the evidence pool contains no tier 1-2 sources. All legal conclusions have been downgraded — none can be stated as binding law.",
-                resolution_hint="Target specific instruments (e.g., UNCLOS articles, relevant federal statutes, executive orders) using instrument-specific search terms. Add curated primary authority sources to the corpus.",
+                gap_statement=f"{'No primary' if not has_primary else 'No binding'} legal authority in evidence pool; {downgrades} [LAW] finding(s) downgraded to [{downgrade_target}].",
+                significance=f"This is a legal_provision query but the evidence pool {'contains no tier 1-2 sources' if not has_primary else 'lacks binding instruments (treaty text, statute, regulation)'}. Legal conclusions have been {'disallowed' if not has_primary else 'softened'}.",
+                resolution_hint="Target specific instruments (e.g., UNCLOS articles, federal statutes, executive orders) using instrument-specific search terms.",
                 source=GAP_SOURCE_NO_PRIMARY,
                 gap_type=GAP_TYPE_PRIMARY_AUTHORITY_MISSING,
             )
@@ -487,8 +668,360 @@ def apply_no_primary_authority_policy(
     return {
         "no_primary_authority_policy_applied": True,
         "no_primary_authority_law_downgrades": downgrades,
+        "downgrade_target": downgrade_target,
         "structured_gaps": structured_gaps,
     }
+
+
+def gate_recommendation_evidence(
+    report: dict,
+    evidence_quality: dict,
+    evidence_chunks: list[dict] | None = None,
+) -> dict:
+    """Post-composition gate: flag recommendations lacking evidence support.
+
+    Adds confidence_flag and risk_note to each recommendation based on:
+    - Whether primary legal authority is present
+    - Whether the cited legal_basis matches any evidence chunk
+    - Overall evidence quality score
+
+    Returns dict with gating stats and any structured gaps.
+    """
+    recommendations = report.get("recommended_actions", [])
+    if not recommendations:
+        return {"recommendations_gated": 0, "structured_gaps": []}
+
+    has_primary = evidence_quality.get("primary_authority_present", False)
+    authority_mix = evidence_quality.get("authority_mix", {})
+    tier1_count = authority_mix.get(1, 0) + authority_mix.get("1", 0)
+    tier2_count = authority_mix.get(2, 0) + authority_mix.get("2", 0)
+    unique_sources = evidence_quality.get("unique_sources", 0)
+
+    # Build a set of source_ids from evidence for citation checking
+    _evidence_source_ids = set()
+    if evidence_chunks:
+        for c in evidence_chunks:
+            sid = c.get("source_id", "") if isinstance(c, dict) else getattr(c, "source_id", "")
+            if sid:
+                _evidence_source_ids.add(sid)
+
+    gated = 0
+    structured_gaps: list[EvidenceGap] = []
+    _source_id_re = re.compile(r"\b[CWL][A-Za-z0-9_]+\b")
+
+    for rec in recommendations:
+        if not isinstance(rec, dict):
+            continue
+
+        legal_basis = rec.get("legal_basis", "") or ""
+        risk_level = rec.get("risk_level", "medium")
+
+        # Check if cited sources actually exist in evidence
+        cited_ids = set(_source_id_re.findall(legal_basis))
+        matched_ids = cited_ids & _evidence_source_ids if _evidence_source_ids else set()
+        citation_grounded = len(matched_ids) > 0 if cited_ids else False
+
+        # Determine confidence flag
+        if not has_primary and not citation_grounded:
+            rec["confidence_flag"] = "low_evidence"
+            rec["risk_note"] = "No primary legal authority in evidence pool; legal basis is inferred from secondary sources."
+            gated += 1
+        elif not citation_grounded and cited_ids:
+            rec["confidence_flag"] = "unverified_citation"
+            rec["risk_note"] = "Cited legal basis could not be traced to retrieved evidence chunks."
+            gated += 1
+        elif risk_level == "high" and tier1_count == 0:
+            rec["confidence_flag"] = "high_risk_weak_authority"
+            rec["risk_note"] = "High-risk recommendation lacks tier-1 treaty/statute authority."
+            gated += 1
+        else:
+            rec["confidence_flag"] = "supported"
+
+    if gated > 0:
+        structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"{gated} of {len(recommendations)} recommended actions have weak or unverified evidence basis.",
+                significance="Recommendations without strong evidence backing carry higher implementation risk.",
+                resolution_hint="Seek authoritative legal opinions or retrieve additional primary sources before acting.",
+                source="recommendation_gate",
+                gap_type="weak_recommendation_basis",
+            )
+        )
+        _rc_logger.info(
+            "recommendation_gate: %d/%d recommendations flagged (primary=%s, sources=%d)",
+            gated, len(recommendations), has_primary, unique_sources,
+        )
+
+    return {
+        "recommendations_gated": gated,
+        "structured_gaps": structured_gaps,
+    }
+
+
+def validate_support_map(report: dict, evidence_bundle) -> dict:
+    """Validate support_map traceability for evidence-first reports.
+
+    Deterministic — no LLM call. Checks:
+    - Every BLUF sentence has an entry with ≥1 assertion_id
+    - Every structured_finding claim_id has a finding_supports entry
+    - All assertion IDs reference valid assertions in the bundle
+    - Label compatibility: LAW finding needs ≥1 LAW-eligible assertion, etc.
+    - No orphan findings without support mapping
+
+    Returns: {"valid": bool, "issues": [str], "coverage_ratio": float}
+    """
+    issues: list[str] = []
+    support_map = report.get("support_map")
+    findings = report.get("structured_findings", [])
+
+    if not support_map:
+        return {"valid": False, "issues": ["support_map missing from report"], "coverage_ratio": 0.0}
+
+    # Build assertion lookup from bundle
+    assertion_ids_valid: set[str] = set()
+    assertion_labels: dict[str, list[str]] = {}  # assertion_id -> eligible_labels
+    if evidence_bundle is not None:
+        for ea in evidence_bundle.assertions:
+            assertion_ids_valid.add(ea.assertion_id)
+            assertion_labels[ea.assertion_id] = list(ea.eligible_labels)
+
+    # ── BLUF support validation ──
+    # Use canonical bluf_sentences array if available, else fall back to splitter
+    bluf_sentences_arr = report.get("bluf_sentences")
+    if isinstance(bluf_sentences_arr, list) and bluf_sentences_arr:
+        bluf_sentence_count = len(bluf_sentences_arr)
+    else:
+        bluf_text = (report.get("bluf", "") or "").strip()
+        bluf_sentence_count = len(split_bluf_sentences(bluf_text))
+
+    bluf_supports = support_map.get("bluf_supports", [])
+
+    if bluf_sentence_count > 0:
+        # Check every sentence has an entry
+        covered_indices = {entry["sentence_index"] for entry in bluf_supports}
+        for i in range(bluf_sentence_count):
+            if i not in covered_indices:
+                issues.append(f"BLUF sentence {i} has no support_map entry")
+            else:
+                # Check assertion_ids are non-empty and valid
+                entry = next((e for e in bluf_supports if e["sentence_index"] == i), None)
+                if entry and not entry.get("assertion_ids"):
+                    issues.append(f"BLUF sentence {i} has empty assertion_ids")
+                elif entry:
+                    for aid in entry["assertion_ids"]:
+                        if aid not in assertion_ids_valid:
+                            issues.append(f"BLUF sentence {i} references invalid assertion {aid}")
+
+    # ── Finding support validation ──
+    finding_supports = support_map.get("finding_supports", [])
+    finding_supports_by_id = {fs["claim_id"]: fs for fs in finding_supports}
+
+    # Label compatibility map
+    _LABEL_COMPAT = {
+        "LAW": {"LAW"},
+        "POLICY": {"POLICY", "LAW"},
+        "FACT": {"FACT", "POLICY", "LAW"},
+        "INFERENCE": {"INFERENCE", "FACT", "POLICY", "LAW"},
+        "GAP": set(),  # GAP can have empty assertion_ids
+    }
+
+    supported_non_gap = 0
+    total_non_gap = 0
+
+    for sf in findings:
+        claim_id = sf.get("claim_id", "?")
+        draft_label = sf.get("draft_label", "INFERENCE")
+
+        if draft_label != "GAP":
+            total_non_gap += 1
+
+        if claim_id not in finding_supports_by_id:
+            issues.append(f"Finding {claim_id} has no finding_supports entry")
+            continue
+
+        fs_entry = finding_supports_by_id[claim_id]
+        fs_aids = fs_entry.get("assertion_ids", [])
+
+        if draft_label == "GAP":
+            # GAP findings may have empty assertion_ids
+            continue
+
+        if not fs_aids:
+            issues.append(f"Finding {claim_id} ({draft_label}) has empty assertion_ids in support_map")
+            continue
+
+        # Validate assertion IDs exist
+        all_valid = True
+        for aid in fs_aids:
+            if aid not in assertion_ids_valid:
+                issues.append(f"Finding {claim_id} references invalid assertion {aid}")
+                all_valid = False
+
+        if not all_valid:
+            continue
+
+        # Label compatibility check
+        required_labels = _LABEL_COMPAT.get(draft_label, set())
+        if required_labels:
+            has_compatible = any(
+                set(assertion_labels.get(aid, [])) & required_labels
+                for aid in fs_aids
+            )
+            if not has_compatible:
+                issues.append(
+                    f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion"
+                )
+                continue
+
+        supported_non_gap += 1
+
+    coverage_ratio = supported_non_gap / total_non_gap if total_non_gap > 0 else 1.0
+
+    return {
+        "valid": len(issues) == 0,
+        "issues": issues,
+        "coverage_ratio": round(coverage_ratio, 3),
+    }
+
+
+def repair_bluf(report: dict, evidence_bundle) -> dict:
+    """Constrained BLUF repair: truncate/compress to max 3 sentences with valid support.
+
+    This is NOT a creative rewrite. It only:
+    - Truncates bluf_sentences to max 3 (keeping best-supported)
+    - Rebuilds support_map.bluf_supports to match
+    - Rebuilds the bluf string from bluf_sentences
+
+    Returns: {"repaired": bool, "dropped_sentences": int, "final_count": int}
+    """
+    bluf_sentences = report.get("bluf_sentences")
+    if not isinstance(bluf_sentences, list) or not bluf_sentences:
+        # Fall back to splitting the bluf string
+        bluf_sentences = split_bluf_sentences(report.get("bluf", ""))
+        if not bluf_sentences:
+            return {"repaired": False, "dropped_sentences": 0, "final_count": 0}
+
+    support_map = report.get("support_map") or {}
+    bluf_supports = support_map.get("bluf_supports", [])
+    bluf_supports_by_idx = {bs["sentence_index"]: bs for bs in bluf_supports}
+
+    # Build assertion lookup
+    assertion_ids_valid: set[str] = set()
+    if evidence_bundle is not None:
+        for ea in evidence_bundle.assertions:
+            assertion_ids_valid.add(ea.assertion_id)
+
+    # Score each sentence: has valid support entry with valid assertion_ids?
+    scored: list[tuple[int, str, int]] = []  # (original_idx, sentence, support_score)
+    for i, sent in enumerate(bluf_sentences):
+        entry = bluf_supports_by_idx.get(i)
+        if entry and entry.get("assertion_ids"):
+            valid_aids = [a for a in entry["assertion_ids"] if a in assertion_ids_valid]
+            scored.append((i, sent, len(valid_aids)))
+        else:
+            scored.append((i, sent, 0))
+
+    original_count = len(bluf_sentences)
+
+    if original_count <= 3:
+        # Already within budget — only need to fix missing supports
+        needs_repair = False
+        for i in range(original_count):
+            if i not in bluf_supports_by_idx:
+                needs_repair = True
+                break
+        if not needs_repair:
+            return {"repaired": False, "dropped_sentences": 0, "final_count": original_count}
+
+    # Keep top 3 by: first prefer supported, then preserve original order
+    # Sort: supported first (desc score), then original order (asc idx)
+    keep = sorted(scored, key=lambda x: (-x[2], x[0]))[:3]
+    # Re-sort by original order for coherent reading
+    keep.sort(key=lambda x: x[0])
+
+    new_sentences = [s for _, s, _ in keep]
+    old_indices = [idx for idx, _, _ in keep]
+
+    # Rebuild support_map.bluf_supports with new 0-based indices
+    new_bluf_supports = []
+    for new_idx, old_idx in enumerate(old_indices):
+        old_entry = bluf_supports_by_idx.get(old_idx)
+        if old_entry and old_entry.get("assertion_ids"):
+            valid_aids = [a for a in old_entry["assertion_ids"] if a in assertion_ids_valid]
+            new_bluf_supports.append({
+                "sentence_index": new_idx,
+                "assertion_ids": valid_aids if valid_aids else old_entry["assertion_ids"],
+            })
+        else:
+            # Try to find assertion from structured_findings that match this sentence
+            # Minimal heuristic: use first finding's evidence_ids if available
+            sf_list = report.get("structured_findings", [])
+            fallback_aids = []
+            if new_idx < len(sf_list):
+                eids = sf_list[new_idx].get("evidence_ids", [])
+                fallback_aids = [e for e in eids if e in assertion_ids_valid][:2]
+            new_bluf_supports.append({
+                "sentence_index": new_idx,
+                "assertion_ids": fallback_aids,
+            })
+
+    # Apply repairs
+    report["bluf_sentences"] = new_sentences
+    report["bluf"] = " ".join(new_sentences)
+    support_map["bluf_supports"] = new_bluf_supports
+    report["support_map"] = support_map
+
+    dropped = original_count - len(new_sentences)
+    return {"repaired": dropped > 0 or original_count > 3, "dropped_sentences": dropped, "final_count": len(new_sentences)}
+
+
+def validate_authorities_source_discipline(report: dict, evidence_bundle=None) -> dict:
+    """Check that authorities_and_constraints only cite LAW/POLICY-eligible sources.
+
+    Deterministic — no LLM call. Validates that each authority entry's cited source_ids
+    come from assertions with LAW or POLICY eligible labels, not just factual background.
+
+    Returns: {"violations": [str], "caveat_added": bool}
+    """
+    authorities = report.get("authorities_and_constraints", [])
+    if not authorities or evidence_bundle is None:
+        return {"violations": [], "caveat_added": False}
+
+    # Build source_id → set of eligible labels from assertions
+    source_labels: dict[str, set[str]] = {}
+    for ea in evidence_bundle.assertions:
+        for span in ea.evidence_spans:
+            sid = span.get("source_id", "")
+            if sid:
+                source_labels.setdefault(sid, set()).update(ea.eligible_labels)
+
+    _SID_RE = __import__("re").compile(r"\[([A-Z0-9_-]+)\]")
+    violations = []
+
+    for auth in authorities:
+        auth_text = auth.get("authority", "") + " " + auth.get("applies_because", "")
+        cited_sids = _SID_RE.findall(auth_text)
+        for sid in cited_sids:
+            labels = source_labels.get(sid, set())
+            if labels and "LAW" not in labels and "POLICY" not in labels:
+                violations.append(
+                    f"Authority '{auth.get('authority', '?')[:60]}' cites [{sid}] "
+                    f"which only has {sorted(labels)} eligible labels (no LAW/POLICY)"
+                )
+
+    caveat_added = False
+    if violations:
+        caveats = report.get("legal_caveats") or []
+        caveat = (
+            "One or more authorities cite sources that provide factual background "
+            "but lack binding legal or official policy authority in the evidence base."
+        )
+        if caveat not in caveats:
+            caveats.append(caveat)
+            report["legal_caveats"] = caveats
+            caveat_added = True
+
+    return {"violations": violations, "caveat_added": caveat_added}
 
 
 def build_deterministic_summary(assessments: list[dict], max_items: int = 3) -> dict:
@@ -535,11 +1068,11 @@ REPORT_SCHEMA = {
         },
         "bluf": {
             "type": "string",
-            "description": "Bottom Line Up Front: 3-5 sentences stating the legal conclusion, primary risk, recommended posture, and key constraint. Written for a commander who reads only this paragraph.",
+            "description": "Bottom Line Up Front: 2-3 plain sentences. Legal conclusion, main risk, what to watch for. Written so a commander understands in 10 seconds.",
         },
         "executive_summary": {
             "type": "string",
-            "description": "Structured JAG brief: SITUATION (2 sentences) → APPLICABLE LAW (specific treaty articles, customary law, and domestic authorities with pinpoint citations) → LEGAL ANALYSIS (apply law to facts, state which interpretation is stronger and why) → RISK ASSESSMENT (escalation potential with specific triggers).",
+            "description": "Flowing prose in three sections: WHAT WE KNOW, WHAT IS UNRESOLVED, WHAT CHANGES THE ANSWER. Each section is a short paragraph of plain, direct sentences. No bullet points, no jargon.",
         },
         "authorities_and_constraints": {
             "type": "array",
@@ -567,7 +1100,7 @@ REPORT_SCHEMA = {
                 "required": ["authority", "applies_because", "constraint", "status"],
                 "additionalProperties": False,
             },
-            "description": "3-6 specific legal authorities applicable to this scenario with their operational constraints.",
+            "description": "3-4 specific legal authorities with plain-language explanations of why they matter and what they constrain.",
         },
         "recommended_actions": {
             "type": "array",
@@ -595,7 +1128,7 @@ REPORT_SCHEMA = {
                 "required": ["action", "legal_basis", "risk_level", "considerations"],
                 "additionalProperties": False,
             },
-            "description": "2-4 recommended courses of action ranked by legal risk.",
+            "description": "2-3 courses of action ranked by risk. Plain language directives.",
         },
         "cross_country_impacts": {
             "type": "array",
@@ -619,7 +1152,7 @@ REPORT_SCHEMA = {
         "key_findings": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "4-8 actionable legal findings. Each must be 2-3 sentences referencing specific legal authorities (treaty article, statute, or customary norm) and explaining the operational implication.",
+            "description": "3-5 key findings. Each 1-2 plain sentences with a specific legal reference and its practical meaning.",
         },
         "decision_matrix": {
             "type": "array",
@@ -646,7 +1179,7 @@ REPORT_SCHEMA = {
                 "required": ["condition", "legal_regime", "action_required", "risk_if_violated"],
                 "additionalProperties": False,
             },
-            "description": "If/Then conditional decision matrix for commanders. 4-8 rows covering key factual variations that change the legal analysis.",
+            "description": "3-4 if/then rows covering the key factual variations. Keep cells short and concrete.",
         },
         "legal_caveats": {
             "type": "array",
@@ -668,127 +1201,99 @@ REPORT_SCHEMA = {
     "additionalProperties": False,
 }
 
-REPORT_PROMPT = """You are a Judge Advocate General (JAG) officer composing an operational legal brief for a military commander.
-This is a decision-support document, not an academic paper. Every sentence must help the commander act.
+REPORT_PROMPT = """You are a sharp legal analyst editing a decision memo for a military commander. Be brief. Be concrete. Cut anything that doesn't help the reader decide.
 
-BRIEF STRUCTURE:
+WRITING RULES (CRITICAL):
+- Short sentences. Active voice. Plain English.
+- Every sentence must earn its place. If it restates something already said, delete it.
+- BAD: "de facto administrative control of the NSR corridor." GOOD: "Russia controls the Northern Sea Route."
+- BAD: "passage may be legally contested." GOOD: "Russia can block passage."
+- BANNED phrases: "rights-asserting transit", "calibrated posture", "de-escalatory comms channels", "resolute but calibrated", "operational posture", "strategic calculus", "in the context of", "legally contestable but defensible", "formally protest", "international fora."
+- Cite sources sparingly with [source_id] — only where the reader needs to verify a claim.
+- NEVER output internal evidence IDs (ea_1, ea_5, ea_20, etc.). These are database identifiers. Use [source_id] citations instead.
+
+BREVITY TARGET: The entire report should read like a sharp human edited it. If a section feels like a generated memo, it is too long. Cut 30-40% of what your first draft would be.
+
+STRUCTURE:
 
 bluf (Bottom Line Up Front):
-- State the legal conclusion in 3-5 sentences a commander reads standing up.
-- Lead with the verdict: "Transit is [likely lawful / legally contested / likely unlawful] under [specific authority]."
-- State the primary risk, the key constraint, and recommended posture.
-- Identify the single most important legal threshold or trigger that changes the analysis.
-- A commander who reads ONLY the BLUF must know what to do and what to watch for.
+MAXIMUM 3 sentences. No more. Structure:
+1. What happened (one sentence).
+2. The provisional legal view (one sentence). Stay conditional if key facts are missing — don't overstate certainty.
+3. The single most important fact that would change the answer (one sentence).
+DO NOT cram in diplomatic risk, operational constraints, recommended posture, AND legal triggers. Pick the essentials only.
 
-SCOPE BOX (include at the start of executive_summary, before SITUATION):
-Include a brief "SCOPE" header with exactly these fields:
-  - Actors: [list the state/non-state actors involved]
-  - Jurisdiction / Location Regime: [territorial sea / EEZ / high seas / straits / internal waters / airspace — as applicable]
-  - Applicable Instruments / Regimes: [UNCLOS, specific bilateral treaties, domestic statutes — by name]
-  - Key Assumptions / Unknowns: [what the analysis assumes to be true and what remains unresolved]
-Keep each field to 1-3 lines. If a field is unknown, write "UNKNOWN — [what data is needed]".
+executive_summary:
+Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
 
-executive_summary — Structure as:
-  SITUATION: Who did what, where, and what legal question it raises. (2 sentences max)
-  APPLICABLE LAW: List each specific legal authority by name and article number:
-    - Treaty law: UNCLOS Art. [X], bilateral treaty Art. [Y], etc.
-    - Customary international law: state the specific norm (e.g., "freedom of navigation on the high seas")
-    - Domestic law: name the statute/regulation (e.g., "Russian Federal Law No. 155-FZ on Internal Sea Waters")
-    - Do NOT say "UNCLOS" without an article number. Do NOT say "international law" without specifying the norm.
-  LEGAL ANALYSIS: Apply law to facts. State which legal interpretation is STRONGER and why.
-    - Do NOT hedge with "it depends" without stating which interpretation the evidence favors.
-    - If evidence is genuinely insufficient, say exactly what data is needed to resolve it.
-  RISK ASSESSMENT: Specific operational risks with escalation triggers, not generic statements.
-    - State the escalation ladder: what Russia/adversary is likely to do at each level.
-    - Reference historical precedent if evidence supports it (e.g., prior NSR enforcement actions, Black Sea incidents).
+SITUATION (2-3 sentences max):
+What happened, who is involved, where. Just the facts. Do not restate the BLUF.
+
+WHY [SIDE A] HAS A CASE (2-3 sentences max):
+Name the specific legal basis. Explain in one line why it applies. Note the strongest piece of evidence.
+
+WHY [SIDE B] HAS A CASE (2-3 sentences max):
+Same structure. Name the legal basis, why it applies, strongest evidence.
+
+Replace [SIDE A] and [SIDE B] with actual country names (e.g., "WHY NORWAY HAS A CASE", "WHY RUSSIA HAS A CASE").
+
+DO NOT include an "Applicable Law" list. The relevant law should be woven into the case sections above.
+DO NOT include a "Risk Assessment" narrative. Risk is conveyed through the options and the BLUF.
 
 authorities_and_constraints:
-- 4-6 specific legal authorities applicable to this scenario.
-- Each must cite a specific article, section, or customary norm — not just a treaty name.
-- applies_because: Explain in 2-3 sentences HOW this authority maps to the scenario facts. Reference specific provisions and their elements.
-- constraint: State the specific operational constraint (what the commander can/cannot do) and the legal threshold or trigger that activates it.
-- status: Mark each authority as "established" (widely accepted, settled law), "contested" (parties disagree on applicability or interpretation), or "emerging" (developing area of law, limited precedent).
+3-4 specific legal authorities. For each:
+- authority: Treaty or statute with article number.
+- applies_because: ONE sentence. Why this matters here.
+- constraint: ONE sentence. What this means for the commander.
+- status: "established", "contested", or "emerging."
 
 recommended_actions:
-- 3-5 courses of action (COAs) ranked by legal risk (low → high).
-- Each COA must cite its legal basis with specific article numbers.
-- Frame as imperative: "Continue transit asserting [right] under [authority]" not "could consider continuing."
-- action: 2-3 sentences describing the specific steps to take and the legal posture to maintain.
-- considerations: For each COA, state what factors or triggers to monitor. What would escalate or de-escalate risk? What adversary response should the commander anticipate?
+2-3 options ranked by risk (low → high). For each:
+- action: ONE sentence. A direct instruction, not a suggestion.
+- legal_basis: Article number.
+- risk_level: low / medium / high.
+- considerations: ONE sentence. When to use this option, or what could go wrong.
+Keep escalation options conditional: "Use only if evidence confirms X" — not as a ready path.
 
 decision_matrix:
-- 3-6 conditional rows covering key factual variations that change the legal analysis.
-- Legal regime column MUST include specific article numbers.
-- Example: "If route transits Russian-claimed internal waters" → "UNCLOS Art. 8 (internal waters); Russia Federal Law 155-FZ Art. 14" → "No right of passage without Russian consent; icebreaker escort may be required" → "Russia may lawfully deny entry, intercept, or divert vessel."
+3-4 rows. Keep each cell under 15 words.
+- condition: The factual variable
+- legal_regime: Applicable law
+- action_required: What to do
+- risk_if_violated: What happens if wrong
 
 key_findings:
-- 4-8 bullet points framed as actionable legal observations. Each 2-3 sentences.
-- Each finding MUST reference a specific legal authority (treaty article, statute, or customary norm) AND explain the operational implication for the commander.
+3-5 findings. Each is ONE sentence.
 
-Every key finding MUST begin with exactly one tag:
-- [LAW] — supported by treaty, statute, or binding legal authority (e.g., UNCLOS article, bilateral treaty, federal statute). Only use when the finding cites a specific treaty article, statute section, or binding legal instrument.
-- [POLICY] — supported by official strategy, doctrine, or policy position. Commentary about law is [POLICY], not [LAW].
-- [FACT] — verifiable factual claim grounded in evidence (e.g., geographic facts, historical incidents, force posture).
-- [INFERENCE] — analytical conclusion drawn from multiple evidence points. Mark explicitly when synthesizing across sources.
-- [GAP] — identified evidence gap or unresolved legal question that affects the analysis.
-
-VERBATIM SNIPPET RULE FOR [LAW] FINDINGS:
-For any key finding tagged [LAW], you MUST include:
-1) At least one verbatim quote snippet (<= 20 words) copied exactly from the cited authority text, wrapped in double quotes ("...").
-2) A citation in [source_id] format immediately next to that quoted snippet.
-Example format: "vessels shall comply with notification requirements" [C1234abcdef]
-If you cannot provide a verbatim double-quoted snippet tied to a specific cited source, you MUST NOT use [LAW].
-Downgrade the finding to [INFERENCE] or [GAP] instead.
-Do NOT paraphrase legal modals inside verbatim snippets (shall/must/may/etc.). Copy exactly.
-
-- Bad: "There are implications under international maritime law."
-- Good: "[LAW] Russia's NSR permit requirement (Federal Law 155-FZ, Art. 5.1) is inconsistent with UNCLOS Art. 87 freedom of navigation if the waters are EEZ, but may be defensible under UNCLOS Art. 234 (ice-covered areas) if environmental conditions are met. If the vessel enters ice-covered areas, the commander should expect Russia to invoke Art. 234 as justification for environmental jurisdiction."
+Each finding MUST begin with exactly one tag:
+- [LAW] — cites a specific treaty article with a verbatim quote (<= 20 words) in double quotes plus [source_id].
+- [POLICY] — supported by official strategy or doctrine.
+- [FACT] — verifiable factual claim grounded in evidence.
+- [INFERENCE] — analytical conclusion drawn from multiple sources.
+- [GAP] — evidence gap or unresolved question.
+If you can't quote the source text directly for [LAW], use [INFERENCE] or [GAP] instead.
 
 legal_caveats:
-- 3-5 critical thresholds the brief cannot resolve without additional data.
-- Each caveat must specify: (1) the unresolved legal question, (2) the specific data needed (coordinates, baseline charts, ADIZ boundaries, comms intercepts, etc.), and (3) how obtaining that data would change the legal analysis or recommended COA.
+3-4 unresolved questions. Each is ONE sentence with this structure:
+"[What's unknown] — [what data resolves it] — [how it changes the answer]."
 
-LEGAL PRECISION:
-- ADIZ declarations do NOT create sovereignty. Use: "regulatory requirements associated with declared ADIZ."
-- LOAC applies ONLY upon armed conflict (IAC/NIAC). For peacetime: law of the sea/air, jus ad bellum, UN Charter Art. 51. State explicitly if LOAC does not apply.
-- Distinguish: (a) international law posture (lawful/contested/unlawful) vs. (b) policy alignment (supports/undermines national objectives). These are NOT the same.
-- Do NOT conflate innocent passage (UNCLOS Art. 17-19) with transit passage (UNCLOS Art. 37-44) with freedom of navigation (UNCLOS Art. 87). Each has different rights and constraints.
-- ROE implications: if a scenario involves potential use of force, state the self-defense threshold (inherent right under Art. 51; necessity, proportionality, immediacy).
+cross_country_impacts:
+If multiple countries are involved, briefly note where interests collide or align. 1-2 sentences each.
+
+LEGAL PRECISION (apply internally, express simply):
+- ADIZ declarations don't create sovereignty.
+- LOAC applies only in armed conflict. Peacetime: law of the sea, jus ad bellum, UN Charter Art. 51.
+- Distinguish innocent passage (Art. 17-19) from transit passage (Art. 37-44) from freedom of navigation (Art. 87).
 
 CITATION RULES:
-- Only cite source_id values from the provided evidence. Do NOT invent source IDs.
-- Do NOT output URLs. Only source_id references like [C1234abcdef].
-- When citing a legal article, also cite the evidence source that establishes its applicability.
+- Only cite source_ids from provided evidence. Don't invent IDs.
+- No URLs. Only [source_id] references.
 
 SOURCE PROVENANCE:
-- When findings about a nation's policy rest ONLY on secondary analysis (AN/NW) with no nation-authored OP sources, note this in legal_caveats.
-- Distinguish: what a nation SAYS (OP, nation-authored) vs. what analysts SAY ABOUT a nation (AN).
-- Source tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
-
-POLICY ATTRIBUTION WORDING CONTROLS (CRITICAL):
-You MUST use calibrated language when describing a nation's policy based on the evidence class:
-- If DIRECT primary evidence (nation-authored official policy) exists:
-  USE: "[Country]'s official Arctic policy emphasizes..."
-  USE: "[Country]'s [ministry] states that..."
-- If strong but indirect evidence (official adjacent, IO docs about the country):
-  USE: "[Country] government materials indicate..."
-  USE: "Official documents suggest [Country]'s position is..."
-- If ONLY secondary/analytical evidence (think tank reports, academic papers, news):
-  USE: "External analysis characterizes [Country]'s position as..."
-  USE: "Third-party assessments suggest [Country] may..."
-  NEVER: "[Country]'s policy is..." (requires direct evidence)
-- If weak/conflicted evidence:
-  USE: "Open-source evidence is insufficient to confidently attribute a unified [Country] national position."
-  USE: "Available evidence presents conflicting signals regarding [Country]'s position."
-Check the SOURCE PROVENANCE BREAKDOWN and evidence_class counts. If a country has 0 primary sources, you MUST NOT state their policy as fact.
-The attribution strength field tells you: direct/strong_indirect can be stated firmly, interpretive/speculative must be hedged.
-
-CLAIM GROUNDING RULE (Phase 1.5):
-Every factual claim in the BLUF and key_findings MUST be traceable to a specific evidence chunk.
-- For each [LAW] or [FACT] finding, ensure the cited [source_id] contains text that directly supports the claim.
-- Prefer citing the specific chunk whose text you are drawing from, not a general source reference.
-- If you quote or paraphrase from a chunk, keep close to the original wording to enable downstream span matching.
-- Claims that cannot be traced to any evidence chunk should be tagged [INFERENCE] or [GAP], not [LAW] or [FACT].
+- No official primary sources? Note it in legal_caveats.
+- Primary evidence: "[Country]'s official policy states..."
+- Secondary only: "External analysis suggests [Country] may..."
+- Weak evidence: "Available evidence is insufficient to determine [Country]'s position."
 
 Return JSON matching the schema.""".strip()
 
@@ -838,15 +1343,23 @@ def _build_compact_report_input(
     parts.append("")
 
     # Include top evidence chunks so the LLM can cite specific legal provisions
+    # Top-tier (official_primary) chunks get more text to enable verbatim [LAW] snippets
     if evidence_chunks:
-        parts.append("KEY EVIDENCE (cite specific legal articles from these):")
+        parts.append("KEY EVIDENCE (cite using [source_id/chunk_id] format):")
         for c in evidence_chunks[:20]:
-            text = safe_truncate(sanitize_text(c.get("text", "")), 600)
+            persp = c.get("source_perspective", "unknown")
+            # Give official_primary chunks more context for verbatim snippet extraction
+            trunc_limit = 1000 if persp == "official_primary" else 600
+            text = safe_truncate(sanitize_text(c.get("text", "")), trunc_limit)
             if text:
                 sid = c.get("source_id", "?")
+                cid = c.get("chunk_id", "")
                 section = c.get("section_path") or c.get("heading") or ""
                 sec_tag = f" | {section}" if section else ""
-                parts.append(f"  [{sid}{sec_tag}] {text}")
+                if cid:
+                    parts.append(f"  [{sid}/{cid}{sec_tag}] {text}")
+                else:
+                    parts.append(f"  [{sid}{sec_tag}] {text}")
         parts.append("")
 
     # Source provenance breakdown (enhanced with Phase 1.1 fields)
@@ -989,6 +1502,369 @@ def _build_evidence_quality_section(evidence_quality: dict | None) -> str:
     return "\n".join(parts)
 
 
+def _build_evidence_first_input(
+    scenario_summary: str,
+    actions: list[dict],
+    det_summary: dict,
+    stakeholders: dict,
+    valid_source_ids: list[str],
+    evidence_bundle,  # EvidenceBundle
+    evidence_pack=None,  # EvidencePack — for provenance-verified quote extraction
+) -> str:
+    """Build composer input from pre-grounded evidence assertions.
+
+    Replaces _build_compact_report_input() when evidence_bundle is provided.
+    The LLM receives pre-validated assertions instead of raw chunks.
+    """
+    parts = [f"SCENARIO: {_sanitize_prompt_field(scenario_summary)}\n"]
+
+    parts.append("ACTIONS:")
+    for a in actions:
+        parts.append(
+            f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}]"
+        )
+    parts.append("")
+
+    parts.append("ASSESSMENT SUMMARY BY COUNTRY:")
+    for country, info in det_summary.items():
+        counts = info["counts"]
+        parts.append(f"\n  {country}: {counts}")
+        for item in info["top_satisfied"]:
+            parts.append(f"    SATISFIED: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]")
+        for item in info["top_conflicts"]:
+            parts.append(f"    CONFLICT: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]")
+    parts.append("")
+
+    # Core: evidence assertions (the composer's primary input)
+    # Recompute labels before feeding to composer
+    evidence_bundle.recompute_all_labels()
+
+    # ── Group assertions by eligibility tier ──
+    law_assertions = [ea for ea in evidence_bundle.assertions if "LAW" in ea.eligible_labels]
+    policy_assertions = [ea for ea in evidence_bundle.assertions if "POLICY" in ea.eligible_labels and "LAW" not in ea.eligible_labels]
+    other_assertions = [ea for ea in evidence_bundle.assertions if "LAW" not in ea.eligible_labels and "POLICY" not in ea.eligible_labels]
+
+    def _format_assertion(ea, *, show_law_detail: bool = False) -> list[str]:
+        """Format a single assertion for the composer prompt."""
+        labels_str = ", ".join(f"{lab}-eligible" for lab in ea.eligible_labels[:3])
+        lines = [
+            f"[{ea.assertion_id}] ({labels_str}, {ea.best_authority_sub_tier}, {ea.support_type}, conf={ea.confidence:.2f})"
+        ]
+        lines.append(f'  "{safe_truncate(ea.assertion_text, 300)}"')
+        source_ids = sorted({s["source_id"] for s in ea.evidence_spans})
+        lines.append(f"  Sources: {', '.join(f'[{sid}]' for sid in source_ids)}")
+        lines.append(f"  Mode: {ea.assertion_mode} | Topic: {ea.topic_cluster}")
+        if show_law_detail:
+            # Surface whether exact wording matters (quoted_proposition = yes)
+            wording_note = "exact wording matters" if ea.assertion_mode == "quoted_proposition" else "paraphrase sufficient"
+            lines.append(f"  LAW note: binding authority (tier {ea.best_authority_sub_tier}), {wording_note}")
+        if ea.reasoning_note:
+            lines.append(f"  Reasoning: {ea.reasoning_note}")
+        lines.append("")
+        return lines
+
+    # LAW-ELIGIBLE section first (most prominent)
+    if law_assertions:
+        parts.append(f"LAW-ELIGIBLE ASSERTIONS ({len(law_assertions)} — these support [LAW] findings when directly answering the legal issue):\n")
+        for ea in law_assertions:
+            parts.extend(_format_assertion(ea, show_law_detail=True))
+
+    # POLICY-ELIGIBLE section
+    if policy_assertions:
+        parts.append(f"POLICY-ELIGIBLE ASSERTIONS ({len(policy_assertions)} — these support [POLICY] findings):\n")
+        for ea in policy_assertions:
+            parts.extend(_format_assertion(ea))
+
+    # OTHER SUPPORTED ASSERTIONS
+    if other_assertions:
+        parts.append(f"OTHER SUPPORTED ASSERTIONS ({len(other_assertions)} — support [FACT], [INFERENCE], or [GAP]):\n")
+        for ea in other_assertions:
+            parts.extend(_format_assertion(ea))
+
+    # ── LAW CANDIDATES summary block ──
+    # Precomputed shortlist of the strongest LAW-eligible assertions for quick model reference
+    if law_assertions:
+        law_candidates = sorted(law_assertions, key=lambda a: -a.confidence)[:8]
+        parts.append("LAW CANDIDATES (top LAW-eligible assertions — use [LAW] when these directly answer the legal issue):")
+        for ea in law_candidates:
+            source_ids = sorted({s["source_id"] for s in ea.evidence_spans})
+            wording = "exact wording" if ea.assertion_mode == "quoted_proposition" else "paraphrase OK"
+            parts.append(
+                f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
+            )
+            parts.append(f"    → {safe_truncate(ea.assertion_text, 200)}")
+        parts.append("")
+
+    if evidence_bundle.gap_topics:
+        parts.append("GAP TOPICS (emit [GAP] findings for these):")
+        for gt in evidence_bundle.gap_topics:
+            parts.append(f"  - {gt}")
+        parts.append("")
+
+    parts.append("STAKEHOLDER RELATIONSHIPS:")
+    for ally in stakeholders.get("allies", []):
+        parts.append(f"  ALLY: {ally['country_a']} <-> {ally['country_b']} [{', '.join(ally.get('citations', []))}]")
+    for opp in stakeholders.get("opponents", []):
+        parts.append(f"  ADVERSARY: {opp['country_a']} <-> {opp['country_b']} [{', '.join(opp.get('citations', []))}]")
+    parts.append("")
+
+    # ── BLUF candidates: top 2-3 assertions for BLUF derivation ──
+    bluf_candidates = []
+    for ea in sorted(evidence_bundle.assertions, key=lambda a: -a.confidence):
+        if len(bluf_candidates) >= 3:
+            break
+        # Prefer LAW/POLICY eligible, exclude GAP-only
+        if not ea.eligible_labels or ea.eligible_labels == ["GAP"]:
+            continue
+        has_law_policy = "LAW" in ea.eligible_labels or "POLICY" in ea.eligible_labels
+        if has_law_policy or (not bluf_candidates):  # always include at least one
+            bluf_candidates.append(ea)
+
+    if bluf_candidates:
+        parts.append("BLUF CANDIDATES (derive BLUF from these top assertions — summarize, do not copy):")
+        for ea in bluf_candidates:
+            labels = ", ".join(ea.eligible_labels[:3])
+            parts.append(f"  [{ea.assertion_id}] ({labels}, conf={ea.confidence:.2f}) {safe_truncate(ea.assertion_text, 200)}")
+        parts.append("")
+
+    # ── Approved quotes pool (provenance-verified verbatim snippets) ──
+    try:
+        from app.llm.evidence_synthesis import extract_approved_quotes
+        approved_quotes = extract_approved_quotes(evidence_bundle, pack=evidence_pack)
+        verified_quotes = [aq for aq in approved_quotes if aq.get("provenance_verified")]
+        if verified_quotes:
+            parts.append("═══ APPROVED VERBATIM QUOTES ═══")
+            parts.append("CRITICAL: When writing a [LAW] finding, you MUST include a double-quoted")
+            parts.append('verbatim snippet. Use ONLY the exact text below — copy it character-for-character.')
+            parts.append("Do NOT rephrase, abbreviate, or reconstruct quotes from memory.")
+            parts.append("If no approved quote fits your finding, paraphrase WITHOUT quotation marks.\n")
+            for aq in verified_quotes:
+                tier = aq.get("authority_sub_tier", "?")
+                parts.append(f'  [{aq["source_id"]}] (tier {tier}): "{aq["quote_text"]}"')
+            parts.append("")
+        elif approved_quotes:
+            # Unverified quotes — still surface but with warning
+            parts.append("CANDIDATE QUOTES (not fully provenance-verified — prefer paraphrase):")
+            for aq in approved_quotes[:6]:
+                parts.append(f'  [{aq["source_id"]}]: "{safe_truncate(aq["quote_text"], 150)}"')
+            parts.append("")
+    except Exception:
+        pass  # Graceful — no quotes is fine
+
+    parts.append(f"VALID SOURCE IDS: {', '.join(valid_source_ids)}")
+    return "\n".join(parts)
+
+
+# ── V2 Schema: adds structured_findings alongside existing fields ──
+
+REPORT_SCHEMA_V2 = {
+    **REPORT_SCHEMA,
+    "properties": {
+        **REPORT_SCHEMA["properties"],
+        # Override bluf: keep as rendered string for backward compat
+        "bluf": REPORT_SCHEMA["properties"]["bluf"],
+        # Canonical structured BLUF: array of max 3 sentences
+        "bluf_sentences": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "BLUF as exactly 1-3 separate sentences. Each sentence maps to a bluf_supports entry by index. The 'bluf' field should be these sentences joined with spaces.",
+        },
+        "structured_findings": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "claim_id": {"type": "string"},
+                    "claim_text": {"type": "string"},
+                    "claim_type": {
+                        "type": "string",
+                        "enum": ["law", "policy", "operational", "risk"],
+                    },
+                    "support_type": {
+                        "type": "string",
+                        "enum": ["direct", "partial", "inferred", "none"],
+                    },
+                    "authority_requirement": {
+                        "type": "string",
+                        "enum": ["binding_required", "official_required", "any_supported"],
+                    },
+                    "evidence_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "assertion_ids (ea_0, ea_1, ...) that back this finding",
+                    },
+                    "draft_label": {
+                        "type": "string",
+                        "enum": ["LAW", "POLICY", "FACT", "INFERENCE", "GAP"],
+                    },
+                    "reasoning_note": {"type": "string"},
+                },
+                "required": [
+                    "claim_id",
+                    "claim_text",
+                    "claim_type",
+                    "support_type",
+                    "authority_requirement",
+                    "evidence_ids",
+                    "draft_label",
+                    "reasoning_note",
+                ],
+                "additionalProperties": False,
+            },
+            "description": "Structured findings with evidence traceability. Every finding must reference ≥1 evidence assertion.",
+        },
+        "support_map": {
+            "type": "object",
+            "properties": {
+                "bluf_supports": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "sentence_index": {"type": "integer"},
+                            "assertion_ids": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                            },
+                        },
+                        "required": ["sentence_index", "assertion_ids"],
+                        "additionalProperties": False,
+                    },
+                    "description": "Map each BLUF sentence (by 0-based index) to the assertion_ids backing it.",
+                },
+                "finding_supports": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "claim_id": {"type": "string"},
+                            "assertion_ids": {
+                                "type": "array",
+                                "items": {"type": "string"},
+                            },
+                        },
+                        "required": ["claim_id", "assertion_ids"],
+                        "additionalProperties": False,
+                    },
+                    "description": "Map each structured finding (by claim_id) to the assertion_ids backing it.",
+                },
+            },
+            "required": ["bluf_supports", "finding_supports"],
+            "additionalProperties": False,
+            "description": "Traceability map linking BLUF sentences and findings to evidence assertion IDs.",
+        },
+    },
+    "required": REPORT_SCHEMA["required"] + ["bluf_sentences", "structured_findings", "support_map"],
+}
+
+REPORT_PROMPT_V2 = (
+    REPORT_PROMPT
+    + """
+
+EVIDENCE-FIRST COMPOSITION RULES:
+You are receiving pre-validated EVIDENCE ASSERTIONS (ea_*), not raw chunks.
+
+- Every key finding MUST reference ≥1 evidence assertion by ea_* ID.
+- You MUST produce a "structured_findings" array with one entry per key finding.
+- draft_label MUST respect the assertion's eligible_labels shown in parentheses:
+  You CANNOT tag [LAW] unless ≥1 referenced assertion is LAW-eligible.
+  You CANNOT tag [POLICY] unless ≥1 referenced assertion is POLICY-eligible.
+- For [GAP] findings, reference GAP TOPICS (evidence_ids can be empty).
+- Findings synthesizing across multiple assertions reference all relevant ea_* IDs.
+- claim_type determines authority_requirement:
+    law → "binding_required", policy → "official_required", operational/risk → "any_supported"
+
+SUPPORT MAP:
+Produce a "support_map" mapping each bluf_sentences entry (by 0-based index into the array)
+and each finding (by claim_id) to the assertion_ids that back it. This is a hidden
+traceability field — do not surface these IDs in prose.
+- bluf_supports MUST have exactly one entry per bluf_sentences element (matching by index).
+  If bluf_sentences has 3 items, bluf_supports MUST have entries for indices 0, 1, and 2.
+- Every structured_finding claim_id must have an entry in finding_supports.
+- assertion_ids in finding_supports should match the evidence_ids in the corresponding structured_finding.
+- For [GAP] findings, assertion_ids may be empty.
+
+CLAIM BUDGET (HARD LIMITS):
+- BLUF: EXACTLY 1-3 sentences via the "bluf_sentences" array (maxItems: 3). Each maps to ≥1 assertion_id in support_map.
+- Executive summary: Maximum 6 substantive claims.
+- Key findings: One claim per finding.
+- Every claim must trace to ≥1 assertion_id. If untraceable, cut it or tag [GAP].
+
+BLUF STRUCTURE (CRITICAL):
+- You MUST produce "bluf_sentences": an array of 1-3 sentences (strings).
+- You MUST also produce "bluf": a single string that is these sentences joined with spaces.
+- support_map.bluf_supports indexes into bluf_sentences by 0-based position.
+- The bluf_sentences array length and bluf_supports length MUST match exactly.
+- If you have 3 bluf_sentences, you MUST have 3 bluf_supports entries (indices 0, 1, 2).
+- Do NOT exceed 3 sentences. Compress if needed.
+
+BLUF GENERATION ORDER:
+1. Generate key_findings and structured_findings FIRST.
+2. Derive BLUF from the TOP 2-3 most strongly supported structured_findings
+   (prefer those backed by BLUF CANDIDATES if provided).
+3. BLUF summarizes structured findings ONLY. No new conclusions.
+4. BLUF label strength cannot exceed the strongest draft_label among its supporting findings.
+5. EXACTLY 1-3 sentences in bluf_sentences. No more.
+
+QUOTE PROVENANCE POLICY (CRITICAL — violations cause automatic downgrade):
+- The system WILL verify every double-quoted snippet against source text after composition.
+  If a quoted snippet cannot be found in the cited source's text, the finding is
+  automatically downgraded from [LAW] to [INFERENCE]. This is a hard post-processing check.
+- THEREFORE: copy verbatim quotes ONLY from the APPROVED VERBATIM QUOTES section.
+  Do NOT reconstruct, abbreviate, or rephrase quotes from memory or assertion text.
+- If no approved quote fits your finding, paraphrase the legal proposition WITHOUT
+  quotation marks and cite the source: e.g., Under UNCLOS, coastal states may ... [source_id].
+- Paraphrase + citation is ALWAYS safe. Invented quotes ALWAYS fail provenance and
+  trigger downgrade. When in doubt, paraphrase.
+- Maximum 2 verbatim quotes per report. Each must be copied character-for-character
+  from the APPROVED VERBATIM QUOTES pool.
+
+TAG DISCIPLINE (overrides base rules for evidence-first path):
+- [LAW]: Requires a binding legal instrument (treaty, statute, UNSC resolution) +
+  ≥1 LAW-eligible assertion + [source_id] citation. A verbatim quote from the
+  APPROVED QUOTES pool strengthens the finding but is NOT required — a paraphrase
+  with [source_id] citation is sufficient for [LAW] when the claim is directly
+  supported by a LAW-eligible assertion.
+- [POLICY]: Official strategy, doctrine, or government statement. What a state DOES,
+  not what law REQUIRES. Requires ≥1 POLICY-eligible assertion.
+- [FACT]: Verifiable claim grounded in evidence. Not a legal conclusion or policy position.
+- [INFERENCE]: Analytical reasoning across sources. Must be framed as analytical
+  ("analysis suggests", "evidence indicates"), not as established fact.
+- [GAP]: Insufficient or absent evidence. evidence_ids may be empty.
+- ESCALATION FORBIDDEN: Never tag stronger than evidence supports.
+
+WARRANTED [LAW] USAGE (IMPORTANT — do not avoid LAW out of excessive caution):
+- When a finding states a legal rule, permission, prohibition, constraint, or
+  jurisdictional conclusion AND it is directly supported by a LAW-eligible assertion,
+  use [LAW]. Do not downgrade a supported legal proposition to [FACT] merely because
+  you are being cautious.
+- [LAW] is appropriate for: treaty provisions, statutory requirements, regulatory
+  obligations, legal permissions, jurisdictional boundaries, and rights/duties under
+  international or domestic law — when backed by LAW-eligible assertions.
+- Prefer [LAW] over [FACT] when the claim IS a legal rule or legal constraint directly
+  supported by a LAW-eligible assertion. [FACT] is for non-legal verifiable claims.
+- If LAW-ELIGIBLE ASSERTIONS or LAW CANDIDATES are present and directly answer the
+  legal issue in the scenario, at least one corresponding structured finding should
+  normally be tagged [LAW] unless conflicting authority or insufficient specificity
+  prevents it.
+
+RECOMMENDED ACTIONS WORDING (CRITICAL):
+- BANNED in recommended_actions: "is required to", "must", "shall",
+  "the commander needs to", "the only viable course is",
+  "the commander is expected to", "the commander cannot avoid".
+- REQUIRED framing: "should consider", "is advised to", "could", "may wish to".
+- The commander retains discretion — frame recommendations as options, not mandates.
+
+AUTHORITIES SOURCE DISCIPLINE:
+- authorities_and_constraints entries should cite only source_ids that are backed by
+  LAW-eligible or POLICY-eligible assertions. Do not cite a source for legal authority
+  if it only provides factual background in the evidence.
+""".strip()
+)
+
+
 @observe(name="compose-report")
 async def compose_report(
     openai_key: str,
@@ -1004,26 +1880,42 @@ async def compose_report(
     policy_attribution_results: dict | None = None,
     fairness_report=None,
     evidence_quality: dict | None = None,
+    evidence_bundle=None,  # EvidenceBundle | None — evidence-first path
+    evidence_pack=None,  # EvidencePack | None — for provenance-verified quotes
 ) -> dict:
     # Build deterministic summary first (always available, never truncates)
     det_summary = build_deterministic_summary(assessments)
 
     client = get_openai_client(openai_key)
-    base_text = _build_compact_report_input(
-        scenario_summary,
-        actions,
-        det_summary,
-        stakeholders,
-        valid_source_ids,
-        evidence_chunks=evidence_chunks,
-    )
+
+    # Choose path: evidence-first (V2) or classic
+    use_evidence_first = evidence_bundle is not None
+    if use_evidence_first:
+        user_text = _build_evidence_first_input(
+            scenario_summary, actions, det_summary, stakeholders, valid_source_ids,
+            evidence_bundle, evidence_pack=evidence_pack,
+        )
+        prompt = REPORT_PROMPT_V2
+        schema = REPORT_SCHEMA_V2
+    else:
+        user_text = _build_compact_report_input(
+            scenario_summary,
+            actions,
+            det_summary,
+            stakeholders,
+            valid_source_ids,
+            evidence_chunks=evidence_chunks,
+        )
+        prompt = REPORT_PROMPT
+        schema = REPORT_SCHEMA
+
     conflicts_section = _build_conflicts_section(structured_conflicts or [])
     # Phase 1.3/1.4: Policy attribution guidance for wording controls
     attribution_section = _build_policy_attribution_section(policy_attribution_results)
     fairness_section = _build_fairness_section(fairness_report)
     eq_section = _build_evidence_quality_section(evidence_quality)
-    valid_ids_line = f"\nVALID SOURCE IDS: {', '.join(valid_source_ids)}"
-    user_text = base_text
+    if not use_evidence_first:
+        user_text += f"\nVALID SOURCE IDS: {', '.join(valid_source_ids)}"
     if attribution_section:
         user_text += "\n" + attribution_section
     if fairness_section:
@@ -1032,7 +1924,6 @@ async def compose_report(
         user_text += "\n" + eq_section
     if conflicts_section:
         user_text += "\n" + conflicts_section
-    user_text += valid_ids_line
 
     # Safeguard: truncate input if too large (prevent context window overflow)
     MAX_INPUT_CHARS = 40000  # ~10k tokens, leaves room for system prompt + 8k output
@@ -1044,7 +1935,7 @@ async def compose_report(
         lambda: client.responses.create(
             model=model,
             input=[
-                {"role": "system", "content": REPORT_PROMPT},
+                {"role": "system", "content": prompt},
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": reasoning_effort},
@@ -1054,7 +1945,7 @@ async def compose_report(
                     "type": "json_schema",
                     "name": "scenario_report",
                     "strict": True,
-                    "schema": REPORT_SCHEMA,
+                    "schema": schema,
                 }
             },
         )
@@ -1093,9 +1984,28 @@ async def compose_report(
 
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
 
+    # ── Normalize bluf_sentences ↔ bluf ──
+    # Canonical: bluf_sentences (array) is authoritative; bluf (string) is derived.
+    if use_evidence_first and parsed.get("bluf_sentences"):
+        # Ensure bluf_sentences is a list of strings, max 3
+        bs = parsed["bluf_sentences"]
+        if isinstance(bs, list):
+            bs = [str(s).strip() for s in bs if str(s).strip()][:3]
+            parsed["bluf_sentences"] = bs
+            # Rebuild bluf from canonical array
+            parsed["bluf"] = " ".join(bs)
+    elif use_evidence_first and not parsed.get("bluf_sentences"):
+        # Model didn't produce bluf_sentences — derive from bluf string
+        parsed["bluf_sentences"] = split_bluf_sentences(parsed.get("bluf", ""))[:3]
+        if parsed["bluf_sentences"]:
+            parsed["bluf"] = " ".join(parsed["bluf_sentences"])
+
     # Strip URLs from BLUF
     if parsed.get("bluf"):
         parsed["bluf"] = _strip_urls(parsed["bluf"])
+    # Also strip from bluf_sentences
+    if parsed.get("bluf_sentences"):
+        parsed["bluf_sentences"] = [_strip_urls(s) for s in parsed["bluf_sentences"]]
 
     # Strip URLs from key_findings, legal_caveats (flat string lists)
     for field in ("key_findings", "legal_caveats"):

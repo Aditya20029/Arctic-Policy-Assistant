@@ -1,0 +1,232 @@
+"""
+Retrieval orchestration extracted from app.scenario_pipeline.
+
+Contains the multi-source evidence retrieval pipeline:
+objectives + curated (multi-vector) + web + relationship queries.
+"""
+
+import asyncio
+import logging
+
+from langfuse import observe
+
+from app.config import (
+    CURATED_DB_PATH,
+    SCENARIO_MAX_CHUNKS,
+    SCENARIO_TIMEOUT_S,
+    MAX_WEB_QUERIES,
+    load_allowlist_domains,
+)
+from app.evidence import EvidencePack, merge_packs
+from app.retrievers.curated_sqlite import curated_retrieve
+from app.retrievers.objectives_sqlite import retrieve_objectives
+from app.retrievers.relationships import get_relationship_queries
+from app.retrievers.objective_web_search import objective_aware_web_search
+from app.retrievers.multi_query_web import multi_query_web_search
+from app.retrievers.web_search import get_web_api_key
+from app.text_utils import sanitize_chunk
+
+logger = logging.getLogger(__name__)
+
+
+def _infer_query_type(scenario_summary: str) -> str | None:
+    """Quick heuristic to infer query_type for cascade thresholds.
+
+    This runs before curated retrieval (which does full constraint extraction),
+    so we use simple keyword matching for the cascade search policy.
+    """
+    lower = scenario_summary.lower()
+    legal_kw = ["treaty", "law", "statute", "regulation", "convention", "unclos", "ilo 169",
+                 "legal", "jurisdiction", "sovereignty", "territorial"]
+    news_kw = ["breaking", "reported", "news", "media reports", "according to reports"]
+    if any(kw in lower for kw in legal_kw):
+        return "legal_provision"
+    if any(kw in lower for kw in news_kw):
+        return "news"
+    return "factual"
+
+
+def _tier1_density(pack: EvidencePack) -> float:
+    """Fraction of sources with tier-1 authority (1A or 1B)."""
+    if not pack.sources:
+        return 0.0
+    tier1 = sum(1 for s in pack.sources if getattr(s, "authority_sub_tier", None) in ("1A", "1B"))
+    return tier1 / len(pack.sources)
+
+
+def _web_quality_guard(
+    curated_pack: EvidencePack,
+    merged_pack: EvidencePack,
+    web_pack: EvidencePack,
+) -> tuple[EvidencePack, bool]:
+    """Suppress web results if they significantly dilute tier-1 evidence density.
+
+    Returns (pack_to_use, was_suppressed).
+    Suppression triggers when:
+    - Curated tier-1 density is already strong (>= 0.5)
+    - AND web dilutes it by more than 20 percentage points
+    """
+    curated_density = _tier1_density(curated_pack)
+    merged_density = _tier1_density(merged_pack)
+    dilution = curated_density - merged_density
+
+    if curated_density >= 0.5 and dilution > 0.20:
+        logger.info(
+            f"  ├ Web quality guard: SUPPRESSED — tier-1 density "
+            f"{curated_density:.0%} → {merged_density:.0%} (dilution={dilution:.0%})"
+        )
+        return curated_pack, True
+
+    if dilution > 0:
+        logger.info(
+            f"  ├ Web quality guard: OK — tier-1 density "
+            f"{curated_density:.0%} → {merged_density:.0%} (dilution={dilution:.0%}, within tolerance)"
+        )
+    return merged_pack, False
+
+
+@observe(name="retrieve-scenario-evidence")
+async def retrieve_scenario_evidence(
+    search_query: str,
+    scenario_summary: str,
+    actions: list[dict],
+    countries: list[str],
+    use_web: bool,
+) -> tuple[list, EvidencePack]:
+    """Shared retrieval pipeline: objectives + curated (multi-vector) + web + relationship queries."""
+
+    async def get_objectives():
+        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
+
+    # Multi-vector query decomposition
+    sub_queries = [search_query]
+    if len(actions) >= 2:
+        for action in actions[:5]:
+            action_text = action.get("action", "")
+            if action_text and len(action_text) > 15:
+                sub_q = f"{scenario_summary} {action_text}"
+                if sub_q != search_query:
+                    sub_queries.append(sub_q)
+
+    # Relationship-aware retrieval
+    try:
+        rel_queries = get_relationship_queries(CURATED_DB_PATH, countries, max_queries=3)
+        if rel_queries:
+            sub_queries.extend(rel_queries)
+            logger.info(f"  ├ Relationship queries: {len(rel_queries)} added")
+    except Exception as e:
+        logger.debug("Relationship query expansion failed (non-fatal): %s", e)
+
+    async def get_curated(q: str, k: int):
+        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
+
+    main_k = SCENARIO_MAX_CHUNKS
+    sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
+
+    obj_task = asyncio.create_task(get_objectives())
+    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
+    for sq in sub_queries[1:]:
+        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
+
+    web_task = None
+    if use_web:
+        allowlist = load_allowlist_domains()
+        web_task = asyncio.create_task(
+            asyncio.wait_for(
+                multi_query_web_search(
+                    scenario_summary, actions, countries, allowlist, get_web_api_key(),
+                    country_filter=countries,
+                    query_type=_infer_query_type(scenario_summary),
+                ),
+                timeout=SCENARIO_TIMEOUT_S * 0.5,
+            )
+        )
+
+    try:
+        objectives = await obj_task
+    except Exception as e:
+        logger.warning(f"  ├ Objectives retrieval failed: {e}")
+        objectives = []
+
+    curated_results = await asyncio.gather(*curated_tasks, return_exceptions=True)
+    curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={})
+    for i, result in enumerate(curated_results):
+        if isinstance(result, Exception):
+            logger.warning(f"  ├ Curated sub-query {i} failed: {result}")
+            continue
+        curated_pack = merge_packs(curated_pack, result)
+
+    if len(sub_queries) > 1:
+        logger.info(f"  ├ Multi-query: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks")
+
+    pack = curated_pack
+    web_pack = None
+    _web_diag: dict = {
+        "web_requested": use_web,
+        "web_used": False,
+        "web_source_count": 0,
+        "web_chunk_count": 0,
+        "quality_guard_suppressed": False,
+        "quality_guard_reason": None,
+        "curated_tier1_density": round(_tier1_density(curated_pack), 3),
+        "merged_tier1_density": None,
+    }
+    if web_task:
+        try:
+            web_pack = await web_task
+            pack = merge_packs(curated_pack, web_pack)
+            _web_diag["web_used"] = True
+            _web_diag["web_source_count"] = len(web_pack.sources)
+            _web_diag["web_chunk_count"] = len(web_pack.chunks)
+            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
+        except Exception as e:
+            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
+
+    # ── Retrieval quality guard: suppress web if it dilutes tier-1 evidence ──
+    if web_pack and web_pack.chunks and curated_pack.chunks:
+        pack, _suppressed = _web_quality_guard(curated_pack, pack, web_pack)
+        _web_diag["merged_tier1_density"] = round(_tier1_density(pack), 3)
+        if _suppressed:
+            _web_diag["quality_guard_suppressed"] = True
+            _web_diag["quality_guard_reason"] = "tier1_dilution"
+            _web_diag["web_used"] = False
+            # Reset web_pack so objective-aware web search is also skipped
+            web_pack = None
+
+    # Objective-aware web search -- runs AFTER curated+web merge (needs both objectives and evidence)
+    # but with a tighter timeout since it's supplemental
+    # Skip if web was suppressed by quality guard (web_pack is None)
+    if use_web and web_pack is not None and objectives and pack.chunks:
+        try:
+            obj_dicts = [
+                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text} for o in objectives
+            ]
+            _ev_persp_map = {s.source_id: s.source_perspective for s in pack.sources}
+            ev_dicts = [
+                {
+                    "source_id": c.source_id,
+                    "text": sanitize_chunk(c.text),
+                    "source_perspective": _ev_persp_map.get(c.source_id, "unknown"),
+                }
+                for c in pack.chunks
+            ]
+            obj_web_pack = await asyncio.wait_for(
+                objective_aware_web_search(
+                    obj_dicts,
+                    ev_dicts,
+                    load_allowlist_domains(),
+                    get_web_api_key(),
+                    max_queries=min(MAX_WEB_QUERIES, 2),
+                ),
+                timeout=SCENARIO_TIMEOUT_S * 0.25,
+            )
+            if obj_web_pack.chunks:
+                pack = merge_packs(pack, obj_web_pack)
+                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
+        except Exception as e:
+            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
+
+    # ── Attach web policy diagnostics to pack ──
+    pack.diagnostics["web_policy"] = _web_diag
+
+    return objectives, pack

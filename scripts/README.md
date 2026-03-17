@@ -49,6 +49,9 @@ python scripts/full_ingest.py --skip-embed --skip-obj
 | Script | Purpose |
 |--------|---------|
 | `evaluate_scenarios.py` | Run scenario eval suite from `eval/scenario_eval.jsonl` against the live `/scenario/analyze` endpoint. |
+| `eval_phase_e.py` | **Phase E evaluation** — 25-scenario benchmark testing 6 evidence-first pipeline success criteria (EF routing, fallback rate, support coverage, BLUF support, authority violations, LAW findings). |
+| `compare_web_ab.py` | **Web A/B comparison** — controlled 25-scenario comparison of web-on vs web-off, producing quality metrics, retrieval composition, per-scenario verdicts, and latency analysis. |
+| `run_arm_b.py` | Run Arm B (web-enabled) of the A/B evaluation and save raw results to `data/eval/web_ab_arm_b_raw.json`. Takes ~60 min for 25 scenarios. |
 
 ## Incremental Update (add new sources)
 
@@ -62,6 +65,14 @@ python scripts/full_ingest.py --skip-embed --skip-obj
 - Local docs: `data/docx/` — PDFs, DOCX, TXT, HTML
 - Country tagging: `_URL_COUNTRY_PATTERNS` + `_TITLE_COUNTRY_PATTERNS` in `ingest_curated.py`
 
+## Evaluation Data (in `data/eval/`)
+
+| File | Description |
+|------|-------------|
+| `evaluation_progression.md` | 4-phase progression table (Pre-B1 → Post-B3 → Post-F → Post-G) with metrics and key findings |
+| `web_ab_comparison.json` | Full A/B comparison results with per-arm metrics and per-scenario details |
+| `web_ab_arm_b_raw.json` | Raw Arm B (web-enabled) results for 25 scenarios |
+
 ## Legacy Scripts (in `scripts/legacy/`)
 
-Archived one-off scripts from early development. Not part of the pipeline.3
+Archived one-off scripts from early development. Not part of the pipeline.

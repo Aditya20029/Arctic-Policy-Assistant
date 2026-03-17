@@ -2,10 +2,13 @@
 Lookup evidence-backed relationships between countries from the relationships table.
 """
 
+import logging
 import os
 import sqlite3
 from dataclasses import dataclass
 from typing import List
+
+logger = logging.getLogger(__name__)
 
 from app.text_utils import sanitize_text
 
@@ -64,7 +67,8 @@ def lookup_relationships(
             """,
             (*norm, *norm),
         ).fetchall()
-    except Exception:
+    except Exception as e:
+        logger.warning("relationships query failed (returning empty): %s", e)
         return []
 
     return [

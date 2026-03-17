@@ -117,6 +117,14 @@ _EVIDENCE_CLASS_BOOST: dict[str, float] = {
     "secondary": 0.0,
 }
 
+# Boost by authority sub-tier (Phase 5: tier-aware retrieval)
+_SUB_TIER_BOOST: dict[str, float] = {
+    "1A": 0.08,   # binding/formal authority (treaty, statute, strategy)
+    "1B": 0.03,   # official but non-binding (press release, fact sheet)
+    "2": 0.0,     # think tank / academic
+    "3": -0.02,   # generic web
+}
+
 # Boost by publisher_type
 _PUBLISHER_TYPE_BOOST: dict[str, float] = {
     "government_ministry": 0.05,
@@ -162,6 +170,11 @@ def score_source_quality_extended(source) -> float:
     base += _POSITION_STRENGTH_BOOST.get(position_strength, 0.0)
     base += _EVIDENCE_CLASS_BOOST.get(evidence_class, 0.0)
     base += _PUBLISHER_TYPE_BOOST.get(publisher_type, 0.0)
+
+    # Authority sub-tier boost (Phase 5)
+    sub_tier = getattr(source, "authority_sub_tier", None)
+    if sub_tier:
+        base += _SUB_TIER_BOOST.get(sub_tier, 0.0)
 
     return max(0.0, min(1.0, base))
 

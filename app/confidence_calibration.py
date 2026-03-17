@@ -71,7 +71,7 @@ class CalibrationReport:
 
 def _is_positive_verdict(verdict: str) -> bool:
     """Define what counts as a 'positive' (confident-should-be-high) verdict."""
-    return verdict in ("SATISFIED", "CONFLICT")
+    return verdict in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")
 
 
 def compute_calibration(assessments: list[dict[str, Any]]) -> CalibrationReport:

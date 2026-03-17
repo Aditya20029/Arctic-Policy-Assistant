@@ -1,4 +1,4 @@
-.PHONY: test lint run ingest embed objectives docker-up docker-down docker-logs docker-health smoke clean
+.PHONY: test lint run ingest embed objectives docker-up docker-down docker-logs docker-health smoke eval-ef eval-web-ab eval-scenarios clean
 
 # ── Development ──
 test:
@@ -94,6 +94,16 @@ smoke:
 	@echo "══════════════════════════════════════"
 	@echo "  ✓ Smoke test complete"
 	@echo "══════════════════════════════════════"
+
+# ── Evaluation ──
+eval-ef:
+	python scripts/eval_phase_e.py
+
+eval-web-ab:
+	python scripts/compare_web_ab.py
+
+eval-scenarios:
+	python scripts/evaluate_scenarios.py --url http://localhost:8000 --input eval/scenario_eval.jsonl
 
 # ── Cleanup ──
 clean:

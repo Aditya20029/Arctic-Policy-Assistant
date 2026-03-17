@@ -62,6 +62,14 @@ jobs:
         run: |
           python -m pytest tests/ -v --tb=short --cov=app --cov-report=term-missing
 
+      - name: Validate eval golden data
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+          OPENAI_API_KEY: "sk-test-placeholder"
+          EXA_API_KEY: "exa-test-placeholder"
+        run: |
+          python -m pytest tests/test_eval_data.py -v --tb=short
+
   frontend-build:
     runs-on: ubuntu-latest
     steps:

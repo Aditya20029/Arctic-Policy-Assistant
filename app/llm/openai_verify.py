@@ -261,6 +261,6 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
         # Truncated or malformed response — fail-safe: trigger escalation
         return {
             "ok": False,
-            "issues": [{"severity": "HIGH", "description": "verifier_response_truncated"}],
+            "issues": [{"severity": "HIGH", "description": "verifier_response_truncated", "problem_claim": "", "retrieval_hint": ""}],
             "_reasoning": reasoning,
         }

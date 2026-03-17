@@ -9,6 +9,7 @@ stakeholders → compose → risk → citations pipeline used by both
 import asyncio
 import logging
 import os
+import subprocess as _sp
 import time
 from collections import defaultdict
 from datetime import datetime
@@ -36,6 +37,8 @@ from app.config import (
     normalize_country,
     CLAIM_AUDIT_ENABLED,
     CLAIM_AUDIT_TIMEOUT_S,
+    WEB_RETRIEVAL_ENABLED,
+    WEB_RETRIEVAL_STRATEGY,
 )
 from app.retrievers.web_search import get_web_api_key
 from app.evidence import EvidencePack, merge_packs, is_nation_authored, ClaimGrounding
@@ -63,6 +66,9 @@ from app.llm.claim_audit import (
     correct_unsupported_findings,
     ground_claims,
     grounding_to_dict,
+    validate_assertion_references,
+    build_groundings_from_structured_findings,
+    audit_and_ground_claims,
 )
 from app.llm.cost_tracker import reset_tracker
 from app.analysis.risk_scoring import compute_risk, apply_thresholds
@@ -81,531 +87,62 @@ import app.response_cache as response_cache
 
 logger = logging.getLogger(__name__)
 
-
-# ── Helpers ──
-
-
-def rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunks: int = 30) -> list[dict]:
-    """Reorder evidence to prioritize chunks relevant to this country.
-
-    Phase 2.1 upgrade: 3-tier ranking:
-      1. Country-AUTHORED sources (publisher_country matches) — strongest evidence
-      2. Country-MENTIONED in subject_countries field — good relevance
-      3. Country name appears in text — basic relevance
-      4. Other — background context
-
-    Within each tier, original ordering (reranking score) is preserved.
-    """
-    from app.config import COUNTRY_NORMALIZATION
-
-    country_lower = country.lower()
-    aliases = {country_lower}
-    for alias, canonical in COUNTRY_NORMALIZATION.items():
-        if canonical.lower() == country_lower or canonical == country:
-            aliases.add(alias)
-
-    authored = []  # Tier 1: published BY this country
-    subject_of = []  # Tier 2: explicitly about this country (subject_countries)
-    mentioned = []  # Tier 3: country name appears in text
-    other = []  # Tier 4: everything else
-
-    for chunk in all_evidence:
-        # Check publisher_country (Phase 1.1 field)
-        pub_country = (chunk.get("publisher_country") or "").strip().lower()
-        if pub_country and pub_country in aliases:
-            authored.append(chunk)
-            continue
-
-        # Check subject_countries (Phase 1.1 field)
-        subj = chunk.get("subject_countries") or ""
-        subjects = {sc.strip().lower() for sc in subj.split(",") if sc.strip()}
-        if subjects & aliases:
-            subject_of.append(chunk)
-            continue
-
-        # Check text mention
-        text_lower = chunk.get("text", "").lower()
-        if any(a in text_lower for a in aliases):
-            mentioned.append(chunk)
-        else:
-            other.append(chunk)
-
-    return (authored + subject_of + mentioned + other)[:max_chunks]
-
-
-def build_search_query(scenario_summary: str, actions: list[dict]) -> str:
-    """Build a search query from scenario summary + first 3 action terms."""
-    action_terms = " ".join(a.get("action", "") for a in actions[:3])
-    return f"{scenario_summary} {action_terms}"
-
-
-def build_reasoning_trace(
-    parser_reasoning: list,
-    reranker_reasoning: list,
-    summarizer_reasoning: list,
-    evaluator_reasoning: list,
-    composer_reasoning: list,
-) -> list[dict]:
-    """Assemble the reasoning trace from all LLM pipeline stages."""
-    from app.config import PARSER_MODEL, VERIFY_MODEL, EVALUATOR_MODEL, COMPOSER_MODEL
-
-    trace = []
-    if parser_reasoning:
-        trace.append({"stage": "Scenario Parsing", "model": PARSER_MODEL, "thoughts": parser_reasoning})
-    if reranker_reasoning:
-        trace.append({"stage": "Evidence Reranking", "model": VERIFY_MODEL, "thoughts": reranker_reasoning})
-    if summarizer_reasoning:
-        trace.append({"stage": "Evidence Summarization", "model": VERIFY_MODEL, "thoughts": summarizer_reasoning})
-    if evaluator_reasoning:
-        trace.append({"stage": "Objective Evaluation", "model": EVALUATOR_MODEL, "thoughts": evaluator_reasoning})
-    if composer_reasoning:
-        trace.append({"stage": "Report Composition", "model": COMPOSER_MODEL, "thoughts": composer_reasoning})
-    return trace
-
-
-def prepare_objectives_by_country(objectives, pack: EvidencePack):
-    """Prepare objectives grouped by country with evidence.
-
-    Applies agency-diverse selection: guarantees at least one objective per
-    unique agency before filling remaining slots by retrieval rank.  This
-    prevents high-volume agencies from crowding out smaller but relevant ones
-    (e.g. Finland/MFA drowning out Governor of Svalbard).
-    """
-    valid_source_ids = {s.source_id for s in pack.sources} | {obj.source_id for obj in objectives}
-    perspective_map = {s.source_id: s.source_perspective for s in pack.sources}
-    evidence_chunks_dicts = [
-        {
-            "source_id": c.source_id,
-            "text": sanitize_chunk(c.text),
-            "section_path": c.section_path or "",
-            "heading": c.heading or "",
-            "source_perspective": perspective_map.get(c.source_id, "unknown"),
-        }
-        for c in pack.chunks
-    ]
-    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
-
-    by_country: dict[str, list[dict]] = defaultdict(list)
-    for obj in objectives:
-        by_country[obj.country].append(
-            {
-                "objective_id": obj.objective_id,
-                "country": obj.country,
-                "agency": obj.agency,
-                "objective_text": obj.objective_text,
-                "source_id": obj.source_id,
-            }
-        )
-
-    # Agency-diverse capping: guarantee ≥1 objective per unique agency,
-    # then fill remaining slots by retrieval rank (preserves quality).
-    for c in list(by_country):
-        objs = by_country[c]
-        if len(objs) <= MAX_OBJ_PER_COUNTRY:
-            continue  # Already within budget
-
-        seen_agencies: set[str] = set()
-        selected: list[dict] = []
-
-        # Pass 1: pick the highest-ranked objective for each unique agency
-        for obj in objs:
-            agency = obj["agency"]
-            if agency not in seen_agencies:
-                seen_agencies.add(agency)
-                selected.append(obj)
-                if len(selected) >= MAX_OBJ_PER_COUNTRY:
-                    break
-
-        # Pass 2: fill remaining slots by retrieval rank (skip already-selected)
-        if len(selected) < MAX_OBJ_PER_COUNTRY:
-            selected_ids = {o["objective_id"] for o in selected}
-            for obj in objs:
-                if obj["objective_id"] not in selected_ids:
-                    selected.append(obj)
-                    if len(selected) >= MAX_OBJ_PER_COUNTRY:
-                        break
-
-        by_country[c] = selected
-
-    return valid_source_ids, combined_evidence, by_country
-
-
-def _build_fallback_report(scenario_summary, assessments, structured_conflicts, stakeholders, actions):
-    """Build a deterministic report when the LLM composer fails."""
-    from collections import Counter
-
-    by_country = {}
-    for a in assessments:
-        by_country.setdefault(a["country"], []).append(a)
-
-    verdict_counts = Counter(a["verdict"] for a in assessments)
-    n_satisfied = verdict_counts.get("SATISFIED", 0)
-    n_conflict = verdict_counts.get("CONFLICT", 0)
-    n_insuff = verdict_counts.get("INSUFFICIENT_EVIDENCE", 0)
-    n_total = len(assessments)
-    countries_list = sorted(by_country.keys())
-
-    # Build executive summary
-    exec_parts = [f"SITUATION: {scenario_summary}"]
-    exec_parts.append(
-        f"ASSESSMENT: Across {n_total} objectives evaluated for {len(countries_list)} countries "
-        f"({', '.join(countries_list)}), {n_satisfied} were satisfied, {n_conflict} showed conflicts, "
-        f"and {n_insuff} had insufficient evidence."
-    )
-    if n_conflict > 0:
-        conflict_countries = set()
-        for a in assessments:
-            if a["verdict"] == "CONFLICT":
-                conflict_countries.add(a["country"])
-        exec_parts.append(
-            f"RISK: Conflicts were identified involving {', '.join(sorted(conflict_countries))}. "
-            "Review the detailed assessments below for specific legal authorities and operational constraints."
-        )
-    executive_summary = "\n\n".join(exec_parts)
-
-    # Build BLUF
-    if n_conflict > 0:
-        bluf = (
-            f"This scenario raises legal concerns across {len(countries_list)} Arctic nations. "
-            f"Of {n_total} objectives assessed, {n_conflict} show potential conflicts requiring attention. "
-            "Commanders should review the country-specific assessments for applicable legal authorities and constraints."
-        )
-    else:
-        bluf = (
-            f"This scenario appears largely compliant across {len(countries_list)} Arctic nations. "
-            f"Of {n_total} objectives assessed, {n_satisfied} were satisfied. "
-            "Continue monitoring for changes in the operational environment."
-        )
-
-    # Build key findings from top conflict assessments
-    key_findings = []
-    for a in assessments:
-        if a["verdict"] == "CONFLICT" and a.get("reasoning"):
-            finding = f"[FACT] {a['country']} — {a['agency']}: {a['reasoning'][:200]}"
-            key_findings.append(finding)
-            if len(key_findings) >= 6:
-                break
-    if not key_findings:
-        key_findings.append("[FACT] No significant legal conflicts were identified in this scenario.")
-
-    # Build cross-country impacts from structured conflicts
-    cross_country_impacts = []
-    for cf in structured_conflicts:
-        cross_country_impacts.append(
-            {
-                "description": cf.description if hasattr(cf, "description") else cf.get("description", ""),
-                "countries_affected": [
-                    cf.country_a if hasattr(cf, "country_a") else cf.get("country_a", ""),
-                    cf.country_b if hasattr(cf, "country_b") else cf.get("country_b", ""),
-                ],
-                "citations": (cf.citations if hasattr(cf, "citations") else cf.get("citations", []))[:3],
-            }
-        )
-
-    # Build basic decision matrix
-    decision_matrix = []
-    for a in assessments:
-        if a["verdict"] == "CONFLICT" and a.get("reasoning"):
-            decision_matrix.append(
-                {
-                    "condition": f"{a['country']} — {a['agency']}",
-                    "legal_regime": a.get("objective_text", "")[:120],
-                    "action_required": "Review and ensure compliance with stated objective",
-                    "risk_if_violated": a.get("reasoning", "")[:150],
-                }
-            )
-            if len(decision_matrix) >= 6:
-                break
-
-    return {
-        "status": "ok",
-        "bluf": bluf,
-        "executive_summary": executive_summary,
-        "authorities_and_constraints": [],
-        "recommended_actions": [],
-        "cross_country_impacts": cross_country_impacts,
-        "key_findings": key_findings,
-        "decision_matrix": decision_matrix,
-        "legal_caveats": [
-            "This report was generated deterministically due to a report composition failure. "
-            "It may lack detailed legal analysis. Re-run the scenario for a full AI-composed report."
-        ],
-    }
-
-
-def _sync_fetch_source_rows(source_ids: list[str], columns: str = "*") -> list[dict]:
-    """Fetch source metadata from curated.db. MUST be called via asyncio.to_thread()."""
-    if not source_ids or not os.path.exists(CURATED_DB_PATH):
-        return []
-    try:
-        from app.db_pool import get_connection
-
-        con = get_connection(CURATED_DB_PATH)
-        placeholders = ",".join("?" for _ in source_ids)
-        rows = con.execute(
-            f"SELECT {columns} FROM sources WHERE source_id IN ({placeholders})",
-            source_ids,
-        ).fetchall()
-        return [dict(r) for r in rows]
-    except Exception as e:
-        logger.warning("_sync_fetch_source_rows failed (non-fatal): %s", e)
-        return []
-
-
-def collect_cited_sources(
-    relevant_assessments,
-    report,
-    stakeholders,
-    structured_conflicts,
-    pack,
-    *,
-    _prefetched_rows: list[dict] | None = None,
-):
-    """Collect all cited source_ids and render citation details.
-
-    If _prefetched_rows is provided, uses those instead of hitting the DB.
-    """
-    all_cited = set()
-    for a in relevant_assessments:
-        all_cited.update(a.get("citations", []))
-    for impact in report.get("cross_country_impacts", []):
-        all_cited.update(impact.get("citations", []))
-    for entry in stakeholders.get("allies", []) + stakeholders.get("opponents", []):
-        all_cited.update(entry.get("citations", []))
-    for cf in structured_conflicts:
-        all_cited.update(cf.citations)
-
-    # Render from prefetched rows or empty
-    citation_details = []
-    if _prefetched_rows is not None:
-        cited_set = all_cited
-        citation_details = [
-            {
-                "source_id": r["source_id"],
-                "title": r.get("title", ""),
-                "url": r.get("canonical_url", ""),
-                "tier": r.get("tier", ""),
-                "source_perspective": r.get("source_perspective") or "unknown",
-            }
-            for r in _prefetched_rows
-            if r["source_id"] in cited_set
-        ]
-
-    db_ids = {cd["source_id"] for cd in citation_details}
-    for s in pack.sources:
-        if s.source_id in all_cited and s.source_id not in db_ids:
-            citation_details.append(
-                {
-                    "source_id": s.source_id,
-                    "title": s.title,
-                    "url": s.canonical_url,
-                    "tier": s.tier,
-                    "source_perspective": s.source_perspective,
-                }
-            )
-
-    return all_cited, citation_details
-
-
-def compute_re_search_score(
-    relevant_assessments: list[dict],
-    pack,
-    query_constraints: dict,
-    *,
-    _prefetched_rows: list[dict] | None = None,
-) -> tuple[float, dict]:
-    """Compute a severity-weighted re-search score using 4 metadata-based signals.
-
-    Returns (score, signals_dict). Trigger re-search when score > 0.35 AND len(insuf) >= 2.
-
-    If _prefetched_rows is provided, uses those instead of hitting the DB.
-
-    Signals:
-        insufficient_weighted (0.40): Fraction of INSUFFICIENT verdicts
-        authority_gap (0.25): Fraction of top chunks from low-authority (tier > 2) sources
-        instrument_mismatch (0.20): 1 - (chunks matching detected instrument / total)
-        source_diversity (0.15): 1 - (unique_sources / total_chunks)
-    """
-    if not relevant_assessments:
-        return 0.0, {
-            "insufficient_weighted": 0.0,
-            "authority_gap": 0.0,
-            "instrument_mismatch": 0.0,
-            "source_diversity": 0.0,
-        }
-
-    # Signal 1: insufficient_weighted
-    insuf_count = sum(1 for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE")
-    insufficient_weighted = insuf_count / max(len(relevant_assessments), 1)
-
-    # Build metadata maps from pre-fetched rows
-    authority_tiers = {}
-    source_instruments = {}
-    source_perspectives = {}
-    source_countries = {}
-
-    for r in _prefetched_rows or []:
-        sid = r.get("source_id", "")
-        authority_tiers[sid] = r.get("authority_tier") or 3
-        source_instruments[sid] = r.get("instrument")
-        source_perspectives[sid] = r.get("source_perspective") or "unknown"
-        source_countries[sid] = r.get("country") or ""
-
-    # Signal 2: authority_gap — fraction of chunks from tier > 2 sources
-    instrument_detected = query_constraints.get("instrument")
-    query_type = query_constraints.get("query_type")
-    if instrument_detected or query_type == "legal_provision":
-        tier_values = [authority_tiers.get(c.source_id, 3) for c in pack.chunks[:20]]
-        if tier_values:
-            authority_gap = sum(1 for t in tier_values if t > 2) / len(tier_values)
-        else:
-            authority_gap = 0.0
-    else:
-        authority_gap = 0.0
-
-    # Signal 3: instrument_mismatch — fraction of chunks NOT matching detected instrument
-    if instrument_detected:
-        matching = sum(1 for c in pack.chunks[:20] if source_instruments.get(c.source_id) == instrument_detected)
-        total = min(len(pack.chunks), 20)
-        instrument_mismatch = 1 - (matching / max(total, 1)) if total > 0 else 0.0
-    else:
-        instrument_mismatch = 0.0
-
-    # Signal 4: source_diversity — low diversity = concentrated from few sources
-    total_chunks = min(len(pack.chunks), 20)
-    unique_sources = len({c.source_id for c in pack.chunks[:20]})
-    source_diversity = 1 - (unique_sources / max(total_chunks, 1)) if total_chunks > 0 else 0.0
-
-    # Weighted score
-    score = 0.40 * insufficient_weighted + 0.25 * authority_gap + 0.20 * instrument_mismatch + 0.15 * source_diversity
-
-    signals = {
-        "insufficient_weighted": round(insufficient_weighted, 3),
-        "authority_gap": round(authority_gap, 3),
-        "instrument_mismatch": round(instrument_mismatch, 3),
-        "source_diversity": round(source_diversity, 3),
-    }
-
-    return round(score, 3), signals
-
-
-# ── Retrieval ──
-
-
-@observe(name="retrieve-scenario-evidence")
-async def retrieve_scenario_evidence(
-    search_query: str,
-    scenario_summary: str,
-    actions: list[dict],
-    countries: list[str],
-    use_web: bool,
-) -> tuple[list, EvidencePack]:
-    """Shared retrieval pipeline: objectives + curated (multi-vector) + web + relationship queries."""
-
-    async def get_objectives():
-        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
-
-    # Multi-vector query decomposition
-    sub_queries = [search_query]
-    if len(actions) >= 2:
-        for action in actions[:5]:
-            action_text = action.get("action", "")
-            if action_text and len(action_text) > 15:
-                sub_q = f"{scenario_summary} {action_text}"
-                if sub_q != search_query:
-                    sub_queries.append(sub_q)
-
-    # Relationship-aware retrieval
-    try:
-        rel_queries = get_relationship_queries(CURATED_DB_PATH, countries, max_queries=3)
-        if rel_queries:
-            sub_queries.extend(rel_queries)
-            logger.info(f"  ├ Relationship queries: {len(rel_queries)} added")
-    except Exception as e:
-        logger.debug("Relationship query expansion failed (non-fatal): %s", e)
-
-    async def get_curated(q: str, k: int):
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
-
-    main_k = SCENARIO_MAX_CHUNKS
-    sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
-
-    obj_task = asyncio.create_task(get_objectives())
-    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
-    for sq in sub_queries[1:]:
-        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
-
-    web_task = None
-    if use_web:
-        allowlist = load_allowlist_domains()
-        web_task = asyncio.create_task(
-            asyncio.wait_for(
-                multi_query_web_search(
-                    scenario_summary, actions, countries, allowlist, get_web_api_key(), country_filter=countries
-                ),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,
-            )
-        )
-
-    try:
-        objectives = await obj_task
-    except Exception as e:
-        logger.warning(f"  ├ Objectives retrieval failed: {e}")
-        objectives = []
-
-    curated_results = await asyncio.gather(*curated_tasks, return_exceptions=True)
-    curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={})
-    for i, result in enumerate(curated_results):
-        if isinstance(result, Exception):
-            logger.warning(f"  ├ Curated sub-query {i} failed: {result}")
-            continue
-        curated_pack = merge_packs(curated_pack, result)
-
-    if len(sub_queries) > 1:
-        logger.info(f"  ├ Multi-query: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks")
-
-    pack = curated_pack
-    if web_task:
-        try:
-            web_pack = await web_task
-            pack = merge_packs(curated_pack, web_pack)
-            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged")
-        except Exception as e:
-            logger.info(f"  ├ Web: failed ({type(e).__name__}: {e})")
-
-    # Objective-aware web search — runs AFTER curated+web merge (needs both objectives and evidence)
-    # but with a tighter timeout since it's supplemental
-    if use_web and objectives and pack.chunks:
-        try:
-            obj_dicts = [
-                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text} for o in objectives
-            ]
-            _ev_persp_map = {s.source_id: s.source_perspective for s in pack.sources}
-            ev_dicts = [
-                {
-                    "source_id": c.source_id,
-                    "text": sanitize_chunk(c.text),
-                    "source_perspective": _ev_persp_map.get(c.source_id, "unknown"),
-                }
-                for c in pack.chunks
-            ]
-            obj_web_pack = await asyncio.wait_for(
-                objective_aware_web_search(
-                    obj_dicts,
-                    ev_dicts,
-                    load_allowlist_domains(),
-                    get_web_api_key(),
-                    max_queries=min(MAX_WEB_QUERIES, 2),
-                ),
-                timeout=SCENARIO_TIMEOUT_S * 0.25,
-            )
-            if obj_web_pack.chunks:
-                pack = merge_packs(pack, obj_web_pack)
-                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
-        except Exception as e:
-            logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
-
-    return objectives, pack
+__all__ = [
+    # Main pipeline
+    "run_scenario_pipeline",
+    # Re-exported from app.pipeline.helpers
+    "rank_evidence_for_country",
+    "build_search_query",
+    "build_reasoning_trace",
+    "prepare_objectives_by_country",
+    "_build_fallback_report",
+    "_sync_fetch_source_rows",
+    "collect_cited_sources",
+    # Re-exported from app.pipeline.re_search
+    "compute_re_search_score",
+    "RESEARCH_WEIGHT_INSUFFICIENT",
+    "RESEARCH_WEIGHT_AUTHORITY_GAP",
+    "RESEARCH_WEIGHT_INSTRUMENT_MISMATCH",
+    "RESEARCH_WEIGHT_SOURCE_DIVERSITY",
+    "RESEARCH_THRESHOLD",
+    "RESEARCH_MIN_CANDIDATES",
+    # Re-exported from app.pipeline.retrieval
+    "retrieve_scenario_evidence",
+]
+
+# Cache git SHA at module load — avoids subprocess on every pipeline response
+try:
+    _GIT_SHA = _sp.check_output(
+        ["git", "rev-parse", "--short", "HEAD"], stderr=_sp.DEVNULL, timeout=2
+    ).decode().strip()
+except Exception:
+    _GIT_SHA = "unknown"
+
+
+# ── Backward-compatible re-exports ──────────────────────────────────────
+from app.pipeline.helpers import (  # noqa: E402, F401
+    rank_evidence_for_country,
+    build_search_query,
+    build_reasoning_trace,
+    prepare_objectives_by_country,
+    _build_fallback_report,
+    _sync_fetch_source_rows,
+    collect_cited_sources,
+)
+
+
+from app.pipeline.re_search import (  # noqa: E402, F401
+    compute_re_search_score,
+    RESEARCH_WEIGHT_INSUFFICIENT,
+    RESEARCH_WEIGHT_AUTHORITY_GAP,
+    RESEARCH_WEIGHT_INSTRUMENT_MISMATCH,
+    RESEARCH_WEIGHT_SOURCE_DIVERSITY,
+    RESEARCH_THRESHOLD,
+    RESEARCH_MIN_CANDIDATES,
+)
+
+
+from app.pipeline.retrieval import retrieve_scenario_evidence  # noqa: E402, F401
 
 
 # ── Main Pipeline ──
@@ -927,10 +464,17 @@ async def run_scenario_pipeline(
 
     relevant_assessments = [a for a in all_assessments if a["verdict"] != "NOT_RELEVANT"]
     before_thresh = len(relevant_assessments)
+
+    # Asymmetric confidence thresholds:
+    # CONFLICT verdicts need higher bar (false CONFLICT = bad for JAG officers)
+    _CONFLICT_MIN_CONFIDENCE = max(MIN_CONFIDENCE + 0.1, 0.5)
+
     relevant_assessments = [
         a
         for a in relevant_assessments
-        if a.get("confidence", 0) >= MIN_CONFIDENCE or a["verdict"] == "INSUFFICIENT_EVIDENCE"
+        if a["verdict"] == "INSUFFICIENT_EVIDENCE"
+        or (a["verdict"] == "CONFLICT" and a.get("confidence", 0) >= _CONFLICT_MIN_CONFIDENCE)
+        or (a["verdict"] != "CONFLICT" and a.get("confidence", 0) >= MIN_CONFIDENCE)
     ]
     filtered_by_conf = before_thresh - len(relevant_assessments)
     logger.info(
@@ -953,6 +497,12 @@ async def run_scenario_pipeline(
     # ── Adaptive re-search ──
     re_search_performed = False
     insuf_assessments = [a for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE"]
+    # Also target weak CONFLICT verdicts (confidence < 0.5) — these need stronger evidence
+    weak_conflict_assessments = [
+        a for a in relevant_assessments
+        if a["verdict"] == "CONFLICT" and a.get("confidence", 0) < 0.5
+    ]
+    re_search_candidates = insuf_assessments + weak_conflict_assessments
 
     # Time budget gate: skip re-search if we've already used >60% of total timeout
     elapsed_so_far = time.time() - t_start
@@ -973,9 +523,11 @@ async def run_scenario_pipeline(
         _prefetched_rows=_pre_research_rows,
     )
 
-    if use_web and time_budget_ok and re_search_score > 0.35 and len(insuf_assessments) >= 2:
+    if use_web and time_budget_ok and re_search_score > RESEARCH_THRESHOLD and len(re_search_candidates) >= RESEARCH_MIN_CANDIDATES:
         logger.info(
-            f"  ├ ⟳ Adaptive re-search triggered: score={re_search_score:.2f}, {len(insuf_assessments)}/{len(relevant_assessments)} INSUFFICIENT, signals={re_search_signals}"
+            f"  ├ ⟳ Adaptive re-search triggered: score={re_search_score:.2f}, "
+            f"{len(insuf_assessments)} INSUFFICIENT + {len(weak_conflict_assessments)} weak CONFLICT "
+            f"out of {len(relevant_assessments)} relevant, signals={re_search_signals}"
         )
         t_research = time.time()
 
@@ -985,7 +537,7 @@ async def run_scenario_pipeline(
                 "agency": a.get("agency", ""),
                 "objective_text": a.get("objective_text", ""),
             }
-            for a in insuf_assessments
+            for a in re_search_candidates
         ]
 
         try:
@@ -1006,7 +558,7 @@ async def run_scenario_pipeline(
                     get_web_api_key(),
                     max_queries=min(len(insuf_assessments), 3),
                 ),
-                timeout=SCENARIO_TIMEOUT_S * 0.3,
+                timeout=SCENARIO_TIMEOUT_S * 0.15,  # Tightened from 0.3 (90s→45s max)
             )
             if research_pack.chunks:
                 pack = merge_packs(pack, research_pack)
@@ -1162,14 +714,23 @@ async def run_scenario_pipeline(
     remaining_budget = max(45.0, SCENARIO_TIMEOUT_S - (t_compose - t_start))
 
     # Pre-compute authority tiers and evidence quality BEFORE composition
-    # so the composer can hedge appropriately
+    # so the composer can hedge appropriately and routing can decide EF vs classic
     _pre_authority_tiers: dict[str, int] = {}
+    _pre_authority_sub_tiers: dict[str, str] = {}
     for _sid, _meta in _source_meta_by_id.items():
         _pre_authority_tiers[_sid] = _meta.get("authority_tier") or 3
+    # Extract sub-tiers from Source objects (populated by retriever/ingestion)
+    for _s in pack.sources:
+        if _s.authority_sub_tier:
+            _pre_authority_sub_tiers[_s.source_id] = _s.authority_sub_tier
 
     from app.llm.report_composer import compute_evidence_quality
 
-    pre_evidence_quality = compute_evidence_quality(pack.chunks, _pre_authority_tiers)
+    pre_evidence_quality = compute_evidence_quality(
+        pack.chunks, _pre_authority_tiers,
+        sources=pack.sources,
+        authority_sub_tiers=_pre_authority_sub_tiers,
+    )
 
     # Build evidence chunks with Phase 1.1 metadata + balanced country budget
     _source_meta = {s.source_id: s for s in pack.sources}
@@ -1178,6 +739,7 @@ async def run_scenario_pipeline(
         _src = _source_meta.get(c.source_id)
         _chunk_dict = {
             "source_id": c.source_id,
+            "chunk_id": c.chunk_id,
             "text": sanitize_chunk(c.text),
             "section_path": c.section_path or "",
             "heading": c.heading or "",
@@ -1224,46 +786,176 @@ async def run_scenario_pipeline(
         policy_timelines,
     )
 
-    try:
-        report = await asyncio.wait_for(
-            compose_report(
-                OPENAI_API_KEY,
-                COMPOSER_MODEL,
-                scenario_summary,
-                actions,
-                relevant_assessments,
-                stakeholders,
-                sorted(valid_source_ids),
-                structured_conflicts=[c.to_dict() for c in structured_conflicts],
-                reasoning_effort=COMPOSER_REASONING_EFFORT,
-                evidence_chunks=_evidence_chunks_for_composer,
-                policy_attribution_results=policy_attribution_results,
-                fairness_report=fairness_report,
-                evidence_quality=pre_evidence_quality,
-            ),
-            timeout=remaining_budget,
+    # ── Evidence-first routing decision ──
+    from app.config import (
+        EVIDENCE_FIRST_ENABLED,
+        EVIDENCE_FIRST_SHADOW,
+        EVIDENCE_FIRST_TIER1A_THRESHOLD,
+        EVIDENCE_FIRST_MIN_CHUNKS,
+        EVIDENCE_FIRST_MIN_ASSERTIONS,
+    )
+
+    def _should_use_evidence_first() -> tuple[bool, str, str | None]:
+        """Per-request routing: decide whether to use evidence-first composition.
+
+        Returns (use_ef, reason_code, blocker_code).
+        """
+        if not EVIDENCE_FIRST_ENABLED:
+            return False, "disabled", "kill_switch_off"
+
+        total_chunks = len(pack.chunks)
+        if total_chunks < EVIDENCE_FIRST_MIN_CHUNKS:
+            return False, "disabled", "insufficient_chunks"
+
+        # Check for severe evidence sparsity (no tier 1/2 sources)
+        eq = pre_evidence_quality
+        _amix = eq.get("authority_mix", {})
+        tier1_count = _amix.get("tier1", 0)
+        tier2_count = _amix.get("tier2", 0)
+        tier1a_count = _amix.get("tier1a", 0)
+        tier1b_count = _amix.get("tier1b", 0)
+        # Use sub-tier counts as fallback when integer tiers disagree
+        effective_authority = tier1_count + tier2_count + tier1a_count + tier1b_count
+        if effective_authority == 0:
+            return False, "disabled", "no_authority_sources"
+
+        # Positive triggers (any one suffices)
+        _query_type = pack.diagnostics.get("query_type")
+        _intent = getattr(query_intent, "intent", None)
+        _intent_val = _intent.value if _intent else ""
+
+        # Trigger 1: Strong Tier 1A coverage (or 1B as secondary signal)
+        if tier1a_count >= EVIDENCE_FIRST_TIER1A_THRESHOLD:
+            return True, "tier1a_threshold", None
+        # Also trigger if enough 1B sources (official non-binding)
+        if tier1b_count >= EVIDENCE_FIRST_TIER1A_THRESHOLD + 1:
+            return True, "tier1b_threshold", None
+
+        # Trigger 2: Legal interpretation / legal provision query
+        if _query_type == "legal_provision" or _intent_val == "LEGAL_INTERPRETATION":
+            return True, "legal_interpretation", None
+
+        # Trigger 3: Conflict detected WITH sufficient authority
+        conflict_sniff = pack.diagnostics.get("conflict_sniff", {})
+        if conflict_sniff.get("conflict_detected") and effective_authority >= 2:
+            return True, "conflict_with_authority", None
+
+        # No triggers matched — check if binding authority absent and intent is not legal/policy
+        if not eq.get("binding_authority_present") and _intent_val not in (
+            "LEGAL_INTERPRETATION", "POLICY_POSITION", "POLICY_COMPARISON",
+        ):
+            return False, "disabled", "no_binding_authority_non_legal"
+
+        return False, "disabled", "no_trigger_matched"
+
+    _use_ef, _ef_reason, _ef_blocker = _should_use_evidence_first()
+    _ef_attempted = _use_ef or EVIDENCE_FIRST_SHADOW
+    _ef_fallback = False
+    _ef_fallback_stage = None
+
+    logger.info(
+        "  ├ Evidence-first routing: use=%s reason=%s blocker=%s",
+        _use_ef, _ef_reason, _ef_blocker,
+    )
+
+    evidence_bundle = None
+
+    # ── Evidence-first synthesis + Report composition ──
+    async def _run_synthesis():
+        from app.llm.evidence_synthesis import synthesize_evidence_bundle
+        try:
+            bundle = await asyncio.wait_for(
+                synthesize_evidence_bundle(
+                    OPENAI_API_KEY,
+                    pack,
+                    scenario_summary,
+                    actions,
+                    query_intent=query_intent,
+                ),
+                timeout=min(45.0, remaining_budget * 0.35),
+            )
+            logger.info(
+                f"  ├ Evidence synthesis: {len(bundle.assertions)} assertions, "
+                f"{len(bundle.gap_topics)} gaps in {bundle.diagnostics.get('synthesis_time_s', 0):.1f}s"
+            )
+            return bundle
+        except Exception as e:
+            logger.warning(f"  ├ Evidence synthesis failed: {type(e).__name__}: {e} — falling back to classic path")
+            return None
+
+    def _check_bundle_sufficiency(bundle) -> tuple[bool, str | None]:
+        """Post-synthesis check: is the bundle strong enough for evidence-first?"""
+        if bundle is None or not bundle.assertions:
+            return False, "synthesis_failed"
+        if len(bundle.assertions) < EVIDENCE_FIRST_MIN_ASSERTIONS:
+            return False, "too_few_assertions"
+        # For legal queries, require at least one LAW/POLICY-eligible assertion
+        _intent_val = getattr(query_intent, "intent", None)
+        _intent_str = _intent_val.value if _intent_val else ""
+        if _intent_str in ("LEGAL_INTERPRETATION", "POLICY_POSITION"):
+            has_law_policy = any(
+                "LAW" in ea.eligible_labels or "POLICY" in ea.eligible_labels
+                for ea in bundle.assertions
+            )
+            if not has_law_policy:
+                return False, "no_law_policy_assertions"
+        return True, None
+
+    async def _run_compose(ef_bundle=None):
+        try:
+            return await asyncio.wait_for(
+                compose_report(
+                    OPENAI_API_KEY,
+                    COMPOSER_MODEL,
+                    scenario_summary,
+                    actions,
+                    relevant_assessments,
+                    stakeholders,
+                    sorted(valid_source_ids),
+                    structured_conflicts=[c.to_dict() for c in structured_conflicts],
+                    reasoning_effort=COMPOSER_REASONING_EFFORT,
+                    evidence_chunks=_evidence_chunks_for_composer,
+                    policy_attribution_results=policy_attribution_results,
+                    fairness_report=fairness_report,
+                    evidence_quality=pre_evidence_quality,
+                    evidence_bundle=ef_bundle,
+                    evidence_pack=pack if ef_bundle is not None else None,
+                ),
+                timeout=remaining_budget,
+            )
+        except asyncio.TimeoutError:
+            logger.warning(
+                f"  ├ Report composer TIMED OUT after {remaining_budget:.0f}s (pipeline elapsed={time.time()-t_start:.0f}s)"
+            )
+            return _build_fallback_report(
+                scenario_summary, relevant_assessments, structured_conflicts, stakeholders, actions,
+            )
+        except Exception as e:
+            logger.warning(f"  ├ Report composer failed: {type(e).__name__}: {e}", exc_info=True)
+            return _build_fallback_report(
+                scenario_summary, relevant_assessments, structured_conflicts, stakeholders, actions,
+            )
+
+    if _use_ef:
+        # Sequential: synthesis first, then compose with bundle (or fallback)
+        evidence_bundle = await _run_synthesis()
+        _sufficient, _insuf_reason = _check_bundle_sufficiency(evidence_bundle)
+        if _sufficient:
+            report = await _run_compose(ef_bundle=evidence_bundle)
+        else:
+            logger.info(f"  ├ Bundle insufficiency ({_insuf_reason}), falling back to classic composition")
+            _ef_fallback = True
+            _ef_fallback_stage = f"bundle_sufficiency:{_insuf_reason}"
+            report = await _run_compose(ef_bundle=None)
+    elif EVIDENCE_FIRST_SHADOW:
+        # Shadow mode: run both in parallel, compose classic, keep bundle for comparison
+        evidence_bundle, report = await asyncio.gather(
+            _run_synthesis(),
+            _run_compose(ef_bundle=None),
         )
-    except asyncio.TimeoutError:
-        logger.warning(
-            f"  ├ Report composer TIMED OUT after {remaining_budget:.0f}s (pipeline elapsed={time.time()-t_start:.0f}s)"
-        )
-        report = _build_fallback_report(
-            scenario_summary,
-            relevant_assessments,
-            structured_conflicts,
-            stakeholders,
-            actions,
-        )
-    except Exception as e:
-        logger.warning(f"  ├ Report composer failed: {type(e).__name__}: {e}", exc_info=True)
-        # Build a deterministic fallback report from the assessment data
-        report = _build_fallback_report(
-            scenario_summary,
-            relevant_assessments,
-            structured_conflicts,
-            stakeholders,
-            actions,
-        )
+    else:
+        # Classic path only
+        report = await _run_compose(ef_bundle=None)
 
     compose_ms = round((time.time() - t_compose) * 1000)
 
@@ -1304,14 +996,60 @@ async def run_scenario_pipeline(
         _d1_countries[_sid] = _meta.get("country") or ""
         _d1_doc_types[_sid] = _meta.get("doc_type") or ""
 
-    tier_check = verify_law_authority_tier(report, _d1_authority_tiers)
+    # Build authority sub-tier map from Source objects (Phase 5: tier-aware retrieval)
+    _d1_authority_sub_tiers: dict[str, str] = {}
+    for _s in pack.sources:
+        if _s.authority_sub_tier:
+            _d1_authority_sub_tiers[_s.source_id] = _s.authority_sub_tier
+        else:
+            # Fallback: derive from curated metadata if Source object lacks sub-tier
+            _sid_meta = _source_meta_by_id.get(_s.source_id, {})
+            _sid_doc_type = _sid_meta.get("doc_type") or ""
+            _sid_perspective = _sid_meta.get("source_perspective") or ""
+            from app.config import TIER_1A_DOC_TYPES
+            if _sid_perspective == "official_primary":
+                _d1_authority_sub_tiers[_s.source_id] = "1A" if _sid_doc_type in TIER_1A_DOC_TYPES else "1B"
+            elif _sid_perspective in ("analytical_secondary", "academic_research"):
+                _d1_authority_sub_tiers[_s.source_id] = "2"
+            else:
+                _d1_authority_sub_tiers[_s.source_id] = "3"
+
+    # Phase B3: backfill sub-tier map from evidence assertions
+    # Evidence synthesis may have derived sub-tiers (e.g., for web sources) that
+    # aren't in the Source objects or the curated DB. Use the assertion's
+    # best_authority_sub_tier to upgrade the map for sources referenced by assertions.
+    if evidence_bundle is not None:
+        for _ea in evidence_bundle.assertions:
+            ea_tier = _ea.best_authority_sub_tier
+            if not ea_tier or ea_tier == "3":
+                continue
+            for _span in _ea.evidence_spans:
+                _span_sid = _span.get("source_id", "")
+                if not _span_sid:
+                    continue
+                existing = _d1_authority_sub_tiers.get(_span_sid, "3")
+                # Only upgrade, never downgrade
+                _tier_rank = {"1A": 0, "1B": 1, "2": 2, "3": 3}
+                if _tier_rank.get(ea_tier, 3) < _tier_rank.get(existing, 3):
+                    _d1_authority_sub_tiers[_span_sid] = ea_tier
+                    # Also update the authority_tiers int map
+                    _d1_authority_tiers[_span_sid] = min(
+                        _d1_authority_tiers.get(_span_sid, 3),
+                        1 if ea_tier in ("1A", "1B") else 2 if ea_tier == "2" else 3,
+                    )
+
+    tier_check = verify_law_authority_tier(report, _d1_authority_tiers, _d1_authority_sub_tiers)
     if tier_check["tier_downgrades"] > 0:
         logger.info(
             f"  ├ Authority tier: {tier_check['tier_downgrades']} finding(s) downgraded — no primary authority cited"
         )
 
     # ── D2: Evidence quality summary ──
-    evidence_quality = compute_evidence_quality(pack.chunks, _d1_authority_tiers)
+    evidence_quality = compute_evidence_quality(
+        pack.chunks, _d1_authority_tiers,
+        sources=pack.sources,
+        authority_sub_tiers=_d1_authority_sub_tiers,
+    )
 
     # ── Populate confidence-required diagnostics from live pack data ──
     pack.diagnostics["total_chunks_after_rrf"] = len(pack.chunks)
@@ -1353,7 +1091,7 @@ async def run_scenario_pipeline(
     }
 
     # ── Phase 2.3 + 2.4: Confidence Decomposition & Calibrated Abstention ──
-    from app.analysis.abstention import compute_confidence_decomposition, evaluate_abstention
+    from app.analysis.abstention import compute_confidence_decomposition, evaluate_abstention, AbstentionDecision, AbstentionLevel
 
     confidence_decomp = compute_confidence_decomposition(
         pack_diagnostics=pack.diagnostics,
@@ -1378,6 +1116,37 @@ async def run_scenario_pipeline(
             confidence_decomp.weakest_dimension,
         )
 
+    # ── Domain-specific abstention template injection ──
+    from app.analysis.abstention import render_abstention_template
+    _legal_caveats = report.get("legal_caveats") or []
+    _templates_injected = 0
+
+    # Sparse official sources: check for countries with weak evidence
+    for d in abstention_decisions:
+        if d.level.value in ("ABSTAIN", "HEDGE") and d.aspect == "source_authority":
+            # Try to extract country from reason if available
+            caveat = render_abstention_template("sparse_official_sources",
+                                                 country="one or more parties")
+            if caveat and caveat not in _legal_caveats:
+                _legal_caveats.append(caveat)
+                _templates_injected += 1
+                break
+
+    # No binding precedent: check if legal query lacks primary authority
+    if not evidence_quality.get("binding_authority_present", False):
+        _intent_val = getattr(query_intent, "intent", None)
+        _intent_str = _intent_val.value if _intent_val else ""
+        if _intent_str in ("LEGAL_INTERPRETATION",):
+            caveat = render_abstention_template("no_binding_precedent",
+                                                 legal_issue="this specific legal question")
+            if caveat and caveat not in _legal_caveats:
+                _legal_caveats.append(caveat)
+                _templates_injected += 1
+
+    if _templates_injected:
+        report["legal_caveats"] = _legal_caveats
+        logger.info(f"  ├ Abstention templates: {_templates_injected} domain caveat(s) injected")
+
     # ── E2: No-primary-authority hard policy for legal_provision queries ──
     _e2_query_type = pack.diagnostics.get("query_type")
     no_primary_policy = apply_no_primary_authority_policy(report, evidence_quality, _e2_query_type)
@@ -1387,6 +1156,13 @@ async def run_scenario_pipeline(
             f"[LAW] finding(s) disallowed — no tier≤2 sources for legal_provision query"
         )
 
+    # ── E3: Recommendation evidence gating ──
+    from app.llm.report_composer import gate_recommendation_evidence
+
+    rec_gate = gate_recommendation_evidence(report, evidence_quality, [c.__dict__ if hasattr(c, '__dict__') else c for c in pack.chunks[:30]])
+    if rec_gate["recommendations_gated"] > 0:
+        logger.info(f"  ├ Recommendation gate: {rec_gate['recommendations_gated']} recommendation(s) flagged for weak evidence")
+
     # ── Claim↔citation audit + claim-to-span grounding (gated by feature flag + time budget) ──
     bluf_structured_gaps: list[EvidenceGap] = []
     claim_audit_result = None
@@ -1394,32 +1170,178 @@ async def run_scenario_pipeline(
     elapsed_for_audit = time.time() - t_start
     # Capture original BLUF sentence count BEFORE any rewrite so that
     # correct_unsupported_findings() maps claim indices correctly.
-    import re as _re_mod
+    from app.llm.report_composer import split_bluf_sentences as _split_bluf_fn
+    _bluf_sents_orig = report.get("bluf_sentences")
+    if isinstance(_bluf_sents_orig, list) and _bluf_sents_orig:
+        _original_bluf_sentence_count = len(_bluf_sents_orig)
+    else:
+        _original_bluf = (report.get("bluf", "") or "").strip()
+        _original_bluf_sentence_count = len(_split_bluf_fn(_original_bluf))
 
-    _bluf_split = _re_mod.compile(r"(?<=[.!?])\s+")
-    _original_bluf = (report.get("bluf", "") or "").strip()
-    _original_bluf_sentence_count = len(_bluf_split.split(_original_bluf)) if _original_bluf else 0
+    _evidence_first_active = evidence_bundle is not None and report.get("structured_findings")
+    _sm_validation: dict = {}
+    _auth_discipline: dict = {}
+    _ef_validation: dict = {}
 
-    if CLAIM_AUDIT_ENABLED and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.8):
-        # Launch claim audit and claim grounding in parallel
+    if _evidence_first_active:
+        # ── Evidence-first path: deterministic validation + grounding ──
+        _ef_validation = validate_assertion_references(report, evidence_bundle)
+        if _ef_validation["corrections"]:
+            logger.info(
+                f"  ├ Evidence-first validation: {len(_ef_validation['corrections'])} corrections applied"
+            )
+
+        # ── Support map validation ──
+        from app.llm.report_composer import validate_support_map, repair_bluf
+        _sm_validation = validate_support_map(report, evidence_bundle)
+        if _sm_validation["issues"]:
+            logger.info(
+                f"  ├ Support map: {len(_sm_validation['issues'])} issue(s), "
+                f"coverage={_sm_validation['coverage_ratio']:.2f}"
+            )
+
+        # ── Soft-repair vs hard-fallback split ──
+        from app.config import EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN
+        _bluf_issues = [i for i in _sm_validation["issues"] if "BLUF sentence" in i]
+        _finding_issues = [i for i in _sm_validation["issues"] if "BLUF sentence" not in i]
+        _has_hard_failure = (
+            _sm_validation["coverage_ratio"] < EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN
+            or len(_finding_issues) > 0
+        )
+        _has_bluf_only_issues = len(_bluf_issues) > 0 and not _has_hard_failure
+
+        if _has_bluf_only_issues:
+            # ── Soft repair: BLUF-only problems, findings are valid ──
+            _repair_result = repair_bluf(report, evidence_bundle)
+            if _repair_result["repaired"]:
+                logger.info(
+                    f"  ├ BLUF repair: dropped {_repair_result['dropped_sentences']} sentence(s), "
+                    f"final={_repair_result['final_count']}"
+                )
+            # Re-validate after repair
+            _sm_validation = validate_support_map(report, evidence_bundle)
+            _bluf_issues_after = [i for i in _sm_validation["issues"] if "BLUF sentence" in i]
+            if _bluf_issues_after:
+                logger.warning(
+                    f"  ├ BLUF repair insufficient ({len(_bluf_issues_after)} issues remain) — fallback triggered"
+                )
+                _ef_fallback = True
+                _ef_fallback_stage = f"support_map_validation:bluf_repair_failed"
+            else:
+                logger.info("  ├ BLUF repair resolved all BLUF support issues")
+
+        elif _has_hard_failure:
+            # ── Hard fallback: finding-level support failures ──
+            logger.warning(
+                f"  ├ Support map hard failure (coverage={_sm_validation['coverage_ratio']:.2f}, "
+                f"finding_issues={len(_finding_issues)}) — fallback triggered"
+            )
+            _ef_fallback = True
+            _ef_fallback_stage = f"support_map_validation:coverage={_sm_validation['coverage_ratio']:.2f}"
+
+        # ── Authorities source discipline ──
+        from app.llm.report_composer import validate_authorities_source_discipline
+        _auth_discipline = validate_authorities_source_discipline(report, evidence_bundle)
+        if _auth_discipline["violations"]:
+            logger.info(
+                f"  ├ Authority discipline: {len(_auth_discipline['violations'])} violation(s), "
+                f"caveat_added={_auth_discipline['caveat_added']}"
+            )
+
+        claim_groundings = build_groundings_from_structured_findings(report, evidence_bundle)
+        _grounded_count = len(claim_groundings)
+        logger.info(f"  ├ Evidence-first grounding: {_grounded_count} groundings built deterministically")
+
+        # Shadow mode: also run old audit path for comparison
+        if EVIDENCE_FIRST_SHADOW and CLAIM_AUDIT_ENABLED and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.90):
+            from app.config import VERIFY_MODEL as _claim_audit_model
+
+            try:
+                _shadow_audit = await asyncio.wait_for(
+                    audit_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
+                    timeout=CLAIM_AUDIT_TIMEOUT_S,
+                )
+                _shadow_groundings = await asyncio.wait_for(
+                    ground_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
+                    timeout=CLAIM_AUDIT_TIMEOUT_S,
+                )
+                # Compute shadow comparison metrics
+                _shadow_unsupported = set()
+                if _shadow_audit:
+                    for v in _shadow_audit.get("claim_verdicts", []):
+                        if v.get("verdict") == "NOT_SUPPORTED":
+                            _shadow_unsupported.add(v.get("claim_index", -1))
+
+                # --- Chunk-level Jaccard (raw, may have namespace mismatch) ---
+                _ef_chunk_ids = {g.chunk_id for g in claim_groundings if g.chunk_id}
+                _shadow_chunk_ids = {g.chunk_id for g in _shadow_groundings if g.chunk_id and g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS")}
+                _jaccard = (
+                    len(_ef_chunk_ids & _shadow_chunk_ids) / len(_ef_chunk_ids | _shadow_chunk_ids)
+                    if (_ef_chunk_ids | _shadow_chunk_ids) else 1.0
+                )
+
+                # --- Source-level Jaccard (primary comparison metric) ---
+                _ef_source_ids = {g.source_id for g in claim_groundings if g.source_id}
+                _shadow_source_ids = {g.source_id for g in _shadow_groundings if g.source_id and g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS")}
+                _source_jaccard = (
+                    len(_ef_source_ids & _shadow_source_ids) / len(_ef_source_ids | _shadow_source_ids)
+                    if (_ef_source_ids | _shadow_source_ids) else 1.0
+                )
+
+                # --- Chunk namespace breakdown for diagnostics ---
+                def _chunk_ns(cid: str) -> str:
+                    if cid.startswith("L"):
+                        return "local"
+                    elif cid.startswith("W"):
+                        return "web"
+                    elif cid.startswith("C"):
+                        return "curated"
+                    return "unknown"
+
+                _ef_ns = {}
+                for cid in _ef_chunk_ids:
+                    ns = _chunk_ns(cid)
+                    _ef_ns[ns] = _ef_ns.get(ns, 0) + 1
+                _shadow_ns = {}
+                for cid in _shadow_chunk_ids:
+                    ns = _chunk_ns(cid)
+                    _shadow_ns[ns] = _shadow_ns.get(ns, 0) + 1
+
+                pack.diagnostics["shadow_audit_comparison"] = {
+                    "shadow_unsupported_claims": len(_shadow_unsupported),
+                    "ef_grounding_count": _grounded_count,
+                    "shadow_grounding_count": len(_shadow_groundings),
+                    "chunk_overlap_jaccard": round(_jaccard, 3),
+                    "source_overlap_jaccard": round(_source_jaccard, 3),
+                    "source_overlap_detail": {
+                        "ef_sources": sorted(_ef_source_ids),
+                        "shadow_sources": sorted(_shadow_source_ids),
+                        "intersection": sorted(_ef_source_ids & _shadow_source_ids),
+                    },
+                    "chunk_namespace": {
+                        "ef": _ef_ns,
+                        "shadow": _shadow_ns,
+                    },
+                    "ef_chunk_ids_sample": sorted(_ef_chunk_ids)[:5],
+                    "shadow_chunk_ids_sample": sorted(_shadow_chunk_ids)[:5],
+                }
+                logger.info(
+                    f"  ├ Shadow audit: {len(_shadow_unsupported)} unsupported, "
+                    f"source_overlap={_source_jaccard:.2f}, chunk_overlap={_jaccard:.2f} "
+                    f"(ef_ns={_ef_ns}, shadow_ns={_shadow_ns})"
+                )
+            except Exception as e:
+                logger.info(f"  ├ Shadow audit: skipped ({type(e).__name__}: {e})")
+
+    elif CLAIM_AUDIT_ENABLED and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
+        # ── Classic path: Combined audit + grounding (single LLM call) ──
         from app.config import VERIFY_MODEL as _claim_audit_model
 
-        _audit_task = asyncio.create_task(
-            asyncio.wait_for(
-                audit_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
-                timeout=CLAIM_AUDIT_TIMEOUT_S,
-            )
-        )
-        _grounding_task = asyncio.create_task(
-            asyncio.wait_for(
-                ground_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
-                timeout=CLAIM_AUDIT_TIMEOUT_S,
-            )
-        )
-
-        # Await audit result
         try:
-            claim_audit_result = await _audit_task
+            claim_audit_result, claim_groundings = await asyncio.wait_for(
+                audit_and_ground_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
+                timeout=CLAIM_AUDIT_TIMEOUT_S,
+            )
             if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
                 # Corrective rewrite instead of [CAUTION] flag
                 try:
@@ -1453,40 +1375,44 @@ async def run_scenario_pipeline(
                     logger.info(f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), fell back to CAUTION")
             elif claim_audit_result:
                 logger.info(f"  ├ Claim audit: {claim_audit_result.get('audit_summary', 'ok')}")
-        except Exception as e:
-            logger.info(f"  ├ Claim audit: skipped ({type(e).__name__}: {e})")
-
-        # Await grounding result (independent of audit)
-        try:
-            claim_groundings = await _grounding_task
-            _grounded_count = sum(1 for g in claim_groundings if g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS"))
-            _skipped_count = sum(1 for g in claim_groundings if g.support_type == "SKIPPED")
-            logger.info(
-                f"  ├ Claim grounding: {len(claim_groundings)} claims, {_grounded_count} grounded, {_skipped_count} skipped"
-            )
-        except Exception as e:
-            logger.info(f"  ├ Claim grounding: timed out ({type(e).__name__}), marking all claims SKIPPED")
-            # Extract claims to produce SKIPPED entries instead of empty list
-            from app.llm.claim_audit import _extract_claims, _claim_section, _claim_section_index
-
-            _timeout_claims = _extract_claims(report)
-            claim_groundings = [
-                ClaimGrounding(
-                    claim_id=f"claim_{i}",
-                    claim_text=c,
-                    source_id="",
-                    chunk_id="",
-                    support_type="SKIPPED",
-                    confidence=0.0,
-                    report_section=_claim_section(i, report),
-                    report_index=_claim_section_index(i, report),
+            # Log grounding stats from combined result
+            if claim_groundings:
+                _grounded_count = sum(1 for g in claim_groundings if g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS"))
+                _skipped_count = sum(1 for g in claim_groundings if g.support_type == "SKIPPED")
+                logger.info(
+                    f"  ├ Claim grounding: {len(claim_groundings)} claims, {_grounded_count} grounded, {_skipped_count} skipped"
                 )
-                for i, c in enumerate(_timeout_claims)
-            ]
+        except Exception as e:
+            logger.info(f"  ├ Combined audit+grounding: skipped ({type(e).__name__}: {e})")
+
+    # ── Post-grounding abstention feedback ──
+    if claim_groundings:
+        _non_skipped = [g for g in claim_groundings if g.support_type != "SKIPPED"]
+        if _non_skipped:
+            _grounding_rate = sum(1 for g in _non_skipped if g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS")) / len(_non_skipped)
+            if _grounding_rate < 0.1:
+                abstention_decisions.append(
+                    AbstentionDecision(
+                        level=AbstentionLevel.ABSTAIN,
+                        reason=f"Claim grounding rate is critically low ({_grounding_rate:.0%}) — most claims lack evidence support.",
+                        aspect="claim_grounding",
+                        evidence_signals={"grounding_rate": round(_grounding_rate, 3)},
+                    )
+                )
+            elif _grounding_rate < 0.3:
+                abstention_decisions.append(
+                    AbstentionDecision(
+                        level=AbstentionLevel.HEDGE,
+                        reason=f"Claim grounding rate is low ({_grounding_rate:.0%}) — many claims are not directly supported by retrieved evidence.",
+                        aspect="claim_grounding",
+                        evidence_signals={"grounding_rate": round(_grounding_rate, 3)},
+                    )
+                )
 
     # ── Corrective key_findings re-tagging (deterministic, no LLM) ──
+    # Skip in evidence-first mode — labels are constrained at composition time
     findings_correction = {"findings_corrected": 0, "findings_moved_to_gaps": []}
-    if claim_audit_result:
+    if claim_audit_result and not _evidence_first_active:
         try:
             findings_correction = correct_unsupported_findings(
                 report,
@@ -1506,6 +1432,7 @@ async def run_scenario_pipeline(
     all_structured_gaps.extend(snippet_check.get("structured_gaps", []))
     all_structured_gaps.extend(tier_check.get("structured_gaps", []))
     all_structured_gaps.extend(no_primary_policy.get("structured_gaps", []))
+    all_structured_gaps.extend(rec_gate.get("structured_gaps", []))
     all_structured_gaps.extend(findings_correction.get("structured_gaps", []))
     all_structured_gaps.extend(bluf_structured_gaps)
     all_structured_gaps = dedup_gaps(all_structured_gaps)
@@ -1544,6 +1471,58 @@ async def run_scenario_pipeline(
                 )
             )
     all_structured_gaps = dedup_gaps(all_structured_gaps)
+
+    # ── F3: Mandatory evidence gaps when weak-support signals exist ──
+    # Ensures evidence_gaps is always non-empty when the system detects weakness
+    if not all_structured_gaps:
+        _low_source_count = len(pack.sources) < 8
+        _low_chunk_count = len(pack.chunks) < 10
+        _has_hedge = any(d.level.value == "HEDGE" for d in abstention_decisions)
+        _has_abstain = any(d.level.value == "ABSTAIN" for d in abstention_decisions)
+        _mixed_trust = confidence_decomp.composite < 0.65
+        _low_grounding = confidence_decomp.attribution < 0.5
+
+        if _low_source_count:
+            all_structured_gaps.append(
+                EvidenceGap(
+                    gap_statement=f"Only {len(pack.sources)} unique sources were retrieved for this analysis.",
+                    significance="A narrow source base increases the risk of unrepresentative conclusions.",
+                    resolution_hint="Broaden the search to include additional government, academic, and news sources.",
+                    source="auto_quality_check",
+                    gap_type="low_source_diversity",
+                )
+            )
+        if _low_chunk_count:
+            all_structured_gaps.append(
+                EvidenceGap(
+                    gap_statement=f"Only {len(pack.chunks)} evidence chunks were available for synthesis.",
+                    significance="Limited evidence volume may result in incomplete policy coverage.",
+                    resolution_hint="Retrieve additional documents relevant to the scenario's key actions and countries.",
+                    source="auto_quality_check",
+                    gap_type="low_evidence_volume",
+                )
+            )
+        if _has_hedge or _has_abstain:
+            _weak_dims = [d.aspect for d in abstention_decisions if d.level.value in ("HEDGE", "ABSTAIN")]
+            all_structured_gaps.append(
+                EvidenceGap(
+                    gap_statement=f"Confidence is below threshold on: {', '.join(_weak_dims)}.",
+                    significance="Findings in these areas should be treated as preliminary rather than definitive.",
+                    resolution_hint="Supplement with targeted retrieval for the weak dimensions.",
+                    source="auto_quality_check",
+                    gap_type="low_confidence_dimension",
+                )
+            )
+        if _mixed_trust and not _has_hedge and not _has_abstain:
+            all_structured_gaps.append(
+                EvidenceGap(
+                    gap_statement=f"Composite confidence is moderate ({confidence_decomp.composite:.2f}).",
+                    significance="The analysis draws on a mix of strong and weak signals.",
+                    resolution_hint="Review cited sources for authoritative corroboration of key claims.",
+                    source="auto_quality_check",
+                    gap_type="moderate_confidence",
+                )
+            )
 
     # ── Stage 4: Analyze (risk scoring) ──
     _report("analyze", f"{len(structured_conflicts)} conflicts, risk scoring")
@@ -1648,6 +1627,7 @@ async def run_scenario_pipeline(
         "authority_first_pass": pack.diagnostics.get("authority_first_pass", 0),
         "no_primary_authority_policy_applied": no_primary_policy.get("no_primary_authority_policy_applied", False),
         "no_primary_authority_law_downgrades": no_primary_policy.get("no_primary_authority_law_downgrades", 0),
+        "recommendations_gated": rec_gate.get("recommendations_gated", 0),
     }
 
     # ── E1b: Policy-authorship coverage metric (scoped to policy-position claims) ──
@@ -1664,7 +1644,7 @@ async def run_scenario_pipeline(
     _nation_grounded_assessments = 0
 
     for _pa in all_assessments:
-        if _pa.get("verdict") not in ("SATISFIED", "CONFLICT"):
+        if _pa.get("verdict") not in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):
             continue
 
         _pa_obj_text = _pa.get("objective_text", "")
@@ -1742,7 +1722,7 @@ async def run_scenario_pipeline(
         _supported = sum(
             1
             for a in relevant_assessments
-            if a.get("verdict") in ("SATISFIED", "CONFLICT")
+            if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")
             and (a.get("evidence_quote", "").strip() or a.get("citations"))
         )
         _total = len(relevant_assessments)
@@ -1765,7 +1745,14 @@ async def run_scenario_pipeline(
     # ── Temporal intelligence (lightweight, no LLM) ──
     try:
         _sources_for_temporal = [
-            {"source_id": s.source_id, "title": s.title, "publish_date": s.publish_date, "fetched_at": s.fetched_at}
+            {
+                "source_id": s.source_id, "title": s.title,
+                "publish_date": s.publish_date, "fetched_at": s.fetched_at,
+                # Authority metadata for legal-instrument-aware staleness scoring
+                "authority_tier": int(s.authority_sub_tier[0]) if s.authority_sub_tier and s.authority_sub_tier[0].isdigit() else 3,
+                "policy_state": s.policy_state,
+                "doc_type": s.policy_expression_type,
+            }
             for s in pack.sources
         ]
         _evidence_texts = [c.text for c in pack.chunks[:20]]
@@ -1778,12 +1765,117 @@ async def run_scenario_pipeline(
         temporal_data = {
             "recency_score": temporal_context.recency_score,
             "staleness_warnings": temporal_context.staleness_warnings,
+            "evidence_dates": temporal_context.evidence_dates,
             "timeline": temporal_context.timeline[:15],
             "temporal_range": temporal_context.temporal_range,
         }
     except Exception as e:
         logger.warning(f"  ├ Temporal analysis failed (non-fatal): {e}")
         temporal_data = {}
+
+    # ── Late-stage confidence update with temporal + conflict signals ──
+    if temporal_data or structured_conflicts:
+        confidence_decomp = compute_confidence_decomposition(
+            pack_diagnostics=pack.diagnostics,
+            policy_attribution_results=policy_attribution_results,
+            evidence_quality=evidence_quality,
+            temporal_data=temporal_data,
+            query_intent=query_intent,
+        )
+        # Conflict penalty: reduce composite confidence when confirmed conflicts exist
+        _confirmed_conflicts = sum(1 for c in structured_conflicts if getattr(c, 'conflict_confidence_label', '') == 'Confirmed')
+        if _confirmed_conflicts > 0:
+            # Each confirmed conflict reduces attribution confidence by 0.05 (capped)
+            _conflict_penalty = min(0.15, _confirmed_conflicts * 0.05)
+            confidence_decomp.attribution = max(0.2, confidence_decomp.attribution - _conflict_penalty)
+            logger.info(f"  ├ Conflict penalty: -{_conflict_penalty:.2f} attribution for {_confirmed_conflicts} confirmed conflict(s)")
+
+    # ── Generation quality metrics (Phase D1) ──
+    _findings = report.get("key_findings", [])
+    # Use canonical bluf_sentences if available, else fall back to splitter
+    from app.llm.report_composer import split_bluf_sentences as _split_bluf
+    _bluf_sents_arr = report.get("bluf_sentences")
+    if isinstance(_bluf_sents_arr, list) and _bluf_sents_arr:
+        _bluf_sents = _bluf_sents_arr
+    else:
+        _bluf_text = (report.get("bluf", "") or "").strip()
+        _bluf_sents = _split_bluf(_bluf_text)
+
+    # Phase F: Hard BLUF cap — truncate to 3 sentences on ALL paths
+    _BLUF_MAX_SENTENCES = 3
+    if len(_bluf_sents) > _BLUF_MAX_SENTENCES:
+        logger.info(
+            f"  ├ BLUF hard cap: {len(_bluf_sents)} → {_BLUF_MAX_SENTENCES} sentences"
+        )
+        _bluf_sents = _bluf_sents[:_BLUF_MAX_SENTENCES]
+        report["bluf_sentences"] = _bluf_sents
+        report["bluf"] = " ".join(_bluf_sents)
+
+    _gen_quality: dict = {
+        "path": "evidence_first" if _evidence_first_active else "classic",
+        "ef_routing_reason": _ef_reason if _ef_attempted else None,
+        "ef_routing_blocker": _ef_blocker if _ef_attempted else None,
+        "evidence_first_attempted": _ef_attempted,
+        "evidence_first_fallback_to_classic": _ef_fallback,
+        "fallback_reason": _ef_fallback_stage,
+        "bluf_sentence_count": len(_bluf_sents),
+        "finding_count": len(_findings),
+        "gap_count": sum(1 for f in _findings if isinstance(f, str) and f.strip().upper().startswith("[GAP]")),
+        "law_downgrades": law_check.get("downgrades_applied", 0),
+        "label_downgrades": 0,
+        "unsupported_claims": (
+            claim_audit_result.get("audit_summary", {}).get("unsupported", 0)
+            if claim_audit_result else 0
+        ),
+        "quote_failures": snippet_check.get("provenance_downgrades", 0),
+        "authority_violations": 0,
+    }
+
+    if _evidence_first_active:
+        _gen_quality["label_downgrades"] = _ef_validation.get("label_downgrades", 0)
+        _gen_quality["support_coverage_ratio"] = _sm_validation.get("coverage_ratio", 0.0)
+        _gen_quality["authority_violations"] = len(_auth_discipline.get("violations", []))
+
+        # ── LAW opportunity vs usage metrics ──
+        if evidence_bundle is not None:
+            _law_eligible = [ea for ea in evidence_bundle.assertions if "LAW" in ea.eligible_labels]
+            _gen_quality["law_eligible_assertion_count"] = len(_law_eligible)
+            _gen_quality["law_candidate_count"] = min(len(_law_eligible), 8)  # matches _build_evidence_first_input cap
+            # Count LAW findings drafted by the model
+            _sf_list = report.get("structured_findings", [])
+            _law_drafted = sum(1 for f in _sf_list if f.get("draft_label") == "LAW")
+            _gen_quality["law_draft_count"] = _law_drafted
+            # Count LAW findings that survived validation (in key_findings)
+            _law_final = sum(
+                1 for f in _findings
+                if isinstance(f, str) and f.strip().upper().startswith("[LAW]")
+            )
+            _gen_quality["law_final_count"] = _law_final
+            # LAW downgrades from validation (label_downgrades that specifically hit LAW)
+            _gen_quality["law_downgrade_count"] = _ef_validation.get("law_downgrades", 0)
+
+        # BLUF support coverage — use canonical bluf_sentences count
+        _sm = report.get("support_map", {})
+        _bluf_supports = _sm.get("bluf_supports", [])
+        _bluf_covered = sum(1 for bs in _bluf_supports if bs.get("assertion_ids"))
+        _bluf_count_for_metric = len(_bluf_sents)
+        _gen_quality["bluf_support_coverage_ratio"] = (
+            round(_bluf_covered / _bluf_count_for_metric, 3) if _bluf_count_for_metric else 1.0
+        )
+
+        # Structured finding ref validity
+        _sf = report.get("structured_findings", [])
+        _sf_valid = sum(1 for f in _sf if f.get("evidence_ids") or f.get("draft_label") == "GAP")
+        _gen_quality["structured_finding_ref_validity_rate"] = (
+            round(_sf_valid / len(_sf), 3) if _sf else 1.0
+        )
+
+    # Classic path metrics too
+    _gen_quality["abstention_rate"] = round(
+        sum(1 for d in abstention_decisions if d.level.value in ("ABSTAIN", "HEDGE")) / max(len(abstention_decisions), 1), 3
+    )
+
+    pack.diagnostics["generation_quality"] = _gen_quality
 
     response = {
         "status": _final_status,
@@ -1798,6 +1890,7 @@ async def run_scenario_pipeline(
             risk, preset=risk_profile, assessments=relevant_assessments, source_tiers=_source_tiers
         ),
         "bluf": report.get("bluf", ""),
+        "bluf_sentences": report.get("bluf_sentences", []),
         "executive_summary": report.get("executive_summary", ""),
         "authorities_and_constraints": report.get("authorities_and_constraints", []),
         "recommended_actions": report.get("recommended_actions", []),
@@ -1808,6 +1901,7 @@ async def run_scenario_pipeline(
         "temporal_context": temporal_data,
         "defensibility_scorecard": defensibility_scorecard,
         "trust_summary": trust_summary,
+        "generation_quality": pack.diagnostics.get("generation_quality", {}),
         "policy_attribution": {
             c: {"level": r.level.value, "signals": r.signals} for c, r in policy_attribution_results.items()
         },
@@ -1860,6 +1954,10 @@ async def run_scenario_pipeline(
             "law_tier_checks": tier_check.get("tier_checks", 0),
             "law_tier_downgrades": tier_check.get("tier_downgrades", 0),
             "evidence_quality": evidence_quality,
+            "web_cascade": pack.diagnostics.get("web_cascade", {}),
+            "web_policy": pack.diagnostics.get("web_policy", {}),
+            "multi_query_count": pack.diagnostics.get("multi_query_count"),
+            "multi_query_successful": pack.diagnostics.get("multi_query_successful"),
             "findings_corrected": findings_correction.get("findings_corrected", 0),
             "no_primary_authority_policy_applied": no_primary_policy.get("no_primary_authority_policy_applied", False),
             "no_primary_authority_law_downgrades": no_primary_policy.get("no_primary_authority_law_downgrades", 0),
@@ -1904,6 +2002,15 @@ async def run_scenario_pipeline(
         if _py and (not _max_evidence_year or _py > _max_evidence_year):
             _max_evidence_year = _py
 
+    # ── Evidence-first response fields ──
+    if evidence_bundle is not None:
+        response["structured_findings"] = report.get("structured_findings", [])
+        response["evidence_assertions"] = [a.to_dict() for a in evidence_bundle.assertions]
+        response["diagnostics"]["evidence_synthesis"] = evidence_bundle.diagnostics
+        # Include shadow audit comparison if present
+        if "shadow_audit_comparison" in pack.diagnostics:
+            response["diagnostics"]["shadow_audit_comparison"] = pack.diagnostics["shadow_audit_comparison"]
+
     response["source_manifest"] = {
         "total_sources": len(pack.sources),
         "total_chunks": len(pack.chunks),
@@ -1915,8 +2022,12 @@ async def run_scenario_pipeline(
                 "source_id": _s.source_id,
                 "title": _s.title,
                 "tier": _s.tier or "unknown",
+                "authority_sub_tier": _s.authority_sub_tier,
+                "authority_eligible": _s.authority_eligible,
+                "url": _s.canonical_url or "",
                 "country": _s.source_country or "",
                 "perspective": _s.source_perspective,
+                "publisher_entity": _s.publisher_entity or "",
                 "last_checked": _s.fetched_at,
             }
             for _s in pack.sources[:30]  # cap to avoid huge payloads
@@ -1924,26 +2035,10 @@ async def run_scenario_pipeline(
     }
 
     # ── Run Manifest / Receipt (reproducibility + auditability) ──
-    import subprocess as _sp
-
-    _git_sha = "unknown"
-    try:
-        _git_sha = (
-            _sp.check_output(
-                ["git", "rev-parse", "--short", "HEAD"],
-                stderr=_sp.DEVNULL,
-                timeout=2,
-            )
-            .decode()
-            .strip()
-        )
-    except Exception:
-        pass
-
     response["run_manifest"] = {
         "run_id": run_id,
         "timestamp": datetime.now().isoformat()[:19],
-        "git_sha": _git_sha,
+        "git_sha": _GIT_SHA,
         "models": {
             "evaluator": EVALUATOR_MODEL,
             "composer": COMPOSER_MODEL,
@@ -1960,6 +2055,8 @@ async def run_scenario_pipeline(
             "db_path": str(CURATED_DB_PATH),
             "risk_profile": risk_profile,
             "use_web": use_web,
+            "web_retrieval_enabled": WEB_RETRIEVAL_ENABLED,
+            "web_retrieval_strategy": WEB_RETRIEVAL_STRATEGY,
         },
         "evidence": {
             "source_ids": sorted(s.source_id for s in pack.sources),
@@ -1971,7 +2068,8 @@ async def run_scenario_pipeline(
     }
 
     cost_info = cost.summary()
-    log_run(
+    await asyncio.to_thread(
+        log_run,
         endpoint=endpoint_name,
         request_text=scenario_text,
         response_status=report.get("status", "ok"),

@@ -175,7 +175,7 @@ EXTRACTORS = {
 }
 
 
-def ingest_local(db_path: str, local_dir: str, full: bool = False):
+def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "local"):
     """Ingest all supported files from local_dir into the database."""
     if not os.path.isdir(local_dir):
         print(f"Directory not found: {local_dir}")
@@ -195,14 +195,16 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
             log.warning("Failed to query existing local sources from DB: %s", e)
 
     files = []
-    for fname in sorted(os.listdir(local_dir)):
-        ext = os.path.splitext(fname)[1].lower()
-        if ext in SUPPORTED_EXTENSIONS:
-            fpath = os.path.join(local_dir, fname)
-            file_url = f"file://{fpath}"
-            if not full and file_url in existing:
-                continue
-            files.append((fpath, fname, ext, file_url))
+    # Walk subdirectories recursively to find all supported files
+    for dirpath, _dirnames, filenames in os.walk(local_dir):
+        for fname in sorted(filenames):
+            ext = os.path.splitext(fname)[1].lower()
+            if ext in SUPPORTED_EXTENSIONS:
+                fpath = os.path.join(dirpath, fname)
+                file_url = f"file://{fpath}"
+                if not full and file_url in existing:
+                    continue
+                files.append((fpath, fname, ext, file_url))
 
     if not files:
         print(f"No new files to ingest in {local_dir} ({len(existing)} already ingested)")
@@ -218,6 +220,8 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
         try:
             extractor = EXTRACTORS[ext]
             text, title = extractor(fpath)
+            # Begin explicit transaction — all-or-nothing per file
+            cur.execute("BEGIN")
 
             if not text or len(text) < 100:
                 print(f"  SKIP {fname} — too short ({len(text)} chars)")
@@ -234,12 +238,24 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
             doc_type = _classify_doc_type(title, file_url)
             instrument = _classify_instrument(title, file_url, content_preview)
 
+            # Derive country from parent folder name if not detected from content
+            if not country:
+                parent_folder = os.path.basename(os.path.dirname(fpath))
+                _folder_country_map = {
+                    "US": "US", "USA": "US", "Norway": "Norway", "Russia": "Russia",
+                    "Canada": "Canada", "Sweden": "Sweden", "Finland": "Finland",
+                    "Iceland": "Iceland", "Denmark": "Denmark", "Greenland": "Denmark",
+                    "China": "China", "UK": "UK", "Japan": "Japan",
+                    "South_Korea": "South Korea", "India": "India",
+                }
+                country = _folder_country_map.get(parent_folder, country)
+
             cur.execute(
                 "INSERT OR REPLACE INTO sources"
                 "(source_id, title, canonical_url, tier, fetched_at, country, "
                 "content_hash, last_checked, doc_type, instrument) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (source_id, title, file_url, "local", fetched_at, country, c_hash, fetched_at, doc_type, instrument),
+                (source_id, title, file_url, tier, fetched_at, country, c_hash, fetched_at, doc_type, instrument),
             )
 
             # Segment and chunk
@@ -272,6 +288,11 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False):
             )
 
         except Exception as e:
+            # Rollback partial writes for this file — prevents orphaned chunks/sources
+            try:
+                con.rollback()
+            except Exception:
+                pass
             skipped += 1
             print(f"  SKIP {fname} — {type(e).__name__}: {e}")
 
@@ -283,13 +304,14 @@ def main():
     parser = argparse.ArgumentParser(description="Ingest local files into curated.db")
     parser.add_argument("--full", action="store_true", help="Re-ingest all local files")
     parser.add_argument("--dir", default=DEFAULT_DIR, help="Directory to scan")
+    parser.add_argument("--tier", default="local", help="Source tier (local, curated, web)")
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):
         print(f"ERROR: {CURATED_DB_PATH} not found. Run init_db.py first.")
         raise SystemExit(1)
 
-    ingest_local(CURATED_DB_PATH, args.dir, full=args.full)
+    ingest_local(CURATED_DB_PATH, args.dir, full=args.full, tier=args.tier)
 
 
 if __name__ == "__main__":

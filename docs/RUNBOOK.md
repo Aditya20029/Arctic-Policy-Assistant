@@ -1,7 +1,7 @@
 # Arctic Policy Intelligence Engine — Runbook
 
 > Operational guide for cold-start deployment, daily use, and troubleshooting.
-> Last updated: 2026-03-04
+> Last updated: 2026-03-16
 
 ---
 
@@ -39,8 +39,12 @@ Edit `.env` and set your API keys:
 # Required
 OPENAI_API_KEY=sk-proj-your-key-here
 
-# Optional (web search enrichment)
+# Optional (web search enrichment — enabled by default)
 EXA_API_KEY=your-exa-key
+
+# Web retrieval policy (default: web-on with adaptive suppression)
+# WEB_RETRIEVAL_ENABLED=true        # Kill switch
+# WEB_RETRIEVAL_STRATEGY=default_on  # default_on | off | force
 ```
 
 ### 2b. Ensure the knowledge base is present
@@ -271,17 +275,42 @@ lsof -i :8000
           |Next.js |         | FastAPI  |
           +--------+         +----------+
                                   |
-                             +----------+
-                             | SQLite   |
-                             | curated  |
-                             | .db      |
-                             +----------+
-                                  |
-                         +----------------+
-                         | FAISS indices  |
-                         | (embeddings)   |
-                         +----------------+
+                      +-----------------------+
+                      | Scenario Pipeline     |
+                      | (16-stage flow)       |
+                      |                       |
+                      | Retrieve → Rerank →   |
+                      | Synthesize → Evaluate |
+                      | → Compose → Audit →   |
+                      | Risk Score            |
+                      +-----------------------+
+                          |              |
+                   +----------+    +----------+
+                   | SQLite   |    | Exa Web  |
+                   | curated  |    | Search   |
+                   | .db      |    | (opt.)   |
+                   +----------+    +----------+
+                        |
+               +----------------+
+               | FAISS indices  |
+               | (embeddings)   |
+               +----------------+
 ```
+
+### Composition Paths
+
+The pipeline supports two composition paths:
+
+- **Evidence-First (EF)**: Topic clustering → assertion extraction → structured findings → evidence-grounded report. Activated when sufficient tier-1 evidence is available. Produces `structured_findings`, `support_map`, and approved quotes.
+- **Classic**: Direct evidence-to-report composition with post-hoc claim audit and quality gates. Used as fallback when evidence is insufficient for EF routing.
+
+### Web Retrieval Policy
+
+Web retrieval is **enabled by default** (Phase G). An adaptive quality guard automatically suppresses web results when they would dilute tier-1 evidence density by >20 percentage points. Per-request diagnostics are available in `pack.diagnostics["web_policy"]`.
+
+Control via environment variables:
+- `WEB_RETRIEVAL_ENABLED=true` — kill switch
+- `WEB_RETRIEVAL_STRATEGY=default_on` — `default_on` | `off` | `force`
 
 ---
 
@@ -296,3 +325,5 @@ Before a release or demo:
 - [ ] Run a test scenario through the UI
 - [ ] Check `docker compose logs app` for errors
 - [ ] Verify `data/curated.db` is present (~1.7 GB)
+- [ ] Run evidence-first eval: `python scripts/eval_phase_e.py` (all 6 criteria pass)
+- [ ] Verify web retrieval diagnostics appear in scenario response (`web_policy` block)

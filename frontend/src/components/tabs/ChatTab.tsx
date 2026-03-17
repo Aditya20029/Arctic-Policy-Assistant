@@ -8,6 +8,7 @@ import {
   ChevronDown, ChevronRight,
 } from "lucide-react";
 import { useAppStore, type ChatMessage } from "@/lib/store";
+import { useShallow } from "zustand/react/shallow";
 import { sendChat, type ChatResponse } from "@/lib/api";
 import { escHtml } from "@/lib/utils";
 
@@ -22,7 +23,11 @@ export default function ChatTab() {
     chatMessages, addChatMessage,
     lastChatResponse, setLastChatResponse,
     detailPanelOpen, setDetailPanelOpen,
-  } = useAppStore();
+  } = useAppStore(useShallow((s) => ({
+    chatMessages: s.chatMessages, addChatMessage: s.addChatMessage,
+    lastChatResponse: s.lastChatResponse, setLastChatResponse: s.setLastChatResponse,
+    detailPanelOpen: s.detailPanelOpen, setDetailPanelOpen: s.setDetailPanelOpen,
+  })));
 
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -212,7 +217,7 @@ export default function ChatTab() {
 
                   {/* Retry button for errors */}
                   {msg.meta?.status === "error" && (
-                    <button onClick={retryLast} className="mt-2 flex items-center gap-1 rounded-md bg-[var(--surface2)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--surface3)] transition-colors">
+                    <button onClick={retryLast} className="mt-2 flex items-center gap-1 rounded-md bg-[var(--surface2)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--surface3)] transition-colors" aria-label="Retry failed message">
                       <RotateCcw size={10} /> Retry
                     </button>
                   )}
@@ -301,7 +306,7 @@ function ChatReasoningTrace({ stages }: { stages: { stage: string; model?: strin
 
   return (
     <div className="mt-2">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[10px] text-[var(--accent)] hover:underline">
+      <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[10px] text-[var(--accent)] hover:underline" aria-label={open ? "Collapse reasoning trace" : "Expand reasoning trace"}>
         {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         🧠 Chain of Thought ({stages.length} {stages.length === 1 ? "stage" : "stages"})
       </button>

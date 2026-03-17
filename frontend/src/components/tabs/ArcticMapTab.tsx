@@ -433,9 +433,21 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       const dashArray = confLabel === "Confirmed" ? "12 4" : confLabel === "Tentative" ? "8 6" : "4 8";
 
       const arcPoints = arcBetweenPoints(geoA.lat, geoA.lng, geoB.lat, geoB.lng, 40);
+
+      // Dark mode glow: wider semi-transparent line underneath
+      if (isDark) {
+        L.polyline(arcPoints, {
+          color: sevColor,
+          weight: weight + 6,
+          dashArray: undefined,
+          opacity: opacity * 0.15,
+          interactive: false,
+        }).addTo(layerGroup);
+      }
+
       const line = L.polyline(
         arcPoints,
-        { color: sevColor, weight, dashArray, opacity },
+        { color: sevColor, weight, dashArray, opacity: isDark ? Math.min(opacity * 1.3, 0.95) : opacity },
       ).addTo(layerGroup);
 
       const confBadge = confLabel ? `<div style="margin-top:3px;font-size:9px;font-weight:700;color:${confLabel === "Confirmed" ? "#EF4444" : confLabel === "Tentative" ? "#F59E0B" : "#6B7280"}">${escHtml(confLabel)}${c.conflict_confidence != null ? ` (${Math.round(c.conflict_confidence * 100)}%)` : ""}</div>` : "";
@@ -640,6 +652,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                     onClick={() => setScenarioExpanded(!scenarioExpanded)}
                     className="ml-0.5 font-semibold hover:underline"
                     style={{ color: "var(--accent)", cursor: "pointer", background: "none", border: "none", padding: 0, fontSize: "10px" }}
+                    aria-label={scenarioExpanded ? "Show less scenario text" : "Show more scenario text"}
                   >
                     {scenarioExpanded ? "…less" : "…more"}
                   </button>
@@ -666,7 +679,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                   <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
                     Country Intel
                   </h3>
-                  <button onClick={() => setPanelOpen(false)} className="text-[var(--dim)] hover:text-[var(--muted)]">
+                  <button onClick={() => setPanelOpen(false)} className="text-[var(--dim)] hover:text-[var(--muted)]" aria-label="Close country panel">
                     <X size={14} />
                   </button>
                 </div>
@@ -788,6 +801,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                   onClick={toggleExpand}
                                   className="ml-0.5 font-semibold hover:underline"
                                   style={{ color: sevColor, cursor: "pointer", background: "none", border: "none", padding: 0, fontSize: "10px" }}
+                                  aria-label={isExpanded ? "Show less conflict detail" : "Show more conflict detail"}
                                 >
                                   {isExpanded ? "…less" : "…more"}
                                 </button>
@@ -805,6 +819,10 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                   const url = citeUrlMap[citeId];
                                   const handleCiteClick = () => {
                                     if (!url) return;
+                                    try {
+                                      const parsed = new URL(url);
+                                      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return;
+                                    } catch { return; }
                                     const match = assessments.find((a) =>
                                       (a.country === c.country_a || a.country === c.country_b) &&
                                       a.citations?.includes(citeId) &&
@@ -879,6 +897,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
             className="absolute right-3 top-1/2 z-[1000] -translate-y-1/2 rounded-xl bg-[var(--surface)] p-2 shadow-lg"
             style={{ border: "1px solid var(--border-color)" }}
             title="Show Country Panel"
+            aria-label="Show country panel"
           >
             <ChevronDown size={16} className="rotate-90 text-[var(--muted)]" />
           </motion.button>

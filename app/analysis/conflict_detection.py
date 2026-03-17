@@ -98,7 +98,7 @@ CONTRADICTION_TYPES = {
 class CrossCountryConflict:
     country_a: str
     country_b: str
-    tension_type: str  # "direct_opposition" | "shared_friction" | "domain_clash"
+    tension_type: str  # "strategic_tension" | "shared_friction" | "domain_clash"
     description: str
     severity: str  # "low" | "medium" | "high"
     citations: list[str]
@@ -167,12 +167,12 @@ def compute_country_evidence_profile(
     source_tiers = source_tiers or {}
     profile = CountryEvidenceProfile(country=country)
 
-    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONFLICT")]
+    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")]
     insufficient = [a for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE"]
 
     profile.assessment_count = len(relevant)
     profile.conflict_count = sum(1 for a in relevant if a["verdict"] == "CONFLICT")
-    profile.satisfied_count = sum(1 for a in relevant if a["verdict"] == "SATISFIED")
+    profile.satisfied_count = sum(1 for a in relevant if a["verdict"] in ("SATISFIED", "CONSISTENT_WITH"))
     profile.insufficient_count = len(insufficient)
 
     if not relevant:
@@ -546,9 +546,9 @@ def detect_cross_country_conflicts(
     # 1. Direct opposition: A-CONFLICT vs B-SATISFIED
     for c_a, c_b in combinations(countries, 2):
         a_conflicts = [a for a in by_country[c_a] if a.get("verdict") == "CONFLICT"]
-        b_satisfied = [a for a in by_country[c_b] if a.get("verdict") == "SATISFIED"]
+        b_satisfied = [a for a in by_country[c_b] if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH")]
         b_conflicts = [a for a in by_country[c_b] if a.get("verdict") == "CONFLICT"]
-        a_satisfied = [a for a in by_country[c_a] if a.get("verdict") == "SATISFIED"]
+        a_satisfied = [a for a in by_country[c_a] if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH")]
 
         # A has conflict, B has satisfaction → direct opposition
         if a_conflicts and b_satisfied:
@@ -566,7 +566,7 @@ def detect_cross_country_conflicts(
                 CrossCountryConflict(
                     country_a=c_a,
                     country_b=c_b,
-                    tension_type="direct_opposition",
+                    tension_type="strategic_tension",
                     description=(
                         f"{c_a} objectives conflict with the scenario while {c_b} objectives are satisfied. "
                         f'{c_a}: "{a_obj}..." vs {c_b}: "{b_obj}..."'
@@ -587,7 +587,7 @@ def detect_cross_country_conflicts(
             # Don't duplicate if we already found a conflict for this pair
             pair_exists = any(
                 (cf.country_a == c_b and cf.country_b == c_a)
-                or (cf.country_a == c_a and cf.country_b == c_b and cf.tension_type == "direct_opposition")
+                or (cf.country_a == c_a and cf.country_b == c_b and cf.tension_type == "strategic_tension")
                 for cf in conflicts
             )
             if not pair_exists:
@@ -596,7 +596,7 @@ def detect_cross_country_conflicts(
                     CrossCountryConflict(
                         country_a=c_b,
                         country_b=c_a,
-                        tension_type="direct_opposition",
+                        tension_type="strategic_tension",
                         description=(
                             f"{c_b} objectives conflict while {c_a} objectives are satisfied by the scenario."
                         ),
@@ -608,7 +608,7 @@ def detect_cross_country_conflicts(
         # 2. Shared friction: both have CONFLICTs on related objectives
         if a_conflicts and b_conflicts:
             pair_has_opposition = any(
-                cf.tension_type == "direct_opposition" and {cf.country_a, cf.country_b} == {c_a, c_b}
+                cf.tension_type == "strategic_tension" and {cf.country_a, cf.country_b} == {c_a, c_b}
                 for cf in conflicts
             )
             if not pair_has_opposition:
@@ -758,7 +758,7 @@ def detect_policy_gaps(
     if actions:
         covered_countries = set()
         for a in assessments:
-            if a.get("verdict") in ("SATISFIED", "CONFLICT"):
+            if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):
                 covered_countries.add(a.get("country", ""))
         for action in actions:
             domain = action.get("domain", "") or "general"

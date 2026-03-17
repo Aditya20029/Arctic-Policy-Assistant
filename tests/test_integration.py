@@ -98,11 +98,15 @@ class TestHistoryCRUD:
         assert isinstance(data["entries"], list)
 
     async def test_history_get_missing_returns_404(self, client: httpx.AsyncClient, auth_headers):
-        resp = await client.get("/history/nonexistent-id", headers=auth_headers)
+        resp = await client.get("/history/deadbeef12345678", headers=auth_headers)
         assert resp.status_code == 404
 
+    async def test_history_get_invalid_id_returns_400(self, client: httpx.AsyncClient, auth_headers):
+        resp = await client.get("/history/nonexistent-id", headers=auth_headers)
+        assert resp.status_code == 400
+
     async def test_history_delete_missing_returns_404(self, client: httpx.AsyncClient, auth_headers):
-        resp = await client.delete("/history/nonexistent-id", headers=auth_headers)
+        resp = await client.delete("/history/deadbeef12345678", headers=auth_headers)
         assert resp.status_code == 404
 
     async def test_history_clear(self, client: httpx.AsyncClient, auth_headers):
@@ -219,7 +223,7 @@ class TestWebhookCRUD:
         payload = {"url": "http://127.0.0.1:8080/evil", "events": ["analysis.complete"]}
         resp = await client.post("/webhooks", json=payload, headers=auth_headers)
         assert resp.status_code == 400
-        assert "localhost" in resp.json()["detail"].lower() or "loopback" in resp.json()["detail"].lower()
+        assert "private" in resp.json()["detail"].lower() or "internal" in resp.json()["detail"].lower()
 
     async def test_webhook_events_list(self, client: httpx.AsyncClient, auth_headers):
         resp = await client.get("/webhooks/events", headers=auth_headers)
@@ -479,7 +483,8 @@ class TestScenarioTwoPhaseFlow:
             )
             assert resp.status_code == 200
 
-            # Second confirm — session consumed, should 404
+            # Second confirm — session preserved for retry (M1: .get() instead of .pop())
+            # so re-confirm should succeed (200), not 404
             resp = await client.post(
                 "/scenario/confirm",
                 json={
@@ -493,7 +498,7 @@ class TestScenarioTwoPhaseFlow:
                 },
                 headers=auth_headers,
             )
-            assert resp.status_code == 404
+            assert resp.status_code == 200
 
 
 # ═══════════════════════════════════════════════════════════════════════

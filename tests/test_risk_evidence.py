@@ -296,5 +296,5 @@ class TestEvidenceDampening:
         for preset in ["conservative", "balanced", "aggressive"]:
             result = apply_thresholds(risk, preset, assessments=assessments, source_tiers=TIER_MAP)
             assert "decision" in result
-            assert result["decision"] in ("GO", "CAUTION", "NO-GO")
+            assert result["decision"] in ("GO", "CONDITIONAL GO", "CAUTION", "NO-GO")
             assert result["risk_preset"]["name"] == preset

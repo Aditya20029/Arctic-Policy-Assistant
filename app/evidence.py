@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
 
@@ -38,10 +38,38 @@ class Source:
     # ── Phase 1.2: Primary/secondary evidence class ──
     evidence_class: str | None = None  # primary | secondary
     is_policy_attributable: bool = False  # whether acceptable for attributing a nation's policy
+    # ── Authority sub-tier (Phase 5: tier-aware retrieval) ──
+    authority_sub_tier: str | None = None  # "1A" (binding) | "1B" (official non-binding) | "2" | "3"
+    authority_eligible: bool = True  # False for discovery-only sources (Pass C in legal queries)
     # ── Phase 1.6: Policy timeline tracking ──
     effective_date: str | None = None  # when this policy took effect
     supersedes_source_id: str | None = None  # source_id this replaces
     policy_state: str | None = None  # current | historical | transitional | unclear
+
+
+def derive_authority_sub_tier(
+    authority_tier: str | int | None,
+    policy_expression_type: str | None = None,
+) -> str:
+    """Derive authority sub-tier from database fields.
+
+    Single source of truth for the 1A/1B/2/3 classification.
+    Called once when constructing a Source — never duplicate this logic.
+
+    Mapping:
+        authority_tier=1 + legal_instrument → "1A" (binding)
+        authority_tier=1 + otherwise        → "1B" (official non-binding)
+        authority_tier=2                    → "2"
+        authority_tier=3 / None / other     → "3"
+    """
+    tier_str = str(authority_tier).strip() if authority_tier is not None else "3"
+    if tier_str == "1":
+        if (policy_expression_type or "").strip().lower() == "legal_instrument":
+            return "1A"
+        return "1B"
+    if tier_str == "2":
+        return "2"
+    return "3"
 
 
 def is_nation_authored(source_perspective: str, source_country: str | None, target_country: str) -> bool:
@@ -262,6 +290,267 @@ def find_span_in_chunk(chunk_text: str, span_text: str) -> tuple[int | None, int
             return start_orig, min(orig_pos, chunk_len)
 
     return None, None
+
+
+# ── Evidence-First Claim Composition (Phase 1) ──
+
+_SUB_TIER_RANK = {"1A": 0, "1B": 1, "2": 2, "3": 3}
+
+
+def _best_sub_tier(tiers: list[str]) -> str:
+    """Return the strongest authority sub-tier from a list."""
+    best = "3"
+    for t in tiers:
+        if _SUB_TIER_RANK.get(t, 99) < _SUB_TIER_RANK.get(best, 99):
+            best = t
+    return best
+
+
+def compute_eligible_labels(
+    best_authority_sub_tier: str,
+    support_type: str,
+    assertion_mode: str,
+) -> list[str]:
+    """Deterministic label eligibility from assertion properties.
+
+    Called at assertion creation, before composition, and before validation.
+    Never trust a stored value — always recompute.
+    """
+    labels: list[str] = []
+    # LAW: 1A + direct + non-inferential
+    if (
+        best_authority_sub_tier == "1A"
+        and support_type == "direct"
+        and assertion_mode in ("quoted_proposition", "near_paraphrase")
+    ):
+        labels.append("LAW")
+    # POLICY: 1A/1B/2 + direct or partial
+    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in ("direct", "partial"):
+        labels.append("POLICY")
+    # FACT: direct or partial (any tier)
+    if support_type in ("direct", "partial"):
+        labels.append("FACT")
+    # INFERENCE: always eligible
+    labels.append("INFERENCE")
+    return labels
+
+
+def normalize_assertion_confidence(raw: float, assertion: "EvidenceAssertion") -> float:
+    """Deterministic confidence normalization from raw LLM confidence."""
+    conf = raw
+    # Authority tier adjustments
+    if assertion.best_authority_sub_tier == "1A":
+        conf += 0.10
+    elif assertion.best_authority_sub_tier == "1B":
+        conf += 0.05
+    elif assertion.best_authority_sub_tier == "3":
+        conf -= 0.10
+    # Assertion mode adjustments
+    if assertion.assertion_mode == "quoted_proposition":
+        conf += 0.08
+    elif assertion.assertion_mode == "inference":
+        conf -= 0.12
+    # Corroboration: each additional span beyond 1
+    span_count = len(assertion.evidence_spans)
+    conf += min(0.10, (span_count - 1) * 0.04)
+    # Source diversity
+    distinct_sources = len({s["source_id"] for s in assertion.evidence_spans})
+    conf += min(0.08, (distinct_sources - 1) * 0.04)
+    # Tier 3 dominance penalty
+    tier3_count = sum(1 for s in assertion.evidence_spans if s.get("authority_sub_tier") == "3")
+    if span_count > 0 and tier3_count / span_count > 0.5:
+        conf -= 0.08
+    return max(0.05, min(0.99, conf))
+
+
+def _token_overlap_ratio(text_a: str, text_b: str) -> float:
+    """Token-level overlap ratio between two texts (case-insensitive)."""
+    tokens_a = set(text_a.lower().split())
+    tokens_b = set(text_b.lower().split())
+    if not tokens_a or not tokens_b:
+        return 0.0
+    intersection = tokens_a & tokens_b
+    return len(intersection) / min(len(tokens_a), len(tokens_b))
+
+
+@dataclass
+class EvidenceAssertion:
+    """What a cluster of evidence chunks proves — the atomic unit of evidence."""
+
+    assertion_id: str  # "ea_0", "ea_1"
+    assertion_text: str  # Constrained: proposition / paraphrase / inference
+    assertion_mode: str  # "quoted_proposition" | "near_paraphrase" | "inference"
+    evidence_spans: list[dict] = field(default_factory=list)
+    # Each span: {"chunk_id": str, "source_id": str, "text": str, "authority_sub_tier": str}
+    best_authority_sub_tier: str = "3"  # best among backing sources
+    authority_mix: dict = field(default_factory=dict)  # {"1A": 1, "2": 2}
+    support_type: str = "inferred"  # "direct" | "partial" | "inferred"
+    confidence: float = 0.5  # normalized confidence (0.0-1.0)
+    raw_confidence: float = 0.5  # raw LLM confidence (for diagnostics)
+    eligible_labels: list = field(default_factory=list)  # ["LAW", "POLICY", ...] — always recomputed
+    topic_cluster: str = ""
+    secondary_topic: str | None = None
+    reasoning_note: str = ""
+
+    def recompute_eligible_labels(self) -> list[str]:
+        """Recompute and update eligible_labels from current properties."""
+        self.eligible_labels = compute_eligible_labels(
+            self.best_authority_sub_tier, self.support_type, self.assertion_mode
+        )
+        return self.eligible_labels
+
+    def to_dict(self) -> dict:
+        return {
+            "assertion_id": self.assertion_id,
+            "assertion_text": self.assertion_text,
+            "assertion_mode": self.assertion_mode,
+            "evidence_spans": self.evidence_spans,
+            "best_authority_sub_tier": self.best_authority_sub_tier,
+            "authority_mix": self.authority_mix,
+            "support_type": self.support_type,
+            "confidence": round(self.confidence, 4),
+            "raw_confidence": round(self.raw_confidence, 4),
+            "eligible_labels": self.eligible_labels,
+            "topic_cluster": self.topic_cluster,
+            "secondary_topic": self.secondary_topic,
+            "reasoning_note": self.reasoning_note,
+        }
+
+
+def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
+    """Pre-composition assertion validator. Returns list of applied corrections.
+
+    Enforces:
+    - quoted_proposition: ≥1 span must closely match assertion_text (overlap ≥0.7)
+    - near_paraphrase: strict demotion if overlap is weak
+    - inference: cannot be LAW-eligible
+    - best_authority_sub_tier consistent with authority_mix
+    - support_type="direct" requires ≥1 span
+    """
+    corrections: list[str] = []
+    spans = assertion.evidence_spans
+
+    # Check best_authority_sub_tier consistency
+    if spans:
+        actual_best = _best_sub_tier([s.get("authority_sub_tier", "3") for s in spans])
+        if actual_best != assertion.best_authority_sub_tier:
+            corrections.append(
+                f"best_authority_sub_tier corrected: {assertion.best_authority_sub_tier} → {actual_best}"
+            )
+            assertion.best_authority_sub_tier = actual_best
+
+    # Check support_type="direct" requires spans
+    if assertion.support_type == "direct" and not spans:
+        corrections.append("support_type downgraded: direct → inferred (no spans)")
+        assertion.support_type = "inferred"
+
+    # Compute best overlap between assertion_text and any span
+    best_overlap = 0.0
+    for s in spans:
+        span_text = s.get("text", "")
+        if span_text:
+            overlap = _token_overlap_ratio(assertion.assertion_text, span_text)
+            best_overlap = max(best_overlap, overlap)
+
+    # quoted_proposition validation
+    if assertion.assertion_mode == "quoted_proposition":
+        if best_overlap < 0.7:
+            corrections.append(
+                f"quoted_proposition downgraded to near_paraphrase (overlap={best_overlap:.2f})"
+            )
+            assertion.assertion_mode = "near_paraphrase"
+
+    # near_paraphrase strict demotion
+    if assertion.assertion_mode == "near_paraphrase":
+        if best_overlap < 0.5:
+            corrections.append(
+                f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < 0.5)"
+            )
+            assertion.assertion_mode = "inference"
+        elif best_overlap < 0.7:
+            # Keep as near_paraphrase but strip LAW eligibility (handled by recompute)
+            corrections.append(
+                f"near_paraphrase: weak overlap ({best_overlap:.2f}), LAW stripped at recompute"
+            )
+
+    # inference cannot be LAW-eligible (enforced by recompute, but flag it)
+    if assertion.assertion_mode == "inference":
+        old_labels = assertion.eligible_labels
+        assertion.recompute_eligible_labels()
+        if "LAW" in old_labels and "LAW" not in assertion.eligible_labels:
+            corrections.append("inference: LAW eligibility stripped")
+    else:
+        assertion.recompute_eligible_labels()
+
+    # For near_paraphrase with overlap 0.5-0.7, strip LAW even if rules would allow it
+    if assertion.assertion_mode == "near_paraphrase" and best_overlap < 0.7:
+        if "LAW" in assertion.eligible_labels:
+            assertion.eligible_labels = [lab for lab in assertion.eligible_labels if lab != "LAW"]
+            corrections.append("near_paraphrase: LAW stripped due to weak overlap")
+
+    return corrections
+
+
+@dataclass
+class StructuredFinding:
+    """Structured claim schema — the truth object the composer must produce."""
+
+    claim_id: str  # "sf_0", "sf_1"
+    claim_text: str  # Prose rendering with inline citations (NOT the truth object)
+    claim_type: str  # "law" | "policy" | "operational" | "risk"
+    support_type: str  # "direct" | "partial" | "inferred" | "none"
+    authority_requirement: str  # "binding_required" | "official_required" | "any_supported"
+    evidence_ids: list = field(default_factory=list)  # assertion_ids (ea_0, ea_1)
+    draft_label: str = "INFERENCE"  # "LAW" | "POLICY" | "FACT" | "INFERENCE" | "GAP"
+    reasoning_note: str = ""
+
+    @staticmethod
+    def derive_authority_requirement(claim_type: str) -> str:
+        """Derive authority_requirement from claim_type."""
+        if claim_type == "law":
+            return "binding_required"
+        elif claim_type == "policy":
+            return "official_required"
+        return "any_supported"
+
+    def to_dict(self) -> dict:
+        return {
+            "claim_id": self.claim_id,
+            "claim_text": self.claim_text,
+            "claim_type": self.claim_type,
+            "support_type": self.support_type,
+            "authority_requirement": self.authority_requirement,
+            "evidence_ids": self.evidence_ids,
+            "draft_label": self.draft_label,
+            "reasoning_note": self.reasoning_note,
+        }
+
+
+@dataclass
+class EvidenceBundle:
+    """Synthesis output container — assertions + gaps + diagnostics."""
+
+    assertions: list[EvidenceAssertion] = field(default_factory=list)
+    gap_topics: list[str] = field(default_factory=list)
+    diagnostics: dict = field(default_factory=dict)
+
+    def assertion_by_id(self, assertion_id: str) -> EvidenceAssertion | None:
+        for a in self.assertions:
+            if a.assertion_id == assertion_id:
+                return a
+        return None
+
+    def recompute_all_labels(self) -> None:
+        """Recompute eligible_labels on all assertions."""
+        for a in self.assertions:
+            a.recompute_eligible_labels()
+
+    def to_dict(self) -> dict:
+        return {
+            "assertions": [a.to_dict() for a in self.assertions],
+            "gap_topics": self.gap_topics,
+            "diagnostics": self.diagnostics,
+        }
 
 
 @dataclass
