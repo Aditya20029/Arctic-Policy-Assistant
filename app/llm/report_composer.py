@@ -673,10 +673,33 @@ def apply_no_primary_authority_policy(
     }
 
 
+_MILITARY_ESCALATION_KEYWORDS = frozenset(
+    {
+        "interdiction",
+        "removal",
+        "military response",
+        "security response",
+        "armed",
+        "seize",
+        "detain",
+        "intercept",
+        "kinetic",
+        "strike",
+        "deploy troops",
+        "deploy forces",
+        "deploy military",
+        "allied security",
+        "forward deploy",
+        "use of force",
+    }
+)
+
+
 def gate_recommendation_evidence(
     report: dict,
     evidence_quality: dict,
     evidence_chunks: list[dict] | None = None,
+    policy_attribution_results: dict | None = None,
 ) -> dict:
     """Post-composition gate: flag recommendations lacking evidence support.
 
@@ -684,6 +707,8 @@ def gate_recommendation_evidence(
     - Whether primary legal authority is present
     - Whether the cited legal_basis matches any evidence chunk
     - Overall evidence quality score
+    - **Military/security escalation**: requires binding authority AND
+      nation-authored sources for all discussed countries
 
     Returns dict with gating stats and any structured gaps.
     """
@@ -696,6 +721,20 @@ def gate_recommendation_evidence(
     tier1_count = authority_mix.get(1, 0) + authority_mix.get("1", 0)
     tier2_count = authority_mix.get(2, 0) + authority_mix.get("2", 0)
     unique_sources = evidence_quality.get("unique_sources", 0)
+
+    # Check for weak attribution across any discussed country
+    _has_weak_attribution = False
+    if policy_attribution_results:
+        from app.guardrails.policy_attribution_gate import PolicyAttributionLevel
+
+        _WEAK_LEVELS = {
+            PolicyAttributionLevel.ONLY_SECONDARY_EVIDENCE,
+            PolicyAttributionLevel.NO_POLICY_BASIS,
+        }
+        for _par in policy_attribution_results.values():
+            if _par.level in _WEAK_LEVELS:
+                _has_weak_attribution = True
+                break
 
     # Build a set of source_ids from evidence for citation checking
     _evidence_source_ids = set()
@@ -721,7 +760,7 @@ def gate_recommendation_evidence(
         matched_ids = cited_ids & _evidence_source_ids if _evidence_source_ids else set()
         citation_grounded = len(matched_ids) > 0 if cited_ids else False
 
-        # Determine confidence flag
+        # Determine confidence flag (standard gates)
         if not has_primary and not citation_grounded:
             rec["confidence_flag"] = "low_evidence"
             rec["risk_note"] = "No primary legal authority in evidence pool; legal basis is inferred from secondary sources."
@@ -737,6 +776,29 @@ def gate_recommendation_evidence(
         else:
             rec["confidence_flag"] = "supported"
 
+        # ── Military/security escalation gate (overrides weaker flags) ──
+        rec_text = (rec.get("action", "") + " " + legal_basis).lower()
+        is_military = any(kw in rec_text for kw in _MILITARY_ESCALATION_KEYWORDS)
+
+        if is_military:
+            has_binding = has_primary and tier1_count > 0
+            if not has_binding or _has_weak_attribution:
+                was_already_gated = rec.get("confidence_flag") != "supported"
+                reasons = []
+                if not has_binding:
+                    reasons.append("binding treaty/statute authority")
+                if _has_weak_attribution:
+                    reasons.append("nation-authored sources for discussed countries")
+                rec["confidence_flag"] = "escalation_requires_primary_verification"
+                rec["risk_note"] = (
+                    "Military/security recommendation lacks " + " and ".join(reasons) + ". Escalation actions require verified primary authority before execution."
+                )
+                # Cap risk_level: cannot be "high" without proper authority
+                if rec.get("risk_level") == "high":
+                    rec["risk_level"] = "medium"
+                if not was_already_gated:
+                    gated += 1
+
     if gated > 0:
         structured_gaps.append(
             EvidenceGap(
@@ -749,7 +811,10 @@ def gate_recommendation_evidence(
         )
         _rc_logger.info(
             "recommendation_gate: %d/%d recommendations flagged (primary=%s, sources=%d)",
-            gated, len(recommendations), has_primary, unique_sources,
+            gated,
+            len(recommendations),
+            has_primary,
+            unique_sources,
         )
 
     return {

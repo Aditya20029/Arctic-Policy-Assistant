@@ -17,6 +17,219 @@ log = logging.getLogger(__name__)
 
 _FTS_STRIP = re.compile(r"[^\w\s]", re.UNICODE)
 
+# ── Objective quality filters ──────────────────────────────────────────
+_URL_RE = re.compile(r"https?://|www\.", re.IGNORECASE)
+_CITATION_FRAG_RE = re.compile(
+    r"^\d+\.\s|^Abstract\b|^\*\s|^Figure\s\d|^Table\s\d|"
+    r"^Vol\.\s|^pp\.\s|^\[\d+\]|^ISBN\b|^DOI\b|^See[,\s]|"
+    r"^Source:|^Note:|^Ibid",
+    re.IGNORECASE,
+)
+_AUTHOR_BIO_RE = re.compile(
+    r"\*\s*(?:Research|Senior|Associate|Assistant|Professor|Fellow|PhD|Dr\.)|"
+    r"(?:Research Fellow|Senior Researcher|PhD[- ]candidate|University of)\b|"
+    r"\bDepartment of\b.*\bUniversity\b",
+    re.IGNORECASE,
+)
+_INLINE_CITATION_RE = re.compile(
+    r'["\u201c\u201d].*?["\u201c\u201d]\s*,?\s*'
+    r"(?:Foreign Policy|The Economist|Reuters|Associated Press|BBC|"
+    r"The Guardian|Washington Post|New York Times|Wall Street Journal|"
+    r"Nature|Science|SIPRI|IISS|RAND|Brookings|CSIS|Carnegie|"
+    r"Arctic Institute|Journal of|International Security|"
+    r"Foreign Affairs|Strategic Studies|Maritime Policy|"
+    r"Ocean Development|Law of the Sea|Polar Record|"
+    r"Global Policy|International Affairs|World Politics)\b",
+    re.IGNORECASE,
+)
+_MULTI_CITATION_RE = re.compile(
+    r'["\u201c\u201d].{10,120}["\u201c\u201d].{0,60};'
+    r".{5,150}"
+    r'["\u201c\u201d].{10,120}["\u201c\u201d]',
+    re.IGNORECASE,
+)
+_ANALYTICAL_PROSE_RE = re.compile(
+    r"^(?:However|Moreover|Furthermore|Nevertheless|Conversely|"
+    r"In contrast|On the other hand|Clearly|Notably|Importantly|"
+    r"It is (?:important|worth|notable|clear)|"
+    r"The (?:question|issue|problem|challenge|debate|disagreement|"
+    r"implication|significance) (?:of|is|remains)|"
+    r"This (?:suggests|implies|indicates|raises|highlights|underscores)|"
+    r"While (?:the|some|many|most|this)|"
+    r"Some (?:commentators|analysts|observers|experts|scholars)|"
+    r"(?:Russian|Chinese|American|Norwegian) (?:fears|concerns|worries) have|"
+    r"Implications for |"
+    r"Against the backdrop of)\b",
+    re.IGNORECASE,
+)
+_ARTICLE_TITLE_RE = re.compile(
+    r"^(?:Dire Straits|Options and Challenges|Abstract\s|"
+    r".*?\bAbstract\b\s+(?:Against|This|In|The)|"
+    r".{10,80}:\s*$)",
+    re.IGNORECASE,
+)
+_TRAILING_PAGENUM_RE = re.compile(
+    r"(?:\d{1,4})\.\s*$|pp?\.\s*\d+",
+    re.IGNORECASE,
+)
+
+_POLICY_VERBS = (
+    "shall",
+    "should",
+    "will",
+    "must",
+    "ensure",
+    "maintain",
+    "protect",
+    "promote",
+    "strengthen",
+    "develop",
+    "establish",
+    "support",
+    "enhance",
+    "cooperat",
+    "regulat",
+    "enforce",
+    "implement",
+    "pursue",
+    "commit",
+    "recogniz",
+    "respect",
+    "conduct",
+    "manage",
+    "prevent",
+    "respond",
+    "monitor",
+    "require",
+    "assert",
+    "claim",
+    "exercise",
+    "reserve",
+    "negotiate",
+    "ratif",
+    "deploy",
+    "operate",
+    "construct",
+    "build",
+    "increase",
+    "expand",
+    "restrict",
+    "prohibit",
+    "deter",
+    "defend",
+    "engage",
+    "participat",
+    "address",
+    "priorit",
+    "seek",
+    "aim",
+    "adopt",
+    "apply",
+    "contribut",
+    "facilitat",
+    "safeguard",
+    "is committed",
+    "has established",
+    "has increased",
+    "has opened",
+)
+
+
+def _is_low_quality_objective(text: str) -> bool:
+    """Return True if objective_text is junk (not a real policy statement).
+
+    Filters: length bounds, URLs, layout artifacts, citation fragments,
+    author bios, inline citations, multi-citation blocks, analytical prose,
+    article titles/headers, ultra-vague short text, trailing page numbers,
+    and absence of policy verbs.
+    """
+    stripped = text.strip()
+    if len(stripped) < 30 or len(stripped) > 800:
+        return True
+    if _URL_RE.search(stripped):
+        return True
+    if re.search(r"PHOTO:\s*[A-Z]|FIGURE\s*\d|IMAGE:\s*|CREDIT:\s*", stripped):
+        return True
+    if _CITATION_FRAG_RE.match(stripped):
+        return True
+    if _AUTHOR_BIO_RE.search(stripped):
+        return True
+    if _INLINE_CITATION_RE.search(stripped):
+        return True
+    if _MULTI_CITATION_RE.search(stripped):
+        return True
+    if _ANALYTICAL_PROSE_RE.match(stripped):
+        return True
+    if _ARTICLE_TITLE_RE.match(stripped):
+        return True
+    if len(stripped) < 50 and not any(
+        kw in stripped.lower()
+        for kw in [
+            "shall",
+            "must",
+            "will",
+            "ensure",
+            "protect",
+            "maintain",
+            "strengthen",
+            "establish",
+            "promote",
+            "enforce",
+            "restrict",
+            "prohibit",
+        ]
+    ):
+        return True
+    if _TRAILING_PAGENUM_RE.search(stripped) and len(stripped) < 200:
+        return True
+    lower = stripped.lower()
+    if not any(v in lower for v in _POLICY_VERBS):
+        return True
+    return False
+
+
+# ── Cross-country contamination filter ──
+_COUNTRY_POLICY_PHRASES = {
+    "ROK": [
+        r"\bROK\s+government\b",
+        r"\bRepublic of Korea\b",
+        r"\bSouth Korea(?:'s)?\s+(?:policy|government|strategy|objective)\b",
+        r"\bROK\b(?=.*\bobjective)",
+    ],
+    "China": [
+        r"\bChina(?:'s)?\s+(?:policy|government|strategy|objective)\b",
+        r"\bPRC\s+government\b",
+        r"\bBeijing(?:'s)?\s+(?:policy|strategy)\b",
+        r"\bChinese\s+(?:Arctic|polar|maritime)\s+(?:policy|strategy)\b",
+    ],
+    "Japan": [
+        r"\bJapan(?:'s)?\s+(?:policy|government|strategy|objective)\b",
+        r"\bTokyo(?:'s)?\s+(?:policy|strategy)\b",
+    ],
+    "India": [
+        r"\bIndia(?:'s)?\s+(?:policy|government|strategy|objective)\b",
+        r"\bNew Delhi(?:'s)?\s+(?:policy|strategy)\b",
+    ],
+    "EU": [
+        r"\bEuropean Union(?:'s)?\s+(?:policy|strategy|objective)\b",
+        r"\bEU(?:'s)?\s+Arctic\s+(?:policy|strategy)\b",
+    ],
+}
+
+_CONTAMINATION_RES: list[tuple[str, re.Pattern]] = []
+for _foreign, _patterns in _COUNTRY_POLICY_PHRASES.items():
+    for _p in _patterns:
+        _CONTAMINATION_RES.append((_foreign, re.compile(_p, re.IGNORECASE)))
+
+
+def _is_contaminated_objective(country: str, text: str) -> bool:
+    """Check if an objective assigned to *country* is actually about a different country."""
+    for foreign_label, pattern in _CONTAMINATION_RES:
+        if foreign_label.lower() != country.lower() and pattern.search(text):
+            return True
+    return False
+
+
 # Query expansion dictionary for domain-specific terms
 _QUERY_EXPANSIONS = {
     # Indigenous terms - enhanced for better Sámediggi matching
@@ -414,21 +627,33 @@ def retrieve_objectives(
         return []
 
     results = []
+    _low_quality = 0
+    _contaminated = 0
     for oid, score in ranked:
         r = obj_data.get(oid)
         if not r:
             continue
+        text = sanitize_text(r["objective_text"])
+        country = r["country"]
+        if _is_low_quality_objective(text):
+            _low_quality += 1
+            continue
+        if _is_contaminated_objective(country, text):
+            _contaminated += 1
+            continue
         results.append(
             Objective(
                 objective_id=r["objective_id"],
-                country=r["country"],
+                country=country,
                 agency=r["agency"],
-                objective_text=sanitize_text(r["objective_text"]),
+                objective_text=text,
                 source_id=r["source_id"],
                 chunk_id=r["chunk_id"],
                 location=r["location"] or "",
             )
         )
+    if _low_quality or _contaminated:
+        log.info("retrieve_objectives: filtered %d low-quality, %d contaminated", _low_quality, _contaminated)
     return results
 
 
@@ -452,15 +677,29 @@ def retrieve_objectives_by_country(
     except Exception:
         return []
 
-    return [
-        Objective(
-            objective_id=r["objective_id"],
-            country=r["country"],
-            agency=r["agency"],
-            objective_text=sanitize_text(r["objective_text"]),
-            source_id=r["source_id"],
-            chunk_id=r["chunk_id"],
-            location=r["location"] or "",
+    results = []
+    _low_quality = 0
+    _contaminated = 0
+    for r in rows:
+        text = sanitize_text(r["objective_text"])
+        c = r["country"]
+        if _is_low_quality_objective(text):
+            _low_quality += 1
+            continue
+        if _is_contaminated_objective(c, text):
+            _contaminated += 1
+            continue
+        results.append(
+            Objective(
+                objective_id=r["objective_id"],
+                country=c,
+                agency=r["agency"],
+                objective_text=text,
+                source_id=r["source_id"],
+                chunk_id=r["chunk_id"],
+                location=r["location"] or "",
+            )
         )
-        for r in rows
-    ]
+    if _low_quality or _contaminated:
+        log.info("retrieve_objectives_by_country(%s): filtered %d low-quality, %d contaminated", country, _low_quality, _contaminated)
+    return results

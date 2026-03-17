@@ -145,6 +145,67 @@ from app.pipeline.re_search import (  # noqa: E402, F401
 from app.pipeline.retrieval import retrieve_scenario_evidence  # noqa: E402, F401
 
 
+# ── Attribution confidence cap helper ──
+
+
+def _apply_attribution_confidence_caps(
+    assessments: list[dict],
+    policy_attribution_results: dict,
+    query_intent,
+) -> dict:
+    """Cap per-assessment confidence when nation-authored sources are missing.
+
+    When *query_intent.requires_nation_authored* is True AND a country has
+    ONLY_SECONDARY_EVIDENCE or NO_POLICY_BASIS, cap all assessments for that
+    country at 0.50 (producing a "Low" confidence label).
+
+    Returns ``{"nation_authored_cap_applied": {country: count}}``.
+    """
+    from app.guardrails.policy_attribution_gate import PolicyAttributionLevel
+
+    result: dict[str, int] = {}
+    if query_intent is None or not getattr(query_intent, "requires_nation_authored", False):
+        return {"nation_authored_cap_applied": result}
+
+    _WEAK_LEVELS = {
+        PolicyAttributionLevel.ONLY_SECONDARY_EVIDENCE,
+        PolicyAttributionLevel.NO_POLICY_BASIS,
+    }
+    weak_countries: set[str] = set()
+    for country, par in (policy_attribution_results or {}).items():
+        if par.level in _WEAK_LEVELS:
+            weak_countries.add(country)
+
+    if not weak_countries:
+        return {"nation_authored_cap_applied": result}
+
+    _CAP = 0.50
+    for a in assessments:
+        c = a.get("country", "")
+        if c not in weak_countries:
+            continue
+        old_conf = a.get("confidence", 0)
+        if old_conf <= _CAP:
+            continue  # already below cap
+        a["confidence"] = _CAP
+        # Recalculate label
+        from app.analysis.confidence_labels import confidence_label, evidence_strength
+
+        a["confidence_label"] = confidence_label(_CAP)
+        drivers = a.get("confidence_drivers")
+        if drivers and isinstance(drivers, dict):
+            drivers["label"] = confidence_label(_CAP)
+            drivers["strength"] = evidence_strength(_CAP)
+        # Annotate reasoning
+        note = f" [No {c} primary sources \u2014 confidence capped]"
+        reasoning = a.get("reasoning", "")
+        if note not in reasoning:
+            a["reasoning"] = reasoning + note
+        result[c] = result.get(c, 0) + 1
+
+    return {"nation_authored_cap_applied": result}
+
+
 # ── Main Pipeline ──
 
 
@@ -1159,7 +1220,12 @@ async def run_scenario_pipeline(
     # ── E3: Recommendation evidence gating ──
     from app.llm.report_composer import gate_recommendation_evidence
 
-    rec_gate = gate_recommendation_evidence(report, evidence_quality, [c.__dict__ if hasattr(c, '__dict__') else c for c in pack.chunks[:30]])
+    rec_gate = gate_recommendation_evidence(
+        report,
+        evidence_quality,
+        [c.__dict__ if hasattr(c, "__dict__") else c for c in pack.chunks[:30]],
+        policy_attribution_results=policy_attribution_results,
+    )
     if rec_gate["recommendations_gated"] > 0:
         logger.info(f"  ├ Recommendation gate: {rec_gate['recommendations_gated']} recommendation(s) flagged for weak evidence")
 
@@ -1546,6 +1612,12 @@ async def run_scenario_pipeline(
     # ── Enrich assessments with qualitative confidence labels ──
     # _source_tiers already built above (before conflict detection)
     enrich_assessments_with_labels(relevant_assessments, _source_tiers, _source_dates)
+
+    # ── Attribution confidence caps for missing nation-authored sources ──
+    _attr_caps = _apply_attribution_confidence_caps(relevant_assessments, policy_attribution_results, query_intent)
+    if _attr_caps.get("nation_authored_cap_applied"):
+        logger.info("  ├ Attribution confidence caps: %s", _attr_caps["nation_authored_cap_applied"])
+
     trust_summary = compute_trust_summary(relevant_assessments)
     normalize_agencies_batch(relevant_assessments)
 
@@ -1628,6 +1700,7 @@ async def run_scenario_pipeline(
         "no_primary_authority_policy_applied": no_primary_policy.get("no_primary_authority_policy_applied", False),
         "no_primary_authority_law_downgrades": no_primary_policy.get("no_primary_authority_law_downgrades", 0),
         "recommendations_gated": rec_gate.get("recommendations_gated", 0),
+        "nation_authored_confidence_caps": _attr_caps.get("nation_authored_cap_applied", {}),
     }
 
     # ── E1b: Policy-authorship coverage metric (scoped to policy-position claims) ──
