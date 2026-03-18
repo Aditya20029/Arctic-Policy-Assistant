@@ -221,6 +221,7 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
             "freshness": {"Fresh": 0, "Aging": 0, "Stale": 0},
             "coverage_pct": 0.0,
             "tooltip": "No assessments to evaluate.",
+            "reasoning": "No assessments available for trust evaluation.",
         }
 
     n = len(assessments)
@@ -258,6 +259,46 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
     else:
         level = "Mixed"
 
+    # Build reasoning from signal strengths
+    if level == "Strong":
+        reasoning = (
+            f"Strong authority coverage ({authority_pct:.0%}), "
+            f"good corroboration ({corr['High']}H/{corr['Medium']}M), "
+            f"and {'fresh' if fresh['Fresh'] > 0 else 'adequate'} evidence"
+        )
+    elif level == "Weak":
+        weaknesses = []
+        if authority_pct < 0.2:
+            weaknesses.append(f"low authority coverage ({authority_pct:.0%})")
+        if corr["Low"] / n > 0.5:
+            weaknesses.append(f"weak corroboration ({corr['Low']}/{n} low-agreement)")
+        if coverage_pct < 0.3:
+            weaknesses.append(f"poor evidence coverage ({coverage_pct:.0%})")
+        reasoning = "Weak due to " + ", ".join(weaknesses) if weaknesses else "Weak overall signal strength"
+    else:
+        strengths = []
+        weaknesses = []
+        if authority_pct >= 0.4:
+            strengths.append("authority")
+        else:
+            weaknesses.append("authority")
+        if corr_good_pct >= 0.6:
+            strengths.append("corroboration")
+        else:
+            weaknesses.append("corroboration")
+        if fresh_good_pct >= 0.6:
+            strengths.append("freshness")
+        else:
+            weaknesses.append("freshness")
+        if coverage_pct >= 0.5:
+            strengths.append("coverage")
+        else:
+            weaknesses.append("coverage")
+        if strengths and weaknesses:
+            reasoning = f"Strong on {', '.join(strengths)}; weak on {', '.join(weaknesses)}"
+        else:
+            reasoning = "Mixed signal strength across all dimensions"
+
     tooltip_parts = [
         f"Authority: {authority_pct:.0%} of assessments cite tier 1/2 sources",
         f"Corroboration: {corr['High']}H {corr['Medium']}M {corr['Low']}L",
@@ -272,4 +313,5 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
         "freshness": fresh,
         "coverage_pct": round(coverage_pct, 3),
         "tooltip": " · ".join(tooltip_parts),
+        "reasoning": reasoning,
     }

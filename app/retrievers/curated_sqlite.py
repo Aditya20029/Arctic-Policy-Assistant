@@ -753,6 +753,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "tier2": 0,
             "tier3": 0,
             "doc_type": 0,
+            "expression_type": 0,
             "perspective": 0,
             "below_floor": 0,
         }
@@ -765,6 +766,12 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             preferred_doc_types = _qp._DOC_TYPE_PREFERENCE.get(query_type, [])
             doc_type_source_ids = (
                 _qp._resolve_doc_type_source_ids(con, preferred_doc_types) if preferred_doc_types else set()
+            )
+
+            # Expression-type preference (legal_instrument for legal_provision, etc.)
+            preferred_expr_types = _qp._EXPRESSION_TYPE_PREFERENCE.get(query_type, [])
+            expr_type_source_ids = (
+                _qp._resolve_expression_type_source_ids(con, preferred_expr_types) if preferred_expr_types else set()
             )
 
             # Official primary (only for legal_provision/factual + single country)
@@ -802,6 +809,11 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     multiplier *= _qp._DOC_TYPE_MULTIPLIER
                     authority_multiplier_counts["doc_type"] += 1
 
+                # Expression-type preference multiplier (legal_instrument for legal_provision, etc.)
+                if expr_type_source_ids and sid in expr_type_source_ids:
+                    multiplier *= _qp._EXPRESSION_TYPE_MULTIPLIER
+                    authority_multiplier_counts["expression_type"] += 1
+
                 # Nation-authored official_primary multiplier
                 if nation_authored_ids and sid in nation_authored_ids:
                     multiplier *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
@@ -831,6 +843,9 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                                     2,
                                 ),
                                 "doc_type": round(_qp._DOC_TYPE_MULTIPLIER if sid in doc_type_source_ids else 1.0, 2),
+                                "expression_type": round(
+                                    _qp._EXPRESSION_TYPE_MULTIPLIER if sid in expr_type_source_ids else 1.0, 2
+                                ),
                                 "perspective": round(
                                     _qp._OFFICIAL_PRIMARY_MULTIPLIER if sid in nation_authored_ids else 1.0, 2
                                 ),

@@ -1228,7 +1228,8 @@ REPORT_SCHEMA = {
         "key_findings": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "3-5 key findings. Each 1-2 plain sentences with a specific legal reference and its practical meaning.",
+            "minItems": 5,
+            "description": "5-7 key findings. At least 5 required. Each 1-2 plain sentences. Must cover LAW, POLICY, FACT, and GAP tags when evidence supports them.",
         },
         "decision_matrix": {
             "type": "array",
@@ -1339,7 +1340,9 @@ decision_matrix:
 - risk_if_violated: What happens if wrong
 
 key_findings:
-3-5 findings. Each is ONE sentence.
+5-7 findings. Each is ONE sentence. You MUST produce at least 5.
+Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [FACT] or [GAP].
+If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
 
 Each finding MUST begin with exactly one tag:
 - [LAW] — cites a specific treaty article with a verbatim quote (<= 20 words) in double quotes plus [source_id].
@@ -1804,7 +1807,8 @@ REPORT_SCHEMA_V2 = {
                 ],
                 "additionalProperties": False,
             },
-            "description": "Structured findings with evidence traceability. Every finding must reference ≥1 evidence assertion.",
+            "minItems": 5,
+            "description": "5-7 structured findings with evidence traceability. At least 5 required. Must cover LAW, POLICY, FACT, and GAP tags when evidence supports them.",
         },
         "support_map": {
             "type": "object",

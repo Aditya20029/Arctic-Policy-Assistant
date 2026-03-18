@@ -401,7 +401,7 @@ _QUERY_UNDERSTANDING_PROMPT = """Given this Arctic policy question, provide:
    ANCHORING RULE: The hypothetical document MUST include ALL entity names (countries, organizations) and legal instruments explicitly mentioned in the question. It MUST NOT introduce new countries, organizations, or treaties that are not referenced or directly implied by the question.
 2. 3-5 focused search sub-queries targeting different aspects (legal framework, country policy, specific treaty, enforcement mechanism, historical precedent, etc.). Each sub-query should be under 100 words. IMPORTANT: For comparison queries, ensure at least one sub-query targets EACH compared entity/country separately (e.g., "Russia Arctic strategy", "Canada Arctic policy").
 3. Classify the query type:
-   - "legal_provision": Asks about specific legal text, treaty articles, or statutory provisions
+   - "legal_provision": Asks about specific legal text, treaty articles, or statutory provisions. Also use this type for scenario descriptions that raise questions about legal rights, obligations, sovereignty, jurisdiction, passage rights, or treaty compliance under international law
    - "comparison": Compares policies, positions, or capabilities across countries
    - "factual": Asks for specific facts, numbers, dates, or status
    - "analytical": Asks for analysis, implications, risks, or geopolitical assessment
@@ -879,11 +879,22 @@ def _apply_country_filter(
 
 # ── Instrument/treaty detection for metadata-first filtering ──
 _QUERY_INSTRUMENT_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\bunclos\b|law\s+of\s+the\s+sea|montego\s+bay|article\s+\d+.*unclos", re.I), "UNCLOS"),
+    (
+        re.compile(
+            r"\bunclos\b|law\s+of\s+the\s+sea|montego\s+bay|article\s+\d+.*unclos"
+            r"|article\s+234\b"
+            r"|\b(?:internal\s+waters?|territorial\s+sea|innocent\s+passage|transit\s+passage"
+            r"|freedom\s+of\s+navigation|right\s+of\s+passage|straight\s+baselines?"
+            r"|ice[\s-]covered\s+(?:waters?|areas?)"
+            r"|northern\s+sea\s+route|northwest\s+passage)\b",
+            re.I,
+        ),
+        "UNCLOS",
+    ),
     (re.compile(r"\bnato\b|north\s+atlantic|collective\s+defense", re.I), "NATO"),
     (re.compile(r"\barctic\s+council\b|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
     (re.compile(r"\bimo\b|polar\s+code|marpol|solas", re.I), "IMO"),
-    (re.compile(r"\bsvalbard\b|spitsbergen", re.I), "Svalbard Treaty"),
+    (re.compile(r"\bsvalbard\b|spitsbergen|svalbard\s+(?:zone|waters?|treaty)|equal\s+enjoyment", re.I), "Svalbard Treaty"),
     (re.compile(r"\bilo\s*(convention)?\s*169\b|indigenous.*convention", re.I), "ILO 169"),
     (re.compile(r"\bun\s+charter\b|united\s+nations\s+charter", re.I), "UN Charter"),
     (re.compile(r"\bparis\s+agreement\b|unfccc|climate\s+convention", re.I), "Paris Agreement"),
@@ -939,6 +950,22 @@ _LEGAL_PROVISION_PATTERN = re.compile(
     re.I,
 )
 
+# Broader pattern: scenario descriptions that implicitly raise legal questions
+_LEGAL_SCENARIO_PATTERN = re.compile(
+    r"\b("
+    r"internal\s+waters?|territorial\s+(?:sea|waters?)|innocent\s+passage|"
+    r"transit\s+passage|freedom\s+of\s+navigation|right\s+of\s+passage|"
+    r"straight\s+baselines?|"
+    r"sovereignty|jurisdiction|maritime\s+boundary|continental\s+shelf\s+claim|"
+    r"exclusive\s+economic\s+zone|law\s+of\s+the\s+sea|"
+    r"treaty\s+obligation|svalbard\s+treaty|"
+    r"without\s+(?:notif|permission|consent|authoriz)|"
+    r"violation|breach\s+of|legal\s+(?:status|basis|regime|framework)|"
+    r"northern\s+sea\s+route|northwest\s+passage"
+    r")\b",
+    re.I,
+)
+
 _COMPARISON_PATTERN = re.compile(
     r"\b(compar[ei]|differ|contrast|versus|vs\.?|between\s+\w+\s+and|"
     r"similarities|distinction|"
@@ -963,6 +990,8 @@ def _classify_query_type_fallback(query: str) -> str:
     Defaults to 'analytical' (broadest retrieval) when uncertain.
     """
     if _LEGAL_PROVISION_PATTERN.search(query):
+        return "legal_provision"
+    if _LEGAL_SCENARIO_PATTERN.search(query):
         return "legal_provision"
     if _COMPARISON_PATTERN.search(query):
         return "comparison"
