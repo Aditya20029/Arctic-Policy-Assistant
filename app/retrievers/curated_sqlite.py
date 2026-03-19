@@ -706,7 +706,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     _af_boost = 1.25  # strong enough to lift treaty text into top results
                     for _cid, _entry in af_filtered.items():
                         if _cid in merged:
-                            merged[_cid]["score"] = merged[_cid]["score"] * _af_boost
+                            merged[_cid]["hybrid_score"] = merged[_cid]["hybrid_score"] * _af_boost
                     log.info(
                         "authority_first: FALLBACK+INJECT — boosted %d authority chunks by %.2fx",
                         len(af_filtered),

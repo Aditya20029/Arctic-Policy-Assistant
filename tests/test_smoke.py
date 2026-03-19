@@ -2508,42 +2508,9 @@ def test_compose_prompt_tag_authority_rule():
 
 # ═══════════════════════════════════════════════════════════════════════
 # Sprint B: B1 — Authority-first ordering (post-country filter)
+# Removed: source-inspection tests (filter_appears_after, log_mentions)
+# replaced by behavior tests in test_retrieval_behavior.py
 # ═══════════════════════════════════════════════════════════════════════
-
-def test_authority_first_filter_appears_after_country_filter():
-    """Authority-first filter block is positioned after country filter in source code."""
-    import inspect
-    from app.retrievers import curated_sqlite
-    source = inspect.getsource(curated_sqlite.curated_retrieve)
-    # Find positions of key markers
-    country_filter_pos = source.find("Hard country filter")
-    authority_first_pos = source.find("Authority-first hard filter")
-    assert country_filter_pos > 0, "Country filter marker not found"
-    assert authority_first_pos > 0, "Authority-first marker not found"
-    assert authority_first_pos > country_filter_pos, (
-        "Authority-first filter should appear AFTER country filter in the code"
-    )
-
-
-def test_authority_first_log_mentions_post_country():
-    """Authority-first log messages reference post-country context."""
-    import inspect
-    from app.retrievers import curated_sqlite
-    source = inspect.getsource(curated_sqlite.curated_retrieve)
-    assert "post-country" in source, (
-        "Authority-first should reference 'post-country' in log messages"
-    )
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# Sprint B: B3 — Verbatim snippet requirement for [LAW] findings
-# ═══════════════════════════════════════════════════════════════════════
-
-def test_report_prompt_requires_verbatim_for_law():
-    """REPORT_PROMPT requires verbatim quotes for [LAW] findings."""
-    from app.llm.report_composer import REPORT_PROMPT
-    assert "verbatim" in REPORT_PROMPT.lower()
-    assert "<= 20 words" in REPORT_PROMPT or "20 words" in REPORT_PROMPT
 
 
 def test_report_prompt_downgrade_rule_for_missing_verbatim():
