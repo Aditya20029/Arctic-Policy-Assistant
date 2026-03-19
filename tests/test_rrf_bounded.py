@@ -452,43 +452,33 @@ class TestAuthorityFloorGate:
         doc_type_ids: set[str] | None = None,
         nation_authored_ids: set[str] | None = None,
     ) -> tuple[list[dict], dict[str, int]]:
-        """Simulate the conditional authority multiplier loop.
+        """Call the real postprocess.apply_authority_multipliers.
 
-        Each chunk dict: {"chunk_id", "source_id", "hybrid_score"}
-        Returns (modified chunks, counts dict).
+        Adapts the list[dict] test interface to the merged-dict interface
+        used by the production code. Exercises the real scoring path.
         """
+        from app.retrievers.postprocess import apply_authority_multipliers
+
         doc_type_ids = doc_type_ids or set()
         nation_authored_ids = nation_authored_ids or set()
-        counts = {"tier1": 0, "tier2": 0, "tier3": 0,
-                  "doc_type": 0, "perspective": 0, "below_floor": 0}
 
-        for chunk in chunks:
-            base = chunk["hybrid_score"]
-            if base < floor:
-                counts["below_floor"] += 1
-                continue  # NO boost
+        # Build merged dict from chunk list (production shape)
+        merged = {c["chunk_id"]: c for c in chunks}
 
-            sid = chunk["source_id"]
-            multiplier = 1.0
-
-            if sid in tier1_ids:
-                multiplier *= _AUTHORITY_MULTIPLIER_TIER1
-                counts["tier1"] += 1
-            elif sid in tier2_ids:
-                multiplier *= _AUTHORITY_MULTIPLIER_TIER2
-                counts["tier2"] += 1
-            else:
-                counts["tier3"] += 1
-
-            if sid in doc_type_ids:
-                multiplier *= _DOC_TYPE_MULTIPLIER
-                counts["doc_type"] += 1
-
-            if sid in nation_authored_ids:
-                multiplier *= _OFFICIAL_PRIMARY_MULTIPLIER
-                counts["perspective"] += 1
-
-            chunk["hybrid_score"] = base * multiplier
+        counts, _examples, _floor_dropped = apply_authority_multipliers(
+            merged,
+            tier1_ids, tier2_ids,
+            doc_type_ids,
+            set(),  # expr_type_source_ids — not used in these tests
+            nation_authored_ids,
+            floor,
+            tier1_mult=_AUTHORITY_MULTIPLIER_TIER1,
+            tier2_mult=_AUTHORITY_MULTIPLIER_TIER2,
+            tier3_mult=_AUTHORITY_MULTIPLIER_TIER3,
+            doc_type_mult=_DOC_TYPE_MULTIPLIER,
+            expr_type_mult=1.0,
+            official_primary_mult=_OFFICIAL_PRIMARY_MULTIPLIER,
+        )
 
         return chunks, counts
 
