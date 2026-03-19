@@ -710,96 +710,32 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             _cs_ids = country_source_ids if country_source_ids else set()
             nation_authored_ids = op_ids & _cs_ids
 
-        # ── Apply conditional multipliers per chunk ──
-        for cid, entry in merged.items():
-            base_score = entry["hybrid_score"]
+        # ── Apply conditional multipliers per chunk (extracted to postprocess.py) ──
+        from app.retrievers.postprocess import apply_authority_multipliers
 
-            # Floor gate: skip metadata boost for junk
-            if base_score < _authority_floor:
-                authority_multiplier_counts["below_floor"] += 1
-                authority_floor_dropped += 1
-                continue
-
-            sid = entry["source_id"]
-            multiplier = 1.0
-
-            # Authority tier multiplier
-            if sid in tier1_source_ids:
-                multiplier *= _qp._AUTHORITY_MULTIPLIER_TIER1
-                authority_multiplier_counts["tier1"] += 1
-            elif sid in tier2_source_ids:
-                multiplier *= _qp._AUTHORITY_MULTIPLIER_TIER2
-                authority_multiplier_counts["tier2"] += 1
-            else:
-                authority_multiplier_counts["tier3"] += 1
-
-            # Doc-type preference multiplier
-            if doc_type_source_ids and sid in doc_type_source_ids:
-                multiplier *= _qp._DOC_TYPE_MULTIPLIER
-                authority_multiplier_counts["doc_type"] += 1
-
-            # Expression-type preference multiplier (legal_instrument for legal_provision, etc.)
-            if expr_type_source_ids and sid in expr_type_source_ids:
-                multiplier *= _qp._EXPRESSION_TYPE_MULTIPLIER
-                authority_multiplier_counts["expression_type"] += 1
-
-            # Nation-authored official_primary multiplier
-            if nation_authored_ids and sid in nation_authored_ids:
-                multiplier *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
-                authority_multiplier_counts["perspective"] += 1
-
-            entry["hybrid_score"] = base_score * multiplier
-
-            # Collect top-3 multiplier examples (sorted by base_score desc later)
-            if multiplier > 1.0 and len(authority_examples) < 10:
-                authority_examples.append(
-                    {
-                        "chunk_id": cid,
-                        "base": round(base_score, 6),
-                        "multiplier": round(multiplier, 4),
-                        "post": round(base_score * multiplier, 6),
-                        "components": {
-                            "tier": round(
-                                (
-                                    _qp._AUTHORITY_MULTIPLIER_TIER1
-                                    if sid in tier1_source_ids
-                                    else (
-                                        _qp._AUTHORITY_MULTIPLIER_TIER2
-                                        if sid in tier2_source_ids
-                                        else _qp._AUTHORITY_MULTIPLIER_TIER3
-                                    )
-                                ),
-                                2,
-                            ),
-                            "doc_type": round(_qp._DOC_TYPE_MULTIPLIER if sid in doc_type_source_ids else 1.0, 2),
-                            "expression_type": round(
-                                _qp._EXPRESSION_TYPE_MULTIPLIER if sid in expr_type_source_ids else 1.0, 2
-                            ),
-                            "perspective": round(
-                                _qp._OFFICIAL_PRIMARY_MULTIPLIER if sid in nation_authored_ids else 1.0, 2
-                            ),
-                        },
-                    }
-                )
-
-        # Keep only top-3 by base score (most interesting for debugging)
-        authority_examples.sort(key=lambda x: x["base"], reverse=True)
-        authority_examples = authority_examples[:3]
+        authority_multiplier_counts, authority_examples, authority_floor_dropped = apply_authority_multipliers(
+            merged,
+            tier1_source_ids, tier2_source_ids,
+            doc_type_source_ids, expr_type_source_ids, nation_authored_ids,
+            _authority_floor,
+            tier1_mult=_qp._AUTHORITY_MULTIPLIER_TIER1,
+            tier2_mult=_qp._AUTHORITY_MULTIPLIER_TIER2,
+            tier3_mult=_qp._AUTHORITY_MULTIPLIER_TIER3,
+            doc_type_mult=_qp._DOC_TYPE_MULTIPLIER,
+            expr_type_mult=_qp._EXPRESSION_TYPE_MULTIPLIER,
+            official_primary_mult=_qp._OFFICIAL_PRIMARY_MULTIPLIER,
+        )
 
         authority_boosted = bool(tier1_source_ids or tier2_source_ids)
         doc_type_boosted = bool(doc_type_source_ids)
         perspective_boosted = bool(nation_authored_ids)
 
-        log.debug(
-            "authority_multipliers: floor=%.4f, counts=%s",
-            _authority_floor,
-            authority_multiplier_counts,
-        )
-
-        # ── Freshness-aware scoring (recency-intent queries) ──
+        # ── Freshness-aware scoring (recency-intent queries, extracted to postprocess.py) ──
         if _qp._RECENCY_QUERY_SIGNALS.search(query):
             try:
-                _src_freshness: dict[str, tuple[str, str]] = {}  # source_id -> (freshness_tier, doc_type)
+                from app.retrievers.postprocess import apply_freshness_scoring, classify_source_freshness
+
+                _src_freshness: dict[str, tuple[str, str]] = {}
                 _src_ids = {e["source_id"] for e in merged.values()}
                 if _src_ids:
                     placeholders = ",".join("?" * len(_src_ids))
@@ -807,42 +743,14 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         f"SELECT source_id, published_year, doc_type FROM sources WHERE source_id IN ({placeholders})",
                         list(_src_ids),
                     ).fetchall()
-                    from datetime import datetime, timezone
-
-                    _now = datetime.now(timezone.utc)
-                    _current_year = _now.year
                     for row in rows:
-                        sid = row["source_id"]
-                        pub_year = row["published_year"]
-                        doc_type = row["doc_type"]
-                        if pub_year:
-                            try:
-                                _age_years = _current_year - int(pub_year)
-                                if _age_years < 1:
-                                    tier = "current"
-                                elif _age_years < 3:
-                                    tier = "aging"
-                                elif _age_years < 7:
-                                    tier = "stale"
-                                else:
-                                    tier = "outdated"
-                            except (ValueError, TypeError):
-                                tier = "unknown"
-                        else:
-                            tier = "unknown"
-                        _src_freshness[sid] = (tier, doc_type or "")
+                        tier = classify_source_freshness(row["published_year"])
+                        _src_freshness[row["source_id"]] = (tier, row["doc_type"] or "")
 
-                    for cid, entry in merged.items():
-                        freshness_info = _src_freshness.get(entry["source_id"])
-                        if freshness_info:
-                            tier, doc_type = freshness_info
-                            weight = _qp._FRESHNESS_WEIGHTS.get(tier, 0.75)
-                            # Don't downweight foundational law (treaties/statutes)
-                            if doc_type in _qp._FRESHNESS_FOUNDATIONAL_TYPES:
-                                weight = max(weight, 0.70)
-                            weight = max(weight, _qp._FRESHNESS_FLOOR)
-                            entry["hybrid_score"] *= weight
-                    log.debug("freshness_scoring: applied to %d sources for recency query", len(_src_freshness))
+                    apply_freshness_scoring(
+                        merged, _src_freshness,
+                        _qp._FRESHNESS_WEIGHTS, _qp._FRESHNESS_FLOOR, _qp._FRESHNESS_FOUNDATIONAL_TYPES,
+                    )
             except Exception as e:
                 log.warning("freshness_scoring: failed — %s", e)
 
