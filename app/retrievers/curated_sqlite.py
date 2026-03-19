@@ -65,6 +65,7 @@ from app.retrievers.faiss_index import (  # noqa: F401, E402
     _vector_search,
     _get_selector_ids,
     _filtered_vector_search,
+    is_index_warm as _is_faiss_warm,
 )
 
 from app.retrievers.embedding import (  # noqa: F401, E402
@@ -315,11 +316,19 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         con = get_connection(db_path)
 
         # ── Check embeddings availability once ──
+        # Skip vector search on cold start to avoid blocking for 25-30s while
+        # the FAISS index loads from SQLite. BM25-only results are returned
+        # immediately; the index warms on the next request.
         has_embeddings = False
         if _vec_on:
             try:
                 _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
-                has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
+                _has_emb_data = (_emb_row[0] if _emb_row else 0) > 0
+                if _has_emb_data:
+                    if _is_faiss_warm():
+                        has_embeddings = True
+                    else:
+                        log.info("FAISS index not yet loaded — using BM25-only for this request")
             except Exception:
                 pass
 

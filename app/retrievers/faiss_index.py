@@ -32,6 +32,15 @@ _faiss_chunk_ids: list[str] = []
 _faiss_cache_key: str = ""
 _faiss_lock = threading.Lock()
 
+def is_index_warm() -> bool:
+    """Check if the FAISS index is already loaded (no blocking).
+
+    Use this to skip vector search on cold start rather than blocking
+    the retrieval thread for 25-30s while the index loads from SQLite.
+    """
+    return _faiss_index is not None
+
+
 # ── Source-to-vector-ID mapping (built at index load time for metadata filtering) ──
 # Maps source_id -> numpy array of FAISS vector positions (int64)
 _source_to_vector_ids: dict[str, np.ndarray] = {}

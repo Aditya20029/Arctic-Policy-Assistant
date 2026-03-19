@@ -130,6 +130,27 @@ async def lifespan(app):
         ANSWER_MODEL,
         VERIFY_MODEL,
     )
+
+    # ── Background FAISS index warmup (non-blocking) ──
+    # Loading 224K embeddings from SQLite takes ~25-30s. Do it in a background
+    # thread so the first /chat request doesn't timeout waiting for the index.
+    import threading
+
+    def _warmup_faiss():
+        try:
+            import sqlite3 as _sq
+            import app.retrievers.faiss_index as _warmup_fi
+
+            _wcon = _sq.connect(CURATED_DB_PATH)
+            _wcon.row_factory = None
+            _warmup_fi._load_faiss_index(_wcon, CURATED_DB_PATH)
+            _wcon.close()
+            logger.info("FAISS index warmup complete")
+        except Exception as e:
+            logger.warning("FAISS warmup failed (non-fatal): %s", e)
+
+    threading.Thread(target=_warmup_faiss, daemon=True, name="faiss-warmup").start()
+
     yield
     # ── Shutdown cleanup ──
     try:
