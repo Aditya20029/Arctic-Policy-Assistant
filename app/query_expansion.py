@@ -563,13 +563,10 @@ def expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansion
             expansions.extend(synonyms[:max_synonyms_per_term])
 
     # Auto-thesaurus (corpus-mined acronyms/aliases)
-    from app.config import AUTO_THESAURUS_ENABLED
-
-    if AUTO_THESAURUS_ENABLED:
-        auto = _load_auto_thesaurus()
-        for term, synonyms in auto.items():
-            if re.search(r"\b" + re.escape(term) + r"\b", lower):
-                expansions.extend(synonyms[:max_synonyms_per_term])
+    auto = _load_auto_thesaurus()
+    for term, synonyms in auto.items():
+        if re.search(r"\b" + re.escape(term) + r"\b", lower):
+            expansions.extend(synonyms[:max_synonyms_per_term])
 
     for alias, variants in COUNTRY_ALIASES.items():
         if re.search(r"\b" + re.escape(alias) + r"\b", lower):

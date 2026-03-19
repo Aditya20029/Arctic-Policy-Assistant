@@ -48,11 +48,8 @@ _pre_parser.add_argument("--online", action="store_true", default=False)
 _pre_args, _ = _pre_parser.parse_known_args()
 
 if not _pre_args.online:
-    os.environ.setdefault("QUERY_UNDERSTANDING_ENABLED", "false")
-    os.environ.setdefault("VECTOR_SEARCH_ENABLED", "false")
-    os.environ.setdefault("RERANK_ENABLED", "false")
-    os.environ.setdefault("DUAL_PROFILE_ENABLED", "false")
-    os.environ.setdefault("EXA_API_KEY", "offline-eval-not-used")
+    from scripts.eval_config import apply_offline_ablations
+    apply_offline_ablations()
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))

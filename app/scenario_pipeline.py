@@ -24,7 +24,6 @@ from app.config import (
     COMPOSER_REASONING_EFFORT,
     EVALUATOR_REASONING_EFFORT,
     SCENARIO_TIMEOUT_S,
-    RERANK_ENABLED,
     EVAL_TIMEOUT_S,
     EVAL_CONCURRENCY,
     EVAL_BATCH_SIZE,
@@ -35,10 +34,8 @@ from app.config import (
     load_allowlist_domains,
     VALID_COUNTRIES,
     normalize_country,
-    CLAIM_AUDIT_ENABLED,
     CLAIM_AUDIT_TIMEOUT_S,
     WEB_RETRIEVAL_ENABLED,
-    WEB_RETRIEVAL_STRATEGY,
 )
 from app.retrievers.web_search import get_web_api_key
 from app.evidence import EvidencePack, merge_packs, is_nation_authored, ClaimGrounding
@@ -61,10 +58,8 @@ from app.evidence_gap import (
 )
 from app.llm.evidence_summarizer import summarize_evidence_for_country
 from app.llm.claim_audit import (
-    audit_claims,
     rewrite_bluf_supported_only,
     correct_unsupported_findings,
-    ground_claims,
     grounding_to_dict,
     validate_assertion_references,
     build_groundings_from_structured_findings,
@@ -380,43 +375,41 @@ async def run_scenario_pipeline(
     # Start stakeholder retrieval early (DB-only, fast) to overlap with LLM work
     stakeholders_task = asyncio.create_task(asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries))
 
-    if RERANK_ENABLED:
-        try:
-            country_hint = ", ".join(countries) if countries else None
-            if not country_hint:
-                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
-                if _qu_actors:
-                    country_hint = ", ".join(_qu_actors[:4])
-            _query_type = pack.diagnostics.get("query_type")
-            _instrument_hint = pack.diagnostics.get("instrument_detected")
-            _qc = pack.diagnostics.get("query_constraints", {})
-            _timeframe_hint = _qc.get("timeframe")
-            _jurisdiction_hint = _qc.get("jurisdiction")
-            _post_max = pack.diagnostics.get("post_rerank_max_per_src")
-            # Phase 4: Authority context hint for reranker
-            _AUTHORITY_HINTS = {
-                "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
-                "factual": "Official government sources and primary documents are preferred over commentary.",
-            }
-            _authority_hint = _AUTHORITY_HINTS.get(_query_type)
-            pack = await asyncio.wait_for(
-                rerank_chunks(
-                    OPENAI_API_KEY,
-                    search_query,
-                    pack,
-                    country_hint=country_hint,
-                    query_type=_query_type,
-                    instrument_hint=_instrument_hint,
-                    timeframe_hint=_timeframe_hint,
-                    jurisdiction_hint=_jurisdiction_hint,
-                    post_rerank_max_per_src=_post_max,
-                    authority_hint=_authority_hint,
-                ),
-                timeout=10.0,
-            )
-            reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
-        except Exception as e:
-            logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
+    try:
+        country_hint = ", ".join(countries) if countries else None
+        if not country_hint:
+            _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+            if _qu_actors:
+                country_hint = ", ".join(_qu_actors[:4])
+        _query_type = pack.diagnostics.get("query_type")
+        _instrument_hint = pack.diagnostics.get("instrument_detected")
+        _qc = pack.diagnostics.get("query_constraints", {})
+        _timeframe_hint = _qc.get("timeframe")
+        _jurisdiction_hint = _qc.get("jurisdiction")
+        _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+        _AUTHORITY_HINTS = {
+            "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
+            "factual": "Official government sources and primary documents are preferred over commentary.",
+        }
+        _authority_hint = _AUTHORITY_HINTS.get(_query_type)
+        pack = await asyncio.wait_for(
+            rerank_chunks(
+                OPENAI_API_KEY,
+                search_query,
+                pack,
+                country_hint=country_hint,
+                query_type=_query_type,
+                instrument_hint=_instrument_hint,
+                timeframe_hint=_timeframe_hint,
+                jurisdiction_hint=_jurisdiction_hint,
+                post_rerank_max_per_src=_post_max,
+                authority_hint=_authority_hint,
+            ),
+            timeout=10.0,
+        )
+        reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
+    except Exception as e:
+        logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
 
     # Collect conflict sniff result (launched in parallel with reranker)
     if conflict_sniff_task:
@@ -853,7 +846,6 @@ async def run_scenario_pipeline(
     # ── Evidence-first routing decision ──
     from app.config import (
         EVIDENCE_FIRST_ENABLED,
-        EVIDENCE_FIRST_SHADOW,
         EVIDENCE_FIRST_TIER1A_THRESHOLD,
         EVIDENCE_FIRST_MIN_CHUNKS,
         EVIDENCE_FIRST_MIN_ASSERTIONS,
@@ -915,7 +907,7 @@ async def run_scenario_pipeline(
         return False, "disabled", "no_trigger_matched"
 
     _use_ef, _ef_reason, _ef_blocker = _should_use_evidence_first()
-    _ef_attempted = _use_ef or EVIDENCE_FIRST_SHADOW
+    _ef_attempted = _use_ef
     _ef_fallback = False
     _ef_fallback_stage = None
 
@@ -1023,12 +1015,6 @@ async def run_scenario_pipeline(
             _ef_fallback = True
             _ef_fallback_stage = f"bundle_sufficiency:{_insuf_reason}"
             report = await _run_compose(ef_bundle=None)
-    elif EVIDENCE_FIRST_SHADOW:
-        # Shadow mode: run both in parallel, compose classic, keep bundle for comparison
-        evidence_bundle, report = await asyncio.gather(
-            _run_synthesis(),
-            _run_compose(ef_bundle=None),
-        )
     else:
         # Classic path only
         report = await _run_compose(ef_bundle=None)
@@ -1342,98 +1328,7 @@ async def run_scenario_pipeline(
         _grounded_count = len(claim_groundings)
         logger.info(f"  ├ Evidence-first grounding: {_grounded_count} groundings built deterministically")
 
-        # Shadow mode: also run old audit path for comparison
-        if EVIDENCE_FIRST_SHADOW and CLAIM_AUDIT_ENABLED and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.90):
-            from app.config import VERIFY_MODEL as _claim_audit_model
-
-            try:
-                _shadow_audit = await asyncio.wait_for(
-                    audit_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
-                    timeout=CLAIM_AUDIT_TIMEOUT_S,
-                )
-                _shadow_groundings = await asyncio.wait_for(
-                    ground_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
-                    timeout=CLAIM_AUDIT_TIMEOUT_S,
-                )
-                # Compute shadow comparison metrics
-                _shadow_unsupported = set()
-                if _shadow_audit:
-                    for v in _shadow_audit.get("claim_verdicts", []):
-                        if v.get("verdict") == "NOT_SUPPORTED":
-                            _shadow_unsupported.add(v.get("claim_index", -1))
-
-                # --- Chunk-level Jaccard (raw, may have namespace mismatch) ---
-                _ef_chunk_ids = {g.chunk_id for g in claim_groundings if g.chunk_id}
-                _shadow_chunk_ids = {
-                    g.chunk_id
-                    for g in _shadow_groundings
-                    if g.chunk_id and g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS")
-                }
-                _jaccard = (
-                    len(_ef_chunk_ids & _shadow_chunk_ids) / len(_ef_chunk_ids | _shadow_chunk_ids)
-                    if (_ef_chunk_ids | _shadow_chunk_ids)
-                    else 1.0
-                )
-
-                # --- Source-level Jaccard (primary comparison metric) ---
-                _ef_source_ids = {g.source_id for g in claim_groundings if g.source_id}
-                _shadow_source_ids = {
-                    g.source_id
-                    for g in _shadow_groundings
-                    if g.source_id and g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS")
-                }
-                _source_jaccard = (
-                    len(_ef_source_ids & _shadow_source_ids) / len(_ef_source_ids | _shadow_source_ids)
-                    if (_ef_source_ids | _shadow_source_ids)
-                    else 1.0
-                )
-
-                # --- Chunk namespace breakdown for diagnostics ---
-                def _chunk_ns(cid: str) -> str:
-                    if cid.startswith("L"):
-                        return "local"
-                    elif cid.startswith("W"):
-                        return "web"
-                    elif cid.startswith("C"):
-                        return "curated"
-                    return "unknown"
-
-                _ef_ns = {}
-                for cid in _ef_chunk_ids:
-                    ns = _chunk_ns(cid)
-                    _ef_ns[ns] = _ef_ns.get(ns, 0) + 1
-                _shadow_ns = {}
-                for cid in _shadow_chunk_ids:
-                    ns = _chunk_ns(cid)
-                    _shadow_ns[ns] = _shadow_ns.get(ns, 0) + 1
-
-                pack.diagnostics["shadow_audit_comparison"] = {
-                    "shadow_unsupported_claims": len(_shadow_unsupported),
-                    "ef_grounding_count": _grounded_count,
-                    "shadow_grounding_count": len(_shadow_groundings),
-                    "chunk_overlap_jaccard": round(_jaccard, 3),
-                    "source_overlap_jaccard": round(_source_jaccard, 3),
-                    "source_overlap_detail": {
-                        "ef_sources": sorted(_ef_source_ids),
-                        "shadow_sources": sorted(_shadow_source_ids),
-                        "intersection": sorted(_ef_source_ids & _shadow_source_ids),
-                    },
-                    "chunk_namespace": {
-                        "ef": _ef_ns,
-                        "shadow": _shadow_ns,
-                    },
-                    "ef_chunk_ids_sample": sorted(_ef_chunk_ids)[:5],
-                    "shadow_chunk_ids_sample": sorted(_shadow_chunk_ids)[:5],
-                }
-                logger.info(
-                    f"  ├ Shadow audit: {len(_shadow_unsupported)} unsupported, "
-                    f"source_overlap={_source_jaccard:.2f}, chunk_overlap={_jaccard:.2f} "
-                    f"(ef_ns={_ef_ns}, shadow_ns={_shadow_ns})"
-                )
-            except Exception as e:
-                logger.info(f"  ├ Shadow audit: skipped ({type(e).__name__}: {e})")
-
-    elif CLAIM_AUDIT_ENABLED and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
+    elif elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
         # ── Classic path: Combined audit + grounding (single LLM call) ──
         from app.config import VERIFY_MODEL as _claim_audit_model
 
@@ -2159,8 +2054,6 @@ async def run_scenario_pipeline(
         },
         "config": {
             "scenario_timeout_s": SCENARIO_TIMEOUT_S,
-            "rerank_enabled": RERANK_ENABLED,
-            "claim_audit_enabled": CLAIM_AUDIT_ENABLED,
             "max_chunks": SCENARIO_MAX_CHUNKS,
             "max_obj_per_country": MAX_OBJ_PER_COUNTRY,
             "min_confidence": MIN_CONFIDENCE,
@@ -2170,7 +2063,6 @@ async def run_scenario_pipeline(
             "risk_profile": risk_profile,
             "use_web": use_web,
             "web_retrieval_enabled": WEB_RETRIEVAL_ENABLED,
-            "web_retrieval_strategy": WEB_RETRIEVAL_STRATEGY,
         },
         "evidence": {
             "source_ids": sorted(s.source_id for s in pack.sources),
