@@ -234,7 +234,7 @@ if ok:
         print(f"  Shadow grounding count:      avg={sum(sh_grounds)/len(sh_grounds):.1f}")
     else:
         print("\n  ── Shadow: NO shadow data available ──")
-        print("  Ensure EVIDENCE_FIRST_SHADOW=true is set")
+        print("  Note: EVIDENCE_FIRST_SHADOW was removed. This script is deprecated.")
 
     # Assertion mode distribution
     print("\n  ── Assertion Mode Distribution ──")

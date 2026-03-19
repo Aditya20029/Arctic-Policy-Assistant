@@ -2,11 +2,11 @@
 
 These tests exercise real HTTP endpoints through FastAPI's ASGI transport
 with a temporary SQLite database, validating auth, rate-limiting, CRUD
-operations, and response contracts.
+operations, response contracts, and core user-facing paths (/chat, /scenario).
 """
 
 import asyncio
-from unittest.mock import patch, AsyncMock
+from unittest.mock import patch, AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
@@ -598,3 +598,70 @@ class TestAsyncDBConcurrency:
         assert after_total == before_total + n_writes, (
             f"Expected {before_total + n_writes} feedback rows, got {after_total}"
         )
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  CHAT ENDPOINT (user-facing path)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestChatEndpoint:
+    """Integration tests for /chat — exercises the real HTTP route with
+    mocked LLM calls to verify request parsing, retrieval from the test DB,
+    and response assembly don't crash."""
+
+    async def test_chat_returns_200_with_answer(self, client: httpx.AsyncClient, auth_headers):
+        """Basic /chat round-trip: real route, real retrieval, mocked LLM."""
+        mock_qu = MagicMock(return_value={
+            "query_type": "factual",
+            "sub_queries": [],
+            "constraints": {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None},
+            "hyde_doc": None,
+            "type_confidence": "high",
+        })
+        mock_answer = AsyncMock(return_value={
+            "answer": "The EEZ extends 200 nautical miles.",
+            "citations": ["src-001"],
+        })
+        mock_verify = AsyncMock(return_value={
+            "verdict": "SUPPORTED",
+            "explanation": "Matches UNCLOS Art 57.",
+        })
+        # Mock reranker to return pack unchanged
+        async def passthrough_rerank(_key, _q, pack, **kw):
+            return pack
+
+        with (
+            patch("app.main._query_understanding", mock_qu),
+            patch("app.main.generate_answer", mock_answer),
+            patch("app.main.verify_answer", mock_verify),
+            patch("app.main.rerank_chunks", side_effect=passthrough_rerank),
+        ):
+            resp = await client.post(
+                "/chat",
+                json={"question": "What is the EEZ limit under UNCLOS?"},
+                headers=auth_headers,
+            )
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "answer" in data
+        assert isinstance(data["answer"], str)
+        assert len(data["answer"]) > 0
+
+    async def test_chat_empty_question_returns_400(self, client: httpx.AsyncClient, auth_headers):
+        """Empty question should be rejected before any LLM call."""
+        resp = await client.post(
+            "/chat",
+            json={"question": ""},
+            headers=auth_headers,
+        )
+        assert resp.status_code == 422 or resp.status_code == 400
+
+    async def test_chat_requires_auth(self, client: httpx.AsyncClient):
+        """Chat endpoint requires API key."""
+        resp = await client.post(
+            "/chat",
+            json={"question": "What is UNCLOS?"},
+        )
+        assert resp.status_code == 401
