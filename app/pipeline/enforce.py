@@ -100,7 +100,7 @@ def run_deterministic_enforcement(
     Mutates `report` in place (downgrades findings, adds caveats).
     Returns an EnforcementResult with check outcomes for diagnostics.
     """
-    from app.llm.report_composer import (
+    from app.llm.report_validator import (
         check_law_tag_compliance,
         verify_snippet_provenance,
         verify_law_authority_tier,
