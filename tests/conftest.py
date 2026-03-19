@@ -10,6 +10,9 @@ import sqlite3
 import tempfile
 from unittest.mock import patch
 
+# Let retrieval/pipeline fail loudly on programming bugs during tests
+os.environ["TESTING"] = "1"
+
 import pytest
 import pytest_asyncio
 import httpx
@@ -34,7 +37,20 @@ CREATE TABLE IF NOT EXISTS sources(
     instrument  TEXT,
     authority_tier INTEGER DEFAULT 3,
     published_year INTEGER,
-    source_perspective TEXT DEFAULT 'unknown'
+    source_perspective TEXT DEFAULT 'unknown',
+    publisher_country TEXT,
+    publisher_entity TEXT,
+    publisher_type TEXT,
+    subject_countries TEXT,
+    authorship_role TEXT,
+    policy_expression_type TEXT,
+    nation_position_strength TEXT,
+    nation_position_confidence REAL,
+    evidence_class TEXT,
+    is_policy_attributable INTEGER DEFAULT 0,
+    effective_date TEXT,
+    supersedes_source_id TEXT,
+    policy_state TEXT
 );
 
 CREATE TABLE IF NOT EXISTS parent_chunks(

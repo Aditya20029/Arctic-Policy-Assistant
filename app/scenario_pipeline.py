@@ -1077,8 +1077,21 @@ async def run_scenario_pipeline(
                 stakeholders,
                 actions,
             )
+        except (OSError, ConnectionError, RuntimeError) as e:
+            # Expected infrastructure failures — degrade to fallback report
+            logger.warning(f"  ├ Report composer infra error: {type(e).__name__}: {e}")
+            return _build_fallback_report(
+                scenario_summary,
+                relevant_assessments,
+                structured_conflicts,
+                stakeholders,
+                actions,
+            )
         except Exception as e:
-            logger.warning(f"  ├ Report composer failed: {type(e).__name__}: {e}", exc_info=True)
+            # Unexpected bugs — fail loudly in tests, degrade in production
+            logger.error(f"  ├ Report composer unexpected error (likely a bug): {type(e).__name__}: {e}", exc_info=True)
+            if os.environ.get("TESTING"):
+                raise
             return _build_fallback_report(
                 scenario_summary,
                 relevant_assessments,
@@ -1450,12 +1463,20 @@ async def run_scenario_pipeline(
                             )
                         )
                     logger.info(f"  ├ Claim audit: corrected BLUF, {len(gaps)} evidence gaps added")
-                except Exception as rewrite_err:
-                    # Fallback to [CAUTION] if rewrite fails
+                except (asyncio.TimeoutError, OSError, ConnectionError, RuntimeError) as rewrite_err:
+                    # Expected infra failures — fall back to [CAUTION]
                     bluf = report.get("bluf", "")
                     if bluf and not bluf.startswith("[CAUTION]"):
                         report["bluf"] = f"[CAUTION] {bluf}"
                     logger.info(f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), fell back to CAUTION")
+                except Exception as rewrite_err:
+                    # Unexpected bugs — fail loudly in tests
+                    logger.error(f"  ├ BLUF rewrite unexpected error: {type(rewrite_err).__name__}: {rewrite_err}", exc_info=True)
+                    if os.environ.get("TESTING"):
+                        raise
+                    bluf = report.get("bluf", "")
+                    if bluf and not bluf.startswith("[CAUTION]"):
+                        report["bluf"] = f"[CAUTION] {bluf}"
             elif claim_audit_result:
                 logger.info(f"  ├ Claim audit: {claim_audit_result.get('audit_summary', 'ok')}")
             # Log grounding stats from combined result
@@ -1467,8 +1488,14 @@ async def run_scenario_pipeline(
                 logger.info(
                     f"  ├ Claim grounding: {len(claim_groundings)} claims, {_grounded_count} grounded, {_skipped_count} skipped"
                 )
-        except Exception as e:
+        except (asyncio.TimeoutError, OSError, ConnectionError, RuntimeError) as e:
+            # Expected infra/timeout failures — skip audit gracefully
             logger.info(f"  ├ Combined audit+grounding: skipped ({type(e).__name__}: {e})")
+        except Exception as e:
+            # Unexpected bugs — fail loudly in tests, skip in production
+            logger.error(f"  ├ Combined audit+grounding unexpected error (likely a bug): {type(e).__name__}: {e}", exc_info=True)
+            if os.environ.get("TESTING"):
+                raise
 
     # ── Post-grounding abstention feedback ──
     if claim_groundings:

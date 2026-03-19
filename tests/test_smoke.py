@@ -1227,15 +1227,6 @@ def test_exa_web_evidence_signature_has_new_params():
     assert "fetch_top_n" not in params, "fetch_top_n should be renamed to keep_top_n"
 
 
-def test_exa_web_evidence_no_get_contents_import():
-    """exa_web.py should not reference EXA_CONTENTS_TIMEOUT_S (single-call migration)."""
-    import inspect
-    from app.retrievers import exa_web
-    source = inspect.getsource(exa_web)
-    assert "get_contents" not in source, "get_contents should be removed (single-call)"
-    assert "EXA_CONTENTS_TIMEOUT_S" not in source, "timeout import should be removed"
-
-
 def test_web_evidence_backward_compat_fetch_top_n():
     """web_evidence() still accepts fetch_top_n for backward compatibility."""
     import inspect

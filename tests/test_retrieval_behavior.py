@@ -2,7 +2,7 @@
 
 These test real retrieval outcomes (score ordering, fallback behavior) rather
 than source-code placement or constant existence.  They use the shared test DB
-from conftest and mock only external LLM calls.
+from conftest and exercise real retrieval code paths.
 """
 
 import os
@@ -11,7 +11,7 @@ from unittest.mock import patch, MagicMock
 
 
 # ---------------------------------------------------------------------------
-#  Authority-first fallback boost
+#  Authority-first fallback boost — unit-level
 # ---------------------------------------------------------------------------
 
 
@@ -20,13 +20,8 @@ class TestAuthorityFirstFallbackBoost:
     it should boost those chunks' hybrid_score rather than crash on a
     missing 'score' key (the bug fixed in this sprint)."""
 
-    def test_fallback_boost_uses_hybrid_score_not_score(self, tmp_curated_db):
-        """Directly verify the boost path writes hybrid_score, not score.
-
-        Constructs a merged dict matching the shape built by curated_retrieve,
-        then runs the boost logic inline to prove it does not KeyError.
-        """
-        # Shape matches line 653: {**chunk_data[cid], "hybrid_score": score}
+    def test_fallback_boost_uses_hybrid_score_not_score(self):
+        """Directly verify the boost path writes hybrid_score, not score."""
         merged = {
             "chk-001": {
                 "chunk_id": "chk-001",
@@ -41,18 +36,15 @@ class TestAuthorityFirstFallbackBoost:
                 "hybrid_score": 0.60,
             },
         }
-        # af_filtered is a subset that matched authority criteria
         af_filtered = {"chk-001": merged["chk-001"]}
         _af_boost = 1.25
 
-        # This is the exact logic from curated_sqlite.py line 707-709 (post-fix)
         for _cid, _entry in af_filtered.items():
             if _cid in merged:
                 merged[_cid]["hybrid_score"] = merged[_cid]["hybrid_score"] * _af_boost
 
         assert merged["chk-001"]["hybrid_score"] == pytest.approx(0.80 * 1.25)
-        assert merged["chk-002"]["hybrid_score"] == pytest.approx(0.60)  # unboosted
-        # Key assertion: no "score" key was created or read
+        assert merged["chk-002"]["hybrid_score"] == pytest.approx(0.60)
         assert "score" not in merged["chk-001"]
         assert "score" not in merged["chk-002"]
 
@@ -67,7 +59,6 @@ class TestAuthorityFirstFallbackBoost:
                 "text": f"Chunk text {i}",
                 "hybrid_score": 0.5 + i * 0.05,
             }
-        # Subset of 2 chunks are "authority" — below MIN_K of 5
         af_filtered = {k: merged[k] for k in ["chk-000", "chk-003"]}
         _af_boost = 1.25
 
@@ -75,13 +66,65 @@ class TestAuthorityFirstFallbackBoost:
             if _cid in merged:
                 merged[_cid]["hybrid_score"] = merged[_cid]["hybrid_score"] * _af_boost
 
-        # Boosted entries should have higher scores
         assert merged["chk-000"]["hybrid_score"] == pytest.approx(0.50 * 1.25)
         assert merged["chk-003"]["hybrid_score"] == pytest.approx(0.65 * 1.25)
-        # Unboosted entries unchanged
         assert merged["chk-001"]["hybrid_score"] == pytest.approx(0.55)
-        # No entry should have a bare "score" key
         for entry in merged.values():
             assert "score" not in entry, (
                 f"Entry {entry['chunk_id']} has spurious 'score' key"
             )
+
+
+# ---------------------------------------------------------------------------
+#  Real curated_retrieve behavior — exercises BM25 path end-to-end
+# ---------------------------------------------------------------------------
+
+
+class TestCuratedRetrieveEndToEnd:
+    """Exercises curated_retrieve() against the shared test DB with
+    LLM query understanding disabled (rule-based fallback) so no
+    external API calls are needed."""
+
+    @staticmethod
+    def _with_ablations_off(fn):
+        """Run fn with QU/vector/dual-profile disabled."""
+        import app._ablations as ab
+        orig = (ab.QUERY_UNDERSTANDING_ENABLED, ab.VECTOR_SEARCH_ENABLED, ab.DUAL_PROFILE_ENABLED)
+        ab.QUERY_UNDERSTANDING_ENABLED = False
+        ab.VECTOR_SEARCH_ENABLED = False
+        ab.DUAL_PROFILE_ENABLED = False
+        try:
+            return fn()
+        finally:
+            ab.QUERY_UNDERSTANDING_ENABLED, ab.VECTOR_SEARCH_ENABLED, ab.DUAL_PROFILE_ENABLED = orig
+
+    def test_retrieval_does_not_crash_on_real_path(self, tmp_curated_db):
+        """Real curated_retrieve returns a valid EvidencePack, no exception.
+        The test DB has very few rows, so we check contract not chunk count."""
+        from app.retrievers.curated_sqlite import curated_retrieve
+        from app.evidence import EvidencePack
+
+        pack = self._with_ablations_off(
+            lambda: curated_retrieve(tmp_curated_db, "continental shelf UNCLOS", k=10)
+        )
+
+        assert isinstance(pack, EvidencePack)
+        # No infrastructure error — "BUG:" prefix would mean a programming bug surfaced
+        err = pack.diagnostics.get("curated_error", "")
+        assert not err.startswith("BUG:"), f"Programming bug in retrieval: {err}"
+
+    def test_empty_query_returns_empty_pack(self, tmp_curated_db):
+        """Empty/whitespace query should return empty pack, not crash."""
+        from app.retrievers.curated_sqlite import curated_retrieve
+
+        pack = curated_retrieve(tmp_curated_db, "   ", k=10)
+        assert len(pack.chunks) == 0
+        assert pack.diagnostics.get("curated") == "empty_query"
+
+    def test_missing_db_returns_empty_pack(self):
+        """Non-existent DB path returns empty pack with db_missing diagnostic."""
+        from app.retrievers.curated_sqlite import curated_retrieve
+
+        pack = curated_retrieve("/tmp/nonexistent_test_db.db", "test query", k=10)
+        assert len(pack.chunks) == 0
+        assert pack.diagnostics.get("curated") == "db_missing"

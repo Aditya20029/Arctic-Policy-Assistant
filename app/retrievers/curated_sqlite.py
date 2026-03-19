@@ -1324,8 +1324,17 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             entry.pop("parent_chunk_id", None)
             merged[entry["chunk_id"]] = entry
 
-    except Exception as e:
+    except (sqlite3.Error, OSError, TimeoutError, ConnectionError, RuntimeError) as e:
+        # Expected infrastructure failures — degrade gracefully
+        log.warning("curated_retrieve infrastructure error: %s", e)
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
+    except Exception as e:
+        # Unexpected bugs (KeyError, TypeError, etc.) — fail loudly in dev/test,
+        # degrade in production to keep the app up
+        log.error("curated_retrieve unexpected error (likely a bug): %s: %s", type(e).__name__, e, exc_info=True)
+        if os.environ.get("TESTING"):
+            raise  # Let tests catch real bugs instead of hiding them
+        return EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"BUG: {type(e).__name__}: {e}"})
 
     # Sort by hybrid score descending
     sorted_results = sorted(merged.values(), key=lambda x: x["hybrid_score"], reverse=True)
