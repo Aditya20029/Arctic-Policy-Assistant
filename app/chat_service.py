@@ -6,6 +6,7 @@ The /chat route calls run_chat() and translates the result to JSON.
 
 import asyncio
 import logging
+import os
 import re
 import time
 
@@ -501,7 +502,7 @@ async def run_chat(question: str, use_web: bool = True,
                 timeout=2.0,
             )
         except Exception as e:
-            logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
+            logger.warning("  ├ Query understanding failed (non-fatal): %s: %s", type(e).__name__, e)
 
     curated_sub_queries = qu_result["sub_queries"] if qu_result else None
 
@@ -521,9 +522,18 @@ async def run_chat(question: str, use_web: bool = True,
 
     try:
         curated_pack = await curated_task
+    except asyncio.TimeoutError:
+        logger.warning(f"  ├ Curated retrieval timed out after {CURATED_TIMEOUT_S}s")
+        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"timeout ({CURATED_TIMEOUT_S}s)"})
+    except (ConnectionError, OSError, TimeoutError) as e:
+        logger.warning(f"  ├ Curated retrieval network error: {type(e).__name__}: {e}")
+        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"{type(e).__name__}: {e}"})
     except Exception as e:
-        logger.warning(f"  ├ Curated retrieval failed: {e}")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": str(e)})
+        logger.error(f"  ├ Curated retrieval failed: {type(e).__name__}: {e}")
+        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"{type(e).__name__}: {e}"})
+        # In test mode, propagate programming errors so they fail loudly
+        if os.environ.get("TESTING") == "1":
+            raise
     logger.info(f"  ├ Curated: {len(curated_pack.chunks)} chunks  ({time.time()-t_ret:.2f}s)")
 
     pack = curated_pack

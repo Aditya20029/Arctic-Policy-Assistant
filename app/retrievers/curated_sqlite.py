@@ -418,30 +418,34 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     hyde_doc = None  # Fall back to embedding the original question
 
             # Vector retrieval — use HyDE embedding when available (first variant only)
+            # Wrapped in try/except so embedding or FAISS failures fall back to BM25-only
             if has_embeddings:
-                if q_idx == 0 and hyde_doc:
-                    # HyDE: embed the hypothetical document for better semantic matching
-                    q_emb = _emb._get_query_embedding(hyde_doc)
-                else:
-                    q_emb = _emb._get_query_embedding(q_variant)
-                if q_emb is not None:
-                    saved_factory = con.row_factory
-                    try:
-                        con.row_factory = None
-                        if _vec_filter_source_ids:
-                            vec_results = _fi._filtered_vector_search(
-                                con, q_emb, db_path, _vec_filter_source_ids, k=fetch_k
-                            )
-                        else:
-                            vec_results = _fi._vector_search(con, q_emb, db_path, k=fetch_k)
-                    finally:
-                        con.row_factory = saved_factory
-                    total_vec_hits += len(vec_results)
-                    vec_sorted = sorted(vec_results, key=lambda x: -x[1])
-                    vec_chunk_ids = [cid for cid, _ in vec_sorted]
-                    all_contribs += _make_rrf_contribs(vec_chunk_ids, "vec", q_idx, RRF_K, eff_lane_vec, qw)
-                    if q_idx == 0:
-                        primary_vec_ids = vec_chunk_ids
+                try:
+                    if q_idx == 0 and hyde_doc:
+                        q_emb = _emb._get_query_embedding(hyde_doc)
+                    else:
+                        q_emb = _emb._get_query_embedding(q_variant)
+                    if q_emb is not None:
+                        saved_factory = con.row_factory
+                        try:
+                            con.row_factory = None
+                            if _vec_filter_source_ids:
+                                vec_results = _fi._filtered_vector_search(
+                                    con, q_emb, db_path, _vec_filter_source_ids, k=fetch_k
+                                )
+                            else:
+                                vec_results = _fi._vector_search(con, q_emb, db_path, k=fetch_k)
+                        finally:
+                            con.row_factory = saved_factory
+                        total_vec_hits += len(vec_results)
+                        vec_sorted = sorted(vec_results, key=lambda x: -x[1])
+                        vec_chunk_ids = [cid for cid, _ in vec_sorted]
+                        all_contribs += _make_rrf_contribs(vec_chunk_ids, "vec", q_idx, RRF_K, eff_lane_vec, qw)
+                        if q_idx == 0:
+                            primary_vec_ids = vec_chunk_ids
+                except Exception as _vec_err:
+                    log.warning("vector_search failed for variant %d: %s: %s — falling back to BM25",
+                                q_idx, type(_vec_err).__name__, _vec_err)
 
         # Batch-fetch any vector-only results not already in chunk_data
         _primary_cids = {c.chunk_id for c in all_contribs}
