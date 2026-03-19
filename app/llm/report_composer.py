@@ -22,21 +22,11 @@ from app.llm.client import (
 from app.text_utils import sanitize_text, safe_truncate
 
 
-# Validation functions + shared schema moved to report_validator.py
-from app.llm.report_validator import (  # noqa: F401
+# Validation moved to report_validator.py — only import what composer needs
+from app.llm.report_validator import (
     split_bluf_sentences,
-    check_law_tag_compliance,
-    verify_snippet_provenance,
-    verify_law_authority_tier,
-    compute_evidence_quality,
-    apply_no_primary_authority_policy,
-    gate_recommendation_evidence,
-    validate_support_map,
-    repair_bluf,
-    validate_authorities_source_discipline,
     build_deterministic_summary,
     _rc_logger,
-    _normalize_for_matching,
     REPORT_SCHEMA,
     REPORT_PROMPT,
 )

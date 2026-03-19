@@ -4,7 +4,7 @@ import pytest
 from types import SimpleNamespace
 from enum import Enum
 
-from app.llm.report_composer import gate_recommendation_evidence
+from app.llm.report_validator import gate_recommendation_evidence
 
 
 class MockLevel(str, Enum):

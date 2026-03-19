@@ -2475,7 +2475,7 @@ def test_modal_drift_may_not_is_prohibition():
 
 def test_compose_prompt_requires_finding_tags():
     """REPORT_PROMPT contains [LAW], [POLICY], [INFERENCE] tag instructions."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     assert "[LAW]" in REPORT_PROMPT
     assert "[POLICY]" in REPORT_PROMPT
     assert "[INFERENCE]" in REPORT_PROMPT
@@ -2485,7 +2485,7 @@ def test_compose_prompt_requires_finding_tags():
 
 def test_compose_prompt_tag_authority_rule():
     """Prompt contains guidance on when to use [LAW] vs other tags."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     # Should mention treaty/statute/instrument for [LAW] tag
     assert "treaty" in REPORT_PROMPT.lower() or "statute" in REPORT_PROMPT.lower()
     # Should distinguish [LAW] from other tag types (e.g., [POLICY] is for doctrine)
@@ -2501,7 +2501,7 @@ def test_compose_prompt_tag_authority_rule():
 
 def test_report_prompt_downgrade_rule_for_missing_verbatim():
     """Prompt requires downgrade to [INFERENCE] or [GAP] if verbatim not available."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     # New prompt says "use [INFERENCE] or [GAP] instead" when can't quote
     assert "[INFERENCE]" in REPORT_PROMPT and "[GAP]" in REPORT_PROMPT
     assert "instead" in REPORT_PROMPT.lower()
@@ -2509,7 +2509,7 @@ def test_report_prompt_downgrade_rule_for_missing_verbatim():
 
 def test_report_prompt_no_paraphrase_in_verbatim():
     """Prompt requires verbatim quotes from source text."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     assert "verbatim" in REPORT_PROMPT.lower()
     assert "quote" in REPORT_PROMPT.lower()
 
@@ -2520,14 +2520,14 @@ def test_report_prompt_no_paraphrase_in_verbatim():
 
 def test_report_prompt_requires_scope_box():
     """REPORT_PROMPT requires situation and opposing case structure."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     assert "SITUATION" in REPORT_PROMPT
     assert "WHY" in REPORT_PROMPT and "HAS A CASE" in REPORT_PROMPT
 
 
 def test_report_prompt_scope_box_unknown_handling():
     """REPORT_PROMPT instructs how to handle unknown scope fields."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     assert "unknown" in REPORT_PROMPT.lower()
 
 
@@ -2537,7 +2537,7 @@ def test_report_prompt_scope_box_unknown_handling():
 
 def test_law_tag_checker_passes_valid_finding():
     """Valid [LAW] finding with verbatim snippet and citation passes."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     report = {
         "key_findings": [
             '[LAW] UNCLOS Art. 234 states "coastal State shall have the right to adopt laws" [C1234abc]. This applies to ice-covered areas.',
@@ -2550,7 +2550,7 @@ def test_law_tag_checker_passes_valid_finding():
 
 def test_law_tag_checker_allows_paraphrase_with_citation():
     """Phase B3: [LAW] finding with paraphrase + citation is now valid (no quote required)."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     report = {
         "key_findings": [
             "[LAW] UNCLOS Art. 234 applies to ice-covered areas within the EEZ [C1234abc].",
@@ -2566,7 +2566,7 @@ def test_law_tag_checker_allows_paraphrase_with_citation():
 
 def test_law_tag_checker_downgrades_missing_citation():
     """[LAW] finding without [source_id] citation is downgraded."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     report = {
         "key_findings": [
             '[LAW] The treaty states "vessels shall comply with environmental regulations" but no source cited.',
@@ -2579,7 +2579,7 @@ def test_law_tag_checker_downgrades_missing_citation():
 
 def test_law_tag_checker_downgrades_long_snippet():
     """[LAW] finding with snippet > 30 words is downgraded."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     long_quote = " ".join(["word"] * 35)
     report = {
         "key_findings": [
@@ -2593,7 +2593,7 @@ def test_law_tag_checker_downgrades_long_snippet():
 
 def test_law_tag_checker_ignores_non_law_tags():
     """[POLICY], [FACT], [INFERENCE] findings are not checked by law compliance."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     report = {
         "key_findings": [
             "[POLICY] The US strategy emphasizes freedom of navigation.",
@@ -2607,7 +2607,7 @@ def test_law_tag_checker_ignores_non_law_tags():
 
 def test_law_tag_checker_appends_gap_on_violation():
     """Violations cause a [GAP] finding to be appended."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     report = {
         "key_findings": [
             "[LAW] Some claim without proper evidence.",
@@ -2764,7 +2764,7 @@ def test_correct_unsupported_findings_uses_original_bluf_count():
 
 def test_report_prompt_double_quote_convention():
     """REPORT_PROMPT specifies quote convention for verbatim snippets."""
-    from app.llm.report_composer import REPORT_PROMPT
+    from app.llm.report_validator import REPORT_PROMPT
     assert 'double quote' in REPORT_PROMPT.lower() or 'verbatim quote' in REPORT_PROMPT.lower()
     assert 'quote' in REPORT_PROMPT.lower()
 
@@ -2775,7 +2775,7 @@ def test_report_prompt_double_quote_convention():
 
 def test_snippet_provenance_passes_when_found():
     """Snippet found in cited chunk → no downgrade."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     report = {
         "key_findings": [
             '[LAW] UNCLOS Art. 234 states "coastal State shall have the right to adopt laws" [C123]. This applies to ice-covered areas.',
@@ -2795,7 +2795,7 @@ def test_snippet_provenance_passes_when_found():
 
 def test_snippet_provenance_downgrades_when_not_found():
     """Snippet NOT in any cited chunk → downgrade to [INFERENCE]."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     report = {
         "key_findings": [
             '[LAW] Article 76 states "the continental shelf extends beyond 200 nautical miles" [C456]. This affects sovereignty.',
@@ -2816,7 +2816,7 @@ def test_snippet_provenance_downgrades_when_not_found():
 
 def test_snippet_provenance_handles_empty_chunks():
     """Empty chunk list → no provenance checks (nothing to verify against)."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     report = {
         "key_findings": [
             '[LAW] Treaty provision "states shall cooperate" [C789].',
@@ -2831,7 +2831,7 @@ def test_snippet_provenance_handles_empty_chunks():
 
 def test_snippet_provenance_skips_non_law_findings():
     """[POLICY] and [FACT] findings are not checked by snippet provenance."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     report = {
         "key_findings": [
             '[POLICY] The US emphasizes freedom of navigation "across all oceans" [C100].',
@@ -2848,7 +2848,7 @@ def test_snippet_provenance_skips_non_law_findings():
 
 def test_snippet_provenance_appends_gap_on_downgrade():
     """Provenance failures append [GAP] finding to key_findings."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     report = {
         "key_findings": [
             '[LAW] Article 56 states "sovereign rights over natural resources" [C111].',
@@ -2868,14 +2868,14 @@ def test_snippet_provenance_appends_gap_on_downgrade():
 
 def test_snippet_provenance_normalize_matching():
     """Normalization handles case and whitespace differences."""
-    from app.llm.report_composer import _normalize_for_matching
+    from app.llm.report_validator import _normalize_for_matching
     assert _normalize_for_matching("  SHALL   COMPLY  ") == "shall comply"
     assert _normalize_for_matching("Coastal\n\tState") == "coastal state"
 
 
 def test_snippet_provenance_with_chunk_objects():
     """verify_snippet_provenance works with Chunk dataclass objects, not just dicts."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     from app.evidence import Chunk
     report = {
         "key_findings": [
@@ -2901,7 +2901,7 @@ def test_snippet_provenance_with_chunk_objects():
 
 def test_law_authority_tier_passes_primary():
     """[LAW] finding citing tier ≤ 2 source passes."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] UNCLOS Art. 234 provides "coastal State shall have the right" [C123]. Applies in ice-covered areas.',
@@ -2918,7 +2918,7 @@ def test_law_authority_tier_passes_primary():
 
 def test_law_authority_tier_passes_tier2():
     """[LAW] finding citing tier 2 source also passes."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] The regulation states "vessels must comply" [C456].',
@@ -2931,7 +2931,7 @@ def test_law_authority_tier_passes_tier2():
 
 def test_law_authority_tier_downgrades_tier3():
     """[LAW] finding citing only tier 3 sources is downgraded."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] Commentary suggests "states should cooperate" [C789].',
@@ -2949,7 +2949,7 @@ def test_law_authority_tier_downgrades_tier3():
 
 def test_law_authority_tier_mixed_tiers_passes():
     """[LAW] finding citing both tier 1 and tier 3 passes (at least one primary)."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] The treaty provision "shall apply to all vessels" [C100] is supported by analysis [C200].',
@@ -2963,7 +2963,7 @@ def test_law_authority_tier_mixed_tiers_passes():
 
 def test_law_authority_tier_handles_empty_tiers():
     """Empty authority_tiers → no checks performed."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] Some finding "with quote" [C123].',
@@ -2976,7 +2976,7 @@ def test_law_authority_tier_handles_empty_tiers():
 
 def test_law_authority_tier_defaults_unknown_to_tier3():
     """Sources not in authority_tiers map default to tier 3."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] Article states "vessels shall report" [C999].',
@@ -2990,7 +2990,7 @@ def test_law_authority_tier_defaults_unknown_to_tier3():
 
 def test_law_authority_tier_skips_non_law():
     """Non-[LAW] findings are not checked."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             "[POLICY] Strategy document recommends cooperation [C123].",
@@ -3009,7 +3009,7 @@ def test_law_authority_tier_skips_non_law():
 
 def test_evidence_quality_basic():
     """compute_evidence_quality returns correct tier counts."""
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_validator import compute_evidence_quality
     chunks = [
         {"source_id": "C1", "text": "treaty text"},
         {"source_id": "C2", "text": "regulation text"},
@@ -3028,7 +3028,7 @@ def test_evidence_quality_basic():
 
 def test_evidence_quality_no_primary():
     """All tier 3 sources → primary_authority_present = False."""
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_validator import compute_evidence_quality
     chunks = [
         {"source_id": "C1", "text": "analysis"},
         {"source_id": "C2", "text": "commentary"},
@@ -3043,7 +3043,7 @@ def test_evidence_quality_no_primary():
 
 def test_evidence_quality_deduplicates_sources():
     """Multiple chunks from same source counted once."""
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_validator import compute_evidence_quality
     chunks = [
         {"source_id": "C1", "text": "chunk 1"},
         {"source_id": "C1", "text": "chunk 2"},
@@ -3060,7 +3060,7 @@ def test_evidence_quality_deduplicates_sources():
 
 def test_evidence_quality_empty_chunks():
     """Empty chunks list → all zeros."""
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_validator import compute_evidence_quality
     result = compute_evidence_quality([], {})
     assert result["primary_authority_present"] is False
     assert result["unique_sources"] == 0
@@ -3069,7 +3069,7 @@ def test_evidence_quality_empty_chunks():
 
 def test_evidence_quality_unknown_tiers_default_to_3():
     """Sources not in authority_tiers map default to tier 3."""
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_validator import compute_evidence_quality
     chunks = [
         {"source_id": "W1", "text": "web source"},
         {"source_id": "W2", "text": "another web source"},
@@ -3082,7 +3082,7 @@ def test_evidence_quality_unknown_tiers_default_to_3():
 
 def test_evidence_quality_with_chunk_objects():
     """compute_evidence_quality works with Chunk dataclass objects."""
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_validator import compute_evidence_quality
     from app.evidence import Chunk
     chunks = [
         Chunk(source_id="C1", chunk_id="C1:C0", text="treaty text", location={}),
@@ -3100,7 +3100,7 @@ def test_evidence_quality_with_chunk_objects():
 
 def test_no_primary_authority_policy_disallows_law_findings():
     """All [LAW] findings downgraded when no primary authority + legal_provision query."""
-    from app.llm.report_composer import apply_no_primary_authority_policy
+    from app.llm.report_validator import apply_no_primary_authority_policy
     report = {
         "bluf": "UNCLOS Art. 234 requires coastal state action.",
         "key_findings": [
@@ -3124,7 +3124,7 @@ def test_no_primary_authority_policy_disallows_law_findings():
 
 def test_no_primary_authority_policy_only_triggers_for_legal_provision():
     """Policy does NOT apply for non-legal_provision queries even without primary authority."""
-    from app.llm.report_composer import apply_no_primary_authority_policy
+    from app.llm.report_validator import apply_no_primary_authority_policy
     report = {
         "bluf": "Analysis suggests risks.",
         "key_findings": [
@@ -3142,7 +3142,7 @@ def test_no_primary_authority_policy_only_triggers_for_legal_provision():
 
 def test_no_primary_authority_policy_adds_gap_explanation():
     """Policy appends a [GAP] explanation about missing primary authority."""
-    from app.llm.report_composer import apply_no_primary_authority_policy
+    from app.llm.report_validator import apply_no_primary_authority_policy
     report = {
         "bluf": "Legal obligations require action.",
         "key_findings": [
@@ -3160,7 +3160,7 @@ def test_no_primary_authority_policy_adds_gap_explanation():
 
 def test_no_primary_authority_policy_does_not_trigger_when_primary_present():
     """Policy does NOT apply when primary authority IS present."""
-    from app.llm.report_composer import apply_no_primary_authority_policy
+    from app.llm.report_validator import apply_no_primary_authority_policy
     report = {
         "bluf": "Treaty obligations apply.",
         "key_findings": [
@@ -3177,7 +3177,7 @@ def test_no_primary_authority_policy_does_not_trigger_when_primary_present():
 
 def test_no_primary_authority_policy_prepends_bluf_disclaimer():
     """BLUF gets a conservative disclaimer when policy triggers."""
-    from app.llm.report_composer import apply_no_primary_authority_policy
+    from app.llm.report_validator import apply_no_primary_authority_policy
     original_bluf = "UNCLOS requires coastal state jurisdiction."
     report = {
         "bluf": original_bluf,
@@ -3333,7 +3333,7 @@ def test_evidence_gap_dataclass_construction():
 
 def test_law_tag_compliance_returns_structured_gaps():
     """check_law_tag_compliance returns structured_gaps when violations exist."""
-    from app.llm.report_composer import check_law_tag_compliance
+    from app.llm.report_validator import check_law_tag_compliance
     report = {
         "key_findings": [
             "[LAW] Some legal conclusion without proper quote or citation.",
@@ -3351,7 +3351,7 @@ def test_law_tag_compliance_returns_structured_gaps():
 
 def test_snippet_provenance_returns_structured_gaps():
     """verify_snippet_provenance returns structured_gaps on provenance downgrade."""
-    from app.llm.report_composer import verify_snippet_provenance
+    from app.llm.report_validator import verify_snippet_provenance
     report = {
         "key_findings": [
             '[LAW] Treaty says "vessels must report" [C123]. Important legal requirement.',
@@ -3369,7 +3369,7 @@ def test_snippet_provenance_returns_structured_gaps():
 
 def test_authority_tier_returns_structured_gaps():
     """verify_law_authority_tier returns structured_gaps on tier-3-only findings."""
-    from app.llm.report_composer import verify_law_authority_tier
+    from app.llm.report_validator import verify_law_authority_tier
     report = {
         "key_findings": [
             '[LAW] UNCLOS Art. 234 provides "coastal State shall have the right" [C999]. Applies in ice-covered areas.',
@@ -3416,7 +3416,7 @@ def test_correct_unsupported_findings_returns_structured_gaps():
 
 def test_no_primary_authority_returns_structured_gaps():
     """apply_no_primary_authority_policy returns structured_gaps when policy triggers."""
-    from app.llm.report_composer import apply_no_primary_authority_policy
+    from app.llm.report_validator import apply_no_primary_authority_policy
     report = {
         "key_findings": [
             "[LAW] Treaty provision about Arctic transit.",

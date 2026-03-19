@@ -51,21 +51,18 @@ def build_source_meta_maps(
         maps.doc_types[sid] = meta.get("doc_type") or ""
 
     # Build authority sub-tier map from Source objects
+    from app.evidence import derive_authority_sub_tier
+
     for s in pack.sources:
         if s.authority_sub_tier:
             maps.authority_sub_tiers[s.source_id] = s.authority_sub_tier
         else:
+            # Use canonical derivation from evidence.py (single source of truth)
             sid_meta = source_meta_by_id.get(s.source_id, {})
-            sid_doc_type = sid_meta.get("doc_type") or ""
-            sid_perspective = sid_meta.get("source_perspective") or ""
-            from app.config import TIER_1A_DOC_TYPES
-
-            if sid_perspective == "official_primary":
-                maps.authority_sub_tiers[s.source_id] = "1A" if sid_doc_type in TIER_1A_DOC_TYPES else "1B"
-            elif sid_perspective in ("analytical_secondary", "academic_research"):
-                maps.authority_sub_tiers[s.source_id] = "2"
-            else:
-                maps.authority_sub_tiers[s.source_id] = "3"
+            maps.authority_sub_tiers[s.source_id] = derive_authority_sub_tier(
+                sid_meta.get("authority_tier"),
+                sid_meta.get("policy_expression_type"),
+            )
 
     # Backfill from evidence assertions (evidence-first path)
     if evidence_bundle is not None:
