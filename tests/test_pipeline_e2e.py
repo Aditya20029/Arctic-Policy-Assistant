@@ -194,17 +194,17 @@ class TestPipelineSourceMetadata:
             "app.scenario_pipeline.compose_report", mock_compose,
         )
 
-        # audit_and_ground_claims → return (audit_result, groundings) tuple
-        # Pipeline unpacks: claim_audit_result, claim_groundings = await ...
-        mock_audit = AsyncMock(return_value=({
+        # audit_and_ground_claims → return a single dict (real function signature)
+        mock_audit = AsyncMock(return_value={
             "audit_summary": {"unsupported": 0},
             "any_unsupported_bluf": False,
             "claim_verdicts": [],
             "numerical_issues": [],
             "temporal_issues": [],
-        }, []))
+            "groundings": [],
+        })
         patches["audit"] = patch(
-            "app.scenario_pipeline.audit_and_ground_claims", mock_audit,
+            "app.pipeline.audit.audit_and_ground_claims", mock_audit,
         )
 
         # get_allies_opponents → return empty (DB call)
@@ -528,11 +528,12 @@ class TestPipelineNationAuthorship:
         mock_compose = AsyncMock(return_value=dict(_MOCK_REPORT))
         patches["compose"] = patch("app.scenario_pipeline.compose_report", mock_compose)
 
-        mock_audit = AsyncMock(return_value=({
+        mock_audit = AsyncMock(return_value={
             "audit_summary": {"unsupported": 0}, "any_unsupported_bluf": False,
             "claim_verdicts": [], "numerical_issues": [], "temporal_issues": [],
-        }, []))
-        patches["audit"] = patch("app.scenario_pipeline.audit_and_ground_claims", mock_audit)
+            "groundings": [],
+        })
+        patches["audit"] = patch("app.pipeline.audit.audit_and_ground_claims", mock_audit)
 
         patches["stakeholders"] = patch(
             "app.scenario_pipeline.get_allies_opponents",

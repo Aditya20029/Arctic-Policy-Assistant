@@ -1254,158 +1254,23 @@ async def run_scenario_pipeline(
     claim_audit_result = None
     claim_groundings: list = []
     elapsed_for_audit = time.time() - t_start
-    # Capture original BLUF sentence count BEFORE any rewrite so that
-    # correct_unsupported_findings() maps claim indices correctly.
-    from app.llm.report_validator import split_bluf_sentences as _split_bluf_fn
+    # ── Claim audit + grounding (extracted to app/pipeline/audit.py) ──
+    from app.pipeline.audit import run_claim_audit, AuditResult
 
-    _bluf_sents_orig = report.get("bluf_sentences")
-    if isinstance(_bluf_sents_orig, list) and _bluf_sents_orig:
-        _original_bluf_sentence_count = len(_bluf_sents_orig)
-    else:
-        _original_bluf = (report.get("bluf", "") or "").strip()
-        _original_bluf_sentence_count = len(_split_bluf_fn(_original_bluf))
-
+    _audit = await run_claim_audit(
+        report, pack, evidence_bundle, t_start,
+        ef_fallback=_ef_fallback, ef_fallback_stage=_ef_fallback_stage,
+    )
+    claim_audit_result = _audit.claim_audit_result
+    claim_groundings = _audit.claim_groundings
+    bluf_structured_gaps = _audit.bluf_structured_gaps
+    _sm_validation = _audit.sm_validation
+    _auth_discipline = _audit.auth_discipline
+    _ef_validation = _audit.ef_validation
+    _ef_fallback = _audit.ef_fallback
+    _ef_fallback_stage = _audit.ef_fallback_stage
+    _original_bluf_sentence_count = _audit.original_bluf_sentence_count
     _evidence_first_active = evidence_bundle is not None and report.get("structured_findings")
-    _sm_validation: dict = {}
-    _auth_discipline: dict = {}
-    _ef_validation: dict = {}
-
-    if _evidence_first_active:
-        # ── Evidence-first path: deterministic validation + grounding ──
-        _ef_validation = validate_assertion_references(report, evidence_bundle)
-        if _ef_validation["corrections"]:
-            logger.info(f"  ├ Evidence-first validation: {len(_ef_validation['corrections'])} corrections applied")
-
-        # ── Support map validation ──
-        from app.llm.report_validator import validate_support_map, repair_bluf
-
-        _sm_validation = validate_support_map(report, evidence_bundle)
-        if _sm_validation["issues"]:
-            logger.info(
-                f"  ├ Support map: {len(_sm_validation['issues'])} issue(s), "
-                f"coverage={_sm_validation['coverage_ratio']:.2f}"
-            )
-
-        # ── Soft-repair vs hard-fallback split ──
-        from app.config import EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN
-
-        _bluf_issues = [i for i in _sm_validation["issues"] if "BLUF sentence" in i]
-        _finding_issues = [i for i in _sm_validation["issues"] if "BLUF sentence" not in i]
-        _has_hard_failure = (
-            _sm_validation["coverage_ratio"] < EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN or len(_finding_issues) > 0
-        )
-        _has_bluf_only_issues = len(_bluf_issues) > 0 and not _has_hard_failure
-
-        if _has_bluf_only_issues:
-            # ── Soft repair: BLUF-only problems, findings are valid ──
-            _repair_result = repair_bluf(report, evidence_bundle)
-            if _repair_result["repaired"]:
-                logger.info(
-                    f"  ├ BLUF repair: dropped {_repair_result['dropped_sentences']} sentence(s), "
-                    f"final={_repair_result['final_count']}"
-                )
-            # Re-validate after repair
-            _sm_validation = validate_support_map(report, evidence_bundle)
-            _bluf_issues_after = [i for i in _sm_validation["issues"] if "BLUF sentence" in i]
-            if _bluf_issues_after:
-                logger.warning(
-                    f"  ├ BLUF repair insufficient ({len(_bluf_issues_after)} issues remain) — fallback triggered"
-                )
-                _ef_fallback = True
-                _ef_fallback_stage = "support_map_validation:bluf_repair_failed"
-            else:
-                logger.info("  ├ BLUF repair resolved all BLUF support issues")
-
-        elif _has_hard_failure:
-            # ── Hard fallback: finding-level support failures ──
-            logger.warning(
-                f"  ├ Support map hard failure (coverage={_sm_validation['coverage_ratio']:.2f}, "
-                f"finding_issues={len(_finding_issues)}) — fallback triggered"
-            )
-            _ef_fallback = True
-            _ef_fallback_stage = f"support_map_validation:coverage={_sm_validation['coverage_ratio']:.2f}"
-
-        # ── Authorities source discipline ──
-        from app.llm.report_validator import validate_authorities_source_discipline
-
-        _auth_discipline = validate_authorities_source_discipline(report, evidence_bundle)
-        if _auth_discipline["violations"]:
-            logger.info(
-                f"  ├ Authority discipline: {len(_auth_discipline['violations'])} violation(s), "
-                f"caveat_added={_auth_discipline['caveat_added']}"
-            )
-
-        claim_groundings = build_groundings_from_structured_findings(report, evidence_bundle)
-        _grounded_count = len(claim_groundings)
-        logger.info(f"  ├ Evidence-first grounding: {_grounded_count} groundings built deterministically")
-
-    elif elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
-        # ── Classic path: Combined audit + grounding (single LLM call) ──
-        from app.config import VERIFY_MODEL as _claim_audit_model
-
-        try:
-            claim_audit_result, claim_groundings = await asyncio.wait_for(
-                audit_and_ground_claims(OPENAI_API_KEY, report, pack, model=_claim_audit_model),
-                timeout=CLAIM_AUDIT_TIMEOUT_S,
-            )
-            if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
-                # Corrective rewrite instead of [CAUTION] flag
-                try:
-                    rewrite = await asyncio.wait_for(
-                        rewrite_bluf_supported_only(OPENAI_API_KEY, report, claim_audit_result),
-                        timeout=6.0,
-                    )
-                    report["bluf_original"] = report.get("bluf", "")
-                    report["bluf"] = rewrite.get("bluf_rewritten", report["bluf_original"])
-                    # Append evidence gaps to legal_caveats
-                    gaps = rewrite.get("evidence_gaps", [])
-                    existing_caveats = report.get("legal_caveats", []) or []
-                    report["legal_caveats"] = existing_caveats + [f"[EVIDENCE GAP] {g}" for g in gaps]
-                    # Structured gaps for BLUF rewrite
-                    for g in gaps:
-                        bluf_structured_gaps.append(
-                            EvidenceGap(
-                                gap_statement=f"BLUF claim unsupported: {g[:120]}",
-                                significance="A claim in the executive summary (BLUF) could not be verified against cited evidence and was removed during corrective rewrite.",
-                                resolution_hint=f"Retrieve authoritative sources that directly support this BLUF claim: {g[:80]}",
-                                source=GAP_SOURCE_BLUF_REWRITE,
-                                gap_type=GAP_TYPE_BLUF_UNSUPPORTED,
-                            )
-                        )
-                    logger.info(f"  ├ Claim audit: corrected BLUF, {len(gaps)} evidence gaps added")
-                except (asyncio.TimeoutError, OSError, ConnectionError, RuntimeError) as rewrite_err:
-                    # Expected infra failures — fall back to [CAUTION]
-                    bluf = report.get("bluf", "")
-                    if bluf and not bluf.startswith("[CAUTION]"):
-                        report["bluf"] = f"[CAUTION] {bluf}"
-                    logger.info(f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), fell back to CAUTION")
-                except Exception as rewrite_err:
-                    # Unexpected bugs — fail loudly in tests
-                    logger.error(f"  ├ BLUF rewrite unexpected error: {type(rewrite_err).__name__}: {rewrite_err}", exc_info=True)
-                    if os.environ.get("TESTING"):
-                        raise
-                    bluf = report.get("bluf", "")
-                    if bluf and not bluf.startswith("[CAUTION]"):
-                        report["bluf"] = f"[CAUTION] {bluf}"
-            elif claim_audit_result:
-                logger.info(f"  ├ Claim audit: {claim_audit_result.get('audit_summary', 'ok')}")
-            # Log grounding stats from combined result
-            if claim_groundings:
-                _grounded_count = sum(
-                    1 for g in claim_groundings if g.support_type in ("SUPPORTS", "PARTIALLY_SUPPORTS")
-                )
-                _skipped_count = sum(1 for g in claim_groundings if g.support_type == "SKIPPED")
-                logger.info(
-                    f"  ├ Claim grounding: {len(claim_groundings)} claims, {_grounded_count} grounded, {_skipped_count} skipped"
-                )
-        except (asyncio.TimeoutError, OSError, ConnectionError, RuntimeError) as e:
-            # Expected infra/timeout failures — skip audit gracefully
-            logger.info(f"  ├ Combined audit+grounding: skipped ({type(e).__name__}: {e})")
-        except Exception as e:
-            # Unexpected bugs — fail loudly in tests, skip in production
-            logger.error(f"  ├ Combined audit+grounding unexpected error (likely a bug): {type(e).__name__}: {e}", exc_info=True)
-            if os.environ.get("TESTING"):
-                raise
 
     # ── Post-grounding abstention feedback ──
     if claim_groundings:

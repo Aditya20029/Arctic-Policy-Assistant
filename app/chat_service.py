@@ -304,6 +304,151 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
 
 
 # ═══════════════════════════════════════════════════════════════════════
+#  Verify / rescue / escalation
+# ═══════════════════════════════════════════════════════════════════════
+
+
+async def _verify_and_rescue(
+    draft: dict, pack: EvidencePack, question: str,
+    country_filter: list[str] | None, t_start: float,
+) -> tuple[dict, dict, EvidencePack, bool, bool]:
+    """Run verification, evidence rescue on failure, and escalation.
+
+    Returns (draft, verdict, pack, evidence_rescued, should_escalate).
+    May mutate pack (merge rescue evidence) and draft (re-generate).
+    """
+    # ── Verify ──
+    t_ver = time.time()
+    if draft.get("status") == "ok":
+        try:
+            verdict = await asyncio.wait_for(
+                verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+                timeout=VERIFY_TIMEOUT_S,
+            )
+        except Exception as e:
+            logger.warning(f"  ├ Verifier failed: {e} — flagging for escalation")
+            verdict = {"ok": False, "issues": [{"severity": "HIGH", "description": f"Verifier error: {e}"}]}
+        logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
+    else:
+        verdict = {"ok": True, "issues": []}
+        logger.info(f"  ├ Verify skipped (status={draft.get('status')!r}, not 'ok')")
+
+    # ── Evidence rescue ──
+    evidence_rescued = False
+    if not verdict.get("ok", False) and _has_high_severity(verdict):
+        retrieval_hints = [
+            i.get("retrieval_hint", "")
+            for i in verdict.get("issues", [])
+            if isinstance(i, dict) and i.get("severity") == "HIGH" and i.get("retrieval_hint")
+        ]
+        elapsed_so_far = time.time() - t_start
+        if retrieval_hints and elapsed_so_far < 40:
+            rescue_query = " ".join(retrieval_hints[:2])[:200]
+            logger.info(f"  ├ Evidence rescue: targeted retrieval for: {rescue_query[:80]}...")
+            try:
+                rescue_pack = await asyncio.wait_for(
+                    asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, rescue_query, 6, country_filter),
+                    timeout=CURATED_TIMEOUT_S,
+                )
+                if rescue_pack.chunks:
+                    pack = merge_packs(pack, rescue_pack)
+                    evidence_rescued = True
+                    logger.info(f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks")
+                    try:
+                        draft = await asyncio.wait_for(
+                            generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                            timeout=ANSWER_TIMEOUT_S,
+                        )
+                        draft = await _validate_and_clean_draft(draft, pack)
+                        verdict = await asyncio.wait_for(
+                            verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+                            timeout=VERIFY_TIMEOUT_S,
+                        )
+                        logger.info(f"  ├ Evidence rescue verify: ok={verdict.get('ok')}")
+                    except Exception as e:
+                        logger.warning(f"  ├ Evidence rescue re-answer failed: {e}")
+            except Exception as e:
+                logger.warning(f"  ├ Evidence rescue retrieval failed: {e}")
+
+    # ── Escalation ──
+    should_escalate = not verdict.get("ok", False) and _has_high_severity(verdict)
+    if should_escalate:
+        logger.info(f"  ├ Escalating to {ESCALATE_MODEL}...")
+        t_esc = time.time()
+        try:
+            draft = await asyncio.wait_for(
+                generate_answer(OPENAI_API_KEY, ESCALATE_MODEL, question, pack, reasoning_effort="medium"),
+                timeout=ANSWER_TIMEOUT_S,
+            )
+        except Exception as e:
+            logger.warning(f"  ├ Escalation LLM failed: {e} — keeping original draft")
+            should_escalate = False
+
+        if should_escalate:
+            draft = await _validate_and_clean_draft(draft, pack)
+            try:
+                verdict = await asyncio.wait_for(
+                    verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
+                    timeout=VERIFY_TIMEOUT_S,
+                )
+            except Exception as e:
+                logger.warning(f"  ├ Escalation verifier failed: {e} — assuming ok")
+                verdict = {"ok": True, "issues": []}
+            logger.info(f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time()-t_esc:.2f}s)")
+
+    return draft, verdict, pack, evidence_rescued, should_escalate
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Provenance chain
+# ═══════════════════════════════════════════════════════════════════════
+
+
+async def _run_provenance(draft: dict, pack: EvidencePack, t_start: float) -> tuple[dict, str]:
+    """Run provenance chain + deterministic validators.
+
+    Returns (provenance_result, provenance_status).
+    """
+    provenance_result: dict = {}
+    provenance_status = "skipped_budget"
+    elapsed_prov = time.time() - t_start
+    time_budget_prov = max(0, 50 - elapsed_prov)
+    cited_ids = draft.get("citations") or []
+
+    if draft.get("status") == "ok" and time_budget_prov > 5:
+        try:
+            provenance_result = await asyncio.wait_for(
+                run_chat_provenance(
+                    OPENAI_API_KEY, draft.get("answer", ""), cited_ids, pack, model=VERIFY_MODEL,
+                ),
+                timeout=min(time_budget_prov, 8.0),
+            )
+            provenance_status = provenance_result.get("status", "completed")
+            logger.info(
+                f"  ├ Provenance: status={provenance_status}  "
+                f"groundings={len(provenance_result.get('claim_groundings', []))}  "
+                f"({time.time() - t_start - elapsed_prov:.2f}s)"
+            )
+        except asyncio.TimeoutError:
+            provenance_status = "timed_out"
+            logger.warning("  ├ Provenance chain timed out — skipping")
+        except Exception as e:
+            provenance_status = "failed"
+            logger.warning(f"  ├ Provenance chain failed: {e} — skipping")
+
+    # Deterministic validators fallback
+    if not provenance_result.get("numerical_issues") and not provenance_result.get("temporal_issues"):
+        from app.llm.chat_provenance import _run_deterministic_validators
+        det_num, det_temp = _run_deterministic_validators(draft.get("answer", ""), pack)
+        if "numerical_issues" not in provenance_result:
+            provenance_result["numerical_issues"] = det_num
+        if "temporal_issues" not in provenance_result:
+            provenance_result["temporal_issues"] = det_temp
+
+    return provenance_result, provenance_status
+
+
+# ═══════════════════════════════════════════════════════════════════════
 #  Main entry point
 # ═══════════════════════════════════════════════════════════════════════
 
@@ -505,93 +650,18 @@ async def run_chat(question: str, use_web: bool = True,
                 except Exception as e:
                     logger.warning(f"  ├ Grounding retry failed: {e}")
 
-    # ── Verify ──
-    t_ver = time.time()
-    if draft.get("status") == "ok":
-        try:
-            verdict = await asyncio.wait_for(
-                verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
-                timeout=VERIFY_TIMEOUT_S,
-            )
-        except Exception as e:
-            logger.warning(f"  ├ Verifier failed: {e} — flagging for escalation")
-            verdict = {"ok": False, "issues": [{"severity": "HIGH", "description": f"Verifier error: {e}"}]}
-        logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
-    else:
-        verdict = {"ok": True, "issues": []}
-        logger.info(f"  ├ Verify skipped (status={draft.get('status')!r}, not 'ok')")
-
-    # ── Evidence rescue ──
-    evidence_rescued = False
-    if not verdict.get("ok", False) and _has_high_severity(verdict):
-        retrieval_hints = [
-            i.get("retrieval_hint", "")
-            for i in verdict.get("issues", [])
-            if isinstance(i, dict) and i.get("severity") == "HIGH" and i.get("retrieval_hint")
-        ]
-        elapsed_so_far = time.time() - t_start
-        if retrieval_hints and elapsed_so_far < 40:
-            rescue_query = " ".join(retrieval_hints[:2])[:200]
-            logger.info(f"  ├ Evidence rescue: targeted retrieval for: {rescue_query[:80]}...")
-            try:
-                rescue_pack = await asyncio.wait_for(
-                    asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, rescue_query, 6, country_filter),
-                    timeout=CURATED_TIMEOUT_S,
-                )
-                if rescue_pack.chunks:
-                    pack = merge_packs(pack, rescue_pack)
-                    evidence_rescued = True
-                    logger.info(f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks")
-                    try:
-                        draft = await asyncio.wait_for(
-                            generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
-                            timeout=ANSWER_TIMEOUT_S,
-                        )
-                        draft = await _validate_and_clean_draft(draft, pack)
-                        verdict = await asyncio.wait_for(
-                            verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
-                            timeout=VERIFY_TIMEOUT_S,
-                        )
-                        logger.info(f"  ├ Evidence rescue verify: ok={verdict.get('ok')}")
-                    except Exception as e:
-                        logger.warning(f"  ├ Evidence rescue re-answer failed: {e}")
-            except Exception as e:
-                logger.warning(f"  ├ Evidence rescue retrieval failed: {e}")
-
-    # ── Escalation ──
-    should_escalate = not verdict.get("ok", False) and _has_high_severity(verdict)
-    if should_escalate:
-        logger.info(f"  ├ Escalating to {ESCALATE_MODEL}...")
-        t_esc = time.time()
-        try:
-            draft = await asyncio.wait_for(
-                generate_answer(OPENAI_API_KEY, ESCALATE_MODEL, question, pack, reasoning_effort="medium"),
-                timeout=ANSWER_TIMEOUT_S,
-            )
-        except Exception as e:
-            logger.warning(f"  ├ Escalation LLM failed: {e} — keeping original draft")
-            should_escalate = False
-
-        if should_escalate:
-            draft = await _validate_and_clean_draft(draft, pack)
-            try:
-                verdict = await asyncio.wait_for(
-                    verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
-                    timeout=VERIFY_TIMEOUT_S,
-                )
-            except Exception as e:
-                logger.warning(f"  ├ Escalation verifier failed: {e} — assuming ok")
-                verdict = {"ok": True, "issues": []}
-            logger.info(f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time()-t_esc:.2f}s)")
-
-            if not verdict.get("ok", False) and _has_high_severity(verdict):
-                logger.warning("  ├ Verifier rejected escalation too — returning with warning")
-                return _build_response(
-                    draft, pack, verdict, lint_result, evidence_rescued,
-                    should_escalate=True, t_start=t_start,
-                    provenance_result={}, provenance_status="skipped_budget",
-                    early_return=True,
-                )
+    # ── Verify + rescue + escalation ──
+    draft, verdict, pack, evidence_rescued, should_escalate = await _verify_and_rescue(
+        draft, pack, question, country_filter, t_start,
+    )
+    if should_escalate and not verdict.get("ok", False) and _has_high_severity(verdict):
+        logger.warning("  ├ Verifier rejected escalation too — returning with warning")
+        return _build_response(
+            draft, pack, verdict, lint_result, evidence_rescued,
+            should_escalate=True, t_start=t_start,
+            provenance_result={}, provenance_status="skipped_budget",
+            early_return=True,
+        )
 
     # ── Final timing and audit ──
     total_ms = round((time.time() - t_start) * 1000)
@@ -617,41 +687,7 @@ async def run_chat(question: str, use_web: bool = True,
     )
 
     # ── Provenance chain ──
-    provenance_result: dict = {}
-    provenance_status = "skipped_budget"
-    elapsed_prov = time.time() - t_start
-    time_budget_prov = max(0, 50 - elapsed_prov)
-    cited_ids = draft.get("citations") or []
-
-    if draft.get("status") == "ok" and time_budget_prov > 5:
-        try:
-            provenance_result = await asyncio.wait_for(
-                run_chat_provenance(
-                    OPENAI_API_KEY, draft.get("answer", ""), cited_ids, pack, model=VERIFY_MODEL,
-                ),
-                timeout=min(time_budget_prov, 8.0),
-            )
-            provenance_status = provenance_result.get("status", "completed")
-            logger.info(
-                f"  ├ Provenance: status={provenance_status}  "
-                f"groundings={len(provenance_result.get('claim_groundings', []))}  "
-                f"({time.time() - t_start - elapsed_prov:.2f}s)"
-            )
-        except asyncio.TimeoutError:
-            provenance_status = "timed_out"
-            logger.warning("  ├ Provenance chain timed out — skipping")
-        except Exception as e:
-            provenance_status = "failed"
-            logger.warning(f"  ├ Provenance chain failed: {e} — skipping")
-
-    # Deterministic validators fallback
-    if not provenance_result.get("numerical_issues") and not provenance_result.get("temporal_issues"):
-        from app.llm.chat_provenance import _run_deterministic_validators
-        det_num, det_temp = _run_deterministic_validators(draft.get("answer", ""), pack)
-        if "numerical_issues" not in provenance_result:
-            provenance_result["numerical_issues"] = det_num
-        if "temporal_issues" not in provenance_result:
-            provenance_result["temporal_issues"] = det_temp
+    provenance_result, provenance_status = await _run_provenance(draft, pack, t_start)
 
     return _build_response(
         draft, pack, verdict, lint_result, evidence_rescued,
