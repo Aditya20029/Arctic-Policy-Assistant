@@ -312,12 +312,20 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
         and len(draft.get("citations", [])) >= 2
         and len(draft.get("answer", "")) >= 300
     ):
-        # Check the answer doesn't contain explicit abstention language
+        # Check the answer doesn't contain explicit abstention language.
+        # The LLM often writes a well-cited "I found nothing" answer — that's
+        # a cited abstention, not a substantive answer worth upgrading.
         _answer_lower = draft.get("answer", "").lower()
         _has_explicit_abstention = (
             "cannot answer" in _answer_lower
             or "unable to answer" in _answer_lower
             or "no relevant evidence" in _answer_lower
+            or "does not confirm" in _answer_lower
+            or "does not contain" in _answer_lower
+            or "no evidence" in _answer_lower
+            or "not found in the evidence" in _answer_lower
+            or ("none of the" in _answer_lower and "sources" in _answer_lower)
+            or ("no source" in _answer_lower and ("confirm" in _answer_lower or "support" in _answer_lower))
         )
         if not _has_explicit_abstention:
             draft["status"] = "ok"
