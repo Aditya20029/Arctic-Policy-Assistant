@@ -300,6 +300,29 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
     if draft.get("status") == "ok" and not draft.get("citations"):
         draft["status"] = "insufficient_evidence"
         logger.warning("  ├ Downgraded status to insufficient_evidence (no valid citations)")
+
+    # ── Status reconciliation: upgrade insufficient_evidence when evidence is strong ──
+    # The LLM sometimes returns insufficient_evidence while still providing a
+    # substantive cited answer (e.g. when primary treaty text is missing but
+    # secondary analysis is solid). Upgrade only when all signals agree:
+    if (
+        draft.get("status") == "insufficient_evidence"
+        and draft.get("citations")
+        and len(draft.get("citations", [])) >= 2
+        and len(draft.get("answer", "")) >= 300
+    ):
+        # Check the answer doesn't contain explicit abstention language
+        _answer_lower = draft.get("answer", "").lower()
+        _has_explicit_abstention = (
+            "cannot answer" in _answer_lower
+            or "unable to answer" in _answer_lower
+            or "no relevant evidence" in _answer_lower
+        )
+        if not _has_explicit_abstention:
+            draft["status"] = "ok"
+            draft.setdefault("diagnostics", {})["status_reconciled"] = True
+            logger.info("  ├ Reconciled status: insufficient_evidence → ok (substantive answer with %d citations)", len(draft["citations"]))
+
     return draft
 
 
