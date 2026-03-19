@@ -42,9 +42,8 @@ OPENAI_API_KEY=sk-proj-your-key-here
 # Optional (web search enrichment — enabled by default)
 EXA_API_KEY=your-exa-key
 
-# Web retrieval policy (default: web-on with adaptive suppression)
+# Web retrieval (default: on with adaptive suppression)
 # WEB_RETRIEVAL_ENABLED=true        # Kill switch
-# WEB_RETRIEVAL_STRATEGY=default_on  # default_on | off | force
 ```
 
 ### 2b. Ensure the knowledge base is present
@@ -308,9 +307,8 @@ The pipeline supports two composition paths:
 
 Web retrieval is **enabled by default** (Phase G). An adaptive quality guard automatically suppresses web results when they would dilute tier-1 evidence density by >20 percentage points. Per-request diagnostics are available in `pack.diagnostics["web_policy"]`.
 
-Control via environment variables:
-- `WEB_RETRIEVAL_ENABLED=true` — kill switch
-- `WEB_RETRIEVAL_STRATEGY=default_on` — `default_on` | `off` | `force`
+Control via environment variable:
+- `WEB_RETRIEVAL_ENABLED=true` — kill switch (set to `false` to disable globally)
 
 ---
 

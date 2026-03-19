@@ -143,7 +143,7 @@ Each chunk stores a SHA-256 content hash for:
 ### 2.8 RSS/Atom Feed Auto-Ingestion
 
 **Source files:** `scripts/rss_ingest.py`, `data/rss_feeds.yaml`
-**Feature flag:** `RSS_INGEST_ENABLED` (default: true)
+**Source files:** Always enabled at ingestion time.
 
 The system supports auto-ingestion from RSS/Atom feeds to keep the corpus current:
 
@@ -1494,17 +1494,13 @@ When gaps are identified, the system triggers **objective-aware web search**:
 
 | Flag | Default | Purpose |
 |---|---|---|
-| `RERANK_ENABLED` | true | Enable AI-powered reranking |
-| `CLAIM_AUDIT_ENABLED` | true | Enable claim verification |
-| `QUERY_ROUTING_ENABLED` | true | Enable query-type-aware retrieval |
-| `AUTHORITY_FIRST_ENABLED` | true | Prefer high-authority sources |
-| `IDF_BM25_ENABLED` | true | IDF-weighted BM25 token selection |
-| `AUTO_THESAURUS_ENABLED` | true | Load corpus-mined acronym/alias thesaurus |
-| `SELECTIVE_SYNONYM_EXPANSION_ENABLED` | true | Gate synonyms behind anchor probe |
-| `RSS_INGEST_ENABLED` | true | Enable RSS feed auto-ingestion |
-| `FRESHNESS_SCORING_ENABLED` | true | Recency-weighted scoring |
+| `WEB_RETRIEVAL_ENABLED` | true | Kill switch for web retrieval |
+| `EVIDENCE_FIRST_ENABLED` | true | Kill switch for evidence-first composition |
 | `LEGAL_ANCHOR_GATE_ENABLED` | true | Legal provision anchor verification |
-| `EVIDENCE_DEINSTRUCTION_ENABLED` | true | Strip injection patterns from evidence |
+| `DEMO_MODE` | false | Serve cached demo results |
+| `LANGFUSE_ENABLED` | true | LLM observability (requires keys) |
+
+> **Note**: Features like reranking, query understanding, IDF-BM25, claim audit, authority filtering, and evidence sanitization are always enabled in production. Eval-only ablation knobs are in `scripts/eval_config.py`.
 
 ---
 
@@ -2182,20 +2178,12 @@ ANSWER_MODEL=gpt-4o-mini
 VERIFY_MODEL=gpt-4o-mini
 ESCALATE_MODEL=gpt-4o
 
-# Feature flags (all default to true)
-RERANK_ENABLED=true
-CLAIM_AUDIT_ENABLED=true
-QUERY_ROUTING_ENABLED=true
-FRESHNESS_SCORING_ENABLED=true
+# Operational kill switches (all default to true/false as shown)
+WEB_RETRIEVAL_ENABLED=true
+EVIDENCE_FIRST_ENABLED=true
 LEGAL_ANCHOR_GATE_ENABLED=true
-EVIDENCE_DEINSTRUCTION_ENABLED=true
-IDF_BM25_ENABLED=true
-AUTO_THESAURUS_ENABLED=true
-SELECTIVE_SYNONYM_EXPANSION_ENABLED=true
-RSS_INGEST_ENABLED=true
-QUERY_UNDERSTANDING_ENABLED=true    # LLM query understanding (HyDE + sub-queries)
-VECTOR_SEARCH_ENABLED=true          # FAISS vector search (requires embeddings + API key)
-DUAL_PROFILE_ENABLED=true           # Dual-profile vector+BM25 queries
+DEMO_MODE=false
+LANGFUSE_ENABLED=true
 
 # Retrieval tuning
 CURATED_MAX_CHUNKS=12

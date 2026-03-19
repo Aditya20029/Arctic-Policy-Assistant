@@ -375,41 +375,43 @@ async def run_scenario_pipeline(
     # Start stakeholder retrieval early (DB-only, fast) to overlap with LLM work
     stakeholders_task = asyncio.create_task(asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries))
 
-    try:
-        country_hint = ", ".join(countries) if countries else None
-        if not country_hint:
-            _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
-            if _qu_actors:
-                country_hint = ", ".join(_qu_actors[:4])
-        _query_type = pack.diagnostics.get("query_type")
-        _instrument_hint = pack.diagnostics.get("instrument_detected")
-        _qc = pack.diagnostics.get("query_constraints", {})
-        _timeframe_hint = _qc.get("timeframe")
-        _jurisdiction_hint = _qc.get("jurisdiction")
-        _post_max = pack.diagnostics.get("post_rerank_max_per_src")
-        _AUTHORITY_HINTS = {
-            "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
-            "factual": "Official government sources and primary documents are preferred over commentary.",
-        }
-        _authority_hint = _AUTHORITY_HINTS.get(_query_type)
-        pack = await asyncio.wait_for(
-            rerank_chunks(
-                OPENAI_API_KEY,
-                search_query,
-                pack,
-                country_hint=country_hint,
-                query_type=_query_type,
-                instrument_hint=_instrument_hint,
-                timeframe_hint=_timeframe_hint,
-                jurisdiction_hint=_jurisdiction_hint,
-                post_rerank_max_per_src=_post_max,
-                authority_hint=_authority_hint,
-            ),
-            timeout=10.0,
-        )
-        reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
-    except Exception as e:
-        logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
+    # Respects RERANK_ENABLED env var for eval ablation (default: on)
+    if os.environ.get("RERANK_ENABLED", "true").lower() in ("true", "1", "yes"):
+        try:
+            country_hint = ", ".join(countries) if countries else None
+            if not country_hint:
+                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+                if _qu_actors:
+                    country_hint = ", ".join(_qu_actors[:4])
+            _query_type = pack.diagnostics.get("query_type")
+            _instrument_hint = pack.diagnostics.get("instrument_detected")
+            _qc = pack.diagnostics.get("query_constraints", {})
+            _timeframe_hint = _qc.get("timeframe")
+            _jurisdiction_hint = _qc.get("jurisdiction")
+            _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+            _AUTHORITY_HINTS = {
+                "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
+                "factual": "Official government sources and primary documents are preferred over commentary.",
+            }
+            _authority_hint = _AUTHORITY_HINTS.get(_query_type)
+            pack = await asyncio.wait_for(
+                rerank_chunks(
+                    OPENAI_API_KEY,
+                    search_query,
+                    pack,
+                    country_hint=country_hint,
+                    query_type=_query_type,
+                    instrument_hint=_instrument_hint,
+                    timeframe_hint=_timeframe_hint,
+                    jurisdiction_hint=_jurisdiction_hint,
+                    post_rerank_max_per_src=_post_max,
+                    authority_hint=_authority_hint,
+                ),
+                timeout=10.0,
+            )
+            reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
+        except Exception as e:
+            logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
 
     # Collect conflict sniff result (launched in parallel with reranker)
     if conflict_sniff_task:
@@ -428,6 +430,32 @@ async def run_scenario_pipeline(
     _report("evaluate", f"{len(objectives)} objectives")
     t_eval = time.time()
     valid_source_ids, combined_evidence, by_country = prepare_objectives_by_country(objectives, pack)
+
+    # ── Detect underrepresented countries ──
+    # Countries from the parser that got 0 objectives represent a structural
+    # coverage gap. This commonly happens for:
+    # - Flag states (Spain in a Norwegian detention scenario)
+    # - Non-Arctic-8 countries with treaty rights (EU members under Svalbard Treaty)
+    # - Target/affected parties vs. the acting state
+    _countries_with_objectives = set(by_country.keys())
+    _parsed_countries_set = {normalize_country(c) or c for c in countries}
+    _underrepresented_countries = []
+    for c in countries:
+        c_norm = normalize_country(c) or c
+        if c_norm not in _countries_with_objectives:
+            _underrepresented_countries.append(c_norm)
+            logger.warning(
+                "Country '%s' detected by parser but has 0 objectives retrieved — "
+                "analysis will lack this country's perspective", c_norm
+            )
+
+    # Also flag countries with very few objectives (<3) vs the max
+    _max_obj_count = max((len(objs) for objs in by_country.values()), default=0)
+    _thin_countries = []
+    if _max_obj_count >= 5:
+        for c, objs in by_country.items():
+            if len(objs) < 3 and len(objs) < _max_obj_count * 0.3:
+                _thin_countries.append({"country": c, "objectives": len(objs), "max": _max_obj_count})
 
     # Evidence summarization (parallel per country)
     country_evidence_cache = {}
@@ -574,12 +602,20 @@ async def run_scenario_pipeline(
         _prefetched_rows=_pre_research_rows,
     )
 
-    if (
+    _re_search_gate = (
         use_web
         and time_budget_ok
         and re_search_score > RESEARCH_THRESHOLD
         and len(re_search_candidates) >= RESEARCH_MIN_CANDIDATES
-    ):
+    )
+    if not _re_search_gate and re_search_score > RESEARCH_THRESHOLD:
+        # Log why re-search didn't fire despite score being above threshold
+        logger.info(
+            f"  ├ ⟳ Re-search NOT triggered despite score={re_search_score:.2f} > {RESEARCH_THRESHOLD}: "
+            f"use_web={use_web}, time_budget_ok={time_budget_ok} (elapsed={elapsed_so_far:.0f}s), "
+            f"candidates={len(re_search_candidates)} (min={RESEARCH_MIN_CANDIDATES})"
+        )
+    if _re_search_gate:
         logger.info(
             f"  ├ ⟳ Adaptive re-search triggered: score={re_search_score:.2f}, "
             f"{len(insuf_assessments)} INSUFFICIENT + {len(weak_conflict_assessments)} weak CONFLICT "
@@ -788,6 +824,9 @@ async def run_scenario_pipeline(
         sources=pack.sources,
         authority_sub_tiers=_pre_authority_sub_tiers,
     )
+    # Inject underrepresented country info so the composer can hedge recommendations
+    pre_evidence_quality["underrepresented_countries"] = _underrepresented_countries
+    pre_evidence_quality["thin_countries"] = _thin_countries
 
     # Build evidence chunks with Phase 1.1 metadata + balanced country budget
     _source_meta = {s.source_id: s for s in pack.sources}
@@ -888,7 +927,7 @@ async def run_scenario_pipeline(
             return True, "tier1b_threshold", None
 
         # Trigger 2: Legal interpretation / legal provision query
-        if _query_type == "legal_provision" or _intent_val == "LEGAL_INTERPRETATION":
+        if _query_type == "legal_provision" or _intent_val == "legal_interpretation":
             return True, "legal_interpretation", None
 
         # Trigger 3: Conflict detected WITH sufficient authority
@@ -898,9 +937,9 @@ async def run_scenario_pipeline(
 
         # No triggers matched — check if binding authority absent and intent is not legal/policy
         if not eq.get("binding_authority_present") and _intent_val not in (
-            "LEGAL_INTERPRETATION",
-            "POLICY_POSITION",
-            "POLICY_COMPARISON",
+            "legal_interpretation",
+            "policy_position",
+            "policy_comparison",
         ):
             return False, "disabled", "no_binding_authority_non_legal"
 
@@ -923,6 +962,11 @@ async def run_scenario_pipeline(
     # ── Evidence-first synthesis + Report composition ──
     async def _run_synthesis():
         from app.llm.evidence_synthesis import synthesize_evidence_bundle
+        from app.evidence import EvidencePack as _EP
+
+        # Total synthesis budget: 25% of remaining, capped at 45s.
+        # Must leave enough for composition (~60s) + audit (~15s).
+        _synthesis_timeout = min(45.0, remaining_budget * 0.25)
 
         try:
             bundle = await asyncio.wait_for(
@@ -933,7 +977,7 @@ async def run_scenario_pipeline(
                     actions,
                     query_intent=query_intent,
                 ),
-                timeout=min(45.0, remaining_budget * 0.35),
+                timeout=_synthesis_timeout,
             )
             logger.info(
                 f"  ├ Evidence synthesis: {len(bundle.assertions)} assertions, "
@@ -941,8 +985,46 @@ async def run_scenario_pipeline(
             )
             return bundle
         except Exception as e:
-            logger.warning(f"  ├ Evidence synthesis failed: {type(e).__name__}: {e} — falling back to classic path")
-            return None
+            # Check if enough budget remains for retry + composition
+            _elapsed_now = time.time() - t_start
+            _budget_left = SCENARIO_TIMEOUT_S - _elapsed_now
+            if _budget_left < 90:
+                # Not enough time for retry (~40s) + composition (~60s) — skip retry
+                logger.warning(
+                    f"  ├ Evidence synthesis failed: {type(e).__name__}: {e} — "
+                    f"insufficient budget ({_budget_left:.0f}s left), falling back to classic path"
+                )
+                return None
+
+            logger.warning(f"  ├ Evidence synthesis failed: {type(e).__name__}: {e} — retrying with reduced chunks ({_budget_left:.0f}s left)")
+
+            # ── Retry with reduced chunk count ──
+            try:
+                _trimmed_chunks = pack.chunks[:25]
+                _trimmed_pack = _EP(
+                    sources=pack.sources,
+                    chunks=_trimmed_chunks,
+                    diagnostics={**pack.diagnostics, "synthesis_retry": True},
+                )
+                _retry_timeout = min(35.0, _budget_left * 0.30)
+                bundle = await asyncio.wait_for(
+                    synthesize_evidence_bundle(
+                        OPENAI_API_KEY,
+                        _trimmed_pack,
+                        scenario_summary,
+                        actions,
+                        query_intent=query_intent,
+                    ),
+                    timeout=_retry_timeout,
+                )
+                logger.info(
+                    f"  ├ Evidence synthesis (retry, {len(_trimmed_chunks)} chunks): "
+                    f"{len(bundle.assertions)} assertions in {bundle.diagnostics.get('synthesis_time_s', 0):.1f}s"
+                )
+                return bundle
+            except Exception as e2:
+                logger.warning(f"  ├ Evidence synthesis retry also failed: {type(e2).__name__}: {e2} — falling back to classic path")
+                return None
 
     def _check_bundle_sufficiency(bundle) -> tuple[bool, str | None]:
         """Post-synthesis check: is the bundle strong enough for evidence-first?"""
@@ -953,7 +1035,7 @@ async def run_scenario_pipeline(
         # For legal queries, require at least one LAW/POLICY-eligible assertion
         _intent_val = getattr(query_intent, "intent", None)
         _intent_str = _intent_val.value if _intent_val else ""
-        if _intent_str in ("LEGAL_INTERPRETATION", "POLICY_POSITION"):
+        if _intent_str in ("legal_interpretation", "policy_position"):
             has_law_policy = any(
                 "LAW" in ea.eligible_labels or "POLICY" in ea.eligible_labels for ea in bundle.assertions
             )
@@ -1205,8 +1287,13 @@ async def run_scenario_pipeline(
     if not evidence_quality.get("binding_authority_present", False):
         _intent_val = getattr(query_intent, "intent", None)
         _intent_str = _intent_val.value if _intent_val else ""
-        if _intent_str in ("LEGAL_INTERPRETATION",):
-            caveat = render_abstention_template("no_binding_precedent", legal_issue="this specific legal question")
+        _e2_qt = pack.diagnostics.get("query_type")
+        if _intent_str in ("legal_interpretation",) or _e2_qt == "legal_provision":
+            _instrument_name = pack.diagnostics.get("instrument") or "applicable treaties"
+            caveat = render_abstention_template(
+                "no_binding_precedent",
+                legal_issue=f"this legal question (instrument: {_instrument_name})",
+            )
             if caveat and caveat not in _legal_caveats:
                 _legal_caveats.append(caveat)
                 _templates_injected += 1
@@ -1471,6 +1558,31 @@ async def run_scenario_pipeline(
             )
     all_structured_gaps = dedup_gaps(all_structured_gaps)
 
+    # ── F2b: Missing/underrepresented country gaps ──
+    # Flag countries detected by the parser that have 0 objectives (completely missing
+    # from analysis) or very few relative to other countries (structurally underrepresented).
+    for _uc in _underrepresented_countries:
+        all_structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"{_uc} was identified as a relevant party but has no policy objectives in the corpus. The analysis lacks {_uc}'s perspective entirely.",
+                significance=f"Without {_uc}'s objectives, the assessment cannot evaluate how this scenario affects {_uc}'s interests, which may understate diplomatic or legal risk.",
+                resolution_hint=f"Retrieve {_uc} government policy documents, treaty positions, or diplomatic statements relevant to the scenario.",
+                source="country_coverage",
+                gap_type="MISSING_COUNTRY_OBJECTIVES",
+            )
+        )
+    for _tc in _thin_countries:
+        all_structured_gaps.append(
+            EvidenceGap(
+                gap_statement=f"{_tc['country']} has only {_tc['objectives']} objective(s) vs. {_tc['max']} for the most-represented country. Coverage is structurally imbalanced.",
+                significance=f"Thin coverage for {_tc['country']} may cause the analysis to underweight this country's interests and overweight the better-represented party.",
+                resolution_hint=f"Supplement with additional {_tc['country']}-specific policy sources to balance the assessment.",
+                source="country_coverage",
+                gap_type="THIN_COUNTRY_COVERAGE",
+            )
+        )
+    all_structured_gaps = dedup_gaps(all_structured_gaps)
+
     # ── F3: Mandatory evidence gaps when weak-support signals exist ──
     # Ensures evidence_gaps is always non-empty when the system detects weakness
     if not all_structured_gaps:
@@ -1523,10 +1635,51 @@ async def run_scenario_pipeline(
                 )
             )
 
+    # ── F4: Legal-anchor insufficient gap ──
+    # When the query is clearly legal but no binding treaty text was surfaced,
+    # add an explicit evidence gap so the report doesn't silently lack LAW findings.
+    _f4_query_type = pack.diagnostics.get("query_type")
+    _f4_instrument = pack.diagnostics.get("instrument")
+    _f4_binding = evidence_quality.get("binding_authority_present", False)
+    _f4_law_count = sum(
+        1 for f in (report.get("key_findings") or [])
+        if isinstance(f, str) and f.strip().startswith("[LAW]")
+    )
+    if _f4_query_type == "legal_provision" and _f4_instrument and not _f4_binding and _f4_law_count == 0:
+        all_structured_gaps.append(
+            EvidenceGap(
+                gap_statement=(
+                    f"This scenario raises legal questions under {_f4_instrument}, but binding treaty/statutory "
+                    f"text was not surfaced strongly enough in retrieval. Legal conclusions rely on secondary "
+                    f"interpretation rather than direct legal authority."
+                ),
+                significance=(
+                    "Without binding treaty text, [LAW] findings cannot be confidently stated. "
+                    "Recommendations should be treated as policy-informed rather than legally authoritative."
+                ),
+                resolution_hint=(
+                    f"Retrieve primary {_f4_instrument} treaty articles and statutory text directly. "
+                    f"Verify that the corpus contains the relevant instrument text and that it is tagged "
+                    f"as legal_instrument with authority_tier=1."
+                ),
+                source="legal_anchor_check",
+                gap_type="no_binding_legal_authority",
+            )
+        )
+        logger.info(
+            "  ├ Legal-anchor gap: query_type=%s instrument=%s but tier1a=0, law_findings=0",
+            _f4_query_type,
+            _f4_instrument,
+        )
+
     # ── Stage 4: Analyze (risk scoring) ──
     _report("analyze", f"{len(structured_conflicts)} conflicts, risk scoring")
     all_cross_impacts = report.get("cross_country_impacts", []) + [c.to_dict() for c in structured_conflicts]
-    risk = compute_risk(relevant_assessments, all_cross_impacts, scenario_text=scenario_text, actions=actions)
+    risk = compute_risk(
+        relevant_assessments, all_cross_impacts,
+        scenario_text=scenario_text, actions=actions,
+        countries=countries, underrepresented_countries=_underrepresented_countries,
+    )
 
     # ── Items 23 + 25: Calibration eval + Policy graph ──
     calibration_report = compute_calibration_from_assessments(relevant_assessments)
@@ -1934,6 +2087,8 @@ async def run_scenario_pipeline(
             "composition_ms": compose_ms,
             "analysis_ms": analysis_ms,
             "countries": countries,
+            "underrepresented_countries": _underrepresented_countries,
+            "thin_countries": _thin_countries,
             "objectives_retrieved": len(objectives),
             "evidence_chunks": len(pack.chunks),
             "assessments_total": len(all_assessments),
@@ -2016,9 +2171,6 @@ async def run_scenario_pipeline(
         response["structured_findings"] = report.get("structured_findings", [])
         response["evidence_assertions"] = [a.to_dict() for a in evidence_bundle.assertions]
         response["diagnostics"]["evidence_synthesis"] = evidence_bundle.diagnostics
-        # Include shadow audit comparison if present
-        if "shadow_audit_comparison" in pack.diagnostics:
-            response["diagnostics"]["shadow_audit_comparison"] = pack.diagnostics["shadow_audit_comparison"]
 
     response["source_manifest"] = {
         "total_sources": len(pack.sources),

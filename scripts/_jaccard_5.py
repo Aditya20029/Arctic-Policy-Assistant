@@ -1,4 +1,7 @@
-"""Targeted 5-scenario source-level Jaccard test.
+"""DEPRECATED: Shadow mode (EVIDENCE_FIRST_SHADOW) was removed. This script
+will not produce meaningful output. Kept for historical reference only.
+
+Targeted 5-scenario source-level Jaccard test.
 
 Picks specific scenario indices to test:
   - High assertion counts (0, 1)

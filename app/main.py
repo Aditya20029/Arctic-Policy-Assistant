@@ -574,15 +574,17 @@ async def chat(req: ChatRequest):
     allowlist = load_allowlist_domains()
 
     # ── Job 0: query understanding (cached, ~0ms repeat / ~200ms first) ──
+    # Respects QUERY_UNDERSTANDING_ENABLED env var for eval ablation (default: on)
     t_ret = time.time()
     qu_result = None
-    try:
-        qu_result = await asyncio.wait_for(
-            asyncio.to_thread(_query_understanding, question),
-            timeout=2.0,
-        )
-    except Exception as e:
-        logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
+    if _os.environ.get("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes"):
+        try:
+            qu_result = await asyncio.wait_for(
+                asyncio.to_thread(_query_understanding, question),
+                timeout=2.0,
+            )
+        except Exception as e:
+            logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
 
     curated_sub_queries = qu_result["sub_queries"] if qu_result else None
 
@@ -805,35 +807,39 @@ async def chat(req: ChatRequest):
         logger.warning(f"  ├ Tier overlap detection failed: {e}")
 
     # ── Job 2b: Rerank chunks for better relevance ordering ──
-    try:
-        _country_hint = ", ".join(req.country_filter) if req.country_filter else None
-        if not _country_hint:
-            _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
-            if _qu_actors:
-                _country_hint = ", ".join(_qu_actors[:4])
-        _query_type = pack.diagnostics.get("query_type")
-        _instrument_hint = pack.diagnostics.get("instrument_detected")
-        _post_max = pack.diagnostics.get("post_rerank_max_per_src")
-        _AUTHORITY_HINTS = {
-            "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
-            "factual": "Official government sources and primary documents are preferred over commentary.",
-        }
-        _authority_hint = _AUTHORITY_HINTS.get(_query_type)
-        pack = await asyncio.wait_for(
-            rerank_chunks(
-                OPENAI_API_KEY,
-                question,
-                pack,
-                country_hint=_country_hint,
-                query_type=_query_type,
-                instrument_hint=_instrument_hint,
-                post_rerank_max_per_src=_post_max,
-                authority_hint=_authority_hint,
-            ),
-            timeout=10.0,
-        )
-    except Exception as e:
-        logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
+    # Respects RERANK_ENABLED env var for eval ablation (default: on)
+    import os as _os
+    _rerank_enabled = _os.environ.get("RERANK_ENABLED", "true").lower() in ("true", "1", "yes")
+    if _rerank_enabled:
+        try:
+            _country_hint = ", ".join(req.country_filter) if req.country_filter else None
+            if not _country_hint:
+                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+                if _qu_actors:
+                    _country_hint = ", ".join(_qu_actors[:4])
+            _query_type = pack.diagnostics.get("query_type")
+            _instrument_hint = pack.diagnostics.get("instrument_detected")
+            _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+            _AUTHORITY_HINTS = {
+                "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
+                "factual": "Official government sources and primary documents are preferred over commentary.",
+            }
+            _authority_hint = _AUTHORITY_HINTS.get(_query_type)
+            pack = await asyncio.wait_for(
+                rerank_chunks(
+                    OPENAI_API_KEY,
+                    question,
+                    pack,
+                    country_hint=_country_hint,
+                    query_type=_query_type,
+                    instrument_hint=_instrument_hint,
+                    post_rerank_max_per_src=_post_max,
+                    authority_hint=_authority_hint,
+                ),
+                timeout=10.0,
+            )
+        except Exception as e:
+            logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
 
     # ── Collect conflict sniff result (launched in parallel with reranking) ──
     if conflict_sniff_task:

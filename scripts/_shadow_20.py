@@ -1,4 +1,7 @@
-"""20-scenario shadow comparison: evidence-first vs classic audit path.
+"""DEPRECATED: Shadow mode (EVIDENCE_FIRST_SHADOW) was removed. This script
+will not produce meaningful output. Kept for historical reference only.
+
+20-scenario shadow comparison: evidence-first vs classic audit path.
 
 Tracks:
   - Shadow exit criteria (unsupported miss rate, label disagreement, grounding overlap, downgrade disagreement)

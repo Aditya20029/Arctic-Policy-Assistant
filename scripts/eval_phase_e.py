@@ -10,7 +10,6 @@ Runs N scenarios with EVIDENCE_FIRST_ENABLED=true and collects:
 
 Requires:
   EVIDENCE_FIRST_ENABLED=true
-  EVIDENCE_FIRST_SHADOW=true  (for baseline comparison)
 
 Usage:
   python scripts/eval_phase_e.py [N] [START]
@@ -77,7 +76,6 @@ for idx in indices:
         diag = data.get("diagnostics", {})
         gen_q = data.get("generation_quality", {})
         es_diag = diag.get("evidence_synthesis", {})
-        shadow = diag.get("shadow_audit_comparison", {})
 
         ea_list = data.get("evidence_assertions", [])
         sf_list = data.get("structured_findings", [])
@@ -212,8 +210,6 @@ for idx in indices:
             # Abstention
             "abstain_count": abstain_count,
             "hedge_count": hedge_count,
-            # Shadow
-            "shadow": shadow,
             # Synthesis
             "synthesis_time": es_diag.get("synthesis_time_s", 0),
             "corrections": len(es_diag.get("validator_corrections", [])),
@@ -379,27 +375,7 @@ total_hedge = sum(r["hedge_count"] for r in ok)
 print(f"  Total ABSTAIN: {total_abstain}, HEDGE: {total_hedge}")
 
 
-# ── 8. Shadow Comparison ──
-shadow_ok = [r for r in ok if r.get("shadow")]
-print(f"\n  ── Shadow Comparison ({len(shadow_ok)} scenarios) ──")
-if shadow_ok:
-    src_j = [r["shadow"]["source_overlap_jaccard"] for r in shadow_ok if "source_overlap_jaccard" in r["shadow"]]
-    chunk_j = [r["shadow"]["chunk_overlap_jaccard"] for r in shadow_ok if "chunk_overlap_jaccard" in r["shadow"]]
-    unsup = [r["shadow"].get("shadow_unsupported_claims", 0) for r in shadow_ok]
-
-    if src_j:
-        print(f"  Source Jaccard:   {_stats(src_j)}")
-        below = sum(1 for j in src_j if j < 0.7)
-        print(f"    Below 0.7:     {below}/{len(src_j)}")
-    if chunk_j:
-        print(f"  Chunk Jaccard:   {_stats(chunk_j)}")
-    if unsup:
-        print(f"  Unsupported:     {_stats(unsup)}")
-else:
-    print("  No shadow data — set EVIDENCE_FIRST_SHADOW=true")
-
-
-# ── 9. Latency ──
+# ── 8. Latency ──
 print("\n  ── Latency ──")
 elapsed_vals = [r["elapsed"] for r in ok]
 synth_vals = [r["synthesis_time"] for r in ok if r["synthesis_time"] > 0]
@@ -481,11 +457,6 @@ summary = {
         "rate": _stats(abs_rates),
         "total_abstain": total_abstain,
         "total_hedge": total_hedge,
-    },
-    "shadow": {
-        "source_jaccard": _stats(src_j) if shadow_ok and src_j else {},
-        "chunk_jaccard": _stats(chunk_j) if shadow_ok and chunk_j else {},
-        "unsupported": _stats(unsup) if shadow_ok and unsup else {},
     },
     "latency": {
         "elapsed": _stats(elapsed_vals),

@@ -44,7 +44,7 @@ The countries covered are: **US, Russia, Norway, Denmark (including Greenland), 
 - Generate → verify → escalate chain for chat Q&A
 - No-URL output enforcement, citation validation
 - Deterministic BLUF hard cap (3 sentences)
-- Web retrieval policy controls (`WEB_RETRIEVAL_ENABLED`, `WEB_RETRIEVAL_STRATEGY`)
+- Web retrieval kill switch (`WEB_RETRIEVAL_ENABLED`)
 
 ### Observability
 - Langfuse tracing (every LLM call logged with cost, latency, tokens)
@@ -822,20 +822,18 @@ All settings are in the `.env` file. Here is every option:
 
 | Variable | Default | Description |
 |---|---|---|
-| `WEB_RETRIEVAL_ENABLED` | `true` | Global killswitch for web retrieval |
-| `WEB_RETRIEVAL_STRATEGY` | `default_on` | Policy mode: `default_on`, `off`, or `force` |
+| `WEB_RETRIEVAL_ENABLED` | `true` | Kill switch for web retrieval |
 | `EXA_MAX_RESULTS` | `12` | Max results from Exa.ai per query |
 | `MAX_WEB_QUERIES` | `3` | Max web search queries per request |
 
-> **Note**: Per-request `use_web` flag is respected when strategy is `default_on`. Set strategy to `off` to disable web globally, or `force` to ignore per-request flags.
+> **Note**: Per-request `use_web` flag is respected when `WEB_RETRIEVAL_ENABLED=true`. Set to `false` to disable web retrieval globally.
 
 ### Evidence-First Pipeline
 
 | Variable | Default | Description |
 |---|---|---|
-| `EVIDENCE_FIRST_ENABLED` | `false` | Force EF path (smart routing handles this automatically) |
-| `EVIDENCE_FIRST_SHADOW` | `false` | Run EF in shadow mode (parallel with classic) |
-| `SYNTHESIS_MODEL` | `gpt-5-nano` | Model for evidence synthesis |
+| `EVIDENCE_FIRST_ENABLED` | `true` | Kill switch for evidence-first composition path |
+| `SYNTHESIS_MODEL` | `gpt-5-mini` | Model for evidence synthesis |
 | `EVIDENCE_FIRST_TIER1A_THRESHOLD` | `2` | Min tier-1A sources to trigger EF via tier1a gate |
 | `EVIDENCE_FIRST_MIN_CHUNKS` | `5` | Min chunks required for EF routing |
 | `EVIDENCE_FIRST_MIN_ASSERTIONS` | `3` | Min assertions required to proceed with EF composition |
@@ -847,8 +845,6 @@ All settings are in the `.env` file. Here is every option:
 | `API_KEY` | *(empty)* | If set, clients must send `x-api-key` header |
 | `ENVIRONMENT` | `development` | Set to `production` to require API_KEY and hide docs |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Max requests per IP per minute |
-| `RERANK_ENABLED` | `true` | Enable AI-powered evidence reranking |
-| `CLAIM_AUDIT_ENABLED` | `true` | Enable post-composition claim verification |
 | `LOG_LEVEL` | `INFO` | Logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
 ### Langfuse (Monitoring)

@@ -286,7 +286,9 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "empty_query"})
 
     # ── LLM query understanding (HyDE + decomposition + type classification) or rule-based fallback ──
-    qu_result = _qp._query_understanding(query)
+    import os as _os
+    _qu_enabled = _os.environ.get("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes")
+    qu_result = _qp._query_understanding(query) if _qu_enabled else None
     hyde_doc = None
     type_confidence = "medium"
     qu_constraints = {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None}
@@ -329,11 +331,29 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         ),
     }
 
+    # ── Legal scenario override: if fallback regex detects legal_provision but LLM
+    # classified as analytical/comparison, prefer the regex for legal routing.
+    # This prevents the LLM from masking clearly legal scenarios as policy comparisons.
+    if query_type != "legal_provision":
+        _fallback_type = _qp._classify_query_type_fallback(query)
+        if _fallback_type == "legal_provision":
+            log.info(
+                "legal_override: LLM said %s but fallback says legal_provision — overriding",
+                query_type,
+            )
+            query_type = "legal_provision"
+            type_confidence = "high"
+
     if type_confidence == "low":
         log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
 
     # ── Apply query-type routing profile ──
-    profile = _qp._QUERY_ROUTING_PROFILES.get(query_type, _qp._QUERY_ROUTING_PROFILES["analytical"])
+    # Respects QUERY_ROUTING_ENABLED env var for eval ablation (default: on)
+    _routing_enabled = _os.environ.get("QUERY_ROUTING_ENABLED", "true").lower() in ("true", "1", "yes")
+    if _routing_enabled:
+        profile = _qp._QUERY_ROUTING_PROFILES.get(query_type, _qp._QUERY_ROUTING_PROFILES["analytical"])
+    else:
+        profile = _qp._QUERY_ROUTING_PROFILES["analytical"]
 
     effective_k = max(4, int(k * profile["k_multiplier"]))
     fetch_k = min(effective_k * profile["fetch_k_multiplier"], 80)
@@ -374,12 +394,15 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         con = get_connection(db_path)
 
         # ── Check embeddings availability once ──
+        # Respects VECTOR_SEARCH_ENABLED env var for eval ablation (default: on)
+        _vec_enabled = _os.environ.get("VECTOR_SEARCH_ENABLED", "true").lower() in ("true", "1", "yes")
         has_embeddings = False
-        try:
-            _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
-            has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
-        except Exception:
-            pass
+        if _vec_enabled:
+            try:
+                _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
+                has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
+            except Exception:
+                pass
 
         # ── Resolve country source IDs early (for pre-filtered vector search) ──
         country_source_ids: set[str] = set()
@@ -521,8 +544,10 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         secondary_type = None
         secondary_added_candidates = 0
 
+        _dual_enabled = _os.environ.get("DUAL_PROFILE_ENABLED", "true").lower() in ("true", "1", "yes")
         if (
-            type_confidence == "low"
+            _dual_enabled
+            and type_confidence == "low"
             and query_type in _qp._SECONDARY_TYPE
         ):
             secondary_type = _qp._SECONDARY_TYPE[query_type]
@@ -673,13 +698,25 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 )
             else:
                 # Phase 2: insufficient authority hits — keep post-country merged intact
+                # but INJECT whatever authority chunks we found at the front (score-boosted)
                 authority_first_pass = 2
                 authority_first_reason = "insufficient_hits"
-                log.info(
-                    "authority_first: FALLBACK — only %d authority chunks post-country (need %d)",
-                    len(af_filtered),
-                    _qp._AUTHORITY_FIRST_MIN_K,
-                )
+                if af_filtered:
+                    # Boost authority chunks so they survive final top-K selection
+                    _af_boost = 1.25  # strong enough to lift treaty text into top results
+                    for _cid, _entry in af_filtered.items():
+                        if _cid in merged:
+                            merged[_cid]["score"] = merged[_cid]["score"] * _af_boost
+                    log.info(
+                        "authority_first: FALLBACK+INJECT — boosted %d authority chunks by %.2fx",
+                        len(af_filtered),
+                        _af_boost,
+                    )
+                else:
+                    log.info(
+                        "authority_first: FALLBACK — 0 authority chunks post-country (need %d)",
+                        _qp._AUTHORITY_FIRST_MIN_K,
+                    )
 
         # ── Conditional authority multipliers (MVP #2) ──────────────────────
         # Compute floor from query-type profile (max of absolute + relative)

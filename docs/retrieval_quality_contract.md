@@ -219,7 +219,6 @@ Every pipeline run emits these diagnostic keys:
 | `SCENARIO_TIMEOUT_S` | 45 | config.py |
 | `MAX_WEB_QUERIES` | 5 | config.py |
 | `WEB_RETRIEVAL_ENABLED` | true | config.py (env) |
-| `WEB_RETRIEVAL_STRATEGY` | default_on | config.py (env) |
 | Web quality guard density threshold | 0.50 | retrieval.py |
 | Web quality guard dilution tolerance | 0.20 | retrieval.py |
 

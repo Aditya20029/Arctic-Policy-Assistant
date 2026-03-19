@@ -48,7 +48,7 @@
 | Single-process SQLite (WAL mode) | Low | WAL + db_pool connection reuse handles concurrent reads; PostgreSQL migration path available |
 | `objectives` table populated heuristically | Low | `build_objectives.py` uses keyword markers; LLM-based extraction would be more precise |
 | No classified document handling | Low | Out of scope for academic capstone |
-| Web search dependent on Exa API key | Low | Graceful fallback to curated-only retrieval when key absent; web enabled by default with `WEB_RETRIEVAL_STRATEGY=default_on` |
+| Web search dependent on Exa API key | Low | Graceful fallback to curated-only retrieval when key absent; web enabled by default (`WEB_RETRIEVAL_ENABLED=true`) |
 
 ## Eval Harness
 

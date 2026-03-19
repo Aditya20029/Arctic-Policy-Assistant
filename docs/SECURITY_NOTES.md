@@ -56,7 +56,7 @@ Web search enrichment is **enabled by default** (Phase G) and gated by a domain 
 - The allowlist is curated to include government domains (.gov, .mil), IGO domains, and reputable academic sources
 - Domains not on the allowlist are silently skipped
 - An adaptive quality guard automatically suppresses web results when they would dilute tier-1 evidence density
-- Web retrieval can be disabled via `WEB_RETRIEVAL_ENABLED=false` or `WEB_RETRIEVAL_STRATEGY=off`
+- Web retrieval can be disabled via `WEB_RETRIEVAL_ENABLED=false`
 
 ---
 

@@ -39,8 +39,7 @@ Controlled A/B evaluation (25 scenarios) demonstrated web retrieval is net posit
 **Policy:** Web enabled by default with adaptive suppression guard.
 
 **Controls:**
-- `WEB_RETRIEVAL_ENABLED=true|false` — global killswitch
-- `WEB_RETRIEVAL_STRATEGY=default_on|off|force` — policy mode
+- `WEB_RETRIEVAL_ENABLED=true|false` — kill switch
 - Per-request `use_web` flag — runtime override
 - Automatic suppression when web dilutes tier-1 density >20pp
 
@@ -56,8 +55,7 @@ Web policy diagnostics surfaced in every scenario response:
 | Setting | Value |
 |---|---|
 | `WEB_RETRIEVAL_ENABLED` | `true` |
-| `WEB_RETRIEVAL_STRATEGY` | `default_on` |
-| `EVIDENCE_FIRST_ENABLED` | `false` (smart routing handles activation) |
+| `EVIDENCE_FIRST_ENABLED` | `true` |
 | `_MAX_SYNTHESIS_CHUNKS` | `50` |
 | `_BLUF_MAX_SENTENCES` | `3` |
 | `_LAW_MAX_SNIPPET_WORDS` | `30` |
