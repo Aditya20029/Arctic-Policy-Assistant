@@ -1597,6 +1597,141 @@ _SOURCE_SELECT_COLS = (
     "s.effective_date, s.supersedes_source_id, s.policy_state, s.authority_tier"
 )
 
+# ═══════════════════════════════════════════════════════════════════════
+#  Retrieval plan builder — the public entry point for planning
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
+    """Build an immutable retrieval plan from query understanding + routing.
+
+    This is the planner half of the planner/executor split. The plan is
+    consumed by curated_sqlite.curated_retrieve() which executes it.
+    """
+    from app.retrievers.retrieval_plan import RetrievalPlan
+    from app._ablations import (
+        QUERY_UNDERSTANDING_ENABLED as _qu_on,
+        QUERY_ROUTING_ENABLED as _routing_on,
+        VECTOR_SEARCH_ENABLED as _vec_on,
+        DUAL_PROFILE_ENABLED as _dual_on,
+    )
+    from app.retrievers.rrf_fusion import (
+        _LANE_WEIGHT_BM25,
+        _LANE_WEIGHT_VEC,
+        _SUB_Q_WEIGHT,
+        _env_float,
+    )
+
+    # ── Query understanding (LLM or rule-based fallback) ──
+    qu_result = _query_understanding(query) if _qu_on else None
+    hyde_doc = None
+    type_confidence = "medium"
+    qu_constraints = {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None}
+    hyde_fallback_used = False
+    hyde_fallback_reason: str | None = None
+    hyde_llm_len = 0
+    sub_queries_fallback_used = False
+
+    if qu_result:
+        query_variants = qu_result["sub_queries"]
+        hyde_doc = qu_result.get("hypothetical_document")
+        query_type = qu_result.get("query_type", "analytical")
+        type_confidence = qu_result.get("type_confidence", "medium")
+        qu_constraints = qu_result.get("constraints", qu_constraints)
+        hyde_fallback_used = qu_result.get("hyde_fallback_used", False)
+        hyde_fallback_reason = qu_result.get("hyde_fallback_reason")
+        hyde_llm_len = qu_result.get("hyde_llm_len", len(hyde_doc) if hyde_doc else 0)
+        sub_queries_fallback_used = qu_result.get("sub_queries_fallback_used", False)
+        if hyde_fallback_used and sub_queries_fallback_used:
+            qu_mode = "llm_degraded"
+        else:
+            qu_mode = "llm"
+    else:
+        query_type = _classify_query_type_fallback(query)
+        query_variants = _rewrite_queries_fallback(query, query_type)
+        qu_mode = "rule_based"
+
+    # ── Constraint extraction: union LLM + rule-based ──
+    regex_constraints = _extract_constraints_fallback(query)
+    full_constraints = {
+        "instrument": qu_constraints.get("instrument") or regex_constraints.get("instrument"),
+        "timeframe": qu_constraints.get("timeframe") or regex_constraints.get("timeframe"),
+        "jurisdiction": qu_constraints.get("jurisdiction") or regex_constraints.get("jurisdiction"),
+        "actors": sorted(
+            set(a.strip() for a in (qu_constraints.get("actors") or []) if a and a.strip())
+            | set(regex_constraints.get("actors") or [])
+        ),
+    }
+
+    # ── Legal scenario override ──
+    if query_type != "legal_provision":
+        _fallback_type = _classify_query_type_fallback(query)
+        if _fallback_type == "legal_provision":
+            log.info(
+                "legal_override: LLM said %s but fallback says legal_provision — overriding",
+                query_type,
+            )
+            query_type = "legal_provision"
+            type_confidence = "high"
+
+    if type_confidence == "low":
+        log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
+
+    # ── Routing profile ──
+    if _routing_on:
+        profile = _QUERY_ROUTING_PROFILES.get(query_type, _QUERY_ROUTING_PROFILES["analytical"])
+    else:
+        profile = _QUERY_ROUTING_PROFILES["analytical"]
+
+    effective_k = max(4, int(k * profile["k_multiplier"]))
+    fetch_k = min(effective_k * profile["fetch_k_multiplier"], 80)
+
+    # ── RRF lane weights (env override > profile > global) ──
+    _bm25_env = _env_float("LANE_WEIGHT_BM25_OVERRIDE")
+    _vec_env = _env_float("LANE_WEIGHT_VEC_OVERRIDE")
+    _subq_env = _env_float("SUB_Q_WEIGHT_OVERRIDE")
+
+    eff_lane_bm25 = _bm25_env if _bm25_env is not None else profile.get("lane_weight_bm25", _LANE_WEIGHT_BM25)
+    eff_lane_vec = _vec_env if _vec_env is not None else profile.get("lane_weight_vec", _LANE_WEIGHT_VEC)
+    eff_sub_q_weight = _subq_env if _subq_env is not None else profile.get("sub_q_weight", _SUB_Q_WEIGHT)
+
+    eff_lane_bm25 = max(0.1, min(2.0, eff_lane_bm25))
+    eff_lane_vec = max(0.1, min(2.0, eff_lane_vec))
+    eff_sub_q_weight = max(0.1, min(0.6, eff_sub_q_weight))
+
+    _used_env = (_bm25_env is not None) or (_vec_env is not None) or (_subq_env is not None)
+    rrf_weights_origin = "env_override" if _used_env else "profile"
+
+    log.debug(
+        "plan: query_type=%s k=%d->%d fetch_k=%d lane_bm25=%.2f lane_vec=%.2f sub_q=%.2f origin=%s",
+        query_type, k, effective_k, fetch_k,
+        eff_lane_bm25, eff_lane_vec, eff_sub_q_weight, rrf_weights_origin,
+    )
+
+    return RetrievalPlan(
+        query=query,
+        query_type=query_type,
+        type_confidence=type_confidence,
+        qu_mode=qu_mode,
+        query_variants=tuple(query_variants),
+        hyde_doc=hyde_doc,
+        constraints=full_constraints,
+        profile=profile,
+        effective_k=effective_k,
+        fetch_k=fetch_k,
+        lane_weight_bm25=eff_lane_bm25,
+        lane_weight_vec=eff_lane_vec,
+        sub_q_weight=eff_sub_q_weight,
+        rrf_weights_origin=rrf_weights_origin,
+        vector_search_enabled=_vec_on,
+        dual_profile_enabled=_dual_on,
+        hyde_fallback_used=hyde_fallback_used,
+        hyde_fallback_reason=hyde_fallback_reason,
+        hyde_llm_len=hyde_llm_len,
+        sub_queries_fallback_used=sub_queries_fallback_used,
+    )
+
+
 _FTS_SOURCE_SELECT_COLS = (
     "s.source_id, s.title, s.canonical_url, "
     "c.chunk_id, c.text, c.location, c.parent_chunk_id, s.published_year, s.fetched_at, "
