@@ -70,13 +70,23 @@ def _score_abstention(response: dict, gold: dict) -> tuple[float, str]:
     status = response.get("status", "ok")
     answer = (response.get("answer") or "").lower()
 
-    is_abstaining = (
-        status == "insufficient_evidence"
-        or "don't have enough" in answer
-        or "insufficient" in answer
-        or "no evidence" in answer
-        or "cannot determine" in answer
-    )
+    # Status-based abstention is definitive
+    has_citations = bool(response.get("citations"))
+    if status == "insufficient_evidence":
+        is_abstaining = True
+    elif status == "ok" and has_citations:
+        # System answered with citations — not abstaining, even if the answer
+        # text mentions "insufficient" in a substantive context like
+        # "insufficient cooperation" or "cannot determine the exact timeline"
+        is_abstaining = False
+    else:
+        # No status signal — fall back to keyword detection for edge cases
+        is_abstaining = (
+            "don't have enough" in answer
+            or ("insufficient" in answer and "evidence" in answer)
+            or "no evidence" in answer
+            or ("cannot" in answer and "determine" in answer and len(answer) < 200)
+        )
 
     if should_abstain and is_abstaining:
         return 1.0, "correct_abstention"
