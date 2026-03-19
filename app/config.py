@@ -114,37 +114,17 @@ if not API_KEY:
     )
 RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "30")
 
-# Feature flags (operational toggles)
-RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() in ("true", "1", "yes")
-QUERY_ROUTING_ENABLED = os.getenv("QUERY_ROUTING_ENABLED", "true").lower() in ("true", "1", "yes")
-METADATA_FILTER_ENABLED = os.getenv("METADATA_FILTER_ENABLED", "true").lower() in ("true", "1", "yes")
-AUTHORITY_FIRST_ENABLED = os.getenv("AUTHORITY_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
-DUAL_PROFILE_ENABLED = os.getenv("DUAL_PROFILE_ENABLED", "true").lower() in ("true", "1", "yes")
-CLAIM_AUDIT_ENABLED = os.getenv("CLAIM_AUDIT_ENABLED", "true").lower() in ("true", "1", "yes")
+# Operational toggles
 CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "60.0")
-EVIDENCE_DEINSTRUCTION_ENABLED = os.getenv("EVIDENCE_DEINSTRUCTION_ENABLED", "true").lower() in ("true", "1", "yes")
-FRESHNESS_SCORING_ENABLED = os.getenv("FRESHNESS_SCORING_ENABLED", "true").lower() in ("true", "1", "yes")
 LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
 LEGAL_ANCHOR_GATE_MIN = _safe_int("LEGAL_ANCHOR_GATE_MIN", "1")
-IDF_BM25_ENABLED = os.getenv("IDF_BM25_ENABLED", "true").lower() in ("true", "1", "yes")
-AUTO_THESAURUS_ENABLED = os.getenv("AUTO_THESAURUS_ENABLED", "true").lower() in ("true", "1", "yes")
-QUERY_UNDERSTANDING_ENABLED = os.getenv("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes")
-VECTOR_SEARCH_ENABLED = os.getenv("VECTOR_SEARCH_ENABLED", "true").lower() in ("true", "1", "yes")
-SELECTIVE_SYNONYM_EXPANSION_ENABLED = os.getenv("SELECTIVE_SYNONYM_EXPANSION_ENABLED", "true").lower() in (
-    "true",
-    "1",
-    "yes",
-)
-RSS_INGEST_ENABLED = os.getenv("RSS_INGEST_ENABLED", "true").lower() in ("true", "1", "yes")
 DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
 
-# Web retrieval policy — A/B eval showed web-on is net positive (12 helped, 1 hurt, 12 neutral)
+# Web retrieval kill switch — A/B eval showed web-on is net positive (12 helped, 1 hurt, 12 neutral)
 WEB_RETRIEVAL_ENABLED = os.getenv("WEB_RETRIEVAL_ENABLED", "true").lower() in ("true", "1", "yes")
-WEB_RETRIEVAL_STRATEGY = os.getenv("WEB_RETRIEVAL_STRATEGY", "default_on")  # default_on | off | force
 
 # Evidence-first claim composition (Phase B-G — default on)
 EVIDENCE_FIRST_ENABLED = os.getenv("EVIDENCE_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
-EVIDENCE_FIRST_SHADOW = os.getenv("EVIDENCE_FIRST_SHADOW", "false").lower() in ("true", "1", "yes")
 SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-5-mini")
 
 # Evidence-first smart routing thresholds
@@ -161,9 +141,6 @@ JOB_CLEANUP_TTL_S = _safe_float("JOB_CLEANUP_TTL_S", "604800")  # 7 days — ops
 RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "openai").lower().strip()
 COHERE_API_KEY = os.getenv("COHERE_API_KEY", "")
 
-# Scheduled operations
-SCHEDULER_ENABLED = os.getenv("SCHEDULER_ENABLED", "false").lower() in ("true", "1", "yes")
-FRESHNESS_SCAN_ENABLED = os.getenv("FRESHNESS_SCAN_ENABLED", "true").lower() in ("true", "1", "yes")
 DEMO_RUNS_PATH = os.getenv("DEMO_RUNS_PATH", "data/demo_runs")
 EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "4")
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -175,8 +152,6 @@ SCENARIO_MAX_CHUNKS = _safe_int("SCENARIO_MAX_CHUNKS", "50")
 # IDF-weighted BM25 tuning
 BM25_TOP_IDF = _safe_int("BM25_TOP_IDF", "12")
 BM25_MUST_TERMS = _safe_int("BM25_MUST_TERMS", "2")
-BM25_FORCE_COUNTRY = os.getenv("BM25_FORCE_COUNTRY", "true").lower() in ("true", "1", "yes")
-BM25_FORCE_INSTRUMENT = os.getenv("BM25_FORCE_INSTRUMENT", "true").lower() in ("true", "1", "yes")
 
 # Selective synonym expansion tuning
 SYNONYM_ANCHOR_THRESHOLD = _safe_float("SYNONYM_ANCHOR_THRESHOLD", "0.6")

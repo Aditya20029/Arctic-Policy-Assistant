@@ -451,25 +451,12 @@ class TestPreGateBm25Only:
 class TestOfflineEvalConfig:
     """Test that offline eval env var configuration works."""
 
-    def test_query_understanding_disabled_flag(self):
-        """QUERY_UNDERSTANDING_ENABLED=false should be recognized by config."""
-        import os
-        old = os.environ.get("QUERY_UNDERSTANDING_ENABLED")
-        try:
-            os.environ["QUERY_UNDERSTANDING_ENABLED"] = "false"
-            # Force reimport to pick up new env
-            import importlib
-            import app.config
-            importlib.reload(app.config)
-            assert app.config.QUERY_UNDERSTANDING_ENABLED is False
-        finally:
-            if old is not None:
-                os.environ["QUERY_UNDERSTANDING_ENABLED"] = old
-            else:
-                os.environ.pop("QUERY_UNDERSTANDING_ENABLED", None)
-            import importlib
-            import app.config
-            importlib.reload(app.config)
+    def test_eval_config_ablation_knobs(self):
+        """Eval-only ablation knobs are defined in scripts/eval_config.py."""
+        from scripts.eval_config import ABLATION_DEFAULTS, apply_ablation
+        assert "RERANK_ENABLED" in ABLATION_DEFAULTS
+        assert "QUERY_UNDERSTANDING_ENABLED" in ABLATION_DEFAULTS
+        assert "VECTOR_SEARCH_ENABLED" in ABLATION_DEFAULTS
 
     def test_openai_key_optional_at_import(self):
         """Config should import without raising even if OPENAI_API_KEY is empty."""

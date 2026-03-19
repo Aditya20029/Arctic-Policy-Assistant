@@ -286,9 +286,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "empty_query"})
 
     # ── LLM query understanding (HyDE + decomposition + type classification) or rule-based fallback ──
-    from app.config import QUERY_UNDERSTANDING_ENABLED
-
-    qu_result = _qp._query_understanding(query) if QUERY_UNDERSTANDING_ENABLED else None
+    qu_result = _qp._query_understanding(query)
     hyde_doc = None
     type_confidence = "medium"
     qu_constraints = {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None}
@@ -335,12 +333,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
 
     # ── Apply query-type routing profile ──
-    from app.config import QUERY_ROUTING_ENABLED, DUAL_PROFILE_ENABLED
-
-    if QUERY_ROUTING_ENABLED:
-        profile = _qp._QUERY_ROUTING_PROFILES.get(query_type, _qp._QUERY_ROUTING_PROFILES["analytical"])
-    else:
-        profile = _qp._QUERY_ROUTING_PROFILES["analytical"]  # standard behavior
+    profile = _qp._QUERY_ROUTING_PROFILES.get(query_type, _qp._QUERY_ROUTING_PROFILES["analytical"])
 
     effective_k = max(4, int(k * profile["k_multiplier"]))
     fetch_k = min(effective_k * profile["fetch_k_multiplier"], 80)
@@ -381,15 +374,12 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         con = get_connection(db_path)
 
         # ── Check embeddings availability once ──
-        from app.config import VECTOR_SEARCH_ENABLED
-
         has_embeddings = False
-        if VECTOR_SEARCH_ENABLED:
-            try:
-                _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
-                has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
-            except Exception:
-                pass
+        try:
+            _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
+            has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
+        except Exception:
+            pass
 
         # ── Resolve country source IDs early (for pre-filtered vector search) ──
         country_source_ids: set[str] = set()
@@ -413,14 +403,9 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         hyde_drift_detected = False
         hyde_drift_entities: list[str] = []
 
-        # ── Feature flags for IDF + selective expansion ──
         from app.config import (
-            IDF_BM25_ENABLED,
-            SELECTIVE_SYNONYM_EXPANSION_ENABLED,
             BM25_TOP_IDF,
             BM25_MUST_TERMS,
-            BM25_FORCE_COUNTRY,
-            BM25_FORCE_INSTRUMENT,
             SYNONYM_ANCHOR_THRESHOLD,
         )
 
@@ -428,8 +413,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         expansion_info_primary: dict = {}
 
         for q_idx, q_variant in enumerate(query_variants):
-            # ── Selective synonym expansion (gate behind BM25 probe) ──
-            if SELECTIVE_SYNONYM_EXPANSION_ENABLED and q_idx == 0:
+            # ── Selective synonym expansion (gate behind BM25 probe, first variant only) ──
+            if q_idx == 0:
                 expanded, expansion_info_primary = _selective_expand_query(
                     q_variant,
                     db_path,
@@ -439,19 +424,14 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 expanded = _expand_query(q_variant)
 
             # ── IDF-weighted BM25 token selection ──
-            if IDF_BM25_ENABLED:
-                fts_q, _idf_info = _sanitize_fts_query_idf(
-                    expanded,
-                    db_path,
-                    top_idf=BM25_TOP_IDF,
-                    must_terms=BM25_MUST_TERMS,
-                    force_country=BM25_FORCE_COUNTRY,
-                    force_instrument=BM25_FORCE_INSTRUMENT,
-                )
-                if q_idx == 0:
-                    idf_info_primary = _idf_info
-            else:
-                fts_q = _sanitize_fts_query(expanded)
+            fts_q, _idf_info = _sanitize_fts_query_idf(
+                expanded,
+                db_path,
+                top_idf=BM25_TOP_IDF,
+                must_terms=BM25_MUST_TERMS,
+            )
+            if q_idx == 0:
+                idf_info_primary = _idf_info
 
             # BM25 retrieval
             try:
@@ -542,9 +522,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         secondary_added_candidates = 0
 
         if (
-            DUAL_PROFILE_ENABLED
-            and QUERY_ROUTING_ENABLED
-            and type_confidence == "low"
+            type_confidence == "low"
             and query_type in _qp._SECONDARY_TYPE
         ):
             secondary_type = _qp._SECONDARY_TYPE[query_type]
@@ -650,8 +628,6 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                 merged[cid] = {**chunk_data[cid], "hybrid_score": score}
 
         # Use full_constraints (LLM + regex union) — backward-compatible "instrument" key
-        from app.config import AUTHORITY_FIRST_ENABLED, METADATA_FILTER_ENABLED
-
         query_constraints = full_constraints
 
         # Initialize authority-first diagnostics
@@ -669,7 +645,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         # ── Authority-first hard filter (AFTER country filter) ──
         _af_instrument = query_constraints.get("instrument")
 
-        if AUTHORITY_FIRST_ENABLED and METADATA_FILTER_ENABLED and query_type == "legal_provision" and _af_instrument:
+        if query_type == "legal_provision" and _af_instrument:
             authority_first_mode = True
             # Resolve authority sets
             af_tier1_ids = _qp._resolve_authority_tier_source_ids(con, 1)
@@ -728,20 +704,19 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         # ── Hard instrument filter (legal_provision + explicit mention only) ──
         instrument_hard_filter = False
         instrument_hard_filter_reason = "no_instrument"
-        if METADATA_FILTER_ENABLED:
-            if not query_constraints.get("instrument"):
-                instrument_hard_filter_reason = "no_instrument"
-            elif query_type != "legal_provision":
-                instrument_hard_filter_reason = "not_legal_provision"
-            elif instrument_boosted and instrument_source_ids:
-                inst_matching = {cid: e for cid, e in merged.items() if e["source_id"] in instrument_source_ids}
-                if len(inst_matching) >= 3:
-                    merged = inst_matching
-                    instrument_hard_filter = True
-                    instrument_hard_filter_reason = "applied"
-                    log.debug("instrument_hard_filter: kept %d chunks", len(merged))
-                else:
-                    instrument_hard_filter_reason = "insufficient_hits"
+        if not query_constraints.get("instrument"):
+            instrument_hard_filter_reason = "no_instrument"
+        elif query_type != "legal_provision":
+            instrument_hard_filter_reason = "not_legal_provision"
+        elif instrument_boosted and instrument_source_ids:
+            inst_matching = {cid: e for cid, e in merged.items() if e["source_id"] in instrument_source_ids}
+            if len(inst_matching) >= 3:
+                merged = inst_matching
+                instrument_hard_filter = True
+                instrument_hard_filter_reason = "applied"
+                log.debug("instrument_hard_filter: kept %d chunks", len(merged))
+            else:
+                instrument_hard_filter_reason = "insufficient_hits"
 
         # ── Resolve authority metadata (used by all multiplier layers) ──
         doc_type_boosted = False
@@ -759,118 +734,115 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         }
         authority_examples: list[dict] = []  # top-3 examples of applied multipliers
 
-        if METADATA_FILTER_ENABLED:
-            # Resolve source sets once
-            tier1_source_ids = _qp._resolve_authority_tier_source_ids(con, 1)
-            tier2_source_ids = _qp._resolve_authority_tier_source_ids(con, 2) - tier1_source_ids
-            preferred_doc_types = _qp._DOC_TYPE_PREFERENCE.get(query_type, [])
-            doc_type_source_ids = (
-                _qp._resolve_doc_type_source_ids(con, preferred_doc_types) if preferred_doc_types else set()
-            )
+        # ── Resolve authority metadata + apply multipliers ──
+        tier1_source_ids = _qp._resolve_authority_tier_source_ids(con, 1)
+        tier2_source_ids = _qp._resolve_authority_tier_source_ids(con, 2) - tier1_source_ids
+        preferred_doc_types = _qp._DOC_TYPE_PREFERENCE.get(query_type, [])
+        doc_type_source_ids = (
+            _qp._resolve_doc_type_source_ids(con, preferred_doc_types) if preferred_doc_types else set()
+        )
 
-            # Expression-type preference (legal_instrument for legal_provision, etc.)
-            preferred_expr_types = _qp._EXPRESSION_TYPE_PREFERENCE.get(query_type, [])
-            expr_type_source_ids = (
-                _qp._resolve_expression_type_source_ids(con, preferred_expr_types) if preferred_expr_types else set()
-            )
+        # Expression-type preference (legal_instrument for legal_provision, etc.)
+        preferred_expr_types = _qp._EXPRESSION_TYPE_PREFERENCE.get(query_type, [])
+        expr_type_source_ids = (
+            _qp._resolve_expression_type_source_ids(con, preferred_expr_types) if preferred_expr_types else set()
+        )
 
-            # Official primary (only for legal_provision/factual + single country)
-            nation_authored_ids: set[str] = set()
-            if query_type in _qp._OP_BOOST_QUERY_TYPES and country_filter and len(country_filter) == 1:
-                op_ids = _qp._get_official_primary_ids(con)
-                _cs_ids = country_source_ids if country_source_ids else set()
-                nation_authored_ids = op_ids & _cs_ids
+        # Official primary (only for legal_provision/factual + single country)
+        nation_authored_ids: set[str] = set()
+        if query_type in _qp._OP_BOOST_QUERY_TYPES and country_filter and len(country_filter) == 1:
+            op_ids = _qp._get_official_primary_ids(con)
+            _cs_ids = country_source_ids if country_source_ids else set()
+            nation_authored_ids = op_ids & _cs_ids
 
-            # ── Apply conditional multipliers per chunk ──
-            for cid, entry in merged.items():
-                base_score = entry["hybrid_score"]
+        # ── Apply conditional multipliers per chunk ──
+        for cid, entry in merged.items():
+            base_score = entry["hybrid_score"]
 
-                # Floor gate: skip metadata boost for junk
-                if base_score < _authority_floor:
-                    authority_multiplier_counts["below_floor"] += 1
-                    authority_floor_dropped += 1
-                    continue
+            # Floor gate: skip metadata boost for junk
+            if base_score < _authority_floor:
+                authority_multiplier_counts["below_floor"] += 1
+                authority_floor_dropped += 1
+                continue
 
-                sid = entry["source_id"]
-                multiplier = 1.0
+            sid = entry["source_id"]
+            multiplier = 1.0
 
-                # Authority tier multiplier
-                if sid in tier1_source_ids:
-                    multiplier *= _qp._AUTHORITY_MULTIPLIER_TIER1
-                    authority_multiplier_counts["tier1"] += 1
-                elif sid in tier2_source_ids:
-                    multiplier *= _qp._AUTHORITY_MULTIPLIER_TIER2
-                    authority_multiplier_counts["tier2"] += 1
-                else:
-                    authority_multiplier_counts["tier3"] += 1
+            # Authority tier multiplier
+            if sid in tier1_source_ids:
+                multiplier *= _qp._AUTHORITY_MULTIPLIER_TIER1
+                authority_multiplier_counts["tier1"] += 1
+            elif sid in tier2_source_ids:
+                multiplier *= _qp._AUTHORITY_MULTIPLIER_TIER2
+                authority_multiplier_counts["tier2"] += 1
+            else:
+                authority_multiplier_counts["tier3"] += 1
 
-                # Doc-type preference multiplier
-                if doc_type_source_ids and sid in doc_type_source_ids:
-                    multiplier *= _qp._DOC_TYPE_MULTIPLIER
-                    authority_multiplier_counts["doc_type"] += 1
+            # Doc-type preference multiplier
+            if doc_type_source_ids and sid in doc_type_source_ids:
+                multiplier *= _qp._DOC_TYPE_MULTIPLIER
+                authority_multiplier_counts["doc_type"] += 1
 
-                # Expression-type preference multiplier (legal_instrument for legal_provision, etc.)
-                if expr_type_source_ids and sid in expr_type_source_ids:
-                    multiplier *= _qp._EXPRESSION_TYPE_MULTIPLIER
-                    authority_multiplier_counts["expression_type"] += 1
+            # Expression-type preference multiplier (legal_instrument for legal_provision, etc.)
+            if expr_type_source_ids and sid in expr_type_source_ids:
+                multiplier *= _qp._EXPRESSION_TYPE_MULTIPLIER
+                authority_multiplier_counts["expression_type"] += 1
 
-                # Nation-authored official_primary multiplier
-                if nation_authored_ids and sid in nation_authored_ids:
-                    multiplier *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
-                    authority_multiplier_counts["perspective"] += 1
+            # Nation-authored official_primary multiplier
+            if nation_authored_ids and sid in nation_authored_ids:
+                multiplier *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
+                authority_multiplier_counts["perspective"] += 1
 
-                entry["hybrid_score"] = base_score * multiplier
+            entry["hybrid_score"] = base_score * multiplier
 
-                # Collect top-3 multiplier examples (sorted by base_score desc later)
-                if multiplier > 1.0 and len(authority_examples) < 10:
-                    authority_examples.append(
-                        {
-                            "chunk_id": cid,
-                            "base": round(base_score, 6),
-                            "multiplier": round(multiplier, 4),
-                            "post": round(base_score * multiplier, 6),
-                            "components": {
-                                "tier": round(
-                                    (
-                                        _qp._AUTHORITY_MULTIPLIER_TIER1
-                                        if sid in tier1_source_ids
-                                        else (
-                                            _qp._AUTHORITY_MULTIPLIER_TIER2
-                                            if sid in tier2_source_ids
-                                            else _qp._AUTHORITY_MULTIPLIER_TIER3
-                                        )
-                                    ),
-                                    2,
+            # Collect top-3 multiplier examples (sorted by base_score desc later)
+            if multiplier > 1.0 and len(authority_examples) < 10:
+                authority_examples.append(
+                    {
+                        "chunk_id": cid,
+                        "base": round(base_score, 6),
+                        "multiplier": round(multiplier, 4),
+                        "post": round(base_score * multiplier, 6),
+                        "components": {
+                            "tier": round(
+                                (
+                                    _qp._AUTHORITY_MULTIPLIER_TIER1
+                                    if sid in tier1_source_ids
+                                    else (
+                                        _qp._AUTHORITY_MULTIPLIER_TIER2
+                                        if sid in tier2_source_ids
+                                        else _qp._AUTHORITY_MULTIPLIER_TIER3
+                                    )
                                 ),
-                                "doc_type": round(_qp._DOC_TYPE_MULTIPLIER if sid in doc_type_source_ids else 1.0, 2),
-                                "expression_type": round(
-                                    _qp._EXPRESSION_TYPE_MULTIPLIER if sid in expr_type_source_ids else 1.0, 2
-                                ),
-                                "perspective": round(
-                                    _qp._OFFICIAL_PRIMARY_MULTIPLIER if sid in nation_authored_ids else 1.0, 2
-                                ),
-                            },
-                        }
-                    )
+                                2,
+                            ),
+                            "doc_type": round(_qp._DOC_TYPE_MULTIPLIER if sid in doc_type_source_ids else 1.0, 2),
+                            "expression_type": round(
+                                _qp._EXPRESSION_TYPE_MULTIPLIER if sid in expr_type_source_ids else 1.0, 2
+                            ),
+                            "perspective": round(
+                                _qp._OFFICIAL_PRIMARY_MULTIPLIER if sid in nation_authored_ids else 1.0, 2
+                            ),
+                        },
+                    }
+                )
 
-            # Keep only top-3 by base score (most interesting for debugging)
-            authority_examples.sort(key=lambda x: x["base"], reverse=True)
-            authority_examples = authority_examples[:3]
+        # Keep only top-3 by base score (most interesting for debugging)
+        authority_examples.sort(key=lambda x: x["base"], reverse=True)
+        authority_examples = authority_examples[:3]
 
-            authority_boosted = bool(tier1_source_ids or tier2_source_ids)
-            doc_type_boosted = bool(doc_type_source_ids)
-            perspective_boosted = bool(nation_authored_ids)
+        authority_boosted = bool(tier1_source_ids or tier2_source_ids)
+        doc_type_boosted = bool(doc_type_source_ids)
+        perspective_boosted = bool(nation_authored_ids)
 
-            log.debug(
-                "authority_multipliers: floor=%.4f, counts=%s",
-                _authority_floor,
-                authority_multiplier_counts,
-            )
+        log.debug(
+            "authority_multipliers: floor=%.4f, counts=%s",
+            _authority_floor,
+            authority_multiplier_counts,
+        )
 
         # ── Freshness-aware scoring (recency-intent queries) ──
-        from app.config import FRESHNESS_SCORING_ENABLED
-
-        if FRESHNESS_SCORING_ENABLED and _qp._RECENCY_QUERY_SIGNALS.search(query):
+        if _qp._RECENCY_QUERY_SIGNALS.search(query):
             try:
                 _src_freshness: dict[str, tuple[str, str]] = {}  # source_id -> (freshness_tier, doc_type)
                 _src_ids = {e["source_id"] for e in merged.values()}
@@ -1041,26 +1013,25 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                         merged[cid] = {**chunk_data[cid], "hybrid_score": score}
 
                 # Re-apply authority multipliers to corrective chunks
-                if METADATA_FILTER_ENABLED:
-                    _corr_floor = max(
-                        _qp._AUTHORITY_FLOOR_ABSOLUTE,
-                        profile["pre_gate_threshold"] * _qp._AUTHORITY_FLOOR_FRACTION,
-                    )
-                    for cid, entry in merged.items():
-                        base = entry["hybrid_score"]
-                        if base < _corr_floor:
-                            continue
-                        sid = entry["source_id"]
-                        mult = 1.0
-                        if sid in tier1_source_ids:
-                            mult *= _qp._AUTHORITY_MULTIPLIER_TIER1
-                        elif sid in tier2_source_ids:
-                            mult *= _qp._AUTHORITY_MULTIPLIER_TIER2
-                        if doc_type_source_ids and sid in doc_type_source_ids:
-                            mult *= _qp._DOC_TYPE_MULTIPLIER
-                        if nation_authored_ids and sid in nation_authored_ids:
-                            mult *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
-                        entry["hybrid_score"] = base * mult
+                _corr_floor = max(
+                    _qp._AUTHORITY_FLOOR_ABSOLUTE,
+                    profile["pre_gate_threshold"] * _qp._AUTHORITY_FLOOR_FRACTION,
+                )
+                for cid, entry in merged.items():
+                    base = entry["hybrid_score"]
+                    if base < _corr_floor:
+                        continue
+                    sid = entry["source_id"]
+                    mult = 1.0
+                    if sid in tier1_source_ids:
+                        mult *= _qp._AUTHORITY_MULTIPLIER_TIER1
+                    elif sid in tier2_source_ids:
+                        mult *= _qp._AUTHORITY_MULTIPLIER_TIER2
+                    if doc_type_source_ids and sid in doc_type_source_ids:
+                        mult *= _qp._DOC_TYPE_MULTIPLIER
+                    if nation_authored_ids and sid in nation_authored_ids:
+                        mult *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
+                    entry["hybrid_score"] = base * mult
 
                 # Re-apply country filter if needed
                 if country_filter:
@@ -1515,9 +1486,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             "legal_anchor_refs_missing": legal_anchor_result.get("refs_missing", []),
             "legal_anchor_anchor_chunk_ids": legal_anchor_result.get("anchor_chunk_ids", []),
             "legal_anchor_corrective": legal_anchor_corrective,
-            "idf_bm25_enabled": IDF_BM25_ENABLED,
             "idf_info": idf_info_primary,
-            "selective_expansion_enabled": SELECTIVE_SYNONYM_EXPANSION_ENABLED,
             "expansion_info": expansion_info_primary,
             "pre_rerank_max_per_src": MAX_PER_SOURCE,
             "post_rerank_max_per_src": profile.get("post_rerank_max_per_src", profile.get("max_per_source", 4)),

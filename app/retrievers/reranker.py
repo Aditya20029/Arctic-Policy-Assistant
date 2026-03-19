@@ -32,7 +32,7 @@ from app.llm.client import (
 )
 from app.evidence import EvidencePack, Chunk
 from app.text_utils import sanitize_chunk, safe_truncate, sanitize_evidence_text
-from app.config import EVIDENCE_DEINSTRUCTION_ENABLED, RERANK_PROVIDER, COHERE_API_KEY
+from app.config import RERANK_PROVIDER, COHERE_API_KEY
 
 log = logging.getLogger(__name__)
 
@@ -548,8 +548,7 @@ async def rerank_chunks(
         chunk_texts = []
         for i, c in enumerate(deduped_chunks):
             clean = sanitize_chunk(c.text)
-            if EVIDENCE_DEINSTRUCTION_ENABLED:
-                clean = sanitize_evidence_text(clean)
+            clean = sanitize_evidence_text(clean)
             if clean:
                 chunk_texts.append(f"[{i}] {safe_truncate(clean, 1000)}")
 

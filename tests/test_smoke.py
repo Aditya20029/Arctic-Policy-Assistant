@@ -184,8 +184,7 @@ def test_valid_countries_set():
 
 def test_config_feature_flags():
     """Feature flags load with correct defaults."""
-    from app.config import RERANK_ENABLED, EVAL_BATCH_SIZE, LOG_LEVEL, MIN_CONFIDENCE
-    assert isinstance(RERANK_ENABLED, bool)
+    from app.config import EVAL_BATCH_SIZE, LOG_LEVEL, MIN_CONFIDENCE
     assert isinstance(EVAL_BATCH_SIZE, int) and EVAL_BATCH_SIZE > 0
     assert LOG_LEVEL in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
     assert 0.0 <= MIN_CONFIDENCE <= 1.0
@@ -1840,12 +1839,6 @@ def test_query_routing_comparison_has_tighter_source_cap():
            _QUERY_ROUTING_PROFILES["analytical"]["max_per_source"]
 
 
-def test_query_routing_enabled_config():
-    """QUERY_ROUTING_ENABLED config flag exists and is boolean."""
-    from app.config import QUERY_ROUTING_ENABLED
-    assert isinstance(QUERY_ROUTING_ENABLED, bool)
-
-
 # ═══════════════════════════════════════════════════════════════════════
 #  Enhanced Reranker
 # ═══════════════════════════════════════════════════════════════════════
@@ -2363,18 +2356,6 @@ def test_re_search_score_instrument_mismatch():
 #  NEW: Config metadata flags tests
 # ═══════════════════════════════════════════════════════════════════════
 
-def test_metadata_filter_enabled_config():
-    """METADATA_FILTER_ENABLED config flag exists and is boolean."""
-    from app.config import METADATA_FILTER_ENABLED
-    assert isinstance(METADATA_FILTER_ENABLED, bool)
-
-
-def test_claim_audit_enabled_config():
-    """CLAIM_AUDIT_ENABLED config flag exists and is boolean."""
-    from app.config import CLAIM_AUDIT_ENABLED
-    assert isinstance(CLAIM_AUDIT_ENABLED, bool)
-
-
 def test_claim_audit_timeout_config():
     """CLAIM_AUDIT_TIMEOUT_S config loads as a float."""
     from app.config import CLAIM_AUDIT_TIMEOUT_S
@@ -2393,12 +2374,6 @@ def test_authority_first_constants_exist():
     assert _AUTHORITY_FIRST_MIN_K >= 3
     assert isinstance(_AUTHORITY_FIRST_DOC_TYPES, frozenset)
     assert len(_AUTHORITY_FIRST_DOC_TYPES) >= 3
-
-
-def test_authority_first_enabled_config():
-    """AUTHORITY_FIRST_ENABLED is a boolean config flag."""
-    from app.config import AUTHORITY_FIRST_ENABLED
-    assert isinstance(AUTHORITY_FIRST_ENABLED, bool)
 
 
 def test_authority_first_doc_types_are_valid():

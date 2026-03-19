@@ -32,15 +32,8 @@ _pre_args, _ = _pre_parser.parse_known_args()
 if not _pre_args.online:
     # Offline mode: disable LLM-dependent features via env vars.
     # Must be set BEFORE importing app modules (config reads at import time).
-    os.environ.setdefault("QUERY_UNDERSTANDING_ENABLED", "false")
-    os.environ.setdefault("VECTOR_SEARCH_ENABLED", "false")
-    os.environ.setdefault("RERANK_ENABLED", "false")
-    os.environ.setdefault("DUAL_PROFILE_ENABLED", "false")
-    # OPENAI_API_KEY is now optional at import time (lazy-validated).
-    # If no real key is set, embedding calls will fail gracefully at client
-    # creation (RuntimeError) — no network calls, no 401 noise.
-    # Suppress web search key requirements (not used in eval, but config validates)
-    os.environ.setdefault("EXA_API_KEY", "offline-eval-not-used")
+    from scripts.eval_config import apply_offline_ablations
+    apply_offline_ablations()
 
 # Ensure project root is on path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent

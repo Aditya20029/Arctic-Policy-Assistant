@@ -52,7 +52,6 @@ from app.config import (
     normalize_country,
     normalize_question,
     COUNTRY_NORMALIZATION,
-    RERANK_ENABLED,
     LOG_LEVEL,
     CURATED_MAX_CHUNKS,
     LANGFUSE_SECRET_KEY,
@@ -148,10 +147,9 @@ async def lifespan(app):
     init_build_info(version="1.0.0")
 
     logger.info(
-        "JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s, rerank=%s)",
+        "JAG Arctic Legal Intelligence starting up (answer_model=%s, verify_model=%s)",
         ANSWER_MODEL,
         VERIFY_MODEL,
-        RERANK_ENABLED,
     )
     yield
     # ── Shutdown cleanup ──
@@ -577,17 +575,14 @@ async def chat(req: ChatRequest):
 
     # ── Job 0: query understanding (cached, ~0ms repeat / ~200ms first) ──
     t_ret = time.time()
-    from app.config import QUERY_UNDERSTANDING_ENABLED
-
     qu_result = None
-    if QUERY_UNDERSTANDING_ENABLED:
-        try:
-            qu_result = await asyncio.wait_for(
-                asyncio.to_thread(_query_understanding, question),
-                timeout=2.0,
-            )
-        except Exception as e:
-            logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
+    try:
+        qu_result = await asyncio.wait_for(
+            asyncio.to_thread(_query_understanding, question),
+            timeout=2.0,
+        )
+    except Exception as e:
+        logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
 
     curated_sub_queries = qu_result["sub_queries"] if qu_result else None
 
@@ -810,36 +805,35 @@ async def chat(req: ChatRequest):
         logger.warning(f"  ├ Tier overlap detection failed: {e}")
 
     # ── Job 2b: Rerank chunks for better relevance ordering ──
-    if RERANK_ENABLED:
-        try:
-            _country_hint = ", ".join(req.country_filter) if req.country_filter else None
-            if not _country_hint:
-                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
-                if _qu_actors:
-                    _country_hint = ", ".join(_qu_actors[:4])
-            _query_type = pack.diagnostics.get("query_type")
-            _instrument_hint = pack.diagnostics.get("instrument_detected")
-            _post_max = pack.diagnostics.get("post_rerank_max_per_src")
-            _AUTHORITY_HINTS = {
-                "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
-                "factual": "Official government sources and primary documents are preferred over commentary.",
-            }
-            _authority_hint = _AUTHORITY_HINTS.get(_query_type)
-            pack = await asyncio.wait_for(
-                rerank_chunks(
-                    OPENAI_API_KEY,
-                    question,
-                    pack,
-                    country_hint=_country_hint,
-                    query_type=_query_type,
-                    instrument_hint=_instrument_hint,
-                    post_rerank_max_per_src=_post_max,
-                    authority_hint=_authority_hint,
-                ),
-                timeout=10.0,
-            )
-        except Exception as e:
-            logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
+    try:
+        _country_hint = ", ".join(req.country_filter) if req.country_filter else None
+        if not _country_hint:
+            _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+            if _qu_actors:
+                _country_hint = ", ".join(_qu_actors[:4])
+        _query_type = pack.diagnostics.get("query_type")
+        _instrument_hint = pack.diagnostics.get("instrument_detected")
+        _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+        _AUTHORITY_HINTS = {
+            "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
+            "factual": "Official government sources and primary documents are preferred over commentary.",
+        }
+        _authority_hint = _AUTHORITY_HINTS.get(_query_type)
+        pack = await asyncio.wait_for(
+            rerank_chunks(
+                OPENAI_API_KEY,
+                question,
+                pack,
+                country_hint=_country_hint,
+                query_type=_query_type,
+                instrument_hint=_instrument_hint,
+                post_rerank_max_per_src=_post_max,
+                authority_hint=_authority_hint,
+            ),
+            timeout=10.0,
+        )
+    except Exception as e:
+        logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
 
     # ── Collect conflict sniff result (launched in parallel with reranking) ──
     if conflict_sniff_task:
@@ -1435,14 +1429,10 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
 
     run_id = uuid.uuid4().hex[:16]
 
-    # Web retrieval policy resolution (same as /scenario/analyze)
-    from app.config import WEB_RETRIEVAL_ENABLED, WEB_RETRIEVAL_STRATEGY
+    # Web retrieval kill switch
+    from app.config import WEB_RETRIEVAL_ENABLED
 
-    _use_web = req.use_web
-    if not WEB_RETRIEVAL_ENABLED or WEB_RETRIEVAL_STRATEGY == "off":
-        _use_web = False
-    elif WEB_RETRIEVAL_STRATEGY == "force":
-        _use_web = True
+    _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
 
     logger.info(f"▶ SCENARIO CONFIRM  run={run_id}  countries={countries}  actions={len(actions)}  web={_use_web}")
 
@@ -1613,16 +1603,10 @@ async def scenario_analyze(req: ScenarioRequest):
     if not countries:
         countries = ["US", "Russia", "Norway"]
 
-    # ── Web retrieval policy resolution ──
-    # Global killswitch from config; per-request flag can force off but not override killswitch
-    from app.config import WEB_RETRIEVAL_ENABLED, WEB_RETRIEVAL_STRATEGY
+    # ── Web retrieval kill switch ──
+    from app.config import WEB_RETRIEVAL_ENABLED
 
-    _use_web = req.use_web
-    if not WEB_RETRIEVAL_ENABLED or WEB_RETRIEVAL_STRATEGY == "off":
-        _use_web = False
-    elif WEB_RETRIEVAL_STRATEGY == "force":
-        _use_web = True
-    # else: default_on — respect per-request flag (already True by default)
+    _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
 
     # ── Stage 0: Check response cache (after parsing so countries are known for cache key) ──
     cached = response_cache.get(scenario_text, countries, _use_web)

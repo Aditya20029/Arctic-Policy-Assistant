@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import time
+from contextlib import nullcontext as _nullcontext
 from pathlib import Path
 
 # Ensure project root is importable
@@ -104,27 +105,31 @@ def extract_quality_metrics(result: dict) -> dict:
 
 async def run_scenario(scenario: dict, rerank_enabled: bool) -> dict:
     """Run a single scenario through the full pipeline."""
+    from unittest.mock import patch, AsyncMock
     from app.scenario_pipeline import run_scenario_pipeline
-
-    # Toggle reranking
-    config.RERANK_ENABLED = rerank_enabled
 
     run_id = f"ab_{'rerank' if rerank_enabled else 'norerank'}_{int(time.time())}"
 
     # Minimal parse result (skip LLM parsing — use known countries/actions)
     actions = [{"action": scenario["text"], "type": "military_transit"}]
 
+    # When reranking disabled, mock the reranker to return pack unchanged
+    async def _noop_rerank(_key, _query, pack, **kwargs):
+        return pack
+
+    ctx = patch("app.scenario_pipeline.rerank_chunks", side_effect=_noop_rerank) if not rerank_enabled else _nullcontext()
     t0 = time.time()
-    result = await run_scenario_pipeline(
-        scenario_text=scenario["text"],
-        scenario_summary=scenario["text"][:200],
-        actions=actions,
-        countries=scenario["countries"],
-        use_web=False,
-        include_evidence=True,
-        run_id=run_id,
-        risk_profile="balanced",
-    )
+    with ctx:
+        result = await run_scenario_pipeline(
+            scenario_text=scenario["text"],
+            scenario_summary=scenario["text"][:200],
+            actions=actions,
+            countries=scenario["countries"],
+            use_web=False,
+            include_evidence=True,
+            run_id=run_id,
+            risk_profile="balanced",
+        )
     elapsed = time.time() - t0
 
     metrics = extract_quality_metrics(result)
