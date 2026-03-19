@@ -673,6 +673,56 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             else:
                 instrument_hard_filter_reason = "insufficient_hits"
 
+        # ── Article anchor injection for legal_provision queries ──
+        # When asking about a specific treaty article (e.g. "Article 76"), directly
+        # inject primary treaty text chunks via SQL. BM25 can't distinguish "about
+        # Article 76" from "is Article 76", so we bypass ranking for anchors.
+        article_anchors_injected = 0
+        if query_type == "legal_provision":
+            _art_match = re.search(r"\bArticle\s+(\d+)", query, re.IGNORECASE)
+            if _art_match:
+                _art_num = _art_match.group(1)
+                _inst = plan.constraints.get("instrument") if plan else None
+                _anchor_sql = """
+                    SELECT c.chunk_id, c.source_id, c.text, c.location, c.parent_chunk_id,
+                           s.source_id, s.title, s.canonical_url, s.published_year, s.fetched_at,
+                           s.source_perspective, s.country
+                    FROM chunks c
+                    JOIN sources s ON c.source_id = s.source_id
+                    WHERE s.doc_type = 'treaty_text'
+                    AND c.text LIKE ?
+                """
+                _params = [f"%Article {_art_num}%"]
+                if _inst:
+                    _anchor_sql += " AND s.instrument = ?"
+                    _params.append(_inst)
+                _anchor_sql += " ORDER BY length(c.text) DESC LIMIT 3"
+
+                _anchor_rows = con.execute(_anchor_sql, _params).fetchall()
+                # Get the max score in merged to set anchor scores above it
+                _max_score = max((e.get("hybrid_score", 0) for e in merged.values()), default=0.01)
+                for _ar in _anchor_rows:
+                    _a_cid = _ar[0]
+                    if _a_cid not in merged:
+                        merged[_a_cid] = {
+                            "chunk_id": _a_cid,
+                            "source_id": _ar[1],
+                            "text": _ar[2],
+                            "location": _ar[3],
+                            "parent_chunk_id": _ar[4],
+                            "hybrid_score": _max_score * 1.3,  # above all BM25 hits
+                            "title": _ar[6],
+                            "canonical_url": _ar[7],
+                            "published_year": _ar[8],
+                            "fetched_at": _ar[9],
+                            "source_perspective": _ar[10],
+                            "country": _ar[11],
+                            "is_article_anchor": True,
+                        }
+                        article_anchors_injected += 1
+                if article_anchors_injected:
+                    log.info("article_anchor: injected %d treaty text chunks for Article %s", article_anchors_injected, _art_num)
+
         # ── Resolve authority metadata (used by all multiplier layers) ──
         doc_type_boosted = False
         authority_boosted = False
@@ -721,7 +771,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
             tier1_mult=_qp._AUTHORITY_MULTIPLIER_TIER1,
             tier2_mult=_qp._AUTHORITY_MULTIPLIER_TIER2,
             tier3_mult=_qp._AUTHORITY_MULTIPLIER_TIER3,
-            doc_type_mult=_qp._DOC_TYPE_MULTIPLIER,
+            doc_type_mult=_qp._DOC_TYPE_OVERRIDE.get(query_type, _qp._DOC_TYPE_MULTIPLIER),
             expr_type_mult=_qp._EXPRESSION_TYPE_MULTIPLIER,
             official_primary_mult=_qp._OFFICIAL_PRIMARY_MULTIPLIER,
         )
@@ -891,7 +941,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
                     elif sid in tier2_source_ids:
                         mult *= _qp._AUTHORITY_MULTIPLIER_TIER2
                     if doc_type_source_ids and sid in doc_type_source_ids:
-                        mult *= _qp._DOC_TYPE_MULTIPLIER
+                        mult *= _qp._DOC_TYPE_OVERRIDE.get(query_type, _qp._DOC_TYPE_MULTIPLIER)
                     if nation_authored_ids and sid in nation_authored_ids:
                         mult *= _qp._OFFICIAL_PRIMARY_MULTIPLIER
                     entry["hybrid_score"] = base * mult

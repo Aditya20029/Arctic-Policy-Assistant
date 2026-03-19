@@ -915,6 +915,9 @@ _AUTHORITY_MULTIPLIER_TIER2 = 1.05  # secondary official sources
 _AUTHORITY_MULTIPLIER_TIER3 = 1.00  # no boost (baseline)
 _AUTHORITY_MULTIPLIER_CURATED = 1.03  # small curated-corpus bonus
 _DOC_TYPE_MULTIPLIER = 1.06  # preferred doc-type for query type
+_DOC_TYPE_OVERRIDE: dict[str, float] = {
+    "legal_provision": 1.25,  # strong boost: treaty text must outrank secondary analysis
+}
 _OFFICIAL_PRIMARY_MULTIPLIER = 1.04  # nation-authored official sources
 _EXPRESSION_TYPE_MULTIPLIER = 1.05  # preferred expression type for query type
 _EXPRESSION_TYPE_PREFERENCE: dict[str, list[str]] = {
@@ -1676,6 +1679,21 @@ def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
 
     if type_confidence == "low":
         log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
+
+    # ── Article-specific variant for legal queries ──
+    # When the query mentions a specific article number (e.g. "Article 76"),
+    # add a short targeted variant so BM25 can find primary treaty text.
+    # Don't include instrument name in FTS (treaty text uses full names
+    # like "Convention on the Law of the Sea", not abbreviations like "UNCLOS").
+    # The instrument_hard_filter handles instrument-level filtering via SQL.
+    if query_type == "legal_provision":
+        _article_match = re.search(r"\bArticle\s+(\d+)", query, re.IGNORECASE)
+        if _article_match:
+            _art_num = _article_match.group(1)
+            _art_variant = f'"Article {_art_num}"'
+            if _art_variant not in query_variants:
+                query_variants = list(query_variants) + [_art_variant]
+                log.info("article_variant: added %r for targeted treaty text retrieval", _art_variant)
 
     # ── Routing profile ──
     if _routing_on:
