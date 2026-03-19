@@ -574,10 +574,11 @@ async def chat(req: ChatRequest):
     allowlist = load_allowlist_domains()
 
     # ── Job 0: query understanding (cached, ~0ms repeat / ~200ms first) ──
-    # Respects QUERY_UNDERSTANDING_ENABLED env var for eval ablation (default: on)
+    from app._ablations import QUERY_UNDERSTANDING_ENABLED as _qu_on
+
     t_ret = time.time()
     qu_result = None
-    if _os.environ.get("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes"):
+    if _qu_on:
         try:
             qu_result = await asyncio.wait_for(
                 asyncio.to_thread(_query_understanding, question),
@@ -807,10 +808,9 @@ async def chat(req: ChatRequest):
         logger.warning(f"  ├ Tier overlap detection failed: {e}")
 
     # ── Job 2b: Rerank chunks for better relevance ordering ──
-    # Respects RERANK_ENABLED env var for eval ablation (default: on)
-    import os as _os
-    _rerank_enabled = _os.environ.get("RERANK_ENABLED", "true").lower() in ("true", "1", "yes")
-    if _rerank_enabled:
+    from app._ablations import RERANK_ENABLED as _rerank_on
+
+    if _rerank_on:
         try:
             _country_hint = ", ".join(req.country_filter) if req.country_filter else None
             if not _country_hint:

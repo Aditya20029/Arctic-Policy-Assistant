@@ -286,9 +286,14 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         return EvidencePack(sources=[], chunks=[], diagnostics={"curated": "empty_query"})
 
     # ── LLM query understanding (HyDE + decomposition + type classification) or rule-based fallback ──
-    import os as _os
-    _qu_enabled = _os.environ.get("QUERY_UNDERSTANDING_ENABLED", "true").lower() in ("true", "1", "yes")
-    qu_result = _qp._query_understanding(query) if _qu_enabled else None
+    from app._ablations import (
+        QUERY_UNDERSTANDING_ENABLED as _qu_on,
+        QUERY_ROUTING_ENABLED as _routing_on,
+        VECTOR_SEARCH_ENABLED as _vec_on,
+        DUAL_PROFILE_ENABLED as _dual_on,
+    )
+
+    qu_result = _qp._query_understanding(query) if _qu_on else None
     hyde_doc = None
     type_confidence = "medium"
     qu_constraints = {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None}
@@ -348,9 +353,7 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
 
     # ── Apply query-type routing profile ──
-    # Respects QUERY_ROUTING_ENABLED env var for eval ablation (default: on)
-    _routing_enabled = _os.environ.get("QUERY_ROUTING_ENABLED", "true").lower() in ("true", "1", "yes")
-    if _routing_enabled:
+    if _routing_on:
         profile = _qp._QUERY_ROUTING_PROFILES.get(query_type, _qp._QUERY_ROUTING_PROFILES["analytical"])
     else:
         profile = _qp._QUERY_ROUTING_PROFILES["analytical"]
@@ -394,10 +397,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         con = get_connection(db_path)
 
         # ── Check embeddings availability once ──
-        # Respects VECTOR_SEARCH_ENABLED env var for eval ablation (default: on)
-        _vec_enabled = _os.environ.get("VECTOR_SEARCH_ENABLED", "true").lower() in ("true", "1", "yes")
         has_embeddings = False
-        if _vec_enabled:
+        if _vec_on:
             try:
                 _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
                 has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
@@ -544,9 +545,8 @@ def curated_retrieve(db_path: str, query: str, k: int = 20, country_filter: list
         secondary_type = None
         secondary_added_candidates = 0
 
-        _dual_enabled = _os.environ.get("DUAL_PROFILE_ENABLED", "true").lower() in ("true", "1", "yes")
         if (
-            _dual_enabled
+            _dual_on
             and type_confidence == "low"
             and query_type in _qp._SECONDARY_TYPE
         ):

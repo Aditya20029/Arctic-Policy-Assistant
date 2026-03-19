@@ -1,12 +1,11 @@
 """Ablation controls for evaluation scripts.
 
-These flags exist ONLY for offline eval/ablation experiments. They are NOT
-part of the runtime application config. In production, all of these
-capabilities are always enabled.
+Sets env vars that app/_ablations.py reads at import time. Must be called
+BEFORE importing any app modules.
 
-Usage in eval scripts:
+Usage:
     from scripts.eval_config import apply_offline_ablations
-    apply_offline_ablations()  # must be called BEFORE importing app modules
+    apply_offline_ablations()  # then import app modules
 
 Or selectively:
     from scripts.eval_config import apply_ablation
@@ -15,8 +14,8 @@ Or selectively:
 
 import os
 
-# Eval-only ablation knobs — these map to env vars that the app modules
-# read at import time.  Default = True (matches production behavior).
+# Eval-only ablation knobs — these map to env vars that app/_ablations.py
+# reads at import time.  Default = True (matches production behavior).
 ABLATION_DEFAULTS = {
     "RERANK_ENABLED": "true",
     "QUERY_UNDERSTANDING_ENABLED": "true",
@@ -29,7 +28,7 @@ ABLATION_DEFAULTS = {
 def apply_ablation(name: str, enabled: bool) -> None:
     """Set a single ablation knob via env var.
 
-    Must be called BEFORE importing app modules (config reads at import time).
+    Must be called BEFORE importing app modules (app/_ablations.py reads at import time).
     """
     if name not in ABLATION_DEFAULTS:
         raise ValueError(f"Unknown ablation knob: {name!r}. Valid: {sorted(ABLATION_DEFAULTS)}")

@@ -375,8 +375,9 @@ async def run_scenario_pipeline(
     # Start stakeholder retrieval early (DB-only, fast) to overlap with LLM work
     stakeholders_task = asyncio.create_task(asyncio.to_thread(get_allies_opponents, CURATED_DB_PATH, countries))
 
-    # Respects RERANK_ENABLED env var for eval ablation (default: on)
-    if os.environ.get("RERANK_ENABLED", "true").lower() in ("true", "1", "yes"):
+    from app._ablations import RERANK_ENABLED as _rerank_on
+
+    if _rerank_on:
         try:
             country_hint = ", ".join(countries) if countries else None
             if not country_hint:
