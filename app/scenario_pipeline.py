@@ -1122,94 +1122,25 @@ async def run_scenario_pipeline(
         1 for f in (report.get("key_findings") or []) if isinstance(f, str) and f.strip().upper().startswith("[LAW]")
     )
 
-    # ── Deterministic [LAW] tag compliance check ──
-    from app.llm.report_composer import (
-        check_law_tag_compliance,
-        verify_snippet_provenance,
-        verify_law_authority_tier,
-        compute_evidence_quality,
-        apply_no_primary_authority_policy,
+    # ── Deterministic enforcement checks (extracted to app/pipeline/enforce.py) ──
+    from app.pipeline.enforce import build_source_meta_maps, run_deterministic_enforcement
+
+    _meta_maps = build_source_meta_maps(_source_meta_by_id, pack, evidence_bundle)
+    _enforcement = run_deterministic_enforcement(
+        report, pack, _meta_maps, policy_attribution_results,
     )
-
-    law_check = check_law_tag_compliance(report)
-    if law_check["downgrades_applied"] > 0:
-        logger.info(f"  ├ [LAW] compliance: {law_check['downgrades_applied']} finding(s) downgraded to [INFERENCE]")
-
-    # ── D3: Snippet provenance verification ──
-    snippet_check = verify_snippet_provenance(report, pack.chunks)
-    if snippet_check["provenance_downgrades"] > 0:
-        logger.info(
-            f"  ├ Snippet provenance: {snippet_check['provenance_downgrades']} finding(s) downgraded — snippet not in cited chunk"
-        )
-
-    # ── D1: Authority tier validation for remaining [LAW] findings ──
-    # Use pre-fetched _source_meta_by_id (batch DB lookup done above via asyncio.to_thread)
-    _d1_authority_tiers: dict[str, int] = {}
-    _d1_perspectives: dict[str, str] = {}
-    _d1_countries: dict[str, str] = {}
-    _d1_doc_types: dict[str, str] = {}
-    for _sid, _meta in _source_meta_by_id.items():
-        _d1_authority_tiers[_sid] = _meta.get("authority_tier") or 3
-        _d1_perspectives[_sid] = _meta.get("source_perspective") or "unknown"
-        _d1_countries[_sid] = _meta.get("country") or ""
-        _d1_doc_types[_sid] = _meta.get("doc_type") or ""
-
-    # Build authority sub-tier map from Source objects (Phase 5: tier-aware retrieval)
-    _d1_authority_sub_tiers: dict[str, str] = {}
-    for _s in pack.sources:
-        if _s.authority_sub_tier:
-            _d1_authority_sub_tiers[_s.source_id] = _s.authority_sub_tier
-        else:
-            # Fallback: derive from curated metadata if Source object lacks sub-tier
-            _sid_meta = _source_meta_by_id.get(_s.source_id, {})
-            _sid_doc_type = _sid_meta.get("doc_type") or ""
-            _sid_perspective = _sid_meta.get("source_perspective") or ""
-            from app.config import TIER_1A_DOC_TYPES
-
-            if _sid_perspective == "official_primary":
-                _d1_authority_sub_tiers[_s.source_id] = "1A" if _sid_doc_type in TIER_1A_DOC_TYPES else "1B"
-            elif _sid_perspective in ("analytical_secondary", "academic_research"):
-                _d1_authority_sub_tiers[_s.source_id] = "2"
-            else:
-                _d1_authority_sub_tiers[_s.source_id] = "3"
-
-    # Phase B3: backfill sub-tier map from evidence assertions
-    # Evidence synthesis may have derived sub-tiers (e.g., for web sources) that
-    # aren't in the Source objects or the curated DB. Use the assertion's
-    # best_authority_sub_tier to upgrade the map for sources referenced by assertions.
-    if evidence_bundle is not None:
-        for _ea in evidence_bundle.assertions:
-            ea_tier = _ea.best_authority_sub_tier
-            if not ea_tier or ea_tier == "3":
-                continue
-            for _span in _ea.evidence_spans:
-                _span_sid = _span.get("source_id", "")
-                if not _span_sid:
-                    continue
-                existing = _d1_authority_sub_tiers.get(_span_sid, "3")
-                # Only upgrade, never downgrade
-                _tier_rank = {"1A": 0, "1B": 1, "2": 2, "3": 3}
-                if _tier_rank.get(ea_tier, 3) < _tier_rank.get(existing, 3):
-                    _d1_authority_sub_tiers[_span_sid] = ea_tier
-                    # Also update the authority_tiers int map
-                    _d1_authority_tiers[_span_sid] = min(
-                        _d1_authority_tiers.get(_span_sid, 3),
-                        1 if ea_tier in ("1A", "1B") else 2 if ea_tier == "2" else 3,
-                    )
-
-    tier_check = verify_law_authority_tier(report, _d1_authority_tiers, _d1_authority_sub_tiers)
-    if tier_check["tier_downgrades"] > 0:
-        logger.info(
-            f"  ├ Authority tier: {tier_check['tier_downgrades']} finding(s) downgraded — no primary authority cited"
-        )
-
-    # ── D2: Evidence quality summary ──
-    evidence_quality = compute_evidence_quality(
-        pack.chunks,
-        _d1_authority_tiers,
-        sources=pack.sources,
-        authority_sub_tiers=_d1_authority_sub_tiers,
-    )
+    law_check = _enforcement.law_check
+    snippet_check = _enforcement.snippet_check
+    tier_check = _enforcement.tier_check
+    evidence_quality = _enforcement.evidence_quality
+    no_primary_policy = _enforcement.no_primary_policy
+    rec_gate = _enforcement.rec_gate
+    # Aliases for downstream code that uses these maps
+    _d1_authority_tiers = _meta_maps.authority_tiers
+    _d1_authority_sub_tiers = _meta_maps.authority_sub_tiers
+    _d1_perspectives = _meta_maps.perspectives
+    _d1_countries = _meta_maps.countries
+    _d1_doc_types = _meta_maps.doc_types
 
     # ── Populate confidence-required diagnostics from live pack data ──
     pack.diagnostics["total_chunks_after_rrf"] = len(pack.chunks)
@@ -1316,28 +1247,7 @@ async def run_scenario_pipeline(
         report["legal_caveats"] = _legal_caveats
         logger.info(f"  ├ Abstention templates: {_templates_injected} domain caveat(s) injected")
 
-    # ── E2: No-primary-authority hard policy for legal_provision queries ──
-    _e2_query_type = pack.diagnostics.get("query_type")
-    no_primary_policy = apply_no_primary_authority_policy(report, evidence_quality, _e2_query_type)
-    if no_primary_policy["no_primary_authority_policy_applied"]:
-        logger.info(
-            f"  ├ No-primary-authority policy: {no_primary_policy['no_primary_authority_law_downgrades']} "
-            f"[LAW] finding(s) disallowed — no tier≤2 sources for legal_provision query"
-        )
-
-    # ── E3: Recommendation evidence gating ──
-    from app.llm.report_composer import gate_recommendation_evidence
-
-    rec_gate = gate_recommendation_evidence(
-        report,
-        evidence_quality,
-        [c.__dict__ if hasattr(c, "__dict__") else c for c in pack.chunks[:30]],
-        policy_attribution_results=policy_attribution_results,
-    )
-    if rec_gate["recommendations_gated"] > 0:
-        logger.info(
-            f"  ├ Recommendation gate: {rec_gate['recommendations_gated']} recommendation(s) flagged for weak evidence"
-        )
+    # E2 (no_primary_policy) and E3 (rec_gate) already run by run_deterministic_enforcement above
 
     # ── Claim↔citation audit + claim-to-span grounding (gated by feature flag + time budget) ──
     bluf_structured_gaps: list[EvidenceGap] = []
