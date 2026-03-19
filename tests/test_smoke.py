@@ -1318,20 +1318,15 @@ def test_fallback_penalty_tightened():
 
 def test_verify_failure_triggers_escalation():
     """Step 2: Verify failure bug is fixed — initial verifier errors flag for escalation."""
-    # The fix changes the FIRST except block (pre-escalation) to set verdict.ok=False
-    # with HIGH severity instead of silently passing with ok=True.
-    # The SECOND except block (post-escalation) can still assume ok since there's
-    # no further escalation possible.
-    with open("app/main.py", "r") as f:
+    # Chat pipeline logic moved to app/chat_service.py
+    with open("app/chat_service.py", "r") as f:
         source = f.read()
 
-    # Should contain the fix pattern for the initial verifier
     assert 'flagging for escalation' in source, \
-        "main.py should flag initial verifier errors for escalation"
+        "chat_service.py should flag initial verifier errors for escalation"
 
-    # The initial verifier should set ok=False with HIGH severity
     assert '"severity": "HIGH"' in source and 'Verifier error' in source, \
-        "main.py should include HIGH severity issue on verifier failure"
+        "chat_service.py should include HIGH severity issue on verifier failure"
 
 
 def test_rewrite_queries_fallback_exists():

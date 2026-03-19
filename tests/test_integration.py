@@ -632,10 +632,10 @@ class TestChatEndpoint:
             return pack
 
         with (
-            patch("app.main._query_understanding", mock_qu),
-            patch("app.main.generate_answer", mock_answer),
-            patch("app.main.verify_answer", mock_verify),
-            patch("app.main.rerank_chunks", side_effect=passthrough_rerank),
+            patch("app.chat_service._query_understanding", mock_qu),
+            patch("app.chat_service.generate_answer", mock_answer),
+            patch("app.chat_service.verify_answer", mock_verify),
+            patch("app.chat_service.rerank_chunks", side_effect=passthrough_rerank),
         ):
             resp = await client.post(
                 "/chat",
