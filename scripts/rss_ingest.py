@@ -22,7 +22,7 @@ import re
 import sqlite3
 import sys
 import xml.etree.ElementTree as ET
-from urllib.parse import urlparse, urlunparse, parse_qs, urlencode
+from urllib.parse import urlparse
 
 import httpx
 import yaml

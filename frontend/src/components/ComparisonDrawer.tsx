@@ -5,7 +5,6 @@ import { X, GitCompare, ArrowUp, ArrowDown, Minus, AlertTriangle, ShieldCheck } 
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { riskHex, verdictLabel } from "@/lib/utils";
-import type { ScenarioResult } from "@/lib/api";
 
 function DiffBadge({ a, b, label, higher = "worse" }: { a: number; b: number; label: string; higher?: "worse" | "better" }) {
   const diff = b - a;
@@ -150,8 +149,8 @@ export default function ComparisonDrawer() {
                       <MetricRow
                         key={dim}
                         label={dim.replace("_", " ")}
-                        valA={<span>{(((dataA.confidence_decomposition as any)?.[dim] || 0) * 100).toFixed(0)}%</span>}
-                        valB={<span>{(((dataB.confidence_decomposition as any)?.[dim] || 0) * 100).toFixed(0)}%</span>}
+                        valA={<span>{(((dataA.confidence_decomposition as unknown as Record<string, unknown>)?.[dim] as number || 0) * 100).toFixed(0)}%</span>}
+                        valB={<span>{(((dataB.confidence_decomposition as unknown as Record<string, unknown>)?.[dim] as number || 0) * 100).toFixed(0)}%</span>}
                       />
                     ))}
                   </div>

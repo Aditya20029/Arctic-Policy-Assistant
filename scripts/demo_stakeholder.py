@@ -12,7 +12,6 @@ Scenarios:
     3. Contested regime — conflicting treaty interpretations (expect tier enforcement labels)
 """
 import argparse
-import json
 import sys
 import time
 

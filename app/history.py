@@ -9,7 +9,6 @@ import json
 import logging
 import os
 import time
-import uuid
 
 from app.config import OPS_DB_PATH
 from app.text_utils import sanitize_text, safe_truncate

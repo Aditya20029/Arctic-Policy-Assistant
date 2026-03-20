@@ -36,30 +36,13 @@ const staggerContainer = {
 export default function VisualizationsTab() {
   const { scenarioData } = useAppStore();
 
-  if (!scenarioData) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: EASE }}
-        className="flex flex-col items-center justify-center py-32 text-center"
-      >
-        <div className="mb-6 rounded-2xl bg-[var(--surface)] p-6" style={{ boxShadow: "var(--card-shadow)" }}>
-          <Activity size={40} className="text-[var(--accent)]" strokeWidth={1.5} />
-        </div>
-        <p className="text-base font-semibold text-[var(--muted)]" style={{ letterSpacing: "-0.02em" }}>No Analysis Data</p>
-        <p className="mt-1 text-sm text-[var(--dim)]">Run a scenario to activate the intelligence dashboard</p>
-      </motion.div>
-    );
-  }
-
   const data = scenarioData;
-  const risk = data.risk;
-  const diag = data.diagnostics;
-  const assessments = data.assessments || [];
-  const sConflicts = data.structured_conflicts || [];
-  const gaps = data.policy_gaps || [];
-  const violations = data.violations_by_country || {};
+  const risk = data?.risk;
+  const diag = data?.diagnostics;
+  const assessments = useMemo(() => data?.assessments || [], [data?.assessments]);
+  const sConflicts = data?.structured_conflicts || [];
+  const gaps = data?.policy_gaps || [];
+  const violations = data?.violations_by_country || {};
   const totalViolations = Object.values(violations).reduce((s, v) => s + v.length, 0);
 
   // Verdict counts (memoized to avoid recalculation on every render)
@@ -152,16 +135,16 @@ export default function VisualizationsTab() {
   });
 
   // Stakeholders
-  const allies = data.stakeholders?.allies || [];
-  const opponents = data.stakeholders?.opponents || [];
+  const allies = data?.stakeholders?.allies || [];
+  const opponents = data?.stakeholders?.opponents || [];
 
   // Citations
-  const citations = data.citation_details || [];
+  const citations = data?.citation_details || [];
   const curatedCount = citations.filter((c) => !c.source_id?.startsWith("W")).length;
   const webCount = citations.filter((c) => c.source_id?.startsWith("W")).length;
 
   // Actions
-  const actions = data.parsed_actions || [];
+  const actions = data?.parsed_actions || [];
   const domainCounts: Record<string, number> = {};
   actions.forEach((a) => { domainCounts[a.domain || "Unknown"] = (domainCounts[a.domain || "Unknown"] || 0) + 1; });
   const domainEntries = Object.entries(domainCounts).sort((a, b) => b[1] - a[1]);
@@ -178,6 +161,23 @@ export default function VisualizationsTab() {
   const decision = risk?.decision || "—";
   const decisionColor = decision === "GO" ? "#22C55E" : decision === "CAUTION" ? "#EAB308" : decision === "NO-GO" ? "#EF4444" : "var(--dim)";
   const presetLabel = risk?.risk_preset?.label || "Balanced";
+
+  if (!data) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: EASE }}
+        className="flex flex-col items-center justify-center py-32 text-center"
+      >
+        <div className="mb-6 rounded-2xl bg-[var(--surface)] p-6" style={{ boxShadow: "var(--card-shadow)" }}>
+          <Activity size={40} className="text-[var(--accent)]" strokeWidth={1.5} />
+        </div>
+        <p className="text-base font-semibold text-[var(--muted)]" style={{ letterSpacing: "-0.02em" }}>No Analysis Data</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">Run a scenario to activate the intelligence dashboard</p>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div

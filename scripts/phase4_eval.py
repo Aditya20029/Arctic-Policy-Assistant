@@ -9,7 +9,6 @@ Sends queries to /chat and extracts Phase 4 diagnostics:
 """
 
 import json
-import sys
 import time
 
 import requests

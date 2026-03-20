@@ -8,11 +8,9 @@ rather than generic scenario text.
 
 import asyncio
 import logging
-from collections import defaultdict
 
-from app.evidence import EvidencePack, Source, Chunk, merge_packs
+from app.evidence import EvidencePack, merge_packs
 from app.retrievers.web_search import web_evidence
-from app.retrievers.web_helpers import web_source_id
 from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)

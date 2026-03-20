@@ -3,7 +3,6 @@
 Deduplicate new sources against existing database URLs.
 """
 import csv
-import sys
 
 
 def load_existing_urls(filepath):

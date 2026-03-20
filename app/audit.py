@@ -3,7 +3,6 @@ Audit logging — records every request/response to the audit_log table.
 """
 
 import json
-import sqlite3
 import time
 import logging
 import os

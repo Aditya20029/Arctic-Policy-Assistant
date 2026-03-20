@@ -7,7 +7,6 @@ This script re-uses the _extract_metrics and comparison logic from eval_web_ab.p
 """
 
 import json
-import sys
 import re
 from statistics import mean, median
 

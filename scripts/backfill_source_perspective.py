@@ -27,7 +27,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from app.config import CURATED_DB_PATH, VALID_COUNTRIES
+from app.config import CURATED_DB_PATH
 
 log = logging.getLogger(__name__)
 

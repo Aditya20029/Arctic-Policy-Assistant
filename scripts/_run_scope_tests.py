@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Fire 6 queries at /scenario/analyze with different scopes and print results."""
-import json
 import sys
 import time
 import httpx

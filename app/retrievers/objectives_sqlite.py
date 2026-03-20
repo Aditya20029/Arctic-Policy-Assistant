@@ -5,7 +5,6 @@ Retrieve government agency objectives from the objectives_fts table.
 import logging
 import os
 import re
-import sqlite3
 from dataclasses import dataclass
 from typing import List, Dict, Any
 

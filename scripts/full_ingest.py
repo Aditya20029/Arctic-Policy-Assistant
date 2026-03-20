@@ -3,7 +3,7 @@ Full ingestion pipeline orchestrator.
 
 Runs all pipeline stages in order:
   0. DB init        — create tables if DB doesn't exist
-  1. Schema migrate — add structure-aware columns + backfill sources.country
+  1. Country backfill — populate sources.country from metadata
   2. Web ingest     — fetch and chunk all URLs from source_registry.csv
   3. Local ingest   — parse PDFs/DOCX/TXT from data/docx/
   4. Embeddings     — generate text-embedding-3-small for all new chunks
@@ -91,10 +91,11 @@ def main():
     else:
         print(f"\n  DB exists at {db_path} — skipping init")
 
-    # ── Step 1: Schema migration + country backfill ──────────────────────────
-    ok = _run("Schema Migration + Country Backfill", ["scripts/migrate_schema.py"])
+    # ── Step 1: Country backfill ────────────────────────────────────────────
+    # Schema columns are added by init_db.py; backfill populates them.
+    ok = _run("Country Backfill", ["scripts/backfill_country.py"])
     if not ok:
-        failures.append("Schema Migration")
+        failures.append("Country Backfill")
     if args.migrate_only:
         _summary(t_start, failures)
         sys.exit(0 if not failures else 1)

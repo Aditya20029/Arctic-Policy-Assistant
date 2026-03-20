@@ -169,8 +169,8 @@ for idx in indices:
 
         if shadow:
             print(
-                f"  SHADOW: src_jaccard={shadow.get('source_overlap_jaccard', '?'):.3f} "
-                f"chunk_jaccard={shadow.get('chunk_overlap_jaccard', '?'):.3f} "
+                f"  SHADOW: src_jaccard={shadow.get('source_overlap_jaccard', '?')} "
+                f"chunk_jaccard={shadow.get('chunk_overlap_jaccard', '?')} "
                 f"unsupported={shadow.get('shadow_unsupported_claims', '?')}"
             )
 

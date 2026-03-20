@@ -25,16 +25,25 @@ export default function DonutChart({ data, total }: { data: DonutSlice[]; total:
   if (total === 0) return <div className="py-8 text-center text-xs text-[var(--dim)]">No data</div>;
 
   const r = 62, ir = 40, cx = 80, cy = 80;
-  let cumAngle = -Math.PI / 2;
   const nonZero = data.filter((d) => d.value > 0);
+  const gap = nonZero.length > 1 ? 0.04 : 0;
+
+  // Precompute cumulative angles to avoid render-time mutation
+  const sliceAngles = data.reduce<{ cumAngle: number; entries: { a1: number; a2: number; angle: number }[] }>(
+    (acc, d) => {
+      const angle = (d.value / total) * 2 * Math.PI;
+      const a1 = acc.cumAngle + gap;
+      const a2 = acc.cumAngle + angle - gap;
+      acc.entries.push({ a1, a2, angle });
+      acc.cumAngle += angle;
+      return acc;
+    },
+    { cumAngle: -Math.PI / 2, entries: [] },
+  ).entries;
 
   const slicePaths = data.map((d, i) => {
     if (d.value === 0) return null;
-    const angle = (d.value / total) * 2 * Math.PI;
-    const gap = nonZero.length > 1 ? 0.04 : 0;
-    const a1 = cumAngle + gap;
-    const a2 = cumAngle + angle - gap;
-    cumAngle += angle;
+    const { a1, a2, angle } = sliceAngles[i];
 
     const isHovered = hoveredIdx === i;
     const expand = isHovered ? 4 : 0;

@@ -173,9 +173,6 @@ export default function EvidenceGraph({
   assertions?: EvidenceAssertionSummary[];
   findings?: StructuredFinding[];
 }) {
-  const hasData = (claims && claims.length > 0) || (assertions && assertions.length > 0) || (findings && findings.length > 0);
-  if (!hasData) return null;
-
   const containerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const [hovered, setHovered] = useState<GraphNode | null>(null);
@@ -227,7 +224,8 @@ export default function EvidenceGraph({
 
   const nodeIdx = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
 
-  if (nodes.length === 0) return null;
+  const hasData = (claims && claims.length > 0) || (assertions && assertions.length > 0) || (findings && findings.length > 0);
+  if (!hasData || nodes.length === 0) return null;
 
   return (
     <motion.div

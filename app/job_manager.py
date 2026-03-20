@@ -23,7 +23,7 @@ import httpx
 
 from app.config import JOB_REUSE_TTL_S, JOB_CLEANUP_TTL_S, OPS_DB_PATH
 from app.db_pool import get_connection
-from app.job_stages import STAGES, STAGE_BY_NAME, STAGE_COUNT, initial_stages_json, progress_pct
+from app.job_stages import STAGE_BY_NAME, STAGE_COUNT, initial_stages_json, progress_pct
 
 log = logging.getLogger(__name__)
 
