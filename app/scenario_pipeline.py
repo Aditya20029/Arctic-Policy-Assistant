@@ -892,34 +892,23 @@ async def run_scenario_pipeline(
         }
         _all_evidence_dicts.append(_chunk_dict)
 
-    # Balanced evidence budget: reserve slots per country, fill remainder with top-scored
-    _MAX_EVIDENCE = 25
-    if len(countries) >= 2 and len(_all_evidence_dicts) > _MAX_EVIDENCE:
-        _per_country_budget = max(3, _MAX_EVIDENCE // len(countries))
-        _balanced: list[dict] = []
-        _used_indices: set[int] = set()
-        for _country in countries:
-            _cl = _country.lower()
-            _count = 0
-            for _i, _cd in enumerate(_all_evidence_dicts):
-                if _i in _used_indices:
-                    continue
-                _pc = (_cd.get("publisher_country") or "").lower()
-                _text_l = _cd.get("text", "").lower()
-                if _pc == _cl or _cl in _text_l:
-                    _balanced.append(_cd)
-                    _used_indices.add(_i)
-                    _count += 1
-                    if _count >= _per_country_budget:
-                        break
-        # Fill remaining slots with top-ranked unused chunks
-        for _i, _cd in enumerate(_all_evidence_dicts):
-            if _i not in _used_indices and len(_balanced) < _MAX_EVIDENCE:
-                _balanced.append(_cd)
-                _used_indices.add(_i)
-        _evidence_chunks_for_composer = _balanced[:_MAX_EVIDENCE]
-    else:
-        _evidence_chunks_for_composer = _all_evidence_dicts[:_MAX_EVIDENCE]
+    # Role-based evidence selection: prioritize legal authority, contradictions,
+    # policy positions over generic top-k. Country-balanced within each role.
+    from app.llm.evidence_selector import select_evidence
+
+    _conflict_countries: set[str] = set()
+    for _cf in structured_conflicts:
+        _conflict_countries.add(_cf.country_a.lower())
+        _conflict_countries.add(_cf.country_b.lower())
+
+    _evidence_chunks_for_composer = select_evidence(
+        _all_evidence_dicts,
+        max_evidence=25,
+        countries=countries,
+        authority_tiers=_pre_authority_tiers,
+        authority_sub_tiers=_pre_authority_sub_tiers,
+        conflict_countries=_conflict_countries or None,
+    )
 
     # Enrich evidence chunks with timeline metadata (supersession markers)
     _evidence_chunks_for_composer = enrich_evidence_with_timeline(
