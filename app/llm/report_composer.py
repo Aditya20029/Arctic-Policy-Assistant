@@ -942,6 +942,195 @@ AUTHORITIES SOURCE DISCIPLINE:
 )
 
 
+# ── Plan-then-render: two-pass composition for evidence-first path ──
+#
+# Pass 1 (plan): produce structured_findings + support_map + bluf_sentences
+#   — cheap to validate deterministically before committing to prose
+# Pass 2 (render): given the validated plan, render prose sections
+#   — can't invent new claims, only narrate the plan
+
+PLAN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "bluf_sentences": REPORT_SCHEMA_V2["properties"]["bluf_sentences"],
+        "structured_findings": REPORT_SCHEMA_V2["properties"]["structured_findings"],
+        "support_map": REPORT_SCHEMA_V2["properties"]["support_map"],
+        "key_findings": REPORT_SCHEMA["properties"]["key_findings"],
+    },
+    "required": ["bluf_sentences", "structured_findings", "support_map", "key_findings"],
+    "additionalProperties": False,
+}
+
+PLAN_PROMPT = """You are a legal analyst producing a FINDING PLAN for an Arctic scenario brief.
+
+Your job: decide WHAT to say (not how to say it). Produce structured findings,
+their evidence links, and BLUF sentences. Prose comes later.
+
+RULES:
+1. Produce 5-7 structured_findings, each with evidence_ids linking to assertion IDs.
+2. draft_label must respect assertion eligible_labels — no [LAW] without LAW-eligible assertion.
+3. Produce 1-3 bluf_sentences summarizing the top findings.
+4. support_map must link every bluf_sentence and finding to assertion_ids.
+5. key_findings: one tagged sentence per structured_finding (e.g. "[LAW] UNCLOS Art. 87 ...").
+6. Do NOT write executive_summary, authorities, recommendations, or decision_matrix.
+   Those come in the render pass.
+
+TAG DISCIPLINE:
+- [LAW]: binding legal instrument + LAW-eligible assertion + [source_id]
+- [POLICY]: official strategy/doctrine + POLICY-eligible assertion
+- [FACT]: verifiable claim grounded in evidence
+- [INFERENCE]: analytical reasoning across sources
+- [GAP]: insufficient or absent evidence
+
+Return JSON matching the schema.""".strip()
+
+RENDER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "status": REPORT_SCHEMA["properties"]["status"],
+        "bluf": REPORT_SCHEMA["properties"]["bluf"],
+        "executive_summary": REPORT_SCHEMA["properties"]["executive_summary"],
+        "authorities_and_constraints": REPORT_SCHEMA["properties"]["authorities_and_constraints"],
+        "recommended_actions": REPORT_SCHEMA["properties"]["recommended_actions"],
+        "cross_country_impacts": REPORT_SCHEMA["properties"]["cross_country_impacts"],
+        "decision_matrix": REPORT_SCHEMA["properties"]["decision_matrix"],
+        "legal_caveats": REPORT_SCHEMA["properties"]["legal_caveats"],
+    },
+    "required": [
+        "status", "bluf", "executive_summary", "authorities_and_constraints",
+        "recommended_actions", "cross_country_impacts", "decision_matrix", "legal_caveats",
+    ],
+    "additionalProperties": False,
+}
+
+RENDER_PROMPT = REPORT_PROMPT + """
+
+RENDER RULES (you are in the RENDER pass):
+You are given a pre-validated FINDING PLAN with structured_findings, key_findings,
+and bluf_sentences. Your job is to render the PROSE sections only.
+
+1. bluf: join the provided bluf_sentences with spaces. Do not change them.
+2. executive_summary: narrate the findings. Do not add claims not in the plan.
+3. authorities_and_constraints: cite legal instruments from the plan's [LAW] findings.
+4. recommended_actions: derive from the plan. Match ambition to evidence coverage.
+5. decision_matrix: derive from the plan's structured_findings.
+6. legal_caveats: derive from [GAP] findings and weak evidence.
+
+You MUST NOT introduce claims absent from the finding plan.
+Return JSON matching the schema.""".strip()
+
+
+@observe(name="plan-report")
+async def plan_report(
+    openai_key: str,
+    model: str,
+    user_text: str,
+    reasoning_effort: str = "low",
+) -> dict | None:
+    """Pass 1: produce finding plan (structured_findings + support_map + bluf).
+
+    Returns the parsed plan dict, or None if planning fails.
+    """
+    client = get_openai_client(openai_key)
+
+    # Plan pass uses lower token budget — no prose
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": PLAN_PROMPT},
+                {"role": "user", "content": user_text},
+            ],
+            reasoning={"effort": reasoning_effort},
+            max_output_tokens=4000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "finding_plan",
+                    "strict": True,
+                    "schema": PLAN_SCHEMA,
+                }
+            },
+        )
+    )
+    record_usage(resp, model)
+    raw = extract_response_text(resp)
+    try:
+        plan = json.loads(raw)
+        _rc_logger.info(
+            "plan_report: %d findings, %d bluf sentences",
+            len(plan.get("structured_findings", [])),
+            len(plan.get("bluf_sentences", [])),
+        )
+        return plan
+    except json.JSONDecodeError:
+        _rc_logger.warning("plan_report: JSON parse failed, falling back to single-pass")
+        return None
+
+
+@observe(name="render-report")
+async def render_report(
+    openai_key: str,
+    model: str,
+    user_text: str,
+    plan: dict,
+    reasoning_effort: str = "low",
+) -> dict | None:
+    """Pass 2: render prose sections from validated finding plan.
+
+    Returns the parsed prose dict, or None if rendering fails.
+    """
+    client = get_openai_client(openai_key)
+
+    # Append the plan to the user text so the renderer can reference it
+    plan_section = "\n\n═══ VALIDATED FINDING PLAN ═══\n"
+    plan_section += f"BLUF SENTENCES: {json.dumps(plan.get('bluf_sentences', []))}\n\n"
+    plan_section += "KEY FINDINGS:\n"
+    for kf in plan.get("key_findings", []):
+        plan_section += f"  - {kf}\n"
+    plan_section += "\nSTRUCTURED FINDINGS:\n"
+    for sf in plan.get("structured_findings", []):
+        plan_section += f"  [{sf.get('draft_label', '?')}] {sf.get('claim_text', '')}\n"
+    plan_section += "\nRender prose from THIS plan. Do not add claims not listed above.\n"
+
+    full_input = user_text + plan_section
+
+    # Truncate if needed
+    MAX_INPUT_CHARS = 40000
+    if len(full_input) > MAX_INPUT_CHARS:
+        full_input = full_input[:MAX_INPUT_CHARS] + "\n\n[INPUT TRUNCATED]"
+
+    resp = await llm_call_with_retry(
+        lambda: client.responses.create(
+            model=model,
+            input=[
+                {"role": "system", "content": RENDER_PROMPT},
+                {"role": "user", "content": full_input},
+            ],
+            reasoning={"effort": reasoning_effort},
+            max_output_tokens=6000,
+            text={
+                "format": {
+                    "type": "json_schema",
+                    "name": "scenario_report",
+                    "strict": True,
+                    "schema": RENDER_SCHEMA,
+                }
+            },
+        )
+    )
+    record_usage(resp, model)
+    raw = extract_response_text(resp)
+    reasoning = extract_reasoning(resp)
+    try:
+        rendered = json.loads(raw)
+        rendered["_reasoning"] = reasoning
+        return rendered
+    except json.JSONDecodeError:
+        _rc_logger.warning("render_report: JSON parse failed, falling back to single-pass")
+        return None
+
+
 @observe(name="compose-report")
 async def compose_report(
     openai_key: str,
@@ -1018,6 +1207,35 @@ async def compose_report(
             + "\n\n[INPUT TRUNCATED — generate report from available data]"
         )
 
+    # ── Two-pass composition for evidence-first path ──
+    # Pass 1: plan (structured_findings + support_map + bluf)
+    # Pass 2: render (prose sections from validated plan)
+    # Falls back to single-pass if either step fails.
+    if use_evidence_first:
+        try:
+            finding_plan = await plan_report(openai_key, model, user_text, reasoning_effort)
+            if finding_plan and finding_plan.get("structured_findings"):
+                rendered = await render_report(openai_key, model, user_text, finding_plan, reasoning_effort)
+                if rendered:
+                    # Merge plan outputs (findings, support_map, bluf) with rendered prose
+                    parsed = {**rendered}
+                    parsed["bluf_sentences"] = finding_plan.get("bluf_sentences", [])[:3]
+                    parsed["bluf"] = " ".join(parsed["bluf_sentences"])
+                    parsed["structured_findings"] = finding_plan["structured_findings"]
+                    parsed["support_map"] = finding_plan["support_map"]
+                    parsed["key_findings"] = finding_plan.get("key_findings", rendered.get("key_findings", []))
+                    parsed["_composition_mode"] = "plan_then_render"
+                    _rc_logger.info(
+                        "compose_report: plan-then-render succeeded (%d findings, %d bluf sentences)",
+                        len(parsed["structured_findings"]),
+                        len(parsed["bluf_sentences"]),
+                    )
+                    # Skip to post-processing (URL stripping etc.)
+                    return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
+        except Exception as e:
+            _rc_logger.warning("compose_report: two-pass failed (%s), falling back to single-pass", e)
+        # Fall through to single-pass below
+
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
             model=model,
@@ -1066,29 +1284,37 @@ async def compose_report(
             "_reasoning": reasoning,
         }
 
-    # Validate: strip any full URLs from all text fields
-    def _strip_urls(text: str) -> str:
-        if not text or not URL_RE.search(text):
-            return text
-        # Use a more precise pattern that stops at common delimiters
-        text = re.sub(r'https?://[^\s)\]>"\']+', "[source removed]", text)
-        text = re.sub(r'www\.[^\s)\]>"\']+', "[source removed]", text)
-        return text
+    # Attach reasoning chain-of-thought
+    parsed["_reasoning"] = reasoning
 
+    return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
+
+
+def _strip_urls(text: str) -> str:
+    """Strip full URLs from text fields (security/provenance measure)."""
+    if not text or not URL_RE.search(text):
+        return text
+    text = re.sub(r'https?://[^\s)\]>"\']+', "[source removed]", text)
+    text = re.sub(r'www\.[^\s)\]>"\']+', "[source removed]", text)
+    return text
+
+
+def _postprocess_report(
+    parsed: dict,
+    valid_source_ids: list[str],
+    use_evidence_first: bool,
+) -> dict:
+    """Post-process a composed report: URL stripping, BLUF normalization, citation validation."""
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
 
     # ── Normalize bluf_sentences ↔ bluf ──
-    # Canonical: bluf_sentences (array) is authoritative; bluf (string) is derived.
     if use_evidence_first and parsed.get("bluf_sentences"):
-        # Ensure bluf_sentences is a list of strings, max 3
         bs = parsed["bluf_sentences"]
         if isinstance(bs, list):
             bs = [str(s).strip() for s in bs if str(s).strip()][:3]
             parsed["bluf_sentences"] = bs
-            # Rebuild bluf from canonical array
             parsed["bluf"] = " ".join(bs)
     elif use_evidence_first and not parsed.get("bluf_sentences"):
-        # Model didn't produce bluf_sentences — derive from bluf string
         parsed["bluf_sentences"] = split_bluf_sentences(parsed.get("bluf", ""))[:3]
         if parsed["bluf_sentences"]:
             parsed["bluf"] = " ".join(parsed["bluf_sentences"])
@@ -1096,52 +1322,43 @@ async def compose_report(
     # Strip URLs from BLUF
     if parsed.get("bluf"):
         parsed["bluf"] = _strip_urls(parsed["bluf"])
-    # Also strip from bluf_sentences
     if parsed.get("bluf_sentences"):
         parsed["bluf_sentences"] = [_strip_urls(s) for s in parsed["bluf_sentences"]]
 
-    # Strip URLs from key_findings, legal_caveats (flat string lists)
+    # Strip URLs from flat string lists
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
             parsed[field] = [_strip_urls(str(item)) for item in parsed[field]]
 
-    # Strip URLs from authorities_and_constraints (list of objects per schema)
+    # Strip URLs from authorities_and_constraints
     for auth in parsed.get("authorities_and_constraints", []):
         if isinstance(auth, dict):
             for key in ("authority", "applies_because", "constraint"):
                 if key in auth and isinstance(auth[key], str):
                     auth[key] = _strip_urls(auth[key])
 
-    # Strip URLs from recommended_actions text fields
+    # Strip URLs from recommended_actions
     for action in parsed.get("recommended_actions", []):
         if isinstance(action, dict):
             for key in ("action", "legal_basis", "considerations"):
                 if key in action and isinstance(action[key], str):
                     action[key] = _strip_urls(action[key])
 
-    # Strip URLs from decision_matrix rows
+    # Strip URLs from decision_matrix
     for row in parsed.get("decision_matrix", []):
         if isinstance(row, dict):
-            for key in (
-                "condition",
-                "legal_regime",
-                "action_required",
-                "risk_if_violated",
-            ):
+            for key in ("condition", "legal_regime", "action_required", "risk_if_violated"):
                 if key in row and isinstance(row[key], str):
                     row[key] = _strip_urls(row[key])
 
-    # Strip URLs from cross_country_impacts descriptions
+    # Strip URLs from cross_country_impacts
     for impact in parsed.get("cross_country_impacts", []):
         if "description" in impact:
             impact["description"] = _strip_urls(impact.get("description", ""))
 
-    # Validate citations in cross_country_impacts
+    # Validate citations
     valid_set = set(valid_source_ids)
     for impact in parsed.get("cross_country_impacts", []):
         impact["citations"] = [c for c in impact.get("citations", []) if c in valid_set]
-
-    # Attach reasoning chain-of-thought
-    parsed["_reasoning"] = reasoning
 
     return parsed
