@@ -7,6 +7,7 @@ export function stripEaIds(text: string): string {
     .replace(/\((?:,?\s*)+\)/g, "")                       // leftover empty parens
     .replace(/--\s*(?:,?\s*)+(?=\.|$)/g, "")              // trailing "-- " with nothing
     .replace(/(?:,\s*){2,}/g, ", ")                        // collapsed commas
+    .replace(/^[,\s]+|[,\s]+$/g, "")                      // leading/trailing commas+spaces
     .replace(/\s{2,}/g, " ")                               // double spaces
     .trim();
 }
