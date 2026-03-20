@@ -14,7 +14,6 @@ Usage:
 
 import asyncio
 import json
-import os
 import sys
 import time
 from contextlib import nullcontext as _nullcontext
@@ -27,7 +26,6 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-import app.config as config
 
 SCENARIOS = [
     {
@@ -105,7 +103,7 @@ def extract_quality_metrics(result: dict) -> dict:
 
 async def run_scenario(scenario: dict, rerank_enabled: bool) -> dict:
     """Run a single scenario through the full pipeline."""
-    from unittest.mock import patch, AsyncMock
+    from unittest.mock import patch
     from app.scenario_pipeline import run_scenario_pipeline
 
     run_id = f"ab_{'rerank' if rerank_enabled else 'norerank'}_{int(time.time())}"

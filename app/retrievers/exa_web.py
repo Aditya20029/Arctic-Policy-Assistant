@@ -6,7 +6,6 @@ Returns an EvidencePack with sources and chunks.
 """
 
 import asyncio
-from urllib.parse import urlparse
 
 from exa_py import Exa as AsyncExa
 from exa_py.api import TextContentsOptions, HighlightsContentsOptions

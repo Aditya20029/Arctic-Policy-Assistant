@@ -19,7 +19,6 @@ This module contains:
 
 import json
 import logging
-import os
 import re
 import threading
 import time as _time_module

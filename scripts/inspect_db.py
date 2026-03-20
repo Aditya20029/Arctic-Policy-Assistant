@@ -2,7 +2,6 @@
 
 import sqlite3
 import os
-import sys
 
 
 def inspect(path, label):

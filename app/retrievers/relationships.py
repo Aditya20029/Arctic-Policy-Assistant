@@ -4,7 +4,6 @@ Lookup evidence-backed relationships between countries from the relationships ta
 
 import logging
 import os
-import sqlite3
 from dataclasses import dataclass
 from typing import List
 

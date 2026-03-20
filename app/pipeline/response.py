@@ -1,0 +1,493 @@
+"""Response assembly helpers for the scenario pipeline.
+
+Builds the legal-defensibility scorecard, generation quality metrics,
+source / run manifests, and status override logic.  All functions are
+called from the main orchestrator in ``scenario_pipeline.py``.
+"""
+
+import logging
+import re as _re_mod
+from datetime import datetime
+from typing import Any
+
+from app.llm.report_composer import split_bluf_sentences
+
+logger = logging.getLogger(__name__)
+
+# Patterns used by the policy-authorship coverage metric
+_POLICY_POSITION_KEYWORDS = _re_mod.compile(
+    r"\b(policy|strategy|position|commitment|obligation|shall|must|"
+    r"declares?|affirms?|asserts?|maintains?|pledges?)\b",
+    _re_mod.I,
+)
+_POLICY_DOC_TYPES = frozenset(
+    {"official_policy_strategy", "treaty_text", "statute_regulation"}
+)
+
+
+# ── Status override ────────────────────────────────────────────────────
+
+
+def compute_status_override(
+    report: dict,
+    relevant_assessments: list[dict],
+    all_structured_gaps: list,
+) -> str:
+    """Deterministic majority-evidence status override.
+
+    The LLM composer may set ``needs_clarification`` / ``insufficient_evidence``
+    even when evidence is abundant.  Overrides to ``"ok"`` when a majority
+    of assessments are evidence-supported and no critical faults exist.
+    """
+    raw_status = report.get("status", "ok")
+    if (
+        raw_status not in ("needs_clarification", "insufficient_evidence")
+        or not relevant_assessments
+    ):
+        return raw_status
+
+    supported = sum(
+        1
+        for a in relevant_assessments
+        if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")
+        and (a.get("evidence_quote", "").strip() or a.get("citations"))
+    )
+    total = len(relevant_assessments)
+    supported_ratio = supported / total if total else 0
+
+    has_critical = any(
+        g.gap_type in ("UNGROUNDED_CLAIM", "FABRICATED_CLAIM", "FABRICATED_CITATION")
+        for g in all_structured_gaps
+    )
+
+    if supported >= 5 and supported_ratio >= 0.5 and not has_critical:
+        logger.info(
+            "  ├ Status override: %s → ok (supported=%d/%d, ratio=%.2f, no critical faults)",
+            raw_status,
+            supported,
+            total,
+            supported_ratio,
+        )
+        return "ok"
+    return raw_status
+
+
+# ── Legal defensibility scorecard ──────────────────────────────────────
+
+
+def build_scorecard(
+    report: dict,
+    pack,
+    evidence_quality: dict,
+    law_check: dict,
+    snippet_check: dict,
+    tier_check: dict,
+    no_primary_policy: dict,
+    rec_gate: dict,
+    findings_correction: dict,
+    claim_audit_result: dict | None,
+    all_assessments: list[dict],
+    authority_maps: Any,
+    policy_timelines: dict,
+    attr_caps: dict,
+    law_findings_before: int,
+) -> dict:
+    """Build the E1 legal-defensibility scorecard."""
+    law_findings_after = sum(
+        1
+        for f in (report.get("key_findings") or [])
+        if isinstance(f, str) and f.strip().upper().startswith("[LAW]")
+    )
+    evidence_gap_count = len(
+        [
+            c
+            for c in (report.get("legal_caveats") or [])
+            if isinstance(c, str) and c.startswith("[EVIDENCE GAP]")
+        ]
+    )
+    bluf_corrected = "bluf_original" in report
+    unsupported_bluf = (
+        claim_audit_result.get("any_unsupported_bluf", False)
+        if claim_audit_result
+        else False
+    )
+
+    # Source perspective mix
+    perspective_counts: dict[str, int] = {}
+    for ps in pack.sources:
+        p = ps.source_perspective or "unknown"
+        perspective_counts[p] = perspective_counts.get(p, 0) + 1
+
+    scorecard = {
+        "primary_authority_present": evidence_quality.get(
+            "primary_authority_present", False
+        ),
+        "authority_mix": evidence_quality.get("authority_mix", {}),
+        "source_perspective_mix": perspective_counts,
+        "has_official_primary": perspective_counts.get("official_primary", 0) > 0,
+        "law_findings_before": law_findings_before,
+        "law_findings_after": law_findings_after,
+        "law_tag_downgrades": law_check.get("downgrades_applied", 0),
+        "law_tag_violations": len(law_check.get("violations", [])),
+        "snippet_provenance_failures": snippet_check.get("provenance_downgrades", 0),
+        "law_tier_downgrades": tier_check.get("tier_downgrades", 0),
+        "claim_audit_unsupported_bluf": unsupported_bluf,
+        "bluf_corrected": bluf_corrected,
+        "findings_corrected": findings_correction.get("findings_corrected", 0),
+        "evidence_gaps_count": evidence_gap_count,
+        "instrument_detected": pack.diagnostics.get("instrument_detected"),
+        "instrument_hard_filter": pack.diagnostics.get("instrument_hard_filter", False),
+        "authority_first_pass": pack.diagnostics.get("authority_first_pass", 0),
+        "no_primary_authority_policy_applied": no_primary_policy.get(
+            "no_primary_authority_policy_applied", False
+        ),
+        "no_primary_authority_law_downgrades": no_primary_policy.get(
+            "no_primary_authority_law_downgrades", 0
+        ),
+        "recommendations_gated": rec_gate.get("recommendations_gated", 0),
+        "nation_authored_confidence_caps": attr_caps.get(
+            "nation_authored_cap_applied", {}
+        ),
+    }
+
+    # E1b: Policy-authorship coverage metric
+    _add_policy_coverage(scorecard, all_assessments, authority_maps)
+
+    # Phase 1.6: Timeline staleness
+    all_warnings = []
+    supersession_count = 0
+    for _c, tl in policy_timelines.items():
+        all_warnings.extend(tl.staleness_warnings)
+        if tl.has_supersession:
+            supersession_count += 1
+    scorecard["policy_timeline_warnings"] = len(all_warnings)
+    scorecard["policy_supersessions_detected"] = supersession_count
+
+    # Compact summary for Langfuse scanning
+    sc = scorecard
+    summary = (
+        f"LAW {sc['law_findings_after']}/{sc['law_findings_before']} survived"
+        f" | Primary authority: {'yes' if sc['primary_authority_present'] else 'NO'}"
+        f" | OP sources: {'yes' if sc['has_official_primary'] else 'NO'}"
+        f" | Policy coverage: {sc.get('policy_authorship_coverage', 0):.0%}"
+        f" ({sc.get('policy_assessments_grounded', 0)}/{sc.get('policy_assessments_total', 0)})"
+        f" | Gaps: {sc['evidence_gaps_count']}"
+        f" | BLUF corrected: {'yes' if sc['bluf_corrected'] else 'no'}"
+    )
+    logger.info("  ├ Scorecard: %s", summary)
+
+    return scorecard, summary
+
+
+def _add_policy_coverage(
+    scorecard: dict,
+    all_assessments: list[dict],
+    authority_maps: Any,
+) -> None:
+    """Populate policy-authorship coverage in *scorecard* (E1b metric)."""
+    total_policy = 0
+    nation_grounded = 0
+
+    for pa in all_assessments:
+        if pa.get("verdict") not in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):
+            continue
+
+        obj_text = pa.get("objective_text", "")
+        instrument = pa.get("instrument", "")
+        cited_sids = pa.get("citations", [])
+        cited_doc_types = {authority_maps.doc_types.get(sid, "") for sid in cited_sids}
+
+        is_policy = (
+            _POLICY_POSITION_KEYWORDS.search(obj_text)
+            or instrument
+            or cited_doc_types & _POLICY_DOC_TYPES
+        )
+        if not is_policy:
+            continue
+
+        total_policy += 1
+        country = pa.get("country", "")
+
+        grounded = any(
+            (authority_maps.perspectives.get(sid, "unknown") == "official_primary")
+            and (authority_maps.countries.get(sid, "") or "").strip().lower()
+            == country.strip().lower()
+            for sid in cited_sids
+        )
+        if grounded:
+            nation_grounded += 1
+
+    coverage = (nation_grounded / total_policy) if total_policy else 0.0
+    scorecard["policy_authorship_coverage"] = round(coverage, 3)
+    scorecard["policy_assessments_total"] = total_policy
+    scorecard["policy_assessments_grounded"] = nation_grounded
+
+
+# ── Generation quality metrics ─────────────────────────────────────────
+
+
+def compute_gen_quality(
+    report: dict,
+    pack,
+    evidence_bundle,
+    claim_audit_result: dict | None,
+    *,
+    ef_attempted: bool,
+    ef_reason: str,
+    ef_blocker: str | None,
+    ef_fallback: bool,
+    ef_fallback_stage: str | None,
+    evidence_first_active: bool,
+    ef_validation: dict,
+    sm_validation: dict,
+    auth_discipline: dict,
+    law_check: dict,
+    snippet_check: dict,
+    abstention_decisions: list,
+    bluf_sents: list[str],
+) -> dict:
+    """Compute Phase D1 generation quality metrics."""
+    findings = report.get("key_findings", [])
+
+    gen: dict = {
+        "path": "evidence_first" if evidence_first_active else "classic",
+        "ef_routing_reason": ef_reason if ef_attempted else None,
+        "ef_routing_blocker": ef_blocker if ef_attempted else None,
+        "evidence_first_attempted": ef_attempted,
+        "evidence_first_fallback_to_classic": ef_fallback,
+        "fallback_reason": ef_fallback_stage,
+        "bluf_sentence_count": len(bluf_sents),
+        "finding_count": len(findings),
+        "gap_count": sum(
+            1
+            for f in findings
+            if isinstance(f, str) and f.strip().upper().startswith("[GAP]")
+        ),
+        "law_downgrades": law_check.get("downgrades_applied", 0),
+        "label_downgrades": 0,
+        "unsupported_claims": (
+            sum(
+                1
+                for v in claim_audit_result.get("claim_verdicts", [])
+                if v.get("verdict") == "NOT_SUPPORTED"
+            )
+            if claim_audit_result
+            else 0
+        ),
+        "quote_failures": snippet_check.get("provenance_downgrades", 0),
+        "authority_violations": 0,
+    }
+
+    if evidence_first_active:
+        gen["label_downgrades"] = ef_validation.get("label_downgrades", 0)
+        gen["support_coverage_ratio"] = sm_validation.get("coverage_ratio", 0.0)
+        gen["authority_violations"] = len(auth_discipline.get("violations", []))
+
+        # LAW opportunity vs usage metrics
+        if evidence_bundle is not None:
+            law_eligible = [
+                ea for ea in evidence_bundle.assertions if "LAW" in ea.eligible_labels
+            ]
+            gen["law_eligible_assertion_count"] = len(law_eligible)
+            gen["law_candidate_count"] = min(len(law_eligible), 8)
+
+            sf_list = report.get("structured_findings", [])
+            gen["law_draft_count"] = sum(
+                1 for f in sf_list if f.get("draft_label") == "LAW"
+            )
+
+            law_final = sum(
+                1
+                for f in findings
+                if isinstance(f, str) and f.strip().upper().startswith("[LAW]")
+            )
+            gen["law_final_count"] = law_final
+            gen["law_downgrade_count"] = ef_validation.get("law_downgrades", 0)
+
+        # BLUF support coverage
+        sm = report.get("support_map", {})
+        bluf_supports = sm.get("bluf_supports", [])
+        bluf_covered = sum(1 for bs in bluf_supports if bs.get("assertion_ids"))
+        bluf_count = len(bluf_sents)
+        gen["bluf_support_coverage_ratio"] = (
+            round(bluf_covered / bluf_count, 3) if bluf_count else 1.0
+        )
+
+        # Structured finding ref validity
+        sf = report.get("structured_findings", [])
+        sf_valid = sum(
+            1 for f in sf if f.get("evidence_ids") or f.get("draft_label") == "GAP"
+        )
+        gen["structured_finding_ref_validity_rate"] = (
+            round(sf_valid / len(sf), 3) if sf else 1.0
+        )
+
+    # Abstention rate (both paths)
+    gen["abstention_rate"] = round(
+        sum(1 for d in abstention_decisions if d.level.value in ("ABSTAIN", "HEDGE"))
+        / max(len(abstention_decisions), 1),
+        3,
+    )
+
+    return gen
+
+
+# ── Evidence gap diagnostics ───────────────────────────────────────────
+
+
+def summarize_evidence_gaps(all_structured_gaps: list) -> tuple[int, dict, dict, str]:
+    """Summarize evidence gaps for the diagnostics dict.
+
+    Returns ``(total, by_source, by_type, summary_str)``.
+    """
+    total = len(all_structured_gaps)
+    by_source: dict[str, int] = {}
+    by_type: dict[str, int] = {}
+    for g in all_structured_gaps:
+        by_source[g.source] = by_source.get(g.source, 0) + 1
+        if g.gap_type:
+            by_type[g.gap_type] = by_type.get(g.gap_type, 0) + 1
+
+    if total:
+        src_parts = ", ".join(f"{k}:{by_source[k]}" for k in sorted(by_source))
+        summary = f"{total} total | {src_parts}"
+    else:
+        summary = "0 total"
+
+    return total, by_source, by_type, summary
+
+
+# ── Source manifest ────────────────────────────────────────────────────
+
+
+def build_source_manifest(
+    pack, evidence_bundle=None, report: dict | None = None
+) -> dict:
+    """Build the P3 "show your cards" source manifest."""
+    country_coverage: dict[str, dict] = {}
+    for s in pack.sources:
+        sc = s.source_country or "Unknown"
+        if sc not in country_coverage:
+            country_coverage[sc] = {"count": 0, "tiers": {}, "max_year": None}
+        country_coverage[sc]["count"] += 1
+        t = s.tier or "unknown"
+        country_coverage[sc]["tiers"][t] = country_coverage[sc]["tiers"].get(t, 0) + 1
+        py = s.published_year
+        if py and (
+            not country_coverage[sc]["max_year"]
+            or py > country_coverage[sc]["max_year"]
+        ):
+            country_coverage[sc]["max_year"] = py
+
+    tier_mix: dict[str, int] = {}
+    max_year = None
+    for s in pack.sources:
+        t = s.tier or "unknown"
+        tier_mix[t] = tier_mix.get(t, 0) + 1
+        py = s.published_year
+        if py and (not max_year or py > max_year):
+            max_year = py
+
+    manifest = {
+        "total_sources": len(pack.sources),
+        "total_chunks": len(pack.chunks),
+        "tier_mix": tier_mix,
+        "max_evidence_year": max_year,
+        "country_coverage": country_coverage,
+        "sources": [
+            {
+                "source_id": s.source_id,
+                "title": s.title,
+                "tier": s.tier or "unknown",
+                "authority_sub_tier": s.authority_sub_tier,
+                "authority_eligible": s.authority_eligible,
+                "url": s.canonical_url or "",
+                "country": s.source_country or "",
+                "perspective": s.source_perspective,
+                "publisher_entity": s.publisher_entity or "",
+                "last_checked": s.fetched_at,
+            }
+            for s in pack.sources[:30]
+        ],
+    }
+
+    return manifest
+
+
+# ── Run manifest ───────────────────────────────────────────────────────
+
+
+def build_run_manifest(
+    run_id: str,
+    pack,
+    git_sha: str,
+    evaluator_model: str,
+    composer_model: str,
+    trust_summary: dict,
+    *,
+    scenario_timeout_s: float,
+    max_chunks: int,
+    max_obj_per_country: int,
+    min_confidence: float,
+    eval_concurrency: int,
+    eval_batch_size: int,
+    db_path: str,
+    risk_profile: str,
+    use_web: bool,
+    web_retrieval_enabled: bool,
+) -> dict:
+    """Build the reproducibility / auditability run manifest."""
+    return {
+        "run_id": run_id,
+        "timestamp": datetime.now().isoformat()[:19],
+        "git_sha": git_sha,
+        "models": {
+            "evaluator": evaluator_model,
+            "composer": composer_model,
+        },
+        "config": {
+            "scenario_timeout_s": scenario_timeout_s,
+            "max_chunks": max_chunks,
+            "max_obj_per_country": max_obj_per_country,
+            "min_confidence": min_confidence,
+            "eval_concurrency": eval_concurrency,
+            "eval_batch_size": eval_batch_size,
+            "db_path": db_path,
+            "risk_profile": risk_profile,
+            "use_web": use_web,
+            "web_retrieval_enabled": web_retrieval_enabled,
+        },
+        "evidence": {
+            "source_ids": sorted(s.source_id for s in pack.sources),
+            "chunk_ids": sorted(c.chunk_id for c in pack.chunks),
+            "total_sources": len(pack.sources),
+            "total_chunks": len(pack.chunks),
+        },
+        "trust_summary": trust_summary["level"],
+    }
+
+
+# ── BLUF sentence management ──────────────────────────────────────────
+
+
+def enforce_bluf_cap(report: dict, max_sentences: int = 3) -> list[str]:
+    """Enforce hard BLUF sentence cap.  Modifies *report* in place.
+
+    Returns the (possibly truncated) BLUF sentence list.
+    """
+    bluf_arr = report.get("bluf_sentences")
+    if isinstance(bluf_arr, list) and bluf_arr:
+        bluf_sents = bluf_arr
+    else:
+        bluf_text = (report.get("bluf", "") or "").strip()
+        bluf_sents = split_bluf_sentences(bluf_text)
+
+    if len(bluf_sents) > max_sentences:
+        logger.info(
+            "  ├ BLUF hard cap: %d → %d sentences", len(bluf_sents), max_sentences
+        )
+        bluf_sents = bluf_sents[:max_sentences]
+        report["bluf_sentences"] = bluf_sents
+        report["bluf"] = " ".join(bluf_sents)
+
+    return bluf_sents

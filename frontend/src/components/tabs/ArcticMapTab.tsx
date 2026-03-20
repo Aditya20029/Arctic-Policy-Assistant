@@ -3,11 +3,11 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Globe2, AlertTriangle, Shield, Target, ChevronDown, ChevronUp, X, Layers, ZoomIn, ZoomOut, ExternalLink } from "lucide-react";
+import { Globe2, AlertTriangle, Shield, Target, ChevronDown, X, Layers, ZoomIn, ZoomOut, ExternalLink } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useAppStore } from "@/lib/store";
 import { riskHex } from "@/lib/utils";
-import type { ScenarioResult, Assessment, Conflict } from "@/lib/api";
+import type { ScenarioResult, Assessment } from "@/lib/api";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { escHtml } from "@/lib/utils";
@@ -86,13 +86,6 @@ const DOMAIN_COLORS: Record<string, string> = {
   economic: "#F59E0B",
   scientific: "#22D3EE",
   other: "#6B7280",
-};
-
-const VERDICT_COLORS: Record<string, string> = {
-  SATISFIED: "#22C55E",
-  CONFLICT: "#EF4444",
-  NOT_RELEVANT: "#6B7280",
-  INSUFFICIENT_EVIDENCE: "#EAB308",
 };
 
 // ── Country stats computation ──
@@ -187,11 +180,11 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
   const [expandedConflicts, setExpandedConflicts] = useState<Set<number>>(new Set());
   const [scenarioExpanded, setScenarioExpanded] = useState(false);
 
-  const assessments = data.assessments || [];
-  const conflicts = data.structured_conflicts || [];
-  const violations = data.violations_by_country || {};
-  const actions = data.parsed_actions || [];
-  const countries = data.diagnostics?.countries || [];
+  const assessments = useMemo(() => data.assessments || [], [data.assessments]);
+  const conflicts = useMemo(() => data.structured_conflicts || [], [data.structured_conflicts]);
+  const violations = useMemo(() => data.violations_by_country || {}, [data.violations_by_country]);
+  const actions = useMemo(() => data.parsed_actions || [], [data.parsed_actions]);
+  const countries = useMemo(() => data.diagnostics?.countries || [], [data.diagnostics?.countries]);
   const risk = data.risk;
 
   // Build citation lookup maps
@@ -230,7 +223,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
 
     // Clean up prior Leaflet instance (React strict-mode double-mount safety)
     if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; }
-    delete (container as any)._leaflet_id;
+    delete (container as unknown as Record<string, unknown>)._leaflet_id;
 
     const map = L.map(container, {
       center: [72, 0],
@@ -468,7 +461,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
       layerGroup.clearLayers();
       map.removeLayer(layerGroup);
     };
-  }, [conflicts, showConflicts]);
+  }, [conflicts, showConflicts, isDark]);
 
   // Add action location markers
   useEffect(() => {

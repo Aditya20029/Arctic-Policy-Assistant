@@ -26,7 +26,7 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.analysis.query_intent import classify_query_intent, QueryIntent
+from app.analysis.query_intent import classify_query_intent
 
 log = logging.getLogger(__name__)
 

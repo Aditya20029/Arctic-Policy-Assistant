@@ -13,10 +13,8 @@ Usage:
 import argparse
 import datetime
 import hashlib
-import io
 import logging
 import os
-import re
 import sqlite3
 import sys
 
@@ -27,8 +25,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pypdf import PdfReader
 
 from app.config import CURATED_DB_PATH
-from app.text_utils import sanitize_text, sanitize_chunk, is_garbled
-from app.section_segmenter import segment_document, build_fts_text
+from app.text_utils import sanitize_text, is_garbled
+from app.section_segmenter import segment_document
 from app.ocr import is_ocr_available, ocr_pdf_pages, needs_ocr
 from app.table_extraction import extract_and_merge_tables
 
@@ -38,7 +36,6 @@ from scripts.ingest_curated import (
     _detect_source_country,
     _classify_doc_type,
     _classify_instrument,
-    _detect_language,
     _content_hash,
     _store_parent_and_children,
     PARENT_MAX_CHARS,

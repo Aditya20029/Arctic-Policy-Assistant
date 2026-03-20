@@ -81,27 +81,36 @@ def _get_con() -> sqlite3.Connection:
 
 def _validate_webhook_url(url: str) -> None:
     """Block webhook URLs targeting internal/private networks (SSRF protection)."""
+    import socket
+
     parsed = urlparse(url)
     hostname = parsed.hostname or ""
+
+    if not hostname:
+        raise ValueError("Webhook URL must include a hostname")
 
     # Block common internal hostnames
     blocked_hosts = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"}
     if hostname.lower() in blocked_hosts:
         raise ValueError("Webhook URL must not point to localhost or loopback addresses")
 
-    # Block private/reserved IP ranges
-    try:
-        ip = ipaddress.ip_address(hostname)
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            raise ValueError(f"Webhook URL must not point to private/internal IP: {hostname}")
-    except ValueError as e:
-        if "private" in str(e).lower() or "internal" in str(e).lower():
-            raise
-        # Not an IP address (it's a hostname) — that's fine, continue
-
-    # Block AWS metadata endpoint
+    # Block AWS/GCP metadata endpoints
     if hostname in ("169.254.169.254", "metadata.google.internal"):
         raise ValueError("Webhook URL must not target cloud metadata endpoints")
+
+    # Resolve hostname to IP and validate all results against private ranges.
+    # This prevents DNS rebinding / SSRF via hostnames that resolve to internal IPs.
+    try:
+        addrinfos = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+    except socket.gaierror:
+        raise ValueError(f"Webhook URL hostname could not be resolved: {hostname}")
+
+    for family, _type, _proto, _canon, sockaddr in addrinfos:
+        ip = ipaddress.ip_address(sockaddr[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise ValueError(
+                f"Webhook URL must not resolve to private/internal IP: {hostname} -> {ip}"
+            )
 
 
 # ── CRUD ─────────────────────────────────────────────────────────────

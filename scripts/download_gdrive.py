@@ -9,7 +9,6 @@ Then downloads each file individually.
 
 import re
 import os
-import sys
 import time
 import requests
 import gdown

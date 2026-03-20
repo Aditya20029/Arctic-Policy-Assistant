@@ -20,7 +20,6 @@ from app.metrics import (
     HTTP_REQUESTS_TOTAL,
     HTTP_REQUEST_DURATION,
     REQUESTS_IN_FLIGHT,
-    CACHE_ENTRIES,
     init_build_info,
     status_class,
     route_label,
@@ -35,11 +34,8 @@ from app.config import (
     VERIFY_MODEL,
     ESCALATE_MODEL,
     PARSER_MODEL,
-    EVALUATOR_MODEL,
-    COMPOSER_MODEL,
     ANSWER_REASONING_EFFORT,
     CURATED_TIMEOUT_S,
-    WEB_TIMEOUT_S,
     CHAT_WEB_TIMEOUT_S,
     ANSWER_TIMEOUT_S,
     VERIFY_TIMEOUT_S,
@@ -55,7 +51,6 @@ from app.config import (
     LOG_LEVEL,
     CURATED_MAX_CHUNKS,
     LANGFUSE_SECRET_KEY,
-    LANGFUSE_PUBLIC_KEY,
     LANGFUSE_BASE_URL,
     LANGFUSE_ENABLED,
     DEMO_MODE,
@@ -78,7 +73,6 @@ from app.llm.chat_provenance import run_chat_provenance
 from app.llm.scenario_parser import parse_scenario
 from app.guardrails.validators import (
     validate_pack_nonempty,
-    validate_no_urls,
     validate_citations,
     strip_urls,
 )
@@ -96,7 +90,6 @@ logger = logging.getLogger(__name__)
 from app.main_shared import (
     _latency_buffer,
     _latency_lock,
-    _LATENCY_BUFFER_SIZE,
     _record_latency,
     _request_id_var,
     _rate_counters,
@@ -322,7 +315,9 @@ async def favicon():
 
 @app.get("/", include_in_schema=False)
 async def root():
-    """Redirect to API docs — the Next.js frontend runs on its own port."""
+    """Health probe / landing. Redirect to docs in dev; JSON response in prod."""
+    if _is_production:
+        return {"status": "ok", "service": "Arctic Legal Intelligence System"}
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse(url="/docs")
@@ -1661,7 +1656,7 @@ async def scenario_analyze(req: ScenarioRequest):
 #  JOB MANAGEMENT ENDPOINTS
 # ═══════════════════════════════════════════════════════════════════════
 
-from app.job_manager import JobManager, _ensure_stage_results_column
+from app.job_manager import JobManager
 
 _job_manager = JobManager()
 

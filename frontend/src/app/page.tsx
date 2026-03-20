@@ -68,7 +68,17 @@ class TabErrorBoundary extends Component<
 
 export default function Home() {
   const { activeTab } = useAppStore();
-  const ActiveComponent = tabComponents[activeTab] || (() => <div>Tab not found</div>);
+  const ActiveComponent = tabComponents[activeTab];
+
+  if (!ActiveComponent) {
+    return (
+      <div className="flex min-h-screen flex-col bg-[var(--bg)]">
+        <div data-print-hide><TopBar /></div>
+        <div data-print-hide><TabNavigation /></div>
+        <main className="flex-1"><div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">Tab not found</div></main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg)]">

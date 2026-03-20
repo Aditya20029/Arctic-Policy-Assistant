@@ -8,13 +8,9 @@ Exposes nodes (treaties, countries) and edges (obligations, signatories).
 
 from __future__ import annotations
 
-import json
 import logging
 import os
-import sqlite3
-from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Any
 
 from app.config import CURATED_DB_PATH
 

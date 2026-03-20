@@ -1,0 +1,89 @@
+"""Core configuration: env helpers, API keys, paths, auth, environment."""
+
+import os
+import logging as _cfg_log
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def must_env(name: str) -> str:
+    v = os.getenv(name)
+    if not v:
+        raise RuntimeError(f"Missing env var: {name}")
+    return v
+
+
+def _safe_int(name: str, default: str) -> int:
+    raw = os.getenv(name, default)
+    try:
+        return int(raw)
+    except (ValueError, TypeError):
+        raise RuntimeError(f"Invalid integer for {name}: {raw!r}")
+
+
+def _safe_float(name: str, default: str) -> float:
+    raw = os.getenv(name, default)
+    try:
+        return float(raw)
+    except (ValueError, TypeError):
+        raise RuntimeError(f"Invalid float for {name}: {raw!r}")
+
+
+def _validate_path(name: str, path: str) -> str:
+    """Validate file paths from environment are within the project directory."""
+    resolved = os.path.abspath(path)
+    project_root = os.path.abspath(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+    if not resolved.startswith(project_root):
+        raise RuntimeError(
+            f"{name} path resolves outside project directory: {resolved!r}. " f"Must be within {project_root!r}"
+        )
+    return resolved
+
+
+# Lazy: validated at first LLM/embedding call, not at import time.
+# This allows scripts (eval, ingestion) to import config without requiring the key.
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+
+# Exa.ai web search
+EXA_API_KEY = os.getenv("EXA_API_KEY", "")
+
+# Warn (don't crash) if web-search key is missing — web search is optional.
+_ws_warned = False
+if not EXA_API_KEY:
+    _cfg_log.getLogger(__name__).warning("EXA_API_KEY is not set — web search will be unavailable")
+    _ws_warned = True
+
+# File paths
+ALLOWLIST_PATH = _validate_path("ALLOWLIST_PATH", os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml"))
+SOURCE_REGISTRY_PATH = _validate_path(
+    "SOURCE_REGISTRY_PATH", os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv")
+)
+CURATED_DB_PATH = _validate_path("CURATED_DB_PATH", os.getenv("CURATED_DB_PATH", "data/curated.db"))
+OPS_DB_PATH = _validate_path("OPS_DB_PATH", os.getenv("OPS_DB_PATH", "data/ops.db"))
+DEMO_RUNS_PATH = os.getenv("DEMO_RUNS_PATH", "data/demo_runs")
+
+# Auth & rate limiting
+API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
+if not API_KEY:
+    if ENVIRONMENT in ("production", "prod", "staging"):
+        raise RuntimeError(
+            "API_KEY is required in production/staging. " "Set API_KEY env var to a strong secret before deploying."
+        )
+    _cfg_log.getLogger(__name__).warning(
+        "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
+    )
+RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "30")
+
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+
+# Operational toggles
+DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
+
+# ── Langfuse LLM Observability ──
+LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
+LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
+LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL") or os.getenv("LANGFUSE_HOST") or "https://us.cloud.langfuse.com"
+LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in ("true", "1", "yes")

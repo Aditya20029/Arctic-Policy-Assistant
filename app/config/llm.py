@@ -1,0 +1,53 @@
+"""LLM configuration: model names, token budgets, reasoning efforts, timeouts, cost."""
+
+import os
+
+from app.config.core import _safe_int, _safe_float
+
+# Chat models
+ANSWER_MODEL = os.getenv("ANSWER_MODEL", "gpt-5-mini")
+VERIFY_MODEL = os.getenv("VERIFY_MODEL", "gpt-5-nano")
+ESCALATE_MODEL = os.getenv("ESCALATE_MODEL", "gpt-5.1-chat-latest")
+
+# Scenario pipeline models
+PARSER_MODEL = os.getenv("PARSER_MODEL", "gpt-5-nano")
+EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-nano")
+COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
+SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-5-mini")
+
+# Token budgets
+MAX_ANSWER_OUTPUT_TOKENS = _safe_int("MAX_ANSWER_OUTPUT_TOKENS", "1200")
+MAX_VERIFY_OUTPUT_TOKENS = _safe_int("MAX_VERIFY_OUTPUT_TOKENS", "1200")
+INPUT_TOKEN_BUDGET = _safe_int("INPUT_TOKEN_BUDGET", "100000")
+
+# Reasoning effort
+ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "medium")
+VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
+EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
+COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
+
+# Timeouts
+ANSWER_TIMEOUT_S = _safe_float("ANSWER_TIMEOUT_S", "30.0")
+VERIFY_TIMEOUT_S = _safe_float("VERIFY_TIMEOUT_S", "10.0")
+SCENARIO_TIMEOUT_S = _safe_float("SCENARIO_TIMEOUT_S", "300.0")
+EVAL_TIMEOUT_S = _safe_float("EVAL_TIMEOUT_S", "180.0")
+EVAL_CONCURRENCY = _safe_int("EVAL_CONCURRENCY", "5")
+EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "4")
+CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "60.0")
+
+# Cost alerting
+DAILY_COST_ALERT_USD = _safe_float("DAILY_COST_ALERT_USD", "10.0")
+
+# Evidence-first claim composition
+EVIDENCE_FIRST_ENABLED = os.getenv("EVIDENCE_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
+EVIDENCE_FIRST_TIER1A_THRESHOLD = _safe_int("EVIDENCE_FIRST_TIER1A_THRESHOLD", "2")
+EVIDENCE_FIRST_MIN_CHUNKS = _safe_int("EVIDENCE_FIRST_MIN_CHUNKS", "5")
+EVIDENCE_FIRST_MIN_ASSERTIONS = _safe_int("EVIDENCE_FIRST_MIN_ASSERTIONS", "3")
+EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN = _safe_float("EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN", "0.8")
+
+# Legal anchor gate
+LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
+LEGAL_ANCHOR_GATE_MIN = _safe_int("LEGAL_ANCHOR_GATE_MIN", "1")
+
+# Web retrieval kill switch
+WEB_RETRIEVAL_ENABLED = os.getenv("WEB_RETRIEVAL_ENABLED", "true").lower() in ("true", "1", "yes")

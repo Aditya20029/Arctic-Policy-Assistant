@@ -11,7 +11,7 @@ import calendar
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 log = logging.getLogger(__name__)

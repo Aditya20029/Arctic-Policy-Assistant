@@ -20,7 +20,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.retrievers.web_enrichment import extract_domain, normalize_domain, domain_country
+from app.retrievers.web_enrichment import normalize_domain, domain_country
 
 log = logging.getLogger(__name__)
 

@@ -8,7 +8,7 @@ import time
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from app.config import CURATED_DB_PATH, OPS_DB_PATH
+from app.config import OPS_DB_PATH
 from app.text_utils import sanitize_text, safe_truncate
 
 logger = logging.getLogger(__name__)
@@ -50,8 +50,8 @@ def _save_feedback_sync(endpoint: str, request_text: str, response_json: str, ra
 @router.post("/feedback")
 async def submit_feedback(req: FeedbackRequest):
     # Rating range now enforced by Pydantic Field(ge=1, le=5)
-    if not os.path.exists(CURATED_DB_PATH):
-        raise HTTPException(500, "Database not initialized.")
+    if not os.path.exists(OPS_DB_PATH):
+        raise HTTPException(500, "Operations database not initialized.")
 
     try:
         await asyncio.to_thread(
@@ -89,7 +89,7 @@ def _get_feedback_summary_sync():
 
 @router.get("/feedback/summary")
 async def feedback_summary():
-    if not os.path.exists(CURATED_DB_PATH):
+    if not os.path.exists(OPS_DB_PATH):
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
     try:
         total, avg, by_ep, low = await asyncio.to_thread(_get_feedback_summary_sync)

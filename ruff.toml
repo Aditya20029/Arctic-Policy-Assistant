@@ -1,0 +1,11 @@
+[lint.per-file-ignores]
+# Scripts use sys.path.insert() before importing app modules — E402 is expected
+"scripts/*.py" = ["E402"]
+# App files with intentional section-local imports for organisation
+"app/main.py" = ["E402"]
+"app/config/*.py" = ["E402"]
+"app/analysis/conflict_detection.py" = ["E402"]
+"app/llm/objective_evaluator.py" = ["E402"]
+"app/llm/openai_verify.py" = ["E402"]
+"app/llm/report_composer.py" = ["E402"]
+"app/retrievers/relationships.py" = ["E402"]
