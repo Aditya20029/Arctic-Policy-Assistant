@@ -14,6 +14,7 @@ set instead of just the top-N by retrieval score.
 """
 
 import logging
+import re
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,14 @@ _OPERATIONAL_KEYWORDS = frozenset({
     "deploy", "transit", "passage", "patrol", "exercise", "incident",
     "vessel", "aircraft", "intercept", "maritime", "navigation", "route",
     "icebreaker", "coast guard", "port", "base", "infrastructure",
+})
+
+# Keywords suggesting evidence gaps or missing information
+_GAP_KEYWORDS = frozenset({
+    "unclear", "unknown", "insufficient", "no data", "lack of",
+    "unresolved", "ambiguous", "no evidence", "not established",
+    "remains to be seen", "further research", "no consensus",
+    "disputed", "uncertain", "inconclusive",
 })
 
 
@@ -70,11 +79,15 @@ def classify_evidence_role(
     if perspective in _POLICY_PERSPECTIVES and tier <= 2:
         return "policy_position"
 
-    # 4. Operational fact: specific actions, events, geography
+    # 4. Gap indicator: evidence that highlights missing info or uncertainty
+    if any(kw in text_lower for kw in _GAP_KEYWORDS):
+        return "gap_indicator"
+
+    # 5. Operational fact: specific actions, events, geography
     if any(kw in text_lower for kw in _OPERATIONAL_KEYWORDS):
         return "operational_fact"
 
-    # 5. Default: operational_fact (most evidence is factual)
+    # 6. Default: operational_fact (most evidence is factual)
     return "operational_fact"
 
 
@@ -157,13 +170,20 @@ def select_evidence(
             by_country: dict[str, list[tuple[int, dict]]] = {}
             unmatched: list[tuple[int, dict]] = []
 
+            # Pre-compile word-boundary patterns for country matching in text
+            _country_patterns = {
+                c: re.compile(r"\b" + re.escape(c.lower()) + r"\b")
+                for c in countries
+            }
+
             for idx, chunk in candidates:
                 if idx in selected_indices:
                     continue
                 pc = (chunk.get("publisher_country") or "").lower()
+                text_lower_val = chunk.get("text", "").lower()
                 matched = False
                 for c in countries:
-                    if c.lower() == pc or c.lower() in chunk.get("text", "").lower():
+                    if c.lower() == pc or _country_patterns[c].search(text_lower_val):
                         by_country.setdefault(c, []).append((idx, chunk))
                         matched = True
                         break

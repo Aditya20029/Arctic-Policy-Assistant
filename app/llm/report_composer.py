@@ -1020,6 +1020,88 @@ You MUST NOT introduce claims absent from the finding plan.
 Return JSON matching the schema.""".strip()
 
 
+def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
+    """Deterministic inter-pass gate: validate plan before rendering.
+
+    Checks:
+    1. Has ≥3 structured_findings (too few = degenerate plan)
+    2. Every finding has a non-empty claim_text and draft_label
+    3. draft_labels are from the allowed set
+    4. support_map exists and covers all findings
+    5. [LAW]-labeled findings have LAW-eligible assertions (if bundle available)
+    6. bluf_sentences are 1-3 non-empty strings
+
+    Returns: {"valid": bool, "issues": [str]}
+    """
+    issues: list[str] = []
+    findings = plan.get("structured_findings", [])
+    _ALLOWED_LABELS = {"LAW", "POLICY", "FACT", "INFERENCE", "GAP"}
+
+    # Check 1: minimum findings
+    if len(findings) < 3:
+        issues.append(f"too_few_findings ({len(findings)}, need ≥3)")
+
+    # Check 2-3: finding structure
+    for i, sf in enumerate(findings):
+        if not sf.get("claim_text", "").strip():
+            issues.append(f"finding[{i}]: empty claim_text")
+        label = sf.get("draft_label", "")
+        if label not in _ALLOWED_LABELS:
+            issues.append(f"finding[{i}]: invalid draft_label '{label}'")
+
+    # Check 4: support_map coverage
+    support_map = plan.get("support_map")
+    if not support_map:
+        issues.append("support_map missing")
+    else:
+        finding_supports = {
+            fs["claim_id"]: fs for fs in support_map.get("finding_supports", [])
+        }
+        for sf in findings:
+            cid = sf.get("claim_id", "")
+            if cid and cid not in finding_supports:
+                issues.append(f"finding '{cid}' has no support_map entry")
+
+    # Check 5: LAW label compatibility (if evidence_bundle available)
+    if evidence_bundle is not None and support_map:
+        assertion_labels: dict[str, set[str]] = {}
+        for ea in evidence_bundle.assertions:
+            assertion_labels[ea.assertion_id] = set(ea.eligible_labels)
+
+        finding_supports_list = support_map.get("finding_supports", [])
+        for sf in findings:
+            if sf.get("draft_label") != "LAW":
+                continue
+            cid = sf.get("claim_id", "")
+            fs_entry = next((fs for fs in finding_supports_list if fs.get("claim_id") == cid), None)
+            if not fs_entry:
+                continue
+            has_law_eligible = any(
+                "LAW" in assertion_labels.get(aid, set())
+                for aid in fs_entry.get("assertion_ids", [])
+            )
+            if not has_law_eligible:
+                issues.append(f"[LAW] finding '{cid}' has no LAW-eligible assertion")
+
+    # Check 6: bluf_sentences
+    bluf = plan.get("bluf_sentences", [])
+    if not bluf or not isinstance(bluf, list):
+        issues.append("bluf_sentences missing or empty")
+    elif len(bluf) > 3:
+        issues.append(f"bluf_sentences too long ({len(bluf)}, max 3)")
+    else:
+        for i, s in enumerate(bluf):
+            if not isinstance(s, str) or not s.strip():
+                issues.append(f"bluf_sentences[{i}] is empty")
+
+    valid = len(issues) == 0
+    if valid:
+        _rc_logger.info("plan_validation: PASS (%d findings)", len(findings))
+    else:
+        _rc_logger.warning("plan_validation: FAIL (%d issues): %s", len(issues), issues)
+    return {"valid": valid, "issues": issues}
+
+
 @observe(name="plan-report")
 async def plan_report(
     openai_key: str,
@@ -1078,12 +1160,13 @@ async def render_report(
 ) -> dict | None:
     """Pass 2: render prose sections from validated finding plan.
 
+    The plan is placed FIRST in the input so truncation cuts evidence, not the plan.
     Returns the parsed prose dict, or None if rendering fails.
     """
     client = get_openai_client(openai_key)
 
-    # Append the plan to the user text so the renderer can reference it
-    plan_section = "\n\n═══ VALIDATED FINDING PLAN ═══\n"
+    # Build plan section FIRST — this is what the renderer must follow
+    plan_section = "═══ VALIDATED FINDING PLAN (render prose from this) ═══\n"
     plan_section += f"BLUF SENTENCES: {json.dumps(plan.get('bluf_sentences', []))}\n\n"
     plan_section += "KEY FINDINGS:\n"
     for kf in plan.get("key_findings", []):
@@ -1091,14 +1174,16 @@ async def render_report(
     plan_section += "\nSTRUCTURED FINDINGS:\n"
     for sf in plan.get("structured_findings", []):
         plan_section += f"  [{sf.get('draft_label', '?')}] {sf.get('claim_text', '')}\n"
-    plan_section += "\nRender prose from THIS plan. Do not add claims not listed above.\n"
+    plan_section += "\nDo NOT introduce claims absent from the plan above.\n"
+    plan_section += "═══ END PLAN ═══\n\n"
 
-    full_input = user_text + plan_section
+    # Plan first, then evidence context — truncation cuts from the end (evidence), not the plan
+    full_input = plan_section + user_text
 
-    # Truncate if needed
+    # Truncate evidence portion if too large (plan is preserved at the front)
     MAX_INPUT_CHARS = 40000
     if len(full_input) > MAX_INPUT_CHARS:
-        full_input = full_input[:MAX_INPUT_CHARS] + "\n\n[INPUT TRUNCATED]"
+        full_input = full_input[:MAX_INPUT_CHARS] + "\n\n[EVIDENCE TRUNCATED — render from plan above]"
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -1209,29 +1294,39 @@ async def compose_report(
 
     # ── Two-pass composition for evidence-first path ──
     # Pass 1: plan (structured_findings + support_map + bluf)
+    # Gate:   validate plan before rendering (deterministic checks)
     # Pass 2: render (prose sections from validated plan)
     # Falls back to single-pass if either step fails.
     if use_evidence_first:
         try:
             finding_plan = await plan_report(openai_key, model, user_text, reasoning_effort)
             if finding_plan and finding_plan.get("structured_findings"):
-                rendered = await render_report(openai_key, model, user_text, finding_plan, reasoning_effort)
-                if rendered:
-                    # Merge plan outputs (findings, support_map, bluf) with rendered prose
-                    parsed = {**rendered}
-                    parsed["bluf_sentences"] = finding_plan.get("bluf_sentences", [])[:3]
-                    parsed["bluf"] = " ".join(parsed["bluf_sentences"])
-                    parsed["structured_findings"] = finding_plan["structured_findings"]
-                    parsed["support_map"] = finding_plan["support_map"]
-                    parsed["key_findings"] = finding_plan.get("key_findings", rendered.get("key_findings", []))
-                    parsed["_composition_mode"] = "plan_then_render"
-                    _rc_logger.info(
-                        "compose_report: plan-then-render succeeded (%d findings, %d bluf sentences)",
-                        len(parsed["structured_findings"]),
-                        len(parsed["bluf_sentences"]),
+                # ── Inter-pass validation: gate the plan before rendering ──
+                plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
+                if not plan_valid["valid"]:
+                    _rc_logger.warning(
+                        "compose_report: plan failed validation (%d issues), falling back to single-pass: %s",
+                        len(plan_valid["issues"]), plan_valid["issues"][:3],
                     )
-                    # Skip to post-processing (URL stripping etc.)
-                    return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
+                else:
+                    rendered = await render_report(
+                        openai_key, model, user_text, finding_plan, reasoning_effort,
+                    )
+                    if rendered:
+                        # Merge plan outputs (findings, support_map, bluf) with rendered prose
+                        parsed = {**rendered}
+                        parsed["bluf_sentences"] = finding_plan.get("bluf_sentences", [])[:3]
+                        parsed["bluf"] = " ".join(parsed["bluf_sentences"])
+                        parsed["structured_findings"] = finding_plan["structured_findings"]
+                        parsed["support_map"] = finding_plan["support_map"]
+                        parsed["key_findings"] = finding_plan.get("key_findings", rendered.get("key_findings", []))
+                        parsed["_composition_mode"] = "plan_then_render"
+                        _rc_logger.info(
+                            "compose_report: plan-then-render succeeded (%d findings, %d bluf sentences)",
+                            len(parsed["structured_findings"]),
+                            len(parsed["bluf_sentences"]),
+                        )
+                        return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
         except Exception as e:
             _rc_logger.warning("compose_report: two-pass failed (%s), falling back to single-pass", e)
         # Fall through to single-pass below
