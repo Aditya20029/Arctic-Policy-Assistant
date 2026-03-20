@@ -748,8 +748,10 @@ async def compose_report(
         }
 
     # Validate: strip any full URLs from all text fields
+    _URL_RE = re.compile(r'https?://|www\.')
+
     def _strip_urls(text: str) -> str:
-        if not text or not URL_RE.search(text):
+        if not text or not _URL_RE.search(text):
             return text
         # Use a more precise pattern that stops at common delimiters
         text = re.sub(r'https?://[^\s)\]>"\']+', "[source removed]", text)
