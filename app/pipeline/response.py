@@ -10,7 +10,7 @@ import re as _re_mod
 from datetime import datetime
 from typing import Any
 
-from app.llm.report_composer import split_bluf_sentences
+from app.llm.report_gates import split_bluf_sentences
 
 logger = logging.getLogger(__name__)
 

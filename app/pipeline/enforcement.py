@@ -18,7 +18,7 @@ from app.evidence_gap import (
     GAP_SOURCE_SRC_PROVENANCE,
     GAP_TYPE_NO_OFFICIAL_PRIMARY,
 )
-from app.llm.report_composer import (
+from app.llm.report_gates import (
     check_law_tag_compliance,
     verify_snippet_provenance,
     verify_law_authority_tier,

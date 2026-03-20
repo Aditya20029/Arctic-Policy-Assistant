@@ -856,7 +856,7 @@ async def run_scenario_pipeline(
         if _s.authority_sub_tier:
             _pre_authority_sub_tiers[_s.source_id] = _s.authority_sub_tier
 
-    from app.llm.report_composer import compute_evidence_quality
+    from app.llm.report_gates import compute_evidence_quality
 
     pre_evidence_quality = compute_evidence_quality(
         pack.chunks,
@@ -1138,7 +1138,7 @@ async def run_scenario_pipeline(
     elapsed_for_audit = time.time() - t_start
     # Capture original BLUF sentence count BEFORE any rewrite so that
     # correct_unsupported_findings() maps claim indices correctly.
-    from app.llm.report_composer import split_bluf_sentences as _split_bluf_fn
+    from app.llm.report_gates import split_bluf_sentences as _split_bluf_fn
 
     _bluf_sents_orig = report.get("bluf_sentences")
     if isinstance(_bluf_sents_orig, list) and _bluf_sents_orig:
@@ -1163,7 +1163,7 @@ async def run_scenario_pipeline(
             )
 
         # ── Support map validation ──
-        from app.llm.report_composer import validate_support_map, repair_bluf
+        from app.llm.report_gates import validate_support_map, repair_bluf
 
         _sm_validation = validate_support_map(report, evidence_bundle)
         if _sm_validation["issues"]:
@@ -1217,7 +1217,7 @@ async def run_scenario_pipeline(
             _ef_fallback_stage = f"support_map_validation:coverage={_sm_validation['coverage_ratio']:.2f}"
 
         # ── Authorities source discipline ──
-        from app.llm.report_composer import validate_authorities_source_discipline
+        from app.llm.report_gates import validate_authorities_source_discipline
 
         _auth_discipline = validate_authorities_source_discipline(
             report, evidence_bundle
