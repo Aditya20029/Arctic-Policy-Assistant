@@ -27,14 +27,12 @@ os.environ.setdefault("OPS_DB_PATH", "data/ops.db")
 
 from app.job_manager import (
     JobManager,
-    PipelineCancelled,
     build_status_snapshot,
     is_retryable,
     _insert_job,
     _update_job,
     _fetch_job,
     _append_event,
-    _get_ops_con,
     _save_stage_result,
     _get_stage_results,
     _MAX_STAGE_RESULT_BYTES,
@@ -85,10 +83,12 @@ def ops_db(tmp_path):
 
     # Monkey-patch _get_ops_con to use test DB
     import app.job_manager as jm
+
     original = jm._get_ops_con
 
     def _test_ops_con():
         from app.db_pool import get_connection
+
         return get_connection(db_path)
 
     jm._get_ops_con = _test_ops_con
@@ -234,8 +234,10 @@ class TestJobManagerCancel:
     async def test_cancel_is_idempotent(self, ops_db):
         _insert_job("cancel_idem", "hash_idem")
         _update_job(
-            "cancel_idem", status="cancelled",
-            cancel_requested=1, error="Cancelled by user",
+            "cancel_idem",
+            status="cancelled",
+            cancel_requested=1,
+            error="Cancelled by user",
             completed_at=time.time(),
         )
 
@@ -250,12 +252,20 @@ class TestJobManagerRecovery:
     @pytest.mark.asyncio
     async def test_recover_stale_jobs(self, ops_db):
         _insert_job("stale1", "hash_stale1")
-        _update_job("stale1", status="running", started_at=time.time() - 100,
-                     current_stage="rerank")
+        _update_job(
+            "stale1",
+            status="running",
+            started_at=time.time() - 100,
+            current_stage="rerank",
+        )
 
         _insert_job("stale2", "hash_stale2")
-        _update_job("stale2", status="running", started_at=time.time() - 200,
-                     current_stage="compose")
+        _update_job(
+            "stale2",
+            status="running",
+            started_at=time.time() - 200,
+            current_stage="compose",
+        )
 
         mgr = JobManager()
         count = await mgr.recover_stale_jobs()
@@ -283,11 +293,19 @@ class TestJobManagerRecovery:
         """Recovery should preserve stage_results_json for audit/resume."""
         _insert_job("stale_ckpt", "hash_stale_ckpt")
         # Save a stage result before simulating crash
-        _save_stage_result("stale_ckpt", "retrieve", {
-            "summary": {"n_chunks": 25, "n_sources": 7},
-        })
-        _update_job("stale_ckpt", status="running", started_at=time.time() - 100,
-                     current_stage="rerank")
+        _save_stage_result(
+            "stale_ckpt",
+            "retrieve",
+            {
+                "summary": {"n_chunks": 25, "n_sources": 7},
+            },
+        )
+        _update_job(
+            "stale_ckpt",
+            status="running",
+            started_at=time.time() - 100,
+            current_stage="rerank",
+        )
 
         mgr = JobManager()
         await mgr.recover_stale_jobs()
@@ -313,7 +331,8 @@ class TestJobManagerResult:
         result_data = {"status": "ok", "assessments": [1, 2, 3]}
         _insert_job("result1", "hash_result")
         _update_job(
-            "result1", status="completed",
+            "result1",
+            status="completed",
             result_json=json.dumps(result_data),
             completed_at=time.time(),
         )
@@ -342,6 +361,7 @@ class TestJobManagerCleanup:
     @pytest.mark.asyncio
     async def test_cleanup_old_jobs(self, ops_db):
         import app.job_manager as jm
+
         original_ttl = jm.JOB_CLEANUP_TTL_S
 
         # Set a very short TTL for testing
@@ -350,7 +370,8 @@ class TestJobManagerCleanup:
         # Insert completed job with old timestamp
         _insert_job("old1", "hash_old1")
         _update_job(
-            "old1", status="completed",
+            "old1",
+            status="completed",
             completed_at=time.time() - 10,
             result_json='{"ok":true}',
         )
@@ -359,7 +380,8 @@ class TestJobManagerCleanup:
         # Insert recent job (should NOT be deleted)
         _insert_job("recent1", "hash_recent1")
         _update_job(
-            "recent1", status="completed",
+            "recent1",
+            status="completed",
             completed_at=time.time(),
             result_json='{"ok":true}',
         )
@@ -390,21 +412,25 @@ class TestRetryableExceptionClassification:
     def test_http_429_is_retryable(self):
         class FakeExc(Exception):
             status_code = 429
+
         assert is_retryable(FakeExc()) is True
 
     def test_http_500_is_retryable(self):
         class FakeExc(Exception):
             status_code = 500
+
         assert is_retryable(FakeExc()) is True
 
     def test_http_502_is_retryable(self):
         class FakeExc(Exception):
             status_code = 502
+
         assert is_retryable(FakeExc()) is True
 
     def test_http_400_not_retryable(self):
         class FakeExc(Exception):
             status_code = 400
+
         assert is_retryable(FakeExc()) is False
 
     def test_validation_error_not_retryable(self):
@@ -413,6 +439,7 @@ class TestRetryableExceptionClassification:
 
     def test_json_decode_error_not_retryable(self):
         import json
+
         try:
             json.loads("{invalid")
         except json.JSONDecodeError as e:
@@ -420,10 +447,13 @@ class TestRetryableExceptionClassification:
 
     def test_response_status_code_attribute(self):
         """Test retryability check via exc.response.status_code path."""
+
         class FakeResponse:
             status_code = 503
+
         class FakeExc(Exception):
             response = FakeResponse()
+
         assert is_retryable(FakeExc()) is True
 
 
@@ -441,7 +471,10 @@ class TestStageResultCheckpointing:
         loaded = _get_stage_results("ckpt1")
         assert "retrieve" in loaded
         assert loaded["retrieve"]["schema_version"] == 1
-        assert loaded["retrieve"]["stage_version"] == STAGE_BY_NAME["retrieve"].stage_version
+        assert (
+            loaded["retrieve"]["stage_version"]
+            == STAGE_BY_NAME["retrieve"].stage_version
+        )
         assert loaded["retrieve"]["ok"] is True
         assert loaded["retrieve"]["summary"]["n_chunks"] == 25
 
@@ -498,7 +531,9 @@ class TestJobManagerRetry:
     @pytest.mark.asyncio
     async def test_retry_failed_job(self, ops_db):
         _insert_job("retry1", "hash_retry")
-        _update_job("retry1", status="failed", error="timeout", completed_at=time.time())
+        _update_job(
+            "retry1", status="failed", error="timeout", completed_at=time.time()
+        )
 
         mgr = JobManager()
         pipeline = AsyncMock(return_value={"status": "ok"})
@@ -526,8 +561,12 @@ class TestJobManagerRetry:
     @pytest.mark.asyncio
     async def test_retry_non_failed_returns_none(self, ops_db):
         _insert_job("retry_ok", "hash_retry_ok")
-        _update_job("retry_ok", status="completed", completed_at=time.time(),
-                     result_json='{"ok":true}')
+        _update_job(
+            "retry_ok",
+            status="completed",
+            completed_at=time.time(),
+            result_json='{"ok":true}',
+        )
 
         mgr = JobManager()
         pipeline = AsyncMock()
@@ -549,8 +588,13 @@ class TestJobManagerDetail:
     async def test_detail_with_stage_results(self, ops_db):
         _insert_job("detail1", "hash_detail")
         _save_stage_result("detail1", "retrieve", {"summary": {"n_chunks": 15}})
-        _update_job("detail1", status="failed", error="rerank timeout",
-                     current_stage="rerank", completed_at=time.time())
+        _update_job(
+            "detail1",
+            status="failed",
+            error="rerank timeout",
+            current_stage="rerank",
+            completed_at=time.time(),
+        )
 
         mgr = JobManager()
         detail = await mgr.get_job_detail("detail1")
@@ -563,8 +607,12 @@ class TestJobManagerDetail:
     @pytest.mark.asyncio
     async def test_detail_not_resumable_when_completed(self, ops_db):
         _insert_job("detail_ok", "hash_detail_ok")
-        _update_job("detail_ok", status="completed", completed_at=time.time(),
-                     result_json='{"ok":true}')
+        _update_job(
+            "detail_ok",
+            status="completed",
+            completed_at=time.time(),
+            result_json='{"ok":true}',
+        )
 
         mgr = JobManager()
         detail = await mgr.get_job_detail("detail_ok")
@@ -600,12 +648,20 @@ class TestStageSpecRetryMetadata:
 
     def test_stage_versions(self):
         for spec in STAGE_BY_NAME.values():
-            assert spec.stage_version >= 1, f"Stage {spec.name} must have stage_version >= 1"
+            assert spec.stage_version >= 1, (
+                f"Stage {spec.name} must have stage_version >= 1"
+            )
 
     def test_retry_limits(self):
         for spec in STAGE_BY_NAME.values():
             if spec.retryable:
-                assert spec.max_retries > 0, f"Retryable stage {spec.name} must have max_retries > 0"
-                assert spec.retry_delay_s > 0, f"Retryable stage {spec.name} must have retry_delay_s > 0"
+                assert spec.max_retries > 0, (
+                    f"Retryable stage {spec.name} must have max_retries > 0"
+                )
+                assert spec.retry_delay_s > 0, (
+                    f"Retryable stage {spec.name} must have retry_delay_s > 0"
+                )
             else:
-                assert spec.max_retries == 0, f"Non-retryable stage {spec.name} must have max_retries == 0"
+                assert spec.max_retries == 0, (
+                    f"Non-retryable stage {spec.name} must have max_retries == 0"
+                )

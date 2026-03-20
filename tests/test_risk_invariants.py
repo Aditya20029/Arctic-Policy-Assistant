@@ -50,7 +50,9 @@ class TestWeightInvariants:
     def test_domain_weights_sum_to_one(self, domain):
         w = _DOMAIN_WEIGHTS[domain]
         assert len(w) == 8, f"{domain} weights have {len(w)} elements, expected 8"
-        assert math.isclose(sum(w), 1.0, abs_tol=1e-9), f"{domain} weights sum to {sum(w)}, expected 1.0"
+        assert math.isclose(sum(w), 1.0, abs_tol=1e-9), (
+            f"{domain} weights sum to {sum(w)}, expected 1.0"
+        )
 
     @pytest.mark.parametrize("domain", list(_DOMAIN_WEIGHTS.keys()))
     def test_domain_weights_all_nonnegative(self, domain):
@@ -66,7 +68,9 @@ class TestWeightInvariants:
         for domain in _DOMAIN_WEIGHTS:
             actions = [{"domain": domain}]
             w = _derive_weights(actions)
-            assert math.isclose(sum(w), 1.0, abs_tol=1e-9), f"_derive_weights({domain}) sums to {sum(w)}"
+            assert math.isclose(sum(w), 1.0, abs_tol=1e-9), (
+                f"_derive_weights({domain}) sums to {sum(w)}"
+            )
 
 
 # ── Score bound invariants ──────────────────────────────────────
@@ -106,10 +110,14 @@ class TestScoreBounds:
         ]
 
     def test_compute_risk_scores_bounded(self, conflict_assessments):
-        profile = compute_risk(conflict_assessments, [], scenario_text="Arctic sovereignty dispute")
+        profile = compute_risk(
+            conflict_assessments, [], scenario_text="Arctic sovereignty dispute"
+        )
         assert 0.0 <= profile.overall_score <= 1.0
         for dim in profile.dimensions:
-            assert 0.0 <= dim.score <= 1.0, f"{dim.name} score {dim.score} out of bounds"
+            assert 0.0 <= dim.score <= 1.0, (
+                f"{dim.name} score {dim.score} out of bounds"
+            )
 
     def test_compute_risk_empty_inputs(self):
         profile = compute_risk([], [], scenario_text="")
@@ -127,7 +135,9 @@ class TestScoreBounds:
         """Even extreme conflict doesn't push scores above 1.0."""
         many_conflicts = conflict_assessments * 20
         cross = [{"country": "Russia", "description": "x"} for _ in range(5)]
-        profile = compute_risk(many_conflicts, cross, scenario_text="annexation breach missile war")
+        profile = compute_risk(
+            many_conflicts, cross, scenario_text="annexation breach missile war"
+        )
         assert profile.overall_score <= 1.0
         for dim in profile.dimensions:
             assert dim.score <= 1.0, f"{dim.name} score {dim.score} > 1.0"
@@ -151,7 +161,12 @@ class TestScoreBounds:
     def test_risk_level_assignment(self):
         """RiskLevel is assigned based on score and dimension pattern."""
         profile = compute_risk([], [], scenario_text="")
-        assert profile.overall in (RiskLevel.LOW, RiskLevel.MEDIUM, RiskLevel.HIGH, RiskLevel.CRITICAL)
+        assert profile.overall in (
+            RiskLevel.LOW,
+            RiskLevel.MEDIUM,
+            RiskLevel.HIGH,
+            RiskLevel.CRITICAL,
+        )
 
 
 # ── Evidence dampening invariants ───────────────────────────────
@@ -176,7 +191,9 @@ class TestEvidenceDampening:
         for raw in [0.0, 0.25, 0.5, 0.75, 1.0]:
             for state, dampener in _EVIDENCE_DAMPENERS.items():
                 dampened = raw * dampener
-                assert dampened <= raw + 1e-9, f"raw={raw}, state={state}: dampened={dampened} > raw"
+                assert dampened <= raw + 1e-9, (
+                    f"raw={raw}, state={state}: dampened={dampened} > raw"
+                )
 
     def test_apply_thresholds_dampening(self):
         """apply_thresholds with assessments must produce dampened_score <= raw_score."""
@@ -213,9 +230,9 @@ class TestEvidenceDampening:
         result = apply_thresholds(profile, assessments=weak_assessments)
         for dim in result["dimensions"]:
             if dim.get("raw_score") is not None:
-                assert (
-                    dim["score"] <= dim["raw_score"] + 1e-9
-                ), f"{dim['name']}: dampened {dim['score']} > raw {dim['raw_score']}"
+                assert dim["score"] <= dim["raw_score"] + 1e-9, (
+                    f"{dim['name']}: dampened {dim['score']} > raw {dim['raw_score']}"
+                )
 
 
 # ── Decision threshold invariants ───────────────────────────────
@@ -264,7 +281,10 @@ class TestDecisionThresholds:
     def test_conditional_go_with_evidence_gaps(self):
         """GO + evidence gaps → CONDITIONAL GO."""
         bands = [RiskBand.GREEN] * 8
-        assert _overall_decision(bands, overall_score=0.1, t2=0.55, has_evidence_gaps=True) == "CONDITIONAL GO"
+        assert (
+            _overall_decision(bands, overall_score=0.1, t2=0.55, has_evidence_gaps=True)
+            == "CONDITIONAL GO"
+        )
 
 
 # ── Structured boost invariants ─────────────────────────────────
@@ -275,7 +295,13 @@ class TestStructuredBoosts:
 
     def test_structured_boost_cap(self):
         """No single dimension's structured boost exceeds 0.25."""
-        actions = [{"action": "deploy", "domain": "military", "instrument": "unclos nato arctic council"}]
+        actions = [
+            {
+                "action": "deploy",
+                "domain": "military",
+                "instrument": "unclos nato arctic council",
+            }
+        ]
         boosts = _extract_structured_boosts(actions)
         for dim, val in boosts.items():
             assert val <= 0.15 + 1e-9, f"action boost for {dim}={val} > 0.15"

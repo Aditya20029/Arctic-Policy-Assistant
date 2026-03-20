@@ -13,7 +13,9 @@ from collections import OrderedDict
 
 log = logging.getLogger(__name__)
 
-_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()  # value is JSON-serialized string
+_cache: OrderedDict[str, tuple[float, str]] = (
+    OrderedDict()
+)  # value is JSON-serialized string
 _lock = threading.Lock()
 
 # Defaults — override via environment or config

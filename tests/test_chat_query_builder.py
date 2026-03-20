@@ -13,31 +13,43 @@ class TestLegalQueries:
     """Precise legal queries → 1 query, recency_weight=0.0."""
 
     def test_unclos_article(self):
-        qt, queries, rw = build_chat_queries("What is Russia's continental shelf claim under UNCLOS Article 76?")
+        qt, queries, rw = build_chat_queries(
+            "What is Russia's continental shelf claim under UNCLOS Article 76?"
+        )
         assert qt == ChatQueryType.PRECISE_LEGAL
         assert len(queries) == 1
         assert rw == 0.0
 
     def test_svalbard_treaty(self):
-        qt, queries, rw = build_chat_queries("Does the Svalbard Treaty grant equal access to fisheries?")
+        qt, queries, rw = build_chat_queries(
+            "Does the Svalbard Treaty grant equal access to fisheries?"
+        )
         assert qt == ChatQueryType.PRECISE_LEGAL
         assert rw == 0.0
 
     def test_polar_code(self):
-        qt, queries, rw = build_chat_queries("How does the Polar Code affect shipping in the Northern Sea Route?")
+        qt, queries, rw = build_chat_queries(
+            "How does the Polar Code affect shipping in the Northern Sea Route?"
+        )
         assert qt == ChatQueryType.PRECISE_LEGAL
         assert rw == 0.0
 
     def test_eez(self):
-        qt, queries, rw = build_chat_queries("What are Norway's exclusive economic zone boundaries in the Arctic?")
+        qt, queries, rw = build_chat_queries(
+            "What are Norway's exclusive economic zone boundaries in the Arctic?"
+        )
         assert qt == ChatQueryType.PRECISE_LEGAL
 
     def test_ilo_169(self):
-        qt, queries, rw = build_chat_queries("How does ILO 169 apply to Sámi land rights?")
+        qt, queries, rw = build_chat_queries(
+            "How does ILO 169 apply to Sámi land rights?"
+        )
         assert qt == ChatQueryType.PRECISE_LEGAL
 
     def test_continental_shelf(self):
-        qt, queries, rw = build_chat_queries("What is the continental shelf submission process for Denmark?")
+        qt, queries, rw = build_chat_queries(
+            "What is the continental shelf submission process for Denmark?"
+        )
         assert qt == ChatQueryType.PRECISE_LEGAL
 
 
@@ -55,12 +67,16 @@ class TestComparisonQueries:
         assert rw == RECENCY_WEIGHTS[ChatQueryType.COMPARISON]
 
     def test_compare_with_countries_in_text(self):
-        qt, queries, rw = build_chat_queries("How do US and Russia differ in their Arctic shipping policies?")
+        qt, queries, rw = build_chat_queries(
+            "How do US and Russia differ in their Arctic shipping policies?"
+        )
         assert qt == ChatQueryType.COMPARISON
         assert len(queries) >= 2
 
     def test_vs_with_countries(self):
-        qt, queries, rw = build_chat_queries("Norway vs Denmark on Svalbard fishing rights")
+        qt, queries, rw = build_chat_queries(
+            "Norway vs Denmark on Svalbard fishing rights"
+        )
         # Should detect comparison + countries
         # Note: "fishing rights" might also trigger legal
         # Legal takes priority in the cascade, which is correct
@@ -77,22 +93,30 @@ class TestFactualQueries:
     """Factual questions → 1 query, default recency."""
 
     def test_how_many(self):
-        qt, queries, rw = build_chat_queries("How many icebreakers does Russia operate?")
+        qt, queries, rw = build_chat_queries(
+            "How many icebreakers does Russia operate?"
+        )
         assert qt == ChatQueryType.FACTUAL
         assert len(queries) == 1
 
     def test_when_did(self):
-        qt, queries, rw = build_chat_queries("When did Canada submit its continental shelf claim?")
+        qt, queries, rw = build_chat_queries(
+            "When did Canada submit its continental shelf claim?"
+        )
         # Could match legal or factual depending on cascade order
         # "continental shelf" triggers legal first
         assert qt in (ChatQueryType.PRECISE_LEGAL, ChatQueryType.FACTUAL)
 
     def test_who_is(self):
-        qt, queries, rw = build_chat_queries("Who is the current chair of the Arctic Council?")
+        qt, queries, rw = build_chat_queries(
+            "Who is the current chair of the Arctic Council?"
+        )
         assert qt == ChatQueryType.FACTUAL
 
     def test_how_long(self):
-        qt, queries, rw = build_chat_queries("How long is the Northern Sea Route compared to the Suez Canal route?")
+        qt, queries, rw = build_chat_queries(
+            "How long is the Northern Sea Route compared to the Suez Canal route?"
+        )
         assert qt == ChatQueryType.FACTUAL
 
 
@@ -100,7 +124,9 @@ class TestBroadPolicyQueries:
     """Broad policy questions → expand with country_filter."""
 
     def test_broad_no_filter(self):
-        qt, queries, rw = build_chat_queries("What are the main challenges for Arctic governance?")
+        qt, queries, rw = build_chat_queries(
+            "What are the main challenges for Arctic governance?"
+        )
         assert qt == ChatQueryType.BROAD_POLICY
         assert len(queries) == 1
         assert rw == 0.15
@@ -176,7 +202,9 @@ class TestMergeChatAndCuratedQueries:
     """Tests for merge_chat_and_curated_queries()."""
 
     def test_no_curated_returns_chat_queries(self):
-        result = merge_chat_and_curated_queries(["raw query", "chat sub 1"], None, max_total=3)
+        result = merge_chat_and_curated_queries(
+            ["raw query", "chat sub 1"], None, max_total=3
+        )
         assert result[0] == "raw query"
         assert "chat sub 1" in result
         assert len(result) <= 3
@@ -188,7 +216,10 @@ class TestMergeChatAndCuratedQueries:
     def test_novel_curated_queries_added(self):
         result = merge_chat_and_curated_queries(
             ["Arctic shipping policy"],
-            ["Russia icebreaker fleet capabilities", "Norway maritime boundary disputes"],
+            [
+                "Russia icebreaker fleet capabilities",
+                "Norway maritime boundary disputes",
+            ],
             max_total=3,
         )
         assert result[0] == "Arctic shipping policy"
@@ -223,7 +254,12 @@ class TestMergeChatAndCuratedQueries:
     def test_max_cap_respected(self):
         result = merge_chat_and_curated_queries(
             ["raw query"],
-            ["sub 1 Norway policy", "sub 2 Russia defense", "sub 3 Canada Arctic", "sub 4 Denmark Greenland"],
+            [
+                "sub 1 Norway policy",
+                "sub 2 Russia defense",
+                "sub 3 Canada Arctic",
+                "sub 4 Denmark Greenland",
+            ],
             max_total=3,
         )
         assert len(result) <= 3

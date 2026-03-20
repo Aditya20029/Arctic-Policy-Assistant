@@ -116,7 +116,11 @@ async def _cohere_rerank(
             status = getattr(exc, "status_code", None)
             if status == 429 and attempt < 2:
                 delay = (2**attempt) + random.uniform(0, 0.5)
-                log.warning("Cohere rerank rate-limited (attempt %d/3), retrying in %.1fs", attempt + 1, delay)
+                log.warning(
+                    "Cohere rerank rate-limited (attempt %d/3), retrying in %.1fs",
+                    attempt + 1,
+                    delay,
+                )
                 await asyncio.sleep(delay)
                 continue
             raise
@@ -133,7 +137,10 @@ RERANK_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "index": {"type": "integer"},
-                    "relevance": {"type": "number", "description": "0.0-1.0 relevance score"},
+                    "relevance": {
+                        "type": "number",
+                        "description": "0.0-1.0 relevance score",
+                    },
                 },
                 "required": ["index", "relevance"],
                 "additionalProperties": False,
@@ -288,7 +295,9 @@ def _deduplicate_chunks(
 
     # Build deduplicated list: keep representatives (longest text wins)
     deduped: list[Chunk] = []
-    dedup_index_map: dict[int, int] = {}  # deduped_index → original_index (representative)
+    dedup_index_map: dict[
+        int, int
+    ] = {}  # deduped_index → original_index (representative)
 
     for i, c in enumerate(chunks):
         if i not in merged_into:
@@ -367,7 +376,9 @@ def _enforce_entity_diversity(
         # Find best-scoring chunks for this entity NOT already in ranked list
         candidates = []
         for orig_i, chunk in enumerate(original_chunks):
-            if id(chunk) not in ranked_set and _chunk_covers(chunk.text, entity_aliases[entity]):
+            if id(chunk) not in ranked_set and _chunk_covers(
+                chunk.text, entity_aliases[entity]
+            ):
                 candidates.append((orig_i, chunk, score_map.get(orig_i, 0.0)))
 
         # Sort by score descending, promote up to deficit
@@ -377,7 +388,10 @@ def _enforce_entity_diversity(
             ranked_set.add(id(chunk))
 
     if promotions:
-        log.info("reranker: entity diversity promoted %d chunks for under-represented entities", len(promotions))
+        log.info(
+            "reranker: entity diversity promoted %d chunks for under-represented entities",
+            len(promotions),
+        )
         return ranked_chunks + promotions
 
     return ranked_chunks
@@ -387,7 +401,9 @@ def _enforce_entity_diversity(
 # Applied after LLM scoring, semantic dedup, and entity diversity enforcement.
 # Treaty sources get an elevated cap for legal_provision queries.
 
-_TREATY_DOC_TYPES = frozenset({"treaty_text", "statute_regulation", "convention", "treaty"})
+_TREATY_DOC_TYPES = frozenset(
+    {"treaty_text", "statute_regulation", "convention", "treaty"}
+)
 _TREATY_EXCEPTION_CAP = 5
 _TREATY_EXCEPTION_MIN_SCORE = 0.85
 
@@ -443,7 +459,10 @@ def _enforce_post_rerank_source_cap(
             # Treaty exception: tier1/tier2 treaty sources can keep more chunks
             # if their rerank score is high enough
             if doc_type in _TREATY_DOC_TYPES and tier is not None and tier <= 2:
-                if count < _TREATY_EXCEPTION_CAP and score >= _TREATY_EXCEPTION_MIN_SCORE:
+                if (
+                    count < _TREATY_EXCEPTION_CAP
+                    and score >= _TREATY_EXCEPTION_MIN_SCORE
+                ):
                     effective_cap = _TREATY_EXCEPTION_CAP
 
         if count < effective_cap:
@@ -476,7 +495,9 @@ def _enforce_post_rerank_source_cap(
     if truncation_events:
         total_dropped = sum(e["dropped"] for e in truncation_events)
         log.info(
-            "reranker: post-rerank source cap dropped %d chunks from %d sources", total_dropped, len(truncation_events)
+            "reranker: post-rerank source cap dropped %d chunks from %d sources",
+            total_dropped,
+            len(truncation_events),
         )
 
     return kept, truncation_events
@@ -535,11 +556,15 @@ async def rerank_chunks(
     # Try Cohere first if configured
     if RERANK_PROVIDER == "cohere" and COHERE_API_KEY:
         try:
-            dedup_score_map = await _cohere_rerank(query, deduped_chunks, top_n=len(deduped_chunks))
+            dedup_score_map = await _cohere_rerank(
+                query, deduped_chunks, top_n=len(deduped_chunks)
+            )
             rerank_provider_used = "cohere"
             log.info("reranker: Cohere scored %d chunks", len(dedup_score_map))
         except Exception as cohere_exc:
-            log.warning("reranker: Cohere failed (%s), falling back to LLM reranker", cohere_exc)
+            log.warning(
+                "reranker: Cohere failed (%s), falling back to LLM reranker", cohere_exc
+            )
             # Fall through to LLM path
 
     # LLM path (default, or fallback from Cohere)
@@ -594,7 +619,9 @@ async def rerank_chunks(
             try:
                 parsed = json.loads(raw)
             except json.JSONDecodeError:
-                log.warning("Reranker: LLM returned malformed JSON, returning original order")
+                log.warning(
+                    "Reranker: LLM returned malformed JSON, returning original order"
+                )
                 return pack
             scores_list = parsed.get("scores", [])
 
@@ -604,11 +631,13 @@ async def rerank_chunks(
                 if 0 <= idx < len(deduped_chunks):
                     dedup_score_map[idx] = _normalize_rerank_score(rel, "openai")
         except Exception as llm_exc:
-            log.warning("reranker: LLM fallback also failed (%s), preserving original order", llm_exc)
+            log.warning(
+                "reranker: LLM fallback also failed (%s), preserving original order",
+                llm_exc,
+            )
             return pack
 
     try:
-
         # ── Propagate scores back to original chunk indices ──
         # Build a mapping from original index to score
         # First, create reverse map: original_index → deduped_index
@@ -625,14 +654,21 @@ async def rerank_chunks(
                 # Find which dedup index the representative maps to
                 for di in range(len(deduped_chunks)):
                     if deduped_chunks[di] is original_chunks[merged_into_rep] or (
-                        deduped_chunks[di].chunk_id == original_chunks[merged_into_rep].chunk_id
+                        deduped_chunks[di].chunk_id
+                        == original_chunks[merged_into_rep].chunk_id
                     ):
                         original_to_dedup[orig_i] = di
                         break
                     # Also check if the best (longest) was picked
                     if merged_into_rep in merge_groups:
-                        best = max(merge_groups[merged_into_rep], key=lambda idx: len(original_chunks[idx].text))
-                        if deduped_chunks[di].chunk_id == original_chunks[best].chunk_id:
+                        best = max(
+                            merge_groups[merged_into_rep],
+                            key=lambda idx: len(original_chunks[idx].text),
+                        )
+                        if (
+                            deduped_chunks[di].chunk_id
+                            == original_chunks[best].chunk_id
+                        ):
                             original_to_dedup[orig_i] = di
                             break
 
@@ -646,11 +682,16 @@ async def rerank_chunks(
             for orig_i in range(len(original_chunks)):
                 if orig_i in original_to_dedup:
                     # Merged chunk — inherit representative's score
-                    score_map[orig_i] = dedup_score_map.get(original_to_dedup[orig_i], 0.0)
+                    score_map[orig_i] = dedup_score_map.get(
+                        original_to_dedup[orig_i], 0.0
+                    )
                 else:
                     # Not merged — find its dedup index
                     for di in range(len(deduped_chunks)):
-                        if deduped_chunks[di].chunk_id == original_chunks[orig_i].chunk_id:
+                        if (
+                            deduped_chunks[di].chunk_id
+                            == original_chunks[orig_i].chunk_id
+                        ):
                             score_map[orig_i] = dedup_score_map.get(di, 0.0)
                             break
                     else:
@@ -691,7 +732,11 @@ async def rerank_chunks(
 
         # Prune chunks below score_threshold, but keep at least min_chunks_to_rerank
         if score_threshold > 0:
-            threshold_kept = [(orig_i, c) for orig_i, c in indexed if score_map.get(orig_i, 0.0) >= score_threshold]
+            threshold_kept = [
+                (orig_i, c)
+                for orig_i, c in indexed
+                if score_map.get(orig_i, 0.0) >= score_threshold
+            ]
             if len(threshold_kept) >= min_chunks_to_rerank:
                 reranked = [c for _, c in threshold_kept]
                 log.info(
@@ -721,7 +766,10 @@ async def rerank_chunks(
                 else:
                     _semantic_removed += 1
             if _semantic_removed:
-                log.info("reranker: semantic dedup removed %d near-duplicate chunks", _semantic_removed)
+                log.info(
+                    "reranker: semantic dedup removed %d near-duplicate chunks",
+                    _semantic_removed,
+                )
                 reranked = _deduped_reranked
 
         # ── Post-rerank per-source cap (MVP #3) ──
@@ -757,11 +805,15 @@ async def rerank_chunks(
         score_summary = [f"[{idx}] {score:.2f}" for idx, score in sorted_scores[:5]]
         if len(sorted_scores) > 5:
             score_summary.append("...")
-            score_summary.extend(f"[{idx}] {score:.2f}" for idx, score in sorted_scores[-3:])
+            score_summary.extend(
+                f"[{idx}] {score:.2f}" for idx, score in sorted_scores[-3:]
+            )
 
         # ── Grounding contract: compute must_cite_source_ids + must_cite_chunk_ids ──
         must_cite_source_ids: list[str] = []
-        must_cite_chunk_ids: list[str] = []  # Internal: for linter/verifier quotation enforcement
+        must_cite_chunk_ids: list[
+            str
+        ] = []  # Internal: for linter/verifier quotation enforcement
         if query_type == "legal_provision":
             # For legal queries: must cite top curated (primary) sources
             # Prefer sources identified as legal anchors by retrieval
@@ -807,7 +859,9 @@ async def rerank_chunks(
                 "post_rerank_max_per_src": post_rerank_max_per_src,
                 "post_rerank_truncation_events": truncation_events,
                 "post_rerank_truncated_sources": len(truncation_events),
-                "post_rerank_total_dropped": (_trunc_dropped := sum(e["dropped"] for e in truncation_events)),
+                "post_rerank_total_dropped": (
+                    _trunc_dropped := sum(e["dropped"] for e in truncation_events)
+                ),
                 "post_rerank_truncation_pressure": (
                     round(_trunc_dropped / (len(reranked) + _trunc_dropped), 3)
                     if (len(reranked) + _trunc_dropped) > 0

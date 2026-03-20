@@ -1,5 +1,5 @@
 """Tests for selective synonym expansion gating."""
-import pytest
+
 from app.query_expansion import (
     expand_query,
     selective_expand_query,
@@ -25,7 +25,9 @@ class TestExpandQuery:
 
     def test_expansion_cap(self):
         """Ensure expansion is capped at max_total_expansions unique entries."""
-        result = expand_query("NSR UNCLOS NATO FONOP EEZ CLCS BBNJ", max_total_expansions=5)
+        result = expand_query(
+            "NSR UNCLOS NATO FONOP EEZ CLCS BBNJ", max_total_expansions=5
+        )
         # The function caps unique expansions at 5, but each expansion can be
         # multi-word (e.g., "united nations convention on the law of the sea").
         # Verify the expanded result is longer than original but capped.
@@ -39,7 +41,8 @@ class TestSelectiveExpansion:
     def test_no_db_falls_back_to_expand(self):
         """With no DB, should fall back to regular expansion."""
         result, info = selective_expand_query(
-            "Russia NSR shipping", "/nonexistent.db",
+            "Russia NSR shipping",
+            "/nonexistent.db",
         )
         # Should still get expansion terms
         assert info["synonyms_applied"] or info["reason"] == "probe_failed"
@@ -47,7 +50,8 @@ class TestSelectiveExpansion:
     def test_no_anchors_always_expands(self):
         """Query with no country/instrument tokens should always expand."""
         result, info = selective_expand_query(
-            "shipping routes winter navigation", "/nonexistent.db",
+            "shipping routes winter navigation",
+            "/nonexistent.db",
         )
         assert info["reason"] in ("no_anchors_to_probe", "probe_failed")
 
@@ -66,6 +70,7 @@ class TestAutoThesaurusLoading:
     def test_missing_file_returns_empty(self):
         """If auto_thesaurus.json doesn't exist, should return empty dict."""
         import app.query_expansion as qe
+
         qe._auto_thesaurus = {}  # Reset cache
         # The function should handle missing file gracefully
         result = _load_auto_thesaurus()

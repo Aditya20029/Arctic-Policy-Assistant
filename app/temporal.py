@@ -25,8 +25,12 @@ _MONTH_NAMES = (
 
 # "January 2024", "March 15, 2024", "2024-03-15", "15 March 2024"
 _DATE_PATTERNS = [
-    re.compile(rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b", re.I),  # 15 March 2024
-    re.compile(rf"\b({_MONTH_NAMES})\s+(\d{{1,2}}),?\s+(\d{{4}})\b", re.I),  # March 15, 2024
+    re.compile(
+        rf"\b(\d{{1,2}})\s+({_MONTH_NAMES})\s+(\d{{4}})\b", re.I
+    ),  # 15 March 2024
+    re.compile(
+        rf"\b({_MONTH_NAMES})\s+(\d{{1,2}}),?\s+(\d{{4}})\b", re.I
+    ),  # March 15, 2024
     re.compile(rf"\b({_MONTH_NAMES})\s+(\d{{4}})\b", re.I),  # March 2024
     re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"),  # 2024-03-15
     re.compile(r"\b(\d{4})\b"),  # bare year (only 1900-2099)
@@ -35,7 +39,10 @@ _DATE_PATTERNS = [
 # Relative time references
 _RELATIVE_PATTERNS = [
     (re.compile(r"\b(last|past)\s+(week|month|year|quarter)\b", re.I), "relative_past"),
-    (re.compile(r"\b(next|upcoming|coming)\s+(week|month|year|quarter)\b", re.I), "relative_future"),
+    (
+        re.compile(r"\b(next|upcoming|coming)\s+(week|month|year|quarter)\b", re.I),
+        "relative_future",
+    ),
     (re.compile(r"\b(recently|recent)\b", re.I), "relative_recent"),
     (re.compile(r"\b(currently|ongoing|now)\b", re.I), "relative_present"),
 ]
@@ -174,7 +181,9 @@ def extract_dates(text: str, source: str = "scenario") -> list[DateReference]:
             key = str(year)
             if key not in seen:
                 seen.add(key)
-                refs.append(DateReference(m.group(0), datetime(year, 1, 1), "year", source))
+                refs.append(
+                    DateReference(m.group(0), datetime(year, 1, 1), "year", source)
+                )
 
     refs.sort(key=lambda r: r.date)
     return refs
@@ -456,7 +465,7 @@ def analyze_temporal_context(
                     "date": now.isoformat()[:10],
                     "precision": "relative",
                     "type": "relative_reference",
-                    "label": f"Scenario uses relative time: \"{ref['text']}\"",
+                    "label": f'Scenario uses relative time: "{ref["text"]}"',
                     "source": "scenario",
                 }
             )

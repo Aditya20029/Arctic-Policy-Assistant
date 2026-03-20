@@ -86,7 +86,8 @@ def load_checkpoint(run_id: str) -> dict | None:
     with _ckpt_lock:
         conn = _get_conn()
         row = conn.execute(
-            "SELECT stage, state_json, updated_at FROM checkpoints WHERE run_id = ?", (run_id,)
+            "SELECT stage, state_json, updated_at FROM checkpoints WHERE run_id = ?",
+            (run_id,),
         ).fetchone()
     if not row:
         return None
@@ -117,7 +118,8 @@ def list_resumable_runs(max_age_hours: float = 1.0) -> list[dict]:
     with _ckpt_lock:
         conn = _get_conn()
         rows = conn.execute(
-            "SELECT run_id, stage, updated_at FROM checkpoints WHERE updated_at > ? ORDER BY updated_at DESC", (cutoff,)
+            "SELECT run_id, stage, updated_at FROM checkpoints WHERE updated_at > ? ORDER BY updated_at DESC",
+            (cutoff,),
         ).fetchall()
     return [{"run_id": r[0], "stage": r[1], "updated_at": r[2]} for r in rows]
 

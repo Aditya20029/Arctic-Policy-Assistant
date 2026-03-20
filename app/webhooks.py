@@ -81,7 +81,7 @@ def _get_con() -> sqlite3.Connection:
 
 def _validate_webhook_url(url: str) -> None:
     """Block webhook URLs targeting internal/private networks (SSRF protection)."""
-    import socket
+    import socket  # noqa: F811 — local import for lazy loading
 
     parsed = urlparse(url)
     hostname = parsed.hostname or ""
@@ -92,7 +92,9 @@ def _validate_webhook_url(url: str) -> None:
     # Block common internal hostnames
     blocked_hosts = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"}
     if hostname.lower() in blocked_hosts:
-        raise ValueError("Webhook URL must not point to localhost or loopback addresses")
+        raise ValueError(
+            "Webhook URL must not point to localhost or loopback addresses"
+        )
 
     # Block AWS/GCP metadata endpoints
     if hostname in ("169.254.169.254", "metadata.google.internal"):
@@ -101,7 +103,9 @@ def _validate_webhook_url(url: str) -> None:
     # Resolve hostname to IP and validate all results against private ranges.
     # This prevents DNS rebinding / SSRF via hostnames that resolve to internal IPs.
     try:
-        addrinfos = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+        addrinfos = socket.getaddrinfo(
+            hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM
+        )
     except socket.gaierror:
         raise ValueError(f"Webhook URL hostname could not be resolved: {hostname}")
 
@@ -140,7 +144,14 @@ def register_webhook(
     con.execute(
         """INSERT INTO webhooks(webhook_id, url, secret, events, active, description, created_at)
            VALUES(?, ?, ?, ?, 1, ?, ?)""",
-        (webhook_id, url, secret, json.dumps(valid_events), description, datetime.now().isoformat()[:19]),
+        (
+            webhook_id,
+            url,
+            secret,
+            json.dumps(valid_events),
+            description,
+            datetime.now().isoformat()[:19],
+        ),
     )
     con.commit()
 
@@ -215,7 +226,10 @@ def get_webhook(webhook_id: str, *, include_secret: bool = False) -> dict | None
 
 
 def update_webhook(
-    webhook_id: str, active: bool | None = None, events: list[str] | None = None, url: str | None = None
+    webhook_id: str,
+    active: bool | None = None,
+    events: list[str] | None = None,
+    url: str | None = None,
 ) -> bool:
     """Update webhook settings."""
     if not os.path.exists(OPS_DB_PATH):
@@ -242,7 +256,9 @@ def update_webhook(
         # Build query from static column names only (no user input in SQL structure)
         set_clause = ", ".join(updates)
         params.append(webhook_id)
-        cur = con.execute(f"UPDATE webhooks SET {set_clause} WHERE webhook_id = ?", params)
+        cur = con.execute(
+            f"UPDATE webhooks SET {set_clause} WHERE webhook_id = ?", params
+        )
         con.commit()
         return cur.rowcount > 0
     except Exception as e:
@@ -316,7 +332,9 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
             webhook_id = hook["webhook_id"]
             try:
                 # Look up secret (include_secret=True needed for HMAC signing)
-                full_hook = await asyncio.to_thread(get_webhook, webhook_id, include_secret=True)
+                full_hook = await asyncio.to_thread(
+                    get_webhook, webhook_id, include_secret=True
+                )
                 secret = full_hook.get("secret", "") if full_hook else ""
 
                 headers = {
@@ -325,18 +343,35 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
                     "X-Webhook-Id": webhook_id,
                 }
                 if secret:
-                    headers["X-Webhook-Signature"] = f"sha256={_sign_payload(body, secret)}"
+                    headers["X-Webhook-Signature"] = (
+                        f"sha256={_sign_payload(body, secret)}"
+                    )
 
                 resp = await client.post(hook["url"], content=body, headers=headers)
 
                 # Update trigger stats
-                await asyncio.to_thread(_sync_update_trigger, webhook_id, resp.status_code)
+                await asyncio.to_thread(
+                    _sync_update_trigger, webhook_id, resp.status_code
+                )
 
-                results.append({"webhook_id": webhook_id, "status_code": resp.status_code, "error": None})
-                log.info("webhook: dispatched %s to %s -> %d", event_type, hook["url"], resp.status_code)
+                results.append(
+                    {
+                        "webhook_id": webhook_id,
+                        "status_code": resp.status_code,
+                        "error": None,
+                    }
+                )
+                log.info(
+                    "webhook: dispatched %s to %s -> %d",
+                    event_type,
+                    hook["url"],
+                    resp.status_code,
+                )
 
             except Exception as e:
-                results.append({"webhook_id": webhook_id, "status_code": None, "error": str(e)})
+                results.append(
+                    {"webhook_id": webhook_id, "status_code": None, "error": str(e)}
+                )
                 log.warning("webhook: dispatch failed for %s: %s", webhook_id, e)
 
     return results
@@ -346,7 +381,11 @@ async def send_test(webhook_id: str) -> dict:
     """Send a test.ping directly to a specific webhook, bypassing event-type filtering."""
     hook = await asyncio.to_thread(get_webhook, webhook_id, include_secret=True)
     if not hook:
-        return {"webhook_id": webhook_id, "status_code": None, "error": "Webhook not found"}
+        return {
+            "webhook_id": webhook_id,
+            "status_code": None,
+            "error": "Webhook not found",
+        }
 
     body = json.dumps(
         {
@@ -372,7 +411,11 @@ async def send_test(webhook_id: str) -> dict:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(hook["url"], content=body, headers=headers)
-        return {"webhook_id": webhook_id, "status_code": resp.status_code, "error": None}
+        return {
+            "webhook_id": webhook_id,
+            "status_code": resp.status_code,
+            "error": None,
+        }
     except Exception as e:
         return {"webhook_id": webhook_id, "status_code": None, "error": str(e)}
 
@@ -380,11 +423,29 @@ async def send_test(webhook_id: str) -> dict:
 def get_event_types() -> list[dict]:
     """Return all available webhook event types with descriptions."""
     return [
-        {"event": "analysis.complete", "description": "Fired when a scenario analysis completes successfully"},
-        {"event": "analysis.failed", "description": "Fired when a scenario analysis fails"},
-        {"event": "recompose.complete", "description": "Fired when a persona recompose completes"},
-        {"event": "compare.complete", "description": "Fired when a scenario comparison completes"},
+        {
+            "event": "analysis.complete",
+            "description": "Fired when a scenario analysis completes successfully",
+        },
+        {
+            "event": "analysis.failed",
+            "description": "Fired when a scenario analysis fails",
+        },
+        {
+            "event": "recompose.complete",
+            "description": "Fired when a persona recompose completes",
+        },
+        {
+            "event": "compare.complete",
+            "description": "Fired when a scenario comparison completes",
+        },
         {"event": "risk.high", "description": "Fired when analysis risk score >= 0.7"},
-        {"event": "risk.critical", "description": "Fired when analysis risk score >= 0.9"},
-        {"event": "test.ping", "description": "Used by the webhook test endpoint to verify delivery"},
+        {
+            "event": "risk.critical",
+            "description": "Fired when analysis risk score >= 0.9",
+        },
+        {
+            "event": "test.ping",
+            "description": "Used by the webhook test endpoint to verify delivery",
+        },
     ]

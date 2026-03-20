@@ -171,7 +171,12 @@ def fuse_web_rrf(
         )
         for c in sorted_chunks:
             sid = _canonicalize_source_id(
-                out_sources_map.get(c.source_id, Source(source_id=c.source_id, title="", canonical_url="", tier="web"))
+                out_sources_map.get(
+                    c.source_id,
+                    Source(
+                        source_id=c.source_id, title="", canonical_url="", tier="web"
+                    ),
+                )
             )
             if sid not in seen_sources:
                 seen_sources.add(sid)
@@ -205,7 +210,9 @@ def fuse_web_rrf(
     all_contribs: list[WebRRFContribution] = []
     # Track all sources and chunks across branches
     source_registry: dict[str, Source] = {}  # canonical_id → Source
-    source_chunks: dict[str, list[tuple[Chunk, float]]] = {}  # canonical_id → [(chunk, score)]
+    source_chunks: dict[
+        str, list[tuple[Chunk, float]]
+    ] = {}  # canonical_id → [(chunk, score)]
     source_branch_queries: dict[str, list[int]] = {}  # canonical_id → [q_idx, ...]
 
     for b in successful:
@@ -235,7 +242,9 @@ def fuse_web_rrf(
                 source_branch_queries[cid].append(b.q_idx)
 
         # Rank sources within this branch by best chunk score → assign rank
-        ranked_sources = sorted(source_best_score.items(), key=lambda x: x[1], reverse=True)
+        ranked_sources = sorted(
+            source_best_score.items(), key=lambda x: x[1], reverse=True
+        )
         q_weight = WEB_PRIMARY_WEIGHT if b.q_idx == 0 else WEB_SUB_WEIGHT
 
         for rank, (cid, _score) in enumerate(ranked_sources):
@@ -268,7 +277,9 @@ def fuse_web_rrf(
         fused_scores[cid] = sum(x.contrib for x in top)
 
     # 3. Rank sources by fused score, select one representative chunk per source
-    ranked_source_ids = sorted(fused_scores.keys(), key=lambda x: fused_scores[x], reverse=True)
+    ranked_source_ids = sorted(
+        fused_scores.keys(), key=lambda x: fused_scores[x], reverse=True
+    )
 
     out_chunks: list[Chunk] = []
     out_sources: list[Source] = []
@@ -284,10 +295,14 @@ def fuse_web_rrf(
         representative = chunk_candidates[0][0]
 
         # Collect all contributing chunk_ids for diagnostics
-        all_contributing_chunk_ids[cid] = list({c.chunk_id for c, _ in chunk_candidates})
+        all_contributing_chunk_ids[cid] = list(
+            {c.chunk_id for c, _ in chunk_candidates}
+        )
 
         # Attach fusion metadata to chunk
-        representative.location = dict(representative.location) if representative.location else {}
+        representative.location = (
+            dict(representative.location) if representative.location else {}
+        )
         query_ids = sorted(source_branch_queries.get(cid, []))
         representative.location["web_query_ids"] = query_ids
         representative.location["web_query_count"] = len(query_ids)
@@ -299,7 +314,9 @@ def fuse_web_rrf(
             out_sources.append(source_registry[cid])
 
     # 4. Build agreement diagnostics (top 5 by query count, then fused score)
-    multi_query_sources = {cid: ids for cid, ids in source_branch_queries.items() if len(ids) > 1}
+    multi_query_sources = {
+        cid: ids for cid, ids in source_branch_queries.items() if len(ids) > 1
+    }
     agreement_top5_items = sorted(
         multi_query_sources.items(),
         key=lambda x: (len(x[1]), fused_scores.get(x[0], 0.0)),

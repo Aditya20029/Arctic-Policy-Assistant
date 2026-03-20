@@ -29,7 +29,9 @@ _CASCADE_THRESHOLDS: dict[str, tuple[int, int, bool]] = {
 _DEFAULT_THRESHOLD = (2, 4, True)
 
 
-def _generate_scenario_queries(scenario_summary: str, actions: list[dict], countries: list[str]) -> list[str]:
+def _generate_scenario_queries(
+    scenario_summary: str, actions: list[dict], countries: list[str]
+) -> list[str]:
     """
     Generate multiple targeted queries from scenario to maximize web coverage.
     Each query is truncated to 390 chars (safety limit for search APIs).
@@ -49,53 +51,88 @@ def _generate_scenario_queries(scenario_summary: str, actions: list[dict], count
     # 3. Country-specific policy queries
     for country in countries[:3]:
         if country:
-            queries.append(f"{country} Arctic policy {safe_truncate(scenario_summary, 80)}")
+            queries.append(
+                f"{country} Arctic policy {safe_truncate(scenario_summary, 80)}"
+            )
 
     # 4. Domain-specific queries based on scenario keywords
     lower_summary = scenario_summary.lower()
 
     # Indigenous/consultation keywords
-    if any(term in lower_summary for term in ["sámediggi", "sami", "indigenous", "consultation", "community"]):
+    if any(
+        term in lower_summary
+        for term in ["sámediggi", "sami", "indigenous", "consultation", "community"]
+    ):
         if "norway" in lower_summary or "Norway" in countries:
             queries.append("Norway Sámediggi consultation rights ILO 169 indigenous")
             queries.append("Sami parliament Norway military training land rights")
 
     # Military/defense keywords
-    if any(term in lower_summary for term in ["military", "training", "base", "defense", "troops", "rotational"]):
+    if any(
+        term in lower_summary
+        for term in ["military", "training", "base", "defense", "troops", "rotational"]
+    ):
         for country in countries[:2]:
             queries.append(f"{country} Arctic military cooperation requirements")
 
     # Environmental keywords
-    if any(term in lower_summary for term in ["environment", "climate", "emissions", "pollution", "carbon"]):
-        queries.append(f"Arctic environmental regulations shipping emissions {' '.join(countries[:2])}")
+    if any(
+        term in lower_summary
+        for term in ["environment", "climate", "emissions", "pollution", "carbon"]
+    ):
+        queries.append(
+            f"Arctic environmental regulations shipping emissions {' '.join(countries[:2])}"
+        )
         queries.append("IMO Arctic black carbon polar code shipping standards")
 
     # Maritime/shipping keywords
-    if any(term in lower_summary for term in ["shipping", "vessel", "maritime", "port", "navigation", "escort"]):
-        queries.append(f"Arctic maritime policy shipping regulations {' '.join(countries[:2])}")
+    if any(
+        term in lower_summary
+        for term in ["shipping", "vessel", "maritime", "port", "navigation", "escort"]
+    ):
+        queries.append(
+            f"Arctic maritime policy shipping regulations {' '.join(countries[:2])}"
+        )
 
     # Security/sabotage keywords
-    if any(term in lower_summary for term in ["sabotage", "cable", "infrastructure", "critical"]):
+    if any(
+        term in lower_summary
+        for term in ["sabotage", "cable", "infrastructure", "critical"]
+    ):
         queries.append("Arctic undersea cable infrastructure protection NATO")
-        queries.append("critical infrastructure sabotage investigation international law")
+        queries.append(
+            "critical infrastructure sabotage investigation international law"
+        )
 
     # Interference/jamming keywords
-    if any(term in lower_summary for term in ["gps", "gnss", "interference", "jamming", "disruption"]):
+    if any(
+        term in lower_summary
+        for term in ["gps", "gnss", "interference", "jamming", "disruption"]
+    ):
         queries.append("GPS GNSS interference Arctic Norway aviation shipping")
         queries.append("electronic warfare jamming international law response")
 
     # Fishing/enforcement keywords
-    if any(term in lower_summary for term in ["fishing", "fisheries", "detention", "enforcement"]):
+    if any(
+        term in lower_summary
+        for term in ["fishing", "fisheries", "detention", "enforcement"]
+    ):
         queries.append("Arctic fishing enforcement maritime boundary disputes")
         queries.append("Norway Russia fishing rights Barents Sea enforcement")
 
     # Sanctions/trade keywords
-    if any(term in lower_summary for term in ["sanctions", "transshipment", "cargo", "port"]):
+    if any(
+        term in lower_summary
+        for term in ["sanctions", "transshipment", "cargo", "port"]
+    ):
         queries.append("Russia sanctions enforcement Arctic shipping transshipment")
         queries.append("port state control sanctions compliance Norway")
 
     # Espionage/research keywords
-    if any(term in lower_summary for term in ["espionage", "research", "scientific", "openness"]):
+    if any(
+        term in lower_summary
+        for term in ["espionage", "research", "scientific", "openness"]
+    ):
         queries.append("Arctic research security espionage scientific cooperation")
 
     # SAR/search and rescue
@@ -103,7 +140,10 @@ def _generate_scenario_queries(scenario_summary: str, actions: list[dict], count
         queries.append("Arctic search and rescue SAR agreement cooperation")
 
     # Diplomacy/exclusion
-    if any(term in lower_summary for term in ["working group", "excludes", "exclude", "council"]):
+    if any(
+        term in lower_summary
+        for term in ["working group", "excludes", "exclude", "council"]
+    ):
         queries.append("Arctic Council working group Russia exclusion cooperation")
 
     # Remove duplicates while preserving order, truncate to search API limit
@@ -168,7 +208,9 @@ async def _cascading_main_search(
     Returns (pack, cascade_diagnostics).
     """
     tiered = load_tiered_allowlist()
-    min_tier1, min_combined, allow_pass_c_authority = _CASCADE_THRESHOLDS.get(query_type or "", _DEFAULT_THRESHOLD)
+    min_tier1, min_combined, allow_pass_c_authority = _CASCADE_THRESHOLDS.get(
+        query_type or "", _DEFAULT_THRESHOLD
+    )
     is_legal = query_type == "legal_provision"
     is_news = query_type == "news"
 
@@ -305,7 +347,9 @@ async def _cascading_main_search(
             else:
                 combined_pack = pass_c
 
-            cascade_diag["cascade_reason"] = "news_query" if is_news else "all_tiers_searched"
+            cascade_diag["cascade_reason"] = (
+                "news_query" if is_news else "all_tiers_searched"
+            )
             log.info(
                 "  ├ Cascade[C]: %d unrestricted sources added (%d total, authority_eligible=%s)",
                 len(pass_c.sources),
@@ -317,7 +361,10 @@ async def _cascading_main_search(
         cascade_diag["total_api_calls"] += 1
         log.info("  ├ Cascade[C] failed: %s: %s", type(e).__name__, e)
 
-    if not cascade_diag["cascade_reason"] or cascade_diag["cascade_reason"] == "pending":
+    if (
+        not cascade_diag["cascade_reason"]
+        or cascade_diag["cascade_reason"] == "pending"
+    ):
         cascade_diag["cascade_reason"] = "exhausted"
 
     return combined_pack, cascade_diag
@@ -344,7 +391,11 @@ async def multi_query_web_search(
         query_type: "legal_provision" | "policy_position" | "factual" | "news" | None
     """
     queries = _generate_scenario_queries(scenario_summary, actions, countries)
-    log.info("  ├ Multi-query: %d queries generated (query_type=%s)", len(queries), query_type)
+    log.info(
+        "  ├ Multi-query: %d queries generated (query_type=%s)",
+        len(queries),
+        query_type,
+    )
 
     async def _supplementary_search(query: str, idx: int) -> EvidencePack | None:
         """Supplementary queries: unrestricted, fast."""
@@ -371,7 +422,11 @@ async def multi_query_web_search(
     cascade_task_idx = None
     if queries:
         cascade_task_idx = 0
-        tasks.append(_cascading_main_search(queries[0], allowed_domains, api_key, query_type, country_filter))
+        tasks.append(
+            _cascading_main_search(
+                queries[0], allowed_domains, api_key, query_type, country_filter
+            )
+        )
     for i, q in enumerate(queries[1:], start=1):
         tasks.append(_supplementary_search(q, i))
 

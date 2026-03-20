@@ -42,7 +42,9 @@ _INLINE_CITATION_RE = re.compile(
     re.IGNORECASE,
 )
 _MULTI_CITATION_RE = re.compile(
-    r'["\u201c\u201d].{10,120}["\u201c\u201d].{0,60};' r".{5,150}" r'["\u201c\u201d].{10,120}["\u201c\u201d]',
+    r'["\u201c\u201d].{10,120}["\u201c\u201d].{0,60};'
+    r".{5,150}"
+    r'["\u201c\u201d].{10,120}["\u201c\u201d]',
     re.IGNORECASE,
 )
 _ANALYTICAL_PROSE_RE = re.compile(
@@ -327,23 +329,122 @@ _QUERY_EXPANSIONS = {
     ],
     "delay": ["delay", "postpone", "consultation", "review", "reconsider", "pause"],
     "formal": ["formal", "official", "consultation", "procedure", "process", "rights"],
-    "training": ["training", "military", "exercise", "deployment", "base", "access", "rotational"],
+    "training": [
+        "training",
+        "military",
+        "exercise",
+        "deployment",
+        "base",
+        "access",
+        "rotational",
+    ],
     "access": ["access", "rights", "permission", "entry", "use", "territory"],
     # Enforcement terms
-    "enforcement": ["enforcement", "patrol", "inspection", "detention", "arrest", "prosecution", "investigation"],
-    "sanctions": ["sanctions", "enforcement", "penalties", "compliance", "violations", "evasion", "Treasury", "OFAC"],
-    "detention": ["detention", "arrest", "enforcement", "Coast Guard", "police", "patrol", "inspection"],
+    "enforcement": [
+        "enforcement",
+        "patrol",
+        "inspection",
+        "detention",
+        "arrest",
+        "prosecution",
+        "investigation",
+    ],
+    "sanctions": [
+        "sanctions",
+        "enforcement",
+        "penalties",
+        "compliance",
+        "violations",
+        "evasion",
+        "Treasury",
+        "OFAC",
+    ],
+    "detention": [
+        "detention",
+        "arrest",
+        "enforcement",
+        "Coast Guard",
+        "police",
+        "patrol",
+        "inspection",
+    ],
     # Security terms
-    "sabotage": ["sabotage", "attack", "security", "infrastructure", "critical", "investigation", "threat", "DHS"],
-    "espionage": ["espionage", "intelligence", "surveillance", "security", "threat", "investigation"],
-    "interference": ["interference", "jamming", "disruption", "GPS", "GNSS", "navigation", "security", "DHS"],
+    "sabotage": [
+        "sabotage",
+        "attack",
+        "security",
+        "infrastructure",
+        "critical",
+        "investigation",
+        "threat",
+        "DHS",
+    ],
+    "espionage": [
+        "espionage",
+        "intelligence",
+        "surveillance",
+        "security",
+        "threat",
+        "investigation",
+    ],
+    "interference": [
+        "interference",
+        "jamming",
+        "disruption",
+        "GPS",
+        "GNSS",
+        "navigation",
+        "security",
+        "DHS",
+    ],
     # Maritime/shipping
-    "vessel": ["vessel", "ship", "maritime", "shipping", "Coast Guard", "patrol", "inspection", "navigation"],
-    "shipping": ["shipping", "maritime", "vessel", "commercial", "operator", "transit", "Commerce"],
-    "fishing": ["fishing", "fisheries", "vessel", "quota", "stock", "enforcement", "patrol"],
+    "vessel": [
+        "vessel",
+        "ship",
+        "maritime",
+        "shipping",
+        "Coast Guard",
+        "patrol",
+        "inspection",
+        "navigation",
+    ],
+    "shipping": [
+        "shipping",
+        "maritime",
+        "vessel",
+        "commercial",
+        "operator",
+        "transit",
+        "Commerce",
+    ],
+    "fishing": [
+        "fishing",
+        "fisheries",
+        "vessel",
+        "quota",
+        "stock",
+        "enforcement",
+        "patrol",
+    ],
     # Legal/Justice
-    "investigation": ["investigation", "enforcement", "police", "prosecution", "Justice", "legal", "authority"],
-    "legal": ["legal", "Justice", "law", "enforcement", "prosecution", "authority", "court"],
+    "investigation": [
+        "investigation",
+        "enforcement",
+        "police",
+        "prosecution",
+        "Justice",
+        "legal",
+        "authority",
+    ],
+    "legal": [
+        "legal",
+        "Justice",
+        "law",
+        "enforcement",
+        "prosecution",
+        "authority",
+        "court",
+    ],
 }
 
 # Agency-specific keywords for boosting
@@ -359,8 +460,25 @@ _AGENCY_KEYWORDS = {
         "cybersecurity",
         "TSA",
     ],
-    "Treasury": ["sanctions", "financial", "enforcement", "OFAC", "money", "laundering", "evasion"],
-    "Commerce": ["shipping", "operator", "commercial", "trade", "economic", "burden", "impact", "industry"],
+    "Treasury": [
+        "sanctions",
+        "financial",
+        "enforcement",
+        "OFAC",
+        "money",
+        "laundering",
+        "evasion",
+    ],
+    "Commerce": [
+        "shipping",
+        "operator",
+        "commercial",
+        "trade",
+        "economic",
+        "burden",
+        "impact",
+        "industry",
+    ],
     "Sámediggi": [
         "Sami",
         "Sámi",
@@ -377,8 +495,22 @@ _AGENCY_KEYWORDS = {
         "protection",
         "parliament",
     ],
-    "Ministry of Justice": ["legal", "enforcement", "investigation", "police", "prosecution", "law"],
-    "Norwegian Coast Guard": ["maritime", "patrol", "vessel", "inspection", "fisheries", "enforcement"],
+    "Ministry of Justice": [
+        "legal",
+        "enforcement",
+        "investigation",
+        "police",
+        "prosecution",
+        "law",
+    ],
+    "Norwegian Coast Guard": [
+        "maritime",
+        "patrol",
+        "vessel",
+        "inspection",
+        "fisheries",
+        "enforcement",
+    ],
     "Coast Guard": ["maritime", "patrol", "vessel", "inspection", "SAR", "enforcement"],
 }
 
@@ -458,7 +590,9 @@ def _build_boosted_fts_query(query: str) -> str:
     return " OR ".join(quoted)
 
 
-def _objective_vector_search(con, query: str, countries: List[str] | None, k: int) -> Dict[str, float]:
+def _objective_vector_search(
+    con, query: str, countries: List[str] | None, k: int
+) -> Dict[str, float]:
     """Semantic vector search over objective_embeddings. Returns {objective_id: score}."""
     import struct
     import numpy as np
@@ -497,7 +631,9 @@ def _objective_vector_search(con, query: str, countries: List[str] | None, k: in
                 [c.strip() for c in countries],
             ).fetchall()
         else:
-            rows = con.execute("SELECT objective_id, embedding FROM objective_embeddings").fetchall()
+            rows = con.execute(
+                "SELECT objective_id, embedding FROM objective_embeddings"
+            ).fetchall()
     finally:
         con.row_factory = saved_factory
 
@@ -536,7 +672,9 @@ def retrieve_objectives(
 
     expanded = _expand_query(query)
     fts_query = _build_boosted_fts_query(expanded)
-    log.debug("retrieve_objectives: fts_query_len=%d, countries=%s", len(fts_query), countries)
+    log.debug(
+        "retrieve_objectives: fts_query_len=%d, countries=%s", len(fts_query), countries
+    )
 
     fetch_k = min(k * 3, 60)
 
@@ -610,7 +748,9 @@ def retrieve_objectives(
         # Sort by RRF score and take top-k
         ranked = sorted(rrf_scores.items(), key=lambda x: -x[1])[:k]
 
-        vec_only_count = sum(1 for oid, _ in ranked if oid not in {r["objective_id"] for r in fts_rows})
+        vec_only_count = sum(
+            1 for oid, _ in ranked if oid not in {r["objective_id"] for r in fts_rows}
+        )
         log.info(
             "retrieve_objectives: fts=%d vec=%d rrf_merged=%d vec_only=%d",
             len(fts_rows),
@@ -620,7 +760,9 @@ def retrieve_objectives(
         )
 
     except Exception as e:
-        log.error("retrieve_objectives failed: %s | fts_query_len=%d", e, len(fts_query))
+        log.error(
+            "retrieve_objectives failed: %s | fts_query_len=%d", e, len(fts_query)
+        )
         return []
 
     results = []
@@ -650,7 +792,11 @@ def retrieve_objectives(
             )
         )
     if _low_quality or _contaminated:
-        log.info("retrieve_objectives: filtered %d low-quality, %d contaminated", _low_quality, _contaminated)
+        log.info(
+            "retrieve_objectives: filtered %d low-quality, %d contaminated",
+            _low_quality,
+            _contaminated,
+        )
     return results
 
 

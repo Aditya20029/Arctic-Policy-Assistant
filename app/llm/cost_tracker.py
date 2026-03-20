@@ -50,11 +50,16 @@ def _record_daily_cost(cost: float, model: str) -> None:
         _daily_cost_usd += cost
         LLM_DAILY_COST_USD.set(_daily_cost_usd)
 
-        if DAILY_COST_ALERT_USD > 0 and _daily_cost_usd >= DAILY_COST_ALERT_USD and not _daily_threshold_fired:
+        if (
+            DAILY_COST_ALERT_USD > 0
+            and _daily_cost_usd >= DAILY_COST_ALERT_USD
+            and not _daily_threshold_fired
+        ):
             _daily_threshold_fired = True
             LLM_COST_THRESHOLD_EXCEEDED.inc()
             _cost_log.warning(
-                "COST ALERT: Daily LLM spend $%.4f has exceeded threshold $%.2f " "(model=%s triggered the crossing)",
+                "COST ALERT: Daily LLM spend $%.4f has exceeded threshold $%.2f "
+                "(model=%s triggered the crossing)",
                 _daily_cost_usd,
                 DAILY_COST_ALERT_USD,
                 model,
@@ -100,7 +105,9 @@ class CostTracker:
 
     def record(self, model: str, input_tokens: int, output_tokens: int):
         if model not in _PRICING:
-            _cost_log.warning("Unknown model '%s' for cost tracking, using default pricing", model)
+            _cost_log.warning(
+                "Unknown model '%s' for cost tracking, using default pricing", model
+            )
         in_price, out_price = _PRICING.get(model, (1.0, 4.0))
         cost = (input_tokens * in_price + output_tokens * out_price) / 1_000_000
         self._total_input_tokens += input_tokens
@@ -134,7 +141,9 @@ class CostTracker:
 
 
 # Per-request tracker using contextvars (async-safe, unlike threading.local)
-_tracker_var: contextvars.ContextVar[CostTracker] = contextvars.ContextVar("cost_tracker")
+_tracker_var: contextvars.ContextVar[CostTracker] = contextvars.ContextVar(
+    "cost_tracker"
+)
 
 
 def get_tracker() -> CostTracker:

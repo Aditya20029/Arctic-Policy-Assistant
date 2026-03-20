@@ -18,7 +18,13 @@ from app.llm.client import (
 )
 
 log = logging.getLogger(__name__)
-from app.text_utils import sanitize_chunk, sanitize_text, is_garbled, safe_truncate, sanitize_prompt_field
+from app.text_utils import (
+    sanitize_chunk,
+    sanitize_text,
+    is_garbled,
+    safe_truncate,
+    sanitize_prompt_field,
+)
 from app.config import EVALUATOR_REASONING_EFFORT
 
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
@@ -49,7 +55,13 @@ EVAL_SCHEMA = {
                     "objective_id": {"type": "string"},
                     "verdict": {
                         "type": "string",
-                        "enum": ["SATISFIED", "CONSISTENT_WITH", "CONFLICT", "NOT_RELEVANT", "INSUFFICIENT_EVIDENCE"],
+                        "enum": [
+                            "SATISFIED",
+                            "CONSISTENT_WITH",
+                            "CONFLICT",
+                            "NOT_RELEVANT",
+                            "INSUFFICIENT_EVIDENCE",
+                        ],
                     },
                     "confidence": {
                         "type": "number",
@@ -69,7 +81,14 @@ EVAL_SCHEMA = {
                         "description": "One sentence explaining the verdict.",
                     },
                 },
-                "required": ["objective_id", "verdict", "confidence", "evidence_quote", "citations", "reasoning"],
+                "required": [
+                    "objective_id",
+                    "verdict",
+                    "confidence",
+                    "evidence_quote",
+                    "citations",
+                    "reasoning",
+                ],
                 "additionalProperties": False,
             },
         },
@@ -180,7 +199,7 @@ def _build_eval_input(
     parts.append("ACTIONS:")
     for a in actions:
         parts.append(
-            f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}] in {_sanitize_prompt_field(a.get('location','?'), 200)}"
+            f"  - {_sanitize_prompt_field(a.get('actor', '?'), 200)}: {_sanitize_prompt_field(a.get('action', '?'), 500)} [{_sanitize_prompt_field(a.get('domain', ''), 100)}] in {_sanitize_prompt_field(a.get('location', '?'), 200)}"
         )
     parts.append("")
 
@@ -212,7 +231,9 @@ def _build_eval_input(
             # Phase 2.1: Add publisher_country if available
             _pub_country = c.get("publisher_country") or ""
             pub_tag = f"({_pub_country})" if _pub_country else ""
-            parts.append(f"  [{c['source_id']}{sec_tag}]{persp_tag}{class_tag}{pub_tag} {safe_truncate(clean, 1200)}")
+            parts.append(
+                f"  [{c['source_id']}{sec_tag}]{persp_tag}{class_tag}{pub_tag} {safe_truncate(clean, 1200)}"
+            )
     parts.append("")
 
     return "\n".join(parts)
@@ -238,7 +259,9 @@ async def evaluate_objectives(
         return [], [], 0  # type: ignore[return-value]
 
     client = get_openai_client(openai_key)
-    user_text = _build_eval_input(scenario_summary, actions, objectives, evidence_chunks)
+    user_text = _build_eval_input(
+        scenario_summary, actions, objectives, evidence_chunks
+    )
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -263,9 +286,14 @@ async def evaluate_objectives(
     record_usage(resp, model)
 
     # Truncation detection: check if response was cut off at token limit
-    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    _stop_reason = (
+        getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    )
     if _stop_reason == "length" or _stop_reason == "max_tokens":
-        log.warning("Evaluator response truncated at %d tokens — JSON may be incomplete", _MAX_EVAL_OUTPUT_TOKENS)
+        log.warning(
+            "Evaluator response truncated at %d tokens — JSON may be incomplete",
+            _MAX_EVAL_OUTPUT_TOKENS,
+        )
 
     raw = extract_response_text(resp)
     chain_of_thought = extract_reasoning(resp)
@@ -302,7 +330,9 @@ async def evaluate_objectives(
     for a in assessments:
         obj_id = a.get("objective_id", "")
         if obj_id not in obj_map:
-            log.warning("Evaluator returned unknown objective_id: %s — skipping", obj_id)
+            log.warning(
+                "Evaluator returned unknown objective_id: %s — skipping", obj_id
+            )
             continue
         assessed_obj_ids.add(obj_id)
         obj = obj_map[obj_id]
@@ -376,11 +406,16 @@ async def evaluate_objectives(
             eq_lower_full = eq.lower()
             # Hook 1: country or agency name from the objective appears in the quote
             actor_words = set(
-                w.lower() for w in (obj.get("country", "") + " " + obj.get("agency", "")).split() if len(w) > 2
+                w.lower()
+                for w in (obj.get("country", "") + " " + obj.get("agency", "")).split()
+                if len(w) > 2
             )
             # Use word boundary matching to avoid false positives
             # (e.g., "state" matching inside "stated")
-            if any(re.search(r"\b" + re.escape(w) + r"\b", eq_lower_full) for w in actor_words):
+            if any(
+                re.search(r"\b" + re.escape(w) + r"\b", eq_lower_full)
+                for w in actor_words
+            ):
                 scope_hook_found = True
             # Hook 2: explicit jurisdiction marker
             if not scope_hook_found and _JURISDICTION_HOOKS.search(eq):
@@ -394,23 +429,33 @@ async def evaluate_objectives(
             if not eq.strip() or not cites:
                 verdict = "INSUFFICIENT_EVIDENCE"
                 confidence = 0.0
-                a["reasoning"] = (a.get("reasoning", "") + " [Downgraded: missing evidence or citation]").strip()
+                a["reasoning"] = (
+                    a.get("reasoning", "")
+                    + " [Downgraded: missing evidence or citation]"
+                ).strip()
             elif not quote_verified:
                 if quote_partial:
                     # Only 1 anchor matched — reduce confidence, don't downgrade
                     confidence = min(confidence, 0.45)
-                    a["reasoning"] = (a.get("reasoning", "") + " [Quote partially verified (1/3 anchors)]").strip()
+                    a["reasoning"] = (
+                        a.get("reasoning", "")
+                        + " [Quote partially verified (1/3 anchors)]"
+                    ).strip()
                 else:
                     # No anchors matched — downgrade to INSUFFICIENT_EVIDENCE
                     verdict = "INSUFFICIENT_EVIDENCE"
                     confidence = 0.0
-                    a["reasoning"] = (a.get("reasoning", "") + " [Downgraded: quote not found in evidence]").strip()
+                    a["reasoning"] = (
+                        a.get("reasoning", "")
+                        + " [Downgraded: quote not found in evidence]"
+                    ).strip()
             elif not scope_hook_found:
                 # Quote is real but has no actor/jurisdiction/obligation anchor
                 # — cap confidence, don't fully downgrade (quote may still be relevant)
                 confidence = min(confidence, 0.50)
                 a["reasoning"] = (
-                    a.get("reasoning", "") + " [Scope hook absent: no actor/jurisdiction/obligation anchor in quote]"
+                    a.get("reasoning", "")
+                    + " [Scope hook absent: no actor/jurisdiction/obligation anchor in quote]"
                 ).strip()
 
         # Truncate reasoning to one sentence
@@ -448,7 +493,10 @@ async def evaluate_objectives(
                 # Multiple independent sources agree → boost confidence
                 v["confidence"] = min(1.0, v["confidence"] + 0.1)
                 if "[Triangulated:" not in v.get("reasoning", ""):
-                    v["reasoning"] = v["reasoning"] + f" [Triangulated: {len(unique_sources)} independent sources]"
+                    v["reasoning"] = (
+                        v["reasoning"]
+                        + f" [Triangulated: {len(unique_sources)} independent sources]"
+                    )
             elif len(unique_sources) == 1 and v["confidence"] > 0.7:
                 # Single source only → cap confidence
                 v["confidence"] = min(v["confidence"], 0.7)

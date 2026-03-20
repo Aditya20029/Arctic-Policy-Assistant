@@ -198,7 +198,13 @@ def _insert_job(
             result_json, error,
             created_at, started_at, completed_at, updated_at, version)
            VALUES (?, 'pending', ?, 0, NULL, 0, ?, NULL, NULL, NULL, ?, NULL, NULL, ?, 1)""",
-        (job_id, request_hash, stages_json or json.dumps(initial_stages_json()), now, now),
+        (
+            job_id,
+            request_hash,
+            stages_json or json.dumps(initial_stages_json()),
+            now,
+            now,
+        ),
     )
     con.commit()
 
@@ -285,8 +291,14 @@ def _save_stage_result(job_id: str, stage_name: str, result: dict) -> None:
 
     con = _get_ops_con()
     # Load existing stage_results, merge in new result
-    row = con.execute("SELECT stage_results_json FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
-    existing = json.loads(row["stage_results_json"]) if row and row["stage_results_json"] else {}
+    row = con.execute(
+        "SELECT stage_results_json FROM jobs WHERE job_id = ?", (job_id,)
+    ).fetchone()
+    existing = (
+        json.loads(row["stage_results_json"])
+        if row and row["stage_results_json"]
+        else {}
+    )
     existing[stage_name] = json.loads(serialized)
 
     con.execute(
@@ -299,7 +311,9 @@ def _save_stage_result(job_id: str, stage_name: str, result: dict) -> None:
 def _get_stage_results(job_id: str) -> dict:
     """Load persisted stage results for a job. Returns {} if none."""
     con = _get_ops_con()
-    row = con.execute("SELECT stage_results_json FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+    row = con.execute(
+        "SELECT stage_results_json FROM jobs WHERE job_id = ?", (job_id,)
+    ).fetchone()
     if not row or not row["stage_results_json"]:
         return {}
     return json.loads(row["stage_results_json"])
@@ -483,7 +497,11 @@ class JobManager:
         row = _fetch_job(job_id)
         if not row:
             return
-        stages = json.loads(row["stages_json"]) if row["stages_json"] else initial_stages_json()
+        stages = (
+            json.loads(row["stages_json"])
+            if row["stages_json"]
+            else initial_stages_json()
+        )
 
         job_started = row["started_at"] or row["created_at"]
         now = time.time()
@@ -500,7 +518,12 @@ class JobManager:
                         try:
                             _save_stage_result(job_id, s["name"], stage_result)
                         except Exception as e:
-                            log.warning("Failed to save stage result for %s/%s: %s", job_id, s["name"], e)
+                            log.warning(
+                                "Failed to save stage result for %s/%s: %s",
+                                job_id,
+                                s["name"],
+                                e,
+                            )
 
         # Mark current stage as started
         stages[spec.index]["start_ms"] = now_ms
@@ -512,7 +535,9 @@ class JobManager:
             progress_pct=pct,
             stages_json=json.dumps(stages),
         )
-        _append_event(job_id, "stage", f"{stage_name}: {detail}" if detail else stage_name)
+        _append_event(
+            job_id, "stage", f"{stage_name}: {detail}" if detail else stage_name
+        )
 
         # Invalidate status cache
         self._status_cache.pop(job_id, None)
@@ -586,7 +611,9 @@ class JobManager:
         stage_results = await asyncio.to_thread(_get_stage_results, job_id)
 
         # Count completed stages from stage_results
-        completed_stages = [name for name, res in stage_results.items() if res.get("ok")]
+        completed_stages = [
+            name for name, res in stage_results.items() if res.get("ok")
+        ]
 
         snapshot["stage_results"] = stage_results
         snapshot["completed_stages"] = completed_stages
@@ -623,7 +650,9 @@ class JobManager:
         new_job_id = uuid.uuid4().hex[:16]
         stages_json = json.dumps(initial_stages_json())
         await asyncio.to_thread(_insert_job, new_job_id, request_hash, stages_json)
-        await asyncio.to_thread(_append_event, new_job_id, "created", f"Retry of {job_id}")
+        await asyncio.to_thread(
+            _append_event, new_job_id, "created", f"Retry of {job_id}"
+        )
 
         # Launch background task
         async with self._lock:
@@ -740,7 +769,8 @@ class JobManager:
 
                 # Preserve stage_results_json — do NOT clear it
                 con.execute(
-                    "UPDATE jobs SET status='failed', error=?, completed_at=?, updated_at=? " "WHERE job_id=?",
+                    "UPDATE jobs SET status='failed', error=?, completed_at=?, updated_at=? "
+                    "WHERE job_id=?",
                     (f"Server restarted while running stage '{stage}'", now, now, jid),
                 )
                 con.execute(

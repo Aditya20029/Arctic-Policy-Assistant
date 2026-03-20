@@ -8,14 +8,13 @@ Validates that:
 5. No vec results → agreement not penalized (BM25-only mode)
 """
 
-import pytest
-
 from app.retrievers.curated_sqlite import _evidence_pre_gate
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _chunk_data_map(chunk_source_pairs: list[tuple[str, str]]) -> dict[str, dict]:
     """Build chunk_data dict from (chunk_id, source_id) pairs."""
@@ -40,14 +39,19 @@ def _make_gate(
         sid = "src_default"
         if chunk_data and cid in chunk_data:
             sid = chunk_data[cid]["source_id"]
-        sorted_merged.append({
-            "chunk_id": cid,
-            "source_id": sid,
-            "hybrid_score": 0.05 - i * 0.0001,
-        })
+        sorted_merged.append(
+            {
+                "chunk_id": cid,
+                "source_id": sid,
+                "hybrid_score": 0.05 - i * 0.0001,
+            }
+        )
 
     return _evidence_pre_gate(
-        rrf_scores, bm25_ids, vec_ids, sorted_merged,
+        rrf_scores,
+        bm25_ids,
+        vec_ids,
+        sorted_merged,
         top_rrf_threshold=top_rrf_threshold,
         jaccard_threshold=jaccard_threshold,
         chunk_data=chunk_data,
@@ -57,6 +61,7 @@ def _make_gate(
 # ---------------------------------------------------------------------------
 # Tests: Blended Jaccard Computation
 # ---------------------------------------------------------------------------
+
 
 class TestBlendedJaccardComputation:
     """Test that blended agreement is computed correctly."""
@@ -75,8 +80,8 @@ class TestBlendedJaccardComputation:
         bm25 = [f"A{i}" for i in range(10)]
         vec = [f"B{i}" for i in range(10)]
         cd = _chunk_data_map(
-            [(f"A{i}", f"SA{i}") for i in range(10)] +
-            [(f"B{i}", f"SB{i}") for i in range(10)]
+            [(f"A{i}", f"SA{i}") for i in range(10)]
+            + [(f"B{i}", f"SB{i}") for i in range(10)]
         )
         gate = _make_gate(bm25, vec, chunk_data=cd)
         assert gate["signals"]["agreement_chunk"] == 0.0
@@ -90,9 +95,9 @@ class TestBlendedJaccardComputation:
         bm25 = shared + [f"A{i}" for i in range(5)]
         vec = shared + [f"B{i}" for i in range(5)]
         cd = _chunk_data_map(
-            [(f"C{i}", f"SC{i}") for i in range(5)] +
-            [(f"A{i}", f"SA{i}") for i in range(5)] +
-            [(f"B{i}", f"SB{i}") for i in range(5)]
+            [(f"C{i}", f"SC{i}") for i in range(5)]
+            + [(f"A{i}", f"SA{i}") for i in range(5)]
+            + [(f"B{i}", f"SB{i}") for i in range(5)]
         )
         gate = _make_gate(bm25, vec, chunk_data=cd)
         j = gate["signals"]["agreement_chunk"]
@@ -106,8 +111,8 @@ class TestBlendedJaccardComputation:
         bm25 = [f"C{i}" for i in range(10)]
         vec = [f"C{i}" for i in range(10, 20)]
         cd = _chunk_data_map(
-            [(f"C{i}", f"S{i // 2}") for i in range(10)] +
-            [(f"C{i}", f"S{(i - 10) // 2}") for i in range(10, 20)]
+            [(f"C{i}", f"S{i // 2}") for i in range(10)]
+            + [(f"C{i}", f"S{(i - 10) // 2}") for i in range(10, 20)]
         )
         gate = _make_gate(bm25, vec, chunk_data=cd)
         assert gate["signals"]["agreement_chunk"] == 0.0  # no chunk overlap
@@ -120,9 +125,7 @@ class TestBlendedJaccardComputation:
         # All from same source → j_source = 1.0
         bm25 = [f"C{i}" for i in range(10)]
         vec = [f"C{i}" for i in range(7, 17)]  # C7-C16, overlap C7,C8,C9
-        cd = _chunk_data_map(
-            [(f"C{i}", "S_SAME") for i in range(17)]
-        )
+        cd = _chunk_data_map([(f"C{i}", "S_SAME") for i in range(17)])
         gate = _make_gate(bm25, vec, chunk_data=cd)
         j_c = gate["signals"]["agreement_chunk"]
         j_s = gate["signals"]["agreement_source"]
@@ -146,12 +149,16 @@ class TestSourceLevelJaccard:
         """BM25 hits 3 sources, vec hits 2 of those + 1 new."""
         bm25 = ["A1", "B1", "C1"]
         vec = ["A2", "B2", "D1"]
-        cd = _chunk_data_map([
-            ("A1", "SA"), ("A2", "SA"),  # same source
-            ("B1", "SB"), ("B2", "SB"),  # same source
-            ("C1", "SC"),
-            ("D1", "SD"),
-        ])
+        cd = _chunk_data_map(
+            [
+                ("A1", "SA"),
+                ("A2", "SA"),  # same source
+                ("B1", "SB"),
+                ("B2", "SB"),  # same source
+                ("C1", "SC"),
+                ("D1", "SD"),
+            ]
+        )
         gate = _make_gate(bm25, vec, chunk_data=cd)
         # BM25 sources: {SA, SB, SC}, Vec sources: {SA, SB, SD}
         # Intersection: {SA, SB} = 2, Union: {SA, SB, SC, SD} = 4
@@ -178,6 +185,7 @@ class TestSourceLevelJaccard:
 # Tests: Gate Behavior Under Blended Metric
 # ---------------------------------------------------------------------------
 
+
 class TestGateBehaviorBlended:
     """Test that the gate uses blended metric for insufficient decisions."""
 
@@ -187,8 +195,8 @@ class TestGateBehaviorBlended:
         bm25 = [f"C{i}" for i in range(10)]
         vec = [f"C{i}" for i in range(10, 20)]
         cd = _chunk_data_map(
-            [(f"C{i}", f"S{i // 2}") for i in range(10)] +
-            [(f"C{i}", f"S{(i - 10) // 2}") for i in range(10, 20)]
+            [(f"C{i}", f"S{i // 2}") for i in range(10)]
+            + [(f"C{i}", f"S{(i - 10) // 2}") for i in range(10, 20)]
         )
         all_cids = set(bm25) | set(vec)
         rrf_scores = {cid: 0.025 for cid in all_cids}  # below threshold → score_weak
@@ -198,7 +206,10 @@ class TestGateBehaviorBlended:
         ]
 
         gate = _evidence_pre_gate(
-            rrf_scores, bm25, vec, sorted_merged,
+            rrf_scores,
+            bm25,
+            vec,
+            sorted_merged,
             top_rrf_threshold=0.030,
             jaccard_threshold=0.18,
             chunk_data=cd,
@@ -214,8 +225,8 @@ class TestGateBehaviorBlended:
         bm25 = [f"A{i}" for i in range(10)]
         vec = [f"B{i}" for i in range(10)]
         cd = _chunk_data_map(
-            [(f"A{i}", f"SA{i}") for i in range(10)] +
-            [(f"B{i}", f"SB{i}") for i in range(10)]
+            [(f"A{i}", f"SA{i}") for i in range(10)]
+            + [(f"B{i}", f"SB{i}") for i in range(10)]
         )
         all_cids = set(bm25) | set(vec)
         rrf_scores = {cid: 0.025 for cid in all_cids}  # weak
@@ -226,7 +237,10 @@ class TestGateBehaviorBlended:
         ]
 
         gate = _evidence_pre_gate(
-            rrf_scores, bm25, vec, sorted_merged,
+            rrf_scores,
+            bm25,
+            vec,
+            sorted_merged,
             top_rrf_threshold=0.030,
             jaccard_threshold=0.18,
             chunk_data=cd,
@@ -240,8 +254,8 @@ class TestGateBehaviorBlended:
         bm25 = [f"A{i}" for i in range(10)]
         vec = [f"B{i}" for i in range(10)]
         cd = _chunk_data_map(
-            [(f"A{i}", f"SA{i}") for i in range(10)] +
-            [(f"B{i}", f"SB{i}") for i in range(10)]
+            [(f"A{i}", f"SA{i}") for i in range(10)]
+            + [(f"B{i}", f"SB{i}") for i in range(10)]
         )
         all_cids = set(bm25) | set(vec)
         rrf_scores = {cid: 0.05 for cid in all_cids}  # above threshold → NOT weak
@@ -252,7 +266,10 @@ class TestGateBehaviorBlended:
         ]
 
         gate = _evidence_pre_gate(
-            rrf_scores, bm25, vec, sorted_merged,
+            rrf_scores,
+            bm25,
+            vec,
+            sorted_merged,
             top_rrf_threshold=0.030,
             jaccard_threshold=0.18,
             chunk_data=cd,
@@ -276,7 +293,10 @@ class TestBM25OnlyMode:
         ]
 
         gate = _evidence_pre_gate(
-            rrf_scores, bm25, [], sorted_merged,
+            rrf_scores,
+            bm25,
+            [],
+            sorted_merged,
             top_rrf_threshold=0.030,
             jaccard_threshold=0.18,
             chunk_data=cd,
@@ -297,6 +317,7 @@ class TestBM25OnlyMode:
 # ---------------------------------------------------------------------------
 # Tests: Diagnostics
 # ---------------------------------------------------------------------------
+
 
 class TestBlendedDiagnostics:
     """Test that diagnostics include chunk/source/blended breakdown."""
@@ -335,9 +356,7 @@ class TestBlendedDiagnostics:
         """Set sizes reflect actual number of unique IDs used (capped at 10)."""
         bm25 = [f"C{i}" for i in range(8)]
         vec = [f"C{i}" for i in range(5, 12)]  # 7 items
-        cd = _chunk_data_map(
-            [(f"C{i}", f"S{i % 4}") for i in range(12)]
-        )
+        cd = _chunk_data_map([(f"C{i}", f"S{i % 4}") for i in range(12)])
         gate = _make_gate(bm25, vec, chunk_data=cd)
         chunk_sizes = gate["signals"]["agreement_chunk_set_sizes"]
         assert chunk_sizes["bm25"] == 8
@@ -367,7 +386,9 @@ class TestBlendedDiagnostics:
         vec = [f"C{i}" for i in range(3, 8)]
         cd = _chunk_data_map([(f"C{i}", f"S{i}") for i in range(8)])
         gate = _make_gate(bm25, vec, chunk_data=cd)
-        assert gate["signals"]["bm25_vec_jaccard"] == gate["signals"]["agreement_blended"]
+        assert (
+            gate["signals"]["bm25_vec_jaccard"] == gate["signals"]["agreement_blended"]
+        )
 
     def test_only_top_10_used_for_jaccard(self):
         """Only first 10 IDs from each list are used for Jaccard."""

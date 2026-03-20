@@ -12,6 +12,7 @@ Gap areas covered:
   8. Military Exercises (Cold Response, ICEX, Trident Juncture)
   9. Open-Access Academic Journals & Research
 """
+
 import csv
 import yaml
 from pathlib import Path

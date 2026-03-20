@@ -294,12 +294,16 @@ def compute_trust_score(
 
     # Publisher type trust
     if publisher_type:
-        pt_trust = (tm.get("publisher_type_trust") or {}).get(publisher_type.lower(), 0.2)
+        pt_trust = (tm.get("publisher_type_trust") or {}).get(
+            publisher_type.lower(), 0.2
+        )
         scores.append(pt_trust)
 
     # Evidence class trust
     if evidence_class:
-        ec_trust = (tm.get("evidence_class_trust") or {}).get(evidence_class.lower(), 0.3)
+        ec_trust = (tm.get("evidence_class_trust") or {}).get(
+            evidence_class.lower(), 0.3
+        )
         scores.append(ec_trust)
 
     if not scores:
@@ -326,6 +330,10 @@ def get_trust_map_summary() -> dict[str, Any]:
         "countries": list(countries.keys()),
         "io_count": len(ios),
         "organizations": list(ios.keys()),
-        "total_official_domains": sum(len(c.get("official_domains") or []) for c in countries.values()),
-        "total_adjacent_domains": sum(len(c.get("adjacent_domains") or []) for c in countries.values()),
+        "total_official_domains": sum(
+            len(c.get("official_domains") or []) for c in countries.values()
+        ),
+        "total_adjacent_domains": sum(
+            len(c.get("adjacent_domains") or []) for c in countries.values()
+        ),
     }

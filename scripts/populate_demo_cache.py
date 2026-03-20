@@ -61,16 +61,18 @@ def cache_key(scenario_text: str) -> str:
     return hashlib.sha256(normalized.encode()).hexdigest()[:16]
 
 
-def run_scenario(client: httpx.Client, scenario: dict, headers: dict) -> tuple[dict, dict] | None:
+def run_scenario(
+    client: httpx.Client, scenario: dict, headers: dict
+) -> tuple[dict, dict] | None:
     """Run a scenario through parse → confirm and return (parse_result, confirm_result)."""
     label = scenario["label"]
     text = scenario["text"]
     key = cache_key(text)
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  {label}")
     print(f"  Hash key: {key}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
     # Phase 1: Parse
     print("  [1/2] Parsing scenario...")
@@ -92,12 +94,16 @@ def run_scenario(client: httpx.Client, scenario: dict, headers: dict) -> tuple[d
     countries = parse_result.get("countries", [])
     actions = parse_result.get("actions", [])
     session_id = parse_result.get("session_id")
-    print(f"  ✓ Parsed in {parse_ms}ms: {len(countries)} countries, {len(actions)} actions")
+    print(
+        f"  ✓ Parsed in {parse_ms}ms: {len(countries)} countries, {len(actions)} actions"
+    )
 
     # Cap countries to keep pipeline runtime manageable for demos
     MAX_COUNTRIES = 4
     if len(countries) > MAX_COUNTRIES:
-        print(f"  ⚠ Capping countries from {len(countries)} to {MAX_COUNTRIES}: {countries[:MAX_COUNTRIES]}")
+        print(
+            f"  ⚠ Capping countries from {len(countries)} to {MAX_COUNTRIES}: {countries[:MAX_COUNTRIES]}"
+        )
         countries = countries[:MAX_COUNTRIES]
 
     if not session_id:
@@ -132,12 +138,16 @@ def run_scenario(client: httpx.Client, scenario: dict, headers: dict) -> tuple[d
     status = confirm_result.get("status", "unknown")
     n_assess = len(confirm_result.get("assessments", []))
     risk = confirm_result.get("risk", {}).get("overall", "?")
-    print(f"  ✓ Pipeline complete in {confirm_ms}ms: status={status}, {n_assess} assessments, risk={risk}")
+    print(
+        f"  ✓ Pipeline complete in {confirm_ms}ms: status={status}, {n_assess} assessments, risk={risk}"
+    )
 
     return parse_result, confirm_result
 
 
-def save_cache(scenario_text: str, parse_result: dict, confirm_result: dict, output_dir: Path) -> None:
+def save_cache(
+    scenario_text: str, parse_result: dict, confirm_result: dict, output_dir: Path
+) -> None:
     """Save parse + confirm results to demo cache files."""
     key = cache_key(scenario_text)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -150,12 +160,18 @@ def save_cache(scenario_text: str, parse_result: dict, confirm_result: dict, out
 
     parse_kb = round(parse_path.stat().st_size / 1024, 1)
     confirm_kb = round(confirm_path.stat().st_size / 1024, 1)
-    print(f"  → Saved: {parse_path.name} ({parse_kb}KB), {confirm_path.name} ({confirm_kb}KB)")
+    print(
+        f"  → Saved: {parse_path.name} ({parse_kb}KB), {confirm_path.name} ({confirm_kb}KB)"
+    )
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Populate demo cache with real pipeline results")
-    parser.add_argument("--endpoint", default="http://localhost:8000", help="Backend URL")
+    parser = argparse.ArgumentParser(
+        description="Populate demo cache with real pipeline results"
+    )
+    parser.add_argument(
+        "--endpoint", default="http://localhost:8000", help="Backend URL"
+    )
     parser.add_argument("--api-key", default=None, help="API key (default: from .env)")
     parser.add_argument("--output", default="data/demo_runs", help="Output directory")
     args = parser.parse_args()
@@ -174,7 +190,9 @@ def main():
     try:
         with httpx.Client(base_url=args.endpoint) as client:
             health = client.get("/health").json()
-            print(f"Backend:  {health.get('status', '?')} (model: {health.get('answer_model', '?')})")
+            print(
+                f"Backend:  {health.get('status', '?')} (model: {health.get('answer_model', '?')})"
+            )
 
             succeeded = 0
             failed = 0
@@ -182,7 +200,9 @@ def main():
                 result = run_scenario(client, scenario, headers)
                 if result:
                     parse_result, confirm_result = result
-                    save_cache(scenario["text"], parse_result, confirm_result, output_dir)
+                    save_cache(
+                        scenario["text"], parse_result, confirm_result, output_dir
+                    )
                     succeeded += 1
                 else:
                     failed += 1
@@ -192,10 +212,10 @@ def main():
         print("  Start the backend first: uvicorn app.main:app --port 8000")
         sys.exit(1)
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  Done: {succeeded} cached, {failed} failed")
     print(f"  Files in: {output_dir}/")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
 
     if failed:
         sys.exit(1)

@@ -7,13 +7,11 @@ Verifies that:
 3. Exa highlights are promoted ahead of full-text chunks
 """
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
+from unittest.mock import MagicMock, patch
 from dataclasses import dataclass
 
 import pytest
 
-from app.evidence import EvidencePack, Source, Chunk
 from app.config import TieredAllowlist
 
 
@@ -66,16 +64,31 @@ class TestExaProviderAdapter:
         mock_response = MagicMock()
         mock_response.results = mock_results
 
-        with patch("app.retrievers.exa_web.AsyncExa") as MockExa, \
-             patch("app.retrievers.exa_web.load_tiered_allowlist", return_value=_make_tiered()), \
-             patch("app.retrievers.exa_web.score_web_results", wraps=__import__("app.retrievers.web_scoring", fromlist=["score_web_results"]).score_web_results) as mock_scorer, \
-             patch("app.retrievers.exa_web.enrich_web_source", wraps=__import__("app.retrievers.web_enrichment", fromlist=["enrich_web_source"]).enrich_web_source) as mock_enrich:
-
+        with (
+            patch("app.retrievers.exa_web.AsyncExa") as MockExa,
+            patch(
+                "app.retrievers.exa_web.load_tiered_allowlist",
+                return_value=_make_tiered(),
+            ),
+            patch(
+                "app.retrievers.exa_web.score_web_results",
+                wraps=__import__(
+                    "app.retrievers.web_scoring", fromlist=["score_web_results"]
+                ).score_web_results,
+            ) as mock_scorer,
+            patch(
+                "app.retrievers.exa_web.enrich_web_source",
+                wraps=__import__(
+                    "app.retrievers.web_enrichment", fromlist=["enrich_web_source"]
+                ).enrich_web_source,
+            ) as mock_enrich,
+        ):
             client_instance = MagicMock()
             client_instance.search = MagicMock(return_value=mock_response)
             MockExa.return_value = client_instance
 
             from app.retrievers.exa_web import exa_web_evidence
+
             pack = await exa_web_evidence(
                 question="Arctic policy",
                 allowed_domains=["state.gov"],
@@ -106,14 +119,19 @@ class TestExaProviderAdapter:
         mock_response = MagicMock()
         mock_response.results = mock_results
 
-        with patch("app.retrievers.exa_web.AsyncExa") as MockExa, \
-             patch("app.retrievers.exa_web.load_tiered_allowlist", return_value=_make_tiered()):
-
+        with (
+            patch("app.retrievers.exa_web.AsyncExa") as MockExa,
+            patch(
+                "app.retrievers.exa_web.load_tiered_allowlist",
+                return_value=_make_tiered(),
+            ),
+        ):
             client_instance = MagicMock()
             client_instance.search = MagicMock(return_value=mock_response)
             MockExa.return_value = client_instance
 
             from app.retrievers.exa_web import exa_web_evidence
+
             pack = await exa_web_evidence(
                 question="Arctic policy",
                 allowed_domains=["state.gov"],
@@ -132,8 +150,9 @@ class TestExaProviderAdapter:
 
                 if highlight_indices and content_indices:
                     # All highlight indices should be before all content indices
-                    assert max(highlight_indices) < min(content_indices), \
+                    assert max(highlight_indices) < min(content_indices), (
                         f"Highlights at {highlight_indices} should be before content at {content_indices}"
+                    )
 
     @pytest.mark.asyncio
     async def test_score_diagnostics_present(self):
@@ -149,14 +168,19 @@ class TestExaProviderAdapter:
         mock_response = MagicMock()
         mock_response.results = mock_results
 
-        with patch("app.retrievers.exa_web.AsyncExa") as MockExa, \
-             patch("app.retrievers.exa_web.load_tiered_allowlist", return_value=_make_tiered()):
-
+        with (
+            patch("app.retrievers.exa_web.AsyncExa") as MockExa,
+            patch(
+                "app.retrievers.exa_web.load_tiered_allowlist",
+                return_value=_make_tiered(),
+            ),
+        ):
             client_instance = MagicMock()
             client_instance.search = MagicMock(return_value=mock_response)
             MockExa.return_value = client_instance
 
             from app.retrievers.exa_web import exa_web_evidence
+
             pack = await exa_web_evidence(
                 question="test",
                 allowed_domains=[],

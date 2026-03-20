@@ -38,7 +38,9 @@ def dedup_chunks(db_path: str, threshold: float = 0.85) -> int:
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
 
-    chunks = con.execute("SELECT rowid, chunk_id, source_id, text FROM chunks").fetchall()
+    chunks = con.execute(
+        "SELECT rowid, chunk_id, source_id, text FROM chunks"
+    ).fetchall()
     print(f"Scanning {len(chunks)} chunks for duplicates (threshold={threshold})...")
 
     # Phase 1: Exact hash dedup
@@ -85,8 +87,13 @@ def dedup_chunks(db_path: str, threshold: float = 0.85) -> int:
 
     # Also clean up orphaned embeddings
     try:
-        remaining_ids = {r[0] for r in con.execute("SELECT chunk_id FROM chunks").fetchall()}
-        emb_ids = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
+        remaining_ids = {
+            r[0] for r in con.execute("SELECT chunk_id FROM chunks").fetchall()
+        }
+        emb_ids = {
+            r[0]
+            for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()
+        }
         orphaned = emb_ids - remaining_ids
         for cid in orphaned:
             cur.execute("DELETE FROM chunk_embeddings WHERE chunk_id = ?", (cid,))
@@ -96,13 +103,17 @@ def dedup_chunks(db_path: str, threshold: float = 0.85) -> int:
     con.commit()
     con.close()
 
-    print(f"Removed {len(all_dupes)} duplicates ({len(exact_dupes)} exact, {len(near_dupes)} near-duplicate)")
+    print(
+        f"Removed {len(all_dupes)} duplicates ({len(exact_dupes)} exact, {len(near_dupes)} near-duplicate)"
+    )
     return len(all_dupes)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Deduplicate chunks")
-    parser.add_argument("--threshold", type=float, default=0.85, help="Jaccard similarity threshold")
+    parser.add_argument(
+        "--threshold", type=float, default=0.85, help="Jaccard similarity threshold"
+    )
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):

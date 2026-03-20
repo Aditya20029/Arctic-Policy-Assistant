@@ -5,9 +5,7 @@ than source-code placement or constant existence.  They use the shared test DB
 from conftest and exercise real retrieval code paths.
 """
 
-import os
 import pytest
-from unittest.mock import patch, MagicMock
 
 
 # ---------------------------------------------------------------------------
@@ -89,14 +87,23 @@ class TestCuratedRetrieveEndToEnd:
     def _with_ablations_off(fn):
         """Run fn with QU/vector/dual-profile disabled."""
         import app._ablations as ab
-        orig = (ab.QUERY_UNDERSTANDING_ENABLED, ab.VECTOR_SEARCH_ENABLED, ab.DUAL_PROFILE_ENABLED)
+
+        orig = (
+            ab.QUERY_UNDERSTANDING_ENABLED,
+            ab.VECTOR_SEARCH_ENABLED,
+            ab.DUAL_PROFILE_ENABLED,
+        )
         ab.QUERY_UNDERSTANDING_ENABLED = False
         ab.VECTOR_SEARCH_ENABLED = False
         ab.DUAL_PROFILE_ENABLED = False
         try:
             return fn()
         finally:
-            ab.QUERY_UNDERSTANDING_ENABLED, ab.VECTOR_SEARCH_ENABLED, ab.DUAL_PROFILE_ENABLED = orig
+            (
+                ab.QUERY_UNDERSTANDING_ENABLED,
+                ab.VECTOR_SEARCH_ENABLED,
+                ab.DUAL_PROFILE_ENABLED,
+            ) = orig
 
     def test_retrieval_does_not_crash_on_real_path(self, tmp_curated_db):
         """Real curated_retrieve returns a valid EvidencePack, no exception.

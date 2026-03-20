@@ -52,7 +52,9 @@ async def register_webhook(req: WebhookRegister):
         raise HTTPException(400, "Webhook URL must use http or https scheme.")
     host = (parsed.hostname or "").lower()
     if any(host.startswith(p) for p in _PRIVATE_IP_PREFIXES):
-        raise HTTPException(400, "Webhook URL must not point to private/internal addresses.")
+        raise HTTPException(
+            400, "Webhook URL must not point to private/internal addresses."
+        )
 
     try:
         result = await asyncio.to_thread(

@@ -12,7 +12,10 @@ Runtime code should import from here, never read os.environ directly:
 
 import os
 
-_flag = lambda name: os.environ.get(name, "true").lower() in ("true", "1", "yes")
+
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "true").lower() in ("true", "1", "yes")
+
 
 RERANK_ENABLED: bool = _flag("RERANK_ENABLED")
 QUERY_UNDERSTANDING_ENABLED: bool = _flag("QUERY_UNDERSTANDING_ENABLED")

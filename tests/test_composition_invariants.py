@@ -23,7 +23,9 @@ from app.llm.claim_audit import (
 class TestClaimExtraction:
     """Claims extracted from a report must follow the documented rules."""
 
-    def _make_report(self, bluf="", key_findings=None, recommended_actions=None, authorities=None):
+    def _make_report(
+        self, bluf="", key_findings=None, recommended_actions=None, authorities=None
+    ):
         return {
             "bluf": bluf,
             "key_findings": key_findings or [],
@@ -35,9 +37,15 @@ class TestClaimExtraction:
         """Claim extraction must not exceed 15 claims."""
         report = self._make_report(
             bluf="Arctic sovereignty is contested. Multiple nations assert overlapping claims. Treaties are disputed.",
-            key_findings=[f"[FACT] Finding number {i} about Arctic policy and law." for i in range(25)],
+            key_findings=[
+                f"[FACT] Finding number {i} about Arctic policy and law."
+                for i in range(25)
+            ],
             recommended_actions=[
-                {"action": f"Action {i}", "legal_basis": f"Legal basis {i} regarding Arctic operations and policy."}
+                {
+                    "action": f"Action {i}",
+                    "legal_basis": f"Legal basis {i} regarding Arctic operations and policy.",
+                }
                 for i in range(10)
             ],
         )
@@ -73,7 +81,9 @@ class TestClaimExtraction:
         """key_findings can be dicts with 'finding' or 'description' keys."""
         report = self._make_report(
             key_findings=[
-                {"finding": "Russia maintains Arctic military bases for sovereignty enforcement."},
+                {
+                    "finding": "Russia maintains Arctic military bases for sovereignty enforcement."
+                },
                 {"description": "UNCLOS Article 234 governs ice-covered waters."},
             ],
         )
@@ -104,11 +114,15 @@ class TestNumericalValidation:
         """Legal article references (Article 76, Article 234) should not be flagged."""
         issues = validate_numerical_claims(
             "Under Article 76 of UNCLOS, the continental shelf extends to 200 nautical miles.",
-            ["Article 76 of UNCLOS defines continental shelf boundaries up to 200 nautical miles."],
+            [
+                "Article 76 of UNCLOS defines continental shelf boundaries up to 200 nautical miles."
+            ],
         )
         # Article references should be skipped by the _SKIP_NUMERICAL_CONTEXTS regex
         article_flagged = [i for i in issues if "76" in i.get("number", "")]
-        assert len(article_flagged) == 0, "Article 76 should not be flagged as unverified"
+        assert len(article_flagged) == 0, (
+            "Article 76 should not be flagged as unverified"
+        )
 
     def test_unsupported_statistic_flagged(self):
         """A specific number not found in evidence should be flagged."""
@@ -181,7 +195,9 @@ class TestFindingLabels:
 
     VALID_TAGS = {"[LAW]", "[POLICY]", "[FACT]", "[INFERENCE]", "[GAP]"}
 
-    @pytest.mark.parametrize("tag", ["[LAW]", "[POLICY]", "[FACT]", "[INFERENCE]", "[GAP]"])
+    @pytest.mark.parametrize(
+        "tag", ["[LAW]", "[POLICY]", "[FACT]", "[INFERENCE]", "[GAP]"]
+    )
     def test_valid_tags_recognized(self, tag):
         """Each valid tag should be a recognized prefix."""
         finding = f"{tag} This is a test finding about Arctic law."

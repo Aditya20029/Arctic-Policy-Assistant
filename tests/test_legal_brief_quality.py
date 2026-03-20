@@ -14,7 +14,6 @@ import pytest
 from app.retrievers.query_pipeline import (
     _classify_query_type_fallback,
     _LEGAL_SCENARIO_PATTERN,
-    _LEGAL_PROVISION_PATTERN,
     _QUERY_INSTRUMENT_PATTERNS,
 )
 from app.analysis.confidence_labels import compute_trust_summary

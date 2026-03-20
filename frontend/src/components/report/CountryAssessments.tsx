@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { verdictLabel } from "@/lib/utils";
 import type { Assessment } from "@/lib/api";
 import { cardVariant } from "./ReportCard";
-import { CiteLinked, CiteBadge } from "./CitationUtils";
+import { CiteBadge } from "./CitationUtils";
 
 export default function CountryAssessments({ assessments, citeTitleMap, citeUrlMap, citeNumberMap = {}, filterActive, totalCount }: { assessments: Assessment[]; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string>; citeNumberMap?: Record<string, number>; filterActive?: boolean; totalCount?: number }) {
   const byCountry: Record<string, Assessment[]> = {};

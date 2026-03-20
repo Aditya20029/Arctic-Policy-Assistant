@@ -34,10 +34,13 @@ def _safe_float(name: str, default: str) -> float:
 def _validate_path(name: str, path: str) -> str:
     """Validate file paths from environment are within the project directory."""
     resolved = os.path.abspath(path)
-    project_root = os.path.abspath(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+    project_root = os.path.abspath(
+        os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+    )
     if not resolved.startswith(project_root):
         raise RuntimeError(
-            f"{name} path resolves outside project directory: {resolved!r}. " f"Must be within {project_root!r}"
+            f"{name} path resolves outside project directory: {resolved!r}. "
+            f"Must be within {project_root!r}"
         )
     return resolved
 
@@ -52,15 +55,22 @@ EXA_API_KEY = os.getenv("EXA_API_KEY", "")
 # Warn (don't crash) if web-search key is missing — web search is optional.
 _ws_warned = False
 if not EXA_API_KEY:
-    _cfg_log.getLogger(__name__).warning("EXA_API_KEY is not set — web search will be unavailable")
+    _cfg_log.getLogger(__name__).warning(
+        "EXA_API_KEY is not set — web search will be unavailable"
+    )
     _ws_warned = True
 
 # File paths
-ALLOWLIST_PATH = _validate_path("ALLOWLIST_PATH", os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml"))
-SOURCE_REGISTRY_PATH = _validate_path(
-    "SOURCE_REGISTRY_PATH", os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv")
+ALLOWLIST_PATH = _validate_path(
+    "ALLOWLIST_PATH", os.getenv("ALLOWLIST_PATH", "data/allowlist_domains.yaml")
 )
-CURATED_DB_PATH = _validate_path("CURATED_DB_PATH", os.getenv("CURATED_DB_PATH", "data/curated.db"))
+SOURCE_REGISTRY_PATH = _validate_path(
+    "SOURCE_REGISTRY_PATH",
+    os.getenv("SOURCE_REGISTRY_PATH", "data/source_registry.csv"),
+)
+CURATED_DB_PATH = _validate_path(
+    "CURATED_DB_PATH", os.getenv("CURATED_DB_PATH", "data/curated.db")
+)
 OPS_DB_PATH = _validate_path("OPS_DB_PATH", os.getenv("OPS_DB_PATH", "data/ops.db"))
 DEMO_RUNS_PATH = os.getenv("DEMO_RUNS_PATH", "data/demo_runs")
 
@@ -70,7 +80,8 @@ ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 if not API_KEY:
     if ENVIRONMENT in ("production", "prod", "staging"):
         raise RuntimeError(
-            "API_KEY is required in production/staging. " "Set API_KEY env var to a strong secret before deploying."
+            "API_KEY is required in production/staging. "
+            "Set API_KEY env var to a strong secret before deploying."
         )
     _cfg_log.getLogger(__name__).warning(
         "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
@@ -85,5 +96,13 @@ DEMO_MODE = os.getenv("DEMO_MODE", "false").lower() in ("true", "1", "yes")
 # ── Langfuse LLM Observability ──
 LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "")
 LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "")
-LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL") or os.getenv("LANGFUSE_HOST") or "https://us.cloud.langfuse.com"
-LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in ("true", "1", "yes")
+LANGFUSE_BASE_URL = (
+    os.getenv("LANGFUSE_BASE_URL")
+    or os.getenv("LANGFUSE_HOST")
+    or "https://us.cloud.langfuse.com"
+)
+LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in (
+    "true",
+    "1",
+    "yes",
+)

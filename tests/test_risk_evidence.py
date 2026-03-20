@@ -8,6 +8,7 @@ Validates:
 - DECLINE dimensions get stronger dampening than QUALIFIED
 - Backward compatibility when no assessments provided
 """
+
 import pytest
 from app.analysis.risk_scoring import (
     RiskProfile,
@@ -50,15 +51,26 @@ TIER_MAP = {"S001": 1, "S002": 1, "S003": 2, "S004": 3, "S005": 3, "W001": 3}
 def _make_risk_profile(dim_scores: dict[str, float] | None = None) -> RiskProfile:
     """Create a RiskProfile with specified dimension scores."""
     defaults = {
-        "sovereignty": 0.6, "treaty": 0.5, "military": 0.3,
-        "maritime": 0.7, "environmental": 0.2, "diplomatic": 0.4,
-        "economic": 0.35, "cascade": 0.25,
+        "sovereignty": 0.6,
+        "treaty": 0.5,
+        "military": 0.3,
+        "maritime": 0.7,
+        "environmental": 0.2,
+        "diplomatic": 0.4,
+        "economic": 0.35,
+        "cascade": 0.25,
     }
     if dim_scores:
         defaults.update(dim_scores)
     dims = [RiskDimension(name=n, score=s) for n, s in defaults.items()]
     overall = sum(s for s in defaults.values()) / len(defaults)
-    level = RiskLevel.HIGH if overall >= 0.55 else RiskLevel.MEDIUM if overall >= 0.30 else RiskLevel.LOW
+    level = (
+        RiskLevel.HIGH
+        if overall >= 0.55
+        else RiskLevel.MEDIUM
+        if overall >= 0.30
+        else RiskLevel.LOW
+    )
     return RiskProfile(overall=level, overall_score=overall, dimensions=dims)
 
 
@@ -119,12 +131,16 @@ class TestDimensionEvidenceProfiles:
     def test_strong_military_evidence(self):
         assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.85, citations=["S001", "S003"],
+                verdict="CONFLICT",
+                confidence=0.85,
+                citations=["S001", "S003"],
                 objective_text="Military deployment warship patrol",
                 reasoning="Armed naval exercise near border defense",
             ),
             _make_assessment(
-                verdict="SATISFIED", confidence=0.80, citations=["S002"],
+                verdict="SATISFIED",
+                confidence=0.80,
+                citations=["S002"],
                 objective_text="Military defense garrison base",
                 reasoning="Patrol operations in military zone",
             ),
@@ -138,7 +154,9 @@ class TestDimensionEvidenceProfiles:
     def test_weak_dimension_declines(self):
         assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.30, citations=["S005"],
+                verdict="CONFLICT",
+                confidence=0.30,
+                citations=["S005"],
                 objective_text="Economic tariff investment trade",
                 reasoning="Supply chain impact on revenue",
                 evidence_quote="",
@@ -151,7 +169,9 @@ class TestDimensionEvidenceProfiles:
     def test_qualified_with_tier2(self):
         assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.45, citations=["S003"],
+                verdict="CONFLICT",
+                confidence=0.45,
+                citations=["S003"],
                 objective_text="Treaty compliance obligation binding",
                 reasoning="Non-compliance with convention protocol",
             ),
@@ -165,7 +185,8 @@ class TestDimensionEvidenceProfiles:
         """INSUFFICIENT_EVIDENCE verdicts don't count in dimension profiling."""
         assessments = [
             _make_assessment(
-                verdict="INSUFFICIENT_EVIDENCE", confidence=0.20,
+                verdict="INSUFFICIENT_EVIDENCE",
+                confidence=0.20,
                 objective_text="Sovereignty territorial jurisdiction",
             ),
         ]
@@ -184,12 +205,16 @@ class TestEvidenceDampening:
         # All-weak assessments → DECLINE for all dims
         weak_assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.20, citations=[],
+                verdict="CONFLICT",
+                confidence=0.20,
+                citations=[],
                 objective_text="some generic text",
                 evidence_quote="",
             ),
         ]
-        result = apply_thresholds(risk, "balanced", assessments=weak_assessments, source_tiers=TIER_MAP)
+        result = apply_thresholds(
+            risk, "balanced", assessments=weak_assessments, source_tiers=TIER_MAP
+        )
 
         for dim in result["dimensions"]:
             if dim["evidence_sufficiency"] == "DECLINE":
@@ -201,17 +226,23 @@ class TestEvidenceDampening:
         risk = _make_risk_profile({"military": 0.70})
         strong_assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.88, citations=["S001", "S002"],
+                verdict="CONFLICT",
+                confidence=0.88,
+                citations=["S001", "S002"],
                 objective_text="Military deployment warship armed garrison",
                 reasoning="Naval patrol defense exercise in military zone",
             ),
             _make_assessment(
-                verdict="SATISFIED", confidence=0.82, citations=["S003"],
+                verdict="SATISFIED",
+                confidence=0.82,
+                citations=["S003"],
                 objective_text="Military defense base patrol operations",
                 reasoning="Armed exercise operations naval",
             ),
         ]
-        result = apply_thresholds(risk, "balanced", assessments=strong_assessments, source_tiers=TIER_MAP)
+        result = apply_thresholds(
+            risk, "balanced", assessments=strong_assessments, source_tiers=TIER_MAP
+        )
         mil_dim = next(d for d in result["dimensions"] if d["name"] == "military")
         assert mil_dim["evidence_sufficiency"] == "FULL"
         assert mil_dim["evidence_dampener"] == 1.0
@@ -240,12 +271,16 @@ class TestEvidenceDampening:
         risk = _make_risk_profile()
         assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.50, citations=["S004"],
+                verdict="CONFLICT",
+                confidence=0.50,
+                citations=["S004"],
                 objective_text="Treaty sovereignty jurisdiction maritime military",
                 reasoning="Compliance obligation territorial defense",
             ),
         ]
-        result = apply_thresholds(risk, "balanced", assessments=assessments, source_tiers=TIER_MAP)
+        result = apply_thresholds(
+            risk, "balanced", assessments=assessments, source_tiers=TIER_MAP
+        )
         for dim in result["dimensions"]:
             assert dim["score"] <= dim["raw_score"] + 0.001, (
                 f"{dim['name']}: dampened {dim['score']} exceeds raw {dim['raw_score']}"
@@ -254,19 +289,25 @@ class TestEvidenceDampening:
     def test_dampened_overall_score_recalculated(self):
         risk = _make_risk_profile({"sovereignty": 0.80, "treaty": 0.70})
         # Weak evidence → everything dampened
-        result = apply_thresholds(risk, "balanced", assessments=[], source_tiers=TIER_MAP)
+        result = apply_thresholds(
+            risk, "balanced", assessments=[], source_tiers=TIER_MAP
+        )
         assert result["overall_score"] <= risk.overall_score + 0.001
 
     def test_evidence_profile_in_output(self):
         risk = _make_risk_profile()
         assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.85, citations=["S001"],
+                verdict="CONFLICT",
+                confidence=0.85,
+                citations=["S001"],
                 objective_text="Military warship armed deployment",
                 reasoning="Naval patrol defense garrison",
             ),
         ]
-        result = apply_thresholds(risk, "balanced", assessments=assessments, source_tiers=TIER_MAP)
+        result = apply_thresholds(
+            risk, "balanced", assessments=assessments, source_tiers=TIER_MAP
+        )
         mil = next(d for d in result["dimensions"] if d["name"] == "military")
         assert "evidence_profile" in mil
         ep = mil["evidence_profile"]
@@ -278,7 +319,9 @@ class TestEvidenceDampening:
         """A dimension at 0.60 raw with DECLINE dampener (0.60) → 0.36, which changes band."""
         risk = _make_risk_profile({"military": 0.60})
         # No matching military assessments → DECLINE
-        result = apply_thresholds(risk, "balanced", assessments=[], source_tiers=TIER_MAP)
+        result = apply_thresholds(
+            risk, "balanced", assessments=[], source_tiers=TIER_MAP
+        )
         mil = next(d for d in result["dimensions"] if d["name"] == "military")
         # 0.60 * 0.60 = 0.36, which should be in AMBER (0.35 < 0.36 < 0.55) under balanced preset
         assert mil["score"] == pytest.approx(0.36, abs=0.01)
@@ -288,13 +331,17 @@ class TestEvidenceDampening:
         risk = _make_risk_profile()
         assessments = [
             _make_assessment(
-                verdict="CONFLICT", confidence=0.70, citations=["S003"],
+                verdict="CONFLICT",
+                confidence=0.70,
+                citations=["S003"],
                 objective_text="Diplomatic sanction tension alliance nato",
                 reasoning="Ambassador expulsion bilateral protest",
             ),
         ]
         for preset in ["conservative", "balanced", "aggressive"]:
-            result = apply_thresholds(risk, preset, assessments=assessments, source_tiers=TIER_MAP)
+            result = apply_thresholds(
+                risk, preset, assessments=assessments, source_tiers=TIER_MAP
+            )
             assert "decision" in result
             assert result["decision"] in ("GO", "CONDITIONAL GO", "CAUTION", "NO-GO")
             assert result["risk_preset"]["name"] == preset

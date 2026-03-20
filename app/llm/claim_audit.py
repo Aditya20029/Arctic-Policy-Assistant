@@ -15,7 +15,12 @@ import logging
 import re
 from langfuse import observe
 
-from app.llm.client import get_openai_client, record_usage, extract_response_text, llm_call_with_retry
+from app.llm.client import (
+    get_openai_client,
+    record_usage,
+    extract_response_text,
+    llm_call_with_retry,
+)
 from app.text_utils import sanitize_chunk, safe_truncate
 from app.evidence import ClaimGrounding, find_span_in_chunk
 from app.evidence_gap import (
@@ -94,7 +99,9 @@ _SKIP_NUMERICAL_CONTEXTS = re.compile(
 )
 
 
-def validate_numerical_claims(report_text: str, evidence_texts: list[str]) -> list[dict]:
+def validate_numerical_claims(
+    report_text: str, evidence_texts: list[str]
+) -> list[dict]:
     """Find specific numerical claims in report and verify they appear in evidence.
 
     Returns list of unverified numerical claims for flagging.
@@ -114,7 +121,9 @@ def validate_numerical_claims(report_text: str, evidence_texts: list[str]) -> li
 
         # Check if this number appears anywhere in evidence
         if number not in evidence_concat:
-            surrounding = report_text[max(0, match.start() - 50) : match.end() + 50].strip()
+            surrounding = report_text[
+                max(0, match.start() - 50) : match.end() + 50
+            ].strip()
             unverified.append(
                 {
                     "number": number,
@@ -129,7 +138,8 @@ def validate_numerical_claims(report_text: str, evidence_texts: list[str]) -> li
 # ── Temporal hallucination detection (#13) ──
 
 _RECENCY_LANGUAGE = re.compile(
-    r"\b(currently|current|recently|recent|as of now|at present|today|" r"now\b|ongoing|latest|newest|modern)",
+    r"\b(currently|current|recently|recent|as of now|at present|today|"
+    r"now\b|ongoing|latest|newest|modern)",
     re.IGNORECASE,
 )
 _YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
@@ -145,7 +155,9 @@ _AS_OF_YEAR_RE = re.compile(
 )
 
 
-def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) -> list[dict]:
+def detect_temporal_hallucinations(
+    report_text: str, evidence_texts: list[str]
+) -> list[dict]:
     """Detect temporal mismatches between report claims and evidence.
 
     Three checks (all deterministic, no LLM cost):
@@ -178,7 +190,9 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
     for match in _RECENCY_LANGUAGE.finditer(report_text):
         term = match.group(0)
         if max_evidence_year < current_year - 2:
-            surrounding = report_text[max(0, match.start() - 60) : match.end() + 60].strip()
+            surrounding = report_text[
+                max(0, match.start() - 60) : match.end() + 60
+            ].strip()
             issues.append(
                 {
                     "type": "TEMPORAL_MISMATCH",
@@ -186,7 +200,9 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
                     "max_evidence_year": max_evidence_year,
                     "current_year": current_year,
                     "context": surrounding,
-                    "severity": "medium" if max_evidence_year < current_year - 4 else "low",
+                    "severity": "medium"
+                    if max_evidence_year < current_year - 4
+                    else "low",
                 }
             )
             break  # One flag is enough per check type
@@ -217,7 +233,9 @@ def detect_temporal_hallucinations(report_text: str, evidence_texts: list[str]) 
     for match in _AS_OF_YEAR_RE.finditer(report_text):
         as_of_year = int(match.group(1))
         if 1950 <= as_of_year <= 2099 and as_of_year > max_evidence_year:
-            surrounding = report_text[max(0, match.start() - 40) : match.end() + 40].strip()
+            surrounding = report_text[
+                max(0, match.start() - 40) : match.end() + 40
+            ].strip()
             issues.append(
                 {
                     "type": "FUTURE_DATING_BEYOND_EVIDENCE",
@@ -271,7 +289,9 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
     cited_source_ids = _extract_cited_source_ids(report)
 
     # Build perspective lookup from Sources (Chunk dataclass doesn't have source_perspective)
-    _persp_map = {s.source_id: getattr(s, "source_perspective", "unknown") for s in pack.sources}
+    _persp_map = {
+        s.source_id: getattr(s, "source_perspective", "unknown") for s in pack.sources
+    }
 
     evidence = []
     seen_chunk_ids = set()
@@ -391,19 +411,40 @@ GROUNDING_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "claim_index": {"type": "integer"},
-                    "source_id": {"type": "string", "description": "Source ID of the best supporting chunk"},
-                    "chunk_id": {"type": "string", "description": "Chunk ID of the best supporting chunk"},
+                    "source_id": {
+                        "type": "string",
+                        "description": "Source ID of the best supporting chunk",
+                    },
+                    "chunk_id": {
+                        "type": "string",
+                        "description": "Chunk ID of the best supporting chunk",
+                    },
                     "span_text": {
                         "type": "string",
                         "description": "Verbatim excerpt from the chunk supporting the claim (10-80 words)",
                     },
                     "support_type": {
                         "type": "string",
-                        "enum": ["SUPPORTS", "PARTIALLY_SUPPORTS", "CONTRADICTS", "UNRELATED"],
+                        "enum": [
+                            "SUPPORTS",
+                            "PARTIALLY_SUPPORTS",
+                            "CONTRADICTS",
+                            "UNRELATED",
+                        ],
                     },
-                    "confidence": {"type": "number", "description": "0.0-1.0 confidence in this grounding"},
+                    "confidence": {
+                        "type": "number",
+                        "description": "0.0-1.0 confidence in this grounding",
+                    },
                 },
-                "required": ["claim_index", "source_id", "chunk_id", "span_text", "support_type", "confidence"],
+                "required": [
+                    "claim_index",
+                    "source_id",
+                    "chunk_id",
+                    "span_text",
+                    "support_type",
+                    "confidence",
+                ],
                 "additionalProperties": False,
             },
         },
@@ -449,8 +490,12 @@ async def ground_claims(
 
     # Build user message
     claims_text = "\n".join(f"[{i}] {c}" for i, c in enumerate(claims))
-    evidence_text = "\n\n".join(f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence)
-    user_text = f"CLAIMS TO GROUND:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
+    evidence_text = "\n\n".join(
+        f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence
+    )
+    user_text = (
+        f"CLAIMS TO GROUND:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
+    )
 
     client = get_openai_client(openai_key)
 
@@ -479,7 +524,11 @@ async def ground_claims(
         raw = extract_response_text(resp)
         parsed = json.loads(raw)
     except Exception as e:
-        log.warning("claim grounding: LLM call failed (%s), returning SKIPPED for %d claims", e, len(claims))
+        log.warning(
+            "claim grounding: LLM call failed (%s), returning SKIPPED for %d claims",
+            e,
+            len(claims),
+        )
         return [
             ClaimGrounding(
                 claim_id=f"claim_{i}",
@@ -584,7 +633,12 @@ def _claim_section(claim_index: int, report: dict) -> str:
     actions = report.get("recommended_actions", []) or []
     actions_start = findings_end
     actions_end = actions_start + len(
-        [a for a in actions if isinstance(a, dict) and len((a.get("legal_basis", "") or "").strip()) > 20]
+        [
+            a
+            for a in actions
+            if isinstance(a, dict)
+            and len((a.get("legal_basis", "") or "").strip()) > 20
+        ]
     )
 
     if actions_start <= claim_index < actions_end:
@@ -655,7 +709,11 @@ async def audit_claims(
     if not evidence:
         return {
             "claim_verdicts": [
-                {"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "No evidence available"}
+                {
+                    "claim_index": i,
+                    "verdict": "NOT_SUPPORTED",
+                    "reason": "No evidence available",
+                }
                 for i in range(len(claims))
             ],
             "any_unsupported_bluf": True,
@@ -664,8 +722,12 @@ async def audit_claims(
 
     # Build user message
     claims_text = "\n".join(f"[{i}] {c}" for i, c in enumerate(claims))
-    evidence_text = "\n\n".join(f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence)
-    user_text = f"CLAIMS TO VERIFY:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
+    evidence_text = "\n\n".join(
+        f"[{e['source_id']}/{e['chunk_id']}] {e['text']}" for e in evidence
+    )
+    user_text = (
+        f"CLAIMS TO VERIFY:\n{claims_text}\n\nEVIDENCE EXCERPTS:\n{evidence_text}"
+    )
 
     client = get_openai_client(openai_key)
 
@@ -692,7 +754,9 @@ async def audit_claims(
     record_usage(resp, model)
 
     # Truncation detection
-    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    _stop_reason = (
+        getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    )
     if _stop_reason in ("length", "max_tokens"):
         log.warning("Claim audit response truncated at token limit")
 
@@ -700,10 +764,16 @@ async def audit_claims(
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        log.warning("claim audit: LLM returned malformed JSON, treating all claims as NOT_SUPPORTED")
+        log.warning(
+            "claim audit: LLM returned malformed JSON, treating all claims as NOT_SUPPORTED"
+        )
         return {
             "claim_verdicts": [
-                {"claim_index": i, "verdict": "NOT_SUPPORTED", "reason": "Audit response was malformed"}
+                {
+                    "claim_index": i,
+                    "verdict": "NOT_SUPPORTED",
+                    "reason": "Audit response was malformed",
+                }
                 for i in range(len(claims))
             ],
             "any_unsupported_bluf": True,
@@ -715,9 +785,13 @@ async def audit_claims(
 
     # Check if any BLUF claim is NOT_SUPPORTED
     bluf = report.get("bluf", "") or ""
-    bluf_sentence_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+    bluf_sentence_count = (
+        len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+    )
     any_unsupported_bluf = any(
-        v["verdict"] == "NOT_SUPPORTED" for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count
+        v["verdict"] == "NOT_SUPPORTED"
+        for v in verdicts
+        if v.get("claim_index", 999) < bluf_sentence_count
     )
 
     # ── Deterministic post-audit validators (no LLM calls) ──
@@ -888,7 +962,9 @@ def correct_unsupported_findings(
         bluf_sentence_count = original_bluf_sentence_count
     else:
         bluf = report.get("bluf", "") or ""
-        bluf_sentence_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+        bluf_sentence_count = (
+            len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+        )
 
     # Find NOT_SUPPORTED verdicts that map to key_findings (not BLUF)
     unsupported_finding_indices = set()
@@ -982,7 +1058,12 @@ def validate_assertion_references(
 
     findings = report.get("structured_findings", [])
     if not findings or evidence_bundle is None:
-        return {"corrections": corrections, "invalid_refs": invalid_refs, "label_downgrades": 0, "law_downgrades": 0}
+        return {
+            "corrections": corrections,
+            "invalid_refs": invalid_refs,
+            "label_downgrades": 0,
+            "law_downgrades": 0,
+        }
 
     assertion_map = {a.assertion_id: a for a in evidence_bundle.assertions}
 
@@ -1008,7 +1089,9 @@ def validate_assertion_references(
         if not valid_ids:
             # No valid support at all → GAP
             if draft_label != "GAP":
-                corrections.append(f"{claim_id}: {draft_label}→GAP (no valid evidence_ids)")
+                corrections.append(
+                    f"{claim_id}: {draft_label}→GAP (no valid evidence_ids)"
+                )
                 sf["draft_label"] = "GAP"
                 label_downgrades += 1
             continue
@@ -1045,7 +1128,9 @@ def validate_assertion_references(
             best = "GAP"
 
         if best != draft_label:
-            corrections.append(f"{claim_id}: {draft_label}→{best} (no {draft_label}-eligible assertion)")
+            corrections.append(
+                f"{claim_id}: {draft_label}→{best} (no {draft_label}-eligible assertion)"
+            )
             if draft_label == "LAW":
                 law_downgrades += 1
             sf["draft_label"] = best
@@ -1113,7 +1198,9 @@ def build_groundings_from_structured_findings(
                 best_confidence = ea.confidence
 
         if best_ea and best_span:
-            support = "SUPPORTS" if best_ea.support_type == "direct" else "PARTIALLY_SUPPORTS"
+            support = (
+                "SUPPORTS" if best_ea.support_type == "direct" else "PARTIALLY_SUPPORTS"
+            )
             groundings.append(
                 ClaimGrounding(
                     claim_id=claim_id,
@@ -1162,7 +1249,9 @@ async def audit_and_ground_claims(
     audit_task = audit_claims(openai_key, report, pack, model=model)
     ground_task = ground_claims(openai_key, report, pack, model=model)
 
-    audit_result, grounding_list = await asyncio.gather(audit_task, ground_task, return_exceptions=True)
+    audit_result, grounding_list = await asyncio.gather(
+        audit_task, ground_task, return_exceptions=True
+    )
 
     # Handle exceptions gracefully
     if isinstance(audit_result, Exception):
@@ -1172,6 +1261,12 @@ async def audit_and_ground_claims(
         log.warning("ground_claims failed in combined call: %s", grounding_list)
         grounding_list = []
 
-    result = dict(audit_result) if isinstance(audit_result, dict) else {"claim_verdicts": []}
-    result["groundings"] = [grounding_to_dict(g) for g in grounding_list] if isinstance(grounding_list, list) else []
+    result = (
+        dict(audit_result) if isinstance(audit_result, dict) else {"claim_verdicts": []}
+    )
+    result["groundings"] = (
+        [grounding_to_dict(g) for g in grounding_list]
+        if isinstance(grounding_list, list)
+        else []
+    )
     return result

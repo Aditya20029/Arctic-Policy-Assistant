@@ -61,7 +61,11 @@ def _tier1_density(pack: EvidencePack) -> float:
     """Fraction of sources with tier-1 authority (1A or 1B)."""
     if not pack.sources:
         return 0.0
-    tier1 = sum(1 for s in pack.sources if getattr(s, "authority_sub_tier", None) in ("1A", "1B"))
+    tier1 = sum(
+        1
+        for s in pack.sources
+        if getattr(s, "authority_sub_tier", None) in ("1A", "1B")
+    )
     return tier1 / len(pack.sources)
 
 
@@ -107,7 +111,9 @@ async def retrieve_scenario_evidence(
     """Shared retrieval pipeline: objectives + curated (multi-vector) + web + relationship queries."""
 
     async def get_objectives():
-        return await asyncio.to_thread(retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40)
+        return await asyncio.to_thread(
+            retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40
+        )
 
     # Multi-vector query decomposition
     sub_queries = [search_query]
@@ -121,7 +127,9 @@ async def retrieve_scenario_evidence(
 
     # Relationship-aware retrieval
     try:
-        rel_queries = get_relationship_queries(CURATED_DB_PATH, countries, max_queries=3)
+        rel_queries = get_relationship_queries(
+            CURATED_DB_PATH, countries, max_queries=3
+        )
         if rel_queries:
             sub_queries.extend(rel_queries)
             logger.info(f"  ├ Relationship queries: {len(rel_queries)} added")
@@ -129,7 +137,9 @@ async def retrieve_scenario_evidence(
         logger.debug("Relationship query expansion failed (non-fatal): %s", e)
 
     async def get_curated(q: str, k: int):
-        return await asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, q, k, countries)
+        return await asyncio.to_thread(
+            curated_retrieve, CURATED_DB_PATH, q, k, countries
+        )
 
     main_k = SCENARIO_MAX_CHUNKS
     sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
@@ -172,7 +182,9 @@ async def retrieve_scenario_evidence(
         curated_pack = merge_packs(curated_pack, result)
 
     if len(sub_queries) > 1:
-        logger.info(f"  ├ Multi-query: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks")
+        logger.info(
+            f"  ├ Multi-query: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks"
+        )
 
     pack = curated_pack
     web_pack = None
@@ -214,7 +226,12 @@ async def retrieve_scenario_evidence(
     if use_web and web_pack is not None and objectives and pack.chunks:
         try:
             obj_dicts = [
-                {"country": o.country, "agency": o.agency, "objective_text": o.objective_text} for o in objectives
+                {
+                    "country": o.country,
+                    "agency": o.agency,
+                    "objective_text": o.objective_text,
+                }
+                for o in objectives
             ]
             _ev_persp_map = {s.source_id: s.source_perspective for s in pack.sources}
             ev_dicts = [
@@ -237,7 +254,9 @@ async def retrieve_scenario_evidence(
             )
             if obj_web_pack.chunks:
                 pack = merge_packs(pack, obj_web_pack)
-                logger.info(f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks")
+                logger.info(
+                    f"  ├ Objective-aware web: {len(obj_web_pack.chunks)} extra chunks"
+                )
         except Exception as e:
             logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
 

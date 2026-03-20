@@ -392,7 +392,9 @@ def backfill_perspective(db_path: str, apply: bool = False):
             strength = _derive_position_strength(perspective, pub_type)
             result["nation_position_strength"] = strength
             result["nation_position_confidence"] = _CONF_MAP.get(strength, 0.10)
-            result["is_policy_attributable"] = 1 if strength in ("direct", "strong_indirect") else 0
+            result["is_policy_attributable"] = (
+                1 if strength in ("direct", "strong_indirect") else 0
+            )
             result["_method"] = method
             updates.append((sid, result))
 
@@ -459,7 +461,12 @@ def backfill_perspective(db_path: str, apply: bool = False):
         # Show new totals
         print()
         print("UPDATED DISTRIBUTIONS:")
-        for field in ["source_perspective", "evidence_class", "authority_tier", "publisher_type"]:
+        for field in [
+            "source_perspective",
+            "evidence_class",
+            "authority_tier",
+            "publisher_type",
+        ]:
             print(f"\n  {field}:")
             for r in con.execute(
                 f"SELECT COALESCE({field},'NULL'), COUNT(*) FROM sources GROUP BY 1 ORDER BY 2 DESC"

@@ -50,7 +50,9 @@ _SOURCE_CITE_RE = re.compile(
 )  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
 _FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
-_LAW_MAX_SNIPPET_WORDS = 30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
+_LAW_MAX_SNIPPET_WORDS = (
+    30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
+)
 
 # ── Canonical BLUF sentence splitter ──
 # Used by: composer post-processing, validate_support_map(), eval script, BLUF repair.
@@ -109,7 +111,9 @@ def check_law_tag_compliance(report: dict) -> dict:
             for q in quotes:
                 word_count = len(q.split())
                 if word_count > _LAW_MAX_SNIPPET_WORDS:
-                    reasons.append(f"snippet_too_long ({word_count} words, max {_LAW_MAX_SNIPPET_WORDS})")
+                    reasons.append(
+                        f"snippet_too_long ({word_count} words, max {_LAW_MAX_SNIPPET_WORDS})"
+                    )
                     break
 
         # Check 2 (REQUIRED): source citation present
@@ -203,14 +207,20 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
     # Build chunk text lookup: source_id -> concatenated text
     chunk_by_source: dict[str, str] = {}
     for c in chunks:
-        sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
-        text = getattr(c, "text", None) or (c.get("text") if isinstance(c, dict) else None)
+        sid = getattr(c, "source_id", None) or (
+            c.get("source_id") if isinstance(c, dict) else None
+        )
+        text = getattr(c, "text", None) or (
+            c.get("text") if isinstance(c, dict) else None
+        )
         if sid and text:
             existing = chunk_by_source.get(sid, "")
             chunk_by_source[sid] = existing + " " + text
 
     # Normalize all chunk texts
-    chunk_normalized: dict[str, str] = {sid: _normalize_for_matching(text) for sid, text in chunk_by_source.items()}
+    chunk_normalized: dict[str, str] = {
+        sid: _normalize_for_matching(text) for sid, text in chunk_by_source.items()
+    }
 
     checks = 0
     failures = []
@@ -376,9 +386,7 @@ def verify_law_authority_tier(
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             if reason == "no_binding_authority":
                 # Add note about lacking binding authority
-                downgraded += (
-                    " (Legal conclusion lacks binding authority citation — based on official statements only.)"
-                )
+                downgraded += " (Legal conclusion lacks binding authority citation — based on official statements only.)"
             findings[i] = downgraded
             downgrades += 1
             _rc_logger.warning(
@@ -504,7 +512,9 @@ def compute_evidence_quality(
     tier_counts = {"tier1": 0, "tier2": 0, "tier3": 0, "tier1a": 0, "tier1b": 0}
 
     for c in chunks:
-        sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
+        sid = getattr(c, "source_id", None) or (
+            c.get("source_id") if isinstance(c, dict) else None
+        )
         if not sid or sid in source_ids:
             continue
         source_ids.add(sid)
@@ -550,12 +560,15 @@ def compute_evidence_quality(
                 if auth_type:
                     distinct_authority_types.add(auth_type)
 
-            country = getattr(s, "publisher_country", None) or getattr(s, "source_country", None)
+            country = getattr(s, "publisher_country", None) or getattr(
+                s, "source_country", None
+            )
             if country:
                 distinct_countries.add(country.strip())
 
     return {
-        "primary_authority_present": tier_counts["tier1"] > 0 or tier_counts["tier2"] > 0,
+        "primary_authority_present": tier_counts["tier1"] > 0
+        or tier_counts["tier2"] > 0,
         "binding_authority_present": tier_counts["tier1a"] > 0,
         "authority_mix": tier_counts,
         "unique_sources": len(source_ids),
@@ -744,7 +757,11 @@ def gate_recommendation_evidence(
     _evidence_source_ids = set()
     if evidence_chunks:
         for c in evidence_chunks:
-            sid = c.get("source_id", "") if isinstance(c, dict) else getattr(c, "source_id", "")
+            sid = (
+                c.get("source_id", "")
+                if isinstance(c, dict)
+                else getattr(c, "source_id", "")
+            )
             if sid:
                 _evidence_source_ids.add(sid)
 
@@ -761,7 +778,9 @@ def gate_recommendation_evidence(
 
         # Check if cited sources actually exist in evidence
         cited_ids = set(_source_id_re.findall(legal_basis))
-        matched_ids = cited_ids & _evidence_source_ids if _evidence_source_ids else set()
+        matched_ids = (
+            cited_ids & _evidence_source_ids if _evidence_source_ids else set()
+        )
         citation_grounded = len(matched_ids) > 0 if cited_ids else False
 
         # Determine confidence flag (standard gates)
@@ -773,11 +792,15 @@ def gate_recommendation_evidence(
             gated += 1
         elif not citation_grounded and cited_ids:
             rec["confidence_flag"] = "unverified_citation"
-            rec["risk_note"] = "Cited legal basis could not be traced to retrieved evidence chunks."
+            rec["risk_note"] = (
+                "Cited legal basis could not be traced to retrieved evidence chunks."
+            )
             gated += 1
         elif risk_level == "high" and tier1_count == 0:
             rec["confidence_flag"] = "high_risk_weak_authority"
-            rec["risk_note"] = "High-risk recommendation lacks tier-1 treaty/statute authority."
+            rec["risk_note"] = (
+                "High-risk recommendation lacks tier-1 treaty/statute authority."
+            )
             gated += 1
         else:
             rec["confidence_flag"] = "supported"
@@ -848,7 +871,11 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
     findings = report.get("structured_findings", [])
 
     if not support_map:
-        return {"valid": False, "issues": ["support_map missing from report"], "coverage_ratio": 0.0}
+        return {
+            "valid": False,
+            "issues": ["support_map missing from report"],
+            "coverage_ratio": 0.0,
+        }
 
     # Build assertion lookup from bundle
     assertion_ids_valid: set[str] = set()
@@ -877,13 +904,17 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
                 issues.append(f"BLUF sentence {i} has no support_map entry")
             else:
                 # Check assertion_ids are non-empty and valid
-                entry = next((e for e in bluf_supports if e["sentence_index"] == i), None)
+                entry = next(
+                    (e for e in bluf_supports if e["sentence_index"] == i), None
+                )
                 if entry and not entry.get("assertion_ids"):
                     issues.append(f"BLUF sentence {i} has empty assertion_ids")
                 elif entry:
                     for aid in entry["assertion_ids"]:
                         if aid not in assertion_ids_valid:
-                            issues.append(f"BLUF sentence {i} references invalid assertion {aid}")
+                            issues.append(
+                                f"BLUF sentence {i} references invalid assertion {aid}"
+                            )
 
     # ── Finding support validation ──
     finding_supports = support_map.get("finding_supports", [])
@@ -920,7 +951,9 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
             continue
 
         if not fs_aids:
-            issues.append(f"Finding {claim_id} ({draft_label}) has empty assertion_ids in support_map")
+            issues.append(
+                f"Finding {claim_id} ({draft_label}) has empty assertion_ids in support_map"
+            )
             continue
 
         # Validate assertion IDs exist
@@ -936,9 +969,13 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
         # Label compatibility check
         required_labels = _LABEL_COMPAT.get(draft_label, set())
         if required_labels:
-            has_compatible = any(set(assertion_labels.get(aid, [])) & required_labels for aid in fs_aids)
+            has_compatible = any(
+                set(assertion_labels.get(aid, [])) & required_labels for aid in fs_aids
+            )
             if not has_compatible:
-                issues.append(f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion")
+                issues.append(
+                    f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion"
+                )
                 continue
 
         supported_non_gap += 1
@@ -999,7 +1036,11 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
                 needs_repair = True
                 break
         if not needs_repair:
-            return {"repaired": False, "dropped_sentences": 0, "final_count": original_count}
+            return {
+                "repaired": False,
+                "dropped_sentences": 0,
+                "final_count": original_count,
+            }
 
     # Keep top 3 by: first prefer supported, then preserve original order
     # Sort: supported first (desc score), then original order (asc idx)
@@ -1015,11 +1056,15 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
     for new_idx, old_idx in enumerate(old_indices):
         old_entry = bluf_supports_by_idx.get(old_idx)
         if old_entry and old_entry.get("assertion_ids"):
-            valid_aids = [a for a in old_entry["assertion_ids"] if a in assertion_ids_valid]
+            valid_aids = [
+                a for a in old_entry["assertion_ids"] if a in assertion_ids_valid
+            ]
             new_bluf_supports.append(
                 {
                     "sentence_index": new_idx,
-                    "assertion_ids": valid_aids if valid_aids else old_entry["assertion_ids"],
+                    "assertion_ids": valid_aids
+                    if valid_aids
+                    else old_entry["assertion_ids"],
                 }
             )
         else:
@@ -1121,7 +1166,9 @@ def build_deterministic_summary(assessments: list[dict], max_items: int = 3) -> 
                     "agency": x["agency"],
                     "objective": safe_truncate(sanitize_text(x["objective_text"]), 120),
                     "citations": x.get("citations", [])[:2],
-                    "evidence_quote": safe_truncate(sanitize_text(x.get("evidence_quote") or ""), 160),
+                    "evidence_quote": safe_truncate(
+                        sanitize_text(x.get("evidence_quote") or ""), 160
+                    ),
                 }
                 for x in xs[:n]
             ]
@@ -1253,7 +1300,12 @@ REPORT_SCHEMA = {
                         "description": "Consequence or risk if violated (e.g. 'Coastal state may take enforcement action under UNCLOS Art. 25')",
                     },
                 },
-                "required": ["condition", "legal_regime", "action_required", "risk_if_violated"],
+                "required": [
+                    "condition",
+                    "legal_regime",
+                    "action_required",
+                    "risk_if_violated",
+                ],
                 "additionalProperties": False,
             },
             "description": "3-4 if/then rows covering the key factual variations. Keep cells short and concrete.",
@@ -1401,7 +1453,7 @@ def _build_compact_report_input(
     parts.append("ACTIONS:")
     for a in actions:
         parts.append(
-            f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}]"
+            f"  - {_sanitize_prompt_field(a.get('actor', '?'), 200)}: {_sanitize_prompt_field(a.get('action', '?'), 500)} [{_sanitize_prompt_field(a.get('domain', ''), 100)}]"
         )
     parts.append("")
 
@@ -1410,13 +1462,17 @@ def _build_compact_report_input(
         counts = info["counts"]
         parts.append(f"\n  {country}: {counts}")
         for item in info["top_satisfied"]:
-            parts.append(f"    SATISFIED: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]")
+            parts.append(
+                f"    SATISFIED: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]"
+            )
             if item.get("evidence_quote"):
-                parts.append(f"      Quote: \"{item['evidence_quote']}\"")
+                parts.append(f'      Quote: "{item["evidence_quote"]}"')
         for item in info["top_conflicts"]:
-            parts.append(f"    CONFLICT: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]")
+            parts.append(
+                f"    CONFLICT: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]"
+            )
             if item.get("evidence_quote"):
-                parts.append(f"      Quote: \"{item['evidence_quote']}\"")
+                parts.append(f'      Quote: "{item["evidence_quote"]}"')
         for item in info["top_insufficient"]:
             parts.append(f"    INSUFFICIENT: {item['agency']} — {item['objective']}")
     parts.append("")
@@ -1480,7 +1536,11 @@ def _build_compact_report_input(
             )
             # Position strength summary
             strength_parts = [
-                f"{k}: {v}" for k, v in sorted(position_strength_counts.items(), key=lambda x: -x[1]) if k != "unknown"
+                f"{k}: {v}"
+                for k, v in sorted(
+                    position_strength_counts.items(), key=lambda x: -x[1]
+                )
+                if k != "unknown"
             ]
             if strength_parts:
                 parts.append(f"  Attribution strength: {', '.join(strength_parts)}")
@@ -1488,9 +1548,13 @@ def _build_compact_report_input(
 
     parts.append("STAKEHOLDER RELATIONSHIPS:")
     for ally in stakeholders.get("allies", []):
-        parts.append(f"  ALLY: {ally['country_a']} <-> {ally['country_b']} [{', '.join(ally.get('citations', []))}]")
+        parts.append(
+            f"  ALLY: {ally['country_a']} <-> {ally['country_b']} [{', '.join(ally.get('citations', []))}]"
+        )
     for opp in stakeholders.get("opponents", []):
-        parts.append(f"  ADVERSARY: {opp['country_a']} <-> {opp['country_b']} [{', '.join(opp.get('citations', []))}]")
+        parts.append(
+            f"  ADVERSARY: {opp['country_a']} <-> {opp['country_b']} [{', '.join(opp.get('citations', []))}]"
+        )
     parts.append("")
 
     return "\n".join(parts)
@@ -1517,9 +1581,13 @@ def _build_policy_attribution_section(policy_attribution_results: dict | None) -
             f"    Primary sources: {result.primary_source_count}, Nation-authored: {result.nation_authored_count}, Secondary: {result.secondary_source_count}"
         )
         if result.has_stale_primary and not result.has_current_primary:
-            parts.append("    NOTE: Primary evidence is stale — use temporal qualifiers")
+            parts.append(
+                "    NOTE: Primary evidence is stale — use temporal qualifiers"
+            )
         if result.avg_attribution_confidence > 0:
-            parts.append(f"    Attribution confidence: {result.avg_attribution_confidence:.0%}")
+            parts.append(
+                f"    Attribution confidence: {result.avg_attribution_confidence:.0%}"
+            )
     parts.append("")
     return "\n".join(parts)
 
@@ -1550,7 +1618,9 @@ def _build_fairness_section(fairness_report) -> str:
         return ""
 
     parts = ["COMPARISON FAIRNESS WARNINGS:"]
-    parts.append(f"  Fairness score: {fairness_report.fairness_score:.2f} (1.0 = balanced, lower = imbalanced)")
+    parts.append(
+        f"  Fairness score: {fairness_report.fairness_score:.2f} (1.0 = balanced, lower = imbalanced)"
+    )
     for imbalance in fairness_report.imbalances:
         parts.append(f"  - {imbalance}")
     if fairness_report.recommendation:
@@ -1576,7 +1646,9 @@ def _build_evidence_quality_section(evidence_quality: dict | None) -> str:
     if evidence_quality.get("has_primary_authority"):
         parts.append("  Primary legal authority IS present in evidence.")
     else:
-        parts.append("  WARNING: No primary legal authority found. Hedge legal claims accordingly.")
+        parts.append(
+            "  WARNING: No primary legal authority found. Hedge legal claims accordingly."
+        )
     parts.append("")
     return "\n".join(parts)
 
@@ -1600,7 +1672,7 @@ def _build_evidence_first_input(
     parts.append("ACTIONS:")
     for a in actions:
         parts.append(
-            f"  - {_sanitize_prompt_field(a.get('actor','?'), 200)}: {_sanitize_prompt_field(a.get('action','?'), 500)} [{_sanitize_prompt_field(a.get('domain',''), 100)}]"
+            f"  - {_sanitize_prompt_field(a.get('actor', '?'), 200)}: {_sanitize_prompt_field(a.get('action', '?'), 500)} [{_sanitize_prompt_field(a.get('domain', ''), 100)}]"
         )
     parts.append("")
 
@@ -1609,9 +1681,13 @@ def _build_evidence_first_input(
         counts = info["counts"]
         parts.append(f"\n  {country}: {counts}")
         for item in info["top_satisfied"]:
-            parts.append(f"    SATISFIED: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]")
+            parts.append(
+                f"    SATISFIED: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]"
+            )
         for item in info["top_conflicts"]:
-            parts.append(f"    CONFLICT: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]")
+            parts.append(
+                f"    CONFLICT: {item['agency']} — {item['objective']} [{', '.join(item['citations'])}]"
+            )
     parts.append("")
 
     # Core: evidence assertions (the composer's primary input)
@@ -1619,9 +1695,13 @@ def _build_evidence_first_input(
     evidence_bundle.recompute_all_labels()
 
     # ── Group assertions by eligibility tier ──
-    law_assertions = [ea for ea in evidence_bundle.assertions if "LAW" in ea.eligible_labels]
+    law_assertions = [
+        ea for ea in evidence_bundle.assertions if "LAW" in ea.eligible_labels
+    ]
     policy_assertions = [
-        ea for ea in evidence_bundle.assertions if "POLICY" in ea.eligible_labels and "LAW" not in ea.eligible_labels
+        ea
+        for ea in evidence_bundle.assertions
+        if "POLICY" in ea.eligible_labels and "LAW" not in ea.eligible_labels
     ]
     other_assertions = [
         ea
@@ -1642,9 +1722,13 @@ def _build_evidence_first_input(
         if show_law_detail:
             # Surface whether exact wording matters (quoted_proposition = yes)
             wording_note = (
-                "exact wording matters" if ea.assertion_mode == "quoted_proposition" else "paraphrase sufficient"
+                "exact wording matters"
+                if ea.assertion_mode == "quoted_proposition"
+                else "paraphrase sufficient"
             )
-            lines.append(f"  LAW note: binding authority (tier {ea.best_authority_sub_tier}), {wording_note}")
+            lines.append(
+                f"  LAW note: binding authority (tier {ea.best_authority_sub_tier}), {wording_note}"
+            )
         if ea.reasoning_note:
             lines.append(f"  Reasoning: {ea.reasoning_note}")
         lines.append("")
@@ -1660,13 +1744,17 @@ def _build_evidence_first_input(
 
     # POLICY-ELIGIBLE section
     if policy_assertions:
-        parts.append(f"POLICY-ELIGIBLE ASSERTIONS ({len(policy_assertions)} — these support [POLICY] findings):\n")
+        parts.append(
+            f"POLICY-ELIGIBLE ASSERTIONS ({len(policy_assertions)} — these support [POLICY] findings):\n"
+        )
         for ea in policy_assertions:
             parts.extend(_format_assertion(ea))
 
     # OTHER SUPPORTED ASSERTIONS
     if other_assertions:
-        parts.append(f"OTHER SUPPORTED ASSERTIONS ({len(other_assertions)} — support [FACT], [INFERENCE], or [GAP]):\n")
+        parts.append(
+            f"OTHER SUPPORTED ASSERTIONS ({len(other_assertions)} — support [FACT], [INFERENCE], or [GAP]):\n"
+        )
         for ea in other_assertions:
             parts.extend(_format_assertion(ea))
 
@@ -1679,7 +1767,11 @@ def _build_evidence_first_input(
         )
         for ea in law_candidates:
             source_ids = sorted({s["source_id"] for s in ea.evidence_spans})
-            wording = "exact wording" if ea.assertion_mode == "quoted_proposition" else "paraphrase OK"
+            wording = (
+                "exact wording"
+                if ea.assertion_mode == "quoted_proposition"
+                else "paraphrase OK"
+            )
             parts.append(
                 f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
             )
@@ -1694,9 +1786,13 @@ def _build_evidence_first_input(
 
     parts.append("STAKEHOLDER RELATIONSHIPS:")
     for ally in stakeholders.get("allies", []):
-        parts.append(f"  ALLY: {ally['country_a']} <-> {ally['country_b']} [{', '.join(ally.get('citations', []))}]")
+        parts.append(
+            f"  ALLY: {ally['country_a']} <-> {ally['country_b']} [{', '.join(ally.get('citations', []))}]"
+        )
     for opp in stakeholders.get("opponents", []):
-        parts.append(f"  ADVERSARY: {opp['country_a']} <-> {opp['country_b']} [{', '.join(opp.get('citations', []))}]")
+        parts.append(
+            f"  ADVERSARY: {opp['country_a']} <-> {opp['country_b']} [{', '.join(opp.get('citations', []))}]"
+        )
     parts.append("")
 
     # ── BLUF candidates: top 2-3 assertions for BLUF derivation ──
@@ -1712,7 +1808,9 @@ def _build_evidence_first_input(
             bluf_candidates.append(ea)
 
     if bluf_candidates:
-        parts.append("BLUF CANDIDATES (derive BLUF from these top assertions — summarize, do not copy):")
+        parts.append(
+            "BLUF CANDIDATES (derive BLUF from these top assertions — summarize, do not copy):"
+        )
         for ea in bluf_candidates:
             labels = ", ".join(ea.eligible_labels[:3])
             parts.append(
@@ -1725,22 +1823,38 @@ def _build_evidence_first_input(
         from app.llm.evidence_synthesis import extract_approved_quotes
 
         approved_quotes = extract_approved_quotes(evidence_bundle, pack=evidence_pack)
-        verified_quotes = [aq for aq in approved_quotes if aq.get("provenance_verified")]
+        verified_quotes = [
+            aq for aq in approved_quotes if aq.get("provenance_verified")
+        ]
         if verified_quotes:
             parts.append("═══ APPROVED VERBATIM QUOTES ═══")
-            parts.append("CRITICAL: When writing a [LAW] finding, you MUST include a double-quoted")
-            parts.append("verbatim snippet. Use ONLY the exact text below — copy it character-for-character.")
-            parts.append("Do NOT rephrase, abbreviate, or reconstruct quotes from memory.")
-            parts.append("If no approved quote fits your finding, paraphrase WITHOUT quotation marks.\n")
+            parts.append(
+                "CRITICAL: When writing a [LAW] finding, you MUST include a double-quoted"
+            )
+            parts.append(
+                "verbatim snippet. Use ONLY the exact text below — copy it character-for-character."
+            )
+            parts.append(
+                "Do NOT rephrase, abbreviate, or reconstruct quotes from memory."
+            )
+            parts.append(
+                "If no approved quote fits your finding, paraphrase WITHOUT quotation marks.\n"
+            )
             for aq in verified_quotes:
                 tier = aq.get("authority_sub_tier", "?")
-                parts.append(f'  [{aq["source_id"]}] (tier {tier}): "{aq["quote_text"]}"')
+                parts.append(
+                    f'  [{aq["source_id"]}] (tier {tier}): "{aq["quote_text"]}"'
+                )
             parts.append("")
         elif approved_quotes:
             # Unverified quotes — still surface but with warning
-            parts.append("CANDIDATE QUOTES (not fully provenance-verified — prefer paraphrase):")
+            parts.append(
+                "CANDIDATE QUOTES (not fully provenance-verified — prefer paraphrase):"
+            )
             for aq in approved_quotes[:6]:
-                parts.append(f'  [{aq["source_id"]}]: "{safe_truncate(aq["quote_text"], 150)}"')
+                parts.append(
+                    f'  [{aq["source_id"]}]: "{safe_truncate(aq["quote_text"], 150)}"'
+                )
             parts.append("")
     except Exception:
         pass  # Graceful — no quotes is fine
@@ -1782,7 +1896,11 @@ REPORT_SCHEMA_V2 = {
                     },
                     "authority_requirement": {
                         "type": "string",
-                        "enum": ["binding_required", "official_required", "any_supported"],
+                        "enum": [
+                            "binding_required",
+                            "official_required",
+                            "any_supported",
+                        ],
                     },
                     "evidence_ids": {
                         "type": "array",
@@ -1851,7 +1969,8 @@ REPORT_SCHEMA_V2 = {
             "description": "Traceability map linking BLUF sentences and findings to evidence assertion IDs.",
         },
     },
-    "required": REPORT_SCHEMA["required"] + ["bluf_sentences", "structured_findings", "support_map"],
+    "required": REPORT_SCHEMA["required"]
+    + ["bluf_sentences", "structured_findings", "support_map"],
 }
 
 REPORT_PROMPT_V2 = (
@@ -2028,8 +2147,13 @@ async def compose_report(
     # Safeguard: truncate input if too large (prevent context window overflow)
     MAX_INPUT_CHARS = 40000  # ~10k tokens, leaves room for system prompt + 8k output
     if len(user_text) > MAX_INPUT_CHARS:
-        _rc_logger.warning(f"Compose input too large ({len(user_text)} chars), truncating to {MAX_INPUT_CHARS}")
-        user_text = user_text[:MAX_INPUT_CHARS] + "\n\n[INPUT TRUNCATED — generate report from available data]"
+        _rc_logger.warning(
+            f"Compose input too large ({len(user_text)} chars), truncating to {MAX_INPUT_CHARS}"
+        )
+        user_text = (
+            user_text[:MAX_INPUT_CHARS]
+            + "\n\n[INPUT TRUNCATED — generate report from available data]"
+        )
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -2054,9 +2178,13 @@ async def compose_report(
     record_usage(resp, model)
 
     # Truncation detection
-    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    _stop_reason = (
+        getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    )
     if _stop_reason in ("length", "max_tokens"):
-        _rc_logger.warning("Report composer response truncated at token limit — output may be incomplete")
+        _rc_logger.warning(
+            "Report composer response truncated at token limit — output may be incomplete"
+        )
 
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)
@@ -2064,7 +2192,9 @@ async def compose_report(
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        _rc_logger.warning("Report composer: JSON parse failed (possibly truncated), returning fallback")
+        _rc_logger.warning(
+            "Report composer: JSON parse failed (possibly truncated), returning fallback"
+        )
         return {
             "status": "ok",
             "executive_summary": "Report generation was truncated. Please review the individual assessments below.",
@@ -2129,7 +2259,12 @@ async def compose_report(
     # Strip URLs from decision_matrix rows
     for row in parsed.get("decision_matrix", []):
         if isinstance(row, dict):
-            for key in ("condition", "legal_regime", "action_required", "risk_if_violated"):
+            for key in (
+                "condition",
+                "legal_regime",
+                "action_required",
+                "risk_if_violated",
+            ):
                 if key in row and isinstance(row[key], str):
                     row[key] = _strip_urls(row[key])
 

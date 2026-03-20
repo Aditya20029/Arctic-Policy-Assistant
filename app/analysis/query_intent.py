@@ -235,7 +235,11 @@ def classify_query_intent(
 
     # Confidence based on score gap
     sorted_scores = sorted(scores.values(), reverse=True)
-    gap = sorted_scores[0] - sorted_scores[1] if len(sorted_scores) > 1 else sorted_scores[0]
+    gap = (
+        sorted_scores[0] - sorted_scores[1]
+        if len(sorted_scores) > 1
+        else sorted_scores[0]
+    )
     confidence = min(1.0, max(0.3, gap / 3.0 + 0.5))
 
     # Attribution sensitivity

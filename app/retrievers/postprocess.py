@@ -36,8 +36,12 @@ def apply_authority_multipliers(
     Mutates merged entries' hybrid_score in place.
     """
     counts: dict[str, int] = {
-        "tier1": 0, "tier2": 0, "tier3": 0,
-        "doc_type": 0, "expression_type": 0, "perspective": 0,
+        "tier1": 0,
+        "tier2": 0,
+        "tier3": 0,
+        "doc_type": 0,
+        "expression_type": 0,
+        "perspective": 0,
         "below_floor": 0,
     }
     examples: list[dict] = []
@@ -82,18 +86,36 @@ def apply_authority_multipliers(
         entry["hybrid_score"] = base_score * multiplier
 
         if multiplier > 1.0 and len(examples) < 10:
-            examples.append({
-                "chunk_id": cid,
-                "base": round(base_score, 6),
-                "multiplier": round(multiplier, 4),
-                "post": round(base_score * multiplier, 6),
-                "components": {
-                    "tier": round(tier1_mult if sid in tier1_source_ids else (tier2_mult if sid in tier2_source_ids else tier3_mult), 2),
-                    "doc_type": round(doc_type_mult if sid in doc_type_source_ids else 1.0, 2),
-                    "expression_type": round(expr_type_mult if sid in expr_type_source_ids else 1.0, 2),
-                    "perspective": round(official_primary_mult if sid in nation_authored_ids else 1.0, 2),
-                },
-            })
+            examples.append(
+                {
+                    "chunk_id": cid,
+                    "base": round(base_score, 6),
+                    "multiplier": round(multiplier, 4),
+                    "post": round(base_score * multiplier, 6),
+                    "components": {
+                        "tier": round(
+                            tier1_mult
+                            if sid in tier1_source_ids
+                            else (
+                                tier2_mult if sid in tier2_source_ids else tier3_mult
+                            ),
+                            2,
+                        ),
+                        "doc_type": round(
+                            doc_type_mult if sid in doc_type_source_ids else 1.0, 2
+                        ),
+                        "expression_type": round(
+                            expr_type_mult if sid in expr_type_source_ids else 1.0, 2
+                        ),
+                        "perspective": round(
+                            official_primary_mult
+                            if sid in nation_authored_ids
+                            else 1.0,
+                            2,
+                        ),
+                    },
+                }
+            )
 
     # Keep top-3 by base score
     examples.sort(key=lambda x: x["base"], reverse=True)

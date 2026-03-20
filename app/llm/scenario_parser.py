@@ -27,13 +27,19 @@ logger = logging.getLogger(__name__)
 PARSER_SCHEMA = {
     "type": "object",
     "properties": {
-        "scenario_summary": {"type": "string", "description": "One-paragraph summary of the scenario."},
+        "scenario_summary": {
+            "type": "string",
+            "description": "One-paragraph summary of the scenario.",
+        },
         "actions": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
-                    "actor": {"type": "string", "description": "Country or entity performing the action."},
+                    "actor": {
+                        "type": "string",
+                        "description": "Country or entity performing the action.",
+                    },
                     "action": {"type": "string", "description": "What the actor does."},
                     "target": {
                         "type": "string",
@@ -51,7 +57,10 @@ PARSER_SCHEMA = {
                             "infrastructure",
                         ],
                     },
-                    "location": {"type": "string", "description": "Geographic area or waterway."},
+                    "location": {
+                        "type": "string",
+                        "description": "Geographic area or waterway.",
+                    },
                     "instrument": {
                         "type": "string",
                         "description": "Legal instrument, treaty, or mechanism invoked (e.g. 'UNCLOS Art. 234', 'Arctic Council', empty if N/A).",
@@ -61,7 +70,15 @@ PARSER_SCHEMA = {
                         "description": "Temporal context if specified (e.g. '2025', 'during summer', 'next 5 years', empty if unspecified).",
                     },
                 },
-                "required": ["actor", "action", "target", "domain", "location", "instrument", "timeframe"],
+                "required": [
+                    "actor",
+                    "action",
+                    "target",
+                    "domain",
+                    "location",
+                    "instrument",
+                    "timeframe",
+                ],
                 "additionalProperties": False,
             },
         },
@@ -163,7 +180,11 @@ def validate_parse_output(
 
     # ── 0. Top-level shape validation ───────────────────────────────────
     if not isinstance(parsed, dict):
-        warnings.append(ParseWarning("top_level_shape_invalid", f"expected dict, got {type(parsed).__name__}"))
+        warnings.append(
+            ParseWarning(
+                "top_level_shape_invalid", f"expected dict, got {type(parsed).__name__}"
+            )
+        )
         parsed = {
             "scenario_summary": safe_truncate(scenario_text, 200),
             "actions": [],
@@ -174,7 +195,12 @@ def validate_parse_output(
     # ── 1. Validate and normalize countries ─────────────────────────────
     raw_countries = parsed.get("countries_involved", [])
     if not isinstance(raw_countries, list):
-        warnings.append(ParseWarning("countries_not_list", f"expected list, got {type(raw_countries).__name__}"))
+        warnings.append(
+            ParseWarning(
+                "countries_not_list",
+                f"expected list, got {type(raw_countries).__name__}",
+            )
+        )
         raw_countries = []
 
     countries: list[str] = []
@@ -210,14 +236,20 @@ def validate_parse_output(
 
     if not countries:
         countries = list(DEFAULT_COUNTRIES)
-        warnings.append(ParseWarning("countries_defaulted", "no valid countries parsed"))
+        warnings.append(
+            ParseWarning("countries_defaulted", "no valid countries parsed")
+        )
 
     parsed["countries_involved"] = countries
 
     # ── 2. Validate actions ─────────────────────────────────────────────
     raw_actions = parsed.get("actions", [])
     if not isinstance(raw_actions, list):
-        warnings.append(ParseWarning("actions_not_list", f"expected list, got {type(raw_actions).__name__}"))
+        warnings.append(
+            ParseWarning(
+                "actions_not_list", f"expected list, got {type(raw_actions).__name__}"
+            )
+        )
         raw_actions = []
 
     validated_actions: list[dict] = []
@@ -228,13 +260,17 @@ def validate_parse_output(
         # Hard fail: empty actor → drop action
         actor = (action.get("actor") or "").strip()
         if not actor:
-            warnings.append(ParseWarning("action_empty_actor_dropped", f"action index {i}"))
+            warnings.append(
+                ParseWarning("action_empty_actor_dropped", f"action index {i}")
+            )
             continue
 
         # Hard fail: empty action field → drop action
         action_text = (action.get("action") or "").strip()
         if not action_text:
-            warnings.append(ParseWarning("action_empty_action_dropped", f"action index {i}"))
+            warnings.append(
+                ParseWarning("action_empty_action_dropped", f"action index {i}")
+            )
             continue
 
         # Soft: domain validation
@@ -262,7 +298,9 @@ def validate_parse_output(
     summary = (parsed.get("scenario_summary") or "").strip()
     if len(summary) < 10:
         summary = safe_truncate(scenario_text, 200)
-        warnings.append(ParseWarning("summary_too_short_fallback", "using truncated input"))
+        warnings.append(
+            ParseWarning("summary_too_short_fallback", "using truncated input")
+        )
     elif len(summary) > 500:
         summary = summary[:500]
         warnings.append(ParseWarning("summary_truncated", "trimmed to 500 chars"))
@@ -316,7 +354,9 @@ async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dic
     # Post-LLM deterministic validation
     result, parse_warnings = validate_parse_output(result, clean_text)
     if parse_warnings:
-        result["_parse_warnings"] = [{"code": w.code, "detail": w.detail} for w in parse_warnings]
+        result["_parse_warnings"] = [
+            {"code": w.code, "detail": w.detail} for w in parse_warnings
+        ]
         logger.info(
             "parse_scenario: %d validation warnings: %s",
             len(parse_warnings),

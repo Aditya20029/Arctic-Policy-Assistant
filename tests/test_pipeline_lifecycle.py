@@ -22,7 +22,9 @@ def _base_kwargs():
     return {
         "scenario_text": "Test scenario about Arctic sovereignty dispute between nations.",
         "scenario_summary": "Arctic sovereignty dispute",
-        "actions": [{"action": "territorial claim", "domain": "legal", "actor": "Russia"}],
+        "actions": [
+            {"action": "territorial claim", "domain": "legal", "actor": "Russia"}
+        ],
         "countries": ["Russia", "USA"],
         "use_web": False,
         "include_evidence": False,
@@ -65,7 +67,9 @@ class TestPipelineParams:
             "include_evidence",
             "run_id",
         }
-        assert required.issubset(param_names), f"Missing required params: {required - param_names}"
+        assert required.issubset(param_names), (
+            f"Missing required params: {required - param_names}"
+        )
 
     def test_optional_params_have_defaults(self):
         """Optional params should have default values."""
@@ -81,7 +85,9 @@ class TestPipelineParams:
         for name in optional:
             if name in sig.parameters:
                 param = sig.parameters[name]
-                assert param.default is not inspect.Parameter.empty, f"{name} should have a default value"
+                assert param.default is not inspect.Parameter.empty, (
+                    f"{name} should have a default value"
+                )
 
     def test_is_async(self):
         """run_scenario_pipeline must be an async function."""
@@ -105,12 +111,17 @@ class TestInsufficientEvidenceShape:
     @pytest.mark.asyncio
     async def test_insufficient_evidence_has_required_keys(self, empty_pack):
         """Mocking retrieval to return empty → early exit with correct shape."""
-        with patch("app.scenario_pipeline.retrieve_scenario_evidence", new_callable=AsyncMock) as mock_retrieve, patch(
-            "app.scenario_pipeline.delete_checkpoint"
-        ), patch("app.scenario_pipeline.cleanup_old_checkpoints"), patch(
-            "app.scenario_pipeline.save_checkpoint"
-        ), patch(
-            "app.scenario_pipeline.build_search_query", return_value="test query"
+        with (
+            patch(
+                "app.scenario_pipeline.retrieve_scenario_evidence",
+                new_callable=AsyncMock,
+            ) as mock_retrieve,
+            patch("app.scenario_pipeline.delete_checkpoint"),
+            patch("app.scenario_pipeline.cleanup_old_checkpoints"),
+            patch("app.scenario_pipeline.save_checkpoint"),
+            patch(
+                "app.scenario_pipeline.build_search_query", return_value="test query"
+            ),
         ):
             mock_retrieve.return_value = ([], empty_pack)
 
@@ -118,17 +129,24 @@ class TestInsufficientEvidenceShape:
 
         assert result["status"] == "insufficient_evidence"
         for key in INSUFFICIENT_EVIDENCE_KEYS:
-            assert key in result, f"Missing key '{key}' in insufficient_evidence response"
+            assert key in result, (
+                f"Missing key '{key}' in insufficient_evidence response"
+            )
 
     @pytest.mark.asyncio
     async def test_insufficient_evidence_empty_assessments(self, empty_pack):
         """Insufficient evidence response must have empty assessments."""
-        with patch("app.scenario_pipeline.retrieve_scenario_evidence", new_callable=AsyncMock) as mock_retrieve, patch(
-            "app.scenario_pipeline.delete_checkpoint"
-        ), patch("app.scenario_pipeline.cleanup_old_checkpoints"), patch(
-            "app.scenario_pipeline.save_checkpoint"
-        ), patch(
-            "app.scenario_pipeline.build_search_query", return_value="test query"
+        with (
+            patch(
+                "app.scenario_pipeline.retrieve_scenario_evidence",
+                new_callable=AsyncMock,
+            ) as mock_retrieve,
+            patch("app.scenario_pipeline.delete_checkpoint"),
+            patch("app.scenario_pipeline.cleanup_old_checkpoints"),
+            patch("app.scenario_pipeline.save_checkpoint"),
+            patch(
+                "app.scenario_pipeline.build_search_query", return_value="test query"
+            ),
         ):
             mock_retrieve.return_value = ([], empty_pack)
 
@@ -140,12 +158,17 @@ class TestInsufficientEvidenceShape:
     @pytest.mark.asyncio
     async def test_insufficient_evidence_diagnostics_have_timing(self, empty_pack):
         """Even early return must have total_ms in diagnostics."""
-        with patch("app.scenario_pipeline.retrieve_scenario_evidence", new_callable=AsyncMock) as mock_retrieve, patch(
-            "app.scenario_pipeline.delete_checkpoint"
-        ), patch("app.scenario_pipeline.cleanup_old_checkpoints"), patch(
-            "app.scenario_pipeline.save_checkpoint"
-        ), patch(
-            "app.scenario_pipeline.build_search_query", return_value="test query"
+        with (
+            patch(
+                "app.scenario_pipeline.retrieve_scenario_evidence",
+                new_callable=AsyncMock,
+            ) as mock_retrieve,
+            patch("app.scenario_pipeline.delete_checkpoint"),
+            patch("app.scenario_pipeline.cleanup_old_checkpoints"),
+            patch("app.scenario_pipeline.save_checkpoint"),
+            patch(
+                "app.scenario_pipeline.build_search_query", return_value="test query"
+            ),
         ):
             mock_retrieve.return_value = ([], empty_pack)
 
@@ -159,15 +182,22 @@ class TestInsufficientEvidenceShape:
     @pytest.mark.asyncio
     async def test_status_is_allowed(self, empty_pack):
         """Status field must be one of the allowed values."""
-        with patch("app.scenario_pipeline.retrieve_scenario_evidence", new_callable=AsyncMock) as mock_retrieve, patch(
-            "app.scenario_pipeline.delete_checkpoint"
-        ), patch("app.scenario_pipeline.cleanup_old_checkpoints"), patch(
-            "app.scenario_pipeline.save_checkpoint"
-        ), patch(
-            "app.scenario_pipeline.build_search_query", return_value="test query"
+        with (
+            patch(
+                "app.scenario_pipeline.retrieve_scenario_evidence",
+                new_callable=AsyncMock,
+            ) as mock_retrieve,
+            patch("app.scenario_pipeline.delete_checkpoint"),
+            patch("app.scenario_pipeline.cleanup_old_checkpoints"),
+            patch("app.scenario_pipeline.save_checkpoint"),
+            patch(
+                "app.scenario_pipeline.build_search_query", return_value="test query"
+            ),
         ):
             mock_retrieve.return_value = ([], empty_pack)
 
             result = await run_scenario_pipeline(**_base_kwargs())
 
-        assert result["status"] in ALLOWED_STATUSES, f"Unexpected status: {result['status']}"
+        assert result["status"] in ALLOWED_STATUSES, (
+            f"Unexpected status: {result['status']}"
+        )

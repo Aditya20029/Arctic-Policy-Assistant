@@ -1,6 +1,5 @@
 """Tests for IDF-weighted BM25 token selection."""
-import math
-import pytest
+
 from app.query_expansion import (
     idf_select_tokens,
     build_idf_fts_query,
@@ -31,8 +30,12 @@ class TestIdfSelectTokens:
         tokens = ["shipping", "regulations", "norway", "passage"]
         idf = self._mock_idf(tokens, rare={"passage"})
         must, should = idf_select_tokens(
-            tokens, idf, top_k=4, must_terms=2,
-            force_country=True, force_instrument=False,
+            tokens,
+            idf,
+            top_k=4,
+            must_terms=2,
+            force_country=True,
+            force_instrument=False,
         )
         assert "norway" in must
 
@@ -40,8 +43,12 @@ class TestIdfSelectTokens:
         tokens = ["requirements", "unclos", "article", "compliance"]
         idf = self._mock_idf(tokens, rare={"compliance"})
         must, should = idf_select_tokens(
-            tokens, idf, top_k=4, must_terms=2,
-            force_country=False, force_instrument=True,
+            tokens,
+            idf,
+            top_k=4,
+            must_terms=2,
+            force_country=False,
+            force_instrument=True,
         )
         must_lower = [t.lower() for t in must]
         assert "unclos" in must_lower or "article" in must_lower
@@ -134,7 +141,8 @@ class TestSanitizeFtsQueryIdf:
 
     def test_fallback_when_no_db(self):
         fts, info = sanitize_fts_query_idf(
-            "Russia Arctic shipping", "/nonexistent.db",
+            "Russia Arctic shipping",
+            "/nonexistent.db",
         )
         # Should fall back to regular OR join
         assert "OR" in fts

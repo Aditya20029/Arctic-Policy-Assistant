@@ -84,11 +84,16 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
             print("Force mode: deleted all existing embeddings")
             existing = set()
         else:
-            existing = {r[0] for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()}
+            existing = {
+                r[0]
+                for r in con.execute("SELECT chunk_id FROM chunk_embeddings").fetchall()
+            }
 
         to_embed = [r for r in all_chunks if r["chunk_id"] not in existing]
 
-        print(f"Chunks: {len(all_chunks)} total, {len(existing)} already embedded, {len(to_embed)} to process")
+        print(
+            f"Chunks: {len(all_chunks)} total, {len(existing)} already embedded, {len(to_embed)} to process"
+        )
         print("Using Contextual Chunk Headers (CCH) for embedding enrichment")
 
         if not to_embed:
@@ -116,7 +121,9 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
 
             # Guard against API returning fewer embeddings than inputs (content filtering)
             if len(resp.data) != len(texts):
-                print(f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch")
+                print(
+                    f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch"
+                )
                 continue
 
             cur = con.cursor()
@@ -134,12 +141,17 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
             if i == 0 and batch:
                 sample_header = _build_chunk_header(batch[0])
                 print(f"  Sample header: [{sample_header}]")
-            print(f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})")
+            print(
+                f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})"
+            )
 
         # Update ingestion metadata
         con.execute(
             "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
-            ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+            (
+                "last_embedding_build",
+                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            ),
         )
         con.execute(
             "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
@@ -159,17 +171,28 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
         con.row_factory = sqlite3.Row
 
         # Ensure table exists
-        con.execute("CREATE TABLE IF NOT EXISTS objective_embeddings(objective_id TEXT PRIMARY KEY, embedding BLOB)")
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS objective_embeddings(objective_id TEXT PRIMARY KEY, embedding BLOB)"
+        )
 
-        existing = {r[0] for r in con.execute("SELECT objective_id FROM objective_embeddings").fetchall()}
-        all_objs = con.execute("SELECT objective_id, objective_text FROM objectives").fetchall()
+        existing = {
+            r[0]
+            for r in con.execute(
+                "SELECT objective_id FROM objective_embeddings"
+            ).fetchall()
+        }
+        all_objs = con.execute(
+            "SELECT objective_id, objective_text FROM objectives"
+        ).fetchall()
         to_embed = [
             (r["objective_id"], r["objective_text"])
             for r in all_objs
             if r["objective_id"] not in existing and r["objective_text"]
         ]
 
-        print(f"Objectives: {len(all_objs)} total, {len(existing)} already embedded, {len(to_embed)} to process")
+        print(
+            f"Objectives: {len(all_objs)} total, {len(existing)} already embedded, {len(to_embed)} to process"
+        )
 
         if not to_embed:
             print("All objectives already have embeddings.")
@@ -186,7 +209,9 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
 
             # Guard against API returning fewer embeddings than inputs (content filtering)
             if len(resp.data) != len(texts):
-                print(f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch")
+                print(
+                    f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch"
+                )
                 continue
 
             cur = con.cursor()
@@ -200,7 +225,9 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
             con.commit()
 
             total += len(batch)
-            print(f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})")
+            print(
+                f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})"
+            )
 
         print(f"\nDone: {total} objective embeddings generated ({EMBED_MODEL})")
     finally:
@@ -208,10 +235,18 @@ def build_objective_embeddings(db_path: str, batch_size: int = 100):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Build chunk embeddings with Contextual Chunk Headers (CCH)")
+    parser = argparse.ArgumentParser(
+        description="Build chunk embeddings with Contextual Chunk Headers (CCH)"
+    )
     parser.add_argument("--batch-size", type=int, default=100)
-    parser.add_argument("--objectives-only", action="store_true", help="Only build objective embeddings")
-    parser.add_argument("--force", action="store_true", help="Force re-embed all chunks (required after CCH change)")
+    parser.add_argument(
+        "--objectives-only", action="store_true", help="Only build objective embeddings"
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Force re-embed all chunks (required after CCH change)",
+    )
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):

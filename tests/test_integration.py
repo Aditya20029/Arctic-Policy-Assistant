@@ -6,10 +6,10 @@ operations, response contracts, and core user-facing paths (/chat, /scenario).
 """
 
 import asyncio
+import socket
 from unittest.mock import patch, AsyncMock, MagicMock
 
 import pytest
-import pytest_asyncio
 import httpx
 
 pytestmark = pytest.mark.asyncio
@@ -67,8 +67,11 @@ class TestRateLimit:
             resp = await client.get("/history", headers=auth_headers)
             assert resp.status_code == 200
 
-    async def test_over_limit_returns_429(self, client: httpx.AsyncClient, auth_headers):
+    async def test_over_limit_returns_429(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         import app.main as main_mod
+
         # Temporarily set very low limit
         original = main_mod.RATE_LIMIT_PER_MINUTE
         main_mod.RATE_LIMIT_PER_MINUTE = 3
@@ -97,15 +100,21 @@ class TestHistoryCRUD:
         assert "entries" in data
         assert isinstance(data["entries"], list)
 
-    async def test_history_get_missing_returns_404(self, client: httpx.AsyncClient, auth_headers):
+    async def test_history_get_missing_returns_404(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         resp = await client.get("/history/deadbeef12345678", headers=auth_headers)
         assert resp.status_code == 404
 
-    async def test_history_get_invalid_id_returns_400(self, client: httpx.AsyncClient, auth_headers):
+    async def test_history_get_invalid_id_returns_400(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         resp = await client.get("/history/nonexistent-id", headers=auth_headers)
         assert resp.status_code == 400
 
-    async def test_history_delete_missing_returns_404(self, client: httpx.AsyncClient, auth_headers):
+    async def test_history_delete_missing_returns_404(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         resp = await client.delete("/history/deadbeef12345678", headers=auth_headers)
         assert resp.status_code == 404
 
@@ -136,11 +145,15 @@ class TestAnnotationCRUD:
         assert "annotation_id" in created
 
         # List
-        resp = await client.get("/annotations", params={"target_type": "assessment"}, headers=auth_headers)
+        resp = await client.get(
+            "/annotations", params={"target_type": "assessment"}, headers=auth_headers
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert "annotations" in data
-        assert any(a["annotation_id"] == created["annotation_id"] for a in data["annotations"])
+        assert any(
+            a["annotation_id"] == created["annotation_id"] for a in data["annotations"]
+        )
 
     async def test_get_annotation(self, client: httpx.AsyncClient, auth_headers):
         # Create one first
@@ -175,7 +188,9 @@ class TestAnnotationCRUD:
         resp = await client.get(f"/annotations/{ann_id}", headers=auth_headers)
         assert resp.status_code == 404
 
-    async def test_delete_nonexistent_returns_404(self, client: httpx.AsyncClient, auth_headers):
+    async def test_delete_nonexistent_returns_404(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         resp = await client.delete("/annotations/nonexistent-ann", headers=auth_headers)
         assert resp.status_code == 404
 
@@ -192,7 +207,13 @@ class TestWebhookCRUD:
             "events": ["analysis.complete"],
             "description": "Test hook",
         }
-        resp = await client.post("/webhooks", json=payload, headers=auth_headers)
+        with patch(
+            "socket.getaddrinfo",
+            return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("93.184.216.34", 0)),
+            ],
+        ):
+            resp = await client.post("/webhooks", json=payload, headers=auth_headers)
         assert resp.status_code == 200
         hook = resp.json()
         assert "webhook_id" in hook
@@ -206,8 +227,17 @@ class TestWebhookCRUD:
 
     async def test_delete_webhook(self, client: httpx.AsyncClient, auth_headers):
         # Register
-        payload = {"url": "https://example.com/delete-me", "events": ["analysis.complete"]}
-        resp = await client.post("/webhooks", json=payload, headers=auth_headers)
+        payload = {
+            "url": "https://example.com/delete-me",
+            "events": ["analysis.complete"],
+        }
+        with patch(
+            "socket.getaddrinfo",
+            return_value=[
+                (socket.AF_INET, socket.SOCK_STREAM, 0, "", ("93.184.216.34", 0)),
+            ],
+        ):
+            resp = await client.post("/webhooks", json=payload, headers=auth_headers)
         wid = resp.json()["webhook_id"]
 
         # Delete
@@ -223,7 +253,10 @@ class TestWebhookCRUD:
         payload = {"url": "http://127.0.0.1:8080/evil", "events": ["analysis.complete"]}
         resp = await client.post("/webhooks", json=payload, headers=auth_headers)
         assert resp.status_code == 400
-        assert "private" in resp.json()["detail"].lower() or "internal" in resp.json()["detail"].lower()
+        assert (
+            "private" in resp.json()["detail"].lower()
+            or "internal" in resp.json()["detail"].lower()
+        )
 
     async def test_webhook_events_list(self, client: httpx.AsyncClient, auth_headers):
         resp = await client.get("/webhooks/events", headers=auth_headers)
@@ -323,11 +356,14 @@ class TestCorpus:
 
 
 class TestConcurrency:
-    async def test_concurrent_requests_no_errors(self, client: httpx.AsyncClient, auth_headers):
+    async def test_concurrent_requests_no_errors(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         """Fire 10 concurrent requests to DB-backed endpoints.
 
         All should return 200 with no SQLite threading errors.
         """
+
         async def _req(path: str):
             return await client.get(path, headers=auth_headers)
 
@@ -347,7 +383,9 @@ class TestConcurrency:
         results = await asyncio.gather(*tasks)
 
         for resp in results:
-            assert resp.status_code == 200, f"Failed: {resp.url} -> {resp.status_code}: {resp.text[:200]}"
+            assert resp.status_code == 200, (
+                f"Failed: {resp.url} -> {resp.status_code}: {resp.text[:200]}"
+            )
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -367,7 +405,12 @@ class TestScenarioTwoPhaseFlow:
     _MOCK_PARSE_RESULT = {
         "scenario_summary": "Russia deploys icebreakers to contested waters",
         "actions": [
-            {"actor": "Russia", "action": "deploys icebreakers", "domain": "military", "location": "Arctic Ocean"}
+            {
+                "actor": "Russia",
+                "action": "deploys icebreakers",
+                "domain": "military",
+                "location": "Arctic Ocean",
+            }
         ],
         "countries": ["Russia", "Norway"],
         "reasoning": [{"stage": "parser", "thoughts": ["Identified 2 countries"]}],
@@ -392,7 +435,9 @@ class TestScenarioTwoPhaseFlow:
         "citation_details": [],
     }
 
-    async def test_parse_then_confirm_succeeds(self, client: httpx.AsyncClient, auth_headers):
+    async def test_parse_then_confirm_succeeds(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         """Full 2-phase flow: parse returns session_id, confirm uses it."""
         with patch("app.main.parse_scenario", new_callable=AsyncMock) as mock_parse:
             mock_parse.return_value = self._MOCK_PARSE_RESULT
@@ -400,7 +445,9 @@ class TestScenarioTwoPhaseFlow:
             # Phase 1: Parse
             resp = await client.post(
                 "/scenario/parse",
-                json={"scenario_text": "Russia deploys icebreakers to contested Arctic waters near Norway."},
+                json={
+                    "scenario_text": "Russia deploys icebreakers to contested Arctic waters near Norway."
+                },
                 headers=auth_headers,
             )
             assert resp.status_code == 200, f"Parse failed: {resp.text[:200]}"
@@ -412,7 +459,9 @@ class TestScenarioTwoPhaseFlow:
             session_id = parse_data["session_id"]
 
         # Phase 2: Confirm with mocked pipeline
-        with patch("app.scenario_pipeline.run_scenario_pipeline", new_callable=AsyncMock) as mock_pipeline:
+        with patch(
+            "app.scenario_pipeline.run_scenario_pipeline", new_callable=AsyncMock
+        ) as mock_pipeline:
             mock_pipeline.return_value = self._MOCK_PIPELINE_RESULT
 
             resp = await client.post(
@@ -434,14 +483,23 @@ class TestScenarioTwoPhaseFlow:
             assert "bluf" in result
             assert "risk" in result
 
-    async def test_confirm_with_expired_session_returns_404(self, client: httpx.AsyncClient, auth_headers):
+    async def test_confirm_with_expired_session_returns_404(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         """Confirm with a non-existent session_id returns 404."""
         resp = await client.post(
             "/scenario/confirm",
             json={
                 "session_id": "nonexistent-session-id",
                 "countries": ["Norway"],
-                "actions": [{"actor": "Norway", "action": "test", "domain": "military", "location": "Arctic"}],
+                "actions": [
+                    {
+                        "actor": "Norway",
+                        "action": "test",
+                        "domain": "military",
+                        "location": "Arctic",
+                    }
+                ],
                 "scenario_summary": "Test",
                 "use_web": False,
                 "include_evidence": False,
@@ -450,9 +508,14 @@ class TestScenarioTwoPhaseFlow:
             headers=auth_headers,
         )
         assert resp.status_code == 404
-        assert "expired" in resp.json()["detail"].lower() or "not found" in resp.json()["detail"].lower()
+        assert (
+            "expired" in resp.json()["detail"].lower()
+            or "not found" in resp.json()["detail"].lower()
+        )
 
-    async def test_confirm_consumes_session(self, client: httpx.AsyncClient, auth_headers):
+    async def test_confirm_consumes_session(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         """Session can only be used once — second confirm should fail."""
         with patch("app.main.parse_scenario", new_callable=AsyncMock) as mock_parse:
             mock_parse.return_value = self._MOCK_PARSE_RESULT
@@ -464,7 +527,9 @@ class TestScenarioTwoPhaseFlow:
             )
             session_id = resp.json()["session_id"]
 
-        with patch("app.scenario_pipeline.run_scenario_pipeline", new_callable=AsyncMock) as mock_pipeline:
+        with patch(
+            "app.scenario_pipeline.run_scenario_pipeline", new_callable=AsyncMock
+        ) as mock_pipeline:
             mock_pipeline.return_value = self._MOCK_PIPELINE_RESULT
 
             # First confirm — should succeed
@@ -473,7 +538,14 @@ class TestScenarioTwoPhaseFlow:
                 json={
                     "session_id": session_id,
                     "countries": ["Russia", "Norway"],
-                    "actions": [{"actor": "Russia", "action": "test", "domain": "military", "location": "Arctic"}],
+                    "actions": [
+                        {
+                            "actor": "Russia",
+                            "action": "test",
+                            "domain": "military",
+                            "location": "Arctic",
+                        }
+                    ],
                     "scenario_summary": "Test",
                     "use_web": False,
                     "include_evidence": False,
@@ -490,7 +562,14 @@ class TestScenarioTwoPhaseFlow:
                 json={
                     "session_id": session_id,
                     "countries": ["Russia", "Norway"],
-                    "actions": [{"actor": "Russia", "action": "test", "domain": "military", "location": "Arctic"}],
+                    "actions": [
+                        {
+                            "actor": "Russia",
+                            "action": "test",
+                            "domain": "military",
+                            "location": "Arctic",
+                        }
+                    ],
                     "scenario_summary": "Test",
                     "use_web": False,
                     "include_evidence": False,
@@ -517,25 +596,36 @@ class TestAsyncDBConcurrency:
     surface 'database is locked' errors or inconsistent counts.
     """
 
-    async def test_concurrent_history_reads(self, client: httpx.AsyncClient, auth_headers: dict):
+    async def test_concurrent_history_reads(
+        self, client: httpx.AsyncClient, auth_headers: dict
+    ):
         """25 parallel GET /history should all return 200 with no DB lock errors."""
         tasks = [client.get("/history", headers=auth_headers) for _ in range(25)]
         results = await asyncio.gather(*tasks)
         for resp in results:
-            assert resp.status_code == 200, f"Expected 200 but got {resp.status_code}: {resp.text}"
+            assert resp.status_code == 200, (
+                f"Expected 200 but got {resp.status_code}: {resp.text}"
+            )
             body = resp.json()
             assert "entries" in body
 
-    async def test_concurrent_feedback_writes(self, client: httpx.AsyncClient, auth_headers: dict):
+    async def test_concurrent_feedback_writes(
+        self, client: httpx.AsyncClient, auth_headers: dict
+    ):
         """15 parallel POST /feedback should all succeed without 'database is locked'."""
+
         async def _post_feedback(i: int):
-            return await client.post("/feedback", json={
-                "endpoint": "chat",
-                "request_text": f"Concurrent test request {i}",
-                "response_json": "{}",
-                "rating": (i % 5) + 1,
-                "comment": f"Concurrency test comment {i}",
-            }, headers=auth_headers)
+            return await client.post(
+                "/feedback",
+                json={
+                    "endpoint": "chat",
+                    "request_text": f"Concurrent test request {i}",
+                    "response_json": "{}",
+                    "rating": (i % 5) + 1,
+                    "comment": f"Concurrency test comment {i}",
+                },
+                headers=auth_headers,
+            )
 
         tasks = [_post_feedback(i) for i in range(15)]
         results = await asyncio.gather(*tasks)
@@ -543,19 +633,26 @@ class TestAsyncDBConcurrency:
             assert resp.status_code == 200, f"Feedback write failed: {resp.text}"
             assert "database is locked" not in resp.text.lower()
 
-    async def test_mixed_read_write_concurrency(self, client: httpx.AsyncClient, auth_headers: dict):
+    async def test_mixed_read_write_concurrency(
+        self, client: httpx.AsyncClient, auth_headers: dict
+    ):
         """Interleave history reads, feedback writes, and annotation reads concurrently."""
+
         async def _read_history():
             return await client.get("/history", headers=auth_headers)
 
         async def _write_feedback(i: int):
-            return await client.post("/feedback", json={
-                "endpoint": "scenario",
-                "request_text": f"Mixed concurrency test {i}",
-                "response_json": "{}",
-                "rating": 3,
-                "comment": "",
-            }, headers=auth_headers)
+            return await client.post(
+                "/feedback",
+                json={
+                    "endpoint": "scenario",
+                    "request_text": f"Mixed concurrency test {i}",
+                    "response_json": "{}",
+                    "rating": 3,
+                    "comment": "",
+                },
+                headers=auth_headers,
+            )
 
         async def _read_annotations():
             return await client.get("/annotations", headers=auth_headers)
@@ -567,21 +664,29 @@ class TestAsyncDBConcurrency:
         )
         results = await asyncio.gather(*tasks)
         for resp in results:
-            assert resp.status_code == 200, f"Mixed concurrency failed: {resp.status_code} {resp.text}"
+            assert resp.status_code == 200, (
+                f"Mixed concurrency failed: {resp.status_code} {resp.text}"
+            )
             assert "database is locked" not in resp.text.lower()
 
-    async def test_feedback_count_consistency(self, client: httpx.AsyncClient, auth_headers: dict):
+    async def test_feedback_count_consistency(
+        self, client: httpx.AsyncClient, auth_headers: dict
+    ):
         """After N parallel writes, feedback/summary total should reflect them all."""
         n_writes = 10
 
         async def _write(i: int):
-            return await client.post("/feedback", json={
-                "endpoint": "chat",
-                "request_text": f"Count consistency test {i}",
-                "response_json": "{}",
-                "rating": 4,
-                "comment": "",
-            }, headers=auth_headers)
+            return await client.post(
+                "/feedback",
+                json={
+                    "endpoint": "chat",
+                    "request_text": f"Count consistency test {i}",
+                    "response_json": "{}",
+                    "rating": 4,
+                    "comment": "",
+                },
+                headers=auth_headers,
+            )
 
         # Get baseline count
         before = await client.get("/feedback/summary", headers=auth_headers)
@@ -610,32 +715,46 @@ class TestChatEndpoint:
     mocked LLM calls to verify request parsing, retrieval from the test DB,
     and response assembly don't crash."""
 
-    async def test_chat_returns_200_with_answer(self, client: httpx.AsyncClient, auth_headers):
+    async def test_chat_returns_200_with_answer(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         """Basic /chat round-trip: real route, real retrieval, mocked LLM."""
-        mock_qu = MagicMock(return_value={
-            "query_type": "factual",
-            "sub_queries": [],
-            "constraints": {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None},
-            "hyde_doc": None,
-            "type_confidence": "high",
-        })
-        mock_answer = AsyncMock(return_value={
-            "answer": "The EEZ extends 200 nautical miles.",
-            "citations": ["src-001"],
-        })
-        mock_verify = AsyncMock(return_value={
-            "verdict": "SUPPORTED",
-            "explanation": "Matches UNCLOS Art 57.",
-        })
+        mock_qu = MagicMock(
+            return_value={
+                "query_type": "factual",
+                "sub_queries": [],
+                "constraints": {
+                    "instrument": None,
+                    "actors": [],
+                    "timeframe": None,
+                    "jurisdiction": None,
+                },
+                "hyde_doc": None,
+                "type_confidence": "high",
+            }
+        )
+        mock_answer = AsyncMock(
+            return_value={
+                "answer": "The EEZ extends 200 nautical miles.",
+                "citations": ["src-001"],
+            }
+        )
+        mock_verify = AsyncMock(
+            return_value={
+                "verdict": "SUPPORTED",
+                "explanation": "Matches UNCLOS Art 57.",
+            }
+        )
+
         # Mock reranker to return pack unchanged
         async def passthrough_rerank(_key, _q, pack, **kw):
             return pack
 
         with (
-            patch("app.chat_service._query_understanding", mock_qu),
-            patch("app.chat_service.generate_answer", mock_answer),
-            patch("app.chat_service.verify_answer", mock_verify),
-            patch("app.chat_service.rerank_chunks", side_effect=passthrough_rerank),
+            patch("app.main._query_understanding", mock_qu),
+            patch("app.main.generate_answer", mock_answer),
+            patch("app.main.verify_answer", mock_verify),
+            patch("app.main.rerank_chunks", side_effect=passthrough_rerank),
         ):
             resp = await client.post(
                 "/chat",
@@ -649,7 +768,9 @@ class TestChatEndpoint:
         assert isinstance(data["answer"], str)
         assert len(data["answer"]) > 0
 
-    async def test_chat_empty_question_returns_400(self, client: httpx.AsyncClient, auth_headers):
+    async def test_chat_empty_question_returns_400(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
         """Empty question should be rejected before any LLM call."""
         resp = await client.post(
             "/chat",

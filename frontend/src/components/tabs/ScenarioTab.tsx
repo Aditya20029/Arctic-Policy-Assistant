@@ -4,7 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Play, RotateCcw, Globe, Check, X, MapPin, Loader2,
-  AlertTriangle, CheckCircle2, Clock, ChevronRight, Shield,
+  AlertTriangle, CheckCircle2, ChevronRight, Shield,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
@@ -30,12 +30,12 @@ export default function ScenarioTab() {
     pendingSession, setPendingSession,
     scenarioRunning, setScenarioRunning,
     setScenarioData, setVizBadge, setReportBadge, setMapBadge,
-    setActiveTab, saveToHistory,
+    saveToHistory,
   } = useAppStore(useShallow((s) => ({
     pendingSession: s.pendingSession, setPendingSession: s.setPendingSession,
     scenarioRunning: s.scenarioRunning, setScenarioRunning: s.setScenarioRunning,
     setScenarioData: s.setScenarioData, setVizBadge: s.setVizBadge, setReportBadge: s.setReportBadge, setMapBadge: s.setMapBadge,
-    setActiveTab: s.setActiveTab, saveToHistory: s.saveToHistory,
+    saveToHistory: s.saveToHistory,
   })));
 
   const [input, setInput] = useState("");

@@ -55,7 +55,12 @@ def _table_to_markdown(table: list[list[str | None]], caption: str = "") -> str:
     # Clean cells: replace None with empty string, strip whitespace
     cleaned = []
     for row in table:
-        cleaned.append([str(cell or "").strip().replace("|", "\\|").replace("\n", " ") for cell in row])
+        cleaned.append(
+            [
+                str(cell or "").strip().replace("|", "\\|").replace("\n", " ")
+                for cell in row
+            ]
+        )
 
     if not cleaned:
         return ""
@@ -125,7 +130,9 @@ def extract_tables_from_pdf(
                 for idx, table in enumerate(page_tables):
                     if not table or len(table) < 2:  # Need at least header + 1 data row
                         continue
-                    md = _table_to_markdown(table, caption=f"Table {idx + 1} (Page {page_num})")
+                    md = _table_to_markdown(
+                        table, caption=f"Table {idx + 1} (Page {page_num})"
+                    )
                     if md:
                         md_tables.append(md)
 

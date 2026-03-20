@@ -106,7 +106,9 @@ def build_chat_queries(
                 q = f"{country} Arctic policy {safe_truncate(question, 120)}"
                 if q.lower() != original.lower():
                     queries.append(safe_truncate(q, 390))
-            log.info("chat_query_builder: type=%s queries=%d", qtype.value, len(queries))
+            log.info(
+                "chat_query_builder: type=%s queries=%d", qtype.value, len(queries)
+            )
             return qtype, queries[:4], RECENCY_WEIGHTS[qtype]
 
     # ── 3. Factual ──

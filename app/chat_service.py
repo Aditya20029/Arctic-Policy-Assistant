@@ -77,7 +77,9 @@ def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[di
                 "publisher_entity": getattr(s, "publisher_entity", None),
                 "publisher_type": getattr(s, "publisher_type", None),
                 "effective_date": getattr(s, "effective_date", None),
-                "nation_position_strength": getattr(s, "nation_position_strength", None),
+                "nation_position_strength": getattr(
+                    s, "nation_position_strength", None
+                ),
             }
             out.append({k: v for k, v in detail.items() if v is not None})
     return out
@@ -112,7 +114,9 @@ def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
 
     must_cite_missing = [sid for sid in must_cite if sid not in cited]
     if must_cite_missing:
-        issues.append(f"MUST_CITE_MISSING: Required sources not cited: {', '.join(must_cite_missing)}")
+        issues.append(
+            f"MUST_CITE_MISSING: Required sources not cited: {', '.join(must_cite_missing)}"
+        )
 
     chunk_overlap: dict[str, float] = {}
     if must_cite_chunks and answer_text:
@@ -131,7 +135,9 @@ def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
     if query_type == "legal_provision" and answer_text:
         has_quote = '"' in answer_text or "\u201c" in answer_text
         if not has_quote:
-            issues.append("LEGAL_NO_QUOTE: Legal provision answer contains no direct quote from primary text")
+            issues.append(
+                "LEGAL_NO_QUOTE: Legal provision answer contains no direct quote from primary text"
+            )
 
     uncited_info = None
     if answer_text and cited:
@@ -140,13 +146,13 @@ def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
         for sent in sentences:
             if len(sent.strip()) < 20:
                 continue
-            if not _CITATION_PATTERN.search(sent) and not any(sid in sent for sid in cited):
+            if not _CITATION_PATTERN.search(sent) and not any(
+                sid in sent for sid in cited
+            ):
                 uncited_count += 1
         total_meaningful = sum(1 for s in sentences if len(s.strip()) >= 20)
         if total_meaningful > 0 and uncited_count == total_meaningful:
-            uncited_info = (
-                f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
-            )
+            uncited_info = f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
 
     return {
         "passed": len(issues) == 0,
@@ -182,16 +188,23 @@ def _has_high_severity(verdict: dict) -> bool:
     return False
 
 
-async def _do_web_search(question: str, curated_subs: list[str] | None,
-                         country_filter: list[str] | None) -> EvidencePack:
+async def _do_web_search(
+    question: str, curated_subs: list[str] | None, country_filter: list[str] | None
+) -> EvidencePack:
     """Run parallel web searches and fuse via RRF."""
-    from app.retrievers.chat_query_builder import build_chat_queries, merge_chat_and_curated_queries
+    from app.retrievers.chat_query_builder import (
+        build_chat_queries,
+        merge_chat_and_curated_queries,
+    )
 
     allowlist = load_allowlist_domains()
     query_type, chat_queries, recency_wt = build_chat_queries(
-        question, country_filter=country_filter,
+        question,
+        country_filter=country_filter,
     )
-    final_queries = merge_chat_and_curated_queries(chat_queries, curated_subs, max_total=3)
+    final_queries = merge_chat_and_curated_queries(
+        chat_queries, curated_subs, max_total=3
+    )
     api_key = get_web_api_key()
 
     tasks = []
@@ -221,13 +234,23 @@ async def _do_web_search(question: str, curated_subs: list[str] | None,
             for pos, c in enumerate(r.chunks):
                 chunk_scores[c.chunk_id] = 1.0 / (1 + pos)
             branch_results.append(
-                BranchResult(q_idx=i, query=query_str, ok=True,
-                             chunks=r.chunks, sources=r.sources, chunk_scores=chunk_scores)
+                BranchResult(
+                    q_idx=i,
+                    query=query_str,
+                    ok=True,
+                    chunks=r.chunks,
+                    sources=r.sources,
+                    chunk_scores=chunk_scores,
+                )
             )
         else:
             branch_results.append(
-                BranchResult(q_idx=i, query=query_str, ok=False,
-                             error=str(r) if r is not None else "unknown")
+                BranchResult(
+                    q_idx=i,
+                    query=query_str,
+                    ok=False,
+                    error=str(r) if r is not None else "unknown",
+                )
             )
 
     fused_chunks, fused_sources, rrf_diag = fuse_web_rrf(branch_results)
@@ -253,7 +276,11 @@ async def _do_web_search(question: str, curated_subs: list[str] | None,
 async def _do_conflict_sniff(pack: EvidencePack, sniff_input: dict) -> dict:
     """Run tier-overlap conflict detection (nano model, cheap)."""
     try:
-        from app.llm.client import get_openai_client, extract_response_text, llm_call_with_retry
+        from app.llm.client import (
+            get_openai_client,
+            extract_response_text,
+            llm_call_with_retry,
+        )
         import json
 
         client = get_openai_client(OPENAI_API_KEY)
@@ -297,10 +324,16 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
         validate_citations(draft, pack)
     except Exception as e:
         logger.warning(f"  ├ Citation validation failed: {e}")
-        draft["citations"] = [c for c in (draft.get("citations") or []) if c in {s.source_id for s in pack.sources}]
+        draft["citations"] = [
+            c
+            for c in (draft.get("citations") or [])
+            if c in {s.source_id for s in pack.sources}
+        ]
     if draft.get("status") == "ok" and not draft.get("citations"):
         draft["status"] = "insufficient_evidence"
-        logger.warning("  ├ Downgraded status to insufficient_evidence (no valid citations)")
+        logger.warning(
+            "  ├ Downgraded status to insufficient_evidence (no valid citations)"
+        )
 
     # ── Status reconciliation: upgrade insufficient_evidence when evidence is strong ──
     # The LLM sometimes returns insufficient_evidence while still providing a
@@ -325,12 +358,18 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
             or "no evidence" in _answer_lower
             or "not found in the evidence" in _answer_lower
             or ("none of the" in _answer_lower and "sources" in _answer_lower)
-            or ("no source" in _answer_lower and ("confirm" in _answer_lower or "support" in _answer_lower))
+            or (
+                "no source" in _answer_lower
+                and ("confirm" in _answer_lower or "support" in _answer_lower)
+            )
         )
         if not _has_explicit_abstention:
             draft["status"] = "ok"
             draft.setdefault("diagnostics", {})["status_reconciled"] = True
-            logger.info("  ├ Reconciled status: insufficient_evidence → ok (substantive answer with %d citations)", len(draft["citations"]))
+            logger.info(
+                "  ├ Reconciled status: insufficient_evidence → ok (substantive answer with %d citations)",
+                len(draft["citations"]),
+            )
 
     return draft
 
@@ -341,8 +380,11 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
 
 
 async def _verify_and_rescue(
-    draft: dict, pack: EvidencePack, question: str,
-    country_filter: list[str] | None, t_start: float,
+    draft: dict,
+    pack: EvidencePack,
+    question: str,
+    country_filter: list[str] | None,
+    t_start: float,
 ) -> tuple[dict, dict, EvidencePack, bool, bool]:
     """Run verification, evidence rescue on failure, and escalation.
 
@@ -359,8 +401,13 @@ async def _verify_and_rescue(
             )
         except Exception as e:
             logger.warning(f"  ├ Verifier failed: {e} — flagging for escalation")
-            verdict = {"ok": False, "issues": [{"severity": "HIGH", "description": f"Verifier error: {e}"}]}
-        logger.info(f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time()-t_ver:.2f}s)")
+            verdict = {
+                "ok": False,
+                "issues": [{"severity": "HIGH", "description": f"Verifier error: {e}"}],
+            }
+        logger.info(
+            f"  ├ Verify ({VERIFY_MODEL}): ok={verdict.get('ok')}  ({time.time() - t_ver:.2f}s)"
+        )
     else:
         verdict = {"ok": True, "issues": []}
         logger.info(f"  ├ Verify skipped (status={draft.get('status')!r}, not 'ok')")
@@ -371,24 +418,42 @@ async def _verify_and_rescue(
         retrieval_hints = [
             i.get("retrieval_hint", "")
             for i in verdict.get("issues", [])
-            if isinstance(i, dict) and i.get("severity") == "HIGH" and i.get("retrieval_hint")
+            if isinstance(i, dict)
+            and i.get("severity") == "HIGH"
+            and i.get("retrieval_hint")
         ]
         elapsed_so_far = time.time() - t_start
         if retrieval_hints and elapsed_so_far < 40:
             rescue_query = " ".join(retrieval_hints[:2])[:200]
-            logger.info(f"  ├ Evidence rescue: targeted retrieval for: {rescue_query[:80]}...")
+            logger.info(
+                f"  ├ Evidence rescue: targeted retrieval for: {rescue_query[:80]}..."
+            )
             try:
                 rescue_pack = await asyncio.wait_for(
-                    asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, rescue_query, 6, country_filter),
+                    asyncio.to_thread(
+                        curated_retrieve,
+                        CURATED_DB_PATH,
+                        rescue_query,
+                        6,
+                        country_filter,
+                    ),
                     timeout=CURATED_TIMEOUT_S,
                 )
                 if rescue_pack.chunks:
                     pack = merge_packs(pack, rescue_pack)
                     evidence_rescued = True
-                    logger.info(f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks")
+                    logger.info(
+                        f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks"
+                    )
                     try:
                         draft = await asyncio.wait_for(
-                            generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                            generate_answer(
+                                OPENAI_API_KEY,
+                                ANSWER_MODEL,
+                                question,
+                                pack,
+                                reasoning_effort=ANSWER_REASONING_EFFORT,
+                            ),
                             timeout=ANSWER_TIMEOUT_S,
                         )
                         draft = await _validate_and_clean_draft(draft, pack)
@@ -396,7 +461,9 @@ async def _verify_and_rescue(
                             verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
                             timeout=VERIFY_TIMEOUT_S,
                         )
-                        logger.info(f"  ├ Evidence rescue verify: ok={verdict.get('ok')}")
+                        logger.info(
+                            f"  ├ Evidence rescue verify: ok={verdict.get('ok')}"
+                        )
                     except Exception as e:
                         logger.warning(f"  ├ Evidence rescue re-answer failed: {e}")
             except Exception as e:
@@ -409,7 +476,13 @@ async def _verify_and_rescue(
         t_esc = time.time()
         try:
             draft = await asyncio.wait_for(
-                generate_answer(OPENAI_API_KEY, ESCALATE_MODEL, question, pack, reasoning_effort="medium"),
+                generate_answer(
+                    OPENAI_API_KEY,
+                    ESCALATE_MODEL,
+                    question,
+                    pack,
+                    reasoning_effort="medium",
+                ),
                 timeout=ANSWER_TIMEOUT_S,
             )
         except Exception as e:
@@ -426,7 +499,9 @@ async def _verify_and_rescue(
             except Exception as e:
                 logger.warning(f"  ├ Escalation verifier failed: {e} — assuming ok")
                 verdict = {"ok": True, "issues": []}
-            logger.info(f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time()-t_esc:.2f}s)")
+            logger.info(
+                f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time() - t_esc:.2f}s)"
+            )
 
     return draft, verdict, pack, evidence_rescued, should_escalate
 
@@ -436,7 +511,9 @@ async def _verify_and_rescue(
 # ═══════════════════════════════════════════════════════════════════════
 
 
-async def _run_provenance(draft: dict, pack: EvidencePack, t_start: float) -> tuple[dict, str]:
+async def _run_provenance(
+    draft: dict, pack: EvidencePack, t_start: float
+) -> tuple[dict, str]:
     """Run provenance chain + deterministic validators.
 
     Returns (provenance_result, provenance_status).
@@ -451,7 +528,11 @@ async def _run_provenance(draft: dict, pack: EvidencePack, t_start: float) -> tu
         try:
             provenance_result = await asyncio.wait_for(
                 run_chat_provenance(
-                    OPENAI_API_KEY, draft.get("answer", ""), cited_ids, pack, model=VERIFY_MODEL,
+                    OPENAI_API_KEY,
+                    draft.get("answer", ""),
+                    cited_ids,
+                    pack,
+                    model=VERIFY_MODEL,
                 ),
                 timeout=min(time_budget_prov, 8.0),
             )
@@ -469,8 +550,11 @@ async def _run_provenance(draft: dict, pack: EvidencePack, t_start: float) -> tu
             logger.warning(f"  ├ Provenance chain failed: {e} — skipping")
 
     # Deterministic validators fallback
-    if not provenance_result.get("numerical_issues") and not provenance_result.get("temporal_issues"):
+    if not provenance_result.get("numerical_issues") and not provenance_result.get(
+        "temporal_issues"
+    ):
         from app.llm.chat_provenance import _run_deterministic_validators
+
         det_num, det_temp = _run_deterministic_validators(draft.get("answer", ""), pack)
         if "numerical_issues" not in provenance_result:
             provenance_result["numerical_issues"] = det_num
@@ -486,8 +570,9 @@ async def _run_provenance(draft: dict, pack: EvidencePack, t_start: float) -> tu
 
 
 @observe(name="chat-service")
-async def run_chat(question: str, use_web: bool = True,
-                   country_filter: list[str] | None = None) -> dict:
+async def run_chat(
+    question: str, use_web: bool = True, country_filter: list[str] | None = None
+) -> dict:
     """Full chat pipeline: retrieve → rerank → answer → verify → provenance.
 
     Returns a dict ready for JSON serialization by the /chat route.
@@ -510,14 +595,24 @@ async def run_chat(question: str, use_web: bool = True,
                 timeout=2.0,
             )
         except Exception as e:
-            logger.warning("  ├ Query understanding failed (non-fatal): %s: %s", type(e).__name__, e)
+            logger.warning(
+                "  ├ Query understanding failed (non-fatal): %s: %s",
+                type(e).__name__,
+                e,
+            )
 
     curated_sub_queries = qu_result["sub_queries"] if qu_result else None
 
     # ── Parallel retrieval: curated + web ──
     curated_task = asyncio.create_task(
         asyncio.wait_for(
-            asyncio.to_thread(curated_retrieve, CURATED_DB_PATH, question, CURATED_MAX_CHUNKS, country_filter),
+            asyncio.to_thread(
+                curated_retrieve,
+                CURATED_DB_PATH,
+                question,
+                CURATED_MAX_CHUNKS,
+                country_filter,
+            ),
             timeout=CURATED_TIMEOUT_S,
         )
     )
@@ -525,24 +620,41 @@ async def run_chat(question: str, use_web: bool = True,
     web_task = None
     if use_web:
         web_task = asyncio.create_task(
-            asyncio.wait_for(_do_web_search(question, curated_sub_queries, country_filter), timeout=CHAT_WEB_TIMEOUT_S)
+            asyncio.wait_for(
+                _do_web_search(question, curated_sub_queries, country_filter),
+                timeout=CHAT_WEB_TIMEOUT_S,
+            )
         )
 
     try:
         curated_pack = await curated_task
     except asyncio.TimeoutError:
         logger.warning(f"  ├ Curated retrieval timed out after {CURATED_TIMEOUT_S}s")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"timeout ({CURATED_TIMEOUT_S}s)"})
+        curated_pack = EvidencePack(
+            sources=[],
+            chunks=[],
+            diagnostics={"curated_error": f"timeout ({CURATED_TIMEOUT_S}s)"},
+        )
     except (ConnectionError, OSError, TimeoutError) as e:
         logger.warning(f"  ├ Curated retrieval network error: {type(e).__name__}: {e}")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"{type(e).__name__}: {e}"})
+        curated_pack = EvidencePack(
+            sources=[],
+            chunks=[],
+            diagnostics={"curated_error": f"{type(e).__name__}: {e}"},
+        )
     except Exception as e:
         logger.error(f"  ├ Curated retrieval failed: {type(e).__name__}: {e}")
-        curated_pack = EvidencePack(sources=[], chunks=[], diagnostics={"curated_error": f"{type(e).__name__}: {e}"})
+        curated_pack = EvidencePack(
+            sources=[],
+            chunks=[],
+            diagnostics={"curated_error": f"{type(e).__name__}: {e}"},
+        )
         # In test mode, propagate programming errors so they fail loudly
         if os.environ.get("TESTING") == "1":
             raise
-    logger.info(f"  ├ Curated: {len(curated_pack.chunks)} chunks  ({time.time()-t_ret:.2f}s)")
+    logger.info(
+        f"  ├ Curated: {len(curated_pack.chunks)} chunks  ({time.time() - t_ret:.2f}s)"
+    )
 
     pack = curated_pack
 
@@ -550,7 +662,9 @@ async def run_chat(question: str, use_web: bool = True,
         try:
             web_pack = await web_task
             pack = merge_packs(curated_pack, web_pack)
-            logger.info(f"  ├ Web: {len(web_pack.chunks)} chunks merged  ({time.time()-t_ret:.2f}s)")
+            logger.info(
+                f"  ├ Web: {len(web_pack.chunks)} chunks merged  ({time.time() - t_ret:.2f}s)"
+            )
         except Exception as e:
             logger.info(f"  ├ Web: failed ({e})")
     else:
@@ -560,7 +674,9 @@ async def run_chat(question: str, use_web: bool = True,
     try:
         validate_pack_nonempty(pack)
     except Exception:
-        logger.info(f"  └ No evidence → insufficient_evidence  ({time.time()-t_start:.2f}s)")
+        logger.info(
+            f"  └ No evidence → insufficient_evidence  ({time.time() - t_start:.2f}s)"
+        )
         return {
             "status": "insufficient_evidence",
             "answer": "I don't have enough source support to answer from the available evidence.",
@@ -580,7 +696,9 @@ async def run_chat(question: str, use_web: bool = True,
                 "publish_date": s.publish_date,
                 "fetched_at": s.fetched_at,
                 "authority_tier": (
-                    int(s.authority_sub_tier[0]) if s.authority_sub_tier and s.authority_sub_tier[0].isdigit() else 3
+                    int(s.authority_sub_tier[0])
+                    if s.authority_sub_tier and s.authority_sub_tier[0].isdigit()
+                    else 3
                 ),
                 "policy_state": s.policy_state,
                 "doc_type": s.policy_expression_type,
@@ -591,7 +709,9 @@ async def run_chat(question: str, use_web: bool = True,
         pack.diagnostics["staleness_warnings"] = staleness_warnings
         pack.diagnostics["recency_score"] = recency_score
         if staleness_warnings:
-            logger.info(f"  ├ Staleness: {len(staleness_warnings)} stale sources (recency={recency_score})")
+            logger.info(
+                f"  ├ Staleness: {len(staleness_warnings)} stale sources (recency={recency_score})"
+            )
     except Exception as e:
         logger.warning(f"  ├ Staleness analysis failed: {e}")
 
@@ -601,7 +721,9 @@ async def run_chat(question: str, use_web: bool = True,
         tier_overlap = detect_tier_overlap(pack)
         pack.diagnostics["tier_overlap"] = tier_overlap
         if tier_overlap.get("has_overlap"):
-            logger.info(f"  ├ Tier overlap: curated+web discuss {tier_overlap['overlap_topics'][:3]}")
+            logger.info(
+                f"  ├ Tier overlap: curated+web discuss {tier_overlap['overlap_topics'][:3]}"
+            )
             sniff_input = prepare_conflict_sniff_input(pack)
             if sniff_input:
                 conflict_sniff_task = asyncio.create_task(
@@ -617,7 +739,9 @@ async def run_chat(question: str, use_web: bool = True,
         try:
             _country_hint = ", ".join(country_filter) if country_filter else None
             if not _country_hint:
-                _qu_actors = pack.diagnostics.get("query_constraints", {}).get("actors", [])
+                _qu_actors = pack.diagnostics.get("query_constraints", {}).get(
+                    "actors", []
+                )
                 if _qu_actors:
                     _country_hint = ", ".join(_qu_actors[:4])
             _query_type = pack.diagnostics.get("query_type")
@@ -629,9 +753,13 @@ async def run_chat(question: str, use_web: bool = True,
             }
             pack = await asyncio.wait_for(
                 rerank_chunks(
-                    OPENAI_API_KEY, question, pack,
-                    country_hint=_country_hint, query_type=_query_type,
-                    instrument_hint=_instrument_hint, post_rerank_max_per_src=_post_max,
+                    OPENAI_API_KEY,
+                    question,
+                    pack,
+                    country_hint=_country_hint,
+                    query_type=_query_type,
+                    instrument_hint=_instrument_hint,
+                    post_rerank_max_per_src=_post_max,
                     authority_hint=_AUTHORITY_HINTS.get(_query_type),
                 ),
                 timeout=10.0,
@@ -645,30 +773,48 @@ async def run_chat(question: str, use_web: bool = True,
             conflict_result = await conflict_sniff_task
             pack.diagnostics["conflict_sniff"] = conflict_result
             if conflict_result.get("conflict_detected"):
-                logger.info(f"  ├ Conflict detected: {len(conflict_result.get('conflicts', []))} contradictions")
+                logger.info(
+                    f"  ├ Conflict detected: {len(conflict_result.get('conflicts', []))} contradictions"
+                )
         except Exception as e:
             logger.warning(f"  ├ Conflict sniff timed out: {e}")
-            pack.diagnostics["conflict_sniff"] = {"conflict_detected": False, "conflicts": []}
+            pack.diagnostics["conflict_sniff"] = {
+                "conflict_detected": False,
+                "conflicts": [],
+            }
 
     # ── Legal anchor gate ──
     from app.config import LEGAL_ANCHOR_GATE_ENABLED, LEGAL_ANCHOR_GATE_MIN
 
     if LEGAL_ANCHOR_GATE_ENABLED:
         from app.guardrails.legal_anchor_gate import check_legal_anchors
+
         _lag = check_legal_anchors(
-            pack, query_type=pack.diagnostics.get("query_type"), min_anchors=LEGAL_ANCHOR_GATE_MIN,
+            pack,
+            query_type=pack.diagnostics.get("query_type"),
+            min_anchors=LEGAL_ANCHOR_GATE_MIN,
         )
         pack.diagnostics["legal_anchor_gate"] = _lag
         if not _lag["sufficient"]:
-            logger.info(f"  ├ Legal anchor gate: insufficient anchors ({_lag['anchor_count']})")
+            logger.info(
+                f"  ├ Legal anchor gate: insufficient anchors ({_lag['anchor_count']})"
+            )
 
     # ── Answer generation ──
     t_llm = time.time()
     draft = await asyncio.wait_for(
-        generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+        generate_answer(
+            OPENAI_API_KEY,
+            ANSWER_MODEL,
+            question,
+            pack,
+            reasoning_effort=ANSWER_REASONING_EFFORT,
+        ),
         timeout=ANSWER_TIMEOUT_S,
     )
-    logger.info(f"  ├ Answer ({ANSWER_MODEL}): status={draft.get('status')}  ({time.time()-t_llm:.2f}s)")
+    logger.info(
+        f"  ├ Answer ({ANSWER_MODEL}): status={draft.get('status')}  ({time.time() - t_llm:.2f}s)"
+    )
 
     draft = await _validate_and_clean_draft(draft, pack)
 
@@ -682,7 +828,13 @@ async def run_chat(question: str, use_web: bool = True,
                 logger.info("  ├ Retrying answer with grounding fix prompt...")
                 try:
                     draft = await asyncio.wait_for(
-                        generate_answer(OPENAI_API_KEY, ANSWER_MODEL, question, pack, reasoning_effort=ANSWER_REASONING_EFFORT),
+                        generate_answer(
+                            OPENAI_API_KEY,
+                            ANSWER_MODEL,
+                            question,
+                            pack,
+                            reasoning_effort=ANSWER_REASONING_EFFORT,
+                        ),
                         timeout=ANSWER_TIMEOUT_S,
                     )
                     draft = await _validate_and_clean_draft(draft, pack)
@@ -693,14 +845,24 @@ async def run_chat(question: str, use_web: bool = True,
 
     # ── Verify + rescue + escalation ──
     draft, verdict, pack, evidence_rescued, should_escalate = await _verify_and_rescue(
-        draft, pack, question, country_filter, t_start,
+        draft,
+        pack,
+        question,
+        country_filter,
+        t_start,
     )
     if should_escalate and not verdict.get("ok", False) and _has_high_severity(verdict):
         logger.warning("  ├ Verifier rejected escalation too — returning with warning")
         return _build_response(
-            draft, pack, verdict, lint_result, evidence_rescued,
-            should_escalate=True, t_start=t_start,
-            provenance_result={}, provenance_status="skipped_budget",
+            draft,
+            pack,
+            verdict,
+            lint_result,
+            evidence_rescued,
+            should_escalate=True,
+            t_start=t_start,
+            provenance_result={},
+            provenance_status="skipped_budget",
             early_return=True,
         )
 
@@ -731,18 +893,33 @@ async def run_chat(question: str, use_web: bool = True,
     provenance_result, provenance_status = await _run_provenance(draft, pack, t_start)
 
     return _build_response(
-        draft, pack, verdict, lint_result, evidence_rescued,
-        should_escalate=should_escalate, t_start=t_start,
-        provenance_result=provenance_result, provenance_status=provenance_status,
-        latency_stats=latency_stats, cost_info=cost_info,
+        draft,
+        pack,
+        verdict,
+        lint_result,
+        evidence_rescued,
+        should_escalate=should_escalate,
+        t_start=t_start,
+        provenance_result=provenance_result,
+        provenance_status=provenance_status,
+        latency_stats=latency_stats,
+        cost_info=cost_info,
     )
 
 
 def _build_response(
-    draft: dict, pack: EvidencePack, verdict: dict, lint_result: dict,
-    evidence_rescued: bool, *, should_escalate: bool, t_start: float,
-    provenance_result: dict, provenance_status: str,
-    latency_stats: dict | None = None, cost_info: dict | None = None,
+    draft: dict,
+    pack: EvidencePack,
+    verdict: dict,
+    lint_result: dict,
+    evidence_rescued: bool,
+    *,
+    should_escalate: bool,
+    t_start: float,
+    provenance_result: dict,
+    provenance_status: str,
+    latency_stats: dict | None = None,
+    cost_info: dict | None = None,
     early_return: bool = False,
 ) -> dict:
     """Assemble final response dict."""
@@ -754,18 +931,23 @@ def _build_response(
     answer_reasoning = draft.pop("_reasoning", [])
     if answer_reasoning:
         model = ESCALATE_MODEL if should_escalate else ANSWER_MODEL
-        reasoning_trace.append({
-            "stage": "Answer Generation" + (" (Escalated)" if should_escalate else ""),
-            "model": model,
-            "thoughts": answer_reasoning,
-        })
+        reasoning_trace.append(
+            {
+                "stage": "Answer Generation"
+                + (" (Escalated)" if should_escalate else ""),
+                "model": model,
+                "thoughts": answer_reasoning,
+            }
+        )
     verifier_reasoning = verdict.pop("_reasoning", [])
     if verifier_reasoning:
-        reasoning_trace.append({
-            "stage": "Verification",
-            "model": VERIFY_MODEL,
-            "thoughts": verifier_reasoning,
-        })
+        reasoning_trace.append(
+            {
+                "stage": "Verification",
+                "model": VERIFY_MODEL,
+                "thoughts": verifier_reasoning,
+            }
+        )
 
     result = {
         **draft,

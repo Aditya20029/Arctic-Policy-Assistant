@@ -18,7 +18,10 @@ URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 ANSWER_SCHEMA = {
     "type": "object",
     "properties": {
-        "status": {"type": "string", "enum": ["ok", "insufficient_evidence", "needs_clarification"]},
+        "status": {
+            "type": "string",
+            "enum": ["ok", "insufficient_evidence", "needs_clarification"],
+        },
         "answer": {"type": "string"},
         "citations": {"type": "array", "items": {"type": "string"}},
     },
@@ -129,8 +132,8 @@ def _build_system_prompt(pack: EvidencePack) -> str:
         conflict_lines = []
         for cf in conflicts:
             conflict_lines.append(
-                f"- Topic: {cf.get('topic','?')} — "
-                f"Curated: \"{cf.get('curated_claim','')}\" vs Web: \"{cf.get('web_claim','')}\""
+                f"- Topic: {cf.get('topic', '?')} — "
+                f'Curated: "{cf.get("curated_claim", "")}" vs Web: "{cf.get("web_claim", "")}"'
             )
         if conflict_lines:
             prompt += (
@@ -151,7 +154,10 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
 
     # ── VALID SOURCE IDs list (hard constraint for citation) ──
     valid_ids = sorted(source_map.keys())
-    parts = [f"VALID SOURCE IDs (cite ONLY these exact values): {', '.join(valid_ids)}", ""]
+    parts = [
+        f"VALID SOURCE IDs (cite ONLY these exact values): {', '.join(valid_ids)}",
+        "",
+    ]
 
     # ── Source metadata with freshness ──
     parts.append("SOURCES (curated=authoritative baseline, web=recency signal):")
@@ -186,7 +192,11 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20) -> str:
 
 @observe(name="generate-answer")
 async def generate_answer(
-    openai_key: str, model: str, question: str, pack: EvidencePack, reasoning_effort: str = "low"
+    openai_key: str,
+    model: str,
+    question: str,
+    pack: EvidencePack,
+    reasoning_effort: str = "low",
 ) -> dict:
     client = get_openai_client(openai_key)
     resp = await llm_call_with_retry(
@@ -194,7 +204,10 @@ async def generate_answer(
             model=model,
             input=[
                 {"role": "system", "content": _build_system_prompt(pack)},
-                {"role": "user", "content": f"Question: {question}\n\n{_pack_text(pack)}"},
+                {
+                    "role": "user",
+                    "content": f"Question: {question}\n\n{_pack_text(pack)}",
+                },
             ],
             reasoning={"effort": reasoning_effort},
             max_output_tokens=MAX_ANSWER_OUTPUT_TOKENS,

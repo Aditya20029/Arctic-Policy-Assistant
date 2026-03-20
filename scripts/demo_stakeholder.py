@@ -11,6 +11,7 @@ Scenarios:
     2. Tier-3 only — niche topic forcing web-only evidence (expect confidence caps)
     3. Contested regime — conflicting treaty interpretations (expect tier enforcement labels)
 """
+
 import argparse
 import sys
 import time
@@ -147,7 +148,11 @@ def run_demo(base_url: str, api_key: str | None = None):
                     flag = ""
                     if key == "primary_authority_present" and val is False:
                         flag = "  ⚠"
-                    elif isinstance(val, (int, float)) and val > 0 and key != "primary_authority_present":
+                    elif (
+                        isinstance(val, (int, float))
+                        and val > 0
+                        and key != "primary_authority_present"
+                    ):
                         flag = "  ⚠"
                     print(f"    {label:<35} {val}{flag}")
 
@@ -168,8 +173,12 @@ def run_demo(base_url: str, api_key: str | None = None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--base-url", default="http://localhost:8000", help="API base URL")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--base-url", default="http://localhost:8000", help="API base URL"
+    )
     parser.add_argument("--api-key", default=None, help="API key (X-API-Key header)")
     args = parser.parse_args()
     run_demo(args.base_url, args.api_key)

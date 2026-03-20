@@ -34,7 +34,33 @@ BASE_URL = "http://127.0.0.1:8000"
 with open("scripts/eval_100_scenarios.json") as f:
     scenarios = json.load(f)
 
-HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
+HARD_INDICES = [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    15,
+    18,
+    20,
+    22,
+    25,
+    28,
+    30,
+    33,
+    35,
+    38,
+    40,
+    42,
+    45,
+    48,
+    50,
+    55,
+]
 indices = HARD_INDICES[:N]
 
 
@@ -106,14 +132,20 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
     law_ok = law_bad = 0
     for sf in law_findings:
         has_law_eligible = any(
-            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", []) for eid in sf.get("evidence_ids", [])
+            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", [])
+            for eid in sf.get("evidence_ids", [])
         )
         if has_law_eligible:
             law_ok += 1
         else:
             law_bad += 1
 
-    orphan_refs = sum(1 for sf in sf_list for eid in sf.get("evidence_ids", []) if eid not in all_ea_ids)
+    orphan_refs = sum(
+        1
+        for sf in sf_list
+        for eid in sf.get("evidence_ids", [])
+        if eid not in all_ea_ids
+    )
 
     label_dist = {}
     for sf in sf_list:
@@ -125,7 +157,9 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
     if isinstance(bluf_sentences_arr, list) and bluf_sentences_arr:
         bluf_sents = bluf_sentences_arr
     else:
-        bluf_sents = re.compile(r"(?<=[.!?])\s+").split(bluf.strip()) if bluf.strip() else []
+        bluf_sents = (
+            re.compile(r"(?<=[.!?])\s+").split(bluf.strip()) if bluf.strip() else []
+        )
     bluf_supports = support_map.get("bluf_supports", [])
     bluf_covered = sum(1 for bs in bluf_supports if bs.get("assertion_ids"))
 
@@ -168,7 +202,9 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
         "fallback_reason": gen_q.get("fallback_reason", ""),
         "support_coverage_ratio": gen_q.get("support_coverage_ratio"),
         "bluf_support_coverage_ratio": gen_q.get("bluf_support_coverage_ratio"),
-        "structured_finding_ref_validity_rate": gen_q.get("structured_finding_ref_validity_rate"),
+        "structured_finding_ref_validity_rate": gen_q.get(
+            "structured_finding_ref_validity_rate"
+        ),
         "label_downgrades": gen_q.get("label_downgrades", 0),
         "authority_violations": gen_q.get("authority_violations", 0),
         "quote_failures": gen_q.get("quote_failures", 0),
@@ -216,8 +252,13 @@ for item in arm_b_raw:
     if "data" in item:
         arm_b.append(_extract_metrics(item["data"], item["idx"], item["elapsed"]))
     else:
-        arm_b.append({"idx": item["idx"], "status": "error", "elapsed": item.get("elapsed", 0)})
-print(f"  Arm B: {len(arm_b)} results ({sum(1 for r in arm_b if r['status']=='ok')} ok)", flush=True)
+        arm_b.append(
+            {"idx": item["idx"], "status": "error", "elapsed": item.get("elapsed", 0)}
+        )
+print(
+    f"  Arm B: {len(arm_b)} results ({sum(1 for r in arm_b if r['status'] == 'ok')} ok)",
+    flush=True,
+)
 
 
 # ── Run Arm A fresh (no-web) ──
@@ -225,12 +266,16 @@ print("\nRunning Arm A (no-web) fresh...", flush=True)
 arm_a = []
 for i, idx in enumerate(indices):
     scenario = scenarios[idx]["scenario"]
-    print(f"  [A no-web][{i+1}/{N}] idx={idx}: {scenario[:70]}...", flush=True)
+    print(f"  [A no-web][{i + 1}/{N}] idx={idx}: {scenario[:70]}...", flush=True)
     t0 = time.time()
     try:
         resp = requests.post(
             f"{BASE_URL}/scenario/analyze",
-            json={"scenario_text": scenario, "use_web": False, "include_evidence": True},
+            json={
+                "scenario_text": scenario,
+                "use_web": False,
+                "include_evidence": True,
+            },
             timeout=420,
         )
         elapsed = time.time() - t0
@@ -247,7 +292,10 @@ for i, idx in enumerate(indices):
         print(f"    EXCEPTION: {e} ({elapsed:.0f}s)", flush=True)
         arm_a.append({"idx": idx, "status": "error", "elapsed": round(elapsed, 1)})
 
-print(f"  Arm A: {len(arm_a)} results ({sum(1 for r in arm_a if r['status']=='ok')} ok)", flush=True)
+print(
+    f"  Arm A: {len(arm_a)} results ({sum(1 for r in arm_a if r['status'] == 'ok')} ok)",
+    flush=True,
+)
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -285,7 +333,9 @@ def _compare(label, a_vals, b_vals, fmt=".3f", higher_is_better=True):
         indicator = "✓"
     else:
         indicator = "✗"
-    print(f"  {label:<45} {am:>12{fmt}} {bm:>12{fmt}} {sign}{delta:>9{fmt}} {indicator}")
+    print(
+        f"  {label:<45} {am:>12{fmt}} {bm:>12{fmt}} {sign}{delta:>9{fmt}} {indicator}"
+    )
 
 
 def _compare_sum(label, key, a_results, b_results, higher_is_better=True):
@@ -312,21 +362,39 @@ ef_b = sum(1 for r in b_ok if r["path"] == "evidence_first")
 fb_a = sum(1 for r in a_ok if r.get("ef_fallback"))
 fb_b = sum(1 for r in b_ok if r.get("ef_fallback"))
 print(f"  {'EF routing':<45} {ef_a}/{len(a_ok):>9} {ef_b}/{len(b_ok):>9}")
-print(f"  {'EF fallback':<45} {fb_a}/{max(ef_a,1):>9} {fb_b}/{max(ef_b,1):>9}")
+print(f"  {'EF fallback':<45} {fb_a}/{max(ef_a, 1):>9} {fb_b}/{max(ef_b, 1):>9}")
 
-sc_a = [r["support_coverage_ratio"] for r in a_ok if r.get("support_coverage_ratio") is not None]
-sc_b = [r["support_coverage_ratio"] for r in b_ok if r.get("support_coverage_ratio") is not None]
+sc_a = [
+    r["support_coverage_ratio"]
+    for r in a_ok
+    if r.get("support_coverage_ratio") is not None
+]
+sc_b = [
+    r["support_coverage_ratio"]
+    for r in b_ok
+    if r.get("support_coverage_ratio") is not None
+]
 _compare("Support coverage ratio", sc_a, sc_b)
 
-bs_a = [r["bluf_support_coverage_ratio"] for r in a_ok if r.get("bluf_support_coverage_ratio") is not None]
-bs_b = [r["bluf_support_coverage_ratio"] for r in b_ok if r.get("bluf_support_coverage_ratio") is not None]
+bs_a = [
+    r["bluf_support_coverage_ratio"]
+    for r in a_ok
+    if r.get("bluf_support_coverage_ratio") is not None
+]
+bs_b = [
+    r["bluf_support_coverage_ratio"]
+    for r in b_ok
+    if r.get("bluf_support_coverage_ratio") is not None
+]
 _compare("BLUF support coverage", bs_a, bs_b)
 
 _compare_sum("[LAW] ok findings", "law_ok", a_ok, b_ok, higher_is_better=True)
 _compare_sum("[LAW] bad findings", "law_bad", a_ok, b_ok, higher_is_better=False)
 _compare_sum("[LAW] final count", "law_final_count", a_ok, b_ok, higher_is_better=True)
 _compare_sum("Label downgrades", "label_downgrades", a_ok, b_ok, higher_is_better=False)
-_compare_sum("Authority violations", "authority_violations", a_ok, b_ok, higher_is_better=False)
+_compare_sum(
+    "Authority violations", "authority_violations", a_ok, b_ok, higher_is_better=False
+)
 _compare_sum("Quote failures", "quote_failures", a_ok, b_ok, higher_is_better=False)
 
 bluf_a = [r["bluf_sentence_count"] for r in a_ok]
@@ -378,13 +446,13 @@ total_web_findings = sum(r["findings_with_web_support"] for r in b_ok)
 
 print(f"  Scenarios where web added sources:   {scenarios_with_web}/{len(b_ok)}")
 print(
-    f"  Assertions using web sources:        {total_web_assertions}/{total_assertions_b} ({total_web_assertions/max(total_assertions_b,1):.0%})"
+    f"  Assertions using web sources:        {total_web_assertions}/{total_assertions_b} ({total_web_assertions / max(total_assertions_b, 1):.0%})"
 )
 print(
-    f"  Assertions from web ONLY:            {total_web_only}/{total_assertions_b} ({total_web_only/max(total_assertions_b,1):.0%})"
+    f"  Assertions from web ONLY:            {total_web_only}/{total_assertions_b} ({total_web_only / max(total_assertions_b, 1):.0%})"
 )
 print(
-    f"  Findings with web support:           {total_web_findings}/{total_findings_b} ({total_web_findings/max(total_findings_b,1):.0%})"
+    f"  Findings with web support:           {total_web_findings}/{total_findings_b} ({total_web_findings / max(total_findings_b, 1):.0%})"
 )
 
 # ── Per-scenario comparison ──
@@ -472,8 +540,12 @@ if lat_b:
     p95_b = sorted_b[int(len(sorted_b) * 0.95)]
 else:
     p50_b = p95_b = 0
-print(f"  {'p50 latency (s)':<45} {p50_a:>12.1f} {p50_b:>12.1f}   {p50_b-p50_a:>+7.1f}")
-print(f"  {'p95 latency (s)':<45} {p95_a:>12.1f} {p95_b:>12.1f}   {p95_b-p95_a:>+7.1f}")
+print(
+    f"  {'p50 latency (s)':<45} {p50_a:>12.1f} {p50_b:>12.1f}   {p50_b - p50_a:>+7.1f}"
+)
+print(
+    f"  {'p95 latency (s)':<45} {p95_a:>12.1f} {p95_b:>12.1f}   {p95_b - p95_a:>+7.1f}"
+)
 
 syn_a = [r["synthesis_time"] for r in a_ok if r["path"] == "evidence_first"]
 syn_b = [r["synthesis_time"] for r in b_ok if r["path"] == "evidence_first"]
@@ -487,7 +559,11 @@ print(f"  {'Scenarios > 300s':<45} {over300_a:>12} {over300_b:>12}")
 print("\n  ── ABSTENTION ──")
 _compare_sum("Total ABSTAIN", "abstain_count", a_ok, b_ok)
 _compare_sum("Total HEDGE", "hedge_count", a_ok, b_ok)
-_compare("Abstention rate", [r["abstention_rate"] for r in a_ok], [r["abstention_rate"] for r in b_ok])
+_compare(
+    "Abstention rate",
+    [r["abstention_rate"] for r in a_ok],
+    [r["abstention_rate"] for r in b_ok],
+)
 
 # ── Verdict ──
 print(f"\n  {'=' * 60}")
@@ -495,12 +571,14 @@ print("  VERDICT SUMMARY")
 print(f"  {'=' * 60}")
 print(f"  EF routing:       A={ef_a}/{len(a_ok)} vs B={ef_b}/{len(b_ok)}")
 print(f"  EF fallback:      A={fb_a} vs B={fb_b}")
-print(f"  Support coverage: A={mean(sc_a) if sc_a else 0:.3f} vs B={mean(sc_b) if sc_b else 0:.3f}")
+print(
+    f"  Support coverage: A={mean(sc_a) if sc_a else 0:.3f} vs B={mean(sc_b) if sc_b else 0:.3f}"
+)
 print(
     f"  LAW ok/bad:       A={sum(r['law_ok'] for r in a_ok)}/{sum(r['law_bad'] for r in a_ok)} vs B={sum(r['law_ok'] for r in b_ok)}/{sum(r['law_bad'] for r in b_ok)}"
 )
 print(
-    f"  Latency mean:     A={mean(lat_a) if lat_a else 0:.1f}s vs B={mean(lat_b) if lat_b else 0:.1f}s (+{mean(lat_b)-mean(lat_a):.1f}s)"
+    f"  Latency mean:     A={mean(lat_a) if lat_a else 0:.1f}s vs B={mean(lat_b) if lat_b else 0:.1f}s (+{mean(lat_b) - mean(lat_a):.1f}s)"
 )
 print(f"  Web helped/hurt:  {helped} helped / {hurt} hurt / {neutral} neutral")
 print(f"  Web adds sources: {scenarios_with_web}/{len(b_ok)} scenarios")
@@ -515,11 +593,26 @@ results = {
         "b_ok": len(b_ok),
         "ef_routing": {"a": ef_a, "b": ef_b},
         "ef_fallback": {"a": fb_a, "b": fb_b},
-        "support_coverage_mean": {"a": mean(sc_a) if sc_a else 0, "b": mean(sc_b) if sc_b else 0},
-        "bluf_support_mean": {"a": mean(bs_a) if bs_a else 0, "b": mean(bs_b) if bs_b else 0},
-        "law_ok": {"a": sum(r["law_ok"] for r in a_ok), "b": sum(r["law_ok"] for r in b_ok)},
-        "law_bad": {"a": sum(r["law_bad"] for r in a_ok), "b": sum(r["law_bad"] for r in b_ok)},
-        "latency_mean": {"a": round(mean(lat_a), 1) if lat_a else 0, "b": round(mean(lat_b), 1) if lat_b else 0},
+        "support_coverage_mean": {
+            "a": mean(sc_a) if sc_a else 0,
+            "b": mean(sc_b) if sc_b else 0,
+        },
+        "bluf_support_mean": {
+            "a": mean(bs_a) if bs_a else 0,
+            "b": mean(bs_b) if bs_b else 0,
+        },
+        "law_ok": {
+            "a": sum(r["law_ok"] for r in a_ok),
+            "b": sum(r["law_ok"] for r in b_ok),
+        },
+        "law_bad": {
+            "a": sum(r["law_bad"] for r in a_ok),
+            "b": sum(r["law_bad"] for r in b_ok),
+        },
+        "latency_mean": {
+            "a": round(mean(lat_a), 1) if lat_a else 0,
+            "b": round(mean(lat_b), 1) if lat_b else 0,
+        },
         "web_helped": helped,
         "web_hurt": hurt,
         "web_neutral": neutral,

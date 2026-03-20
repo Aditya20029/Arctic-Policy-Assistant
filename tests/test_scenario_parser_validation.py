@@ -3,8 +3,6 @@
 Validates deterministic post-LLM normalization and structured warnings.
 """
 
-import pytest
-
 from app.llm.scenario_parser import (
     DEFAULT_COUNTRIES,
     VALID_DOMAINS,
@@ -14,6 +12,7 @@ from app.llm.scenario_parser import (
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
+
 
 def _codes(warnings: list[ParseWarning]) -> list[str]:
     """Extract warning codes for easy assertion."""
@@ -55,8 +54,8 @@ SCENARIO_TEXT = "Russia deploys naval forces to the Northern Sea Route near Norw
 
 # ── Country validation ──────────────────────────────────────────────────────
 
-class TestCountryValidation:
 
+class TestCountryValidation:
     def test_valid_countries_pass_through(self):
         parsed = _make_parsed(countries=["Russia", "Norway", "US"])
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
@@ -95,7 +94,9 @@ class TestCountryValidation:
         assert "country_unrecognized_dropped" in _codes(warnings)
 
     def test_long_string_extraction(self):
-        long_country = "Russia (including Northern Sea Route administration and Arctic forces)"
+        long_country = (
+            "Russia (including Northern Sea Route administration and Arctic forces)"
+        )
         parsed = _make_parsed(countries=[long_country])
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
         assert "Russia" in result["countries_involved"]
@@ -111,8 +112,8 @@ class TestCountryValidation:
 
 # ── Action validation ───────────────────────────────────────────────────────
 
-class TestActionValidation:
 
+class TestActionValidation:
     def test_valid_action_passes(self):
         parsed = _make_parsed()
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
@@ -120,47 +121,92 @@ class TestActionValidation:
         assert not warnings
 
     def test_empty_actor_drops_action(self):
-        parsed = _make_parsed(actions=[
-            {"actor": "", "action": "deploys", "target": "", "domain": "military",
-             "location": "", "instrument": "", "timeframe": ""},
-        ])
+        parsed = _make_parsed(
+            actions=[
+                {
+                    "actor": "",
+                    "action": "deploys",
+                    "target": "",
+                    "domain": "military",
+                    "location": "",
+                    "instrument": "",
+                    "timeframe": "",
+                },
+            ]
+        )
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
         assert len(result["actions"]) == 0
         assert "action_empty_actor_dropped" in _codes(warnings)
 
     def test_empty_action_field_drops(self):
-        parsed = _make_parsed(actions=[
-            {"actor": "Russia", "action": "", "target": "", "domain": "military",
-             "location": "", "instrument": "", "timeframe": ""},
-        ])
+        parsed = _make_parsed(
+            actions=[
+                {
+                    "actor": "Russia",
+                    "action": "",
+                    "target": "",
+                    "domain": "military",
+                    "location": "",
+                    "instrument": "",
+                    "timeframe": "",
+                },
+            ]
+        )
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
         assert len(result["actions"]) == 0
         assert "action_empty_action_dropped" in _codes(warnings)
 
     def test_unknown_domain_defaults_to_military(self):
-        parsed = _make_parsed(actions=[
-            {"actor": "Russia", "action": "deploys", "target": "", "domain": "naval",
-             "location": "", "instrument": "", "timeframe": ""},
-        ])
+        parsed = _make_parsed(
+            actions=[
+                {
+                    "actor": "Russia",
+                    "action": "deploys",
+                    "target": "",
+                    "domain": "naval",
+                    "location": "",
+                    "instrument": "",
+                    "timeframe": "",
+                },
+            ]
+        )
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
         assert result["actions"][0]["domain"] == "military"
         assert "action_unknown_domain_defaulted" in _codes(warnings)
 
     def test_valid_domains_accepted(self):
         for domain in VALID_DOMAINS:
-            parsed = _make_parsed(actions=[
-                {"actor": "Russia", "action": "acts", "target": "", "domain": domain,
-                 "location": "", "instrument": "", "timeframe": ""},
-            ])
+            parsed = _make_parsed(
+                actions=[
+                    {
+                        "actor": "Russia",
+                        "action": "acts",
+                        "target": "",
+                        "domain": domain,
+                        "location": "",
+                        "instrument": "",
+                        "timeframe": "",
+                    },
+                ]
+            )
             result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
             assert result["actions"][0]["domain"] == domain
             assert "action_unknown_domain_defaulted" not in _codes(warnings)
 
     def test_none_optional_fields_become_empty_string(self):
-        parsed = _make_parsed(actions=[
-            {"actor": "Russia", "action": "deploys", "target": None,
-             "domain": "military", "location": None, "instrument": None, "timeframe": None},
-        ])
+        parsed = _make_parsed(
+            actions=[
+                {
+                    "actor": "Russia",
+                    "action": "deploys",
+                    "target": None,
+                    "domain": "military",
+                    "location": None,
+                    "instrument": None,
+                    "timeframe": None,
+                },
+            ]
+        )
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
         action = result["actions"][0]
         assert action["target"] == ""
@@ -178,8 +224,8 @@ class TestActionValidation:
 
 # ── Summary validation ──────────────────────────────────────────────────────
 
-class TestSummaryValidation:
 
+class TestSummaryValidation:
     def test_valid_summary_passes(self):
         parsed = _make_parsed(summary="Russia deploys naval forces to the NSR.")
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
@@ -201,8 +247,8 @@ class TestSummaryValidation:
 
 # ── Top-level shape validation ──────────────────────────────────────────────
 
-class TestTopLevelValidation:
 
+class TestTopLevelValidation:
     def test_non_dict_returns_fallback(self):
         result, warnings = validate_parse_output("not a dict", SCENARIO_TEXT)  # type: ignore
         assert isinstance(result, dict)
@@ -218,16 +264,30 @@ class TestTopLevelValidation:
 
 # ── Integration: multiple warnings ─────────────────────────────────────────
 
-class TestMultipleWarnings:
 
+class TestMultipleWarnings:
     def test_multiple_issues_all_reported(self):
         parsed = {
             "scenario_summary": "X",
             "actions": [
-                {"actor": "", "action": "x", "target": "", "domain": "military",
-                 "location": "", "instrument": "", "timeframe": ""},
-                {"actor": "Norway", "action": "patrols", "target": "", "domain": "navl",
-                 "location": "", "instrument": "", "timeframe": ""},
+                {
+                    "actor": "",
+                    "action": "x",
+                    "target": "",
+                    "domain": "military",
+                    "location": "",
+                    "instrument": "",
+                    "timeframe": "",
+                },
+                {
+                    "actor": "Norway",
+                    "action": "patrols",
+                    "target": "",
+                    "domain": "navl",
+                    "location": "",
+                    "instrument": "",
+                    "timeframe": "",
+                },
             ],
             "countries_involved": ["Atlantis"],
         }

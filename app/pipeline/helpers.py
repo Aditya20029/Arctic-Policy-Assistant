@@ -52,7 +52,9 @@ _ALLOWED_SOURCE_COLUMNS = {
 }
 
 
-def rank_evidence_for_country(country: str, all_evidence: list[dict], max_chunks: int = 30) -> list[dict]:
+def rank_evidence_for_country(
+    country: str, all_evidence: list[dict], max_chunks: int = 30
+) -> list[dict]:
     """Reorder evidence to prioritize chunks relevant to this country.
 
     Phase 2.1 upgrade: 3-tier ranking:
@@ -118,15 +120,45 @@ def build_reasoning_trace(
 
     trace = []
     if parser_reasoning:
-        trace.append({"stage": "Scenario Parsing", "model": PARSER_MODEL, "thoughts": parser_reasoning})
+        trace.append(
+            {
+                "stage": "Scenario Parsing",
+                "model": PARSER_MODEL,
+                "thoughts": parser_reasoning,
+            }
+        )
     if reranker_reasoning:
-        trace.append({"stage": "Evidence Reranking", "model": VERIFY_MODEL, "thoughts": reranker_reasoning})
+        trace.append(
+            {
+                "stage": "Evidence Reranking",
+                "model": VERIFY_MODEL,
+                "thoughts": reranker_reasoning,
+            }
+        )
     if summarizer_reasoning:
-        trace.append({"stage": "Evidence Summarization", "model": VERIFY_MODEL, "thoughts": summarizer_reasoning})
+        trace.append(
+            {
+                "stage": "Evidence Summarization",
+                "model": VERIFY_MODEL,
+                "thoughts": summarizer_reasoning,
+            }
+        )
     if evaluator_reasoning:
-        trace.append({"stage": "Objective Evaluation", "model": EVALUATOR_MODEL, "thoughts": evaluator_reasoning})
+        trace.append(
+            {
+                "stage": "Objective Evaluation",
+                "model": EVALUATOR_MODEL,
+                "thoughts": evaluator_reasoning,
+            }
+        )
     if composer_reasoning:
-        trace.append({"stage": "Report Composition", "model": COMPOSER_MODEL, "thoughts": composer_reasoning})
+        trace.append(
+            {
+                "stage": "Report Composition",
+                "model": COMPOSER_MODEL,
+                "thoughts": composer_reasoning,
+            }
+        )
     return trace
 
 
@@ -138,7 +170,9 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
     prevents high-volume agencies from crowding out smaller but relevant ones
     (e.g. Finland/MFA drowning out Governor of Svalbard).
     """
-    valid_source_ids = {s.source_id for s in pack.sources} | {obj.source_id for obj in objectives}
+    valid_source_ids = {s.source_id for s in pack.sources} | {
+        obj.source_id for obj in objectives
+    }
     perspective_map = {s.source_id: s.source_perspective for s in pack.sources}
     evidence_chunks_dicts = [
         {
@@ -150,7 +184,9 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
         }
         for c in pack.chunks
     ]
-    combined_evidence = boost_evidence_by_source_quality(evidence_chunks_dicts, pack.sources)
+    combined_evidence = boost_evidence_by_source_quality(
+        evidence_chunks_dicts, pack.sources
+    )
 
     by_country: dict[str, list[dict]] = defaultdict(list)
     for obj in objectives:
@@ -197,7 +233,9 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
     return valid_source_ids, combined_evidence, by_country
 
 
-def _build_fallback_report(scenario_summary, assessments, structured_conflicts, stakeholders, actions):
+def _build_fallback_report(
+    scenario_summary, assessments, structured_conflicts, stakeholders, actions
+):
     """Build a deterministic report when the LLM composer fails."""
 
     by_country = {}
@@ -205,7 +243,9 @@ def _build_fallback_report(scenario_summary, assessments, structured_conflicts, 
         by_country.setdefault(a["country"], []).append(a)
 
     verdict_counts = Counter(a["verdict"] for a in assessments)
-    n_satisfied = verdict_counts.get("SATISFIED", 0) + verdict_counts.get("CONSISTENT_WITH", 0)
+    n_satisfied = verdict_counts.get("SATISFIED", 0) + verdict_counts.get(
+        "CONSISTENT_WITH", 0
+    )
     n_conflict = verdict_counts.get("CONFLICT", 0)
     n_insuff = verdict_counts.get("INSUFFICIENT_EVIDENCE", 0)
     n_total = len(assessments)
@@ -252,19 +292,31 @@ def _build_fallback_report(scenario_summary, assessments, structured_conflicts, 
             if len(key_findings) >= 6:
                 break
     if not key_findings:
-        key_findings.append("[FACT] No significant legal conflicts were identified in this scenario.")
+        key_findings.append(
+            "[FACT] No significant legal conflicts were identified in this scenario."
+        )
 
     # Build cross-country impacts from structured conflicts
     cross_country_impacts = []
     for cf in structured_conflicts:
         cross_country_impacts.append(
             {
-                "description": cf.description if hasattr(cf, "description") else cf.get("description", ""),
+                "description": cf.description
+                if hasattr(cf, "description")
+                else cf.get("description", ""),
                 "countries_affected": [
-                    cf.country_a if hasattr(cf, "country_a") else cf.get("country_a", ""),
-                    cf.country_b if hasattr(cf, "country_b") else cf.get("country_b", ""),
+                    cf.country_a
+                    if hasattr(cf, "country_a")
+                    else cf.get("country_a", ""),
+                    cf.country_b
+                    if hasattr(cf, "country_b")
+                    else cf.get("country_b", ""),
                 ],
-                "citations": (cf.citations if hasattr(cf, "citations") else cf.get("citations", []))[:3],
+                "citations": (
+                    cf.citations
+                    if hasattr(cf, "citations")
+                    else cf.get("citations", [])
+                )[:3],
             }
         )
 
@@ -308,7 +360,9 @@ def _sync_fetch_source_rows(source_ids: list[str], columns: str = "*") -> list[d
         for col in columns.split(","):
             col_stripped = col.strip()
             if col_stripped and col_stripped not in _ALLOWED_SOURCE_COLUMNS:
-                logger.error("_sync_fetch_source_rows: disallowed column %r", col_stripped)
+                logger.error(
+                    "_sync_fetch_source_rows: disallowed column %r", col_stripped
+                )
                 return []
     try:
         from app.db_pool import get_connection

@@ -197,21 +197,29 @@ def apply_thresholds(
     # Recompute overall score if dampening was applied
     if dim_evidence:
         weights = _derive_weights(None)  # Use default weights for dampened recalc
-        dampened_overall = sum(d["score"] * w for d, w in zip(base["dimensions"], weights))
+        dampened_overall = sum(
+            d["score"] * w for d, w in zip(base["dimensions"], weights)
+        )
         base["overall_score"] = round(min(1.0, dampened_overall), 3)
         base["raw_overall_score"] = risk.overall_score
 
     # Overall decision — detect evidence gaps from DECLINE sufficiency or high INSUFFICIENT rate
     _has_gaps = False
     if dim_evidence:
-        decline_count = sum(1 for ev in dim_evidence.values() if ev["sufficiency_state"] == "DECLINE")
+        decline_count = sum(
+            1 for ev in dim_evidence.values() if ev["sufficiency_state"] == "DECLINE"
+        )
         _has_gaps = decline_count >= 1
     if assessments:
-        insuf_count = sum(1 for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE")
+        insuf_count = sum(
+            1 for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE"
+        )
         _has_gaps = _has_gaps or (insuf_count >= 3)
 
     overall_for_decision = base["overall_score"] if dim_evidence else risk.overall_score
-    decision = _overall_decision(bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps)
+    decision = _overall_decision(
+        bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps
+    )
     base["decision"] = decision
     base["risk_preset"] = {
         "name": preset,
@@ -223,7 +231,10 @@ def apply_thresholds(
 
     # Top 2 risk drivers (highest scoring dimensions)
     sorted_dims = sorted(base["dimensions"], key=lambda d: d["score"], reverse=True)
-    base["top_drivers"] = [{"name": d["name"], "score": d["score"], "band": d["band"]} for d in sorted_dims[:2]]
+    base["top_drivers"] = [
+        {"name": d["name"], "score": d["score"], "band": d["band"]}
+        for d in sorted_dims[:2]
+    ]
 
     return base
 
@@ -247,7 +258,8 @@ class RiskProfile:
             "overall": self.overall.value,
             "overall_score": round(self.overall_score, 3),
             "dimensions": [
-                {"name": d.name, "score": round(d.score, 3), "rationale": d.rationale} for d in self.dimensions
+                {"name": d.name, "score": round(d.score, 3), "rationale": d.rationale}
+                for d in self.dimensions
             ],
             "calibration_note": self.calibration_note,
         }
@@ -433,7 +445,10 @@ def _match_assessment_to_dimensions(
     dim_keywords: dict[str, list[tuple[str, float]]],
 ) -> list[str]:
     """Return which dimensions an assessment is relevant to based on keyword overlap."""
-    text = " ".join(str(assessment.get(k, "")) for k in ("objective_text", "reasoning", "evidence_quote")).lower()
+    text = " ".join(
+        str(assessment.get(k, ""))
+        for k in ("objective_text", "reasoning", "evidence_quote")
+    ).lower()
     if not text.strip():
         return []
 
@@ -482,7 +497,11 @@ def compute_dimension_evidence_profiles(
         }
 
     # Match each assessment to dimensions
-    relevant = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")]
+    relevant = [
+        a
+        for a in assessments
+        if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT")
+    ]
 
     dim_assessments: dict[str, list[dict]] = {d: [] for d in _DIMENSION_KEYWORDS}
     for a in relevant:
@@ -516,16 +535,27 @@ def compute_dimension_evidence_profiles(
                     p["tier3_citations"] += 1
 
         p["unique_sources"] = len(cited)
-        p["primary_authority_present"] = (p["tier1_citations"] + p["tier2_citations"]) > 0
+        p["primary_authority_present"] = (
+            p["tier1_citations"] + p["tier2_citations"]
+        ) > 0
 
         # Quote coverage
-        with_quotes = sum(1 for a in dim_asmts if (a.get("evidence_quote") or "").strip())
+        with_quotes = sum(
+            1 for a in dim_asmts if (a.get("evidence_quote") or "").strip()
+        )
         p["evidence_quote_coverage"] = round(with_quotes / len(dim_asmts), 2)
 
         # Derive sufficiency state
-        if p["primary_authority_present"] and p["avg_confidence"] >= 0.55 and p["evidence_quote_coverage"] >= 0.5:
+        if (
+            p["primary_authority_present"]
+            and p["avg_confidence"] >= 0.55
+            and p["evidence_quote_coverage"] >= 0.5
+        ):
             p["sufficiency_state"] = "FULL"
-        elif p["avg_confidence"] >= 0.40 or p["tier1_citations"] + p["tier2_citations"] >= 1:
+        elif (
+            p["avg_confidence"] >= 0.40
+            or p["tier1_citations"] + p["tier2_citations"] >= 1
+        ):
             p["sufficiency_state"] = "QUALIFIED"
         else:
             p["sufficiency_state"] = "DECLINE"
@@ -585,7 +615,9 @@ def _confidence_weighted_text(assessments: list[dict]) -> str:
     return " ".join(parts)
 
 
-def _dim_rationale(name: str, raw_score: float, hits_text: str, n_conflicts: int, n_satisfied: int) -> str:
+def _dim_rationale(
+    name: str, raw_score: float, hits_text: str, n_conflicts: int, n_satisfied: int
+) -> str:
     """Build a human-readable rationale string for a risk dimension."""
     level = "low"
     if raw_score >= 0.7:
@@ -759,7 +791,16 @@ def _extract_structured_boosts(actions: list[dict] | None) -> dict[str, float]:
         if timeframe:
             urgency_boost = 0.0
             if any(
-                kw in timeframe for kw in ("immediate", "now", "2025", "2026", "this year", "next month", "this month")
+                kw in timeframe
+                for kw in (
+                    "immediate",
+                    "now",
+                    "2025",
+                    "2026",
+                    "this year",
+                    "next month",
+                    "this month",
+                )
             ):
                 urgency_boost = 0.03  # Near-term → slight cascade boost
             elif any(kw in timeframe for kw in ("next year", "2027", "2028")):
@@ -774,7 +815,9 @@ def _extract_structured_boosts(actions: list[dict] | None) -> dict[str, float]:
     return {dim: min(0.15, val) for dim, val in boosts.items()}
 
 
-def _extract_contradiction_boosts(cross_country_impacts: list[dict]) -> dict[str, float]:
+def _extract_contradiction_boosts(
+    cross_country_impacts: list[dict],
+) -> dict[str, float]:
     """Extract per-dimension boosts from Phase 3.2 contradiction types and legal instruments.
 
     Analyzes each cross-country impact's contradiction_type, legal_instruments_involved,
@@ -845,8 +888,14 @@ def compute_risk(
     """
     # Separate by verdict
     conflicts = [a for a in assessments if a.get("verdict") == "CONFLICT"]
-    satisfied = [a for a in assessments if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH")]
-    uncertain = [a for a in assessments if a.get("verdict") in ("UNCERTAIN", "INSUFFICIENT_EVIDENCE")]
+    satisfied = [
+        a for a in assessments if a.get("verdict") in ("SATISFIED", "CONSISTENT_WITH")
+    ]
+    uncertain = [
+        a
+        for a in assessments
+        if a.get("verdict") in ("UNCERTAIN", "INSUFFICIENT_EVIDENCE")
+    ]
 
     # Confidence-weighted text corpus for conflict + uncertain assessments
     # SATISFIED assessments indicate alignment, not risk — excluded from risk_text
@@ -871,7 +920,11 @@ def compute_risk(
         conflict_dampener = 0.3 + 0.7 * conflict_ratio
 
     # Average confidence of conflicts (0 if none) — used to calibrate structural boost
-    avg_conflict_conf = sum(float(a.get("confidence", 0.5)) for a in conflicts) / len(conflicts) if conflicts else 0.0
+    avg_conflict_conf = (
+        sum(float(a.get("confidence", 0.5)) for a in conflicts) / len(conflicts)
+        if conflicts
+        else 0.0
+    )
 
     n_conflicts = len(conflicts)
     n_satisfied = len(satisfied)
@@ -884,7 +937,9 @@ def compute_risk(
 
     def _get_structured_boost(dim_name: str) -> float:
         """Sum structured action + contradiction boosts for a dimension, capped at 0.25."""
-        return min(0.25, struct_boosts.get(dim_name, 0.0) + contra_boosts.get(dim_name, 0.0))
+        return min(
+            0.25, struct_boosts.get(dim_name, 0.0) + contra_boosts.get(dim_name, 0.0)
+        )
 
     def _score(kw_set, text, extra_boost=0.0):
         raw = _weighted_keyword_score(text, kw_set) * conflict_dampener
@@ -909,7 +964,13 @@ def compute_risk(
         RiskDimension(
             name="sovereignty",
             score=sov,
-            rationale=_dim_rationale("sovereignty", sov_raw, _struct_note("sovereignty"), n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "sovereignty",
+                sov_raw,
+                _struct_note("sovereignty"),
+                n_conflicts,
+                n_satisfied,
+            ),
         )
     )
 
@@ -921,7 +982,9 @@ def compute_risk(
         RiskDimension(
             name="treaty",
             score=treaty,
-            rationale=_dim_rationale("treaty", treaty_raw, _struct_note("treaty"), n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "treaty", treaty_raw, _struct_note("treaty"), n_conflicts, n_satisfied
+            ),
         )
     )
 
@@ -933,7 +996,9 @@ def compute_risk(
         RiskDimension(
             name="military",
             score=mil,
-            rationale=_dim_rationale("military", mil_raw, _struct_note("military"), n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "military", mil_raw, _struct_note("military"), n_conflicts, n_satisfied
+            ),
         )
     )
 
@@ -945,7 +1010,9 @@ def compute_risk(
         RiskDimension(
             name="maritime",
             score=mar,
-            rationale=_dim_rationale("maritime", mar_raw, _struct_note("maritime"), n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "maritime", mar_raw, _struct_note("maritime"), n_conflicts, n_satisfied
+            ),
         )
     )
 
@@ -957,7 +1024,13 @@ def compute_risk(
         RiskDimension(
             name="environmental",
             score=env,
-            rationale=_dim_rationale("environmental", env_raw, _struct_note("environmental"), n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "environmental",
+                env_raw,
+                _struct_note("environmental"),
+                n_conflicts,
+                n_satisfied,
+            ),
         )
     )
 
@@ -973,7 +1046,9 @@ def compute_risk(
         RiskDimension(
             name="diplomatic",
             score=dip,
-            rationale=_dim_rationale("diplomatic", dip_raw, dip_note, n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "diplomatic", dip_raw, dip_note, n_conflicts, n_satisfied
+            ),
         )
     )
 
@@ -988,7 +1063,9 @@ def compute_risk(
         RiskDimension(
             name="economic",
             score=econ,
-            rationale=_dim_rationale("economic", econ_raw, _struct_note("economic"), n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "economic", econ_raw, _struct_note("economic"), n_conflicts, n_satisfied
+            ),
         )
     )
 
@@ -997,14 +1074,20 @@ def compute_risk(
     cascade_boost = 0.25 if n_cross >= 2 else (0.10 if n_cross == 1 else 0.0)
     cas_struct = _get_structured_boost("cascade")
     cascade = _score(_CASCADE_KW, risk_text, extra_boost=cascade_boost + cas_struct)
-    cas_cross_note = f"Multi-country cascade risk: {n_cross} cross-country impact(s)." if n_cross else ""
+    cas_cross_note = (
+        f"Multi-country cascade risk: {n_cross} cross-country impact(s)."
+        if n_cross
+        else ""
+    )
     cas_extra = _struct_note("cascade")
     cas_note = "; ".join(filter(None, [cas_cross_note, cas_extra]))
     dims.append(
         RiskDimension(
             name="cascade",
             score=cascade,
-            rationale=_dim_rationale("cascade", cas_raw, cas_note, n_conflicts, n_satisfied),
+            rationale=_dim_rationale(
+                "cascade", cas_raw, cas_note, n_conflicts, n_satisfied
+            ),
         )
     )
 

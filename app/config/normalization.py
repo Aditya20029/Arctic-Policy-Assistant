@@ -3,7 +3,18 @@
 import re as _re
 
 # ── Shared country normalization (single source of truth) ──
-VALID_COUNTRIES = {"US", "Russia", "Norway", "Denmark", "Sweden", "Finland", "Iceland", "Canada", "China", "UK"}
+VALID_COUNTRIES = {
+    "US",
+    "Russia",
+    "Norway",
+    "Denmark",
+    "Sweden",
+    "Finland",
+    "Iceland",
+    "Canada",
+    "China",
+    "UK",
+}
 
 COUNTRY_NORMALIZATION: dict[str, str] = {
     "united states": "US",

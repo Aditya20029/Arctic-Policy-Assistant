@@ -13,18 +13,24 @@ class Source:
     publish_date: str | None = None
     fetched_at: str | None = None
     hash: str | None = None
-    source_perspective: str = (
-        "unknown"  # official_primary | official_adjacent | analytical_secondary | news_reporting | academic_research | opinion | unknown
+    source_perspective: str = "unknown"  # official_primary | official_adjacent | analytical_secondary | news_reporting | academic_research | opinion | unknown
+    source_country: str | None = (
+        None  # country from sources table (e.g. "Norway", "US")
     )
-    source_country: str | None = None  # country from sources table (e.g. "Norway", "US")
     published_year: int | None = None  # integer year from sources table
     # ── Phase 1.1: Source authorship vs subject disambiguation ──
-    publisher_country: str | None = None  # country that authored/published (e.g. "Russia" for kremlin.ru)
-    publisher_entity: str | None = None  # e.g. "Ministry of Foreign Affairs", "CSIS", "Reuters"
+    publisher_country: str | None = (
+        None  # country that authored/published (e.g. "Russia" for kremlin.ru)
+    )
+    publisher_entity: str | None = (
+        None  # e.g. "Ministry of Foreign Affairs", "CSIS", "Reuters"
+    )
     publisher_type: str | None = (
         None  # government_ministry | military | parliament | io | think_tank | academic | media | opinion | ngo | unknown
     )
-    subject_countries: str | None = None  # comma-separated countries the source is ABOUT (e.g. "Russia,US")
+    subject_countries: str | None = (
+        None  # comma-separated countries the source is ABOUT (e.g. "Russia,US")
+    )
     authorship_role: str | None = (
         None  # primary_policy_issuer | official_spokesperson | external_analyst | journalist | commentator | unknown
     )
@@ -34,13 +40,21 @@ class Source:
     nation_position_strength: str | None = (
         None  # direct | strong_indirect | weak_indirect | interpretive | speculative | unknown
     )
-    nation_position_confidence: float | None = None  # 0.0–1.0 confidence in the policy attribution
+    nation_position_confidence: float | None = (
+        None  # 0.0–1.0 confidence in the policy attribution
+    )
     # ── Phase 1.2: Primary/secondary evidence class ──
     evidence_class: str | None = None  # primary | secondary
-    is_policy_attributable: bool = False  # whether acceptable for attributing a nation's policy
+    is_policy_attributable: bool = (
+        False  # whether acceptable for attributing a nation's policy
+    )
     # ── Authority sub-tier (Phase 5: tier-aware retrieval) ──
-    authority_sub_tier: str | None = None  # "1A" (binding) | "1B" (official non-binding) | "2" | "3"
-    authority_eligible: bool = True  # False for discovery-only sources (Pass C in legal queries)
+    authority_sub_tier: str | None = (
+        None  # "1A" (binding) | "1B" (official non-binding) | "2" | "3"
+    )
+    authority_eligible: bool = (
+        True  # False for discovery-only sources (Pass C in legal queries)
+    )
     # ── Phase 1.6: Policy timeline tracking ──
     effective_date: str | None = None  # when this policy took effect
     supersedes_source_id: str | None = None  # source_id this replaces
@@ -72,7 +86,9 @@ def derive_authority_sub_tier(
     return "3"
 
 
-def is_nation_authored(source_perspective: str, source_country: str | None, target_country: str) -> bool:
+def is_nation_authored(
+    source_perspective: str, source_country: str | None, target_country: str
+) -> bool:
     """True only if source is official_primary AND authored by the target nation.
 
     UN/NATO docs are official_primary (publisher authority) but NOT nation-authored
@@ -104,7 +120,9 @@ def classify_country_relevance(source: "Source", target_country: str) -> str:
     target = target_country.strip().lower()
 
     # Check publisher_country
-    pub_country = (source.publisher_country or source.source_country or "").strip().lower()
+    pub_country = (
+        (source.publisher_country or source.source_country or "").strip().lower()
+    )
     if pub_country == target:
         return "authored_by"
 
@@ -130,7 +148,9 @@ def compute_nation_position_strength(source: "Source", target_country: str) -> s
 
     Returns: direct | strong_indirect | weak_indirect | interpretive | speculative | unknown
     """
-    pub_country = (source.publisher_country or source.source_country or "").strip().lower()
+    pub_country = (
+        (source.publisher_country or source.source_country or "").strip().lower()
+    )
     target = target_country.strip().lower()
     perspective = source.source_perspective or "unknown"
     authorship = source.authorship_role or "unknown"
@@ -138,7 +158,11 @@ def compute_nation_position_strength(source: "Source", target_country: str) -> s
 
     # Direct: nation-authored official policy
     if pub_country == target and perspective == "official_primary":
-        if expression in ("official_policy_text", "legal_instrument", "official_statement"):
+        if expression in (
+            "official_policy_text",
+            "legal_instrument",
+            "official_statement",
+        ):
             return "direct"
         if authorship == "primary_policy_issuer":
             return "direct"
@@ -151,7 +175,10 @@ def compute_nation_position_strength(source: "Source", target_country: str) -> s
         return "strong_indirect"
 
     # Weak indirect: analysis from same country (e.g. Russian think tank on Russia)
-    if pub_country == target and perspective in ("analytical_secondary", "academic_research"):
+    if pub_country == target and perspective in (
+        "analytical_secondary",
+        "academic_research",
+    ):
         return "weak_indirect"
 
     # Interpretive: external analyst/academic writing about the country
@@ -179,7 +206,12 @@ def compute_evidence_class(source: "Source") -> str:
     # Primary policy evidence
     if perspective in ("official_primary", "official_adjacent"):
         return "primary"
-    if expression in ("official_policy_text", "official_statement", "legal_instrument", "implementation_signal"):
+    if expression in (
+        "official_policy_text",
+        "official_statement",
+        "legal_instrument",
+        "implementation_signal",
+    ):
         return "primary"
     if pub_type in ("government_ministry", "military", "parliament"):
         return "primary"
@@ -204,7 +236,9 @@ class Chunk:
     chunk_id: str
     text: str
     location: Dict[str, Any]  # {"type":"pdf","page":3} or {"type":"html"}
-    section_path: str | None = None  # e.g. "US Arctic Strategy > Chapter II > Article 5"
+    section_path: str | None = (
+        None  # e.g. "US Arctic Strategy > Chapter II > Article 5"
+    )
     heading: str | None = None  # immediate section heading
 
 
@@ -227,13 +261,19 @@ class ClaimGrounding:
     span_text: str = ""  # the supporting text excerpt from the chunk
     start_char: int | None = None  # start offset within the chunk text
     end_char: int | None = None  # end offset within the chunk text
-    support_type: str = "SUPPORTS"  # SUPPORTS | PARTIALLY_SUPPORTS | CONTRADICTS | UNRELATED
+    support_type: str = (
+        "SUPPORTS"  # SUPPORTS | PARTIALLY_SUPPORTS | CONTRADICTS | UNRELATED
+    )
     confidence: float = 0.0  # 0.0–1.0 confidence in this grounding link
-    report_section: str = ""  # "bluf" | "key_finding" | "authority" | "recommended_action"
+    report_section: str = (
+        ""  # "bluf" | "key_finding" | "authority" | "recommended_action"
+    )
     report_index: int = -1  # index within the section (e.g. finding #3)
 
 
-def find_span_in_chunk(chunk_text: str, span_text: str) -> tuple[int | None, int | None]:
+def find_span_in_chunk(
+    chunk_text: str, span_text: str
+) -> tuple[int | None, int | None]:
     """Find the start/end character offsets of span_text within chunk_text.
 
     Uses normalized matching (case-insensitive, whitespace-collapsed) to handle
@@ -325,7 +365,10 @@ def compute_eligible_labels(
     ):
         labels.append("LAW")
     # POLICY: 1A/1B/2 + direct or partial
-    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in ("direct", "partial"):
+    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in (
+        "direct",
+        "partial",
+    ):
         labels.append("POLICY")
     # FACT: direct or partial (any tier)
     if support_type in ("direct", "partial"):
@@ -357,7 +400,9 @@ def normalize_assertion_confidence(raw: float, assertion: "EvidenceAssertion") -
     distinct_sources = len({s["source_id"] for s in assertion.evidence_spans})
     conf += min(0.08, (distinct_sources - 1) * 0.04)
     # Tier 3 dominance penalty
-    tier3_count = sum(1 for s in assertion.evidence_spans if s.get("authority_sub_tier") == "3")
+    tier3_count = sum(
+        1 for s in assertion.evidence_spans if s.get("authority_sub_tier") == "3"
+    )
     if span_count > 0 and tier3_count / span_count > 0.5:
         conf -= 0.08
     return max(0.05, min(0.99, conf))
@@ -387,7 +432,9 @@ class EvidenceAssertion:
     support_type: str = "inferred"  # "direct" | "partial" | "inferred"
     confidence: float = 0.5  # normalized confidence (0.0-1.0)
     raw_confidence: float = 0.5  # raw LLM confidence (for diagnostics)
-    eligible_labels: list = field(default_factory=list)  # ["LAW", "POLICY", ...] — always recomputed
+    eligible_labels: list = field(
+        default_factory=list
+    )  # ["LAW", "POLICY", ...] — always recomputed
     topic_cluster: str = ""
     secondary_topic: str | None = None
     reasoning_note: str = ""
@@ -455,17 +502,23 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # quoted_proposition validation
     if assertion.assertion_mode == "quoted_proposition":
         if best_overlap < 0.7:
-            corrections.append(f"quoted_proposition downgraded to near_paraphrase (overlap={best_overlap:.2f})")
+            corrections.append(
+                f"quoted_proposition downgraded to near_paraphrase (overlap={best_overlap:.2f})"
+            )
             assertion.assertion_mode = "near_paraphrase"
 
     # near_paraphrase strict demotion
     if assertion.assertion_mode == "near_paraphrase":
         if best_overlap < 0.5:
-            corrections.append(f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < 0.5)")
+            corrections.append(
+                f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < 0.5)"
+            )
             assertion.assertion_mode = "inference"
         elif best_overlap < 0.7:
             # Keep as near_paraphrase but strip LAW eligibility (handled by recompute)
-            corrections.append(f"near_paraphrase: weak overlap ({best_overlap:.2f}), LAW stripped at recompute")
+            corrections.append(
+                f"near_paraphrase: weak overlap ({best_overlap:.2f}), LAW stripped at recompute"
+            )
 
     # inference cannot be LAW-eligible (enforced by recompute, but flag it)
     if assertion.assertion_mode == "inference":
@@ -479,7 +532,9 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # For near_paraphrase with overlap 0.5-0.7, strip LAW even if rules would allow it
     if assertion.assertion_mode == "near_paraphrase" and best_overlap < 0.7:
         if "LAW" in assertion.eligible_labels:
-            assertion.eligible_labels = [lab for lab in assertion.eligible_labels if lab != "LAW"]
+            assertion.eligible_labels = [
+                lab for lab in assertion.eligible_labels if lab != "LAW"
+            ]
             corrections.append("near_paraphrase: LAW stripped due to weak overlap")
 
     return corrections
@@ -493,7 +548,9 @@ class StructuredFinding:
     claim_text: str  # Prose rendering with inline citations (NOT the truth object)
     claim_type: str  # "law" | "policy" | "operational" | "risk"
     support_type: str  # "direct" | "partial" | "inferred" | "none"
-    authority_requirement: str  # "binding_required" | "official_required" | "any_supported"
+    authority_requirement: (
+        str  # "binding_required" | "official_required" | "any_supported"
+    )
     evidence_ids: list = field(default_factory=list)  # assertion_ids (ea_0, ea_1)
     draft_label: str = "INFERENCE"  # "LAW" | "POLICY" | "FACT" | "INFERENCE" | "GAP"
     reasoning_note: str = ""
@@ -596,7 +653,11 @@ def detect_tier_overlap(pack: EvidencePack) -> Dict[str, Any]:
     When both tiers discuss the same entities/topics, there's potential for
     conflict. Returns overlap info for the answer prompt and diagnostics.
     """
-    curated_chunks = [c for c in pack.chunks if c.source_id.startswith("C") or c.source_id.startswith("L")]
+    curated_chunks = [
+        c
+        for c in pack.chunks
+        if c.source_id.startswith("C") or c.source_id.startswith("L")
+    ]
     web_chunks = [c for c in pack.chunks if c.source_id.startswith("W")]
 
     if not curated_chunks or not web_chunks:
@@ -671,13 +732,19 @@ Return conflict_detected=false if no genuine contradictions found.
 Return ONLY JSON matching the schema.""".strip()
 
 
-def prepare_conflict_sniff_input(pack: EvidencePack, max_per_tier: int = 3) -> Dict[str, str] | None:
+def prepare_conflict_sniff_input(
+    pack: EvidencePack, max_per_tier: int = 3
+) -> Dict[str, str] | None:
     """Prepare curated vs web text excerpts for conflict sniffing.
 
     Returns None if either tier is empty (no conflict possible).
     Returns {"curated_text": ..., "web_text": ...} for the LLM.
     """
-    curated_chunks = [c for c in pack.chunks if c.source_id.startswith("C") or c.source_id.startswith("L")]
+    curated_chunks = [
+        c
+        for c in pack.chunks
+        if c.source_id.startswith("C") or c.source_id.startswith("L")
+    ]
     web_chunks = [c for c in pack.chunks if c.source_id.startswith("W")]
 
     if not curated_chunks or not web_chunks:

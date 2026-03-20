@@ -13,7 +13,7 @@ import os
 import sqlite3
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from app.config import OPS_DB_PATH
@@ -48,8 +48,12 @@ def _ensure_table(con: sqlite3.Connection) -> None:
             )
         """
         )
-        con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_target ON annotations(target_type, target_id)")
-        con.execute("CREATE INDEX IF NOT EXISTS idx_annotations_run ON annotations(run_id)")
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_annotations_target ON annotations(target_type, target_id)"
+        )
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_annotations_run ON annotations(run_id)"
+        )
         con.commit()
         _TABLE_ENSURED = True
 
@@ -88,24 +92,42 @@ def create_annotation(
 ) -> dict:
     """Create a new annotation."""
     if target_type not in VALID_TARGET_TYPES:
-        raise ValueError(f"Invalid target_type. Must be one of: {', '.join(sorted(VALID_TARGET_TYPES))}")
+        raise ValueError(
+            f"Invalid target_type. Must be one of: {', '.join(sorted(VALID_TARGET_TYPES))}"
+        )
     if severity not in VALID_SEVERITIES:
         severity = "info"
     if not text.strip():
         raise ValueError("Annotation text cannot be empty")
 
     annotation_id = uuid.uuid4().hex[:12]
-    now = datetime.utcnow().isoformat()[:19]
+    now = datetime.now(timezone.utc).isoformat()[:19]
 
     con = _get_con()
     con.execute(
         """INSERT INTO annotations(annotation_id, target_type, target_id, run_id, author, text, tags, severity, created_at)
            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (annotation_id, target_type, target_id, run_id, author, text.strip(), json.dumps(tags or []), severity, now),
+        (
+            annotation_id,
+            target_type,
+            target_id,
+            run_id,
+            author,
+            text.strip(),
+            json.dumps(tags or []),
+            severity,
+            now,
+        ),
     )
     con.commit()
 
-    log.info("annotation: created %s on %s:%s by %s", annotation_id, target_type, target_id, author)
+    log.info(
+        "annotation: created %s on %s:%s by %s",
+        annotation_id,
+        target_type,
+        target_id,
+        author,
+    )
     return {
         "annotation_id": annotation_id,
         "target_type": target_type,
@@ -173,7 +195,9 @@ def get_annotation(annotation_id: str) -> dict | None:
         return None
     try:
         con = _get_con()
-        row = con.execute("SELECT * FROM annotations WHERE annotation_id = ?", (annotation_id,)).fetchone()
+        row = con.execute(
+            "SELECT * FROM annotations WHERE annotation_id = ?", (annotation_id,)
+        ).fetchone()
         if not row:
             return None
         return {
@@ -207,13 +231,15 @@ def update_annotation(
     try:
         con = _get_con()
         # Use a fixed mapping of allowed column names to avoid SQL injection
-        ALLOWED_COLUMNS = frozenset({"updated_at", "text", "resolved", "tags", "severity"})
+        ALLOWED_COLUMNS = frozenset(
+            {"updated_at", "text", "resolved", "tags", "severity"}
+        )
         updates: list[str] = []
         params: list[Any] = []
 
         # Always update timestamp
         updates.append("updated_at = ?")
-        params.append(datetime.utcnow().isoformat()[:19])
+        params.append(datetime.now(timezone.utc).isoformat()[:19])
 
         if text is not None:
             updates.append("text = ?")
@@ -234,7 +260,10 @@ def update_annotation(
             assert col_name in ALLOWED_COLUMNS, f"Unexpected column: {col_name}"
 
         params.append(annotation_id)
-        cur = con.execute("UPDATE annotations SET " + ", ".join(updates) + " WHERE annotation_id = ?", params)
+        cur = con.execute(
+            "UPDATE annotations SET " + ", ".join(updates) + " WHERE annotation_id = ?",
+            params,
+        )
         con.commit()
         return cur.rowcount > 0
     except Exception as e:
@@ -248,7 +277,9 @@ def delete_annotation(annotation_id: str) -> bool:
         return False
     try:
         con = _get_con()
-        cur = con.execute("DELETE FROM annotations WHERE annotation_id = ?", (annotation_id,))
+        cur = con.execute(
+            "DELETE FROM annotations WHERE annotation_id = ?", (annotation_id,)
+        )
         con.commit()
         return cur.rowcount > 0
     except Exception as e:

@@ -93,18 +93,24 @@ def _build_grounding_summary(groundings: list[ClaimGrounding]) -> dict[str, int]
 
 def _has_any_supported(groundings: list[ClaimGrounding]) -> bool:
     """Check if any grounding is SUPPORTS or PARTIALLY_SUPPORTS."""
-    return any(g.support_type.upper() in ("SUPPORTS", "PARTIALLY_SUPPORTS") for g in groundings)
+    return any(
+        g.support_type.upper() in ("SUPPORTS", "PARTIALLY_SUPPORTS") for g in groundings
+    )
 
 
 # ── Deterministic validators (always run, no LLM) ────────────────────
 
 
-def _run_deterministic_validators(answer_text: str, pack: EvidencePack) -> tuple[list[dict], list[dict]]:
+def _run_deterministic_validators(
+    answer_text: str, pack: EvidencePack
+) -> tuple[list[dict], list[dict]]:
     """Run numerical + temporal validators on the answer text.
 
     Returns (numerical_issues, temporal_issues).
     """
-    evidence_texts = [safe_truncate(sanitize_chunk(c.text), 500) for c in pack.chunks[:20]]
+    evidence_texts = [
+        safe_truncate(sanitize_chunk(c.text), 500) for c in pack.chunks[:20]
+    ]
     numerical_issues = validate_numerical_claims(answer_text, evidence_texts)
     temporal_issues = detect_temporal_hallucinations(answer_text, evidence_texts)
     return numerical_issues, temporal_issues
@@ -146,7 +152,12 @@ async def run_chat_provenance(
         return {
             "status": "completed_empty",
             "claim_groundings": [],
-            "grounding_summary": {"supported": 0, "partial": 0, "unsupported": 0, "skipped": 0},
+            "grounding_summary": {
+                "supported": 0,
+                "partial": 0,
+                "unsupported": 0,
+                "skipped": 0,
+            },
             "numerical_issues": numerical_issues,
             "temporal_issues": temporal_issues,
         }
@@ -174,7 +185,8 @@ async def run_chat_provenance(
     used_fallback = False
     if not _has_any_supported(groundings) and len(pack.chunks) > len(cited_pack.chunks):
         log.info(
-            "chat_provenance: cited subset yielded no supported groundings, " "falling back to full pack (%d chunks)",
+            "chat_provenance: cited subset yielded no supported groundings, "
+            "falling back to full pack (%d chunks)",
             len(pack.chunks),
         )
         groundings = await ground_claims(openai_key, report, pack, model=model)
@@ -187,7 +199,8 @@ async def run_chat_provenance(
     serialized = [grounding_to_dict(g) for g in groundings]
 
     log.info(
-        "chat_provenance: %d claims grounded — %d supported, %d partial, " "%d unsupported, %d skipped (fallback=%s)",
+        "chat_provenance: %d claims grounded — %d supported, %d partial, "
+        "%d unsupported, %d skipped (fallback=%s)",
         len(groundings),
         summary["supported"],
         summary["partial"],

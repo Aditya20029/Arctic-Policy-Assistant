@@ -32,7 +32,9 @@ def apply_ablation(name: str, enabled: bool) -> None:
     Must be called BEFORE importing app modules (config reads at import time).
     """
     if name not in ABLATION_DEFAULTS:
-        raise ValueError(f"Unknown ablation knob: {name!r}. Valid: {sorted(ABLATION_DEFAULTS)}")
+        raise ValueError(
+            f"Unknown ablation knob: {name!r}. Valid: {sorted(ABLATION_DEFAULTS)}"
+        )
     os.environ[name] = "true" if enabled else "false"
 
 

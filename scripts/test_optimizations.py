@@ -41,9 +41,9 @@ QUERIES = [
 def run_query(q: dict) -> dict:
     """Run a single scenario query and return summary."""
     qid = q["id"]
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  {qid}: {q['scenario_text'][:80]}...")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     t0 = time.time()
     try:
         resp = requests.post(
@@ -54,7 +54,12 @@ def run_query(q: dict) -> dict:
         elapsed = time.time() - t0
         if resp.status_code != 200:
             print(f"  ❌ HTTP {resp.status_code}: {resp.text[:200]}")
-            return {"id": qid, "status": "error", "http_status": resp.status_code, "elapsed_s": round(elapsed, 1)}
+            return {
+                "id": qid,
+                "status": "error",
+                "http_status": resp.status_code,
+                "elapsed_s": round(elapsed, 1),
+            }
 
         data = resp.json()
         diag = data.get("diagnostics", {})
@@ -95,7 +100,9 @@ def run_query(q: dict) -> dict:
             f"(threshold={gate.get('threshold_effective')}, cap={gate.get('obj_cap')})"
         )
         print(f"  RRF nonzero: {gate.get('rrf_nonzero_count')}")
-        print(f"  Objectives/country after gate: {gate.get('objectives_per_country_after_gate')}")
+        print(
+            f"  Objectives/country after gate: {gate.get('objectives_per_country_after_gate')}"
+        )
         print(f"  Batches: {diag.get('objective_batches_created')}")
         print(
             f"  Concurrency: {diag.get('eval_concurrency_start')}→{diag.get('eval_concurrency_end')} "
@@ -118,7 +125,12 @@ def run_query(q: dict) -> dict:
     except Exception as e:
         elapsed = time.time() - t0
         print(f"  ❌ {type(e).__name__}: {e}")
-        return {"id": qid, "status": "error", "error": str(e), "elapsed_s": round(elapsed, 1)}
+        return {
+            "id": qid,
+            "status": "error",
+            "error": str(e),
+            "elapsed_s": round(elapsed, 1),
+        }
 
 
 def main():
@@ -135,21 +147,21 @@ def main():
         results.append(run_query(q))
 
     # Summary table
-    print(f"\n\n{'='*80}")
+    print(f"\n\n{'=' * 80}")
     print("SUMMARY")
-    print(f"{'='*80}")
+    print(f"{'=' * 80}")
     print(
         f"{'ID':<18} {'Status':<8} {'Time':>6} {'Obj B→A':>10} {'Batches':>8} "
         f"{'Conc':>6} {'429s':>5} {'Assess':>7} {'Viols':>6} {'Risk':<10}"
     )
     print("-" * 80)
     for r in results:
-        obj_ba = f"{r.get('obj_before','?')}→{r.get('obj_after','?')}"
-        conc = f"{r.get('concurrency_start','?')}→{r.get('concurrency_end','?')}"
+        obj_ba = f"{r.get('obj_before', '?')}→{r.get('obj_after', '?')}"
+        conc = f"{r.get('concurrency_start', '?')}→{r.get('concurrency_end', '?')}"
         print(
-            f"{r['id']:<18} {r['status']:<8} {r.get('elapsed_s','?'):>5}s {obj_ba:>10} "
-            f"{r.get('batches_created','?'):>8} {conc:>6} {r.get('eval_429_count','?'):>5} "
-            f"{r.get('assessments_total','?'):>7} {r.get('violations','?'):>6} {r.get('risk_level','?'):<10}"
+            f"{r['id']:<18} {r['status']:<8} {r.get('elapsed_s', '?'):>5}s {obj_ba:>10} "
+            f"{r.get('batches_created', '?'):>8} {conc:>6} {r.get('eval_429_count', '?'):>5} "
+            f"{r.get('assessments_total', '?'):>7} {r.get('violations', '?'):>6} {r.get('risk_level', '?'):<10}"
         )
 
     # Save full results

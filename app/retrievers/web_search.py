@@ -55,7 +55,9 @@ async def web_evidence(
 
         # Map legacy search_depth to Exa search_type
         _DEPTH_TO_TYPE = {"advanced": "auto", "basic": "fast"}
-        search_type = kwargs.get("search_type") or _DEPTH_TO_TYPE.get(search_depth, "auto")
+        search_type = kwargs.get("search_type") or _DEPTH_TO_TYPE.get(
+            search_depth, "auto"
+        )
 
         # Backward compat: keep_top_n takes precedence over fetch_top_n
         effective_top_n = keep_top_n if keep_top_n is not None else fetch_top_n

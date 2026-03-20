@@ -798,9 +798,9 @@ def curated_retrieve(
         # ── Freshness-aware scoring (recency-intent queries) ──
         if _qp._RECENCY_QUERY_SIGNALS.search(query):
             try:
-                _src_freshness: dict[str, tuple[str, str]] = (
-                    {}
-                )  # source_id -> (freshness_tier, doc_type)
+                _src_freshness: dict[
+                    str, tuple[str, str]
+                ] = {}  # source_id -> (freshness_tier, doc_type)
                 _src_ids = {e["source_id"] for e in merged.values()}
                 if _src_ids:
                     placeholders = ",".join("?" * len(_src_ids))
@@ -1196,7 +1196,7 @@ def curated_retrieve(
                         )
                         if has_ordinals:
                             sibs_sorted = sorted(
-                                sibs, key=lambda r: (r["ordinal_in_section"] or 0)
+                                sibs, key=lambda r: r["ordinal_in_section"] or 0
                             )
                             idx = next(
                                 (
@@ -1349,7 +1349,9 @@ def curated_retrieve(
             "hyde_status": (
                 "llm"
                 if (hyde_doc and not hyde_fallback_used)
-                else "fallback" if hyde_fallback_used else "unavailable"
+                else "fallback"
+                if hyde_fallback_used
+                else "unavailable"
             ),
             "sub_queries_fallback_used": sub_queries_fallback_used,
             "hyde_drift_detected": hyde_drift_detected,

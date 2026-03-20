@@ -4,22 +4,9 @@ Deterministic enforcement functions that validate/repair a generated report.
 The rule: report_composer.py generates drafts, report_validator.py validates.
 """
 
-import json
-import re
-import logging
-from collections import Counter
-
-from app.text_utils import sanitize_text, safe_truncate
-
-URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
-
-# ── Deterministic [LAW] tag compliance checker ──
-# Validates that every [LAW]-tagged key finding has a double-quoted verbatim
-# snippet (≤20 words) and a [source_id] citation. Auto-downgrades violations.
-
 import logging as _rc_log
-
-_rc_logger = _rc_log.getLogger(__name__)
+import re
+from collections import Counter
 
 from app.evidence_gap import (
     EvidenceGap,
@@ -32,6 +19,15 @@ from app.evidence_gap import (
     GAP_TYPE_LOW_TIER_ONLY,
     GAP_TYPE_PRIMARY_AUTHORITY_MISSING,
 )
+from app.text_utils import sanitize_text, safe_truncate
+
+_rc_logger = _rc_log.getLogger(__name__)
+
+URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
+
+# ── Deterministic [LAW] tag compliance checker ──
+# Validates that every [LAW]-tagged key finding has a double-quoted verbatim
+# snippet (≤20 words) and a [source_id] citation. Auto-downgrades violations.
 
 _LAW_TAG_RE = re.compile(r"^\[LAW\]\s*", re.IGNORECASE)
 _VERBATIM_QUOTE_RE = re.compile(r'"([^"]{2,})"')  # double-quoted snippet
@@ -40,7 +36,9 @@ _SOURCE_CITE_RE = re.compile(
 )  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
 _FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
-_LAW_MAX_SNIPPET_WORDS = 30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
+_LAW_MAX_SNIPPET_WORDS = (
+    30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
+)
 
 # ── Canonical BLUF sentence splitter ──
 # Used by: composer post-processing, validate_support_map(), eval script, BLUF repair.
@@ -99,7 +97,9 @@ def check_law_tag_compliance(report: dict) -> dict:
             for q in quotes:
                 word_count = len(q.split())
                 if word_count > _LAW_MAX_SNIPPET_WORDS:
-                    reasons.append(f"snippet_too_long ({word_count} words, max {_LAW_MAX_SNIPPET_WORDS})")
+                    reasons.append(
+                        f"snippet_too_long ({word_count} words, max {_LAW_MAX_SNIPPET_WORDS})"
+                    )
                     break
 
         # Check 2 (REQUIRED): source citation present
@@ -193,14 +193,20 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
     # Build chunk text lookup: source_id -> concatenated text
     chunk_by_source: dict[str, str] = {}
     for c in chunks:
-        sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
-        text = getattr(c, "text", None) or (c.get("text") if isinstance(c, dict) else None)
+        sid = getattr(c, "source_id", None) or (
+            c.get("source_id") if isinstance(c, dict) else None
+        )
+        text = getattr(c, "text", None) or (
+            c.get("text") if isinstance(c, dict) else None
+        )
         if sid and text:
             existing = chunk_by_source.get(sid, "")
             chunk_by_source[sid] = existing + " " + text
 
     # Normalize all chunk texts
-    chunk_normalized: dict[str, str] = {sid: _normalize_for_matching(text) for sid, text in chunk_by_source.items()}
+    chunk_normalized: dict[str, str] = {
+        sid: _normalize_for_matching(text) for sid, text in chunk_by_source.items()
+    }
 
     checks = 0
     failures = []
@@ -372,9 +378,7 @@ def verify_law_authority_tier(
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             if reason == "no_official_authority":
                 # Add note about lacking official authority (only tier 2/3 cited)
-                downgraded += (
-                    " (Legal conclusion lacks official authority citation — based on secondary analysis only.)"
-                )
+                downgraded += " (Legal conclusion lacks official authority citation — based on secondary analysis only.)"
             findings[i] = downgraded
             downgrades += 1
             _rc_logger.warning(
@@ -500,7 +504,9 @@ def compute_evidence_quality(
     tier_counts = {"tier1": 0, "tier2": 0, "tier3": 0, "tier1a": 0, "tier1b": 0}
 
     for c in chunks:
-        sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
+        sid = getattr(c, "source_id", None) or (
+            c.get("source_id") if isinstance(c, dict) else None
+        )
         if not sid or sid in source_ids:
             continue
         source_ids.add(sid)
@@ -546,12 +552,15 @@ def compute_evidence_quality(
                 if auth_type:
                     distinct_authority_types.add(auth_type)
 
-            country = getattr(s, "publisher_country", None) or getattr(s, "source_country", None)
+            country = getattr(s, "publisher_country", None) or getattr(
+                s, "source_country", None
+            )
             if country:
                 distinct_countries.add(country.strip())
 
     return {
-        "primary_authority_present": tier_counts["tier1"] > 0 or tier_counts["tier2"] > 0,
+        "primary_authority_present": tier_counts["tier1"] > 0
+        or tier_counts["tier2"] > 0,
         "binding_authority_present": tier_counts["tier1a"] > 0,
         "authority_mix": tier_counts,
         "unique_sources": len(source_ids),
@@ -740,7 +749,11 @@ def gate_recommendation_evidence(
     _evidence_source_ids = set()
     if evidence_chunks:
         for c in evidence_chunks:
-            sid = c.get("source_id", "") if isinstance(c, dict) else getattr(c, "source_id", "")
+            sid = (
+                c.get("source_id", "")
+                if isinstance(c, dict)
+                else getattr(c, "source_id", "")
+            )
             if sid:
                 _evidence_source_ids.add(sid)
 
@@ -757,7 +770,9 @@ def gate_recommendation_evidence(
 
         # Check if cited sources actually exist in evidence
         cited_ids = set(_source_id_re.findall(legal_basis))
-        matched_ids = cited_ids & _evidence_source_ids if _evidence_source_ids else set()
+        matched_ids = (
+            cited_ids & _evidence_source_ids if _evidence_source_ids else set()
+        )
         citation_grounded = len(matched_ids) > 0 if cited_ids else False
 
         # Determine confidence flag (standard gates)
@@ -769,7 +784,9 @@ def gate_recommendation_evidence(
             gated += 1
         elif not citation_grounded and cited_ids:
             rec["confidence_flag"] = "unverified_citation"
-            rec["risk_note"] = "Cited legal basis could not be traced to retrieved evidence chunks."
+            rec["risk_note"] = (
+                "Cited legal basis could not be traced to retrieved evidence chunks."
+            )
             gated += 1
         elif risk_level == "high" and tier1_count == 0:
             rec["confidence_flag"] = "high_risk_weak_authority"
@@ -848,7 +865,11 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
     findings = report.get("structured_findings", [])
 
     if not support_map:
-        return {"valid": False, "issues": ["support_map missing from report"], "coverage_ratio": 0.0}
+        return {
+            "valid": False,
+            "issues": ["support_map missing from report"],
+            "coverage_ratio": 0.0,
+        }
 
     # Build assertion lookup from bundle
     assertion_ids_valid: set[str] = set()
@@ -877,13 +898,17 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
                 issues.append(f"BLUF sentence {i} has no support_map entry")
             else:
                 # Check assertion_ids are non-empty and valid
-                entry = next((e for e in bluf_supports if e["sentence_index"] == i), None)
+                entry = next(
+                    (e for e in bluf_supports if e["sentence_index"] == i), None
+                )
                 if entry and not entry.get("assertion_ids"):
                     issues.append(f"BLUF sentence {i} has empty assertion_ids")
                 elif entry:
                     for aid in entry["assertion_ids"]:
                         if aid not in assertion_ids_valid:
-                            issues.append(f"BLUF sentence {i} references invalid assertion {aid}")
+                            issues.append(
+                                f"BLUF sentence {i} references invalid assertion {aid}"
+                            )
 
     # ── Finding support validation ──
     finding_supports = support_map.get("finding_supports", [])
@@ -920,7 +945,9 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
             continue
 
         if not fs_aids:
-            issues.append(f"Finding {claim_id} ({draft_label}) has empty assertion_ids in support_map")
+            issues.append(
+                f"Finding {claim_id} ({draft_label}) has empty assertion_ids in support_map"
+            )
             continue
 
         # Validate assertion IDs exist
@@ -936,9 +963,13 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
         # Label compatibility check
         required_labels = _LABEL_COMPAT.get(draft_label, set())
         if required_labels:
-            has_compatible = any(set(assertion_labels.get(aid, [])) & required_labels for aid in fs_aids)
+            has_compatible = any(
+                set(assertion_labels.get(aid, [])) & required_labels for aid in fs_aids
+            )
             if not has_compatible:
-                issues.append(f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion")
+                issues.append(
+                    f"Finding {claim_id} ({draft_label}) has no {draft_label}-compatible assertion"
+                )
                 continue
 
         supported_non_gap += 1
@@ -999,7 +1030,11 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
                 needs_repair = True
                 break
         if not needs_repair:
-            return {"repaired": False, "dropped_sentences": 0, "final_count": original_count}
+            return {
+                "repaired": False,
+                "dropped_sentences": 0,
+                "final_count": original_count,
+            }
 
     # Keep top 3 by: first prefer supported, then preserve original order
     # Sort: supported first (desc score), then original order (asc idx)
@@ -1015,11 +1050,15 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
     for new_idx, old_idx in enumerate(old_indices):
         old_entry = bluf_supports_by_idx.get(old_idx)
         if old_entry and old_entry.get("assertion_ids"):
-            valid_aids = [a for a in old_entry["assertion_ids"] if a in assertion_ids_valid]
+            valid_aids = [
+                a for a in old_entry["assertion_ids"] if a in assertion_ids_valid
+            ]
             new_bluf_supports.append(
                 {
                     "sentence_index": new_idx,
-                    "assertion_ids": valid_aids if valid_aids else old_entry["assertion_ids"],
+                    "assertion_ids": valid_aids
+                    if valid_aids
+                    else old_entry["assertion_ids"],
                 }
             )
         else:
@@ -1121,7 +1160,9 @@ def build_deterministic_summary(assessments: list[dict], max_items: int = 3) -> 
                     "agency": x["agency"],
                     "objective": safe_truncate(sanitize_text(x["objective_text"]), 120),
                     "citations": x.get("citations", [])[:2],
-                    "evidence_quote": safe_truncate(sanitize_text(x.get("evidence_quote") or ""), 160),
+                    "evidence_quote": safe_truncate(
+                        sanitize_text(x.get("evidence_quote") or ""), 160
+                    ),
                 }
                 for x in xs[:n]
             ]
@@ -1253,7 +1294,12 @@ REPORT_SCHEMA = {
                         "description": "Consequence or risk if violated (e.g. 'Coastal state may take enforcement action under UNCLOS Art. 25')",
                     },
                 },
-                "required": ["condition", "legal_regime", "action_required", "risk_if_violated"],
+                "required": [
+                    "condition",
+                    "legal_regime",
+                    "action_required",
+                    "risk_if_violated",
+                ],
                 "additionalProperties": False,
             },
             "description": "3-4 if/then rows covering the key factual variations. Keep cells short and concrete.",
@@ -1381,4 +1427,3 @@ SOURCE PROVENANCE:
 - Weak evidence: "Available evidence is insufficient to determine [Country]'s position."
 
 Return JSON matching the schema.""".strip()
-

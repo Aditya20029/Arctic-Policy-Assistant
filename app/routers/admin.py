@@ -37,7 +37,13 @@ def _get_corpus_sync(offset: int = 0, limit: int = 50):
             ).fetchall()
         )
     )
-    return [dict(r) for r in sources], chunks_count, countries, instruments, total_sources
+    return (
+        [dict(r) for r in sources],
+        chunks_count,
+        countries,
+        instruments,
+        total_sources,
+    )
 
 
 @router.get("/admin/corpus")
@@ -48,9 +54,13 @@ async def admin_corpus(offset: int = 0, limit: int = 50):
     limit = min(max(1, limit), 200)
     offset = max(0, offset)
     try:
-        sources, chunks_count, countries, instruments, total_sources = await asyncio.to_thread(
-            _get_corpus_sync, offset, limit
-        )
+        (
+            sources,
+            chunks_count,
+            countries,
+            instruments,
+            total_sources,
+        ) = await asyncio.to_thread(_get_corpus_sync, offset, limit)
         return {
             "status": "ok",
             "summary": {
@@ -88,17 +98,28 @@ def _get_treaties_sync():
             name = r["instrument"]
             if name not in treaties:
                 treaties[name] = []
-            treaties[name].append({"country": r["country"], "signed_date": None, "ratified_date": None})
+            treaties[name].append(
+                {"country": r["country"], "signed_date": None, "ratified_date": None}
+            )
         total = sum(len(v) for v in treaties.values())
         return {"status": "ok", "total_entries": total, "treaties": treaties}
 
-    rows = con.execute("SELECT instrument, country, status, date, notes FROM treaty_signatories").fetchall()
+    rows = con.execute(
+        "SELECT instrument, country, status, date, notes FROM treaty_signatories"
+    ).fetchall()
     treaties = {}
     for r in rows:
         name = r["instrument"]
         if name not in treaties:
             treaties[name] = []
-        treaties[name].append({"country": r["country"], "status": r["status"], "date": r["date"], "notes": r["notes"]})
+        treaties[name].append(
+            {
+                "country": r["country"],
+                "status": r["status"],
+                "date": r["date"],
+                "notes": r["notes"],
+            }
+        )
     return {"status": "ok", "total_entries": len(rows), "treaties": treaties}
 
 
@@ -163,7 +184,10 @@ def _get_data_status_sync():
     except Exception:
         embeddings = 0
     try:
-        meta = {r[0]: r[1] for r in con.execute("SELECT key, value FROM ingestion_meta").fetchall()}
+        meta = {
+            r[0]: r[1]
+            for r in con.execute("SELECT key, value FROM ingestion_meta").fetchall()
+        }
     except Exception:
         meta = {}
     return chunks, sources, objectives, embeddings, meta
@@ -175,7 +199,9 @@ async def data_status():
         return {"status": "no_database", "needs_reingest": True}
 
     try:
-        chunks, sources, objectives, embeddings, meta = await asyncio.to_thread(_get_data_status_sync)
+        chunks, sources, objectives, embeddings, meta = await asyncio.to_thread(
+            _get_data_status_sync
+        )
     except Exception as e:
         return {"status": "error", "error": str(e)}
 
@@ -195,7 +221,11 @@ async def data_status():
         "needs_embeddings": needs_embeddings,
         "recommendations": (
             (["Run: python scripts/ingest_curated.py"] if needs_reingest else [])
-            + (["Run: python scripts/build_objectives.py --mode heuristic"] if needs_objectives else [])
+            + (
+                ["Run: python scripts/build_objectives.py --mode heuristic"]
+                if needs_objectives
+                else []
+            )
             + (["Run: python scripts/build_embeddings.py"] if needs_embeddings else [])
         ),
     }

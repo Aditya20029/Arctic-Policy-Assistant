@@ -60,9 +60,16 @@ def _recency_score(publish_date: str | None) -> float:
     if not publish_date:
         return 0.5
     try:
-        for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        for fmt in (
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d",
+            "%Y-%m-%dT%H:%M:%S.%fZ",
+            "%Y-%m-%dT%H:%M:%SZ",
+        ):
             try:
-                dt = datetime.strptime(publish_date[: min(len(publish_date), 19)], fmt[: min(len(fmt), 19)])
+                dt = datetime.strptime(
+                    publish_date[: min(len(publish_date), 19)], fmt[: min(len(fmt), 19)]
+                )
                 break
             except ValueError:
                 continue
@@ -138,7 +145,9 @@ def score_web_results(
     effective_recency_w = recency_weight
 
     # Normalize weights so they sum to 1.0
-    w_sum = effective_rank_w + effective_tier_w + effective_country_w + effective_recency_w
+    w_sum = (
+        effective_rank_w + effective_tier_w + effective_country_w + effective_recency_w
+    )
     if w_sum > 0:
         effective_rank_w /= w_sum
         effective_tier_w /= w_sum
@@ -162,7 +171,9 @@ def score_web_results(
         norm_domain = normalize_domain(raw_netloc)
 
         # Filter disallowed
-        if tiered_allowlist.is_disallowed(raw_netloc) or tiered_allowlist.is_disallowed(norm_domain):
+        if tiered_allowlist.is_disallowed(raw_netloc) or tiered_allowlist.is_disallowed(
+            norm_domain
+        ):
             disallowed_count += 1
             continue
 
@@ -200,11 +211,16 @@ def score_web_results(
     # Find top-scored official_primary result per domain (exempt from cap)
     best_official_per_domain: dict[str, float] = {}
     for sr in scored:
-        if sr.tier_name == "official_primary" and sr.domain not in best_official_per_domain:
+        if (
+            sr.tier_name == "official_primary"
+            and sr.domain not in best_official_per_domain
+        ):
             best_official_per_domain[sr.domain] = sr.score
 
     # Build URL→result index for O(1) lookup (avoids O(n²) scan)
-    url_to_result: dict[str, dict] = {r.get("url", ""): r for r in results if r.get("url")}
+    url_to_result: dict[str, dict] = {
+        r.get("url", ""): r for r in results if r.get("url")
+    }
 
     # Apply soft max-per-domain diversity cap
     domain_counts: dict[str, int] = {}

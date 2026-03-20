@@ -21,7 +21,9 @@ def extract_from_embedded_view(folder_id: str) -> dict:
     """Try the embedded folder view which returns simpler HTML."""
     results = {}
     session = requests.Session()
-    session.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
+    session.headers.update(
+        {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    )
     url = f"https://drive.google.com/embeddedfolderview?id={folder_id}#list"
     resp = session.get(url)
     print(f"  Embedded view: status={resp.status_code}, len={len(resp.text)}")
@@ -31,7 +33,11 @@ def extract_from_embedded_view(folder_id: str) -> dict:
         if fid != folder_id and len(fid) > 15:
             results[fid] = None
     # Try to extract names from nearby elements
-    for m in re.finditer(r'data-id="([^"]+)"[^>]*>.*?<div class="flip-entry-title">([^<]+)', resp.text, re.DOTALL):
+    for m in re.finditer(
+        r'data-id="([^"]+)"[^>]*>.*?<div class="flip-entry-title">([^<]+)',
+        resp.text,
+        re.DOTALL,
+    ):
         fid, fname = m.group(1), m.group(2).strip()
         if fid != folder_id:
             results[fid] = fname
@@ -42,7 +48,9 @@ def extract_from_main_page(folder_id: str) -> dict:
     """Extract file IDs from the main folder page's JS data."""
     results = {}
     session = requests.Session()
-    session.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
+    session.headers.update(
+        {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    )
     url = f"https://drive.google.com/drive/folders/{folder_id}?usp=sharing"
     resp = session.get(url, timeout=30)
     print(f"  Main page: status={resp.status_code}, len={len(resp.text)}")
@@ -76,7 +84,7 @@ def download_file(file_id: str, filename: str, output_dir: str) -> bool:
         gdown.download(url, output_path, quiet=True)
         if os.path.exists(output_path) and os.path.getsize(output_path) > 100:
             size = os.path.getsize(output_path)
-            print(f"  [{file_id[:8]}] {filename} ({size/1024:.0f} KB)")
+            print(f"  [{file_id[:8]}] {filename} ({size / 1024:.0f} KB)")
             return True
         return False
     except Exception as e:
@@ -93,7 +101,9 @@ def download_by_id_only(file_id: str, output_dir: str) -> str:
         if result and os.path.exists(result):
             # gdown may have renamed the file
             final_name = os.path.basename(result)
-            print(f"  [{file_id[:8]}] {final_name} ({os.path.getsize(result)/1024:.0f} KB)")
+            print(
+                f"  [{file_id[:8]}] {final_name} ({os.path.getsize(result) / 1024:.0f} KB)"
+            )
             return final_name
         return ""
     except Exception as e:
@@ -132,7 +142,10 @@ def main():
     if len(all_files) == 0:
         print("Could not extract file list. Using gdown --remaining-ok as fallback.")
         gdown.download_folder(
-            f"https://drive.google.com/drive/folders/{FOLDER_ID}", output=OUTPUT_DIR, remaining_ok=True, quiet=False
+            f"https://drive.google.com/drive/folders/{FOLDER_ID}",
+            output=OUTPUT_DIR,
+            remaining_ok=True,
+            quiet=False,
         )
         final = len([f for f in os.listdir(OUTPUT_DIR) if not f.startswith(".")])
         print(f"\nTotal files after fallback: {final}")
@@ -157,7 +170,11 @@ def main():
         time.sleep(0.2)  # Rate limit
 
     total = len(
-        [f for f in os.listdir(OUTPUT_DIR) if os.path.isfile(os.path.join(OUTPUT_DIR, f)) and not f.startswith(".")]
+        [
+            f
+            for f in os.listdir(OUTPUT_DIR)
+            if os.path.isfile(os.path.join(OUTPUT_DIR, f)) and not f.startswith(".")
+        ]
     )
     print(f"\nDone: {downloaded} new, {skipped} already had, {failed} failed")
     print(f"Total files in {OUTPUT_DIR}: {total}")

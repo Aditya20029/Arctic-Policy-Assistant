@@ -89,7 +89,7 @@ function getStoredHistory(): HistoryEntry[] {
     const raw = localStorage.getItem(HISTORY_KEY) || "[]";
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item: any) => item && typeof item === 'object' && typeof item.id === 'string');
+    return parsed.filter((item: unknown) => item && typeof item === 'object' && item !== null && 'id' in item && typeof (item as Record<string, unknown>).id === 'string');
   } catch {
     return [];
   }
@@ -154,7 +154,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     // In-memory list keeps full data for restore in current session
     const inMemory = [entry, ...get().history].slice(0, 50);
     // localStorage list strips full ScenarioResult to cap size (~1KB/entry vs ~500KB)
-    const forStorage = inMemory.map(({ data: _d, ...rest }) => rest);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+const forStorage = inMemory.map(({ data: _omitted, ...rest }) => rest);
     setStoredHistory(forStorage as HistoryEntry[]);
     set({ history: inMemory });
   },

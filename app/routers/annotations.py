@@ -9,7 +9,9 @@ router = APIRouter()
 
 
 class AnnotationCreate(BaseModel):
-    target_type: str = Field(..., pattern="^(assessment|finding|conflict|run|source|recommendation)$")
+    target_type: str = Field(
+        ..., pattern="^(assessment|finding|conflict|run|source|recommendation)$"
+    )
     target_id: str
     text: str
     run_id: str | None = None
@@ -40,7 +42,10 @@ async def create_annotation(req: AnnotationCreate):
 
 @router.get("/annotations")
 async def list_annotations(
-    target_type: str | None = None, target_id: str | None = None, run_id: str | None = None, limit: int = 100
+    target_type: str | None = None,
+    target_id: str | None = None,
+    run_id: str | None = None,
+    limit: int = 100,
 ):
     from app.annotations import list_annotations as _list
 

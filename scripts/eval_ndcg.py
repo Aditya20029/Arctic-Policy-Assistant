@@ -32,6 +32,7 @@ Usage:
     # Full sweep (both)
     python scripts/eval_ndcg.py --sweep all
 """
+
 import argparse
 import json
 import math
@@ -49,6 +50,7 @@ _pre_args, _ = _pre_parser.parse_known_args()
 
 if not _pre_args.online:
     from scripts.eval_config import apply_offline_ablations
+
     apply_offline_ablations()
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -85,7 +87,11 @@ def _grade_chunk(
 
     # Source keyword match (title + URL)
     source_text = f"{source_title} {source_url or ''}"
-    src_match = any(_keyword_in_text(kw, source_text) for kw in src_keywords) if src_keywords else False
+    src_match = (
+        any(_keyword_in_text(kw, source_text) for kw in src_keywords)
+        if src_keywords
+        else False
+    )
 
     # Graded relevance
     if ev_rate >= 0.6 and src_match:
@@ -156,7 +162,9 @@ def _authority_weighted_ndcg(
     aw_dcg = _authority_weighted_dcg(relevances, tiers, k)
     # Ideal: pair up, sort by weighted gain descending
     pairs = list(zip(relevances, tiers))
-    ideal_pairs = sorted(pairs, key=lambda p: p[0] * _AUTHORITY_TIER_FACTOR.get(p[1], 0.75), reverse=True)
+    ideal_pairs = sorted(
+        pairs, key=lambda p: p[0] * _AUTHORITY_TIER_FACTOR.get(p[1], 0.75), reverse=True
+    )
     ideal_rels = [p[0] for p in ideal_pairs]
     ideal_tiers = [p[1] for p in ideal_pairs]
     ideal_dcg = _authority_weighted_dcg(ideal_rels, ideal_tiers, k)
@@ -352,7 +360,11 @@ def aggregate(results: list[dict]) -> dict:
         applicable = [r for r in rs if r.get("primary_authority_present") is not None]
         if not applicable:
             return None  # no queries with primary authority keywords
-        return round(sum(1 for r in applicable if r["primary_authority_present"]) / len(applicable), 3)
+        return round(
+            sum(1 for r in applicable if r["primary_authority_present"])
+            / len(applicable),
+            3,
+        )
 
     per_type = {}
     for qt, rs in by_type.items():
@@ -378,7 +390,9 @@ def aggregate(results: list[dict]) -> dict:
         "primary_authority_rate": pa_overall,
         "truncation_pressure": _avg(results, "truncation_pressure"),
         "avg_time_ms": round(_avg(results, "retrieval_time_ms"), 0),
-        "gate_pass_rate": round(sum(1 for r in results if r.get("gate_status") == "ok") / n, 3),
+        "gate_pass_rate": round(
+            sum(1 for r in results if r.get("gate_status") == "ok") / n, 3
+        ),
         "by_type": per_type,
     }
 
@@ -395,21 +409,31 @@ def print_report(agg: dict, label: str = "EVALUATION"):
     print(f"  Authority@5:         {agg['authority_5']:.1%}")
     pa = agg.get("primary_authority_rate")
     pa_n = (
-        sum(1 for r in agg.get("_results_raw", []) if r.get("primary_authority_present") is not None)
+        sum(
+            1
+            for r in agg.get("_results_raw", [])
+            if r.get("primary_authority_present") is not None
+        )
         if "_results_raw" in agg
         else "?"
     )
     if pa is not None:
         print(f"  Primary auth rate:   {pa:.0%}  (n={pa_n} applicable queries)")
     else:
-        print("  Primary auth rate:   N/A  (no queries with primary authority keywords)")
+        print(
+            "  Primary auth rate:   N/A  (no queries with primary authority keywords)"
+        )
     print(f"  Truncation pressure: {agg['truncation_pressure']:.4f}")
     print(f"  Gate pass rate:      {agg['gate_pass_rate']:.0%}")
     print(f"  Avg retrieval time:  {agg['avg_time_ms']:.0f} ms")
     print()
     print("  By query type:")
     for qt, info in agg["by_type"].items():
-        pa_str = f"{info['primary_authority_rate']:.0%}" if info["primary_authority_rate"] is not None else "N/A"
+        pa_str = (
+            f"{info['primary_authority_rate']:.0%}"
+            if info["primary_authority_rate"] is not None
+            else "N/A"
+        )
         print(
             f"    {qt:20s}  n={info['n']:2d}  "
             f"nDCG={info['ndcg_5']:.3f}  "
@@ -513,25 +537,37 @@ def _run_sweep(
 
         if baseline_agg:
             # Authority@5 for legal_provision must not drop > 10pp
-            base_lp_auth = baseline_agg.get("by_type", {}).get("legal_provision", {}).get("authority_5", 0)
-            cur_lp_auth = agg.get("by_type", {}).get("legal_provision", {}).get("authority_5", 0)
+            base_lp_auth = (
+                baseline_agg.get("by_type", {})
+                .get("legal_provision", {})
+                .get("authority_5", 0)
+            )
+            cur_lp_auth = (
+                agg.get("by_type", {}).get("legal_provision", {}).get("authority_5", 0)
+            )
             if base_lp_auth - cur_lp_auth > 0.10:
                 passed_guardrails = False
-                guardrail_failures.append(f"legal_provision authority dropped {base_lp_auth:.0%} -> {cur_lp_auth:.0%}")
+                guardrail_failures.append(
+                    f"legal_provision authority dropped {base_lp_auth:.0%} -> {cur_lp_auth:.0%}"
+                )
 
             # Primary authority rate must not drop > 15pp (only if applicable)
             base_pa = baseline_agg.get("primary_authority_rate")
             cur_pa = agg.get("primary_authority_rate")
             if base_pa is not None and cur_pa is not None and base_pa - cur_pa > 0.15:
                 passed_guardrails = False
-                guardrail_failures.append(f"primary authority rate dropped {base_pa:.0%} -> {cur_pa:.0%}")
+                guardrail_failures.append(
+                    f"primary authority rate dropped {base_pa:.0%} -> {cur_pa:.0%}"
+                )
 
             # Truncation pressure must not spike > 0.15
             base_tp = baseline_agg.get("truncation_pressure", 0)
             cur_tp = agg.get("truncation_pressure", 0)
             if cur_tp - base_tp > 0.15:
                 passed_guardrails = False
-                guardrail_failures.append(f"truncation pressure spiked {base_tp:.3f} -> {cur_tp:.3f}")
+                guardrail_failures.append(
+                    f"truncation pressure spiked {base_tp:.3f} -> {cur_tp:.3f}"
+                )
 
         agg["passed_guardrails"] = passed_guardrails
         agg["guardrail_failures"] = guardrail_failures
@@ -566,7 +602,9 @@ def print_sweep_summary(sweep_results: list[dict]):
     print(
         f"  {'Value':>8s}  {'nDCG@5':>8s}  {'AW-nDCG':>8s}  {'P@5':>8s}  {'Auth@5':>8s}  {'PA%':>6s}  {'Trunc':>8s}  {'Guard':>6s}"
     )
-    print(f"  {'-'*8}  {'-'*8}  {'-'*8}  {'-'*8}  {'-'*8}  {'-'*6}  {'-'*8}  {'-'*6}")
+    print(
+        f"  {'-' * 8}  {'-' * 8}  {'-' * 8}  {'-' * 8}  {'-' * 8}  {'-' * 6}  {'-' * 8}  {'-' * 6}"
+    )
 
     best_ndcg = max(r["ndcg_5"] for r in sweep_results)
     for r in sweep_results:
@@ -599,13 +637,19 @@ def print_sweep_summary(sweep_results: list[dict]):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="nDCG-lite evaluation harness (MVP #6)")
+    parser = argparse.ArgumentParser(
+        description="nDCG-lite evaluation harness (MVP #6)"
+    )
     parser.add_argument("--db-path", default=str(PROJECT_ROOT / "data" / "curated.db"))
     parser.add_argument("--k", type=int, default=12)
-    parser.add_argument("--queries", default=str(PROJECT_ROOT / "eval" / "golden_labels.jsonl"))
+    parser.add_argument(
+        "--queries", default=str(PROJECT_ROOT / "eval" / "golden_labels.jsonl")
+    )
     parser.add_argument("--save-baseline", action="store_true")
     parser.add_argument("--baseline", default=None)
-    parser.add_argument("--sweep", choices=["lane_weight", "sub_weight", "all"], default=None)
+    parser.add_argument(
+        "--sweep", choices=["lane_weight", "sub_weight", "all"], default=None
+    )
     parser.add_argument("--online", action="store_true", default=False)
     args = parser.parse_args()
 
@@ -635,7 +679,11 @@ def main():
     # ── Baseline run ──
     results = []
     for i, entry in enumerate(entries, 1):
-        print(f"  [{i:2d}/{len(entries)}] {entry['query_id']} — {entry['query'][:55]}...", end=" ", flush=True)
+        print(
+            f"  [{i:2d}/{len(entries)}] {entry['query_id']} — {entry['query'][:55]}...",
+            end=" ",
+            flush=True,
+        )
         r = evaluate_query(str(db_path), entry, args.k)
         results.append(r)
         print(

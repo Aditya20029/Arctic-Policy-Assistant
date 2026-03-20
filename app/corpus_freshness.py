@@ -159,7 +159,13 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
         return report
 
     report.total_sources = len(rows)
-    freshness_weights = {"current": 1.0, "aging": 0.7, "stale": 0.3, "outdated": 0.1, "unknown": 0.5}
+    freshness_weights = {
+        "current": 1.0,
+        "aging": 0.7,
+        "stale": 0.3,
+        "outdated": 0.1,
+        "unknown": 0.5,
+    }
     weight_sum = 0.0
     weight_count = 0
 
@@ -190,7 +196,9 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
             days_since_check = (now - checked).days
 
         freshness = _classify_freshness(days_since_publish)
-        needs_recheck = days_since_check is None or days_since_check > CHECK_INTERVAL_DAYS
+        needs_recheck = (
+            days_since_check is None or days_since_check > CHECK_INTERVAL_DAYS
+        )
 
         sf = SourceFreshness(
             source_id=source_id,
@@ -216,13 +224,29 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
 
         country = sf.country
         if country not in report.by_country:
-            report.by_country[country] = {"current": 0, "aging": 0, "stale": 0, "outdated": 0, "unknown": 0, "total": 0}
-        report.by_country[country][freshness] = report.by_country[country].get(freshness, 0) + 1
+            report.by_country[country] = {
+                "current": 0,
+                "aging": 0,
+                "stale": 0,
+                "outdated": 0,
+                "unknown": 0,
+                "total": 0,
+            }
+        report.by_country[country][freshness] = (
+            report.by_country[country].get(freshness, 0) + 1
+        )
         report.by_country[country]["total"] += 1
 
         tier = sf.tier
         if tier not in report.by_tier:
-            report.by_tier[tier] = {"current": 0, "aging": 0, "stale": 0, "outdated": 0, "unknown": 0, "total": 0}
+            report.by_tier[tier] = {
+                "current": 0,
+                "aging": 0,
+                "stale": 0,
+                "outdated": 0,
+                "unknown": 0,
+                "total": 0,
+            }
         report.by_tier[tier][freshness] = report.by_tier[tier].get(freshness, 0) + 1
         report.by_tier[tier]["total"] += 1
 
@@ -239,7 +263,9 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
         report.freshness_score = weight_sum / weight_count
 
     # Sort stale sources by priority (authority_tier ASC = most important first, then oldest)
-    report.stale_sources.sort(key=lambda s: (s.authority_tier, -(s.days_since_publish or 0)))
+    report.stale_sources.sort(
+        key=lambda s: (s.authority_tier, -(s.days_since_publish or 0))
+    )
 
     log.info(
         "corpus_freshness: %d sources scanned, score=%.2f, stale=%d, recheck=%d",
@@ -273,7 +299,9 @@ def mark_source_checked(source_id: str, db_path: str | None = None) -> bool:
         return False
 
 
-def mark_source_updated(source_id: str, new_hash: str | None = None, db_path: str | None = None) -> bool:
+def mark_source_updated(
+    source_id: str, new_hash: str | None = None, db_path: str | None = None
+) -> bool:
     """Update both last_checked and content_hash after re-ingestion."""
     db_path = db_path or CURATED_DB_PATH
     if not os.path.exists(db_path):

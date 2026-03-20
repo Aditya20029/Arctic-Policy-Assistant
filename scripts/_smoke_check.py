@@ -70,8 +70,12 @@ for k in sorted(cd.keys()):
 print("\n=== LAW TIER GATE ===")
 print(f"  law_tier_checks: {diag.get('law_tier_checks')}")
 print(f"  law_tier_downgrades: {diag.get('law_tier_downgrades')}")
-print(f"  no_primary_authority_policy_applied: {diag.get('no_primary_authority_policy_applied')}")
-print(f"  no_primary_authority_law_downgrades: {diag.get('no_primary_authority_law_downgrades')}")
+print(
+    f"  no_primary_authority_policy_applied: {diag.get('no_primary_authority_policy_applied')}"
+)
+print(
+    f"  no_primary_authority_law_downgrades: {diag.get('no_primary_authority_law_downgrades')}"
+)
 print(f"  law_tag_downgrades: {diag.get('law_tag_downgrades')}")
 
 # Key findings summary

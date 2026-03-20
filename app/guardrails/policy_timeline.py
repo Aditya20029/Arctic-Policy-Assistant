@@ -74,7 +74,9 @@ class PolicyTimeline:
 
 # ── Supersession detection ──
 
-_STRATEGY_YEAR_RE = re.compile(r"(?:strategy|policy|doctrine|plan|framework|roadmap)\s+(\d{4})", re.I)
+_STRATEGY_YEAR_RE = re.compile(
+    r"(?:strategy|policy|doctrine|plan|framework|roadmap)\s+(\d{4})", re.I
+)
 _YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
 
 
@@ -109,7 +111,9 @@ def _extract_domain_from_title(title: str) -> str:
         return "arctic"
     if any(k in title_lower for k in ("maritime", "naval", "sea", "ocean", "unclos")):
         return "maritime"
-    if any(k in title_lower for k in ("defense", "defence", "military", "security", "nato")):
+    if any(
+        k in title_lower for k in ("defense", "defence", "military", "security", "nato")
+    ):
         return "defense"
     if any(k in title_lower for k in ("foreign", "diplomacy", "international")):
         return "foreign_policy"
@@ -143,7 +147,15 @@ def detect_supersession(sources: list) -> dict[str, str]:
     groups: dict[tuple[str, str], list] = defaultdict(list)
 
     for s in sources:
-        country = (getattr(s, "publisher_country", None) or getattr(s, "source_country", None) or "").strip().lower()
+        country = (
+            (
+                getattr(s, "publisher_country", None)
+                or getattr(s, "source_country", None)
+                or ""
+            )
+            .strip()
+            .lower()
+        )
         if not country:
             continue
 
@@ -188,9 +200,13 @@ def build_policy_timeline(
         pub_country = (getattr(s, "publisher_country", None) or "").strip().lower()
         src_country = (getattr(s, "source_country", None) or "").strip().lower()
         subject_countries = getattr(s, "subject_countries", None) or ""
-        subjects = {sc.strip().lower() for sc in subject_countries.split(",") if sc.strip()}
+        subjects = {
+            sc.strip().lower() for sc in subject_countries.split(",") if sc.strip()
+        }
 
-        is_relevant = pub_country == target or src_country == target or target in subjects
+        is_relevant = (
+            pub_country == target or src_country == target or target in subjects
+        )
         if not is_relevant:
             continue
 
@@ -216,7 +232,9 @@ def build_policy_timeline(
         # Determine if current
         is_superseded = s.source_id in supersession_map
         is_stale = year and (current_year - year > recency_threshold_years)
-        is_current = policy_state == "current" or (not is_superseded and not is_stale and policy_state != "historical")
+        is_current = policy_state == "current" or (
+            not is_superseded and not is_stale and policy_state != "historical"
+        )
 
         if policy_state == "historical" or is_superseded:
             is_current = False
@@ -226,7 +244,9 @@ def build_policy_timeline(
             title=title,
             effective_date=effective_date,
             published_year=year,
-            policy_state=policy_state if policy_state != "unclear" else ("historical" if not is_current else "current"),
+            policy_state=policy_state
+            if policy_state != "unclear"
+            else ("historical" if not is_current else "current"),
             supersedes_source_id=getattr(s, "supersedes_source_id", None),
             superseded_by=supersession_map.get(s.source_id),
             domain=domain,
@@ -253,14 +273,18 @@ def build_policy_timeline(
 
     for e in entries:
         if e.superseded_by:
-            warnings.append(f"Source '{e.title}' ({e.published_year}) has been superseded by a newer document.")
+            warnings.append(
+                f"Source '{e.title}' ({e.published_year}) has been superseded by a newer document."
+            )
 
     timeline = PolicyTimeline(
         country=country,
         entries=entries,
         current_policy_source_ids=current_ids,
         historical_source_ids=historical_ids,
-        has_supersession=bool(set(s.source_id for s in relevant_sources) & set(supersession_map.keys())),
+        has_supersession=bool(
+            set(s.source_id for s in relevant_sources) & set(supersession_map.keys())
+        ),
         staleness_warnings=warnings,
     )
 
@@ -282,7 +306,10 @@ def build_policy_timelines_batch(
     recency_threshold_years: int = 5,
 ) -> dict[str, PolicyTimeline]:
     """Build policy timelines for multiple countries."""
-    return {country: build_policy_timeline(country, sources, recency_threshold_years) for country in countries}
+    return {
+        country: build_policy_timeline(country, sources, recency_threshold_years)
+        for country in countries
+    }
 
 
 def compute_recency_penalty(source, recency_threshold_years: int = 5) -> float:

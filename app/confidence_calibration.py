@@ -45,7 +45,9 @@ class CalibrationReport:
 
     total_assessments: int = 0
     bins: list[CalibrationBin] = field(default_factory=list)
-    expected_calibration_error: float = 0.0  # ECE: weighted avg |conf - acc| across bins
+    expected_calibration_error: float = (
+        0.0  # ECE: weighted avg |conf - acc| across bins
+    )
     max_calibration_error: float = 0.0  # MCE: max |conf - acc| across bins
     overconfidence_ratio: float = 0.0  # fraction of bins where conf > acc
     underconfidence_ratio: float = 0.0  # fraction of bins where conf < acc
@@ -113,7 +115,11 @@ def compute_calibration(assessments: list[dict[str, Any]]) -> CalibrationReport:
     mean_conf = sum(confidences) / len(confidences) if confidences else 0
     sorted_conf = sorted(confidences)
     median_conf = sorted_conf[len(sorted_conf) // 2] if sorted_conf else 0
-    std_conf = math.sqrt(sum((c - mean_conf) ** 2 for c in confidences) / len(confidences)) if confidences else 0
+    std_conf = (
+        math.sqrt(sum((c - mean_conf) ** 2 for c in confidences) / len(confidences))
+        if confidences
+        else 0
+    )
 
     report.confidence_stats = {
         "mean": round(mean_conf, 3),

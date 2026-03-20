@@ -4,7 +4,6 @@
 3. Phrase boosts for legal terms in FTS5
 4. MRR + Authority@K in golden eval
 """
-import pytest
 
 # ── 1. URL Canonicalization ──
 
@@ -28,7 +27,9 @@ class TestCanonicalizeUrl:
         assert "topic=arctic" in result
 
     def test_strips_trailing_slash(self):
-        assert canonicalize_url("https://example.com/path/") == "https://example.com/path"
+        assert (
+            canonicalize_url("https://example.com/path/") == "https://example.com/path"
+        )
 
     def test_preserves_root_slash(self):
         result = canonicalize_url("https://example.com/")
@@ -83,7 +84,9 @@ class TestCanonicalSourceId:
     """Test canonical source ID generation."""
 
     def test_deterministic(self):
-        assert canonical_source_id("https://example.com/page") == canonical_source_id("https://example.com/page")
+        assert canonical_source_id("https://example.com/page") == canonical_source_id(
+            "https://example.com/page"
+        )
 
     def test_starts_with_c(self):
         assert canonical_source_id("https://example.com").startswith("C")
@@ -111,7 +114,12 @@ class TestDetectLanguage:
     """Test Unicode script-based language detection."""
 
     def test_english_text(self):
-        assert detect_language("The Arctic Council promotes cooperation among Arctic nations.") == "en"
+        assert (
+            detect_language(
+                "The Arctic Council promotes cooperation among Arctic nations."
+            )
+            == "en"
+        )
 
     def test_norwegian_text_classified_as_en(self):
         """Norwegian text with ø/å should be classified as 'en' (Latin-script, BM25-safe)."""
@@ -131,7 +139,9 @@ class TestDetectLanguage:
         assert detect_language(text) == "ru"
 
     def test_chinese_text_detected(self):
-        text = "北极理事会是促进北极地区合作的主要政府间论坛。中国作为观察员国参与其中。"
+        text = (
+            "北极理事会是促进北极地区合作的主要政府间论坛。中国作为观察员国参与其中。"
+        )
         assert detect_language(text) == "zh"
 
     def test_mixed_english_nordic_classified_as_en(self):
@@ -153,7 +163,11 @@ class TestDetectLanguage:
 
 # ── 3. Phrase Detection for Legal Terms ──
 
-from app.query_expansion import extract_phrases, build_idf_fts_query, _sanitize_fts_phrase
+from app.query_expansion import (
+    extract_phrases,
+    build_idf_fts_query,
+    _sanitize_fts_phrase,
+)
 
 
 class TestExtractPhrases:
@@ -164,19 +178,27 @@ class TestExtractPhrases:
         assert "innocent passage" in phrases
 
     def test_article_reference(self):
-        phrases = extract_phrases("Does Article 234 of UNCLOS apply to the Northern Sea Route?")
+        phrases = extract_phrases(
+            "Does Article 234 of UNCLOS apply to the Northern Sea Route?"
+        )
         assert any("article 234" in p for p in phrases)
 
     def test_section_reference(self):
-        phrases = extract_phrases("Section 5 of the Polar Code requires ice navigation training.")
+        phrases = extract_phrases(
+            "Section 5 of the Polar Code requires ice navigation training."
+        )
         assert any("section 5" in p for p in phrases)
 
     def test_known_domain_phrase(self):
-        phrases = extract_phrases("What are the continental shelf claims in the Arctic?")
+        phrases = extract_phrases(
+            "What are the continental shelf claims in the Arctic?"
+        )
         assert "continental shelf" in phrases
 
     def test_multiple_phrases(self):
-        phrases = extract_phrases("How does innocent passage differ from transit passage in territorial seas?")
+        phrases = extract_phrases(
+            "How does innocent passage differ from transit passage in territorial seas?"
+        )
         assert "innocent passage" in phrases
         assert "transit passage" in phrases
 
@@ -253,7 +275,9 @@ class TestDiffReportWithNewMetrics:
         assert "MRR" in report
 
     def test_diff_includes_authority(self):
-        report = _diff_report(self._make_summary(authority=0.8), self._make_summary(authority=0.7))
+        report = _diff_report(
+            self._make_summary(authority=0.8), self._make_summary(authority=0.7)
+        )
         assert "Authority" in report
 
     def test_mrr_regression_detected(self):
@@ -342,7 +366,7 @@ class TestPhraseEscapingIntegration:
         fts = build_idf_fts_query(
             must=["russia"],
             should=["policy"],
-            phrases=['""', '()', ''],
+            phrases=['""', "()", ""],
         )
         # Should still produce a valid query with must+should
         assert '"russia"' in fts
@@ -359,9 +383,12 @@ class TestPhraseEscapingIntegration:
     def test_legal_phrases_are_safe(self):
         """All hardcoded legal phrases should pass sanitization cleanly."""
         from app.query_expansion import _LEGAL_PHRASES
+
         for phrase in _LEGAL_PHRASES:
             sanitized = _sanitize_fts_phrase(phrase)
-            assert sanitized == phrase, f"Legal phrase '{phrase}' was modified by sanitization"
+            assert sanitized == phrase, (
+                f"Legal phrase '{phrase}' was modified by sanitization"
+            )
 
 
 # ── 6. Pre-gate Agreement Signal with Empty Vector Results ──
@@ -453,7 +480,8 @@ class TestOfflineEvalConfig:
 
     def test_eval_config_ablation_knobs(self):
         """Eval-only ablation knobs are defined in scripts/eval_config.py."""
-        from scripts.eval_config import ABLATION_DEFAULTS, apply_ablation
+        from scripts.eval_config import ABLATION_DEFAULTS
+
         assert "RERANK_ENABLED" in ABLATION_DEFAULTS
         assert "QUERY_UNDERSTANDING_ENABLED" in ABLATION_DEFAULTS
         assert "VECTOR_SEARCH_ENABLED" in ABLATION_DEFAULTS
@@ -462,5 +490,6 @@ class TestOfflineEvalConfig:
         """Config should import without raising even if OPENAI_API_KEY is empty."""
         # This test verifies config.py no longer uses must_env for OPENAI_API_KEY
         import app.config
+
         # Just importing should not crash — the key is validated at call time
         assert hasattr(app.config, "OPENAI_API_KEY")

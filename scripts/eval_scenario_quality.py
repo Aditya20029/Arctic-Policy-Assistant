@@ -103,7 +103,9 @@ async def _run_single_scenario(gold: dict, timeout: int) -> dict:
     t_start = time.time()
     transport = ASGITransport(app=app)
     try:
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver"
+        ) as client:
             resp = await asyncio.wait_for(
                 client.post(
                     "/scenario/analyze",
@@ -181,7 +183,7 @@ async def _run_single_scenario(gold: dict, timeout: int) -> dict:
 
 async def main():
     args = _parse_args()
-    golds = [json.loads(l) for l in open(args.gold)]
+    golds = [json.loads(line) for line in open(args.gold)]
     if args.subset:
         golds = [g for g in golds if g["id"] in args.subset]
 
@@ -190,7 +192,11 @@ async def main():
 
     results = []
     for i, gold in enumerate(golds):
-        print(f"  [{i+1:2d}/{len(golds)}] {gold['id']:20s} — {gold['scenario_text'][:50]}...", end=" ", flush=True)
+        print(
+            f"  [{i + 1:2d}/{len(golds)}] {gold['id']:20s} — {gold['scenario_text'][:50]}...",
+            end=" ",
+            flush=True,
+        )
         result = await _run_single_scenario(gold, args.timeout)
         results.append(result)
 
@@ -211,8 +217,12 @@ async def main():
         print("\nNo successful results.")
         return
 
-    avg = lambda key: sum(r[key] for r in ok_results) / len(ok_results)
-    status_correct_rate = sum(1 for r in ok_results if r["status_correct"]) / len(ok_results)
+    def avg(key):
+        return sum(r[key] for r in ok_results) / len(ok_results)
+
+    status_correct_rate = sum(1 for r in ok_results if r["status_correct"]) / len(
+        ok_results
+    )
 
     summary = {
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -246,12 +256,12 @@ async def main():
     print(f"  Avg citations:         {summary['avg_citations']}")
 
     # Worst scores
-    print(f"\n  Worst BLUF:")
+    print("\n  Worst BLUF:")
     worst_bluf = sorted(ok_results, key=lambda r: r["bluf_score"])[:3]
     for r in worst_bluf:
         print(f"    {r['id']:20s}: {r['bluf_score']:.0%}")
 
-    print(f"\n  Worst objective coverage:")
+    print("\n  Worst objective coverage:")
     worst_obj = sorted(ok_results, key=lambda r: r["objective_coverage"])[:3]
     for r in worst_obj:
         print(f"    {r['id']:20s}: {r['objective_coverage']:.0%}")
@@ -263,8 +273,13 @@ async def main():
     print(f"\n  Results saved to: {out_path}")
 
     if args.save_baseline:
-        json.dump(summary, open("eval_runs/scenario_baseline.json", "w"), indent=2, default=str)
-        print(f"  Baseline saved to: eval_runs/scenario_baseline.json")
+        json.dump(
+            summary,
+            open("eval_runs/scenario_baseline.json", "w"),
+            indent=2,
+            default=str,
+        )
+        print("  Baseline saved to: eval_runs/scenario_baseline.json")
 
 
 if __name__ == "__main__":

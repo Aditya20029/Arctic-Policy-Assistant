@@ -32,9 +32,9 @@ PYTHON = sys.executable
 
 def _run(label: str, args: list[str], *, cwd: str = _ROOT) -> bool:
     """Run a subprocess step, stream output, return True on success."""
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  STEP: {label}")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     t0 = time.time()
     result = subprocess.run(
         [PYTHON] + args,
@@ -120,7 +120,9 @@ def main():
 
     # ── Step 4: Embeddings ───────────────────────────────────────────────────
     if not args.skip_embed:
-        ok = _run("Build Embeddings", ["scripts/build_embeddings.py", "--batch-size", "100"])
+        ok = _run(
+            "Build Embeddings", ["scripts/build_embeddings.py", "--batch-size", "100"]
+        )
         if not ok:
             failures.append("Build Embeddings")
     else:
@@ -128,7 +130,9 @@ def main():
 
     # ── Step 5: Objectives ───────────────────────────────────────────────────
     if not args.skip_obj:
-        ok = _run("Build Objectives", ["scripts/build_objectives.py", "--mode", "heuristic"])
+        ok = _run(
+            "Build Objectives", ["scripts/build_objectives.py", "--mode", "heuristic"]
+        )
         if not ok:
             failures.append("Build Objectives")
     else:
@@ -140,13 +144,13 @@ def main():
 
 def _summary(t_start: float, failures: list[str]) -> None:
     elapsed = time.time() - t_start
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"  PIPELINE COMPLETE  ({elapsed:.1f}s total)")
     if failures:
         print(f"  FAILED STEPS: {', '.join(failures)}")
     else:
         print("  All steps succeeded.")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
 
 if __name__ == "__main__":

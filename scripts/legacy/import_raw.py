@@ -39,7 +39,9 @@ def chunk_text(text: str, max_chars: int = 3500, overlap_chars: int = 200) -> li
         if len(current) + len(sent) + 1 > max_chars and current:
             chunks.append(current.strip())
             # overlap: keep last overlap_chars
-            overlap = current[-overlap_chars:] if len(current) > overlap_chars else current
+            overlap = (
+                current[-overlap_chars:] if len(current) > overlap_chars else current
+            )
             current = overlap + " " + sent
         else:
             current = (current + " " + sent).strip()
@@ -105,7 +107,9 @@ def main():
     cur = con.cursor()
 
     # Get existing source_ids to avoid duplicates
-    existing = set(r[0] for r in cur.execute("SELECT source_id FROM sources").fetchall())
+    existing = set(
+        r[0] for r in cur.execute("SELECT source_id FROM sources").fetchall()
+    )
     print(f"Existing sources in DB: {len(existing)}")
 
     total_chunks = cur.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
@@ -156,7 +160,13 @@ def main():
             clean_title = safe_truncate(sanitize_text(title), 200)
             cur.execute(
                 "INSERT OR IGNORE INTO sources(source_id, title, canonical_url, tier, fetched_at) VALUES(?,?,?,?,?)",
-                (source_id, clean_title, f"local://raw/{country_dir}/{fname}", "curated", now),
+                (
+                    source_id,
+                    clean_title,
+                    f"local://raw/{country_dir}/{fname}",
+                    "curated",
+                    now,
+                ),
             )
 
             # Insert chunks — validate each before storage
@@ -167,7 +177,12 @@ def main():
                 chunk_id = f"{source_id}_c{i}"
                 cur.execute(
                     "INSERT INTO chunks(source_id, chunk_id, text, location) VALUES(?,?,?,?)",
-                    (source_id, chunk_id, clean_chunk, f"{country_dir}/{fname}#chunk{i}"),
+                    (
+                        source_id,
+                        chunk_id,
+                        clean_chunk,
+                        f"{country_dir}/{fname}#chunk{i}",
+                    ),
                 )
                 new_chunks += 1
 
@@ -183,7 +198,9 @@ def main():
     # Rebuild FTS index — drop and recreate to avoid corruption
     print("\nRebuilding FTS index...")
     cur.execute("DROP TABLE IF EXISTS chunks_fts")
-    cur.execute("CREATE VIRTUAL TABLE chunks_fts USING fts5(text, content='chunks', content_rowid='rowid')")
+    cur.execute(
+        "CREATE VIRTUAL TABLE chunks_fts USING fts5(text, content='chunks', content_rowid='rowid')"
+    )
     cur.execute("INSERT INTO chunks_fts(rowid, text) SELECT rowid, text FROM chunks")
     con.commit()
 

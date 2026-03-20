@@ -40,7 +40,9 @@ class TieredAllowlist:
     """Domain allowlist with authority tiers and weights."""
 
     official_primary: list[str]  # weight 1.0 — Government, IGO, treaty bodies
-    trusted_secondary: list[str]  # weight 0.6 — Think tanks, academic, quality journalism
+    trusted_secondary: list[
+        str
+    ]  # weight 0.6 — Think tanks, academic, quality journalism
     disallowed: list[str]  # weight 0.0 — Never include
     _domain_to_tier: dict = field(default_factory=dict, repr=False)
     _domain_to_weight: dict = field(default_factory=dict, repr=False)
@@ -124,7 +126,11 @@ def load_tiered_allowlist() -> TieredAllowlist:
 
         if not tiers and "domains" in data:
             # Old flat format — treat everything as trusted_secondary
-            domains = [d.strip().lower() for d in data["domains"] if isinstance(d, str) and d.strip()]
+            domains = [
+                d.strip().lower()
+                for d in data["domains"]
+                if isinstance(d, str) and d.strip()
+            ]
             result = TieredAllowlist(
                 official_primary=[],
                 trusted_secondary=domains,
@@ -136,7 +142,9 @@ def load_tiered_allowlist() -> TieredAllowlist:
             from app.retrievers.web_enrichment import normalize_domain as _norm
 
             def _clean(lst):
-                return [d.strip().lower() for d in lst if isinstance(d, str) and d.strip()]
+                return [
+                    d.strip().lower() for d in lst if isinstance(d, str) and d.strip()
+                ]
 
             official = _clean(tiers.get("official_primary", []))
             secondary = _clean(tiers.get("trusted_secondary", []))

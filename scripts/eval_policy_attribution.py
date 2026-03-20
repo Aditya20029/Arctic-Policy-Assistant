@@ -196,13 +196,13 @@ def run_offline_evaluation(cases: list[dict], case_id: str | None = None) -> dic
 
 def print_results(summary: dict) -> None:
     """Pretty-print evaluation results."""
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print("Policy Attribution Gold Set Evaluation")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
     print(f"Total cases: {summary['total_cases']}")
     print(f"Passed: {summary['passed']} | Failed: {summary['failed']}")
-    print(f"Pass rate: {summary['pass_rate']*100:.1f}%")
-    print(f"{'='*70}\n")
+    print(f"Pass rate: {summary['pass_rate'] * 100:.1f}%")
+    print(f"{'=' * 70}\n")
 
     for r in summary["results"]:
         status = "PASS" if r["passed"] else "FAIL"
@@ -219,9 +219,15 @@ def print_results(summary: dict) -> None:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate policy attribution against gold set")
-    parser.add_argument("--online", action="store_true", help="Run full pipeline (slow, costs money)")
-    parser.add_argument("--case", type=str, help="Run a specific case by ID (e.g., PA-001)")
+    parser = argparse.ArgumentParser(
+        description="Evaluate policy attribution against gold set"
+    )
+    parser.add_argument(
+        "--online", action="store_true", help="Run full pipeline (slow, costs money)"
+    )
+    parser.add_argument(
+        "--case", type=str, help="Run a specific case by ID (e.g., PA-001)"
+    )
     parser.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
     args = parser.parse_args()
 

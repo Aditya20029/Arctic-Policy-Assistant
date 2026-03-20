@@ -17,7 +17,6 @@ import {
   ChevronDown,
   ChevronRight,
   ShieldCheck,
-  ShieldAlert,
   Building,
   Microscope,
   Newspaper,
@@ -72,13 +71,6 @@ export interface AttributionFilter {
   minConfidence: number;
   showHedged: boolean;
 }
-
-const DEFAULT_FILTER: AttributionFilter = {
-  showPrimary: true,
-  showSecondary: true,
-  minConfidence: 0,
-  showHedged: true,
-};
 
 export function AttributionControls({
   filter,

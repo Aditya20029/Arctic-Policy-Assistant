@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 import sqlite3
 import struct
-import threading
 
 import faiss
 
@@ -14,9 +13,6 @@ from app.retrievers.curated_sqlite import (
     _vector_search,
     _filtered_vector_search,
     _get_selector_ids,
-    _source_to_vector_ids,
-    _selector_cache,
-    _SELECTOR_CACHE_MAX,
     EMBED_DIM,
 )
 import app.retrievers.faiss_index as cs_module
@@ -24,7 +20,7 @@ import app.retrievers.faiss_index as cs_module
 
 def _array_to_blob(arr: np.ndarray) -> bytes:
     """Pack a float32 array into a binary blob."""
-    return struct.pack(f'{len(arr)}f', *arr.tolist())
+    return struct.pack(f"{len(arr)}f", *arr.tolist())
 
 
 def _make_test_db(tmp_path, sources_chunks: dict[str, list[tuple[str, np.ndarray]]]):
@@ -35,25 +31,52 @@ def _make_test_db(tmp_path, sources_chunks: dict[str, list[tuple[str, np.ndarray
     """
     db_path = str(tmp_path / "test.db")
     con = sqlite3.connect(db_path)
-    con.execute("CREATE TABLE sources (source_id TEXT PRIMARY KEY, title TEXT, "
-                "canonical_url TEXT, country TEXT, published_year INTEGER, "
-                "fetched_at TEXT, source_perspective TEXT)")
-    con.execute("CREATE TABLE chunks (source_id TEXT, chunk_id TEXT UNIQUE, "
-                "text TEXT, location TEXT, parent_chunk_id TEXT, "
-                "section_path TEXT, heading TEXT, ordinal_in_section INTEGER)")
-    con.execute("CREATE TABLE chunk_embeddings (chunk_id TEXT PRIMARY KEY, embedding BLOB)")
+    con.execute(
+        "CREATE TABLE sources (source_id TEXT PRIMARY KEY, title TEXT, "
+        "canonical_url TEXT, country TEXT, published_year INTEGER, "
+        "fetched_at TEXT, source_perspective TEXT)"
+    )
+    con.execute(
+        "CREATE TABLE chunks (source_id TEXT, chunk_id TEXT UNIQUE, "
+        "text TEXT, location TEXT, parent_chunk_id TEXT, "
+        "section_path TEXT, heading TEXT, ordinal_in_section INTEGER)"
+    )
+    con.execute(
+        "CREATE TABLE chunk_embeddings (chunk_id TEXT PRIMARY KEY, embedding BLOB)"
+    )
 
     for source_id, chunks in sources_chunks.items():
         country = source_id.split("_")[0] if "_" in source_id else "unknown"
-        con.execute("INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (source_id, f"Title {source_id}", f"http://{source_id}",
-                     country, 2024, "2024-01-01", "official"))
+        con.execute(
+            "INSERT INTO sources VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                source_id,
+                f"Title {source_id}",
+                f"http://{source_id}",
+                country,
+                2024,
+                "2024-01-01",
+                "official",
+            ),
+        )
         for chunk_id, embedding in chunks:
-            con.execute("INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        (source_id, chunk_id, f"Text for {chunk_id}",
-                         '{"type":"test"}', None, None, None, None))
-            con.execute("INSERT INTO chunk_embeddings VALUES (?, ?)",
-                        (chunk_id, _array_to_blob(embedding)))
+            con.execute(
+                "INSERT INTO chunks VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    source_id,
+                    chunk_id,
+                    f"Text for {chunk_id}",
+                    '{"type":"test"}',
+                    None,
+                    None,
+                    None,
+                    None,
+                ),
+            )
+            con.execute(
+                "INSERT INTO chunk_embeddings VALUES (?, ?)",
+                (chunk_id, _array_to_blob(embedding)),
+            )
 
     con.commit()
     con.row_factory = sqlite3.Row
@@ -91,10 +114,13 @@ class TestSourceToVectorMapping:
         emb1 = _random_embedding(1)
         emb2 = _random_embedding(2)
         emb3 = _random_embedding(3)
-        db_path, con = _make_test_db(tmp_path, {
-            "norway_s1": [("c1", emb1), ("c2", emb2)],
-            "russia_s2": [("c3", emb3)],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "norway_s1": [("c1", emb1), ("c2", emb2)],
+                "russia_s2": [("c3", emb3)],
+            },
+        )
         _load_faiss_index(con, db_path)
         assert len(cs_module._source_to_vector_ids) == 2
         assert "norway_s1" in cs_module._source_to_vector_ids
@@ -102,28 +128,37 @@ class TestSourceToVectorMapping:
 
     def test_mapping_dtype_is_int64(self, tmp_path):
         emb1 = _random_embedding(10)
-        db_path, con = _make_test_db(tmp_path, {
-            "us_src": [("c1", emb1)],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "us_src": [("c1", emb1)],
+            },
+        )
         _load_faiss_index(con, db_path)
         for sid, arr in cs_module._source_to_vector_ids.items():
             assert arr.dtype == np.int64, f"Expected int64 for {sid}, got {arr.dtype}"
 
     def test_mapping_vector_count_matches(self, tmp_path):
         embs = [_random_embedding(i) for i in range(5)]
-        db_path, con = _make_test_db(tmp_path, {
-            "norway_s1": [("c1", embs[0]), ("c2", embs[1]), ("c3", embs[2])],
-            "canada_s2": [("c4", embs[3]), ("c5", embs[4])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "norway_s1": [("c1", embs[0]), ("c2", embs[1]), ("c3", embs[2])],
+                "canada_s2": [("c4", embs[3]), ("c5", embs[4])],
+            },
+        )
         _load_faiss_index(con, db_path)
         assert len(cs_module._source_to_vector_ids["norway_s1"]) == 3
         assert len(cs_module._source_to_vector_ids["canada_s2"]) == 2
 
     def test_cache_invalidated_on_rebuild(self, tmp_path):
         emb1 = _random_embedding(20)
-        db_path, con = _make_test_db(tmp_path, {
-            "us_src": [("c1", emb1)],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "us_src": [("c1", emb1)],
+            },
+        )
         _load_faiss_index(con, db_path)
         # Populate selector cache
         cs_module._selector_cache[("test_key",)] = np.array([0], dtype=np.int64)
@@ -140,11 +175,14 @@ class TestSelectorCache:
 
     def test_cache_hit(self, tmp_path):
         embs = [_random_embedding(i) for i in range(3)]
-        db_path, con = _make_test_db(tmp_path, {
-            "norway_s1": [("c1", embs[0])],
-            "russia_s2": [("c2", embs[1])],
-            "canada_s3": [("c3", embs[2])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "norway_s1": [("c1", embs[0])],
+                "russia_s2": [("c2", embs[1])],
+                "canada_s3": [("c3", embs[2])],
+            },
+        )
         _load_faiss_index(con, db_path)
 
         ids1 = _get_selector_ids(frozenset({"norway_s1"}))
@@ -159,11 +197,14 @@ class TestSelectorCache:
 
     def test_cache_key_order_independent(self, tmp_path):
         embs = [_random_embedding(i) for i in range(3)]
-        db_path, con = _make_test_db(tmp_path, {
-            "a_s1": [("c1", embs[0])],
-            "b_s2": [("c2", embs[1])],
-            "c_s3": [("c3", embs[2])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "a_s1": [("c1", embs[0])],
+                "b_s2": [("c2", embs[1])],
+                "c_s3": [("c3", embs[2])],
+            },
+        )
         _load_faiss_index(con, db_path)
 
         ids1 = _get_selector_ids(frozenset({"a_s1", "b_s2"}))
@@ -173,16 +214,21 @@ class TestSelectorCache:
 
     def test_cache_lru_eviction(self, tmp_path):
         embs = [_random_embedding(i) for i in range(3)]
-        db_path, con = _make_test_db(tmp_path, {
-            "s1": [("c1", embs[0])],
-            "s2": [("c2", embs[1])],
-            "s3": [("c3", embs[2])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "s1": [("c1", embs[0])],
+                "s2": [("c2", embs[1])],
+                "s3": [("c3", embs[2])],
+            },
+        )
         _load_faiss_index(con, db_path)
 
         # Fill cache to max
         for i in range(cs_module._SELECTOR_CACHE_MAX):
-            cs_module._selector_cache[(f"fake_key_{i}",)] = np.array([0], dtype=np.int64)
+            cs_module._selector_cache[(f"fake_key_{i}",)] = np.array(
+                [0], dtype=np.int64
+            )
         assert len(cs_module._selector_cache) == cs_module._SELECTOR_CACHE_MAX
 
         # Adding one more should evict the oldest
@@ -191,9 +237,12 @@ class TestSelectorCache:
 
     def test_returns_none_for_unknown_sources(self, tmp_path):
         embs = [_random_embedding(1)]
-        db_path, con = _make_test_db(tmp_path, {
-            "s1": [("c1", embs[0])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "s1": [("c1", embs[0])],
+            },
+        )
         _load_faiss_index(con, db_path)
 
         result = _get_selector_ids(frozenset({"nonexistent_source"}))
@@ -207,17 +256,24 @@ class TestFilteredVectorSearch:
         # Create embeddings where norway chunks are close to query
         query_vec = _random_embedding(100)
         # Make norway embeddings similar to query, russia embeddings dissimilar
-        norway_emb = query_vec + np.random.RandomState(1).randn(EMBED_DIM).astype(np.float32) * 0.1
+        norway_emb = (
+            query_vec
+            + np.random.RandomState(1).randn(EMBED_DIM).astype(np.float32) * 0.1
+        )
         norway_emb /= np.linalg.norm(norway_emb)
         russia_emb = _random_embedding(200)  # Random, dissimilar
 
-        db_path, con = _make_test_db(tmp_path, {
-            "norway_s1": [("c_nor", norway_emb)],
-            "russia_s2": [("c_rus", russia_emb)],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "norway_s1": [("c_nor", norway_emb)],
+                "russia_s2": [("c_rus", russia_emb)],
+            },
+        )
         con.row_factory = None  # _vector_search expects None row_factory
         results = _filtered_vector_search(
-            con, query_vec, db_path, frozenset({"norway_s1"}), k=10)
+            con, query_vec, db_path, frozenset({"norway_s1"}), k=10
+        )
         result_ids = [cid for cid, _ in results]
         # With only 2 vectors total, filtered should return norway first
         # Due to min_results fallback, russia may also appear
@@ -225,28 +281,34 @@ class TestFilteredVectorSearch:
 
     def test_fallback_to_full_when_too_few(self, tmp_path):
         embs = [_random_embedding(i) for i in range(10)]
-        db_path, con = _make_test_db(tmp_path, {
-            "norway_s1": [("c_nor_1", embs[0])],
-            "russia_s2": [(f"c_rus_{i}", embs[i]) for i in range(1, 10)],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "norway_s1": [("c_nor_1", embs[0])],
+                "russia_s2": [(f"c_rus_{i}", embs[i]) for i in range(1, 10)],
+            },
+        )
         con.row_factory = None
         query_vec = _random_embedding(100)
         # Filter to only norway (1 chunk), min_results=5 → should fallback
         results = _filtered_vector_search(
-            con, query_vec, db_path, frozenset({"norway_s1"}), k=10, min_results=5)
+            con, query_vec, db_path, frozenset({"norway_s1"}), k=10, min_results=5
+        )
         # Should have more than just the 1 norway chunk
         assert len(results) > 1
 
     def test_no_filter_sources_falls_back_to_full(self, tmp_path):
         embs = [_random_embedding(i) for i in range(3)]
-        db_path, con = _make_test_db(tmp_path, {
-            "s1": [("c1", embs[0]), ("c2", embs[1]), ("c3", embs[2])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "s1": [("c1", embs[0]), ("c2", embs[1]), ("c3", embs[2])],
+            },
+        )
         con.row_factory = None
         query_vec = _random_embedding(100)
         # Empty filter → falls back to full search
-        results = _filtered_vector_search(
-            con, query_vec, db_path, frozenset(), k=10)
+        results = _filtered_vector_search(con, query_vec, db_path, frozenset(), k=10)
         assert len(results) == 3
 
     def test_filtered_search_with_ivf_index(self, tmp_path):
@@ -257,10 +319,13 @@ class TestFilteredVectorSearch:
         try:
             # Create 25 vectors across two sources (enough for IVF with nlist ~5)
             embs = [_random_embedding(i) for i in range(25)]
-            db_path, con = _make_test_db(tmp_path, {
-                "s1": [(f"c_a_{i}", embs[i]) for i in range(10)],
-                "s2": [(f"c_b_{i}", embs[10 + i]) for i in range(15)],
-            })
+            db_path, con = _make_test_db(
+                tmp_path,
+                {
+                    "s1": [(f"c_a_{i}", embs[i]) for i in range(10)],
+                    "s2": [(f"c_b_{i}", embs[10 + i]) for i in range(15)],
+                },
+            )
             con.row_factory = None
             query_vec = _random_embedding(100)
             # Should use IVF index (25 vectors > threshold of 20)
@@ -268,7 +333,8 @@ class TestFilteredVectorSearch:
             assert isinstance(index, faiss.IndexIVFFlat)
 
             results = _filtered_vector_search(
-                con, query_vec, db_path, frozenset({"s1"}), k=10)
+                con, query_vec, db_path, frozenset({"s1"}), k=10
+            )
             assert len(results) >= 1
         finally:
             cs_module._IVF_THRESHOLD = original_threshold
@@ -280,10 +346,13 @@ class TestFilteredVectorSearch:
         emb_a = query_vec.copy()  # Exact match
         emb_b = query_vec.copy()  # Exact match
 
-        db_path, con = _make_test_db(tmp_path, {
-            "s_target": [("c_target", emb_a)],
-            "s_other": [("c_other", emb_b)],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "s_target": [("c_target", emb_a)],
+                "s_other": [("c_other", emb_b)],
+            },
+        )
         con.row_factory = None
 
         # Unfiltered: both should appear
@@ -292,7 +361,8 @@ class TestFilteredVectorSearch:
 
         # Filtered to s_target: should get c_target first
         filtered = _filtered_vector_search(
-            con, query_vec, db_path, frozenset({"s_target"}), k=10, min_results=1)
+            con, query_vec, db_path, frozenset({"s_target"}), k=10, min_results=1
+        )
         assert filtered[0][0] == "c_target"
 
 
@@ -301,11 +371,14 @@ class TestIDSelectorArrayDtype:
 
     def test_selector_ids_are_int64(self, tmp_path):
         embs = [_random_embedding(i) for i in range(3)]
-        db_path, con = _make_test_db(tmp_path, {
-            "s1": [("c1", embs[0])],
-            "s2": [("c2", embs[1])],
-            "s3": [("c3", embs[2])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "s1": [("c1", embs[0])],
+                "s2": [("c2", embs[1])],
+                "s3": [("c3", embs[2])],
+            },
+        )
         _load_faiss_index(con, db_path)
 
         ids = _get_selector_ids(frozenset({"s1", "s2"}))
@@ -314,11 +387,14 @@ class TestIDSelectorArrayDtype:
 
     def test_source_mapping_all_int64(self, tmp_path):
         embs = [_random_embedding(i) for i in range(5)]
-        db_path, con = _make_test_db(tmp_path, {
-            "s1": [("c1", embs[0]), ("c2", embs[1])],
-            "s2": [("c3", embs[2])],
-            "s3": [("c4", embs[3]), ("c5", embs[4])],
-        })
+        db_path, con = _make_test_db(
+            tmp_path,
+            {
+                "s1": [("c1", embs[0]), ("c2", embs[1])],
+                "s2": [("c3", embs[2])],
+                "s3": [("c4", embs[3]), ("c5", embs[4])],
+            },
+        )
         _load_faiss_index(con, db_path)
         for sid, arr in cs_module._source_to_vector_ids.items():
             assert arr.dtype == np.int64, f"source {sid} has dtype {arr.dtype}"

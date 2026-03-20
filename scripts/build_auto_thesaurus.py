@@ -30,10 +30,14 @@ from app.query_expansion import THESAURUS, STOP_WORDS
 # ── Extraction patterns ──
 
 # Pattern A: Full Name (ACRONYM) where acronym is 2-10 uppercase letters
-_ACRONYM_PAREN_RE = re.compile(r"\b([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*\(([A-Z][A-Z0-9]{1,9})\)")
+_ACRONYM_PAREN_RE = re.compile(
+    r"\b([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*\(([A-Z][A-Z0-9]{1,9})\)"
+)
 
 # Pattern A inverse: ACRONYM (Full Name)
-_ACRONYM_INVERSE_RE = re.compile(r"\b([A-Z][A-Z0-9]{2,9})\s*\(([A-Z][A-Za-z][A-Za-z \-]{2,78})\)")
+_ACRONYM_INVERSE_RE = re.compile(
+    r"\b([A-Z][A-Z0-9]{2,9})\s*\(([A-Z][A-Za-z][A-Za-z \-]{2,78})\)"
+)
 
 # Pattern B: alias phrases (also known as, referred to as, etc.)
 _ALIAS_RE = re.compile(
@@ -56,7 +60,8 @@ _HEREINAFTER_RE = re.compile(
 # Pattern D: defined term in parentheses — "(the "Commission")"
 # Matches: (the "Commission"), ("Agreement")
 _DEFINED_TERM_RE = re.compile(
-    r"([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*" r'\(\s*(?:the\s+)?["\u201c]([A-Z][A-Za-z \-]{2,38})["\u201d]\s*\)',
+    r"([A-Z][A-Za-z][A-Za-z \-]{2,78})\s*"
+    r'\(\s*(?:the\s+)?["\u201c]([A-Z][A-Za-z \-]{2,38})["\u201d]\s*\)',
 )
 
 # Blocklist: common false-positive acronyms
@@ -235,7 +240,10 @@ def build_auto_thesaurus(
     # Filter by minimum counts
     valid_pairs: list[tuple[str, str, int]] = []
     for (acronym, expansion), count in pair_counts.items():
-        if acronym_counts[acronym] >= min_acronym_count and count >= min_expansion_count:
+        if (
+            acronym_counts[acronym] >= min_acronym_count
+            and count >= min_expansion_count
+        ):
             valid_pairs.append((acronym, expansion, count))
 
     # Build bidirectional thesaurus
@@ -283,9 +291,15 @@ def build_auto_thesaurus(
 def main():
     parser = argparse.ArgumentParser(description="Build auto-thesaurus from corpus")
     parser.add_argument("--db-path", default=CURATED_DB_PATH, help="Path to curated.db")
-    parser.add_argument("--min-count", type=int, default=3, help="Min acronym occurrences")
-    parser.add_argument("--min-expansion", type=int, default=2, help="Min co-occurrence count")
-    parser.add_argument("--output", default=None, help="Output path (default: data/auto_thesaurus.json)")
+    parser.add_argument(
+        "--min-count", type=int, default=3, help="Min acronym occurrences"
+    )
+    parser.add_argument(
+        "--min-expansion", type=int, default=2, help="Min co-occurrence count"
+    )
+    parser.add_argument(
+        "--output", default=None, help="Output path (default: data/auto_thesaurus.json)"
+    )
     args = parser.parse_args()
 
     output = args.output or os.path.join(
@@ -312,10 +326,14 @@ def main():
     print(f"Auto-thesaurus: {len(thesaurus)} entries written to {output}")
 
     # Print top entries
-    top = sorted(thesaurus.items(), key=lambda kv: max(e["count"] for e in kv[1]), reverse=True)
+    top = sorted(
+        thesaurus.items(), key=lambda kv: max(e["count"] for e in kv[1]), reverse=True
+    )
     for key, entries in top[:20]:
         best = entries[0]
-        print(f"  {key} → {best['term']} (count={best['count']}, conf={best['confidence']})")
+        print(
+            f"  {key} → {best['term']} (count={best['count']}, conf={best['confidence']})"
+        )
 
 
 if __name__ == "__main__":

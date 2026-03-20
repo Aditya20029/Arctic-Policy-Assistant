@@ -64,7 +64,9 @@ for idx in range(start, min(end, len(scenarios))):
             "composite": cd.get("composite", None),
             "law_downgrades": diag.get("law_tag_downgrades", 0),
             "tier_downgrades": diag.get("law_tier_downgrades", 0),
-            "no_primary_applied": diag.get("no_primary_authority_policy_applied", False),
+            "no_primary_applied": diag.get(
+                "no_primary_authority_policy_applied", False
+            ),
             "src_sub_tiers": dict(src_tiers),
             "total_sources": sm.get("total_sources", 0),
         }
@@ -72,17 +74,19 @@ for idx in range(start, min(end, len(scenarios))):
 
         passes = ",".join(wc.get("passes_executed", []))
         print(
-            f"  OK {elapsed:.0f}s | cascade={passes}({wc.get('total_api_calls',0)} calls) | "
-            f"1a={am.get('tier1a',0)} 1b={am.get('tier1b',0)} | "
-            f"inst={len(eq.get('distinct_institutions',[]))} | "
-            f"legal_anchor={cd.get('legal_anchor','?')} | "
-            f"law_dg={diag.get('law_tag_downgrades',0)}"
+            f"  OK {elapsed:.0f}s | cascade={passes}({wc.get('total_api_calls', 0)} calls) | "
+            f"1a={am.get('tier1a', 0)} 1b={am.get('tier1b', 0)} | "
+            f"inst={len(eq.get('distinct_institutions', []))} | "
+            f"legal_anchor={cd.get('legal_anchor', '?')} | "
+            f"law_dg={diag.get('law_tag_downgrades', 0)}"
         )
 
     except Exception as e:
         elapsed = time.time() - t0
         print(f"  EXCEPTION: {e}")
-        results.append({"idx": idx, "status": "error", "elapsed": elapsed, "error": str(e)})
+        results.append(
+            {"idx": idx, "status": "error", "elapsed": elapsed, "error": str(e)}
+        )
 
 # Summary table
 print("\n\n" + "=" * 120)
@@ -110,9 +114,9 @@ print("-" * 120)
 if legal_anchors:
     print(f"\nLegal anchor distribution (n={len(legal_anchors)}):")
     print(
-        f"  min={min(legal_anchors):.3f}  max={max(legal_anchors):.3f}  mean={sum(legal_anchors)/len(legal_anchors):.3f}"
+        f"  min={min(legal_anchors):.3f}  max={max(legal_anchors):.3f}  mean={sum(legal_anchors) / len(legal_anchors):.3f}"
     )
-    print(f"  median={sorted(legal_anchors)[len(legal_anchors)//2]:.3f}")
+    print(f"  median={sorted(legal_anchors)[len(legal_anchors) // 2]:.3f}")
     # Buckets
     buckets = {"<0.50": 0, "0.50-0.70": 0, "0.70-0.85": 0, "0.85-0.95": 0, "=0.95": 0}
     for la in legal_anchors:
@@ -138,7 +142,9 @@ if ok_results:
     for reason, count in reasons.most_common():
         print(f"  {reason}: {count}")
     total_calls = sum(r["cascade_calls"] for r in ok_results)
-    print(f"  Total API calls: {total_calls} (avg {total_calls/len(ok_results):.1f}/scenario)")
+    print(
+        f"  Total API calls: {total_calls} (avg {total_calls / len(ok_results):.1f}/scenario)"
+    )
 
 # Save raw results
 with open("data/eval/smoke_batch_results.json", "w") as f:

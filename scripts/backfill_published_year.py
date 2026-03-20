@@ -13,6 +13,7 @@ Usage:
     python scripts/backfill_published_year.py            # dry-run
     python scripts/backfill_published_year.py --apply
 """
+
 import argparse
 import re
 import sqlite3
@@ -95,12 +96,18 @@ def main():
     con.row_factory = sqlite3.Row
 
     # Phase 1: Fix false 2026 values
-    bad_2026 = con.execute("SELECT source_id, title, canonical_url FROM sources WHERE published_year = 2026").fetchall()
+    bad_2026 = con.execute(
+        "SELECT source_id, title, canonical_url FROM sources WHERE published_year = 2026"
+    ).fetchall()
     print(f"Phase 1: {len(bad_2026)} sources with published_year=2026 to fix\n")
 
     fixes_2026: list[tuple[str, int | None, str]] = []
     for row in bad_2026:
-        sid, title, url = row["source_id"], row["title"] or "", row["canonical_url"] or ""
+        sid, title, url = (
+            row["source_id"],
+            row["title"] or "",
+            row["canonical_url"] or "",
+        )
         year = _extract_year_title(title)
         method = "title"
         if year is None:
@@ -121,13 +128,19 @@ def main():
     print(f"  Reset to NULL:        {reset_count}")
 
     # Phase 2: Fill NULLs
-    nulls = con.execute("SELECT source_id, title, canonical_url FROM sources WHERE published_year IS NULL").fetchall()
+    nulls = con.execute(
+        "SELECT source_id, title, canonical_url FROM sources WHERE published_year IS NULL"
+    ).fetchall()
     print(f"\nPhase 2: {len(nulls)} sources with NULL published_year\n")
 
     fills: list[tuple[str, int, str]] = []
     by_method: Counter = Counter()
     for row in nulls:
-        sid, title, url = row["source_id"], row["title"] or "", row["canonical_url"] or ""
+        sid, title, url = (
+            row["source_id"],
+            row["title"] or "",
+            row["canonical_url"] or "",
+        )
         year = _extract_year_title(title)
         method = "title"
         if year is None:
@@ -148,10 +161,14 @@ def main():
         cur = con.cursor()
         # Apply 2026 fixes
         for sid, year, _ in fixes_2026:
-            cur.execute("UPDATE sources SET published_year = ? WHERE source_id = ?", (year, sid))
+            cur.execute(
+                "UPDATE sources SET published_year = ? WHERE source_id = ?", (year, sid)
+            )
         # Apply NULL fills
         for sid, year, _ in fills:
-            cur.execute("UPDATE sources SET published_year = ? WHERE source_id = ?", (year, sid))
+            cur.execute(
+                "UPDATE sources SET published_year = ? WHERE source_id = ?", (year, sid)
+            )
         con.commit()
         print(f"\nApplied {fixed_count + reset_count + len(fills)} updates")
 
@@ -162,8 +179,12 @@ def main():
         ).fetchall():
             print(f"  {r[0]:6s} {r[1]:4d}")
 
-        remaining_null = con.execute("SELECT COUNT(*) FROM sources WHERE published_year IS NULL").fetchone()[0]
-        print(f"\nRemaining NULL: {remaining_null}/{con.execute('SELECT COUNT(*) FROM sources').fetchone()[0]}")
+        remaining_null = con.execute(
+            "SELECT COUNT(*) FROM sources WHERE published_year IS NULL"
+        ).fetchone()[0]
+        print(
+            f"\nRemaining NULL: {remaining_null}/{con.execute('SELECT COUNT(*) FROM sources').fetchone()[0]}"
+        )
     else:
         print("\n  DRY RUN — use --apply to commit")
 

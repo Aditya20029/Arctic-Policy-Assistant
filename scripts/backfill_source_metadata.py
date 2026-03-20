@@ -74,33 +74,66 @@ def canonicalize_doc_type(raw: str | None) -> str:
 _DOC_TYPE_PATTERNS = [
     (re.compile(r"treaty|convention|protocol|agreement|accord", re.I), "treaty"),
     (
-        re.compile(r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation", re.I),
+        re.compile(
+            r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation",
+            re.I,
+        ),
         "legislation",
     ),
     (
         re.compile(
-            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security", re.I
+            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security",
+            re.I,
         ),
         "strategy",
     ),
-    (re.compile(r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I), "academic"),
     (
-        re.compile(r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony", re.I),
+        re.compile(
+            r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I
+        ),
+        "academic",
+    ),
+    (
+        re.compile(
+            r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony",
+            re.I,
+        ),
         "commentary",
     ),
-    (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I), "news"),
+    (
+        re.compile(
+            r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I
+        ),
+        "news",
+    ),
 ]
 
 _INSTRUMENT_PATTERNS = [
-    (re.compile(r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I), "UNCLOS"),
-    (re.compile(r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command", re.I), "NATO"),
+    (
+        re.compile(
+            r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I
+        ),
+        "UNCLOS",
+    ),
+    (
+        re.compile(
+            r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command", re.I
+        ),
+        "NATO",
+    ),
     (re.compile(r"arctic\s*council|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
     (re.compile(r"\bimo\b|marpol|solas|polar\s*code|stcw|mepc", re.I), "IMO"),
     (re.compile(r"ilo\s*(convention)?\s*169|indigenous.*convention", re.I), "ILO 169"),
     (re.compile(r"svalbard|spitsbergen", re.I), "Svalbard Treaty"),
     (re.compile(r"un\s*charter|united\s*nations\s*charter", re.I), "UN Charter"),
-    (re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I), "Paris Agreement"),
-    (re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I), "SAR Agreement"),
+    (
+        re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I),
+        "Paris Agreement",
+    ),
+    (
+        re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I),
+        "SAR Agreement",
+    ),
     (re.compile(r"continental\s*shelf\s*commission|clcs|outer\s*limits", re.I), "CLCS"),
 ]
 
@@ -190,7 +223,11 @@ def _derive_authority_tier(doc_type: str | None, tier: str, url: str) -> int:
         return 1
 
     # Tier 1: trusted domain with strong doc_type signal
-    if domain_trust == 1 and canonical in ("official_policy_strategy", "doctrine_manual", "guidance_memo"):
+    if domain_trust == 1 and canonical in (
+        "official_policy_strategy",
+        "doctrine_manual",
+        "guidance_memo",
+    ):
         return 1
 
     # Tier 2: official policy from curated or trusted sources
@@ -313,20 +350,32 @@ def _derive_source_perspective(doc_type: str | None, url: str, title: str) -> st
 _PUBLISHER_COUNTRY_MAP: list[tuple[re.Pattern, str]] = [
     # US
     (re.compile(r"\.gov$|\.mil$", re.I), "US"),
-    (re.compile(r"state\.gov$|defense\.gov$|whitehouse\.gov$|congress\.gov$", re.I), "US"),
+    (
+        re.compile(r"state\.gov$|defense\.gov$|whitehouse\.gov$|congress\.gov$", re.I),
+        "US",
+    ),
     # Russia
     (
         re.compile(
-            r"kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|minpromtorg\.gov\.ru$", re.I
+            r"kremlin\.ru$|mid\.ru$|mnr\.gov\.ru$|arctic\.gov\.ru$|government\.ru$|mil\.ru$|minpromtorg\.gov\.ru$",
+            re.I,
         ),
         "Russia",
     ),
     (re.compile(r"rosatom\.ru$|nsra\.ru$", re.I), "Russia"),
     # Norway
-    (re.compile(r"regjeringen\.no$|stortinget\.no$|government\.no$|samediggi\.no$", re.I), "Norway"),
+    (
+        re.compile(
+            r"regjeringen\.no$|stortinget\.no$|government\.no$|samediggi\.no$", re.I
+        ),
+        "Norway",
+    ),
     (re.compile(r"npolar\.no$|fni\.no$|nupi\.no$", re.I), "Norway"),
     # Denmark
-    (re.compile(r"\.dk$.*gov|naalakkersuisut\.gl$|stm\.dk$|um\.dk$|fmn\.dk$", re.I), "Denmark"),
+    (
+        re.compile(r"\.dk$.*gov|naalakkersuisut\.gl$|stm\.dk$|um\.dk$|fmn\.dk$", re.I),
+        "Denmark",
+    ),
     # Sweden
     (re.compile(r"government\.se$|riksdagen\.se$", re.I), "Sweden"),
     # Finland
@@ -379,10 +428,16 @@ _PUBLISHER_TYPE_MAP: list[tuple[re.Pattern, str]] = [
     ),
     (re.compile(r"mid\.ru$|state\.gov$|um\.dk$", re.I), "government_ministry"),
     (re.compile(r"\.mil$|mil\.ru$|defense\.gov$|fmn\.dk$", re.I), "military"),
-    (re.compile(r"stortinget\.no$|riksdagen\.se$|althingi\.is$|congress\.gov$", re.I), "parliament"),
     (
         re.compile(
-            r"un\.org$|nato\.int$|imo\.org$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|norden\.org$", re.I
+            r"stortinget\.no$|riksdagen\.se$|althingi\.is$|congress\.gov$", re.I
+        ),
+        "parliament",
+    ),
+    (
+        re.compile(
+            r"un\.org$|nato\.int$|imo\.org$|arcticcouncil\.org$|arctic-council\.org$|iho\.int$|norden\.org$",
+            re.I,
         ),
         "io",
     ),
@@ -408,7 +463,9 @@ _PUBLISHER_TYPE_MAP: list[tuple[re.Pattern, str]] = [
 ]
 
 
-def _derive_publisher_country(url: str, title: str, existing_country: str | None) -> str | None:
+def _derive_publisher_country(
+    url: str, title: str, existing_country: str | None
+) -> str | None:
     """Derive the country that published/authored this source from URL domain."""
     host = _extract_hostname(url)
     if not host:
@@ -477,7 +534,9 @@ def _derive_authorship_role(perspective: str, publisher_type: str) -> str:
     return "unknown"
 
 
-def _derive_policy_expression_type(doc_type: str | None, perspective: str, publisher_type: str) -> str:
+def _derive_policy_expression_type(
+    doc_type: str | None, perspective: str, publisher_type: str
+) -> str:
     """Derive what kind of policy expression this source represents."""
     canonical = canonicalize_doc_type(doc_type)
 
@@ -495,7 +554,11 @@ def _derive_policy_expression_type(doc_type: str | None, perspective: str, publi
         return "official_statement"
     if canonical == "press_release_statement":
         return "official_statement"
-    if perspective == "official_primary" and publisher_type in ("government_ministry", "military", "parliament"):
+    if perspective == "official_primary" and publisher_type in (
+        "government_ministry",
+        "military",
+        "parliament",
+    ):
         return "implementation_signal"
     if perspective in ("analytical_secondary", "academic_research"):
         return "analysis"
@@ -504,7 +567,9 @@ def _derive_policy_expression_type(doc_type: str | None, perspective: str, publi
     return "unknown"
 
 
-def _derive_subject_countries(title: str, url: str, existing_country: str | None) -> str | None:
+def _derive_subject_countries(
+    title: str, url: str, existing_country: str | None
+) -> str | None:
     """Derive which countries the source is primarily about from title/URL keywords."""
     from app.config import VALID_COUNTRIES, COUNTRY_NORMALIZATION
 
@@ -528,11 +593,18 @@ def _derive_subject_countries(title: str, url: str, existing_country: str | None
     return ",".join(sorted(found)) if found else None
 
 
-def _derive_evidence_class(perspective: str, policy_expression: str, publisher_type: str) -> str:
+def _derive_evidence_class(
+    perspective: str, policy_expression: str, publisher_type: str
+) -> str:
     """Classify as primary or secondary evidence."""
     if perspective in ("official_primary", "official_adjacent"):
         return "primary"
-    if policy_expression in ("official_policy_text", "official_statement", "legal_instrument", "implementation_signal"):
+    if policy_expression in (
+        "official_policy_text",
+        "official_statement",
+        "legal_instrument",
+        "implementation_signal",
+    ):
         return "primary"
     if publisher_type in ("government_ministry", "military", "parliament"):
         return "primary"
@@ -549,8 +621,16 @@ def _derive_nation_position_strength(
 ) -> str:
     """Derive how strongly this source reflects a nation's position."""
     # For this to be 'direct', the publisher must be a government of a specific country
-    if perspective == "official_primary" and publisher_type in ("government_ministry", "military", "parliament"):
-        if policy_expression in ("official_policy_text", "legal_instrument", "official_statement"):
+    if perspective == "official_primary" and publisher_type in (
+        "government_ministry",
+        "military",
+        "parliament",
+    ):
+        if policy_expression in (
+            "official_policy_text",
+            "legal_instrument",
+            "official_statement",
+        ):
             return "direct"
         return "strong_indirect"
 
@@ -645,7 +725,9 @@ def backfill(db_path: str):
     ]:
         try:
             default_clause = f" DEFAULT {default}" if default else ""
-            con.execute(f"ALTER TABLE sources ADD COLUMN {col} {col_type}{default_clause}")
+            con.execute(
+                f"ALTER TABLE sources ADD COLUMN {col} {col_type}{default_clause}"
+            )
         except sqlite3.OperationalError:
             pass
 
@@ -697,9 +779,13 @@ def backfill(db_path: str):
         publisher_entity = _derive_publisher_entity(url)
         publisher_type = _derive_publisher_type(url, raw_doc_type)
         authorship_role = _derive_authorship_role(source_perspective, publisher_type)
-        policy_expression = _derive_policy_expression_type(raw_doc_type, source_perspective, publisher_type)
+        policy_expression = _derive_policy_expression_type(
+            raw_doc_type, source_perspective, publisher_type
+        )
         subject_countries = _derive_subject_countries(title, url, existing_country)
-        evidence_class = _derive_evidence_class(source_perspective, policy_expression, publisher_type)
+        evidence_class = _derive_evidence_class(
+            source_perspective, policy_expression, publisher_type
+        )
         position_strength = _derive_nation_position_strength(
             source_perspective,
             publisher_country,
@@ -708,7 +794,9 @@ def backfill(db_path: str):
             policy_expression,
             existing_country,
         )
-        position_confidence = _derive_nation_position_confidence(position_strength, evidence_class)
+        position_confidence = _derive_nation_position_confidence(
+            position_strength, evidence_class
+        )
         is_policy_attr = 1 if position_strength in ("direct", "strong_indirect") else 0
 
         # ── Check if anything needs updating ──
@@ -716,7 +804,9 @@ def backfill(db_path: str):
         existing_inst = row["instrument"]
         existing_tier = row["authority_tier"]
         existing_year = row["published_year"]
-        existing_perspective = row["source_perspective"] if "source_perspective" in row.keys() else None
+        existing_perspective = (
+            row["source_perspective"] if "source_perspective" in row.keys() else None
+        )
         existing_pub_country = row["publisher_country"]
         existing_pub_entity = row["publisher_entity"]
         existing_pub_type = row["publisher_type"]
@@ -732,23 +822,35 @@ def backfill(db_path: str):
                 needs_update = True
         if not existing_year and published_year:
             needs_update = True
-        if (not existing_perspective or existing_perspective == "unknown") and source_perspective != "unknown":
+        if (
+            not existing_perspective or existing_perspective == "unknown"
+        ) and source_perspective != "unknown":
             needs_update = True
         # Phase 1.1 fields — always backfill if missing
         if not existing_pub_country and publisher_country:
             needs_update = True
         if not existing_pub_entity and publisher_entity:
             needs_update = True
-        if (not existing_pub_type or existing_pub_type == "unknown") and publisher_type != "unknown":
+        if (
+            not existing_pub_type or existing_pub_type == "unknown"
+        ) and publisher_type != "unknown":
             needs_update = True
-        if (not existing_evidence_class or existing_evidence_class == "secondary") and evidence_class == "primary":
+        if (
+            not existing_evidence_class or existing_evidence_class == "secondary"
+        ) and evidence_class == "primary":
             needs_update = True
         # Always update authorship fields if they're at defaults
         if row["authorship_role"] in (None, "unknown") and authorship_role != "unknown":
             needs_update = True
-        if row["policy_expression_type"] in (None, "unknown") and policy_expression != "unknown":
+        if (
+            row["policy_expression_type"] in (None, "unknown")
+            and policy_expression != "unknown"
+        ):
             needs_update = True
-        if row["nation_position_strength"] in (None, "unknown") and position_strength != "unknown":
+        if (
+            row["nation_position_strength"] in (None, "unknown")
+            and position_strength != "unknown"
+        ):
             needs_update = True
 
         # Also canonicalize existing doc_type if it's in raw form
@@ -830,7 +932,9 @@ def backfill(db_path: str):
 
     con.commit()
     con.close()
-    print(f"Backfilled {updated} sources ({skipped} already populated, {len(rows)} total)")
+    print(
+        f"Backfilled {updated} sources ({skipped} already populated, {len(rows)} total)"
+    )
 
 
 def dry_run_summary(db_path: str):
@@ -862,8 +966,12 @@ def dry_run_summary(db_path: str):
         raw_doc_type = _classify_doc_type(title, url)
         source_perspective = _derive_source_perspective(raw_doc_type, url, title)
         publisher_type = _derive_publisher_type(url, raw_doc_type)
-        policy_expression = _derive_policy_expression_type(raw_doc_type, source_perspective, publisher_type)
-        evidence_class = _derive_evidence_class(source_perspective, policy_expression, publisher_type)
+        policy_expression = _derive_policy_expression_type(
+            raw_doc_type, source_perspective, publisher_type
+        )
+        evidence_class = _derive_evidence_class(
+            source_perspective, policy_expression, publisher_type
+        )
         projected_classes[evidence_class] = projected_classes.get(evidence_class, 0) + 1
 
     # Count published_year coverage
@@ -888,8 +996,12 @@ def dry_run_summary(db_path: str):
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Backfill source metadata in curated.db")
-    parser.add_argument("--dry-run", action="store_true", help="Show summary without modifying DB")
+    parser = argparse.ArgumentParser(
+        description="Backfill source metadata in curated.db"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Show summary without modifying DB"
+    )
     args = parser.parse_args()
 
     if args.dry_run:

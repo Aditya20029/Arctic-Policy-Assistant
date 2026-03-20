@@ -30,7 +30,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 log = logging.getLogger(__name__)
 
-EVAL_DIR = Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) / "data" / "eval"
+EVAL_DIR = (
+    Path(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) / "data" / "eval"
+)
 JUDGMENTS_DIR = EVAL_DIR / "human_judgments"
 TEMPLATE_PATH = EVAL_DIR / "human_attribution_eval_template.yaml"
 
@@ -77,7 +79,7 @@ def create_blank_judgment(scenario_id: str, claims: list[dict] | None = None) ->
         for i, claim in enumerate(claims):
             judgment["claim_judgments"].append(
                 {
-                    "claim_id": claim.get("claim_id", f"claim-{i+1}"),
+                    "claim_id": claim.get("claim_id", f"claim-{i + 1}"),
                     "claim_text": claim.get("text", ""),
                     "attributed_to": claim.get("attributed_to", ""),
                     "source_cited": claim.get("source_id", ""),
@@ -118,7 +120,9 @@ def load_judgments() -> list[dict]:
         return []
 
     judgments = []
-    for fpath in sorted(JUDGMENTS_DIR.glob("*.yaml")) + sorted(JUDGMENTS_DIR.glob("*.json")):
+    for fpath in sorted(JUDGMENTS_DIR.glob("*.yaml")) + sorted(
+        JUDGMENTS_DIR.glob("*.json")
+    ):
         try:
             with open(fpath, "r", encoding="utf-8") as f:
                 if fpath.suffix == ".json":
@@ -175,7 +179,9 @@ def compute_claim_metrics(judgments: list[dict]) -> dict:
             claim_composites.append(sum(active_scores) / len(active_scores))
 
     if claim_composites:
-        metrics["composite_mean"] = round(sum(claim_composites) / len(claim_composites), 2)
+        metrics["composite_mean"] = round(
+            sum(claim_composites) / len(claim_composites), 2
+        )
         metrics["composite_min"] = round(min(claim_composites), 2)
         metrics["composite_max"] = round(max(claim_composites), 2)
 
@@ -187,14 +193,28 @@ def compute_report_metrics(judgments: list[dict]) -> dict:
     if not judgments:
         return {}
 
-    overall_attr = [j.get("overall_attribution_quality", 0) for j in judgments if j.get("overall_attribution_quality")]
-    overall_src = [j.get("overall_source_quality", 0) for j in judgments if j.get("overall_source_quality")]
-    balance = [j.get("balance_across_countries", 0) for j in judgments if j.get("balance_across_countries")]
+    overall_attr = [
+        j.get("overall_attribution_quality", 0)
+        for j in judgments
+        if j.get("overall_attribution_quality")
+    ]
+    overall_src = [
+        j.get("overall_source_quality", 0)
+        for j in judgments
+        if j.get("overall_source_quality")
+    ]
+    balance = [
+        j.get("balance_across_countries", 0)
+        for j in judgments
+        if j.get("balance_across_countries")
+    ]
 
     return {
         "reports_evaluated": len(judgments),
         "overall_attribution_quality": {
-            "mean": round(sum(overall_attr) / len(overall_attr), 2) if overall_attr else 0,
+            "mean": round(sum(overall_attr) / len(overall_attr), 2)
+            if overall_attr
+            else 0,
             "count": len(overall_attr),
         },
         "overall_source_quality": {
@@ -253,9 +273,9 @@ def print_summary(judgments: list[dict]) -> None:
     report_metrics = compute_report_metrics(judgments)
     iaa = compute_inter_annotator_agreement(judgments)
 
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print("Human-Judged Attribution Evaluation Summary")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
     print(f"Judgment files loaded: {len(judgments)}")
     print(f"Total claims evaluated: {claim_metrics.get('total_claims', 0)}")
     print()
@@ -263,7 +283,7 @@ def print_summary(judgments: list[dict]) -> None:
     if claim_metrics.get("dimensions"):
         print("Claim-Level Dimension Scores (0-3 scale):")
         print(f"  {'Dimension':<30} {'Mean':>6} {'Count':>6}")
-        print(f"  {'-'*44}")
+        print(f"  {'-' * 44}")
         for dim in DIMENSIONS:
             d = claim_metrics["dimensions"].get(dim, {})
             mean = d.get("mean", 0)
@@ -278,27 +298,36 @@ def print_summary(judgments: list[dict]) -> None:
 
     if report_metrics:
         print("\nReport-Level Scores (1-5 scale):")
-        for key in ("overall_attribution_quality", "overall_source_quality", "balance_across_countries"):
+        for key in (
+            "overall_attribution_quality",
+            "overall_source_quality",
+            "balance_across_countries",
+        ):
             d = report_metrics.get(key, {})
             print(f"  {key:<35} mean={d.get('mean', 0):.2f} (n={d.get('count', 0)})")
 
     if iaa:
         print("\nInter-Annotator Agreement:")
-        print(f"  Scenarios with 2+ evaluators: {iaa['scenarios_with_multiple_evaluators']}")
+        print(
+            f"  Scenarios with 2+ evaluators: {iaa['scenarios_with_multiple_evaluators']}"
+        )
         print(f"  Exact agreement rate: {iaa['exact_agreement_rate']:.1%}")
 
     if not judgments:
         print("\nNo judgments found. Create blank forms with:")
         print("  python scripts/eval_human_attribution.py --create-blank <scenario_id>")
 
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Process human attribution judgments")
     parser.add_argument("--summary", action="store_true", help="Print summary only")
     parser.add_argument(
-        "--create-blank", type=str, metavar="SCENARIO_ID", help="Create a blank judgment form for a scenario"
+        "--create-blank",
+        type=str,
+        metavar="SCENARIO_ID",
+        help="Create a blank judgment form for a scenario",
     )
     parser.add_argument("--output", type=str, help="Output directory for results")
     args = parser.parse_args()

@@ -20,7 +20,7 @@ export default function RiskGauge({ score, level }: { score: number; level: stri
   const activeColor = riskHex(score);
 
   const motionPct = useMotionValue(0);
-  const needleRotation = useTransform(motionPct, [0, 100], [180, 0]);
+  useTransform(motionPct, [0, 100], [180, 0]);
   const [displayPct, setDisplayPct] = useState(0);
 
   useEffect(() => {

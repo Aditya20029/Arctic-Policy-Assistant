@@ -15,7 +15,10 @@ CHAT_QUERIES = [
     {
         "id": "C1",
         "label": "Specific treaty article",
-        "payload": {"question": "What does UNCLOS Article 76 say about continental shelf rights?", "use_web": True},
+        "payload": {
+            "question": "What does UNCLOS Article 76 say about continental shelf rights?",
+            "use_web": True,
+        },
     },
     {
         "id": "C2",
@@ -60,12 +63,18 @@ CHAT_QUERIES = [
     {
         "id": "C7",
         "label": "Narrow factual",
-        "payload": {"question": "Which countries have ratified UNCLOS and which have not?", "use_web": True},
+        "payload": {
+            "question": "Which countries have ratified UNCLOS and which have not?",
+            "use_web": True,
+        },
     },
     {
         "id": "C8",
         "label": "Contemporary dispute",
-        "payload": {"question": "What is the legal status of the Svalbard fisheries protection zone?", "use_web": True},
+        "payload": {
+            "question": "What is the legal status of the Svalbard fisheries protection zone?",
+            "use_web": True,
+        },
     },
 ]
 
@@ -212,7 +221,11 @@ def grade_scenario(qid: str, label: str, data: dict) -> dict:
     len(evidence_gaps) > 0
 
     # Confidence distribution
-    confidences = [a.get("confidence", 0) for a in assessments if isinstance(a.get("confidence"), (int, float))]
+    confidences = [
+        a.get("confidence", 0)
+        for a in assessments
+        if isinstance(a.get("confidence"), (int, float))
+    ]
     avg_confidence = sum(confidences) / len(confidences) if confidences else 0
 
     total_violations = sum(len(v) for v in violations.values())
@@ -259,7 +272,9 @@ async def run_chat_query(client: httpx.AsyncClient, q: dict) -> dict:
             result = grade_chat(qid, label, resp.json())
             result["wall_ms"] = wall
             result["http_status"] = 200
-            print(f"  [{qid}] Done: status={result['status']}, citations={result['citations_count']}, {wall}ms")
+            print(
+                f"  [{qid}] Done: status={result['status']}, citations={result['citations_count']}, {wall}ms"
+            )
             return result
         else:
             print(f"  [{qid}] HTTP {resp.status_code}: {resp.text[:100]}")
@@ -272,7 +287,13 @@ async def run_chat_query(client: httpx.AsyncClient, q: dict) -> dict:
             }
     except Exception as e:
         print(f"  [{qid}] EXCEPTION: {e}")
-        return {"id": qid, "label": label, "type": "chat", "http_status": 0, "error": str(e)}
+        return {
+            "id": qid,
+            "label": label,
+            "type": "chat",
+            "http_status": 0,
+            "error": str(e),
+        }
 
 
 async def run_scenario_query(client: httpx.AsyncClient, q: dict) -> dict:
@@ -286,7 +307,9 @@ async def run_scenario_query(client: httpx.AsyncClient, q: dict) -> dict:
             result = grade_scenario(qid, label, resp.json())
             result["wall_ms"] = wall
             result["http_status"] = 200
-            print(f"  [{qid}] Done: status={result['status']}, assessments={result['assessments']}, {wall}ms")
+            print(
+                f"  [{qid}] Done: status={result['status']}, assessments={result['assessments']}, {wall}ms"
+            )
             return result
         else:
             print(f"  [{qid}] HTTP {resp.status_code}: {resp.text[:100]}")
@@ -299,7 +322,13 @@ async def run_scenario_query(client: httpx.AsyncClient, q: dict) -> dict:
             }
     except Exception as e:
         print(f"  [{qid}] EXCEPTION: {e}")
-        return {"id": qid, "label": label, "type": "scenario", "http_status": 0, "error": str(e)}
+        return {
+            "id": qid,
+            "label": label,
+            "type": "scenario",
+            "http_status": 0,
+            "error": str(e),
+        }
 
 
 async def main():
@@ -337,7 +366,7 @@ async def main():
     http_fail = total - http_ok
     print("\n1. RELIABILITY")
     print(f"   Total queries: {total}")
-    print(f"   HTTP 200: {http_ok}/{total} ({http_ok/total*100:.0f}%)")
+    print(f"   HTTP 200: {http_ok}/{total} ({http_ok / total * 100:.0f}%)")
     print(f"   HTTP errors: {http_fail}")
 
     # Chat metrics
@@ -390,14 +419,26 @@ async def main():
         has_bluf = sum(1 for r in ok_scenarios if r.get("has_bluf"))
         has_act = sum(1 for r in ok_scenarios if r.get("has_actionable"))
         has_cav = sum(1 for r in ok_scenarios if r.get("has_legal_caveats"))
-        avg_assess = sum(r.get("assessments", 0) for r in ok_scenarios) / len(ok_scenarios)
-        avg_conf = sum(r.get("avg_confidence", 0) for r in ok_scenarios) / len(ok_scenarios)
-        avg_findings = sum(r.get("key_findings", 0) for r in ok_scenarios) / len(ok_scenarios)
-        avg_citations = sum(r.get("citations_count", 0) for r in ok_scenarios) / len(ok_scenarios)
+        avg_assess = sum(r.get("assessments", 0) for r in ok_scenarios) / len(
+            ok_scenarios
+        )
+        avg_conf = sum(r.get("avg_confidence", 0) for r in ok_scenarios) / len(
+            ok_scenarios
+        )
+        avg_findings = sum(r.get("key_findings", 0) for r in ok_scenarios) / len(
+            ok_scenarios
+        )
+        avg_citations = sum(r.get("citations_count", 0) for r in ok_scenarios) / len(
+            ok_scenarios
+        )
         total_violations = sum(r.get("violations", 0) for r in ok_scenarios)
         total_conflicts = sum(r.get("conflicts", 0) for r in ok_scenarios)
-        avg_ms = sum(r.get("total_ms", 0) or 0 for r in ok_scenarios) / len(ok_scenarios)
-        avg_cost = sum(r.get("cost_usd", 0) or 0 for r in ok_scenarios) / len(ok_scenarios)
+        avg_ms = sum(r.get("total_ms", 0) or 0 for r in ok_scenarios) / len(
+            ok_scenarios
+        )
+        avg_cost = sum(r.get("cost_usd", 0) or 0 for r in ok_scenarios) / len(
+            ok_scenarios
+        )
 
         print(f"   Has BLUF: {has_bluf}/{len(ok_scenarios)}")
         print(f"   Has recommended actions: {has_act}/{len(ok_scenarios)}")
@@ -419,8 +460,12 @@ async def main():
 
     # Per-query detail table
     print("\n4. PER-QUERY DETAIL")
-    print(f"   {'ID':<4} {'Type':<9} {'Status':<22} {'Cite':<5} {'Verified':<9} {'ms':<8} {'Cost':<8} Label")
-    print(f"   {'─'*4} {'─'*9} {'─'*22} {'─'*5} {'─'*9} {'─'*8} {'─'*8} {'─'*30}")
+    print(
+        f"   {'ID':<4} {'Type':<9} {'Status':<22} {'Cite':<5} {'Verified':<9} {'ms':<8} {'Cost':<8} Label"
+    )
+    print(
+        f"   {'─' * 4} {'─' * 9} {'─' * 22} {'─' * 5} {'─' * 9} {'─' * 8} {'─' * 8} {'─' * 30}"
+    )
     for r in results:
         qid = r.get("id", "?")
         qtype = r.get("type", "?")

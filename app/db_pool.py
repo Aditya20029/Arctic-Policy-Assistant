@@ -94,23 +94,30 @@ def _check_boundary(kind: str | None) -> None:
     if "/retrievers/" in caller_file and kind == "ops":
         _boundary_warnings_shown.add(warning_key)
         log.warning(
-            "⚠️  DB-BOUNDARY: retriever module %s accessing ops.db. " "Retrievers should only use kind='curated'.\n%s",
+            "⚠️  DB-BOUNDARY: retriever module %s accessing ops.db. "
+            "Retrievers should only use kind='curated'.\n%s",
             caller_file,
             "".join(traceback.format_stack(limit=4)[:-1]),
         )
     elif (
-        any(m in caller_file for m in ("/job_manager.", "/response_cache.", "/audit.", "/history."))
+        any(
+            m in caller_file
+            for m in ("/job_manager.", "/response_cache.", "/audit.", "/history.")
+        )
         and kind == "curated"
     ):
         _boundary_warnings_shown.add(warning_key)
         log.warning(
-            "⚠️  DB-BOUNDARY: ops module %s accessing curated.db. " "Ops modules should only use kind='ops'.\n%s",
+            "⚠️  DB-BOUNDARY: ops module %s accessing curated.db. "
+            "Ops modules should only use kind='ops'.\n%s",
             caller_file,
             "".join(traceback.format_stack(limit=4)[:-1]),
         )
 
 
-def get_connection(db_path: str | None = None, *, kind: str | None = None) -> sqlite3.Connection:
+def get_connection(
+    db_path: str | None = None, *, kind: str | None = None
+) -> sqlite3.Connection:
     """Get a reusable SQLite connection for the current thread.
 
     Usage:
@@ -127,7 +134,9 @@ def get_connection(db_path: str | None = None, *, kind: str | None = None) -> sq
     """
     if kind is not None:
         if kind not in _DB_KIND_PATHS:
-            raise ValueError(f"Unknown DB kind {kind!r}. Call init_db_kinds() first or use kind='curated'|'ops'.")
+            raise ValueError(
+                f"Unknown DB kind {kind!r}. Call init_db_kinds() first or use kind='curated'|'ops'."
+            )
         db_path = _DB_KIND_PATHS[kind]
         _check_boundary(kind)
     elif db_path is None:
@@ -173,7 +182,11 @@ def get_connection(db_path: str | None = None, *, kind: str | None = None) -> sq
             _pools[db_path] = True
 
     setattr(_local, attr, con)
-    log.debug("db_pool: new connection for thread=%s db=%s", threading.current_thread().name, db_path)
+    log.debug(
+        "db_pool: new connection for thread=%s db=%s",
+        threading.current_thread().name,
+        db_path,
+    )
     return con
 
 
@@ -188,4 +201,6 @@ def close_all():
                 except sqlite3.Error as e:
                     log.debug("db_pool: error closing connection: %s", e)
             delattr(_local, attr)
-    log.info("db_pool: closed all connections for thread=%s", threading.current_thread().name)
+    log.info(
+        "db_pool: closed all connections for thread=%s", threading.current_thread().name
+    )

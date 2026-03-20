@@ -16,14 +16,18 @@ router = APIRouter()
 
 
 class FeedbackRequest(BaseModel):
-    endpoint: str = Field(..., pattern="^(chat|scenario)$", description="Endpoint: 'chat' or 'scenario'")
+    endpoint: str = Field(
+        ..., pattern="^(chat|scenario)$", description="Endpoint: 'chat' or 'scenario'"
+    )
     request_text: str = Field(..., min_length=1, max_length=10000)
     response_json: str = Field("", max_length=50000)
     rating: int = Field(..., ge=1, le=5, description="Rating from 1 to 5")
     comment: str = Field("", max_length=2000)
 
 
-def _save_feedback_sync(endpoint: str, request_text: str, response_json: str, rating: int, comment: str):
+def _save_feedback_sync(
+    endpoint: str, request_text: str, response_json: str, rating: int, comment: str
+):
     """Sync helper — runs in thread pool via asyncio.to_thread()."""
     from app.db_pool import get_connection
 
@@ -99,6 +103,9 @@ async def feedback_summary():
     return {
         "total": total,
         "avg_rating": round(avg, 2),
-        "by_endpoint": {r["endpoint"]: {"count": r["cnt"], "avg_rating": round(r["avg_r"], 2)} for r in by_ep},
+        "by_endpoint": {
+            r["endpoint"]: {"count": r["cnt"], "avg_rating": round(r["avg_r"], 2)}
+            for r in by_ep
+        },
         "low_ratings": [dict(r) for r in low],
     }

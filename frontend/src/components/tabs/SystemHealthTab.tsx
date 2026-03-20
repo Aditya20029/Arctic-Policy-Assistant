@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
-  Activity, Database, FileText, MessageSquare, Star,
+  Database, FileText, MessageSquare, Star,
   CheckCircle2, AlertTriangle, RefreshCw, BookOpen,
   Globe2, Scale, Server, Clock,
 } from "lucide-react";

@@ -38,7 +38,10 @@ log = logging.getLogger(__name__)
 
 # International organisations — tagged "International"
 _IO_DOMAIN_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"arctic-council\.org$|oaarchive\.arctic-council\.org$", re.I), "International"),
+    (
+        re.compile(r"arctic-council\.org$|oaarchive\.arctic-council\.org$", re.I),
+        "International",
+    ),
     (re.compile(r"arcticcouncil\.org$", re.I), "International"),
     (re.compile(r"\.un\.org$|un\.org$", re.I), "International"),
     (re.compile(r"nato\.int$|ccdcoe\.org$", re.I), "International"),
@@ -53,7 +56,10 @@ _IO_DOMAIN_PATTERNS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"ats\.aq$", re.I), "International"),  # Antarctic Treaty
     (re.compile(r"nefco\.int$", re.I), "International"),
     (re.compile(r"arcticparl\.org$", re.I), "International"),
-    (re.compile(r"nordefco\.org$", re.I), "International"),  # Nordic defence cooperation
+    (
+        re.compile(r"nordefco\.org$", re.I),
+        "International",
+    ),  # Nordic defence cooperation
     (re.compile(r"norden\.org$", re.I), "International"),
     (re.compile(r"iho\.int$", re.I), "International"),
     (re.compile(r"sdwg\.org$", re.I), "International"),  # Arctic Council WG
@@ -80,7 +86,12 @@ _EXTRA_NATIONAL_DOMAIN_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Japan
     (re.compile(r"nipr\.ac\.jp$|\.ac\.jp$", re.I), "Japan"),
     # EU
-    (re.compile(r"europa\.eu$|ec\.europa\.eu$|eeas\.europa\.eu$|copernicus\.eu$", re.I), "EU"),
+    (
+        re.compile(
+            r"europa\.eu$|ec\.europa\.eu$|eeas\.europa\.eu$|copernicus\.eu$", re.I
+        ),
+        "EU",
+    ),
     # ESA (European, tag as International)
     (re.compile(r"esa\.int$", re.I), "International"),
 ]
@@ -147,10 +158,22 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"new.building.blocks.in.the.north", re.I), "Norway"),
     (re.compile(r"seedvault", re.I), "Norway"),  # Svalbard Global Seed Vault
     # Sweden — FOI (Swedish Defence Research Agency) reports
-    (re.compile(r"\bSweden\b|\bSwedish\b|Ann\s+Linde|Statement.of.Foreign.Policy.20\d{2}", re.I), "Sweden"),
+    (
+        re.compile(
+            r"\bSweden\b|\bSwedish\b|Ann\s+Linde|Statement.of.Foreign.Policy.20\d{2}",
+            re.I,
+        ),
+        "Sweden",
+    ),
     (re.compile(r"FOI-R--\d+--SE", re.I), "Sweden"),  # FOI report IDs
     # Finland — Finnish-language titles
-    (re.compile(r"\bSuomi\b|\bValtioneuvosto\b|Vaarallisimpien|vapauttamisen|edellytykset", re.I), "Finland"),
+    (
+        re.compile(
+            r"\bSuomi\b|\bValtioneuvosto\b|Vaarallisimpien|vapauttamisen|edellytykset",
+            re.I,
+        ),
+        "Finland",
+    ),
     # US
     (
         re.compile(
@@ -168,7 +191,13 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Russia
     (re.compile(r"\bRussia\b|\bRussian\b|\bMoscow\b|\bKremlin\b", re.I), "Russia"),
     # Denmark / Greenland
-    (re.compile(r"\bDenmark\b|\bDanish\b|\bGreenland\b|\bGreenlandic\b|\bNaalakkersuisut\b", re.I), "Denmark"),
+    (
+        re.compile(
+            r"\bDenmark\b|\bDanish\b|\bGreenland\b|\bGreenlandic\b|\bNaalakkersuisut\b",
+            re.I,
+        ),
+        "Denmark",
+    ),
     # Finland
     (re.compile(r"\bFinland\b|\bFinnish\b", re.I), "Finland"),
     # Iceland
@@ -180,7 +209,12 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # UK
     (re.compile(r"\bUnited\s+Kingdom\b|\bBritain\b|\bBritish\b|\bUK\b", re.I), "UK"),
     # EU
-    (re.compile(r"\bEU\s+Arctic\b|\bEuropean\s+Union\b|Joint\s+Communication.*EU", re.I), "EU"),
+    (
+        re.compile(
+            r"\bEU\s+Arctic\b|\bEuropean\s+Union\b|Joint\s+Communication.*EU", re.I
+        ),
+        "EU",
+    ),
     # Japan
     (re.compile(r"\bJapan\b|\bJapanese\b", re.I), "Japan"),
     # South Korea
@@ -220,9 +254,18 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     ),
     # Catch-all filename patterns for local docs
     (re.compile(r"RAND_RR|RAND_RRA", re.I), "US"),  # RAND Corporation → US
-    (re.compile(r"\bCIGI\b", re.I), "Canada"),  # Centre for International Governance Innovation
-    (re.compile(r"arcticnorthernpolicyframework", re.I), "Canada"),  # Canada's Arctic policy
-    (re.compile(r"Basic\s+Act\s+on\s+Ocean\s+Policy", re.I), "Japan"),  # Japan's ocean law
+    (
+        re.compile(r"\bCIGI\b", re.I),
+        "Canada",
+    ),  # Centre for International Governance Innovation
+    (
+        re.compile(r"arcticnorthernpolicyframework", re.I),
+        "Canada",
+    ),  # Canada's Arctic policy
+    (
+        re.compile(r"Basic\s+Act\s+on\s+Ocean\s+Policy", re.I),
+        "Japan",
+    ),  # Japan's ocean law
     # US-specific file patterns
     (re.compile(r"Arctic\s+Transportation", re.I), "US"),  # CMTS Arctic Transportation
     (re.compile(r"Permafrost.*Congress|Report.*Congress.*Permafrost", re.I), "US"),
@@ -233,10 +276,16 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"IAEA|TECDOC|te_\d{3,4}|Pub\d{3,4}_web", re.I), "International"),
     (re.compile(r"\bWMO\b|wmo_\d+", re.I), "International"),
     (re.compile(r"Ilulissat|ilulissat", re.I), "International"),
-    (re.compile(r"Pan.Arctic.*Fisheries|Fisheries.*Governance.*Complex", re.I), "International"),
+    (
+        re.compile(r"Pan.Arctic.*Fisheries|Fisheries.*Governance.*Complex", re.I),
+        "International",
+    ),
     (re.compile(r"WEF_Arctic|World\s+Economic\s+Forum.*Arctic", re.I), "International"),
     (re.compile(r"Polar\s+Record", re.I), "International"),
-    (re.compile(r"Northern.*Sea.*Route.*navigation|ocimf.*northern-sea-route", re.I), "International"),
+    (
+        re.compile(r"Northern.*Sea.*Route.*navigation|ocimf.*northern-sea-route", re.I),
+        "International",
+    ),
     # Country backgrounders from Arctic Institute
     (re.compile(r"\bSingapore\b", re.I), "Singapore"),
     (re.compile(r"\bItaly\b|\bItalian\b", re.I), "Italy"),
@@ -248,15 +297,38 @@ _TITLE_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Misc international
     (re.compile(r"Carnegie\s+Endowment", re.I), "International"),
     (re.compile(r"Tibetan\s+Plateau", re.I), "China"),
-    (re.compile(r"Lloyd.*Arctic.*opening|Arctic.*opening.*Lloyd", re.I), "International"),
+    (
+        re.compile(r"Lloyd.*Arctic.*opening|Arctic.*opening.*Lloyd", re.I),
+        "International",
+    ),
     (re.compile(r"AFRICAN\s+FUTURES|Chaillot\s+Paper", re.I), "EU"),
-    (re.compile(r"Safety.*Shipping.*Review|Commercial.*Safety.*Shipping|Allianz\s+Commercial", re.I), "International"),
+    (
+        re.compile(
+            r"Safety.*Shipping.*Review|Commercial.*Safety.*Shipping|Allianz\s+Commercial",
+            re.I,
+        ),
+        "International",
+    ),
     (re.compile(r"DEVELOPING\s+RENEWABLE.*Arctic|FulbrightArc", re.I), "International"),
-    (re.compile(r"East\s*asian\s*statEs|East\s+Asian.*Arctic\s+Council", re.I), "International"),
-    (re.compile(r"ARC\.final|permafrost\.pdf", re.I), "US"),  # US Arctic Research Commission
-    (re.compile(r"AGREEMENT.*UNREGULATED.*HIGH\s*SEAS|PREV\s*ENT.*UNREGULATED", re.I), "International"),
+    (
+        re.compile(r"East\s*asian\s*statEs|East\s+Asian.*Arctic\s+Council", re.I),
+        "International",
+    ),
+    (
+        re.compile(r"ARC\.final|permafrost\.pdf", re.I),
+        "US",
+    ),  # US Arctic Research Commission
+    (
+        re.compile(
+            r"AGREEMENT.*UNREGULATED.*HIGH\s*SEAS|PREV\s*ENT.*UNREGULATED", re.I
+        ),
+        "International",
+    ),
     (re.compile(r"Impacts.*Thawing.*Permafrost.*Residential|85302\.pdf", re.I), "US"),
-    (re.compile(r"Lindberg.*research.*administrator|27_AY2021_Lindberg", re.I), "Sweden"),
+    (
+        re.compile(r"Lindberg.*research.*administrator|27_AY2021_Lindberg", re.I),
+        "Sweden",
+    ),
 ]
 
 
@@ -286,7 +358,10 @@ def _title_country(title: str, url: str) -> tuple[str | None, str]:
 # Country mention patterns for content scanning — canonical names + demonyms
 _CONTENT_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\b(?:United\s+States|U\.S\.|USA|America(?:n)?)\b", re.I), "US"),
-    (re.compile(r"\b(?:Russia(?:n)?|Moscow|Kremlin|Russian\s+Federation)\b", re.I), "Russia"),
+    (
+        re.compile(r"\b(?:Russia(?:n)?|Moscow|Kremlin|Russian\s+Federation)\b", re.I),
+        "Russia",
+    ),
     (re.compile(r"\b(?:Norway|Norwegian)\b", re.I), "Norway"),
     (re.compile(r"\b(?:Canada|Canadian)\b", re.I), "Canada"),
     (re.compile(r"\b(?:Denmark|Danish|Greenland(?:ic)?|Faroe)\b", re.I), "Denmark"),
@@ -334,7 +409,10 @@ def _content_country(con: sqlite3.Connection, source_id: str) -> tuple[str | Non
     top_country, top_count = counts.most_common(1)[0]
 
     # If dominant country clearly stands out
-    if top_count >= _CONTENT_MIN_MENTIONS and (top_count / total) >= _CONTENT_DOMINANCE_THRESHOLD:
+    if (
+        top_count >= _CONTENT_MIN_MENTIONS
+        and (top_count / total) >= _CONTENT_DOMINANCE_THRESHOLD
+    ):
         return top_country, f"content({top_count}/{total})"
 
     # If it's a multi-country document with no clear dominant, tag as International
@@ -390,7 +468,9 @@ def backfill_country(db_path: str, apply: bool = False, verbose: bool = False):
             assignments.append((sid, country, method))
             continue
 
-        still_unassigned.append({"source_id": sid, "title": title[:100], "url": url[:120]})
+        still_unassigned.append(
+            {"source_id": sid, "title": title[:100], "url": url[:120]}
+        )
 
     # ── Report ──
     assigned_counts: Counter = Counter()
@@ -457,7 +537,9 @@ def backfill_country(db_path: str, apply: bool = False, verbose: bool = False):
         print("  Refreshed subject_countries")
 
         # Count remaining
-        remaining = con.execute("SELECT COUNT(*) FROM sources WHERE country IS NULL OR country = ''").fetchone()[0]
+        remaining = con.execute(
+            "SELECT COUNT(*) FROM sources WHERE country IS NULL OR country = ''"
+        ).fetchone()[0]
         print(f"  Remaining unassigned: {remaining}")
 
         # Show updated distribution
@@ -474,7 +556,9 @@ def backfill_country(db_path: str, apply: bool = False, verbose: bool = False):
             "SELECT COUNT(*) FROM chunks c JOIN sources s ON c.source_id = s.source_id WHERE s.country IS NOT NULL AND s.country != ''"
         ).fetchone()[0]
         total_chunks = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-        print(f"\n  Attributed chunks: {attributed}/{total_chunks} ({100*attributed/total_chunks:.1f}%)")
+        print(
+            f"\n  Attributed chunks: {attributed}/{total_chunks} ({100 * attributed / total_chunks:.1f}%)"
+        )
 
     else:
         print("\n  DRY RUN — use --apply to commit changes")
@@ -485,7 +569,10 @@ def backfill_country(db_path: str, apply: bool = False, verbose: bool = False):
 def _refresh_subject_countries(con: sqlite3.Connection, source_ids: list[str]):
     """Re-derive subject_countries for the given sources using title+url+country."""
     for sid in source_ids:
-        row = con.execute("SELECT title, canonical_url, country FROM sources WHERE source_id = ?", (sid,)).fetchone()
+        row = con.execute(
+            "SELECT title, canonical_url, country FROM sources WHERE source_id = ?",
+            (sid,),
+        ).fetchone()
         if not row:
             continue
         title = row["title"] or ""
@@ -512,8 +599,12 @@ def _refresh_subject_countries(con: sqlite3.Connection, source_ids: list[str]):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Backfill country for unassigned sources")
-    parser.add_argument("--apply", action="store_true", help="Commit changes (default: dry-run)")
+    parser = argparse.ArgumentParser(
+        description="Backfill country for unassigned sources"
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="Commit changes (default: dry-run)"
+    )
     parser.add_argument("--verbose", action="store_true", help="Show all assignments")
     parser.add_argument("--db", default=CURATED_DB_PATH, help="Path to curated.db")
     args = parser.parse_args()

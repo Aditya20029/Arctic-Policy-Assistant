@@ -25,7 +25,12 @@ class GraphNode:
     metadata: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "type": self.type, "label": self.label, "metadata": self.metadata}
+        return {
+            "id": self.id,
+            "type": self.type,
+            "label": self.label,
+            "metadata": self.metadata,
+        }
 
 
 @dataclass
@@ -60,7 +65,9 @@ class TreatyGraph:
         }
 
 
-def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | None = None) -> TreatyGraph:
+def build_treaty_graph(
+    db_path: str | None = None, country_filter: list[str] | None = None
+) -> TreatyGraph:
     """Build the treaty knowledge graph from DB tables.
 
     Nodes: treaties (from sources.instrument), countries, agencies
@@ -98,18 +105,26 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
                     id=f"treaty:{inst}",
                     type="treaty",
                     label=inst,
-                    metadata={"authority_tier": r["authority_tier"], "doc_type": r["doc_type"], "title": r["title"]},
+                    metadata={
+                        "authority_tier": r["authority_tier"],
+                        "doc_type": r["doc_type"],
+                        "title": r["title"],
+                    },
                 )
             country = r["country"]
             if country and (not country_filter or country in country_filter):
                 if country not in country_nodes:
-                    country_nodes[country] = GraphNode(id=f"country:{country}", type="country", label=country)
+                    country_nodes[country] = GraphNode(
+                        id=f"country:{country}", type="country", label=country
+                    )
     except Exception as e:
         log.warning("treaty_graph: sources query failed: %s", e)
 
     # 2. Extract signatory relationships
     try:
-        sig_rows = con.execute("SELECT instrument, country, status, date, notes FROM treaty_signatories").fetchall()
+        sig_rows = con.execute(
+            "SELECT instrument, country, status, date, notes FROM treaty_signatories"
+        ).fetchall()
 
         for sr in sig_rows:
             country = sr["country"]
@@ -117,9 +132,13 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
             if country_filter and country not in country_filter:
                 continue
             if country not in country_nodes:
-                country_nodes[country] = GraphNode(id=f"country:{country}", type="country", label=country)
+                country_nodes[country] = GraphNode(
+                    id=f"country:{country}", type="country", label=country
+                )
             if inst not in treaty_nodes:
-                treaty_nodes[inst] = GraphNode(id=f"treaty:{inst}", type="treaty", label=inst)
+                treaty_nodes[inst] = GraphNode(
+                    id=f"treaty:{inst}", type="treaty", label=inst
+                )
 
             graph.edges.append(
                 GraphEdge(
@@ -127,11 +146,17 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
                     target=f"treaty:{inst}",
                     type="signatory",
                     label=sr["status"] or "party",
-                    metadata={"date": sr["date"], "notes": sr["notes"], "status": sr["status"]},
+                    metadata={
+                        "date": sr["date"],
+                        "notes": sr["notes"],
+                        "status": sr["status"],
+                    },
                 )
             )
     except Exception as e:
-        log.debug("treaty_graph: signatories query skipped (table may not exist): %s", e)
+        log.debug(
+            "treaty_graph: signatories query skipped (table may not exist): %s", e
+        )
 
     # 3. Extract obligations from objectives table
     try:
@@ -161,7 +186,9 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
             source_id = obj["source_id"]
 
             if country not in country_nodes:
-                country_nodes[country] = GraphNode(id=f"country:{country}", type="country", label=country)
+                country_nodes[country] = GraphNode(
+                    id=f"country:{country}", type="country", label=country
+                )
 
             agency_key = f"{country}:{agency}"
             if agency_key not in agency_nodes:
@@ -189,8 +216,13 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
                         source=f"agency:{agency_key}",
                         target=f"treaty:{inst}",
                         type="obligation",
-                        label=obj["objective_text"][:80] if obj["objective_text"] else "",
-                        metadata={"source_id": source_id, "full_text": obj["objective_text"][:200]},
+                        label=obj["objective_text"][:80]
+                        if obj["objective_text"]
+                        else "",
+                        metadata={
+                            "source_id": source_id,
+                            "full_text": obj["objective_text"][:200],
+                        },
                     )
                 )
                 obligation_count += 1
@@ -210,7 +242,9 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
                 continue
             for c in (ca, cb):
                 if c not in country_nodes:
-                    country_nodes[c] = GraphNode(id=f"country:{c}", type="country", label=c)
+                    country_nodes[c] = GraphNode(
+                        id=f"country:{c}", type="country", label=c
+                    )
             graph.edges.append(
                 GraphEdge(
                     source=f"country:{ca}",
@@ -223,7 +257,11 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
         log.debug("treaty_graph: relationships query skipped: %s", e)
 
     # Assemble nodes
-    graph.nodes = list(treaty_nodes.values()) + list(country_nodes.values()) + list(agency_nodes.values())
+    graph.nodes = (
+        list(treaty_nodes.values())
+        + list(country_nodes.values())
+        + list(agency_nodes.values())
+    )
 
     # Compute stats
     graph.stats = {
@@ -232,7 +270,9 @@ def build_treaty_graph(db_path: str | None = None, country_filter: list[str] | N
         "agencies": len(agency_nodes),
         "signatory_edges": sum(1 for e in graph.edges if e.type == "signatory"),
         "obligation_edges": sum(1 for e in graph.edges if e.type == "obligation"),
-        "relationship_edges": sum(1 for e in graph.edges if e.type in ("ally", "opponent", "relationship")),
+        "relationship_edges": sum(
+            1 for e in graph.edges if e.type in ("ally", "opponent", "relationship")
+        ),
         "total_nodes": len(graph.nodes),
         "total_edges": len(graph.edges),
     }

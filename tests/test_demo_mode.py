@@ -7,10 +7,9 @@ Validates:
 - Cache miss returns None
 - Cache handles whitespace normalization
 """
-import json
+
 import os
 import tempfile
-import pytest
 
 # Patch DEMO_RUNS_PATH before importing
 _tmpdir = tempfile.mkdtemp()

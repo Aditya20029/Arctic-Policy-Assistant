@@ -2,6 +2,7 @@
 """
 Extract URLs from DOCX files (both hyperlinks and plain text URLs).
 """
+
 import re
 import csv
 from docx import Document
@@ -57,7 +58,9 @@ if __name__ == "__main__":
     output = []
     for url in sorted(urls):
         domain = urlparse(url).netloc
-        output.append({"canonical_url": normalize_url(url), "title": "", "tier": "tier-1"})
+        output.append(
+            {"canonical_url": normalize_url(url), "title": "", "tier": "tier-1"}
+        )
 
     if output:
         with open("data/extracted_urls.csv", "w", newline="", encoding="utf-8") as f:

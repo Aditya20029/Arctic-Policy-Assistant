@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fire 6 queries at /scenario/analyze with different scopes and print results."""
+
 import sys
 import time
 import httpx
@@ -89,9 +90,17 @@ def fmt_scorecard(sc):
                 if (
                     isinstance(v, bool)
                     and v is True
-                    and k in ("no_primary_authority_policy_applied", "claim_audit_unsupported_bluf")
+                    and k
+                    in (
+                        "no_primary_authority_policy_applied",
+                        "claim_audit_unsupported_bluf",
+                    )
                 )
-                or (isinstance(v, (int, float)) and v > 0 and k not in ("primary_authority_present",))
+                or (
+                    isinstance(v, (int, float))
+                    and v > 0
+                    and k not in ("primary_authority_present",)
+                )
                 or (k == "primary_authority_present" and v is False)
                 else ""
             )
@@ -99,7 +108,7 @@ def fmt_scorecard(sc):
     mix = sc.get("authority_mix", {})
     if mix:
         lines.append(
-            f"    {'Authority mix':<28} T1={mix.get('tier1',0)}  T2={mix.get('tier2',0)}  T3={mix.get('tier3',0)}"
+            f"    {'Authority mix':<28} T1={mix.get('tier1', 0)}  T2={mix.get('tier2', 0)}  T3={mix.get('tier3', 0)}"
         )
     return "\n".join(lines)
 
@@ -107,9 +116,9 @@ def fmt_scorecard(sc):
 def main():
     results = []
     for i, q in enumerate(QUERIES):
-        print(f"\n{'='*72}")
+        print(f"\n{'=' * 72}")
         print(f"  {q['label']}")
-        print(f"{'='*72}")
+        print(f"{'=' * 72}")
         print(f"  Text: {q['payload']['scenario_text'][:100]}...")
         print(
             f"  Web: {q['payload'].get('use_web', True)}  DAPSE: {q['payload'].get('dapse_mode', False)}  Persona: {q['payload'].get('persona', 'commander')}"
@@ -118,19 +127,25 @@ def main():
 
         t0 = time.time()
         try:
-            resp = httpx.post(f"{BASE}/scenario/analyze", json=q["payload"], timeout=300)
+            resp = httpx.post(
+                f"{BASE}/scenario/analyze", json=q["payload"], timeout=300
+            )
             elapsed = time.time() - t0
 
             if resp.status_code != 200:
                 print(f"  ✗ HTTP {resp.status_code}: {resp.text[:200]}")
-                results.append({"label": q["label"], "status": "ERROR", "http": resp.status_code})
+                results.append(
+                    {"label": q["label"], "status": "ERROR", "http": resp.status_code}
+                )
                 continue
 
             data = resp.json()
         except Exception as e:
             elapsed = time.time() - t0
             print(f"  ✗ Exception: {e}")
-            results.append({"label": q["label"], "status": "EXCEPTION", "error": str(e)})
+            results.append(
+                {"label": q["label"], "status": "EXCEPTION", "error": str(e)}
+            )
             continue
 
         verdict = data.get("verdict", "—")
@@ -161,7 +176,9 @@ def main():
         ret_ms = diag.get("retrieval_ms", "—")
         eval_ms = diag.get("eval_ms", "—")
         compose_ms = diag.get("compose_ms", "—")
-        print(f"  Timing:      total={total_ms}ms  retrieval={ret_ms}ms  eval={eval_ms}ms  compose={compose_ms}ms")
+        print(
+            f"  Timing:      total={total_ms}ms  retrieval={ret_ms}ms  eval={eval_ms}ms  compose={compose_ms}ms"
+        )
         print(f"  Eval:        batches={obj_batches}  token_budget={eval_budget}")
 
         results.append(
@@ -181,17 +198,21 @@ def main():
         )
 
     # Summary table
-    print(f"\n\n{'='*72}")
+    print(f"\n\n{'=' * 72}")
     print("  SUMMARY")
-    print(f"{'='*72}")
-    print(f"  {'Query':<50} {'Status':<8} {'Time':>6} {'Verd':>6} {'Conf':>6} {'PriAuth':>8} {'T3Cap':>6} {'Clean':>6}")
-    print(f"  {'-'*50} {'-'*8} {'-'*6} {'-'*6} {'-'*6} {'-'*8} {'-'*6} {'-'*6}")
+    print(f"{'=' * 72}")
+    print(
+        f"  {'Query':<50} {'Status':<8} {'Time':>6} {'Verd':>6} {'Conf':>6} {'PriAuth':>8} {'T3Cap':>6} {'Clean':>6}"
+    )
+    print(
+        f"  {'-' * 50} {'-' * 8} {'-' * 6} {'-' * 6} {'-' * 6} {'-' * 8} {'-' * 6} {'-' * 6}"
+    )
     for r in results:
         if r["status"] != "OK":
             print(f"  {r['label']:<50} {r['status']:<8}")
             continue
         print(
-            f"  {r['label']:<50} {'OK':<8} {r['elapsed']:>5.1f}s {str(r['verdict'])[:6]:>6} {str(r['confidence'])[:6]:>6} {str(r.get('primary_authority','—')):>8} {r.get('tier3_caps',0):>6} {'✓' if r.get('scorecard_clean') else '⚠':>6}"
+            f"  {r['label']:<50} {'OK':<8} {r['elapsed']:>5.1f}s {str(r['verdict'])[:6]:>6} {str(r['confidence'])[:6]:>6} {str(r.get('primary_authority', '—')):>8} {r.get('tier3_caps', 0):>6} {'✓' if r.get('scorecard_clean') else '⚠':>6}"
         )
     print()
 

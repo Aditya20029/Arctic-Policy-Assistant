@@ -45,6 +45,7 @@ interface ArcticMapProps {
   conflicts?: { country_a: string; country_b: string; severity?: string }[];
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export default function ArcticMap({ countries, actions = [], violations = {}, riskScore = 0, conflicts = [] }: ArcticMapProps) {
   const violCountries = new Set(Object.keys(violations).filter((k) => (violations[k]?.length || 0) > 0));
 

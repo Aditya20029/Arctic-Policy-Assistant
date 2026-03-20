@@ -1,5 +1,5 @@
 """Tests for auto-thesaurus extraction from corpus text."""
-import pytest
+
 from scripts.build_auto_thesaurus import extract_acronyms_from_text, _stopword_ratio
 
 

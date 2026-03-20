@@ -5,12 +5,17 @@ import os
 
 
 def inspect(path, label):
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print(f"  {label}: {path}")
-    print(f"  Size: {os.path.getsize(path)/1024/1024:.1f} MB")
-    print(f"{'='*50}")
+    print(f"  Size: {os.path.getsize(path) / 1024 / 1024:.1f} MB")
+    print(f"{'=' * 50}")
     con = sqlite3.connect(path)
-    tables = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+    tables = [
+        r[0]
+        for r in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    ]
     for t in sorted(tables):
         try:
             c = con.execute(f"SELECT COUNT(*) FROM [{t}]").fetchone()[0]

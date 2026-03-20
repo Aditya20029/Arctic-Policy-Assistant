@@ -105,7 +105,9 @@ def segment_document(text: str, doc_title: str = "") -> list[Section]:
         if heading_info is not None:
             # Save current section if it has content
             body = "\n".join(current_lines).strip()
-            if body or sections:  # Don't create empty leading section unless we already have sections
+            if (
+                body or sections
+            ):  # Don't create empty leading section unless we already have sections
                 sections.append(
                     Section(
                         heading=current_heading,
@@ -119,7 +121,9 @@ def segment_document(text: str, doc_title: str = "") -> list[Section]:
             # Start new section
             _level, heading_text = heading_info
             current_heading = heading_text
-            current_path = f"{doc_title} > {heading_text}" if doc_title else heading_text
+            current_path = (
+                f"{doc_title} > {heading_text}" if doc_title else heading_text
+            )
             current_lines = []
         else:
             current_lines.append(line)

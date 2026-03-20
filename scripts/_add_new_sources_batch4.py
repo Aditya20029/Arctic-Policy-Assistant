@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Add batch-4 source URLs — remaining LOW priority gaps.
 
-  1. Arctic health & pandemic preparedness
-  2. Space, satellite & remote sensing
-  3. Maritime insurance depth
-  4. US presidential executive orders & NSPMs
-  5. Academic legal foundations
-  6. Antarctic Treaty comparison
-  7. Emerging topics (methane, CCS, wildfire, dual-use stations, AC reform, Greenland independence)
-  8. Subsea cables (EU/NATO policy supplement)
-  9. Arctic search & rescue (SAR agreements)
-  10. Nuclear safety & environmental remediation (Kola)
+1. Arctic health & pandemic preparedness
+2. Space, satellite & remote sensing
+3. Maritime insurance depth
+4. US presidential executive orders & NSPMs
+5. Academic legal foundations
+6. Antarctic Treaty comparison
+7. Emerging topics (methane, CCS, wildfire, dual-use stations, AC reform, Greenland independence)
+8. Subsea cables (EU/NATO policy supplement)
+9. Arctic search & rescue (SAR agreements)
+10. Nuclear safety & environmental remediation (Kola)
 """
+
 import csv
 import yaml
 from pathlib import Path

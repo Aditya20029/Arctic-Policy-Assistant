@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Network, ZoomIn, ZoomOut, RotateCcw, Info, X } from "lucide-react";
+import { Network, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import type { ClaimGroundingSummary, EvidenceAssertionSummary, StructuredFinding } from "@/lib/api";
 
 /* ── Types ──────────────────────────────────────────────── */
@@ -200,7 +200,8 @@ export default function EvidenceGraph({
     };
     animRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(animRef.current);
-  }, []); // run once
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // run once — intentionally empty deps to avoid re-triggering animation
 
   const resetLayout = () => {
     const W = 600, H = 400;

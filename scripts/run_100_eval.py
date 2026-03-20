@@ -8,6 +8,7 @@ Outputs:
 Usage:
     python scripts/run_100_eval.py
 """
+
 import json
 import os
 import statistics
@@ -57,7 +58,9 @@ def run_scenario(scenario: dict, timeout: int = 300) -> dict:
         # Extract metrics
         report = data.get("report", {})
         assessments = data.get("assessments", [])
-        _violations = [a for a in assessments if a.get("impact") in ("CONFLICT", "SATISFIED")]  # noqa: F841
+        _violations = [
+            a for a in assessments if a.get("impact") in ("CONFLICT", "SATISFIED")
+        ]  # noqa: F841
         sources = data.get("sources", [])
         diagnostics = data.get("diagnostics", {})
         parsed = data.get("parsed", {})
@@ -74,13 +77,23 @@ def run_scenario(scenario: dict, timeout: int = 300) -> dict:
             "has_cross_country": bool(report.get("cross_country_impacts")),
             # Assessment metrics
             "total_assessments": len(assessments),
-            "satisfied_count": sum(1 for a in assessments if a.get("impact") == "SATISFIED"),
-            "conflict_count": sum(1 for a in assessments if a.get("impact") == "CONFLICT"),
-            "not_relevant_count": sum(1 for a in assessments if a.get("impact") == "NOT_RELEVANT"),
-            "insufficient_count": sum(1 for a in assessments if a.get("impact") == "INSUFFICIENT_EVIDENCE"),
+            "satisfied_count": sum(
+                1 for a in assessments if a.get("impact") == "SATISFIED"
+            ),
+            "conflict_count": sum(
+                1 for a in assessments if a.get("impact") == "CONFLICT"
+            ),
+            "not_relevant_count": sum(
+                1 for a in assessments if a.get("impact") == "NOT_RELEVANT"
+            ),
+            "insufficient_count": sum(
+                1 for a in assessments if a.get("impact") == "INSUFFICIENT_EVIDENCE"
+            ),
             # Source diversity
             "source_count": len(sources),
-            "unique_countries_in_sources": len(set(s.get("country", "") for s in sources if s.get("country"))),
+            "unique_countries_in_sources": len(
+                set(s.get("country", "") for s in sources if s.get("country"))
+            ),
             # Parsed scenario
             "parsed_actions": len(parsed.get("actions", [])),
             "parsed_countries": parsed.get("countries", []),
@@ -92,7 +105,12 @@ def run_scenario(scenario: dict, timeout: int = 300) -> dict:
     except requests.Timeout:
         return {"id": sid, "status": "TIMEOUT", "elapsed_s": round(time.time() - t0, 2)}
     except Exception as e:
-        return {"id": sid, "status": "ERROR", "elapsed_s": round(time.time() - t0, 2), "error": str(e)[:300]}
+        return {
+            "id": sid,
+            "status": "ERROR",
+            "elapsed_s": round(time.time() - t0, 2),
+            "error": str(e)[:300],
+        }
 
 
 def main():
@@ -106,7 +124,7 @@ def main():
     ok_count = 0
     with open(RESULTS_FILE, "w") as out:
         for i, sc in enumerate(scenarios):
-            print(f"  [{i+1:3d}/100] Q{sc['id']:3d} ...", end="", flush=True)
+            print(f"  [{i + 1:3d}/100] Q{sc['id']:3d} ...", end="", flush=True)
             result = run_scenario(sc)
             results.append(result)
             out.write(json.dumps(result) + "\n")
@@ -145,26 +163,46 @@ def main():
         },
         "report_quality": {
             "has_executive_summary_pct": round(
-                sum(1 for r in ok_results if r["has_executive_summary"]) / max(len(ok_results), 1) * 100, 1
+                sum(1 for r in ok_results if r["has_executive_summary"])
+                / max(len(ok_results), 1)
+                * 100,
+                1,
             ),
-            "avg_summary_length": round(statistics.mean(summary_lens), 0) if summary_lens else 0,
+            "avg_summary_length": round(statistics.mean(summary_lens), 0)
+            if summary_lens
+            else 0,
             "has_cross_country_pct": round(
-                sum(1 for r in ok_results if r["has_cross_country"]) / max(len(ok_results), 1) * 100, 1
+                sum(1 for r in ok_results if r["has_cross_country"])
+                / max(len(ok_results), 1)
+                * 100,
+                1,
             ),
             "avg_key_findings": (
-                round(statistics.mean([r["key_findings_count"] for r in ok_results]), 1) if ok_results else 0
+                round(statistics.mean([r["key_findings_count"] for r in ok_results]), 1)
+                if ok_results
+                else 0
             ),
         },
         "assessments": {
-            "avg_total": round(statistics.mean(assessment_counts), 1) if assessment_counts else 0,
-            "avg_satisfied": round(statistics.mean(satisfied_counts), 1) if satisfied_counts else 0,
-            "avg_conflict": round(statistics.mean(conflict_counts), 1) if conflict_counts else 0,
+            "avg_total": round(statistics.mean(assessment_counts), 1)
+            if assessment_counts
+            else 0,
+            "avg_satisfied": round(statistics.mean(satisfied_counts), 1)
+            if satisfied_counts
+            else 0,
+            "avg_conflict": round(statistics.mean(conflict_counts), 1)
+            if conflict_counts
+            else 0,
             "total_satisfied": sum(satisfied_counts),
             "total_conflict": sum(conflict_counts),
         },
         "sources": {
-            "avg_per_query": round(statistics.mean(source_counts), 1) if source_counts else 0,
-            "avg_unique_countries": round(statistics.mean(country_counts), 1) if country_counts else 0,
+            "avg_per_query": round(statistics.mean(source_counts), 1)
+            if source_counts
+            else 0,
+            "avg_unique_countries": round(statistics.mean(country_counts), 1)
+            if country_counts
+            else 0,
         },
     }
 

@@ -14,6 +14,7 @@ Tests 20 queries across multiple dimensions:
 Captures: response time, answer length, citation count, source diversity,
 confidence indicators, and qualitative assessment.
 """
+
 import json
 import logging
 import time
@@ -52,7 +53,13 @@ QUERIES = [
         "dim": "Factual Recall",
         "question": "What is the IMO Polar Code and when did it enter into force?",
         "expected_keywords": [
-            ["2017", "January 2017", "1 January", "entered into force", "entry into force"],
+            [
+                "2017",
+                "January 2017",
+                "1 January",
+                "entered into force",
+                "entry into force",
+            ],
             "Polar Code",
             ["SOLAS", "safety of life", "safety standards"],
             "safety",
@@ -65,8 +72,21 @@ QUERIES = [
         "question": "Compare the Arctic strategies of Russia, Canada, and Norway. What are the key differences in their approaches to resource development?",
         "expected_keywords": [
             "Northern Sea Route",
-            ["Northwest Passage", "NWP", "Canadian Arctic waters", "internal waters", "Canadian sovereignty"],
-            ["continental shelf", "shelf claim", "seabed", "offshore", "oil and gas", "hydrocarbon"],
+            [
+                "Northwest Passage",
+                "NWP",
+                "Canadian Arctic waters",
+                "internal waters",
+                "Canadian sovereignty",
+            ],
+            [
+                "continental shelf",
+                "shelf claim",
+                "seabed",
+                "offshore",
+                "oil and gas",
+                "hydrocarbon",
+            ],
         ],
     },
     {
@@ -97,7 +117,12 @@ QUERIES = [
         "dim": "Temporal",
         "question": "Trace the evolution of US Arctic policy from the Bush-era NSPD-66 through Obama, Trump, and Biden administrations.",
         "expected_keywords": [
-            ["NSPD-66", "NSPD 66", "Presidential Directive", "Homeland Security Presidential Directive"],
+            [
+                "NSPD-66",
+                "NSPD 66",
+                "Presidential Directive",
+                "Homeland Security Presidential Directive",
+            ],
             ["executive order", "presidential", "national strategy"],
             "strategy",
         ],
@@ -107,7 +132,12 @@ QUERIES = [
         "id": "Q07",
         "dim": "Legal",
         "question": "Explain the legal dispute over the Northwest Passage: Canada's internal waters claim vs the US position on international straits.",
-        "expected_keywords": ["internal waters", "international strait", "UNCLOS", "transit passage"],
+        "expected_keywords": [
+            "internal waters",
+            "international strait",
+            "UNCLOS",
+            "transit passage",
+        ],
     },
     {
         "id": "Q08",
@@ -126,7 +156,12 @@ QUERIES = [
         "question": "What is UNCLOS Article 234 and how does it apply to Arctic shipping regulation?",
         "expected_keywords": [
             ["ice-covered areas", "ice-covered", "ice covered", "ice-covered waters"],
-            ["pollution", "environmental protection", "marine environment", "pollution prevention"],
+            [
+                "pollution",
+                "environmental protection",
+                "marine environment",
+                "pollution prevention",
+            ],
             "234",
             ["coastal state", "coastal State", "littoral", "coastal"],
         ],
@@ -138,7 +173,12 @@ QUERIES = [
         "question": "What are the environmental and policy implications of deep-sea mining in Arctic waters?",
         "expected_keywords": [
             ["seabed", "sea-bed", "deep-sea", "deep sea"],
-            ["ISA", "International Seabed Authority", "seabed authority", "UNCLOS Part XI"],
+            [
+                "ISA",
+                "International Seabed Authority",
+                "seabed authority",
+                "UNCLOS Part XI",
+            ],
             ["mineral", "mining", "extraction"],
             "environmental",
         ],
@@ -160,7 +200,14 @@ QUERIES = [
         "expected_keywords": [
             "methane",
             "permafrost",
-            ["tipping point", "tipping element", "threshold", "irreversible", "feedback loop", "cascading"],
+            [
+                "tipping point",
+                "tipping element",
+                "threshold",
+                "irreversible",
+                "feedback loop",
+                "cascading",
+            ],
             ["greenhouse", "warming", "climate change"],
         ],
     },
@@ -242,7 +289,12 @@ QUERIES = [
             ["Spitsbergen", "Svalbard Treaty", "1920 treaty"],
             "1920",
             ["equal rights", "non-discriminatory", "equal access"],
-            ["fisheries protection zone", "fisheries", "fishing rights", "maritime zone"],
+            [
+                "fisheries protection zone",
+                "fisheries",
+                "fishing rights",
+                "maritime zone",
+            ],
         ],
     },
     # ── DIMENSION 10: CROSS-CUTTING / COMPLEX ──
@@ -268,7 +320,9 @@ def evaluate_query(q: dict, max_retries: int = 2) -> dict:
         if result["status"] == "OK":
             return result
         if attempt < max_retries:
-            print(f"    ⟳ Retry {attempt+1}/{max_retries} (got {result['status']})...")
+            print(
+                f"    ⟳ Retry {attempt + 1}/{max_retries} (got {result['status']})..."
+            )
             time.sleep(3)
     return result  # return last attempt
 
@@ -313,8 +367,14 @@ def _evaluate_query_once(q: dict) -> dict:
                 return f"[{'|'.join(kw_entry)}]"
             return kw_entry
 
-        keyword_hits = [kw for kw in q.get("expected_keywords", []) if _kw_match(kw, answer_lower)]
-        keyword_coverage = len(keyword_hits) / len(q["expected_keywords"]) if q["expected_keywords"] else 1.0
+        keyword_hits = [
+            kw for kw in q.get("expected_keywords", []) if _kw_match(kw, answer_lower)
+        ]
+        keyword_coverage = (
+            len(keyword_hits) / len(q["expected_keywords"])
+            if q["expected_keywords"]
+            else 1.0
+        )
 
         # Extract unique source domains
         source_domains = set()
@@ -351,7 +411,11 @@ def _evaluate_query_once(q: dict) -> dict:
             "keyword_total": len(q["expected_keywords"]),
             "keyword_coverage": round(keyword_coverage * 100),
             "keywords_found": [_kw_label(kw) for kw in keyword_hits],
-            "keywords_missed": [_kw_label(kw) for kw in q["expected_keywords"] if not _kw_match(kw, answer_lower)],
+            "keywords_missed": [
+                _kw_label(kw)
+                for kw in q["expected_keywords"]
+                if not _kw_match(kw, answer_lower)
+            ],
             "answer_preview": answer[:300].replace("\n", " "),
             # Diagnostics
             "retrieval_mode": retrieval_mode,
@@ -424,9 +488,15 @@ def print_report(results: list):
     print("  AGGREGATE METRICS")
     print("=" * 90)
 
-    print(f"\n  Success Rate:        {len(ok_results)}/{len(results)} ({100*len(ok_results)//len(results)}%)")
-    print(f"  Timeouts:            {sum(1 for r in results if r['status'] == 'TIMEOUT')}")
-    print(f"  Errors:              {sum(1 for r in results if r['status'] in ('ERROR', 'EXCEPTION'))}")
+    print(
+        f"\n  Success Rate:        {len(ok_results)}/{len(results)} ({100 * len(ok_results) // len(results)}%)"
+    )
+    print(
+        f"  Timeouts:            {sum(1 for r in results if r['status'] == 'TIMEOUT')}"
+    )
+    print(
+        f"  Errors:              {sum(1 for r in results if r['status'] in ('ERROR', 'EXCEPTION'))}"
+    )
 
     print("\n  ── Response Time ──")
     print(f"  Mean:                {statistics.mean(times):.1f}s")
@@ -434,14 +504,16 @@ def print_report(results: list):
     print(f"  Min / Max:           {min(times):.1f}s / {max(times):.1f}s")
     if len(times) > 1:
         print(f"  Std Dev:             {statistics.stdev(times):.1f}s")
-    print(f"  P90:                 {sorted(times)[int(len(times)*0.9)]:.1f}s")
+    print(f"  P90:                 {sorted(times)[int(len(times) * 0.9)]:.1f}s")
 
     print("\n  ── Answer Quality ──")
     print(f"  Mean word count:     {statistics.mean(words):.0f}")
     print(f"  Min / Max words:     {min(words)} / {max(words)}")
     print(f"  Mean keyword cov:    {statistics.mean(kw_covs):.0f}%")
     print(f"  Queries ≥75% KW:     {sum(1 for k in kw_covs if k >= 75)}/{len(kw_covs)}")
-    print(f"  Queries 100% KW:     {sum(1 for k in kw_covs if k >= 100)}/{len(kw_covs)}")
+    print(
+        f"  Queries 100% KW:     {sum(1 for k in kw_covs if k >= 100)}/{len(kw_covs)}"
+    )
 
     cites = [r.get("citations_count", r.get("source_count", 0)) for r in ok_results]
     chunks_final = [r.get("curated_chunks_final", 0) for r in ok_results]
@@ -474,8 +546,10 @@ def print_report(results: list):
     for r in ok_results:
         dims.setdefault(r["dim"], []).append(r)
 
-    print(f"  {'Dimension':<14} {'Avg Time':>9} {'Avg Words':>10} {'Avg KW%':>8} {'Avg Srcs':>9}")
-    print(f"  {'-'*54}")
+    print(
+        f"  {'Dimension':<14} {'Avg Time':>9} {'Avg Words':>10} {'Avg KW%':>8} {'Avg Srcs':>9}"
+    )
+    print(f"  {'-' * 54}")
     for dim, rs in sorted(dims.items()):
         avg_t = statistics.mean([r["elapsed_s"] for r in rs])
         avg_w = statistics.mean([r["answer_words"] for r in rs])
@@ -533,7 +607,9 @@ def main():
 
     results = []
     for i, q in enumerate(QUERIES):
-        print(f"\n[{i+1}/{len(QUERIES)}] {q['id']} ({q['dim']}): {q['question'][:60]}...")
+        print(
+            f"\n[{i + 1}/{len(QUERIES)}] {q['id']} ({q['dim']}): {q['question'][:60]}..."
+        )
         result = evaluate_query(q)
         results.append(result)
         status_icon = "✓" if result["status"] == "OK" else "✗"

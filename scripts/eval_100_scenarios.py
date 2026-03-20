@@ -25,6 +25,7 @@ To run eval-marked pytest tests (if any exist):
     python -m pytest -m eval --tb=short
 ────────────────────────────────────────────────────────────────────────────
 """
+
 import argparse
 import asyncio
 import json
@@ -193,13 +194,28 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
         if country not in agency_data:
             agency_data[country] = {}
         if agency not in agency_data[country]:
-            agency_data[country][agency] = {"satisfied": 0, "not_satisfied": 0, "total_objectives": 0}
+            agency_data[country][agency] = {
+                "satisfied": 0,
+                "not_satisfied": 0,
+                "total_objectives": 0,
+            }
         agency_data[country][agency]["total_objectives"] += 1
         # satisfaction_level or alignment
         alignment = a.get("alignment", a.get("satisfaction_level", ""))
-        if alignment in ("satisfied", "aligned", "strongly_aligned", "partially_aligned"):
+        if alignment in (
+            "satisfied",
+            "aligned",
+            "strongly_aligned",
+            "partially_aligned",
+        ):
             agency_data[country][agency]["satisfied"] += 1
-        elif alignment in ("not_satisfied", "opposed", "strongly_opposed", "partially_opposed", "misaligned"):
+        elif alignment in (
+            "not_satisfied",
+            "opposed",
+            "strongly_opposed",
+            "partially_opposed",
+            "misaligned",
+        ):
             agency_data[country][agency]["not_satisfied"] += 1
 
     country_obj_counts = {}
@@ -256,13 +272,25 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
 
     # Fairness
     fairness = resp.get("comparison_fairness", {})
-    fairness_score = fairness.get("fairness_score") if isinstance(fairness, dict) else None
-    fairness_imbalances = fairness.get("imbalances", []) if isinstance(fairness, dict) else []
+    fairness_score = (
+        fairness.get("fairness_score") if isinstance(fairness, dict) else None
+    )
+    fairness_imbalances = (
+        fairness.get("imbalances", []) if isinstance(fairness, dict) else []
+    )
 
     # Abstention
     abstention_decisions = resp.get("abstention_decisions", [])
-    abstention_triggered = sum(1 for a in abstention_decisions if isinstance(a, dict) and a.get("level") == "ABSTAIN")
-    hedge_triggered = sum(1 for a in abstention_decisions if isinstance(a, dict) and a.get("level") == "HEDGE")
+    abstention_triggered = sum(
+        1
+        for a in abstention_decisions
+        if isinstance(a, dict) and a.get("level") == "ABSTAIN"
+    )
+    hedge_triggered = sum(
+        1
+        for a in abstention_decisions
+        if isinstance(a, dict) and a.get("level") == "HEDGE"
+    )
 
     # Trust summary
     trust_summary = resp.get("trust_summary", {})
@@ -334,7 +362,9 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
         "fairness": {
             "score": fairness_score,
             "n_imbalances": len(fairness_imbalances),
-            "countries_analyzed": fairness.get("countries_analyzed", []) if isinstance(fairness, dict) else [],
+            "countries_analyzed": fairness.get("countries_analyzed", [])
+            if isinstance(fairness, dict)
+            else [],
         },
         "abstention": {
             "total_decisions": len(abstention_decisions),
@@ -350,7 +380,9 @@ def _extract_metrics(idx: int, scenario: str, resp: dict, elapsed_s: float) -> d
             "edges": policy_graph.get("edge_count", 0),
         },
         "calibration": calibration,
-        "violations": {c: len(v) if isinstance(v, list) else 0 for c, v in violations.items()},
+        "violations": {
+            c: len(v) if isinstance(v, list) else 0 for c, v in violations.items()
+        },
         "n_conflicts": len(structured_conflicts),
         "n_policy_gaps": len(policy_gaps),
     }
@@ -362,7 +394,11 @@ async def run_single(client: httpx.AsyncClient, idx: int, scenario: str) -> dict
     try:
         resp = await client.post(
             f"{BASE_URL}/scenario/analyze",
-            json={"scenario_text": scenario, "use_web": False, "include_evidence": False},
+            json={
+                "scenario_text": scenario,
+                "use_web": False,
+                "include_evidence": False,
+            },
             timeout=300.0,  # 5 min per scenario
         )
         elapsed = time.time() - t0
@@ -432,7 +468,9 @@ def _build_summary(results: list[dict]) -> dict:
             "total": len(results),
             "successes": 0,
             "errors": len(errors),
-            "error_details": [{"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors],
+            "error_details": [
+                {"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors
+            ],
         }
 
     n = len(successes)
@@ -488,16 +526,27 @@ def _build_summary(results: list[dict]) -> dict:
     for r in successes:
         for c, cdata in r.get("country_evaluations", {}).items():
             if c not in agency_coverage:
-                agency_coverage[c] = {"total_agencies": 0, "total_objectives": 0, "runs": 0, "all_agencies": {}}
+                agency_coverage[c] = {
+                    "total_agencies": 0,
+                    "total_objectives": 0,
+                    "runs": 0,
+                    "all_agencies": {},
+                }
             agency_coverage[c]["total_agencies"] += cdata["agencies"]
             agency_coverage[c]["total_objectives"] += cdata["total_objectives"]
             agency_coverage[c]["runs"] += 1
             for a in cdata.get("agency_names", []):
-                agency_coverage[c]["all_agencies"][a] = agency_coverage[c]["all_agencies"].get(a, 0) + 1
+                agency_coverage[c]["all_agencies"][a] = (
+                    agency_coverage[c]["all_agencies"].get(a, 0) + 1
+                )
 
     # ── Risk level distribution ──
     risk_levels = {}
-    risk_scores = [r["risk"]["overall_score"] for r in successes if r.get("risk", {}).get("overall_score") is not None]
+    risk_scores = [
+        r["risk"]["overall_score"]
+        for r in successes
+        if r.get("risk", {}).get("overall_score") is not None
+    ]
     for r in successes:
         level = r.get("risk", {}).get("overall")
         if level:
@@ -523,23 +572,43 @@ def _build_summary(results: list[dict]) -> dict:
                     conf_components.setdefault(k, []).append(v)
 
     # ── Claim groundings ──
-    grounding_supported = [r["claim_groundings"]["supported"] for r in successes if r.get("claim_groundings")]
-    grounding_partial = [r["claim_groundings"].get("partial", 0) for r in successes if r.get("claim_groundings")]
+    grounding_supported = [
+        r["claim_groundings"]["supported"]
+        for r in successes
+        if r.get("claim_groundings")
+    ]
+    grounding_partial = [
+        r["claim_groundings"].get("partial", 0)
+        for r in successes
+        if r.get("claim_groundings")
+    ]
     grounding_grounded = [
         r["claim_groundings"]["supported"] + r["claim_groundings"].get("partial", 0)
         for r in successes
         if r.get("claim_groundings")
     ]
-    grounding_total = [r["claim_groundings"]["total"] for r in successes if r.get("claim_groundings")]
+    grounding_total = [
+        r["claim_groundings"]["total"] for r in successes if r.get("claim_groundings")
+    ]
 
     # ── Fairness ──
-    fairness_scores = [r["fairness"]["score"] for r in successes if r.get("fairness", {}).get("score") is not None]
-    fairness_imbalanced = sum(1 for r in successes if r.get("fairness", {}).get("n_imbalances", 0) > 0)
+    fairness_scores = [
+        r["fairness"]["score"]
+        for r in successes
+        if r.get("fairness", {}).get("score") is not None
+    ]
+    fairness_imbalanced = sum(
+        1 for r in successes if r.get("fairness", {}).get("n_imbalances", 0) > 0
+    )
 
     # ── Abstention ──
-    abstention_triggered = sum(r.get("abstention", {}).get("triggered", 0) for r in successes)
+    abstention_triggered = sum(
+        r.get("abstention", {}).get("triggered", 0) for r in successes
+    )
     hedge_triggered = sum(r.get("abstention", {}).get("hedged", 0) for r in successes)
-    abstention_total_decisions = sum(r.get("abstention", {}).get("total_decisions", 0) for r in successes)
+    abstention_total_decisions = sum(
+        r.get("abstention", {}).get("total_decisions", 0) for r in successes
+    )
 
     # ── Trust ──
     trust_levels = {}
@@ -561,7 +630,9 @@ def _build_summary(results: list[dict]) -> dict:
 
     # ── Calibration ──
     ece_vals = [
-        r.get("calibration", {}).get("ece") for r in successes if r.get("calibration", {}).get("ece") is not None
+        r.get("calibration", {}).get("ece")
+        for r in successes
+        if r.get("calibration", {}).get("ece") is not None
     ]
     brier_vals = [
         r.get("calibration", {}).get("brier_score")
@@ -570,7 +641,11 @@ def _build_summary(results: list[dict]) -> dict:
     ]
 
     # ── BLUF length ──
-    bluf_lengths = [r["report_structure"]["bluf_length"] for r in successes if r["report_structure"].get("bluf_length")]
+    bluf_lengths = [
+        r["report_structure"]["bluf_length"]
+        for r in successes
+        if r["report_structure"].get("bluf_length")
+    ]
     exec_lengths = [
         r["report_structure"]["exec_summary_length"]
         for r in successes
@@ -596,7 +671,9 @@ def _build_summary(results: list[dict]) -> dict:
         "successes": n,
         "errors": len(errors),
         "error_types": error_types,
-        "error_details": [{"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors],
+        "error_details": [
+            {"idx": r["idx"], "error": r.get("error", "")[:200]} for r in errors
+        ],
         "timing": {
             "min_s": round(min(times), 2),
             "max_s": round(max(times), 2),
@@ -628,7 +705,9 @@ def _build_summary(results: list[dict]) -> dict:
             "total_sources": _safe_stat(total_sources),
             "tier_mix_totals": all_tier_mixes,
         },
-        "countries_parsed_freq": dict(sorted(country_freq.items(), key=lambda x: -x[1])),
+        "countries_parsed_freq": dict(
+            sorted(country_freq.items(), key=lambda x: -x[1])
+        ),
         "countries_per_run": _safe_stat(n_countries_per_run),
         "assessments_per_run": _safe_stat(n_assessments),
         "agency_coverage": {
@@ -636,14 +715,19 @@ def _build_summary(results: list[dict]) -> dict:
                 "runs": v["runs"],
                 "avg_agencies": round(v["total_agencies"] / v["runs"], 1),
                 "avg_objectives": round(v["total_objectives"] / v["runs"], 1),
-                "top_agencies": dict(sorted(v["all_agencies"].items(), key=lambda x: -x[1])[:15]),
+                "top_agencies": dict(
+                    sorted(v["all_agencies"].items(), key=lambda x: -x[1])[:15]
+                ),
             }
             for c, v in sorted(agency_coverage.items(), key=lambda x: -x[1]["runs"])
         },
         "risk": {
             "level_distribution": risk_levels,
             "score_stats": _safe_stat(risk_scores),
-            "dimension_means": {dim: round(sum(scores) / len(scores), 3) for dim, scores in sorted(dim_scores.items())},
+            "dimension_means": {
+                dim: round(sum(scores) / len(scores), 3)
+                for dim, scores in sorted(dim_scores.items())
+            },
         },
         "confidence": {k: _safe_stat(v) for k, v in sorted(conf_components.items())},
         "claim_groundings": {
@@ -652,10 +736,14 @@ def _build_summary(results: list[dict]) -> dict:
             "partial": _safe_stat(grounding_partial),
             "grounded": _safe_stat(grounding_grounded),
             "support_rate_pct": (
-                round(sum(grounding_supported) / max(sum(grounding_total), 1) * 100, 1) if grounding_total else 0
+                round(sum(grounding_supported) / max(sum(grounding_total), 1) * 100, 1)
+                if grounding_total
+                else 0
             ),
             "grounded_rate_pct": (
-                round(sum(grounding_grounded) / max(sum(grounding_total), 1) * 100, 1) if grounding_total else 0
+                round(sum(grounding_grounded) / max(sum(grounding_total), 1) * 100, 1)
+                if grounding_total
+                else 0
             ),
         },
         "fairness": {
@@ -667,8 +755,12 @@ def _build_summary(results: list[dict]) -> dict:
             "total_decisions": abstention_total_decisions,
             "triggered": abstention_triggered,
             "hedged": hedge_triggered,
-            "trigger_rate_pct": round(abstention_triggered / max(abstention_total_decisions, 1) * 100, 1),
-            "hedge_rate_pct": round(hedge_triggered / max(abstention_total_decisions, 1) * 100, 1),
+            "trigger_rate_pct": round(
+                abstention_triggered / max(abstention_total_decisions, 1) * 100, 1
+            ),
+            "hedge_rate_pct": round(
+                hedge_triggered / max(abstention_total_decisions, 1) * 100, 1
+            ),
         },
         "trust_levels": trust_levels,
         "citations": _safe_stat(n_citations),
@@ -689,8 +781,12 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--start", type=int, default=0, help="Start index (0-based)")
     parser.add_argument("--end", type=int, default=100, help="End index (exclusive)")
-    parser.add_argument("--concurrency", type=int, default=2, help="Max concurrent requests")
-    parser.add_argument("--resume", action="store_true", help="Skip already-completed scenarios")
+    parser.add_argument(
+        "--concurrency", type=int, default=2, help="Max concurrent requests"
+    )
+    parser.add_argument(
+        "--resume", action="store_true", help="Skip already-completed scenarios"
+    )
     args = parser.parse_args()
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -728,13 +824,18 @@ async def main():
     async def run_with_sem(client, idx):
         nonlocal completed
         async with sem:
-            print(f"  [{idx+1:3d}/100] Starting: {SCENARIOS[idx][:80]}...", flush=True)
+            print(
+                f"  [{idx + 1:3d}/100] Starting: {SCENARIOS[idx][:80]}...", flush=True
+            )
             result = await run_single(client, idx, SCENARIOS[idx])
             completed += 1
             status = result["status"]
             elapsed = result["elapsed_s"]
             emoji = "OK" if status == "success" else "ERR"
-            print(f"  [{idx+1:3d}/100] {emoji}  {elapsed:6.1f}s  ({completed}/{total} done)", flush=True)
+            print(
+                f"  [{idx + 1:3d}/100] {emoji}  {elapsed:6.1f}s  ({completed}/{total} done)",
+                flush=True,
+            )
 
             # Write incrementally
             with open(RESULTS_FILE, "a") as f:
@@ -764,15 +865,17 @@ async def main():
         json.dump(summary, f, indent=2)
 
     print()
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print("EVALUATION COMPLETE")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(f"Total:      {summary['total']}")
     print(f"Successes:  {summary['successes']}")
     print(f"Errors:     {summary['errors']}")
     if summary.get("timing"):
         t = summary["timing"]
-        print(f"Timing:     mean={t['mean_s']}s  median={t['median_s']}s  p95={t['p95_s']}s")
+        print(
+            f"Timing:     mean={t['mean_s']}s  median={t['median_s']}s  p95={t['p95_s']}s"
+        )
         print(f"Total run:  {t['total_minutes']} minutes")
     print(f"\nResults: {RESULTS_FILE}")
     print(f"Summary: {SUMMARY_FILE}")

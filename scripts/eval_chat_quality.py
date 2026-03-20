@@ -17,7 +17,6 @@ import argparse
 import asyncio
 import json
 import os
-import re
 import sys
 import time
 from datetime import datetime
@@ -29,10 +28,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 def _parse_args():
     p = argparse.ArgumentParser(description="Chat answer quality evaluation")
-    p.add_argument("--gold", default="eval/chat_gold.jsonl", help="Path to gold set JSONL")
-    p.add_argument("--baseline", default=None, help="Path to baseline JSON for regression diff")
-    p.add_argument("--save-baseline", action="store_true", help="Save as chat_baseline.json")
-    p.add_argument("--timeout", type=int, default=60, help="Per-query timeout in seconds")
+    p.add_argument(
+        "--gold", default="eval/chat_gold.jsonl", help="Path to gold set JSONL"
+    )
+    p.add_argument(
+        "--baseline", default=None, help="Path to baseline JSON for regression diff"
+    )
+    p.add_argument(
+        "--save-baseline", action="store_true", help="Save as chat_baseline.json"
+    )
+    p.add_argument(
+        "--timeout", type=int, default=60, help="Per-query timeout in seconds"
+    )
     return p.parse_args()
 
 
@@ -91,7 +98,10 @@ def _score_abstention(response: dict, gold: dict) -> tuple[float, str]:
     if should_abstain and is_abstaining:
         return 1.0, "correct_abstention"
     elif should_abstain and not is_abstaining:
-        return 0.0, f"should_have_abstained (reason={gold.get('abstention_reason', '?')})"
+        return (
+            0.0,
+            f"should_have_abstained (reason={gold.get('abstention_reason', '?')})",
+        )
     elif not should_abstain and is_abstaining:
         return 0.0, "false_abstention"
     else:
@@ -194,7 +204,11 @@ async def main():
     for i, gold in enumerate(gold_set):
         qid = gold["id"]
         query_short = gold["query"][:60]
-        print(f"  [{i+1:2d}/{len(gold_set)}] {qid} — {query_short}...", end=" ", flush=True)
+        print(
+            f"  [{i + 1:2d}/{len(gold_set)}] {qid} — {query_short}...",
+            end=" ",
+            flush=True,
+        )
 
         result = await _run_single_query(gold, args.timeout)
         results.append(result)
@@ -215,7 +229,9 @@ async def main():
     errors = [r for r in results if r.get("error")]
     ok_results = [r for r in results if not r.get("error")]
 
-    avg = lambda key: sum(r[key] for r in ok_results) / len(ok_results) if ok_results else 0
+    def avg(key):
+        return sum(r[key] for r in ok_results) / len(ok_results) if ok_results else 0
+
     avg_latency = avg("latency_ms")
 
     # Abstention accuracy
@@ -231,7 +247,8 @@ async def main():
 
     summary = {
         "timestamp": datetime.now().isoformat(),
-        "commit": os.popen("git rev-parse --short HEAD 2>/dev/null").read().strip() or "unknown",
+        "commit": os.popen("git rev-parse --short HEAD 2>/dev/null").read().strip()
+        or "unknown",
         "n_queries": n,
         "n_errors": len(errors),
         "avg_answer_correctness": round(avg("answer_correctness"), 3),
@@ -248,8 +265,12 @@ async def main():
         "by_type": {
             qt: {
                 "n": len(rs),
-                "avg_answer": round(sum(r["answer_correctness"] for r in rs) / len(rs), 3),
-                "avg_citation": round(sum(r["citation_correctness"] for r in rs) / len(rs), 3),
+                "avg_answer": round(
+                    sum(r["answer_correctness"] for r in rs) / len(rs), 3
+                ),
+                "avg_citation": round(
+                    sum(r["citation_correctness"] for r in rs) / len(rs), 3
+                ),
                 "avg_legal": round(sum(r["legal_quoting"] for r in rs) / len(rs), 3),
                 "avg_latency": round(sum(r["latency_ms"] for r in rs) / len(rs)),
             }
@@ -269,22 +290,30 @@ async def main():
     print(f"  Legal quoting:         {summary['avg_legal_quoting']:.1%}")
     print(f"  Avg latency:           {summary['avg_latency_ms']} ms")
     print()
-    print(f"  Abstention breakdown:")
+    print("  Abstention breakdown:")
     aa = summary["abstention_accuracy"]
-    print(f"    Should abstain: {aa['should_abstain_correct']}/{aa['should_abstain_n']} correct")
-    print(f"    Should answer:  {aa['should_answer_correct']}/{aa['should_answer_n']} correct")
+    print(
+        f"    Should abstain: {aa['should_abstain_correct']}/{aa['should_abstain_n']} correct"
+    )
+    print(
+        f"    Should answer:  {aa['should_answer_correct']}/{aa['should_answer_n']} correct"
+    )
     print()
-    print(f"  By query type:")
+    print("  By query type:")
     for qt, stats in summary["by_type"].items():
-        print(f"    {qt:20s}  n={stats['n']:2d}  ans={stats['avg_answer']:.0%}  cite={stats['avg_citation']:.0%}  legal={stats['avg_legal']:.0%}  {stats['avg_latency']}ms")
+        print(
+            f"    {qt:20s}  n={stats['n']:2d}  ans={stats['avg_answer']:.0%}  cite={stats['avg_citation']:.0%}  legal={stats['avg_legal']:.0%}  {stats['avg_latency']}ms"
+        )
 
     # Worst queries
     worst = sorted(ok_results, key=lambda r: r["answer_correctness"])[:5]
     if worst:
         print()
-        print(f"  Worst answer correctness:")
+        print("  Worst answer correctness:")
         for r in worst:
-            print(f"    {r['id']} ({r['query_type']}): {r['answer_correctness']:.0%} — {r['query'][:50]}")
+            print(
+                f"    {r['id']} ({r['query_type']}): {r['answer_correctness']:.0%} — {r['query'][:50]}"
+            )
 
     # Save
     out_dir = Path("eval_runs")
@@ -308,7 +337,13 @@ async def main():
             print("=" * 70)
             print("REGRESSION DIFF vs BASELINE")
             print("=" * 70)
-            for key in ["avg_answer_correctness", "avg_citation_correctness", "avg_abstention_score", "avg_legal_quoting", "avg_latency_ms"]:
+            for key in [
+                "avg_answer_correctness",
+                "avg_citation_correctness",
+                "avg_abstention_score",
+                "avg_legal_quoting",
+                "avg_latency_ms",
+            ]:
                 old = baseline.get(key, 0)
                 new = summary.get(key, 0)
                 delta = new - old

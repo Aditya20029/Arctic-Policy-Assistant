@@ -78,7 +78,11 @@ def extract_quality_metrics(result: dict) -> dict:
     # Assessment quality
     avg_confidence = 0
     if assessments:
-        confs = [a.get("confidence", 0) for a in assessments if isinstance(a.get("confidence"), (int, float))]
+        confs = [
+            a.get("confidence", 0)
+            for a in assessments
+            if isinstance(a.get("confidence"), (int, float))
+        ]
         avg_confidence = sum(confs) / len(confs) if confs else 0
 
     # Trust summary
@@ -115,7 +119,11 @@ async def run_scenario(scenario: dict, rerank_enabled: bool) -> dict:
     async def _noop_rerank(_key, _query, pack, **kwargs):
         return pack
 
-    ctx = patch("app.scenario_pipeline.rerank_chunks", side_effect=_noop_rerank) if not rerank_enabled else _nullcontext()
+    ctx = (
+        patch("app.scenario_pipeline.rerank_chunks", side_effect=_noop_rerank)
+        if not rerank_enabled
+        else _nullcontext()
+    )
     t0 = time.time()
     with ctx:
         result = await run_scenario_pipeline(
@@ -149,7 +157,7 @@ async def main():
 
     for i, scenario in enumerate(SCENARIOS):
         print(f"\n{'─' * 60}")
-        print(f"  Scenario {i+1}/{len(SCENARIOS)}: {scenario['label']}")
+        print(f"  Scenario {i + 1}/{len(SCENARIOS)}: {scenario['label']}")
         print(f"{'─' * 60}")
 
         # Run A (rerank ON)
@@ -160,7 +168,9 @@ async def main():
             print(f" done ({ma['elapsed_s']}s)")
         except Exception as e:
             print(f" FAILED: {e}")
-            results_a.append({"label": scenario["label"], "error": str(e), "rerank_enabled": True})
+            results_a.append(
+                {"label": scenario["label"], "error": str(e), "rerank_enabled": True}
+            )
 
         # Run B (rerank OFF)
         print("  [B] Running WITHOUT reranking...", end="", flush=True)
@@ -170,14 +180,18 @@ async def main():
             print(f" done ({mb['elapsed_s']}s)")
         except Exception as e:
             print(f" FAILED: {e}")
-            results_b.append({"label": scenario["label"], "error": str(e), "rerank_enabled": False})
+            results_b.append(
+                {"label": scenario["label"], "error": str(e), "rerank_enabled": False}
+            )
 
     # ── Print comparison ──
     print("\n\n" + "=" * 70)
     print("  COMPARISON: Rerank ON (A) vs OFF (B)")
     print("=" * 70)
 
-    header = f"{'Metric':<30} {'A (rerank ON)':>15} {'B (rerank OFF)':>15} {'Delta':>10}"
+    header = (
+        f"{'Metric':<30} {'A (rerank ON)':>15} {'B (rerank OFF)':>15} {'Delta':>10}"
+    )
 
     for i, scenario in enumerate(SCENARIOS):
         a = results_a[i] if i < len(results_a) else {}
@@ -211,7 +225,11 @@ async def main():
             if isinstance(va, (int, float)) and isinstance(vb, (int, float)):
                 delta = va - vb
                 sign = "+" if delta > 0 else ""
-                delta_str = f"{sign}{delta:.3f}" if isinstance(delta, float) else f"{sign}{delta}"
+                delta_str = (
+                    f"{sign}{delta:.3f}"
+                    if isinstance(delta, float)
+                    else f"{sign}{delta}"
+                )
             else:
                 delta_str = "—"
             print(f"  │  {label:<30} {str(va):>15} {str(vb):>15} {delta_str:>10}")
@@ -219,7 +237,9 @@ async def main():
         # Rerank-specific info
         if a.get("rerank_scores"):
             rs = a["rerank_scores"]
-            print(f"  │  {'Rerank Score Range':<30} {rs.get('min', '?'):.3f}–{rs.get('max', '?'):.3f}{'':>15} {'':>10}")
+            print(
+                f"  │  {'Rerank Score Range':<30} {rs.get('min', '?'):.3f}–{rs.get('max', '?'):.3f}{'':>15} {'':>10}"
+            )
         print("  └─")
 
     # ── Summary ──
@@ -249,7 +269,9 @@ async def main():
     out_path = Path("eval_runs/rerank_ab_results.json")
     out_path.parent.mkdir(exist_ok=True)
     with open(out_path, "w") as f:
-        json.dump({"rerank_on": results_a, "rerank_off": results_b}, f, indent=2, default=str)
+        json.dump(
+            {"rerank_on": results_a, "rerank_off": results_b}, f, indent=2, default=str
+        )
     print(f"\n  Raw results saved to {out_path}")
 
 

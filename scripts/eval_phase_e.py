@@ -33,9 +33,37 @@ with open("scripts/eval_100_scenarios.json") as f:
 
 # Prioritize hard scenarios: legal_provision, cross-country, conflicting-authority
 # But fall back to sequential if not enough
-HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
+HARD_INDICES = [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    15,
+    18,
+    20,
+    22,
+    25,
+    28,
+    30,
+    33,
+    35,
+    38,
+    40,
+    42,
+    45,
+    48,
+    50,
+    55,
+]
 indices = (
-    HARD_INDICES[:N] if START == 0 and N <= len(HARD_INDICES) else list(range(START, min(START + N, len(scenarios))))
+    HARD_INDICES[:N]
+    if START == 0 and N <= len(HARD_INDICES)
+    else list(range(START, min(START + N, len(scenarios))))
 )
 
 results = []
@@ -69,7 +97,9 @@ for idx in indices:
 
         if resp.status_code != 200:
             print(f"  ERROR {resp.status_code}: {resp.text[:200]}")
-            results.append({"idx": idx, "status": "error", "elapsed": round(elapsed, 1)})
+            results.append(
+                {"idx": idx, "status": "error", "elapsed": round(elapsed, 1)}
+            )
             continue
 
         data = resp.json()
@@ -100,14 +130,20 @@ for idx in indices:
         law_ok = law_bad = 0
         for sf in law_findings:
             has_law_eligible = any(
-                "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", []) for eid in sf.get("evidence_ids", [])
+                "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", [])
+                for eid in sf.get("evidence_ids", [])
             )
             if has_law_eligible:
                 law_ok += 1
             else:
                 law_bad += 1
 
-        orphan_refs = sum(1 for sf in sf_list for eid in sf.get("evidence_ids", []) if eid not in all_ea_ids)
+        orphan_refs = sum(
+            1
+            for sf in sf_list
+            for eid in sf.get("evidence_ids", [])
+            if eid not in all_ea_ids
+        )
 
         # ── Label distribution ──
         label_dist = {}
@@ -123,7 +159,9 @@ for idx in indices:
         else:
             import re
 
-            bluf_sents = re.compile(r"(?<=[.!?])\s+").split(bluf.strip()) if bluf.strip() else []
+            bluf_sents = (
+                re.compile(r"(?<=[.!?])\s+").split(bluf.strip()) if bluf.strip() else []
+            )
         bluf_supports = support_map.get("bluf_supports", [])
         bluf_covered = sum(1 for bs in bluf_supports if bs.get("assertion_ids"))
 
@@ -143,10 +181,18 @@ for idx in indices:
         print(f"  PATH: {path} | reason={ef_reason} | fallback={fallback}")
         if fallback_reason:
             print(f"  FALLBACK: {fallback_reason}")
-        print(f"  assertions={len(ea_list)} | findings={len(sf_list)} | groundings={len(groundings)}")
-        print(f"  utilization={utilization:.0%} ({len(referenced_ea_ids)}/{len(all_ea_ids)})")
-        print(f"  labels={label_dist} | law_ok/bad={law_ok}/{law_bad} | orphans={orphan_refs}")
-        print(f"  BLUF: {len(bluf_sents)} sentences, {bluf_covered}/{len(bluf_sents)} supported")
+        print(
+            f"  assertions={len(ea_list)} | findings={len(sf_list)} | groundings={len(groundings)}"
+        )
+        print(
+            f"  utilization={utilization:.0%} ({len(referenced_ea_ids)}/{len(all_ea_ids)})"
+        )
+        print(
+            f"  labels={label_dist} | law_ok/bad={law_ok}/{law_bad} | orphans={orphan_refs}"
+        )
+        print(
+            f"  BLUF: {len(bluf_sents)} sentences, {bluf_covered}/{len(bluf_sents)} supported"
+        )
         print(
             f"  support_coverage={gen_q.get('support_coverage_ratio', '?')} | "
             f"bluf_support={gen_q.get('bluf_support_coverage_ratio', '?')}"
@@ -167,11 +213,12 @@ for idx in indices:
         print(f"  abstention: {abstain_count} ABSTAIN, {hedge_count} HEDGE")
         print(f"  quotes_in_findings={quote_count}")
 
-        if shadow:
+        shadow_data = data.get("shadow")
+        if shadow_data:
             print(
-                f"  SHADOW: src_jaccard={shadow.get('source_overlap_jaccard', '?')} "
-                f"chunk_jaccard={shadow.get('chunk_overlap_jaccard', '?')} "
-                f"unsupported={shadow.get('shadow_unsupported_claims', '?')}"
+                f"  SHADOW: src_jaccard={shadow_data.get('source_overlap_jaccard', '?')} "
+                f"chunk_jaccard={shadow_data.get('chunk_overlap_jaccard', '?')} "
+                f"unsupported={shadow_data.get('shadow_unsupported_claims', '?')}"
             )
 
         print(f"  elapsed={elapsed:.0f}s")
@@ -187,7 +234,9 @@ for idx in indices:
             "fallback_reason": fallback_reason,
             "support_coverage_ratio": gen_q.get("support_coverage_ratio"),
             "bluf_support_coverage_ratio": gen_q.get("bluf_support_coverage_ratio"),
-            "structured_finding_ref_validity_rate": gen_q.get("structured_finding_ref_validity_rate"),
+            "structured_finding_ref_validity_rate": gen_q.get(
+                "structured_finding_ref_validity_rate"
+            ),
             "label_downgrades": gen_q.get("label_downgrades", 0),
             "authority_violations": gen_q.get("authority_violations", 0),
             "quote_failures": gen_q.get("quote_failures", 0),
@@ -226,7 +275,14 @@ for idx in indices:
     except Exception as e:
         elapsed = time.time() - t0
         print(f"  EXCEPTION: {e}")
-        results.append({"idx": idx, "status": "error", "elapsed": round(elapsed, 1), "error": str(e)})
+        results.append(
+            {
+                "idx": idx,
+                "status": "error",
+                "elapsed": round(elapsed, 1),
+                "error": str(e),
+            }
+        )
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -262,11 +318,11 @@ print("\n  ── EF Routing Decisions ──")
 ef_attempted = sum(1 for r in ok if r.get("path") == "evidence_first")
 classic_only = sum(1 for r in ok if r.get("path") == "classic")
 fallbacks = sum(1 for r in ok if r.get("ef_fallback"))
-print(f"  Evidence-first:  {ef_attempted}/{len(ok)} ({ef_attempted/len(ok):.0%})")
+print(f"  Evidence-first:  {ef_attempted}/{len(ok)} ({ef_attempted / len(ok):.0%})")
 print(f"  Classic only:    {classic_only}/{len(ok)}")
 print(
     f"  Fallback to classic: {fallbacks}/{ef_attempted if ef_attempted else 1} "
-    f"({fallbacks/max(ef_attempted,1):.0%})"
+    f"({fallbacks / max(ef_attempted, 1):.0%})"
 )
 
 # Fallback reasons
@@ -290,8 +346,16 @@ print(f"  Routing reasons: {route_reasons}")
 print("\n  ── Support Coverage (EF scenarios only) ──")
 ef_runs = [r for r in ok if r.get("path") == "evidence_first"]
 if ef_runs:
-    sc_vals = [r["support_coverage_ratio"] for r in ef_runs if r.get("support_coverage_ratio") is not None]
-    bs_vals = [r["bluf_support_coverage_ratio"] for r in ef_runs if r.get("bluf_support_coverage_ratio") is not None]
+    sc_vals = [
+        r["support_coverage_ratio"]
+        for r in ef_runs
+        if r.get("support_coverage_ratio") is not None
+    ]
+    bs_vals = [
+        r["bluf_support_coverage_ratio"]
+        for r in ef_runs
+        if r.get("bluf_support_coverage_ratio") is not None
+    ]
     rv_vals = [
         r["structured_finding_ref_validity_rate"]
         for r in ef_runs
@@ -306,7 +370,9 @@ else:
 
 # ── 3. Label Integrity ──
 print("\n  ── Label Integrity ──")
-print(f"  Total [LAW] ok/bad:  {sum(r['law_ok'] for r in ok)}/{sum(r['law_bad'] for r in ok)}")
+print(
+    f"  Total [LAW] ok/bad:  {sum(r['law_ok'] for r in ok)}/{sum(r['law_bad'] for r in ok)}"
+)
 print(f"  Total orphan refs:   {sum(r['orphan_refs'] for r in ok)}")
 print(f"  Label downgrades:    {sum(r['label_downgrades'] for r in ok)}")
 print(f"  Authority violations:{sum(r['authority_violations'] for r in ok)}")
@@ -322,21 +388,35 @@ print(f"  GAP rate: {gap_pct:.1f}%")
 
 # ── LAW Opportunity Pipeline ──
 _law_eligible_counts = [
-    r.get("law_eligible_assertion_count", 0) for r in ok if r.get("law_eligible_assertion_count") is not None
+    r.get("law_eligible_assertion_count", 0)
+    for r in ok
+    if r.get("law_eligible_assertion_count") is not None
 ]
 if _law_eligible_counts:
     print("\n  ── LAW Opportunity Pipeline ──")
     print(f"  LAW-eligible assertions: {_stats(_law_eligible_counts)}")
-    _law_draft_counts = [r.get("law_draft_count", 0) for r in ok if r.get("law_draft_count") is not None]
+    _law_draft_counts = [
+        r.get("law_draft_count", 0) for r in ok if r.get("law_draft_count") is not None
+    ]
     print(f"  LAW findings drafted:    {_stats(_law_draft_counts)}")
-    _law_final_counts = [r.get("law_final_count", 0) for r in ok if r.get("law_final_count") is not None]
+    _law_final_counts = [
+        r.get("law_final_count", 0) for r in ok if r.get("law_final_count") is not None
+    ]
     print(f"  LAW findings final:      {_stats(_law_final_counts)}")
-    _law_dg_counts = [r.get("law_downgrade_count", 0) for r in ok if r.get("law_downgrade_count") is not None]
+    _law_dg_counts = [
+        r.get("law_downgrade_count", 0)
+        for r in ok
+        if r.get("law_downgrade_count") is not None
+    ]
     print(f"  LAW downgrades:          {_stats(_law_dg_counts)}")
     _scenarios_with_eligible = sum(1 for c in _law_eligible_counts if c > 0)
     _scenarios_with_law_final = sum(1 for c in _law_final_counts if c > 0)
-    print(f"  Scenarios with LAW-eligible: {_scenarios_with_eligible}/{len(_law_eligible_counts)}")
-    print(f"  Scenarios with LAW output:   {_scenarios_with_law_final}/{len(_law_final_counts)}")
+    print(
+        f"  Scenarios with LAW-eligible: {_scenarios_with_eligible}/{len(_law_eligible_counts)}"
+    )
+    print(
+        f"  Scenarios with LAW output:   {_scenarios_with_law_final}/{len(_law_final_counts)}"
+    )
 
 
 # ── 4. BLUF Quality ──
@@ -345,7 +425,9 @@ bluf_counts = [r["bluf_sentence_count"] for r in ok]
 print(f"  Sentence counts: {_stats(bluf_counts)}")
 over3 = sum(1 for c in bluf_counts if c > 3)
 print(f"  Over 3 sentences: {over3}/{len(ok)}")
-bluf_support = [r["bluf_supported_sentences"] / max(r["bluf_sentence_count"], 1) for r in ok]
+bluf_support = [
+    r["bluf_supported_sentences"] / max(r["bluf_sentence_count"], 1) for r in ok
+]
 print(f"  BLUF support rate: {_stats(bluf_support)}")
 
 
@@ -403,10 +485,20 @@ criteria.append(("[LAW] integrity (0 unsupported)", law_bad_total == 0))
 # BLUF support coverage >= 0.8
 if ef_runs and bs_vals:
     avg_bluf_cov = mean(bs_vals)
-    criteria.append((f"BLUF support coverage >= 0.8 (actual: {avg_bluf_cov:.2f})", avg_bluf_cov >= 0.8))
+    criteria.append(
+        (
+            f"BLUF support coverage >= 0.8 (actual: {avg_bluf_cov:.2f})",
+            avg_bluf_cov >= 0.8,
+        )
+    )
 
 # Fallback rate understandable
-criteria.append((f"Fallback rate < 50% ({fallbacks}/{max(ef_attempted,1)})", fallbacks < max(ef_attempted, 1) * 0.5))
+criteria.append(
+    (
+        f"Fallback rate < 50% ({fallbacks}/{max(ef_attempted, 1)})",
+        fallbacks < max(ef_attempted, 1) * 0.5,
+    )
+)
 
 # No increase in quote failures
 total_qf = sum(r["quote_failures"] for r in ok)

@@ -9,8 +9,6 @@ Validates that:
 6. Truncation diagnostics are correct
 """
 
-import pytest
-
 from app.evidence import Chunk
 from app.retrievers.reranker import (
     _enforce_post_rerank_source_cap,
@@ -35,9 +33,7 @@ class TestPostRerankSourceCap:
 
     def test_basic_cap_enforcement(self):
         """Chunks beyond the cap from a single source are dropped."""
-        chunks = [
-            _make_chunk(f"C{i}", "S1") for i in range(6)
-        ]
+        chunks = [_make_chunk(f"C{i}", "S1") for i in range(6)]
         kept, events = _enforce_post_rerank_source_cap(chunks, max_per_src=4)
         assert len(kept) == 4
         assert all(c.source_id == "S1" for c in kept)
@@ -49,11 +45,15 @@ class TestPostRerankSourceCap:
     def test_multiple_sources_capped_independently(self):
         """Each source has its own cap."""
         chunks = [
-            _make_chunk("A1", "S1"), _make_chunk("A2", "S1"),
-            _make_chunk("A3", "S1"), _make_chunk("A4", "S1"),
+            _make_chunk("A1", "S1"),
+            _make_chunk("A2", "S1"),
+            _make_chunk("A3", "S1"),
+            _make_chunk("A4", "S1"),
             _make_chunk("A5", "S1"),  # 5th from S1 → dropped
-            _make_chunk("B1", "S2"), _make_chunk("B2", "S2"),
-            _make_chunk("B3", "S2"), _make_chunk("B4", "S2"),
+            _make_chunk("B1", "S2"),
+            _make_chunk("B2", "S2"),
+            _make_chunk("B3", "S2"),
+            _make_chunk("B4", "S2"),
             _make_chunk("B5", "S2"),  # 5th from S2 → dropped
         ]
         kept, events = _enforce_post_rerank_source_cap(chunks, max_per_src=4)
@@ -66,7 +66,8 @@ class TestPostRerankSourceCap:
     def test_no_truncation_when_under_cap(self):
         """Sources with fewer chunks than cap are untouched."""
         chunks = [
-            _make_chunk("A1", "S1"), _make_chunk("A2", "S1"),
+            _make_chunk("A1", "S1"),
+            _make_chunk("A2", "S1"),
             _make_chunk("B1", "S2"),
         ]
         kept, events = _enforce_post_rerank_source_cap(chunks, max_per_src=4)
@@ -105,7 +106,8 @@ class TestTreatyException:
         meta = self._make_meta("S-treaty", tier=1, doc_type="treaty_text")
 
         kept, events = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -124,7 +126,8 @@ class TestTreatyException:
 
         # analytical query → no exception
         kept, _ = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="analytical",
             source_authority_meta=meta,
             score_map=score_map,
@@ -141,7 +144,8 @@ class TestTreatyException:
         meta = self._make_meta("S-treaty", tier=3, doc_type="treaty_text")
 
         kept, _ = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -158,7 +162,8 @@ class TestTreatyException:
         meta = self._make_meta("S-treaty", tier=1, doc_type="treaty_text")
 
         kept, _ = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -177,7 +182,8 @@ class TestTreatyException:
         meta = self._make_meta("S-treaty", tier=1, doc_type="treaty_text")
 
         kept, _ = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -195,7 +201,8 @@ class TestTreatyException:
         meta = {"S-report": {"authority_tier": 1, "doc_type": "analysis_report"}}
 
         kept, _ = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -216,8 +223,14 @@ class TestTreatyStarvationRegression:
         original_chunks = list(reranked)
 
         score_map = {
-            0: 0.95, 1: 0.93, 2: 0.91, 3: 0.89, 4: 0.87, 5: 0.85,  # treaty all high
-            6: 0.75, 7: 0.60,  # reports lower
+            0: 0.95,
+            1: 0.93,
+            2: 0.91,
+            3: 0.89,
+            4: 0.87,
+            5: 0.85,  # treaty all high
+            6: 0.75,
+            7: 0.60,  # reports lower
         }
         meta = {
             "S-unclos": {"authority_tier": 1, "doc_type": "treaty_text"},
@@ -225,7 +238,8 @@ class TestTreatyStarvationRegression:
         }
 
         kept, events = _enforce_post_rerank_source_cap(
-            reranked, max_per_src=4,
+            reranked,
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -246,7 +260,8 @@ class TestTreatyStarvationRegression:
 
         # Without treaty exception (plain cap=4)
         kept_old, _ = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             query_type="analytical",  # not legal_provision → no exception
         )
         assert len(kept_old) == 4  # starved
@@ -256,7 +271,8 @@ class TestTreatyStarvationRegression:
         score_map = {i: 0.90 for i in range(6)}
         meta = {"S-unclos": {"authority_tier": 1, "doc_type": "treaty_text"}}
         kept_new, _ = _enforce_post_rerank_source_cap(
-            list(chunks), max_per_src=4,
+            list(chunks),
+            max_per_src=4,
             query_type="legal_provision",
             source_authority_meta=meta,
             score_map=score_map,
@@ -273,7 +289,8 @@ class TestTruncationDiagnostics:
         chunks = [_make_chunk(f"C{i}", "S1") for i in range(6)]
         meta = {"S1": {"authority_tier": 2, "doc_type": "official_policy_strategy"}}
         _, events = _enforce_post_rerank_source_cap(
-            chunks, max_per_src=4,
+            chunks,
+            max_per_src=4,
             source_authority_meta=meta,
         )
         assert len(events) == 1
@@ -292,10 +309,9 @@ class TestTruncationDiagnostics:
 
     def test_multiple_truncation_events(self):
         """Multiple sources truncated → multiple events."""
-        chunks = (
-            [_make_chunk(f"A{i}", "S1") for i in range(5)] +
-            [_make_chunk(f"B{i}", "S2") for i in range(5)]
-        )
+        chunks = [_make_chunk(f"A{i}", "S1") for i in range(5)] + [
+            _make_chunk(f"B{i}", "S2") for i in range(5)
+        ]
         _, events = _enforce_post_rerank_source_cap(chunks, max_per_src=3)
         assert len(events) == 2
         total_dropped = sum(e["dropped"] for e in events)

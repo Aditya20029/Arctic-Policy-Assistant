@@ -20,6 +20,7 @@ GOLDEN_LABELS_REQUIRED = {"query_id", "query", "query_type"}
 
 # ── Helpers ─────────────────────────────────────────────────────────────────
 
+
 def _load_jsonl(filename: str) -> list[dict]:
     """Load a JSONL file, failing clearly on parse errors or blank lines."""
     path = EVAL_DIR / filename
@@ -36,6 +37,7 @@ def _load_jsonl(filename: str) -> list[dict]:
 
 # ── golden_queries.jsonl ────────────────────────────────────────────────────
 
+
 class TestGoldenQueries:
     """Validate eval/golden_queries.jsonl."""
 
@@ -45,9 +47,7 @@ class TestGoldenQueries:
 
     def test_parseable_and_nonempty(self):
         entries = _load_jsonl("golden_queries.jsonl")
-        assert len(entries) >= 10, (
-            f"Expected >= 10 golden queries, got {len(entries)}"
-        )
+        assert len(entries) >= 10, f"Expected >= 10 golden queries, got {len(entries)}"
 
     def test_required_fields(self):
         for i, entry in enumerate(_load_jsonl("golden_queries.jsonl"), 1):
@@ -76,12 +76,11 @@ class TestGoldenQueries:
         entries = _load_jsonl("golden_queries.jsonl")
         ids = [e["id"] for e in entries]
         dupes = [x for x in ids if ids.count(x) > 1]
-        assert not dupes, (
-            f"golden_queries.jsonl has duplicate IDs: {set(dupes)}"
-        )
+        assert not dupes, f"golden_queries.jsonl has duplicate IDs: {set(dupes)}"
 
 
 # ── golden_labels.jsonl ─────────────────────────────────────────────────────
+
 
 class TestGoldenLabels:
     """Validate eval/golden_labels.jsonl."""
@@ -92,9 +91,7 @@ class TestGoldenLabels:
 
     def test_parseable_and_nonempty(self):
         entries = _load_jsonl("golden_labels.jsonl")
-        assert len(entries) >= 10, (
-            f"Expected >= 10 golden labels, got {len(entries)}"
-        )
+        assert len(entries) >= 10, f"Expected >= 10 golden labels, got {len(entries)}"
 
     def test_required_fields(self):
         for i, entry in enumerate(_load_jsonl("golden_labels.jsonl"), 1):
@@ -116,12 +113,11 @@ class TestGoldenLabels:
         entries = _load_jsonl("golden_labels.jsonl")
         ids = [e["query_id"] for e in entries]
         dupes = [x for x in ids if ids.count(x) > 1]
-        assert not dupes, (
-            f"golden_labels.jsonl has duplicate query_ids: {set(dupes)}"
-        )
+        assert not dupes, f"golden_labels.jsonl has duplicate query_ids: {set(dupes)}"
 
 
 # ── Cross-file validation ──────────────────────────────────────────────────
+
 
 class TestCrossFileConsistency:
     """Cross-reference golden_queries and golden_labels."""
@@ -134,9 +130,7 @@ class TestCrossFileConsistency:
         label_ids = {e["query_id"] for e in labels}
         missing = query_ids - label_ids
         if missing:
-            pytest.skip(
-                f"Queries without labels (non-blocking): {missing}"
-            )
+            pytest.skip(f"Queries without labels (non-blocking): {missing}")
 
     def test_no_orphan_labels(self):
         """Every label should reference an existing query."""
@@ -146,20 +140,20 @@ class TestCrossFileConsistency:
         label_ids = {e["query_id"] for e in labels}
         orphans = label_ids - query_ids
         if orphans:
-            pytest.skip(
-                f"Labels without matching queries (non-blocking): {orphans}"
-            )
+            pytest.skip(f"Labels without matching queries (non-blocking): {orphans}")
 
     def test_query_types_agree(self):
         """query_type must match between queries and labels for same ID."""
-        queries = {e["id"]: e["query_type"] for e in _load_jsonl("golden_queries.jsonl")}
-        labels = {e["query_id"]: e["query_type"] for e in _load_jsonl("golden_labels.jsonl")}
+        queries = {
+            e["id"]: e["query_type"] for e in _load_jsonl("golden_queries.jsonl")
+        }
+        labels = {
+            e["query_id"]: e["query_type"] for e in _load_jsonl("golden_labels.jsonl")
+        }
         mismatches = []
         for qid, qt in queries.items():
             if qid in labels and labels[qid] != qt:
                 mismatches.append(
                     f"{qid}: queries says '{qt}', labels says '{labels[qid]}'"
                 )
-        assert not mismatches, (
-            f"query_type mismatches between files: {mismatches}"
-        )
+        assert not mismatches, f"query_type mismatches between files: {mismatches}"

@@ -158,7 +158,9 @@ def _get_text(element, tag: str) -> str | None:
 # ── Chunking (mirrors ingest_curated.py) ──
 
 
-def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> list[str]:
+def _chunk_text(
+    text: str, max_chars: int = 2048, overlap_chars: int = 400
+) -> list[str]:
     """Split text into chunks respecting sentence boundaries."""
     text = " ".join((text or "").split())
     if not text:
@@ -211,7 +213,11 @@ def _extract_html_text(html: str) -> tuple[str, str]:
 
     # Try article content first, fallback to body
     article = soup.find("article") or soup.find("main") or soup.find("body")
-    text = article.get_text(separator="\n", strip=True) if article else soup.get_text(separator="\n", strip=True)
+    text = (
+        article.get_text(separator="\n", strip=True)
+        if article
+        else soup.get_text(separator="\n", strip=True)
+    )
 
     return title, sanitize_text(text)
 
@@ -230,7 +236,9 @@ def _parse_published_year(date_str: str | None) -> int | None:
 
 def _do_chunk_and_index(cur, source_id: str, title: str, text: str) -> int:
     """Chunk text into parent/child chunks and index for FTS5. Returns child count."""
-    parent_chunks = _chunk_text(text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS)
+    parent_chunks = _chunk_text(
+        text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS
+    )
     child_count = 0
     for p_idx, parent_text in enumerate(parent_chunks, 1):
         clean_parent = sanitize_chunk(parent_text)
@@ -242,10 +250,20 @@ def _do_chunk_and_index(cur, source_id: str, title: str, text: str) -> int:
             "INSERT OR REPLACE INTO parent_chunks"
             "(chunk_id, source_id, text, location, language, section_path, heading) "
             "VALUES(?,?,?,?,?,?,?)",
-            (parent_id, source_id, clean_parent, '{"type":"html"}', "en", "", title[:100]),
+            (
+                parent_id,
+                source_id,
+                clean_parent,
+                '{"type":"html"}',
+                "en",
+                "",
+                title[:100],
+            ),
         )
 
-        children = _chunk_text(clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS)
+        children = _chunk_text(
+            clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS
+        )
         for sub_idx, child_text in enumerate(children, 1):
             child_clean = sanitize_chunk(child_text)
             if not child_clean or len(child_clean) < 50 or is_garbled(child_clean):
@@ -256,7 +274,16 @@ def _do_chunk_and_index(cur, source_id: str, title: str, text: str) -> int:
                 "(source_id, chunk_id, text, location, parent_chunk_id, "
                 "section_path, heading, ordinal_in_section) "
                 "VALUES(?,?,?,?,?,?,?,?)",
-                (source_id, child_id, child_clean, '{"type":"html"}', parent_id, "", title[:100], sub_idx),
+                (
+                    source_id,
+                    child_id,
+                    child_clean,
+                    '{"type":"html"}',
+                    parent_id,
+                    "",
+                    title[:100],
+                    sub_idx,
+                ),
             )
             if cur.rowcount > 0:
                 # Index enriched text for BM25
@@ -282,7 +309,14 @@ async def ingest_feed(
 
     Returns stats dict: {new: int, skipped: int, updated: int, errors: int}
     """
-    stats = {"new": 0, "skipped": 0, "updated": 0, "errors": 0, "not_modified_304": 0, "feed": feed_config["name"]}
+    stats = {
+        "new": 0,
+        "skipped": 0,
+        "updated": 0,
+        "errors": 0,
+        "not_modified_304": 0,
+        "feed": feed_config["name"],
+    }
     feed_url = feed_config["url"]
     tier = feed_config.get("tier", 2)
     default_country = feed_config.get("default_country")
@@ -330,7 +364,9 @@ async def ingest_feed(
             if existing["last_checked"]:
                 try:
                     last_dt = datetime.datetime.fromisoformat(existing["last_checked"])
-                    stale = (datetime.datetime.now(datetime.UTC) - last_dt).total_seconds() > 86400
+                    stale = (
+                        datetime.datetime.now(datetime.UTC) - last_dt
+                    ).total_seconds() > 86400
                 except (ValueError, TypeError):
                     stale = True
             else:
@@ -349,7 +385,12 @@ async def ingest_feed(
                 fetch_headers["If-Modified-Since"] = existing["last_modified_header"]
 
             try:
-                page_resp = await client.get(url, timeout=FETCH_TIMEOUT, follow_redirects=True, headers=fetch_headers)
+                page_resp = await client.get(
+                    url,
+                    timeout=FETCH_TIMEOUT,
+                    follow_redirects=True,
+                    headers=fetch_headers,
+                )
                 if page_resp.status_code == 304:
                     # Not Modified — content unchanged, update last_checked
                     stats["not_modified_304"] += 1
@@ -357,7 +398,12 @@ async def ingest_feed(
                         "UPDATE sources SET last_checked = ?, etag = COALESCE(?, etag), "
                         "last_modified_header = COALESCE(?, last_modified_header) "
                         "WHERE source_id = ?",
-                        (now_iso, page_resp.headers.get("etag"), page_resp.headers.get("last-modified"), source_id),
+                        (
+                            now_iso,
+                            page_resp.headers.get("etag"),
+                            page_resp.headers.get("last-modified"),
+                            source_id,
+                        ),
                     )
                     continue
                 page_resp.raise_for_status()
@@ -375,8 +421,14 @@ async def ingest_feed(
             if new_hash == existing["content_hash"]:
                 # Same content — update last_checked + cache headers
                 cur.execute(
-                    "UPDATE sources SET last_checked = ?, etag = ?, last_modified_header = ? " "WHERE source_id = ?",
-                    (now_iso, page_resp.headers.get("etag"), page_resp.headers.get("last-modified"), source_id),
+                    "UPDATE sources SET last_checked = ?, etag = ?, last_modified_header = ? "
+                    "WHERE source_id = ?",
+                    (
+                        now_iso,
+                        page_resp.headers.get("etag"),
+                        page_resp.headers.get("last-modified"),
+                        source_id,
+                    ),
                 )
                 stats["skipped"] += 1
                 continue
@@ -388,7 +440,13 @@ async def ingest_feed(
             cur.execute(
                 "UPDATE sources SET content_hash = ?, last_checked = ?, "
                 "etag = ?, last_modified_header = ? WHERE source_id = ?",
-                (new_hash, now_iso, page_resp.headers.get("etag"), page_resp.headers.get("last-modified"), source_id),
+                (
+                    new_hash,
+                    now_iso,
+                    page_resp.headers.get("etag"),
+                    page_resp.headers.get("last-modified"),
+                    source_id,
+                ),
             )
             # Delete old chunks and re-ingest below (fall through to chunking)
             cur.execute("DELETE FROM chunks WHERE source_id = ?", (source_id,))
@@ -401,7 +459,9 @@ async def ingest_feed(
 
                     reader = PdfReader(io.BytesIO(page_resp.content))
                     text = "\n".join(p.extract_text() or "" for p in reader.pages)
-                    title = entry["title"] or f"PDF: {urlparse(url).path.split('/')[-1]}"
+                    title = (
+                        entry["title"] or f"PDF: {urlparse(url).path.split('/')[-1]}"
+                    )
                 except Exception:
                     continue
             else:
@@ -420,11 +480,17 @@ async def ingest_feed(
 
         # Feed trust policy: stop ingesting if cap reached
         if stats["new"] >= max_new_per_run:
-            log.info("  Feed trust cap reached (%d new for tier %d), stopping", max_new_per_run, tier)
+            log.info(
+                "  Feed trust cap reached (%d new for tier %d), stopping",
+                max_new_per_run,
+                tier,
+            )
             break
 
         try:
-            page_resp = await client.get(url, timeout=FETCH_TIMEOUT, follow_redirects=True)
+            page_resp = await client.get(
+                url, timeout=FETCH_TIMEOUT, follow_redirects=True
+            )
             page_resp.raise_for_status()
         except Exception as exc:
             log.warning("  Page fetch failed [%s]: %s", url[:60], exc)
@@ -453,7 +519,9 @@ async def ingest_feed(
                 title = entry["title"]
 
         if not text or len(text.strip()) < 100:
-            log.debug("  Skipping thin content [%s]: %d chars", url[:60], len(text or ""))
+            log.debug(
+                "  Skipping thin content [%s]: %d chars", url[:60], len(text or "")
+            )
             stats["skipped"] += 1
             continue
 
@@ -511,7 +579,9 @@ async def ingest_feed(
         child_count = _do_chunk_and_index(cur, source_id, title, text)
 
         stats["new"] += 1
-        log.info("  [INGESTED] %s — %d chunks from %s", title[:50], child_count, url[:60])
+        log.info(
+            "  [INGESTED] %s — %d chunks from %s", title[:50], child_count, url[:60]
+        )
 
     con.commit()
     return stats
@@ -556,7 +626,9 @@ async def run_ingestion(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="RSS/Atom feed ingestion for Arctic policy corpus")
+    parser = argparse.ArgumentParser(
+        description="RSS/Atom feed ingestion for Arctic policy corpus"
+    )
     parser.add_argument(
         "--feeds",
         default=os.path.join(
@@ -567,7 +639,11 @@ def main():
         help="Path to RSS feeds YAML config",
     )
     parser.add_argument("--db-path", default=CURATED_DB_PATH, help="Path to curated.db")
-    parser.add_argument("--dry-run", action="store_true", help="Show what would be ingested without writing")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be ingested without writing",
+    )
     args = parser.parse_args()
 
     if not os.path.exists(args.feeds):

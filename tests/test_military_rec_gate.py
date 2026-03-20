@@ -1,6 +1,5 @@
 """Tests for military escalation gate in gate_recommendation_evidence."""
 
-import pytest
 from types import SimpleNamespace
 from enum import Enum
 
@@ -32,9 +31,15 @@ def _make_evidence_quality(has_primary=True, tier1=0, tier2=1, unique_sources=3)
 
 class TestMilitaryRecommendationGate:
     def test_military_rec_without_primary_gets_escalation_flag(self):
-        report = _make_report([
-            {"action": "Elevate to allied security response and pursue interdiction", "legal_basis": "UN Charter Art. 51", "risk_level": "high"}
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Elevate to allied security response and pursue interdiction",
+                    "legal_basis": "UN Charter Art. 51",
+                    "risk_level": "high",
+                }
+            ]
+        )
         eq = _make_evidence_quality(has_primary=True, tier1=0)
 
         gate_recommendation_evidence(report, eq)
@@ -44,9 +49,15 @@ class TestMilitaryRecommendationGate:
         assert "binding treaty/statute authority" in rec["risk_note"]
 
     def test_military_rec_with_weak_attribution_gets_flagged(self):
-        report = _make_report([
-            {"action": "Deploy forces to intercept the vessel", "legal_basis": "UNCLOS Art. 77", "risk_level": "high"}
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Deploy forces to intercept the vessel",
+                    "legal_basis": "UNCLOS Art. 77",
+                    "risk_level": "high",
+                }
+            ]
+        )
         eq = _make_evidence_quality(has_primary=True, tier1=2)
         policy = {"Norway": _make_par(MockLevel.ONLY_SECONDARY_EVIDENCE)}
 
@@ -57,9 +68,15 @@ class TestMilitaryRecommendationGate:
         assert "nation-authored sources" in rec["risk_note"]
 
     def test_military_rec_high_risk_capped_to_medium(self):
-        report = _make_report([
-            {"action": "Seize equipment and detain personnel", "legal_basis": "", "risk_level": "high"}
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Seize equipment and detain personnel",
+                    "legal_basis": "",
+                    "risk_level": "high",
+                }
+            ]
+        )
         eq = _make_evidence_quality(has_primary=False, tier1=0)
 
         gate_recommendation_evidence(report, eq)
@@ -67,9 +84,15 @@ class TestMilitaryRecommendationGate:
         assert report["recommended_actions"][0]["risk_level"] == "medium"
 
     def test_nonmilitary_rec_unchanged(self):
-        report = _make_report([
-            {"action": "Engage in diplomatic consultations with China", "legal_basis": "Svalbard Treaty", "risk_level": "low"}
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Engage in diplomatic consultations with China",
+                    "legal_basis": "Svalbard Treaty",
+                    "risk_level": "low",
+                }
+            ]
+        )
         eq = _make_evidence_quality(has_primary=True, tier1=0)
         policy = {"Norway": _make_par(MockLevel.ONLY_SECONDARY_EVIDENCE)}
 
@@ -80,9 +103,15 @@ class TestMilitaryRecommendationGate:
         assert rec["confidence_flag"] != "escalation_requires_primary_verification"
 
     def test_military_rec_with_binding_authority_and_good_attribution_passes(self):
-        report = _make_report([
-            {"action": "Intercept and inspect the survey vessel", "legal_basis": "UNCLOS Art. 77 C12345", "risk_level": "high"}
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Intercept and inspect the survey vessel",
+                    "legal_basis": "UNCLOS Art. 77 C12345",
+                    "risk_level": "high",
+                }
+            ]
+        )
         eq = _make_evidence_quality(has_primary=True, tier1=2)
         policy = {
             "Norway": _make_par(MockLevel.DIRECT_POLICY_EVIDENCE),
@@ -90,16 +119,24 @@ class TestMilitaryRecommendationGate:
         }
         chunks = [{"source_id": "C12345"}]
 
-        gate_recommendation_evidence(report, eq, chunks, policy_attribution_results=policy)
+        gate_recommendation_evidence(
+            report, eq, chunks, policy_attribution_results=policy
+        )
 
         rec = report["recommended_actions"][0]
         assert rec["confidence_flag"] == "supported"
 
     def test_backward_compat_no_policy_attribution_param(self):
         """Calling without policy_attribution_results still works."""
-        report = _make_report([
-            {"action": "Seek diplomatic resolution through Arctic Council", "legal_basis": "Arctic Council mandate", "risk_level": "low"}
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Seek diplomatic resolution through Arctic Council",
+                    "legal_basis": "Arctic Council mandate",
+                    "risk_level": "low",
+                }
+            ]
+        )
         eq = _make_evidence_quality(has_primary=True, tier1=1)
 
         # No policy_attribution_results — should not crash
@@ -108,11 +145,25 @@ class TestMilitaryRecommendationGate:
         assert "recommendations_gated" in result
 
     def test_multiple_recs_mixed_military_and_diplomatic(self):
-        report = _make_report([
-            {"action": "Request coordinates and activity logs from China", "legal_basis": "Svalbard Treaty", "risk_level": "low"},
-            {"action": "Order cessation of unauthorized surveys", "legal_basis": "UNCLOS Art. 77", "risk_level": "medium"},
-            {"action": "Pursue interdiction or removal under national security authorities", "legal_basis": "UN Charter Art. 51", "risk_level": "high"},
-        ])
+        report = _make_report(
+            [
+                {
+                    "action": "Request coordinates and activity logs from China",
+                    "legal_basis": "Svalbard Treaty",
+                    "risk_level": "low",
+                },
+                {
+                    "action": "Order cessation of unauthorized surveys",
+                    "legal_basis": "UNCLOS Art. 77",
+                    "risk_level": "medium",
+                },
+                {
+                    "action": "Pursue interdiction or removal under national security authorities",
+                    "legal_basis": "UN Charter Art. 51",
+                    "risk_level": "high",
+                },
+            ]
+        )
         eq = _make_evidence_quality(has_primary=True, tier1=0)
         policy = {"Norway": _make_par(MockLevel.ONLY_SECONDARY_EVIDENCE)}
 

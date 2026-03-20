@@ -1,7 +1,5 @@
 """Tests for app.retrievers.web_scoring — deterministic web result scoring."""
 
-import pytest
-
 from app.config import TieredAllowlist
 from app.retrievers.web_scoring import score_web_results
 
@@ -163,7 +161,9 @@ class TestCountryMatch:
             ("https://example2.com/page", "Norway Arctic strategy 2025"),
         )
         scored_no_filter = score_web_results(results_no, tiered, top_n=2)
-        scored_norway = score_web_results(results_yes, tiered, country_filter=["Norway"], top_n=2)
+        scored_norway = score_web_results(
+            results_yes, tiered, country_filter=["Norway"], top_n=2
+        )
 
         # With Norway filter, the one mentioning Norway in title should score higher
         norway_score_no = next(
@@ -186,8 +186,18 @@ class TestRecencyWeight:
         """When recency_weight=0, recency score should not affect ranking."""
         tiered = _make_tiered()
         results = [
-            {"url": "https://old.com/treaty", "title": "UNCLOS 1982", "published_date": "1982-12-10", "_raw": {}},
-            {"url": "https://new.com/blog", "title": "Blog 2025", "published_date": "2025-01-15", "_raw": {}},
+            {
+                "url": "https://old.com/treaty",
+                "title": "UNCLOS 1982",
+                "published_date": "1982-12-10",
+                "_raw": {},
+            },
+            {
+                "url": "https://new.com/blog",
+                "title": "Blog 2025",
+                "published_date": "2025-01-15",
+                "_raw": {},
+            },
         ]
         scored = score_web_results(results, tiered, recency_weight=0.0, top_n=2)
         # Both should have recency detail, but it shouldn't affect composite
@@ -198,15 +208,22 @@ class TestRecencyWeight:
     def test_default_recency_favors_recent(self):
         tiered = _make_tiered()
         results = [
-            {"url": "https://a.com/old", "title": "Old Article", "published_date": "2010-01-01", "_raw": {}},
-            {"url": "https://b.com/new", "title": "New Article", "published_date": "2025-12-01", "_raw": {}},
+            {
+                "url": "https://a.com/old",
+                "title": "Old Article",
+                "published_date": "2010-01-01",
+                "_raw": {},
+            },
+            {
+                "url": "https://b.com/new",
+                "title": "New Article",
+                "published_date": "2025-12-01",
+                "_raw": {},
+            },
         ]
         scored = score_web_results(results, tiered, top_n=2)
-        new_score = next(r["_web_score"] for r in scored if "b.com" in r["url"])
-        old_score = next(r["_web_score"] for r in scored if "a.com" in r["url"])
-        # New article should score higher (both are unknown-tier, b.com has worse rank
-        # but better recency)
-        # Actually rank matters more (0.30 weight), so let's just check recency detail
+        # Both are unknown-tier; rank matters more (0.30 weight)
+        # so just check recency detail
         new_detail = next(r["_web_score_detail"] for r in scored if "b.com" in r["url"])
         old_detail = next(r["_web_score_detail"] for r in scored if "a.com" in r["url"])
         assert new_detail["recency"] > old_detail["recency"]
@@ -224,7 +241,9 @@ class TestScoringDiagnostics:
             ("https://example.com/ok", "OK"),
         )
         diag: dict = {}
-        score_web_results(results, tiered, top_n=10, max_per_domain=2, scoring_diagnostics=diag)
+        score_web_results(
+            results, tiered, top_n=10, max_per_domain=2, scoring_diagnostics=diag
+        )
         assert diag["disallowed"] == 1
         assert diag["candidates"] == 5
         assert diag["capped"] >= 1
@@ -244,6 +263,7 @@ class TestTieredAllowlistIntegration:
     def test_state_gov_resolves_after_normalization(self):
         """state.gov (normalized from www.state.gov in YAML) should be official_primary."""
         import app.config as cfg
+
         saved = cfg._tiered_cache
         cfg._tiered_cache = None
         try:
@@ -255,6 +275,7 @@ class TestTieredAllowlistIntegration:
 
     def test_congress_gov_resolves(self):
         import app.config as cfg
+
         saved = cfg._tiered_cache
         cfg._tiered_cache = None
         try:
@@ -265,6 +286,7 @@ class TestTieredAllowlistIntegration:
 
     def test_un_org_resolves(self):
         import app.config as cfg
+
         saved = cfg._tiered_cache
         cfg._tiered_cache = None
         try:
@@ -275,6 +297,7 @@ class TestTieredAllowlistIntegration:
 
     def test_csis_org_trusted_secondary(self):
         import app.config as cfg
+
         saved = cfg._tiered_cache
         cfg._tiered_cache = None
         try:
@@ -287,13 +310,24 @@ class TestTieredAllowlistIntegration:
     def test_scorer_ranks_real_allowlist_domain_first(self):
         """Scorer using real YAML should rank www.state.gov as official_primary."""
         import app.config as cfg
+
         saved = cfg._tiered_cache
         cfg._tiered_cache = None
         try:
             tiered = cfg.load_tiered_allowlist()
             results = [
-                {"url": "https://www.state.gov/arctic", "title": "State Dept", "published_date": None, "_raw": {}},
-                {"url": "https://example.com/page", "title": "Example", "published_date": None, "_raw": {}},
+                {
+                    "url": "https://www.state.gov/arctic",
+                    "title": "State Dept",
+                    "published_date": None,
+                    "_raw": {},
+                },
+                {
+                    "url": "https://example.com/page",
+                    "title": "Example",
+                    "published_date": None,
+                    "_raw": {},
+                },
             ]
             scored = score_web_results(results, tiered, top_n=2)
             assert scored[0]["url"] == "https://www.state.gov/arctic"

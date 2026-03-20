@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class SourceMetaMaps:
     """Pre-fetched source metadata maps used by enforcement checks."""
+
     authority_tiers: dict[str, int] = field(default_factory=dict)
     authority_sub_tiers: dict[str, str] = field(default_factory=dict)
     perspectives: dict[str, str] = field(default_factory=dict)
@@ -28,6 +29,7 @@ class SourceMetaMaps:
 @dataclass
 class EnforcementResult:
     """Results from all deterministic enforcement checks."""
+
     law_check: dict = field(default_factory=dict)
     snippet_check: dict = field(default_factory=dict)
     tier_check: dict = field(default_factory=dict)
@@ -111,7 +113,9 @@ def run_deterministic_enforcement(
     # D4: [LAW] tag compliance
     result.law_check = check_law_tag_compliance(report)
     if result.law_check["downgrades_applied"] > 0:
-        logger.info(f"  ├ [LAW] compliance: {result.law_check['downgrades_applied']} finding(s) downgraded to [INFERENCE]")
+        logger.info(
+            f"  ├ [LAW] compliance: {result.law_check['downgrades_applied']} finding(s) downgraded to [INFERENCE]"
+        )
 
     # D3: Snippet provenance verification
     result.snippet_check = verify_snippet_provenance(report, pack.chunks)
@@ -122,7 +126,9 @@ def run_deterministic_enforcement(
 
     # D1: Authority tier validation
     result.tier_check = verify_law_authority_tier(
-        report, meta_maps.authority_tiers, meta_maps.authority_sub_tiers,
+        report,
+        meta_maps.authority_tiers,
+        meta_maps.authority_sub_tiers,
     )
     if result.tier_check["tier_downgrades"] > 0:
         logger.info(
@@ -140,7 +146,9 @@ def run_deterministic_enforcement(
     # E2: No-primary-authority policy
     query_type = pack.diagnostics.get("query_type")
     result.no_primary_policy = apply_no_primary_authority_policy(
-        report, result.evidence_quality, query_type,
+        report,
+        result.evidence_quality,
+        query_type,
     )
     if result.no_primary_policy["no_primary_authority_policy_applied"]:
         logger.info(

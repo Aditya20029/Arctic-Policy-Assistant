@@ -63,9 +63,7 @@ def main():
     # 3. Rebuild FTS index from chunks
     print("Rebuilding FTS index...")
     con.execute("DELETE FROM chunks_fts")
-    con.execute(
-        "INSERT INTO chunks_fts(rowid, text) SELECT rowid, text FROM chunks"
-    )
+    con.execute("INSERT INTO chunks_fts(rowid, text) SELECT rowid, text FROM chunks")
 
     con.commit()
 
@@ -76,7 +74,9 @@ def main():
     fts_remaining = con.execute(
         "SELECT COUNT(*) FROM chunks_fts WHERE text GLOB '*Article[0-9]*'"
     ).fetchone()[0]
-    print(f"\nPost-fix: {remaining} chunks still have ArticleNN, {fts_remaining} FTS entries")
+    print(
+        f"\nPost-fix: {remaining} chunks still have ArticleNN, {fts_remaining} FTS entries"
+    )
 
     # Quick spot check
     test = con.execute(

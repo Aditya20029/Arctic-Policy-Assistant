@@ -1,5 +1,5 @@
 """Tests for RSS/Atom feed ingestion pipeline."""
-import pytest
+
 from scripts.rss_ingest import (
     parse_feed,
     canonicalize_url,
@@ -80,7 +80,9 @@ class TestCanonicalizeUrl:
         assert "id=123" in result
 
     def test_strips_trailing_slash(self):
-        assert canonicalize_url("https://example.com/path/") == "https://example.com/path"
+        assert (
+            canonicalize_url("https://example.com/path/") == "https://example.com/path"
+        )
 
     def test_preserves_root_slash(self):
         result = canonicalize_url("https://example.com/")

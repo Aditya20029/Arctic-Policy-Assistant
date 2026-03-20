@@ -1,7 +1,5 @@
 """Tests for app.retrievers.web_enrichment — domain registry + source enrichment."""
 
-import pytest
-
 from app.retrievers.web_enrichment import (
     normalize_domain,
     extract_domain,
@@ -13,6 +11,7 @@ from app.evidence import Source
 
 
 # ── normalize_domain ──
+
 
 class TestNormalizeDomain:
     """Shared domain normalizer must handle subdomains, version prefixes, and public suffixes."""
@@ -88,6 +87,7 @@ class TestNormalizeDomain:
 
 # ── extract_domain ──
 
+
 class TestExtractDomain:
     def test_https_url(self):
         assert extract_domain("https://www.state.gov/arctic-policy") == "state.gov"
@@ -103,6 +103,7 @@ class TestExtractDomain:
 
 
 # ── domain_country ──
+
 
 class TestDomainCountry:
     def test_us_gov(self):
@@ -134,6 +135,7 @@ class TestDomainCountry:
 
 # ── domain_publisher_type ──
 
+
 class TestDomainPublisherType:
     def test_government(self):
         assert domain_publisher_type("state.gov") == "government_ministry"
@@ -161,6 +163,7 @@ class TestDomainPublisherType:
 
 
 # ── enrich_web_source ──
+
 
 class TestEnrichWebSource:
     def _make_source(self, url: str, title: str = "Test") -> Source:
@@ -205,6 +208,7 @@ class TestEnrichWebSource:
 
     def test_unknown_domain_with_tiered_fallback(self):
         from app.config import TieredAllowlist
+
         tiered = TieredAllowlist(
             official_primary=["example.com"],
             trusted_secondary=[],

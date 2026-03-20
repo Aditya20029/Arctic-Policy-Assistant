@@ -290,7 +290,7 @@ async def run_scenario_pipeline(
     )
 
     logger.info(
-        f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time()-t_ret:.2f}s)"
+        f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time() - t_ret:.2f}s)"
     )
 
     save_checkpoint(
@@ -580,7 +580,7 @@ async def run_scenario_pipeline(
     ]
     filtered_by_conf = before_thresh - len(relevant_assessments)
     logger.info(
-        f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} filtered  ({time.time()-t_eval:.2f}s)"
+        f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} filtered  ({time.time() - t_eval:.2f}s)"
     )
 
     save_checkpoint(
@@ -741,7 +741,7 @@ async def run_scenario_pipeline(
 
                 re_search_performed = True
                 logger.info(
-                    f"  ├ ⟳ Re-search complete: {upgraded} upgraded  ({round((time.time()-t_research)*1000)}ms)"
+                    f"  ├ ⟳ Re-search complete: {upgraded} upgraded  ({round((time.time() - t_research) * 1000)}ms)"
                 )
         except Exception as e:
             logger.info(f"  ├ ⟳ Re-search failed: {type(e).__name__}: {e}")
@@ -1072,7 +1072,7 @@ async def run_scenario_pipeline(
             )
         except asyncio.TimeoutError:
             logger.warning(
-                f"  ├ Report composer TIMED OUT after {remaining_budget:.0f}s (pipeline elapsed={time.time()-t_start:.0f}s)"
+                f"  ├ Report composer TIMED OUT after {remaining_budget:.0f}s (pipeline elapsed={time.time() - t_start:.0f}s)"
             )
             return _build_fallback_report(
                 scenario_summary,

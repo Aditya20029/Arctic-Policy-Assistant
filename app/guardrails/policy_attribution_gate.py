@@ -123,7 +123,9 @@ def evaluate_policy_attribution(
 
     for s in sources:
         evidence_class = getattr(s, "evidence_class", None) or "secondary"
-        publisher_country = (getattr(s, "publisher_country", None) or "").strip().lower()
+        publisher_country = (
+            (getattr(s, "publisher_country", None) or "").strip().lower()
+        )
         source_country = (getattr(s, "source_country", None) or "").strip().lower()
         getattr(s, "nation_position_strength", None) or "unknown"
         position_conf = getattr(s, "nation_position_confidence", None)
@@ -133,7 +135,9 @@ def evaluate_policy_attribution(
 
         # Check subject_countries to see if this source is about the target
         subject_countries = getattr(s, "subject_countries", None) or ""
-        subjects = {sc.strip().lower() for sc in subject_countries.split(",") if sc.strip()}
+        subjects = {
+            sc.strip().lower() for sc in subject_countries.split(",") if sc.strip()
+        }
         is_about_target = target in subjects or source_country == target
 
         if not is_about_target:
@@ -156,7 +160,10 @@ def evaluate_policy_attribution(
             secondary_sources.append(s)
 
         # Nation-authored check
-        if publisher_country == target and perspective in ("official_primary", "official_adjacent"):
+        if publisher_country == target and perspective in (
+            "official_primary",
+            "official_adjacent",
+        ):
             nation_authored.append(s)
         if publisher_country == target:
             publisher_country_matches += 1
@@ -165,7 +172,11 @@ def evaluate_policy_attribution(
         if position_conf is not None and position_conf > 0:
             attribution_confidences.append(position_conf)
 
-    avg_conf = sum(attribution_confidences) / len(attribution_confidences) if attribution_confidences else 0.0
+    avg_conf = (
+        sum(attribution_confidences) / len(attribution_confidences)
+        if attribution_confidences
+        else 0.0
+    )
 
     # ── Determine attribution level ──
     has_primary = len(primary_sources) > 0
@@ -238,16 +249,22 @@ def evaluate_policy_attribution_batch(
     """
     results = {}
     for country in countries:
-        results[country] = evaluate_policy_attribution(country, sources, recency_threshold_years)
+        results[country] = evaluate_policy_attribution(
+            country, sources, recency_threshold_years
+        )
     return results
 
 
-def get_attribution_wording(level: PolicyAttributionLevel, country: str, domain: str = "Arctic") -> str:
+def get_attribution_wording(
+    level: PolicyAttributionLevel, country: str, domain: str = "Arctic"
+) -> str:
     """Get the appropriate wording template for a given attribution level.
 
     Returns a formatted string ready for use in report composition.
     """
-    wording = ATTRIBUTION_WORDING.get(level, ATTRIBUTION_WORDING[PolicyAttributionLevel.NO_POLICY_BASIS])
+    wording = ATTRIBUTION_WORDING.get(
+        level, ATTRIBUTION_WORDING[PolicyAttributionLevel.NO_POLICY_BASIS]
+    )
     prefix = wording["prefix"]
     template = wording["template"].format(country=country, domain=domain)
     qualifier = wording["qualifier"]

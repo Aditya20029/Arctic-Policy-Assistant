@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Database, AlertTriangle, CheckCircle, RefreshCw } from "lucide-react";
+import { Database, AlertTriangle, RefreshCw } from "lucide-react";
 import { fetchCorpusFreshness } from "@/lib/api";
 import type { FreshnessReport } from "@/lib/api";
 
@@ -47,7 +47,7 @@ export default function SourceIntelligencePanel() {
   if (!data) return null;
 
   // by_country and by_tier may be nested {key: {total, ...}} or flat {key: number}
-  const resolveCount = (v: unknown): number => (typeof v === "number" ? v : typeof v === "object" && v !== null && "total" in v ? (v as any).total : 0);
+  const resolveCount = (v: unknown): number => (typeof v === "number" ? v : typeof v === "object" && v !== null && "total" in v ? (v as Record<string, number>).total : 0);
   const freshnessEntries = Object.entries(data.by_freshness).map(([k, v]) => [k, resolveCount(v)] as [string, number]).sort(([, a], [, b]) => b - a);
   const countryEntries = Object.entries(data.by_country).map(([k, v]) => [k, resolveCount(v)] as [string, number]).sort(([, a], [, b]) => b - a).slice(0, 12);
   const tierEntries = Object.entries(data.by_tier).map(([k, v]) => [k, resolveCount(v)] as [string, number]);

@@ -44,7 +44,9 @@ def domain_of(u: str) -> str:
 def main():
     files = sys.argv[1:]
     if not files:
-        print("Usage: python scripts/extract_links_from_docx.py file1.docx file2.docx ...")
+        print(
+            "Usage: python scripts/extract_links_from_docx.py file1.docx file2.docx ..."
+        )
         raise SystemExit(2)
 
     all_urls = set()

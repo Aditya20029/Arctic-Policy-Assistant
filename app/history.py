@@ -42,7 +42,9 @@ def _ensure_table(con):
     """
     )
     try:
-        con.execute("CREATE INDEX IF NOT EXISTS idx_history_created ON analysis_history(created_at)")
+        con.execute(
+            "CREATE INDEX IF NOT EXISTS idx_history_created ON analysis_history(created_at)"
+        )
     except Exception as e:
         log.debug("Failed to create history index (non-fatal): %s", e)
 
@@ -68,7 +70,11 @@ def save_analysis(
 
         countries_json = json.dumps(diag.get("countries", []))
         # Store full response (without evidence chunks to save space)
-        response_slim = {k: v for k, v in response.items() if k not in ("evidence_chunks", "evidence_sources")}
+        response_slim = {
+            k: v
+            for k, v in response.items()
+            if k not in ("evidence_chunks", "evidence_sources")
+        }
         response_json = json.dumps(response_slim, default=str)
 
         # Use a single transaction for insert + prune to avoid race conditions
@@ -92,7 +98,9 @@ def save_analysis(
                     diag.get("assessments_total", 0),
                     diag.get("conflicts_count", 0),
                     diag.get("total_ms", 0),
-                    diag.get("cost", {}).get("total_cost_usd", 0) if isinstance(diag.get("cost"), dict) else 0,
+                    diag.get("cost", {}).get("total_cost_usd", 0)
+                    if isinstance(diag.get("cost"), dict)
+                    else 0,
                     persona,
                     response_json,
                     time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

@@ -64,7 +64,9 @@ def cid(url: str) -> str:
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
-def _chunk_text(text: str, max_chars: int = 2048, overlap_chars: int = 400) -> list[str]:
+def _chunk_text(
+    text: str, max_chars: int = 2048, overlap_chars: int = 400
+) -> list[str]:
     """Split text into chunks respecting sentence boundaries with overlap."""
     text = " ".join((text or "").split())
     if not text:
@@ -143,7 +145,9 @@ def _extract_html_sections(html: str) -> tuple[list[str], str]:
     return [flat] if flat else [], sanitize_text(title[:200])
 
 
-def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int, str]], str]:
+def _extract_pdf_pages(
+    data: bytes, max_pages: int = 80
+) -> tuple[list[tuple[int, str]], str]:
     """Extract pages and title from PDF. Returns (pages, title).
 
     Phase 4.1: Falls back to OCR for image-only pages when pytesseract is available.
@@ -168,10 +172,18 @@ def _extract_pdf_pages(data: bytes, max_pages: int = 80) -> tuple[list[tuple[int
         empty_or_thin = total_pages - pages_with_text
 
         if total_pages > 0 and empty_or_thin > total_pages * 0.5:
-            log.info("  OCR fallback: %d/%d pages empty/thin, running OCR", empty_or_thin, total_pages)
+            log.info(
+                "  OCR fallback: %d/%d pages empty/thin, running OCR",
+                empty_or_thin,
+                total_pages,
+            )
             ocr_pages = ocr_pdf_pages(data, max_pages=max_pages, pypdf_texts=out)
             if ocr_pages:
-                out = [(pn, sanitize_text(t)) for pn, t in ocr_pages if t.strip() and not is_garbled(t)]
+                out = [
+                    (pn, sanitize_text(t))
+                    for pn, t in ocr_pages
+                    if t.strip() and not is_garbled(t)
+                ]
 
     # Phase 4.2: Table-aware extraction
     out = extract_and_merge_tables(data, out, max_pages=max_pages)
@@ -218,7 +230,12 @@ _URL_COUNTRY_PATTERNS = [
         ),
         "Canada",
     ),
-    (re.compile(r"kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia|russiancouncil", re.I), "Russia"),
+    (
+        re.compile(
+            r"kremlin|mid\.ru|rosatom|tass\.com|usnwc.*russia|russiancouncil", re.I
+        ),
+        "Russia",
+    ),
     (
         re.compile(
             r"government\.is|althingi|iceland|icelandic|rannis\.is|lhg\.is|svs\.is|ams\.hi\.is|sjavarklasinn|caff\.is|pame\.is",
@@ -254,7 +271,13 @@ _URL_COUNTRY_PATTERNS = [
         ),
         "US",
     ),
-    (re.compile(r"gov\.uk|parliament\.uk|rusi\.org|bas\.ac\.uk|chathamhouse|ukdefencejournal|mod\.uk", re.I), "UK"),
+    (
+        re.compile(
+            r"gov\.uk|parliament\.uk|rusi\.org|bas\.ac\.uk|chathamhouse|ukdefencejournal|mod\.uk",
+            re.I,
+        ),
+        "UK",
+    ),
     (re.compile(r"china|chinese|mfa\.gov\.cn|gov\.cn|xinhua|prc", re.I), "China"),
 ]
 
@@ -283,33 +306,66 @@ _TITLE_COUNTRY_PATTERNS = [
 _DOC_TYPE_PATTERNS = [
     (re.compile(r"treaty|convention|protocol|agreement|accord", re.I), "treaty"),
     (
-        re.compile(r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation", re.I),
+        re.compile(
+            r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation",
+            re.I,
+        ),
         "legislation",
     ),
     (
         re.compile(
-            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security", re.I
+            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security",
+            re.I,
         ),
         "strategy",
     ),
-    (re.compile(r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I), "academic"),
     (
-        re.compile(r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony", re.I),
+        re.compile(
+            r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I
+        ),
+        "academic",
+    ),
+    (
+        re.compile(
+            r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony",
+            re.I,
+        ),
         "commentary",
     ),
-    (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I), "news"),
+    (
+        re.compile(
+            r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I
+        ),
+        "news",
+    ),
 ]
 
 _INSTRUMENT_PATTERNS = [
-    (re.compile(r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I), "UNCLOS"),
-    (re.compile(r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command", re.I), "NATO"),
+    (
+        re.compile(
+            r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I
+        ),
+        "UNCLOS",
+    ),
+    (
+        re.compile(
+            r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command", re.I
+        ),
+        "NATO",
+    ),
     (re.compile(r"arctic\s*council|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
     (re.compile(r"\bimo\b|marpol|solas|polar\s*code|stcw|mepc", re.I), "IMO"),
     (re.compile(r"ilo\s*(convention)?\s*169|indigenous.*convention", re.I), "ILO 169"),
     (re.compile(r"svalbard|spitsbergen", re.I), "Svalbard Treaty"),
     (re.compile(r"un\s*charter|united\s*nations\s*charter", re.I), "UN Charter"),
-    (re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I), "Paris Agreement"),
-    (re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I), "SAR Agreement"),
+    (
+        re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I),
+        "Paris Agreement",
+    ),
+    (
+        re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I),
+        "SAR Agreement",
+    ),
     (re.compile(r"continental\s*shelf\s*commission|clcs|outer\s*limits", re.I), "CLCS"),
 ]
 
@@ -366,7 +422,13 @@ def _content_hash(text: str) -> str:
 
 
 def _store_source(
-    cur, source_id: str, title: str, final_url: str, fetched_at: str, content_hash: str = "", content_preview: str = ""
+    cur,
+    source_id: str,
+    title: str,
+    final_url: str,
+    fetched_at: str,
+    content_hash: str = "",
+    content_preview: str = "",
 ):
     country = _detect_source_country(final_url, title=title or "")
     doc_type = _classify_doc_type(title or "", final_url)
@@ -424,7 +486,9 @@ def _store_parent_and_children(
     # Non-English body text is indexed with English heading/section_path so BM25
     # can discover the chunk via its English metadata. The original text is preserved
     # for the LLM, and vector search already handles multilingual retrieval.
-    children = _chunk_text(clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS)
+    children = _chunk_text(
+        clean_parent, max_chars=CHILD_MAX_CHARS, overlap_chars=CHILD_OVERLAP_CHARS
+    )
     count = 0
     for sub_idx, child_text in enumerate(children, 1):
         child_clean = sanitize_chunk(child_text)
@@ -471,7 +535,9 @@ class Stats:
 
 
 # ── HTML worker ──
-async def _process_html(client: httpx.AsyncClient, url: str, con: sqlite3.Connection, stats: Stats):
+async def _process_html(
+    client: httpx.AsyncClient, url: str, con: sqlite3.Connection, stats: Stats
+):
     r = await client.get(url)
     r.raise_for_status()
     final_url = canonicalize_url(str(r.url))
@@ -484,12 +550,22 @@ async def _process_html(client: httpx.AsyncClient, url: str, con: sqlite3.Connec
         cur = con.cursor()
         c_hash = _content_hash(r.text)
         full_text = "\n\n".join(sections)
-        _store_source(cur, source_id, title, final_url, fetched_at, c_hash, content_preview=full_text[:2000])
+        _store_source(
+            cur,
+            source_id,
+            title,
+            final_url,
+            fetched_at,
+            c_hash,
+            content_preview=full_text[:2000],
+        )
         # Segment by legal/policy structure
         doc_sections = segment_document(full_text, title)
         parent_idx = 0
         for sec in doc_sections:
-            for parent_text in _chunk_text(sec.text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS):
+            for parent_text in _chunk_text(
+                sec.text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS
+            ):
                 parent_idx += 1
                 parent_id = f"{source_id}:C{parent_idx}"
                 _store_parent_and_children(
@@ -497,7 +573,12 @@ async def _process_html(client: httpx.AsyncClient, url: str, con: sqlite3.Connec
                     source_id,
                     parent_id,
                     parent_text,
-                    repr({"type": "html", "section": sec.heading[:80] if sec.heading else ""}),
+                    repr(
+                        {
+                            "type": "html",
+                            "section": sec.heading[:80] if sec.heading else "",
+                        }
+                    ),
                     section_path=sec.section_path,
                     heading=sec.heading,
                     ordinal_in_section=sec.ordinal,
@@ -531,7 +612,15 @@ async def _process_pdf(
         c_hash = _content_hash(r.content.hex())
         # Build content preview from first few pages for instrument classification
         pdf_preview = " ".join(text for _, text in pages[:3])[:2000]
-        _store_source(cur, source_id, title, final_url, fetched_at, c_hash, content_preview=pdf_preview)
+        _store_source(
+            cur,
+            source_id,
+            title,
+            final_url,
+            fetched_at,
+            c_hash,
+            content_preview=pdf_preview,
+        )
         for page_num, page_text in pages:
             if not page_text.strip():
                 continue
@@ -539,7 +628,11 @@ async def _process_pdf(
             page_sections = segment_document(page_text, title)
             for sec in page_sections:
                 for idx, parent_text in enumerate(
-                    _chunk_text(sec.text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS)
+                    _chunk_text(
+                        sec.text,
+                        max_chars=PARENT_MAX_CHARS,
+                        overlap_chars=PARENT_OVERLAP_CHARS,
+                    )
                 ):
                     parent_id = f"{source_id}:P{page_num}:C{idx + 1}"
                     _store_parent_and_children(
@@ -547,7 +640,13 @@ async def _process_pdf(
                         source_id,
                         parent_id,
                         parent_text,
-                        repr({"type": "pdf", "page": page_num, "section": sec.heading[:80] if sec.heading else ""}),
+                        repr(
+                            {
+                                "type": "pdf",
+                                "page": page_num,
+                                "section": sec.heading[:80] if sec.heading else "",
+                            }
+                        ),
                         section_path=sec.section_path,
                         heading=sec.heading,
                         ordinal_in_section=sec.ordinal,
@@ -569,7 +668,11 @@ async def _classify_url(client: httpx.AsyncClient, url: str) -> tuple[str, str]:
             return (url, "pdf")
         return (url, "html")
     except Exception as e:
-        log.warning("URL classification failed for %s, falling back to extension heuristic: %s", url, e)
+        log.warning(
+            "URL classification failed for %s, falling back to extension heuristic: %s",
+            url,
+            e,
+        )
         # Fall back to extension heuristic
         if url.lower().endswith(".pdf"):
             return (url, "pdf")
@@ -587,7 +690,6 @@ async def _run_pipeline(urls: list[str], con: sqlite3.Connection, stats: Stats):
         headers={"User-Agent": "PolicyBot/0.1"},
         limits=httpx.Limits(max_connections=HTML_WORKERS + PDF_WORKERS),
     ) as client:
-
         # Phase 1: classify all URLs (lightweight HEAD requests)
         print(f"\nClassifying {len(urls)} URLs...")
         classify_tasks = [_classify_url(client, u) for u in urls]
@@ -627,7 +729,9 @@ async def _run_pipeline(urls: list[str], con: sqlite3.Connection, stats: Stats):
         print(f"\nStarting HTML pipeline ({HTML_WORKERS} workers)...")
         print(f"Starting PDF pipeline  ({PDF_WORKERS} workers)...")
 
-        all_tasks = [html_worker(u) for u in html_urls] + [pdf_worker(u) for u in pdf_urls]
+        all_tasks = [html_worker(u) for u in html_urls] + [
+            pdf_worker(u) for u in pdf_urls
+        ]
         await asyncio.gather(*all_tasks)
 
     executor.shutdown(wait=True)
@@ -636,7 +740,11 @@ async def _run_pipeline(urls: list[str], con: sqlite3.Connection, stats: Stats):
 def _get_existing_urls(con: sqlite3.Connection) -> set[str]:
     """Get URLs already ingested in the DB."""
     try:
-        return {r[0] for r in con.execute("SELECT canonical_url FROM sources").fetchall() if r[0]}
+        return {
+            r[0]
+            for r in con.execute("SELECT canonical_url FROM sources").fetchall()
+            if r[0]
+        }
     except Exception as e:
         log.warning("Failed to query existing URLs from DB: %s", e)
         return set()
@@ -651,11 +759,18 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     Returns the number of sources cleared.
     """
     cur = con.cursor()
-    url_source_ids = [r[0] for r in cur.execute("SELECT source_id FROM sources WHERE tier != 'local'").fetchall()]
+    url_source_ids = [
+        r[0]
+        for r in cur.execute(
+            "SELECT source_id FROM sources WHERE tier != 'local'"
+        ).fetchall()
+    ]
     if not url_source_ids:
         return 0
 
-    print(f"  Clearing {len(url_source_ids)} existing URL sources before full re-ingest...")
+    print(
+        f"  Clearing {len(url_source_ids)} existing URL sources before full re-ingest..."
+    )
     BATCH = 500
     cleared = 0
     for i in range(0, len(url_source_ids), BATCH):
@@ -664,11 +779,16 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
         try:
             # Grab chunk rowids for FTS5 cleanup
             chunk_rowids = [
-                r[0] for r in cur.execute(f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch).fetchall()
+                r[0]
+                for r in cur.execute(
+                    f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch
+                ).fetchall()
             ]
             if chunk_rowids:
                 rph = ",".join("?" for _ in chunk_rowids)
-                cur.execute(f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids)
+                cur.execute(
+                    f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids
+                )
             cur.execute(
                 f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
                 f"(SELECT chunk_id FROM chunks WHERE source_id IN ({ph}))",
@@ -679,7 +799,9 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
             cur.execute(f"DELETE FROM sources WHERE source_id IN ({ph})", batch)
             cleared += len(batch)
             con.commit()
-            print(f"  Cleared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources")
+            print(
+                f"  Cleared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources"
+            )
         except Exception as e:
             con.rollback()
             print(f"  ERROR: Batch delete failed at offset {i}, rolled back: {e}")
@@ -692,12 +814,22 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser(description="Ingest curated sources")
-    parser.add_argument("--full", action="store_true", help="Re-ingest all URLs (default: incremental, skip existing)")
-    parser.add_argument("--retry", action="store_true", help="Only retry URLs that failed last time (not in DB)")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Re-ingest all URLs (default: incremental, skip existing)",
+    )
+    parser.add_argument(
+        "--retry",
+        action="store_true",
+        help="Only retry URLs that failed last time (not in DB)",
+    )
     args = parser.parse_args()
 
     if not os.path.exists(SOURCE_REGISTRY_PATH):
-        print(f"ERROR: {SOURCE_REGISTRY_PATH} not found. Run extract_links_from_docx.py first.")
+        print(
+            f"ERROR: {SOURCE_REGISTRY_PATH} not found. Run extract_links_from_docx.py first."
+        )
         raise SystemExit(1)
 
     allow = _load_allowlist_domains()
@@ -723,9 +855,13 @@ def main():
         urls = [u for u in urls if u not in existing]
         skipped_existing = before - len(urls)
         if skipped_existing:
-            print(f"Incremental: skipping {skipped_existing} already-ingested URLs ({len(urls)} new)")
+            print(
+                f"Incremental: skipping {skipped_existing} already-ingested URLs ({len(urls)} new)"
+            )
     else:
-        print("Full mode: this will DELETE all existing URL sources and re-ingest from scratch.")
+        print(
+            "Full mode: this will DELETE all existing URL sources and re-ingest from scratch."
+        )
         confirm = input("Are you sure? Type 'yes' to continue: ").strip().lower()
         if confirm != "yes":
             print("Aborted.")
@@ -734,7 +870,9 @@ def main():
         print("Clearing existing URL sources...")
         _clear_curated_url_sources(con)
 
-    print(f"Registry: {len(all_urls)} URLs ({filtered} filtered by allowlist, {len(urls)} to process)")
+    print(
+        f"Registry: {len(all_urls)} URLs ({filtered} filtered by allowlist, {len(urls)} to process)"
+    )
 
     if not urls:
         print("Nothing to ingest — all URLs already in DB. Use --full to re-ingest.")
@@ -760,7 +898,9 @@ def main():
     finally:
         con.close()
     total = stats.html_ok + stats.pdf_ok
-    print(f"\nDone: {total} ingested (HTML: {stats.html_ok}, PDF: {stats.pdf_ok}), {stats.skipped} skipped")
+    print(
+        f"\nDone: {total} ingested (HTML: {stats.html_ok}, PDF: {stats.pdf_ok}), {stats.skipped} skipped"
+    )
 
 
 if __name__ == "__main__":

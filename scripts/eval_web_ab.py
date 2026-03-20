@@ -26,9 +26,37 @@ BASE_URL = "http://127.0.0.1:8000"
 with open("scripts/eval_100_scenarios.json") as f:
     scenarios = json.load(f)
 
-HARD_INDICES = [0, 1, 2, 4, 5, 6, 8, 10, 12, 15, 18, 20, 22, 25, 28, 30, 33, 35, 38, 40, 42, 45, 48, 50, 55]
+HARD_INDICES = [
+    0,
+    1,
+    2,
+    4,
+    5,
+    6,
+    8,
+    10,
+    12,
+    15,
+    18,
+    20,
+    22,
+    25,
+    28,
+    30,
+    33,
+    35,
+    38,
+    40,
+    42,
+    45,
+    48,
+    50,
+    55,
+]
 indices = (
-    HARD_INDICES[:N] if START == 0 and N <= len(HARD_INDICES) else list(range(START, min(START + N, len(scenarios))))
+    HARD_INDICES[:N]
+    if START == 0 and N <= len(HARD_INDICES)
+    else list(range(START, min(START + N, len(scenarios))))
 )
 
 
@@ -65,7 +93,9 @@ def run_arm(arm_label: str, use_web: bool) -> list[dict]:
         if idx >= len(scenarios):
             break
         scenario = scenarios[idx]["scenario"]
-        print(f"\n  [{arm_label}][{i+1}/{len(indices)}] idx={idx}: {scenario[:80]}...")
+        print(
+            f"\n  [{arm_label}][{i + 1}/{len(indices)}] idx={idx}: {scenario[:80]}..."
+        )
         t0 = time.time()
         try:
             resp = requests.post(
@@ -81,7 +111,9 @@ def run_arm(arm_label: str, use_web: bool) -> list[dict]:
 
             if resp.status_code != 200:
                 print(f"    ERROR {resp.status_code}: {resp.text[:200]}")
-                results.append({"idx": idx, "status": "error", "elapsed": round(elapsed, 1)})
+                results.append(
+                    {"idx": idx, "status": "error", "elapsed": round(elapsed, 1)}
+                )
                 continue
 
             data = resp.json()
@@ -106,7 +138,14 @@ def run_arm(arm_label: str, use_web: bool) -> list[dict]:
         except Exception as e:
             elapsed = time.time() - t0
             print(f"    EXCEPTION: {e}")
-            results.append({"idx": idx, "status": "error", "elapsed": round(elapsed, 1), "error": str(e)})
+            results.append(
+                {
+                    "idx": idx,
+                    "status": "error",
+                    "elapsed": round(elapsed, 1),
+                    "error": str(e),
+                }
+            )
 
     return results
 
@@ -162,14 +201,20 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
     law_ok = law_bad = 0
     for sf in law_findings:
         has_law_eligible = any(
-            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", []) for eid in sf.get("evidence_ids", [])
+            "LAW" in ea_by_id.get(eid, {}).get("eligible_labels", [])
+            for eid in sf.get("evidence_ids", [])
         )
         if has_law_eligible:
             law_ok += 1
         else:
             law_bad += 1
 
-    orphan_refs = sum(1 for sf in sf_list for eid in sf.get("evidence_ids", []) if eid not in all_ea_ids)
+    orphan_refs = sum(
+        1
+        for sf in sf_list
+        for eid in sf.get("evidence_ids", [])
+        if eid not in all_ea_ids
+    )
 
     # ── Label distribution ──
     label_dist = {}
@@ -182,7 +227,9 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
     if isinstance(bluf_sentences_arr, list) and bluf_sentences_arr:
         bluf_sents = bluf_sentences_arr
     else:
-        bluf_sents = re.compile(r"(?<=[.!?])\s+").split(bluf.strip()) if bluf.strip() else []
+        bluf_sents = (
+            re.compile(r"(?<=[.!?])\s+").split(bluf.strip()) if bluf.strip() else []
+        )
     bluf_supports = support_map.get("bluf_supports", [])
     bluf_covered = sum(1 for bs in bluf_supports if bs.get("assertion_ids"))
 
@@ -230,7 +277,9 @@ def _extract_metrics(data: dict, idx: int, elapsed: float) -> dict:
         # Support
         "support_coverage_ratio": gen_q.get("support_coverage_ratio"),
         "bluf_support_coverage_ratio": gen_q.get("bluf_support_coverage_ratio"),
-        "structured_finding_ref_validity_rate": gen_q.get("structured_finding_ref_validity_rate"),
+        "structured_finding_ref_validity_rate": gen_q.get(
+            "structured_finding_ref_validity_rate"
+        ),
         "label_downgrades": gen_q.get("label_downgrades", 0),
         "authority_violations": gen_q.get("authority_violations", 0),
         "quote_failures": gen_q.get("quote_failures", 0),
@@ -327,7 +376,9 @@ def _compare(label, a_vals, b_vals, fmt=".3f", higher_is_better=True):
         indicator = "✓"
     else:
         indicator = "✗"
-    print(f"  {label:<45} {am:>{len(fmt)+8}{fmt}} {bm:>{len(fmt)+8}{fmt}} {sign}{delta:>{len(fmt)+5}{fmt}} {indicator}")
+    print(
+        f"  {label:<45} {am:>{len(fmt) + 8}{fmt}} {bm:>{len(fmt) + 8}{fmt}} {sign}{delta:>{len(fmt) + 5}{fmt}} {indicator}"
+    )
 
 
 def _compare_sum(label, key, a_results, b_results, higher_is_better=True):
@@ -344,7 +395,9 @@ def _compare_sum(label, key, a_results, b_results, higher_is_better=True):
     print(f"  {label:<45} {av:>12} {bv:>12} {sign}{delta:>9} {indicator}")
 
 
-def _compare_rate(label, num_key_or_fn, den_key_or_fn, a_results, b_results, higher_is_better=True):
+def _compare_rate(
+    label, num_key_or_fn, den_key_or_fn, a_results, b_results, higher_is_better=True
+):
     if callable(num_key_or_fn):
         an = num_key_or_fn(a_results)
         bn = num_key_or_fn(b_results)
@@ -367,7 +420,9 @@ def _compare_rate(label, num_key_or_fn, den_key_or_fn, a_results, b_results, hig
         indicator = "✓"
     else:
         indicator = "✗"
-    print(f"  {label:<45} {an}/{ad} ({ar:.0%}){' ':>2} {bn}/{bd} ({br:.0%}){' ':>2} {sign}{delta:>+.0%} {indicator}")
+    print(
+        f"  {label:<45} {an}/{ad} ({ar:.0%}){' ':>2} {bn}/{bd} ({br:.0%}){' ':>2} {sign}{delta:>+.0%} {indicator}"
+    )
 
 
 # EF routing
@@ -376,15 +431,33 @@ ef_b = sum(1 for r in b_ok if r["path"] == "evidence_first")
 fb_a = sum(1 for r in a_ok if r.get("ef_fallback"))
 fb_b = sum(1 for r in b_ok if r.get("ef_fallback"))
 print(f"  {'EF routing':<45} {ef_a}/{len(a_ok)}{' ':>7} {ef_b}/{len(b_ok)}{' ':>7}")
-print(f"  {'EF fallback':<45} {fb_a}/{max(ef_a,1)}{' ':>7} {fb_b}/{max(ef_b,1)}{' ':>7}")
+print(
+    f"  {'EF fallback':<45} {fb_a}/{max(ef_a, 1)}{' ':>7} {fb_b}/{max(ef_b, 1)}{' ':>7}"
+)
 
 # Support coverage
-sc_a = [r["support_coverage_ratio"] for r in a_ok if r.get("support_coverage_ratio") is not None]
-sc_b = [r["support_coverage_ratio"] for r in b_ok if r.get("support_coverage_ratio") is not None]
+sc_a = [
+    r["support_coverage_ratio"]
+    for r in a_ok
+    if r.get("support_coverage_ratio") is not None
+]
+sc_b = [
+    r["support_coverage_ratio"]
+    for r in b_ok
+    if r.get("support_coverage_ratio") is not None
+]
 _compare("Support coverage ratio", sc_a, sc_b)
 
-bs_a = [r["bluf_support_coverage_ratio"] for r in a_ok if r.get("bluf_support_coverage_ratio") is not None]
-bs_b = [r["bluf_support_coverage_ratio"] for r in b_ok if r.get("bluf_support_coverage_ratio") is not None]
+bs_a = [
+    r["bluf_support_coverage_ratio"]
+    for r in a_ok
+    if r.get("bluf_support_coverage_ratio") is not None
+]
+bs_b = [
+    r["bluf_support_coverage_ratio"]
+    for r in b_ok
+    if r.get("bluf_support_coverage_ratio") is not None
+]
 _compare("BLUF support coverage", bs_a, bs_b)
 
 # LAW
@@ -392,7 +465,9 @@ _compare_sum("[LAW] ok findings", "law_ok", a_ok, b_ok, higher_is_better=True)
 _compare_sum("[LAW] bad findings", "law_bad", a_ok, b_ok, higher_is_better=False)
 _compare_sum("[LAW] final count", "law_final_count", a_ok, b_ok, higher_is_better=True)
 _compare_sum("Label downgrades", "label_downgrades", a_ok, b_ok, higher_is_better=False)
-_compare_sum("Authority violations", "authority_violations", a_ok, b_ok, higher_is_better=False)
+_compare_sum(
+    "Authority violations", "authority_violations", a_ok, b_ok, higher_is_better=False
+)
 _compare_sum("Quote failures", "quote_failures", a_ok, b_ok, higher_is_better=False)
 
 # BLUF
@@ -429,9 +504,13 @@ chunk_b = [r["total_chunks"] for r in b_ok]
 _compare("Total chunks (mean)", chunk_a, chunk_b, fmt=".1f")
 
 web_src_b = [r["web_sources"] for r in b_ok]
-print(f"  {'Web sources in Arm B (mean)':<45} {'n/a':>12} {_stats(web_src_b).get('mean', 0):>12.1f}")
+print(
+    f"  {'Web sources in Arm B (mean)':<45} {'n/a':>12} {_stats(web_src_b).get('mean', 0):>12.1f}"
+)
 web_chunk_b = [r["web_chunks"] for r in b_ok]
-print(f"  {'Web chunks in Arm B (mean)':<45} {'n/a':>12} {_stats(web_chunk_b).get('mean', 0):>12.1f}")
+print(
+    f"  {'Web chunks in Arm B (mean)':<45} {'n/a':>12} {_stats(web_chunk_b).get('mean', 0):>12.1f}"
+)
 
 # Web tier distribution across all B scenarios
 agg_web_tiers = {}
@@ -450,16 +529,16 @@ assertions_web = sum(r["assertions_using_web"] for r in b_ok)
 assertions_web_only = sum(r["assertions_web_only"] for r in b_ok)
 total_assertions_b = sum(r["assertions"] for r in b_ok)
 print(
-    f"  Assertions using web sources:        {assertions_web}/{total_assertions_b} ({assertions_web/max(total_assertions_b,1):.0%})"
+    f"  Assertions using web sources:        {assertions_web}/{total_assertions_b} ({assertions_web / max(total_assertions_b, 1):.0%})"
 )
 print(
-    f"  Assertions from web ONLY:            {assertions_web_only}/{total_assertions_b} ({assertions_web_only/max(total_assertions_b,1):.0%})"
+    f"  Assertions from web ONLY:            {assertions_web_only}/{total_assertions_b} ({assertions_web_only / max(total_assertions_b, 1):.0%})"
 )
 
 findings_web = sum(r["findings_with_web_support"] for r in b_ok)
 total_findings_b = sum(r["structured_findings"] for r in b_ok)
 print(
-    f"  Findings with web support:           {findings_web}/{total_findings_b} ({findings_web/max(total_findings_b,1):.0%})"
+    f"  Findings with web support:           {findings_web}/{total_findings_b} ({findings_web / max(total_findings_b, 1):.0%})"
 )
 
 # Per-scenario web impact detail
@@ -477,7 +556,9 @@ for idx in sorted(set(a_by_idx.keys()) & set(b_by_idx.keys())):
     a_law = ra["law_ok"]
     b_law = rb["law_ok"]
     web_src = rb["web_sources"]
-    sc_diff = (rb.get("support_coverage_ratio") or 0) - (ra.get("support_coverage_ratio") or 0)
+    sc_diff = (rb.get("support_coverage_ratio") or 0) - (
+        ra.get("support_coverage_ratio") or 0
+    )
 
     if web_src == 0:
         web_neutral += 1
@@ -492,7 +573,14 @@ for idx in sorted(set(a_by_idx.keys()) & set(b_by_idx.keys())):
         web_neutral += 1
         status = f"neutral ({sc_diff:+.2f} coverage, +{web_src}W)"
     finding_changes.append(
-        {"idx": idx, "status": status, "web_sources": web_src, "sc_diff": sc_diff, "law_a": a_law, "law_b": b_law}
+        {
+            "idx": idx,
+            "status": status,
+            "web_sources": web_src,
+            "sc_diff": sc_diff,
+            "law_a": a_law,
+            "law_b": b_law,
+        }
     )
 
 print(f"  Web HELPED:   {web_helped}/{len(finding_changes)}")
@@ -526,13 +614,19 @@ p95_idx_a = int(len(el_a_s) * 0.95) if el_a_s else 0
 p95_idx_b = int(len(el_b_s) * 0.95) if el_b_s else 0
 p95_a = el_a_s[min(p95_idx_a, len(el_a_s) - 1)] if el_a_s else 0
 p95_b = el_b_s[min(p95_idx_b, len(el_b_s) - 1)] if el_b_s else 0
-print(f"  {'p50 latency (s)':<45} {p50_a:>12.1f} {p50_b:>12.1f} {p50_b - p50_a:>+10.1f}")
-print(f"  {'p95 latency (s)':<45} {p95_a:>12.1f} {p95_b:>12.1f} {p95_b - p95_a:>+10.1f}")
+print(
+    f"  {'p50 latency (s)':<45} {p50_a:>12.1f} {p50_b:>12.1f} {p50_b - p50_a:>+10.1f}"
+)
+print(
+    f"  {'p95 latency (s)':<45} {p95_a:>12.1f} {p95_b:>12.1f} {p95_b - p95_a:>+10.1f}"
+)
 
 synth_a = [r["synthesis_time"] for r in a_ok if r["synthesis_time"] > 0]
 synth_b = [r["synthesis_time"] for r in b_ok if r["synthesis_time"] > 0]
 if synth_a or synth_b:
-    _compare("Synthesis time mean (s)", synth_a, synth_b, fmt=".1f", higher_is_better=False)
+    _compare(
+        "Synthesis time mean (s)", synth_a, synth_b, fmt=".1f", higher_is_better=False
+    )
 
 timeout_a = sum(1 for r in a_ok if r["elapsed"] > 300)
 timeout_b = sum(1 for r in b_ok if r["elapsed"] > 300)
@@ -577,7 +671,9 @@ elif law_ok_b < law_ok_a:
     verdicts.append(f"Web HURTS LAW findings ({law_ok_a}→{law_ok_b})")
 
 if law_bad_b > law_bad_a:
-    verdicts.append(f"WARNING: Web introduces unsupported LAW ({law_bad_a}→{law_bad_b})")
+    verdicts.append(
+        f"WARNING: Web introduces unsupported LAW ({law_bad_a}→{law_bad_b})"
+    )
 
 lat_delta = lat_mean_b - lat_mean_a
 if lat_delta > 10:
@@ -602,7 +698,9 @@ if web_helped > 0 and web_hurt == 0:
 elif web_helped > web_hurt * 2:
     print("\n  RECOMMENDATION: Web retrieval net-positive; consider adaptive gating.")
 elif web_hurt >= web_helped:
-    print("\n  RECOMMENDATION: Web retrieval not justified globally; gate behind evidence gaps.")
+    print(
+        "\n  RECOMMENDATION: Web retrieval not justified globally; gate behind evidence gaps."
+    )
 else:
     print("\n  RECOMMENDATION: Mixed results; adaptive gating recommended.")
 

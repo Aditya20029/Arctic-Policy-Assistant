@@ -27,7 +27,9 @@ def _get_sync_openai_client():
             from app.config import OPENAI_API_KEY
 
             if not OPENAI_API_KEY:
-                raise RuntimeError("OPENAI_API_KEY is required for LLM/embedding calls but is not set.")
+                raise RuntimeError(
+                    "OPENAI_API_KEY is required for LLM/embedding calls but is not set."
+                )
             from openai import OpenAI
 
             _sync_openai_client = OpenAI(api_key=OPENAI_API_KEY)
@@ -35,7 +37,9 @@ def _get_sync_openai_client():
 
 
 # ── Embedding cache (avoids redundant OpenAI API calls for repeated/similar queries) ──
-_embedding_cache: dict[str, tuple[float, np.ndarray]] = {}  # query -> (timestamp, embedding)
+_embedding_cache: dict[
+    str, tuple[float, np.ndarray]
+] = {}  # query -> (timestamp, embedding)
 _embedding_cache_lock = threading.Lock()
 _EMBEDDING_CACHE_TTL = 3600.0  # 1 hour
 _EMBEDDING_CACHE_MAX = 200
@@ -73,14 +77,18 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
         try:
             client = _get_sync_openai_client()
             # Use the same normalized text for the API call so casing doesn't change the embedding
-            resp = client.embeddings.create(model="text-embedding-3-small", input=[normalized])
+            resp = client.embeddings.create(
+                model="text-embedding-3-small", input=[normalized]
+            )
             result = np.array(resp.data[0].embedding, dtype=np.float32)
 
             # Store result (under lock for thread-safety)
             with _embedding_cache_lock:
                 # Evict oldest entries if cache is full
                 if len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
-                    oldest_key = min(_embedding_cache, key=lambda k: _embedding_cache[k][0])
+                    oldest_key = min(
+                        _embedding_cache, key=lambda k: _embedding_cache[k][0]
+                    )
                     del _embedding_cache[oldest_key]
 
                 _embedding_cache[cache_key] = (now, result)
@@ -88,7 +96,9 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
         except Exception as e:
             last_exc = e
             status = getattr(e, "status_code", None) or getattr(e, "status", None)
-            retryable = status in (429, 500, 502, 503) or "timeout" in type(e).__name__.lower()
+            retryable = (
+                status in (429, 500, 502, 503) or "timeout" in type(e).__name__.lower()
+            )
             if retryable and attempt < max_retries:
                 import time as _time_mod
 
@@ -104,5 +114,7 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
             else:
                 log.warning("Embedding query failed: %s", e)
                 return None
-    log.warning("Embedding query failed after %d attempts: %s", max_retries + 1, last_exc)
+    log.warning(
+        "Embedding query failed after %d attempts: %s", max_retries + 1, last_exc
+    )
     return None

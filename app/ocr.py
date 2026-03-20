@@ -106,7 +106,9 @@ def ocr_pdf_pages(
         List of (page_number, text) tuples. Page numbers are 1-based.
     """
     if not is_ocr_available():
-        log.warning("OCR requested but dependencies not installed (pytesseract, pdf2image)")
+        log.warning(
+            "OCR requested but dependencies not installed (pytesseract, pdf2image)"
+        )
         return pypdf_texts or []
 
     # Convert PDF to images

@@ -11,7 +11,6 @@ from app.llm.chat_provenance import (
     _build_grounding_summary,
     _has_any_supported,
     run_chat_provenance,
-    MAX_CHAT_CLAIMS,
 )
 
 
@@ -37,7 +36,9 @@ def _pack(sources: list[Source], chunks: list[Chunk]) -> EvidencePack:
     return EvidencePack(sources=sources, chunks=chunks, diagnostics={})
 
 
-def _grounding(idx: int, source_id: str, chunk_id: str, support_type: str = "SUPPORTS") -> ClaimGrounding:
+def _grounding(
+    idx: int, source_id: str, chunk_id: str, support_type: str = "SUPPORTS"
+) -> ClaimGrounding:
     return ClaimGrounding(
         claim_id=f"claim_{idx}",
         claim_text=f"Claim number {idx}.",
@@ -86,7 +87,10 @@ class TestChatAnswerToReport:
 
     def test_claims_capped_at_max(self):
         """Long answers produce many claims; verify _extract_claims handles them."""
-        sentences = [f"This is sentence number {i} with enough length to be a claim." for i in range(20)]
+        sentences = [
+            f"This is sentence number {i} with enough length to be a claim."
+            for i in range(20)
+        ]
         text = " ".join(sentences)
         report = chat_answer_to_report(text)
         from app.llm.claim_audit import _extract_claims
@@ -208,7 +212,9 @@ class TestRunChatProvenance:
 
         supported_grounding = [_grounding(0, "C1", "C1:0", "SUPPORTS")]
 
-        with patch("app.llm.chat_provenance.ground_claims", new_callable=AsyncMock) as mock_gc:
+        with patch(
+            "app.llm.chat_provenance.ground_claims", new_callable=AsyncMock
+        ) as mock_gc:
             mock_gc.return_value = supported_grounding
             result = await run_chat_provenance(
                 "key",
@@ -267,7 +273,9 @@ class TestRunChatProvenance:
 
         supported = [_grounding(0, "C1", "C1:0", "SUPPORTS")]
 
-        with patch("app.llm.chat_provenance.ground_claims", new_callable=AsyncMock) as mock_gc:
+        with patch(
+            "app.llm.chat_provenance.ground_claims", new_callable=AsyncMock
+        ) as mock_gc:
             mock_gc.return_value = supported
             result = await run_chat_provenance(
                 "key",
@@ -285,13 +293,19 @@ class TestRunChatProvenance:
         even if C2 has stronger evidence — unless fallback triggers."""
         s1, s2 = _src("C1"), _src("C2")
         c1 = _chunk("C1", "C1:0", "Brief mention of Arctic policy.")
-        c2 = _chunk("C2", "C2:0", "Comprehensive analysis of Russian icebreaker fleet operations.")
+        c2 = _chunk(
+            "C2",
+            "C2:0",
+            "Comprehensive analysis of Russian icebreaker fleet operations.",
+        )
         pack = _pack([s1, s2], [c1, c2])
 
         # Cited subset finds partial support
         partial_grounding = [_grounding(0, "C1", "C1:0", "PARTIALLY_SUPPORTS")]
 
-        with patch("app.llm.chat_provenance.ground_claims", new_callable=AsyncMock) as mock_gc:
+        with patch(
+            "app.llm.chat_provenance.ground_claims", new_callable=AsyncMock
+        ) as mock_gc:
             mock_gc.return_value = partial_grounding
             result = await run_chat_provenance(
                 "key",
@@ -309,7 +323,9 @@ class TestRunChatProvenance:
         """Result includes numerical_issues and temporal_issues."""
         pack = _pack([_src("C1")], [_chunk("C1", "C1:0", "There are 40 icebreakers.")])
 
-        with patch("app.llm.chat_provenance.ground_claims", new_callable=AsyncMock) as mock_gc:
+        with patch(
+            "app.llm.chat_provenance.ground_claims", new_callable=AsyncMock
+        ) as mock_gc:
             mock_gc.return_value = [_grounding(0, "C1", "C1:0")]
             result = await run_chat_provenance(
                 "key",
@@ -336,7 +352,9 @@ class TestProvenanceStatus:
     async def test_completed_on_success(self):
         pack = _pack([_src("C1")], [_chunk("C1", "C1:0", "Russia icebreakers.")])
 
-        with patch("app.llm.chat_provenance.ground_claims", new_callable=AsyncMock) as mock_gc:
+        with patch(
+            "app.llm.chat_provenance.ground_claims", new_callable=AsyncMock
+        ) as mock_gc:
             mock_gc.return_value = [_grounding(0, "C1", "C1:0")]
             result = await run_chat_provenance(
                 "key",

@@ -15,6 +15,7 @@ Usage:
     python scripts/eval_labeled_retrieval.py --online
     python scripts/eval_labeled_retrieval.py --db-path data/curated.db --k 12
 """
+
 import argparse
 import json
 import sys
@@ -32,6 +33,7 @@ if not _pre_args.online:
     # Offline mode: disable LLM-dependent features via env vars.
     # Must be set BEFORE importing app modules (config reads at import time).
     from scripts.eval_config import apply_offline_ablations
+
     apply_offline_ablations()
 
 # Ensure project root is on path
@@ -206,7 +208,9 @@ def _diff_report(current: dict, baseline: dict) -> str:
         else:
             delta_str = f"{delta:+.1f}{suffix}"
             arrow = "↑" if delta > 0.01 else ("↓" if delta < -0.01 else "=")
-        lines.append(f"  {label:22s}  {base_val:.3f} → {cur_val:.3f}  {arrow} {delta_str}")
+        lines.append(
+            f"  {label:22s}  {base_val:.3f} → {cur_val:.3f}  {arrow} {delta_str}"
+        )
 
         # Track regressions (quality metrics going down, latency going up)
         if key == "avg_retrieval_time_ms":
@@ -260,14 +264,28 @@ def _diff_report(current: dict, baseline: dict) -> str:
 def main():
     parser = argparse.ArgumentParser(description="Golden-query retrieval evaluation")
     parser.add_argument(
-        "--db-path", default=str(PROJECT_ROOT / "data" / "curated.db"), help="Path to curated SQLite database"
+        "--db-path",
+        default=str(PROJECT_ROOT / "data" / "curated.db"),
+        help="Path to curated SQLite database",
     )
-    parser.add_argument("--k", type=int, default=12, help="Number of chunks to retrieve")
     parser.add_argument(
-        "--queries", default=str(PROJECT_ROOT / "eval" / "golden_queries.jsonl"), help="Path to golden queries JSONL"
+        "--k", type=int, default=12, help="Number of chunks to retrieve"
     )
-    parser.add_argument("--baseline", default=None, help="Path to baseline eval JSON for regression diff")
-    parser.add_argument("--save-baseline", action="store_true", help="Also save this run as eval_runs/baseline.json")
+    parser.add_argument(
+        "--queries",
+        default=str(PROJECT_ROOT / "eval" / "golden_queries.jsonl"),
+        help="Path to golden queries JSONL",
+    )
+    parser.add_argument(
+        "--baseline",
+        default=None,
+        help="Path to baseline eval JSON for regression diff",
+    )
+    parser.add_argument(
+        "--save-baseline",
+        action="store_true",
+        help="Also save this run as eval_runs/baseline.json",
+    )
     parser.add_argument(
         "--online",
         action="store_true",
@@ -333,7 +351,11 @@ def main():
     # Run evaluation
     results = []
     for i, entry in enumerate(entries, 1):
-        print(f"  [{i:2d}/{len(entries)}] {entry['id']} — {entry['query'][:60]}...", end=" ", flush=True)
+        print(
+            f"  [{i:2d}/{len(entries)}] {entry['id']} — {entry['query'][:60]}...",
+            end=" ",
+            flush=True,
+        )
         result = evaluate_query(args.db_path, entry, args.k)
         results.append(result)
         status = "OK" if result["gate_status"] == "ok" else "GATE"
@@ -380,10 +402,16 @@ def main():
         "by_type": {
             qt: {
                 "n": len(rs),
-                "avg_source_hit": round(sum(r["source_hit_rate"] for r in rs) / len(rs), 3),
-                "avg_evidence_hit": round(sum(r["evidence_hit_rate"] for r in rs) / len(rs), 3),
+                "avg_source_hit": round(
+                    sum(r["source_hit_rate"] for r in rs) / len(rs), 3
+                ),
+                "avg_evidence_hit": round(
+                    sum(r["evidence_hit_rate"] for r in rs) / len(rs), 3
+                ),
                 "avg_mrr": round(sum(r.get("mrr", 0.0) for r in rs) / len(rs), 3),
-                "avg_authority": round(sum(r.get("authority_at_k", 0.0) for r in rs) / len(rs), 3),
+                "avg_authority": round(
+                    sum(r.get("authority_at_k", 0.0) for r in rs) / len(rs), 3
+                ),
             }
             for qt, rs in by_type.items()
         },
@@ -408,7 +436,7 @@ def main():
     print(f"  MRR (source):       {avg_mrr:6.3f}")
     print(f"  Authority@K:        {avg_authority:6.1%}")
     print(f"  Avg unique sources: {avg_sources:5.1f}")
-    print(f"  Gate pass rate:     {gate_ok}/{n} ({gate_ok/n:.0%})")
+    print(f"  Gate pass rate:     {gate_ok}/{n} ({gate_ok / n:.0%})")
     print(f"  Avg retrieval time: {avg_time:.0f} ms")
     print()
     print("  By query type:")

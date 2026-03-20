@@ -49,7 +49,9 @@ class PrimarySourceCandidate:
     url: str
     title: str
     source_id: str
-    classification: str  # official_primary | treaty_archive | secondary_pointer | reject
+    classification: (
+        str  # official_primary | treaty_archive | secondary_pointer | reject
+    )
     priority: str  # P0 | P1 | P2
     priority_score: float  # 0.0–1.0 for sorting
     doc_type: str | None
@@ -166,43 +168,102 @@ _TREATY_ARCHIVE_DOMAINS = frozenset(
 # Kept inline to avoid import coupling with DB-mutating scripts.
 
 _DOC_TYPE_PATTERNS = [
-    (re.compile(r"treaty|convention|protocol|agreement|accord|charter|declaration", re.I), "treaty"),
     (
-        re.compile(r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation", re.I),
+        re.compile(
+            r"treaty|convention|protocol|agreement|accord|charter|declaration", re.I
+        ),
+        "treaty",
+    ),
+    (
+        re.compile(
+            r"\bact\b|statute|regulation|code of|law\b|decree|executive\s*order|directive|proclamation",
+            re.I,
+        ),
         "legislation",
     ),
     (
         re.compile(
-            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security", re.I
+            r"strategy|strategic|policy|white\s*paper|doctrine|framework|plan\b|roadmap|national\s*security",
+            re.I,
         ),
         "strategy",
     ),
-    (re.compile(r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I), "academic"),
     (
-        re.compile(r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony", re.I),
+        re.compile(
+            r"journal|review|research|study|working\s*paper|thesis|dissertation", re.I
+        ),
+        "academic",
+    ),
+    (
+        re.compile(
+            r"analysis|commentary|brief|assessment|evaluation|overview|fact\s*sheet|testimony",
+            re.I,
+        ),
         "commentary",
     ),
-    (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I), "news"),
+    (
+        re.compile(
+            r"news|press|release|statement|announcement|reuters|tass|xinhua", re.I
+        ),
+        "news",
+    ),
 ]
 
 _INSTRUMENT_PATTERNS = [
-    (re.compile(r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I), "UNCLOS"),
     (
-        re.compile(r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command|nordefco|nordic\s*defence", re.I),
+        re.compile(
+            r"unclos|law\s*of\s*the\s*sea|montego\s*bay|article\s*\d+.*unclos", re.I
+        ),
+        "UNCLOS",
+    ),
+    (
+        re.compile(
+            r"\bnato\b|north\s*atlantic|collective\s*defense|allied\s*command|nordefco|nordic\s*defence",
+            re.I,
+        ),
         "NATO",
     ),
     (re.compile(r"arctic\s*council|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
     (re.compile(r"\bimo\b|marpol|solas|polar\s*code|stcw|mepc", re.I), "IMO"),
-    (re.compile(r"ilo\s*(convention)?\s*169|indigenous.*convention|undrip|rights\s*of\s*indigenous", re.I), "ILO 169"),
+    (
+        re.compile(
+            r"ilo\s*(convention)?\s*169|indigenous.*convention|undrip|rights\s*of\s*indigenous",
+            re.I,
+        ),
+        "ILO 169",
+    ),
     (re.compile(r"svalbard|spitsbergen", re.I), "Svalbard Treaty"),
     (re.compile(r"un\s*charter|united\s*nations\s*charter", re.I), "UN Charter"),
-    (re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I), "Paris Agreement"),
-    (re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I), "SAR Agreement"),
+    (
+        re.compile(r"paris\s*agreement|unfccc|climate\s*convention", re.I),
+        "Paris Agreement",
+    ),
+    (
+        re.compile(r"search\s*and\s*rescue|sar\s*agreement|aeronautical.*sar", re.I),
+        "SAR Agreement",
+    ),
     (re.compile(r"continental\s*shelf\s*commission|clcs|outer\s*limits", re.I), "CLCS"),
-    (re.compile(r"ilulissat\s*declaration|arctic\s*five|arctic\s*ocean\s*conference", re.I), "Ilulissat Declaration"),
-    (re.compile(r"central\s*arctic.*fish|unregulated.*fish.*arctic|high\s*seas\s*fish.*arctic", re.I), "CAOFA"),
-    (re.compile(r"oil\s*pollution.*arctic|marine\s*oil.*preparedness|mospa", re.I), "Arctic MOSPA"),
-    (re.compile(r"arctic\s*scien.*cooperat|scientific\s*cooperation.*arctic", re.I), "Arctic Science Agreement"),
+    (
+        re.compile(
+            r"ilulissat\s*declaration|arctic\s*five|arctic\s*ocean\s*conference", re.I
+        ),
+        "Ilulissat Declaration",
+    ),
+    (
+        re.compile(
+            r"central\s*arctic.*fish|unregulated.*fish.*arctic|high\s*seas\s*fish.*arctic",
+            re.I,
+        ),
+        "CAOFA",
+    ),
+    (
+        re.compile(r"oil\s*pollution.*arctic|marine\s*oil.*preparedness|mospa", re.I),
+        "Arctic MOSPA",
+    ),
+    (
+        re.compile(r"arctic\s*scien.*cooperat|scientific\s*cooperation.*arctic", re.I),
+        "Arctic Science Agreement",
+    ),
 ]
 
 _ANALYSIS_DOMAINS = re.compile(
@@ -217,11 +278,15 @@ _ANALYSIS_DOMAINS = re.compile(
 _URL_COUNTRY_PATTERNS = [
     (
         re.compile(
-            r"\.gov(?:\.\w+)?/|whitehouse|state\.gov|congress\.gov|defense\.gov|uscg\.mil|noaa\.gov|usgs\.gov", re.I
+            r"\.gov(?:\.\w+)?/|whitehouse|state\.gov|congress\.gov|defense\.gov|uscg\.mil|noaa\.gov|usgs\.gov",
+            re.I,
         ),
         "US",
     ),
-    (re.compile(r"kremlin\.ru|mid\.ru|government\.ru|arctic\.gov\.ru|rosatom", re.I), "Russia"),
+    (
+        re.compile(r"kremlin\.ru|mid\.ru|government\.ru|arctic\.gov\.ru|rosatom", re.I),
+        "Russia",
+    ),
     (re.compile(r"regjeringen\.no|stortinget\.no|samediggi\.no|\.no/", re.I), "Norway"),
     (re.compile(r"naalakkersuisut\.gl|um\.dk|stm\.dk|\.dk/", re.I), "Denmark"),
     (re.compile(r"government\.se|riksdagen\.se|\.se/", re.I), "Sweden"),
@@ -233,7 +298,13 @@ _URL_COUNTRY_PATTERNS = [
 ]
 
 _TITLE_COUNTRY_PATTERNS = [
-    (re.compile(r"\bDOD\b|Department of Defense|Coast Guard|USCG|U\.S\.|NOAA|USGS|Alaska", re.I), "US"),
+    (
+        re.compile(
+            r"\bDOD\b|Department of Defense|Coast Guard|USCG|U\.S\.|NOAA|USGS|Alaska",
+            re.I,
+        ),
+        "US",
+    ),
     (re.compile(r"\bRussia|Russian|Moscow|Kremlin", re.I), "Russia"),
     (re.compile(r"\bNorway|Norwegian", re.I), "Norway"),
     (re.compile(r"\bDenmark|Danish|Greenland", re.I), "Denmark"),
@@ -380,10 +451,17 @@ def classify_web_source(
     has_primary_ref = bool(_PRIMARY_REFERENCE_RE.search(first_chunk_text))
 
     if is_analysis and not has_primary_ref:
-        return _make("reject", "P2", 0.0, f"analysis_domain:{domain}, no primary reference")
+        return _make(
+            "reject", "P2", 0.0, f"analysis_domain:{domain}, no primary reference"
+        )
 
     if is_analysis and has_primary_ref:
-        return _make("secondary_pointer", "P2", 0.4, f"analysis_domain:{domain}, references primary source")
+        return _make(
+            "secondary_pointer",
+            "P2",
+            0.4,
+            f"analysis_domain:{domain}, references primary source",
+        )
 
     # ── 3. Treaty archive ──
     if _is_treaty_archive(domain):
@@ -391,17 +469,33 @@ def classify_web_source(
             "treaty_archive",
             "P0",
             1.0,
-            f"treaty_archive_domain:{domain}" + (f", instrument={instrument}" if instrument else ""),
+            f"treaty_archive_domain:{domain}"
+            + (f", instrument={instrument}" if instrument else ""),
         )
 
     # ── 4. Official domain ──
     if _is_official_domain(domain):
         if doc_type in ("treaty", "legislation"):
-            return _make("official_primary", "P0", 1.0, f"official_domain:{domain}, doc_type={doc_type}")
+            return _make(
+                "official_primary",
+                "P0",
+                1.0,
+                f"official_domain:{domain}, doc_type={doc_type}",
+            )
         if doc_type == "strategy":
-            return _make("official_primary", "P0", 1.0, f"official_domain:{domain}, doc_type=strategy")
+            return _make(
+                "official_primary",
+                "P0",
+                1.0,
+                f"official_domain:{domain}, doc_type=strategy",
+            )
         # Press releases, news, other — still official
-        return _make("official_primary", "P1", 0.7, f"official_domain:{domain}, doc_type={doc_type or 'unknown'}")
+        return _make(
+            "official_primary",
+            "P1",
+            0.7,
+            f"official_domain:{domain}, doc_type={doc_type or 'unknown'}",
+        )
 
     # ── 5. Non-official but treaty doc_type ──
     if doc_type == "treaty":
@@ -409,15 +503,26 @@ def classify_web_source(
             "treaty_archive",
             "P0",
             1.0,
-            f"doc_type=treaty on {domain}" + (f", instrument={instrument}" if instrument else ""),
+            f"doc_type=treaty on {domain}"
+            + (f", instrument={instrument}" if instrument else ""),
         )
 
     # ── 6. Non-official with primary references ──
     if has_primary_ref:
-        return _make("secondary_pointer", "P2", 0.4, f"non-official with primary reference on {domain}")
+        return _make(
+            "secondary_pointer",
+            "P2",
+            0.4,
+            f"non-official with primary reference on {domain}",
+        )
 
     # ── 7. Everything else ──
-    return _make("reject", "P2", 0.0, f"no_primary_signal:{domain}, doc_type={doc_type or 'unknown'}")
+    return _make(
+        "reject",
+        "P2",
+        0.0,
+        f"no_primary_signal:{domain}, doc_type={doc_type or 'unknown'}",
+    )
 
 
 # ── Batch classification ─────────────────────────────────────────────────

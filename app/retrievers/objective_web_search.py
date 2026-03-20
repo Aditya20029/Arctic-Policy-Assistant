@@ -84,7 +84,9 @@ def _find_under_evidenced_objectives(
 
         # Check how many evidence chunks mention key terms from this objective
         # Extract content words only — skip common stop words and short tokens
-        words = [w for w in obj_text.split() if len(w) > 4 and w not in _OBJECTIVE_STOP_WORDS]
+        words = [
+            w for w in obj_text.split() if len(w) > 4 and w not in _OBJECTIVE_STOP_WORDS
+        ]
         key_terms = words[:5]
 
         if not key_terms:
@@ -142,23 +144,34 @@ async def objective_aware_web_search(
     Uses basic search + advanced extract for best quality on supplemental queries.
     Each query has its own 12s timeout so one slow extract can't kill the whole batch.
     """
-    under_evidenced = _find_under_evidenced_objectives(objectives, evidence_chunks, max_queries=max_queries)
+    under_evidenced = _find_under_evidenced_objectives(
+        objectives, evidence_chunks, max_queries=max_queries
+    )
 
     if not under_evidenced:
         log.info("  ├ Objective-aware search: all objectives have sufficient evidence")
-        return EvidencePack(sources=[], chunks=[], diagnostics={"obj_search": "not_needed"})
+        return EvidencePack(
+            sources=[], chunks=[], diagnostics={"obj_search": "not_needed"}
+        )
 
-    log.info("  ├ Objective-aware search: %d under-evidenced objectives found", len(under_evidenced))
+    log.info(
+        "  ├ Objective-aware search: %d under-evidenced objectives found",
+        len(under_evidenced),
+    )
 
     # Build targeted queries + extract country filters
     queries = [_build_objective_query(info) for info in under_evidenced]
     country_filters = [
-        [sanitize_text(info["objective"].get("country", ""))] if info["objective"].get("country") else None
+        [sanitize_text(info["objective"].get("country", ""))]
+        if info["objective"].get("country")
+        else None
         for info in under_evidenced
     ]
 
     # Wrap each query in its own timeout so one slow extract doesn't kill the batch
-    async def _search_with_timeout(query: str, idx: int, country_filter: list[str] | None) -> EvidencePack | None:
+    async def _search_with_timeout(
+        query: str, idx: int, country_filter: list[str] | None
+    ) -> EvidencePack | None:
         try:
             return await asyncio.wait_for(
                 web_evidence(
@@ -180,7 +193,10 @@ async def objective_aware_web_search(
 
     # Execute searches in parallel — each with independent timeout
     results = await asyncio.gather(
-        *[_search_with_timeout(q, i, cf) for i, (q, cf) in enumerate(zip(queries, country_filters))]
+        *[
+            _search_with_timeout(q, i, cf)
+            for i, (q, cf) in enumerate(zip(queries, country_filters))
+        ]
     )
 
     packs = [r for r in results if r is not None and r.chunks]
@@ -199,8 +215,13 @@ async def objective_aware_web_search(
     merged.diagnostics["obj_search_queries"] = len(queries)
     merged.diagnostics["obj_search_successful"] = len(packs)
     merged.diagnostics["under_evidenced_objectives"] = [
-        f"{info['objective']['country']}/{info['objective']['agency']}" for info in under_evidenced
+        f"{info['objective']['country']}/{info['objective']['agency']}"
+        for info in under_evidenced
     ]
 
-    log.info("  ├ Objective-aware search: %d chunks from %d queries", len(merged.chunks), len(packs))
+    log.info(
+        "  ├ Objective-aware search: %d chunks from %d queries",
+        len(merged.chunks),
+        len(packs),
+    )
     return merged

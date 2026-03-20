@@ -9,3 +9,7 @@
 "app/llm/openai_verify.py" = ["E402"]
 "app/llm/report_composer.py" = ["E402"]
 "app/retrievers/relationships.py" = ["E402"]
+# Test files with section-local imports
+"tests/test_demo_mode.py" = ["E402"]
+"tests/test_round2_hardening.py" = ["E402"]
+"tests/test_round3_integrity.py" = ["E402"]

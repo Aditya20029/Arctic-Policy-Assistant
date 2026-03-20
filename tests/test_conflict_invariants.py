@@ -46,21 +46,47 @@ def _make_assessment(
 def _conflict_pair():
     """Two countries with opposing assessments on related topics."""
     return [
-        _make_assessment("Russia", "CONFLICT", 0.85, "MoD", "Arctic military buildup in disputed waters"),
-        _make_assessment("Russia", "CONFLICT", 0.80, "MFA", "Territorial claim sovereignty assertion"),
-        _make_assessment("USA", "SATISFIED", 0.80, "DoD", "Arctic military buildup deterrence"),
-        _make_assessment("USA", "SATISFIED", 0.75, "State", "Territorial sovereignty response"),
-        _make_assessment("Norway", "CONFLICT", 0.70, "MFA", "Arctic sovereignty fishing dispute"),
-        _make_assessment("Norway", "SATISFIED", 0.65, "Defense", "Arctic military cooperation"),
+        _make_assessment(
+            "Russia",
+            "CONFLICT",
+            0.85,
+            "MoD",
+            "Arctic military buildup in disputed waters",
+        ),
+        _make_assessment(
+            "Russia", "CONFLICT", 0.80, "MFA", "Territorial claim sovereignty assertion"
+        ),
+        _make_assessment(
+            "USA", "SATISFIED", 0.80, "DoD", "Arctic military buildup deterrence"
+        ),
+        _make_assessment(
+            "USA", "SATISFIED", 0.75, "State", "Territorial sovereignty response"
+        ),
+        _make_assessment(
+            "Norway", "CONFLICT", 0.70, "MFA", "Arctic sovereignty fishing dispute"
+        ),
+        _make_assessment(
+            "Norway", "SATISFIED", 0.65, "Defense", "Arctic military cooperation"
+        ),
     ]
 
 
 def _intra_country_pair():
     """Same country with conflicting agencies."""
     return [
-        _make_assessment("Russia", "CONFLICT", 0.8, "MoD", "Arctic military expansion sovereignty"),
-        _make_assessment("Russia", "SATISFIED", 0.75, "Trade", "Arctic economic cooperation sovereignty"),
-        _make_assessment("Russia", "CONFLICT", 0.7, "MFA", "Diplomatic sovereignty assertion Arctic"),
+        _make_assessment(
+            "Russia", "CONFLICT", 0.8, "MoD", "Arctic military expansion sovereignty"
+        ),
+        _make_assessment(
+            "Russia",
+            "SATISFIED",
+            0.75,
+            "Trade",
+            "Arctic economic cooperation sovereignty",
+        ),
+        _make_assessment(
+            "Russia", "CONFLICT", 0.7, "MFA", "Diplomatic sovereignty assertion Arctic"
+        ),
     ]
 
 
@@ -75,23 +101,28 @@ class TestConflictTypeSeparation:
         conflicts = detect_cross_country_conflicts(assessments)
         interstate = [c for c in conflicts if c.tension_type != "intra_country_tension"]
         for c in interstate:
-            assert c.country_a != c.country_b, f"Interstate conflict has same country: {c.country_a}"
+            assert c.country_a != c.country_b, (
+                f"Interstate conflict has same country: {c.country_a}"
+            )
 
     def test_intra_country_conflicts_have_same_country(self):
         assessments = _intra_country_pair()
         conflicts = detect_cross_country_conflicts(assessments)
         intra = [c for c in conflicts if c.tension_type == "intra_country_tension"]
         for c in intra:
-            assert (
-                c.country_a == c.country_b
-            ), f"Intra-country conflict has different countries: {c.country_a} vs {c.country_b}"
+            assert c.country_a == c.country_b, (
+                f"Intra-country conflict has different countries: {c.country_a} vs {c.country_b}"
+            )
 
     def test_no_self_conflicts_in_interstate(self):
         """No interstate conflict should have country_a == country_b."""
         assessments = _conflict_pair() + _intra_country_pair()
         conflicts = detect_cross_country_conflicts(assessments)
         interstate = [
-            c for c in conflicts if c.tension_type in ("strategic_tension", "shared_friction", "domain_clash")
+            c
+            for c in conflicts
+            if c.tension_type
+            in ("strategic_tension", "shared_friction", "domain_clash")
         ]
         for c in interstate:
             assert c.country_a != c.country_b
@@ -110,17 +141,29 @@ class TestConfidenceLabels:
         conflicts = detect_cross_country_conflicts(assessments, source_tiers=tiers)
         for c in conflicts:
             if c.conflict_confidence_label == "Confirmed":
-                assert c.conflict_confidence >= 0.65, f"Confirmed conflict with score {c.conflict_confidence}"
+                assert c.conflict_confidence >= 0.65, (
+                    f"Confirmed conflict with score {c.conflict_confidence}"
+                )
 
     def test_insufficient_has_low_score(self):
         """Insufficient conflicts should have confidence < 0.50."""
         # Weak assessments with no citations
         weak = [
             _make_assessment(
-                "X", "CONFLICT", 0.2, citations=[], evidence_quote="", objective_text="Arctic claim sovereignty"
+                "X",
+                "CONFLICT",
+                0.2,
+                citations=[],
+                evidence_quote="",
+                objective_text="Arctic claim sovereignty",
             ),
             _make_assessment(
-                "Y", "SATISFIED", 0.2, citations=[], evidence_quote="", objective_text="Arctic claim sovereignty"
+                "Y",
+                "SATISFIED",
+                0.2,
+                citations=[],
+                evidence_quote="",
+                objective_text="Arctic claim sovereignty",
             ),
         ]
         conflicts = detect_cross_country_conflicts(weak)
@@ -134,14 +177,18 @@ class TestConfidenceLabels:
         conflicts = detect_cross_country_conflicts(assessments)
         allowed = {"Confirmed", "Tentative", "Insufficient"}
         for c in conflicts:
-            assert c.conflict_confidence_label in allowed, f"Unknown label: {c.conflict_confidence_label}"
+            assert c.conflict_confidence_label in allowed, (
+                f"Unknown label: {c.conflict_confidence_label}"
+            )
 
     def test_confidence_score_bounded(self):
         """All confidence scores must be in [0, 1]."""
         assessments = _conflict_pair()
         conflicts = detect_cross_country_conflicts(assessments)
         for c in conflicts:
-            assert 0.0 <= c.conflict_confidence <= 1.0, f"Confidence {c.conflict_confidence} out of bounds"
+            assert 0.0 <= c.conflict_confidence <= 1.0, (
+                f"Confidence {c.conflict_confidence} out of bounds"
+            )
 
 
 # ── Severity downgrade invariant ────────────────────────────────
@@ -155,16 +202,28 @@ class TestSeverityDowngrade:
         # Use very weak assessments
         weak = [
             _make_assessment(
-                "A", "CONFLICT", 0.15, citations=[], evidence_quote="", objective_text="Arctic sovereignty"
+                "A",
+                "CONFLICT",
+                0.15,
+                citations=[],
+                evidence_quote="",
+                objective_text="Arctic sovereignty",
             ),
             _make_assessment(
-                "B", "SATISFIED", 0.15, citations=[], evidence_quote="", objective_text="Arctic sovereignty"
+                "B",
+                "SATISFIED",
+                0.15,
+                citations=[],
+                evidence_quote="",
+                objective_text="Arctic sovereignty",
             ),
         ]
         conflicts = detect_cross_country_conflicts(weak)
         for c in conflicts:
             if c.conflict_confidence_label == "Insufficient":
-                assert c.severity != "high", "Insufficient evidence conflict has severity='high'"
+                assert c.severity != "high", (
+                    "Insufficient evidence conflict has severity='high'"
+                )
 
 
 # ── Evidence balance classification ─────────────────────────────
@@ -178,7 +237,9 @@ class TestEvidenceBalance:
         conflicts = detect_cross_country_conflicts(assessments)
         allowed = {"symmetric", "asymmetric", "weak"}
         for c in conflicts:
-            assert c.evidence_balance in allowed, f"Unknown balance: {c.evidence_balance}"
+            assert c.evidence_balance in allowed, (
+                f"Unknown balance: {c.evidence_balance}"
+            )
 
 
 # ── CountryEvidenceProfile invariants ───────────────────────────
@@ -215,7 +276,11 @@ class TestCountryEvidenceProfile:
         """Total assessment counts should add up."""
         assessments = _conflict_pair()
         profile = compute_country_evidence_profile("Russia", assessments)
-        total = profile.conflict_count + profile.satisfied_count + profile.insufficient_count
+        total = (
+            profile.conflict_count
+            + profile.satisfied_count
+            + profile.insufficient_count
+        )
         assert total == profile.assessment_count
 
 
@@ -228,11 +293,36 @@ class TestPolicyGaps:
     def test_policy_gaps_have_countries(self):
         """Each policy gap must list at least one affected country."""
         assessments = [
-            _make_assessment("X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime policy"),
-            _make_assessment("X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic environmental policy"),
-            _make_assessment("X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic sovereignty policy"),
-            _make_assessment("Y", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime dispute"),
-            _make_assessment("Y", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic environmental concern"),
+            _make_assessment(
+                "X",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic maritime policy",
+            ),
+            _make_assessment(
+                "X",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic environmental policy",
+            ),
+            _make_assessment(
+                "X",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic sovereignty policy",
+            ),
+            _make_assessment(
+                "Y",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic maritime dispute",
+            ),
+            _make_assessment(
+                "Y",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic environmental concern",
+            ),
         ]
         gaps = detect_policy_gaps(assessments)
         for gap in gaps:
@@ -241,10 +331,27 @@ class TestPolicyGaps:
     def test_policy_gap_has_domain(self):
         """Each policy gap must have a domain string."""
         assessments = [
-            _make_assessment("X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime policy"),
-            _make_assessment("X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime dispute"),
-            _make_assessment("X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime law"),
-            _make_assessment("Y", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime concern"),
+            _make_assessment(
+                "X",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic maritime policy",
+            ),
+            _make_assessment(
+                "X",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic maritime dispute",
+            ),
+            _make_assessment(
+                "X", "INSUFFICIENT_EVIDENCE", 0.2, objective_text="Arctic maritime law"
+            ),
+            _make_assessment(
+                "Y",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                objective_text="Arctic maritime concern",
+            ),
         ]
         gaps = detect_policy_gaps(assessments)
         for gap in gaps:
@@ -253,8 +360,12 @@ class TestPolicyGaps:
     def test_no_gaps_with_all_satisfied(self):
         """If all assessments are SATISFIED, there should be no policy gaps."""
         assessments = [
-            _make_assessment("X", "SATISFIED", 0.8, objective_text="Arctic cooperation"),
-            _make_assessment("Y", "SATISFIED", 0.8, objective_text="Arctic cooperation"),
+            _make_assessment(
+                "X", "SATISFIED", 0.8, objective_text="Arctic cooperation"
+            ),
+            _make_assessment(
+                "Y", "SATISFIED", 0.8, objective_text="Arctic cooperation"
+            ),
         ]
         gaps = detect_policy_gaps(assessments)
         assert len(gaps) == 0

@@ -18,7 +18,9 @@ def strip_urls(text: str) -> tuple[str, bool]:
 
 def validate_no_urls(text: str) -> None:
     if URL_RE.search(text or ""):
-        raise ValueError("Model output contains a URL. URLs are not allowed in model output.")
+        raise ValueError(
+            "Model output contains a URL. URLs are not allowed in model output."
+        )
 
 
 def validate_pack_nonempty(pack: EvidencePack) -> None:
@@ -39,4 +41,6 @@ def validate_citations(draft: dict, pack: EvidencePack) -> None:
     if citations:
         bad = [c for c in citations if c not in allowed]
         if bad:
-            raise ValueError(f"Unknown citation IDs: {bad}. Must cite only source_ids in EvidencePack.")
+            raise ValueError(
+                f"Unknown citation IDs: {bad}. Must cite only source_ids in EvidencePack."
+            )

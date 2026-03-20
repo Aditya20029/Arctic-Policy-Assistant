@@ -80,10 +80,14 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
     if is_ocr_available():
         # Check if most pages produced little/no text (image-only PDF)
         total_pages_in_pdf = min(120, len(reader.pages)) if "reader" in dir() else 120
-        ocr_needed_count = sum(1 for _, t in pages if needs_ocr(t)) if pages else total_pages_in_pdf
+        ocr_needed_count = (
+            sum(1 for _, t in pages if needs_ocr(t)) if pages else total_pages_in_pdf
+        )
         empty_pages = total_pages_in_pdf - len(pages)
 
-        if empty_pages > total_pages_in_pdf * 0.5 or (pages and ocr_needed_count > len(pages) * 0.5):
+        if empty_pages > total_pages_in_pdf * 0.5 or (
+            pages and ocr_needed_count > len(pages) * 0.5
+        ):
             log.info(
                 "  OCR fallback: %d/%d pages empty/garbled, running OCR on %s",
                 empty_pages + ocr_needed_count,
@@ -92,7 +96,11 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
             )
             ocr_pages = ocr_pdf_pages(filepath, max_pages=120, pypdf_texts=pages)
             if ocr_pages:
-                pages = [(pn, sanitize_text(t)) for pn, t in ocr_pages if t.strip() and not is_garbled(t)]
+                pages = [
+                    (pn, sanitize_text(t))
+                    for pn, t in ocr_pages
+                    if t.strip() and not is_garbled(t)
+                ]
                 ocr_used = True
 
     # Phase 4.2: Table-aware extraction
@@ -110,7 +118,9 @@ def _extract_pdf(filepath: str) -> tuple[str, str]:
 
     full_text = "\n\n".join(text for _, text in pages)
     if ocr_used:
-        log.info("  OCR extracted %d pages from %s", len(pages), os.path.basename(filepath))
+        log.info(
+            "  OCR extracted %d pages from %s", len(pages), os.path.basename(filepath)
+        )
     return full_text, title
 
 
@@ -186,7 +196,11 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
     if not full:
         try:
             existing = {
-                r[0] for r in cur.execute("SELECT canonical_url FROM sources WHERE tier = 'local'").fetchall() if r[0]
+                r[0]
+                for r in cur.execute(
+                    "SELECT canonical_url FROM sources WHERE tier = 'local'"
+                ).fetchall()
+                if r[0]
             }
         except Exception as e:
             log.warning("Failed to query existing local sources from DB: %s", e)
@@ -204,11 +218,15 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
                 files.append((fpath, fname, ext, file_url))
 
     if not files:
-        print(f"No new files to ingest in {local_dir} ({len(existing)} already ingested)")
+        print(
+            f"No new files to ingest in {local_dir} ({len(existing)} already ingested)"
+        )
         con.close()
         return
 
-    print(f"Local ingest: {len(files)} files to process ({len(existing)} already ingested)")
+    print(
+        f"Local ingest: {len(files)} files to process ({len(existing)} already ingested)"
+    )
 
     ingested = 0
     skipped = 0
@@ -262,7 +280,18 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
                 "(source_id, title, canonical_url, tier, fetched_at, country, "
                 "content_hash, last_checked, doc_type, instrument) "
                 "VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (source_id, title, file_url, tier, fetched_at, country, c_hash, fetched_at, doc_type, instrument),
+                (
+                    source_id,
+                    title,
+                    file_url,
+                    tier,
+                    fetched_at,
+                    country,
+                    c_hash,
+                    fetched_at,
+                    doc_type,
+                    instrument,
+                ),
             )
 
             # Segment and chunk
@@ -271,7 +300,9 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
             chunk_count = 0
             for sec in doc_sections:
                 for parent_text in _chunk_text(
-                    sec.text, max_chars=PARENT_MAX_CHARS, overlap_chars=PARENT_OVERLAP_CHARS
+                    sec.text,
+                    max_chars=PARENT_MAX_CHARS,
+                    overlap_chars=PARENT_OVERLAP_CHARS,
                 ):
                     parent_idx += 1
                     parent_id = f"{source_id}:C{parent_idx}"
@@ -311,7 +342,9 @@ def main():
     parser = argparse.ArgumentParser(description="Ingest local files into curated.db")
     parser.add_argument("--full", action="store_true", help="Re-ingest all local files")
     parser.add_argument("--dir", default=DEFAULT_DIR, help="Directory to scan")
-    parser.add_argument("--tier", default="local", help="Source tier (local, curated, web)")
+    parser.add_argument(
+        "--tier", default="local", help="Source tier (local, curated, web)"
+    )
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):

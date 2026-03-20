@@ -167,7 +167,10 @@ def compute_ece(
 
     # Create bins
     bin_width = 1.0 / n_bins
-    bins = [CalibrationBin(bin_start=i * bin_width, bin_end=(i + 1) * bin_width) for i in range(n_bins)]
+    bins = [
+        CalibrationBin(bin_start=i * bin_width, bin_end=(i + 1) * bin_width)
+        for i in range(n_bins)
+    ]
 
     # Assign samples to bins
     for conf, outcome in zip(confidences, outcomes):
@@ -183,11 +186,17 @@ def compute_ece(
     mce = max((b.gap for b in bins if b.count > 0), default=0.0)
 
     # Compute Brier score
-    brier = sum((conf - float(outcome)) ** 2 for conf, outcome in zip(confidences, outcomes)) / max(1, n)
+    brier = sum(
+        (conf - float(outcome)) ** 2 for conf, outcome in zip(confidences, outcomes)
+    ) / max(1, n)
 
     # Count over/under-confident bins
-    overconfident = sum(1 for b in bins if b.count > 0 and b.avg_confidence > b.accuracy)
-    underconfident = sum(1 for b in bins if b.count > 0 and b.avg_confidence < b.accuracy)
+    overconfident = sum(
+        1 for b in bins if b.count > 0 and b.avg_confidence > b.accuracy
+    )
+    underconfident = sum(
+        1 for b in bins if b.count > 0 and b.avg_confidence < b.accuracy
+    )
 
     report = CalibrationReport(
         ece=ece,

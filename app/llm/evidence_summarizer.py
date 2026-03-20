@@ -17,7 +17,12 @@ from app.llm.client import (
     extract_reasoning,
     llm_call_with_retry,
 )
-from app.text_utils import sanitize_chunk, safe_truncate, is_garbled, sanitize_prompt_field
+from app.text_utils import (
+    sanitize_chunk,
+    safe_truncate,
+    is_garbled,
+    sanitize_prompt_field,
+)
 
 log = logging.getLogger(__name__)
 
@@ -26,11 +31,24 @@ log = logging.getLogger(__name__)
 # Checks whether the LLM summary preserved legal modals faithfully.
 # No LLM call — pure string matching against evidence chunks.
 
-LEGAL_MODALS = frozenset({"shall", "must", "may", "should", "prohibited", "unless", "except", "notwithstanding"})
+LEGAL_MODALS = frozenset(
+    {
+        "shall",
+        "must",
+        "may",
+        "should",
+        "prohibited",
+        "unless",
+        "except",
+        "notwithstanding",
+    }
+)
 
 # Pattern: legal modal as a whole word (case-insensitive)
 _MODAL_PATTERN = re.compile(
-    r"\b(" + "|".join(re.escape(m) for m in sorted(LEGAL_MODALS, key=len, reverse=True)) + r")\b",
+    r"\b("
+    + "|".join(re.escape(m) for m in sorted(LEGAL_MODALS, key=len, reverse=True))
+    + r")\b",
     re.IGNORECASE,
 )
 # Pattern: [source_id/chunk_id] reference
@@ -115,9 +133,15 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
         context = summary_text[ctx_start:ctx_end].lower()
 
         # Find modals in context — check negated forms first, then single-word
-        summary_negated = {re.sub(r"\s+", " ", m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(context)}
+        summary_negated = {
+            re.sub(r"\s+", " ", m.lower())
+            for m in _NEGATED_MODAL_PATTERN.findall(context)
+        }
         summary_singles = {m.lower() for m in _MODAL_PATTERN.findall(context)}
-        source_negated = {re.sub(r"\s+", " ", m.lower()) for m in _NEGATED_MODAL_PATTERN.findall(chunk_text)}
+        source_negated = {
+            re.sub(r"\s+", " ", m.lower())
+            for m in _NEGATED_MODAL_PATTERN.findall(chunk_text)
+        }
         source_singles = {m.lower() for m in _MODAL_PATTERN.findall(chunk_text)}
 
         # Combine: negated modals are strength-5 prohibitions
@@ -172,7 +196,9 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
 
             if best_src_m is not None:
                 best_src_strength = _effective_strength(best_src_m)
-                direction = "downgrade" if sm_strength < best_src_strength else "upgrade"
+                direction = (
+                    "downgrade" if sm_strength < best_src_strength else "upgrade"
+                )
                 drifts.append(
                     {
                         "modal_in_summary": sm,
@@ -186,13 +212,22 @@ def detect_modal_drift(summary_text: str, evidence_chunks: list[dict]) -> dict:
     seen = set()
     unique_drifts = []
     for d in drifts:
-        key = (d["modal_in_summary"], d["modal_in_source"], d["chunk_ref"], d["direction"])
+        key = (
+            d["modal_in_summary"],
+            d["modal_in_source"],
+            d["chunk_ref"],
+            d["direction"],
+        )
         if key not in seen:
             seen.add(key)
             unique_drifts.append(d)
 
     if unique_drifts:
-        log.warning("Modal drift detected: %d instance(s) — %s", len(unique_drifts), unique_drifts[:3])
+        log.warning(
+            "Modal drift detected: %d instance(s) — %s",
+            len(unique_drifts),
+            unique_drifts[:3],
+        )
 
     return {
         "modal_drift_detected": len(unique_drifts) > 0,
@@ -327,7 +362,11 @@ async def summarize_evidence_for_country(
         record_usage(resp, model)
 
         # Truncation detection
-        _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+        _stop_reason = (
+            getattr(resp, "stop_reason", None)
+            or getattr(resp, "finish_reason", None)
+            or ""
+        )
         if _stop_reason in ("length", "max_tokens"):
             log.warning("Evidence summarizer response truncated at token limit")
 
@@ -337,7 +376,9 @@ async def summarize_evidence_for_country(
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError:
-            log.warning("Evidence summarizer: LLM returned malformed JSON, using original chunks")
+            log.warning(
+                "Evidence summarizer: LLM returned malformed JSON, using original chunks"
+            )
             return evidence_chunks, reasoning
         summary_text = parsed.get("summary", "")
         qualifiers_preserved = parsed.get("qualifiers_preserved", [])
@@ -352,7 +393,9 @@ async def summarize_evidence_for_country(
         # Create a synthetic "summary chunk" and prepend it
         # Preserve section_path + heading so scope hooks in the evaluator fire correctly.
         # Include all contributing source_ids so multi-source citations remain valid.
-        source_ids = list(dict.fromkeys(c.get("source_id", "") for c in evidence_chunks[:10]))
+        source_ids = list(
+            dict.fromkeys(c.get("source_id", "") for c in evidence_chunks[:10])
+        )
         summary_chunk = {
             "source_id": source_ids[0] if source_ids else "SUMMARY",
             "source_ids": source_ids,  # full list for multi-source citation grounding

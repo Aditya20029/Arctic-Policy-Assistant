@@ -36,7 +36,12 @@ VERIFY_SCHEMA = {
                         "description": "Search terms that could find supporting evidence for this claim (empty if N/A)",
                     },
                 },
-                "required": ["severity", "description", "problem_claim", "retrieval_hint"],
+                "required": [
+                    "severity",
+                    "description",
+                    "problem_claim",
+                    "retrieval_hint",
+                ],
                 "additionalProperties": False,
             },
         },
@@ -153,7 +158,9 @@ def _extract_draft_cited_ids(draft: dict) -> set[str]:
     return cited
 
 
-def _pack_text(pack: EvidencePack, max_chunks: int = 20, draft: dict | None = None) -> str:
+def _pack_text(
+    pack: EvidencePack, max_chunks: int = 20, draft: dict | None = None
+) -> str:
     source_map = {s.source_id: s for s in pack.sources}
 
     # Prioritize chunks from cited sources, then fill with top reranked
@@ -176,7 +183,10 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20, draft: dict | None = No
 
     # ── VALID SOURCE IDs (hard list for citation verification) ──
     valid_ids = sorted(source_map.keys())
-    parts = [f"VALID SOURCE IDs (citations must be from this list): {', '.join(valid_ids)}", ""]
+    parts = [
+        f"VALID SOURCE IDs (citations must be from this list): {', '.join(valid_ids)}",
+        "",
+    ]
 
     parts.append("EVIDENCE SOURCES:")
     for sid in valid_ids:
@@ -203,14 +213,18 @@ def _pack_text(pack: EvidencePack, max_chunks: int = 20, draft: dict | None = No
 
 
 @observe(name="verify-answer")
-async def verify_answer(openai_key: str, model: str, draft: dict, pack: EvidencePack) -> dict:
+async def verify_answer(
+    openai_key: str, model: str, draft: dict, pack: EvidencePack
+) -> dict:
     # Build user message with optional grounding contract context
     user_parts = [f"DRAFT:\n{json.dumps(draft, ensure_ascii=False)}"]
     must_cite = pack.diagnostics.get("must_cite_source_ids", [])
     must_cite_chunks = pack.diagnostics.get("must_cite_chunk_ids", [])
     query_type = pack.diagnostics.get("query_type")
     if must_cite:
-        user_parts.append(f"\nMUST-CITE SOURCES (answer MUST cite these): {', '.join(must_cite)}")
+        user_parts.append(
+            f"\nMUST-CITE SOURCES (answer MUST cite these): {', '.join(must_cite)}"
+        )
     if must_cite_chunks:
         user_parts.append(
             f"\nMUST-CITE CHUNKS (answer must reference content from these): {', '.join(must_cite_chunks)}"
@@ -244,9 +258,13 @@ async def verify_answer(openai_key: str, model: str, draft: dict, pack: Evidence
     record_usage(resp, model)
 
     # Truncation detection
-    _stop_reason = getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    _stop_reason = (
+        getattr(resp, "stop_reason", None) or getattr(resp, "finish_reason", None) or ""
+    )
     if _stop_reason in ("length", "max_tokens"):
-        log.warning("Verifier response truncated at token limit — JSON may be incomplete")
+        log.warning(
+            "Verifier response truncated at token limit — JSON may be incomplete"
+        )
 
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)

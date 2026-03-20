@@ -2,6 +2,7 @@
 """
 Deduplicate new sources against existing database URLs.
 """
+
 import csv
 
 
@@ -49,7 +50,9 @@ if __name__ == "__main__":
 
     # Write unique sources
     if unique:
-        with open("data/source_registry_unique.csv", "w", encoding="utf-8", newline="") as f:
+        with open(
+            "data/source_registry_unique.csv", "w", encoding="utf-8", newline=""
+        ) as f:
             writer = csv.DictWriter(f, fieldnames=unique[0].keys())
             writer.writeheader()
             writer.writerows(unique)

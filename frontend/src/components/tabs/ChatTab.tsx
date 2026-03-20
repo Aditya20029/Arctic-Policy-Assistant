@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Send, Globe, RotateCcw, X, ExternalLink, Loader2,
-  CheckCircle2, XCircle, AlertTriangle, Search, Brain,
+  CheckCircle2, XCircle, Search, Brain,
   ChevronDown, ChevronRight,
 } from "lucide-react";
 import { useAppStore, type ChatMessage } from "@/lib/store";
@@ -151,7 +151,7 @@ export default function ChatTab() {
           )}
 
           <div className="mx-auto max-w-2xl space-y-4">
-            {chatMessages.map((msg, i) => (
+            {chatMessages.map((msg) => (
               <motion.div
                 key={msg.id}
                 initial={{ opacity: 0, y: 10 }}

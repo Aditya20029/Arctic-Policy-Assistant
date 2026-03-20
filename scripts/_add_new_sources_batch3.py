@@ -18,6 +18,7 @@ MEDIUM:
   12. Arctic tourism / cruise
   13. BEAC (Barents Euro-Arctic Council)
 """
+
 import csv
 import yaml
 from pathlib import Path

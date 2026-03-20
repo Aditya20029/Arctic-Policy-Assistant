@@ -170,7 +170,11 @@ async def exa_web_evidence(
                 )
         else:
             clean_content = sanitize_chunk(content)
-            if clean_content and len(clean_content) >= 30 and not is_garbled(clean_content):
+            if (
+                clean_content
+                and len(clean_content) >= 30
+                and not is_garbled(clean_content)
+            ):
                 content_chunks.append(
                     Chunk(
                         source_id=sid,
@@ -185,7 +189,9 @@ async def exa_web_evidence(
     valid_highlights = [h for h in highlight_chunks if h.source_id in source_ids_seen]
     # Dedup: drop highlight chunks that duplicate a content chunk
     content_chunk_ids = {c.chunk_id for c in content_chunks}
-    valid_highlights = [h for h in valid_highlights if h.chunk_id not in content_chunk_ids]
+    valid_highlights = [
+        h for h in valid_highlights if h.chunk_id not in content_chunk_ids
+    ]
 
     chunks = valid_highlights + content_chunks
 

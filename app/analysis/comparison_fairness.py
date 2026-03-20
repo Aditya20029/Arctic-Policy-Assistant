@@ -138,7 +138,11 @@ def assess_comparison_fairness(
 
         # Coverage volume imbalance
         if max_chunks > 0 and min_chunks / max(1, max_chunks) < 0.3:
-            low_countries = [c for c, cov in coverage_map.items() if cov.total_chunks < max_chunks * 0.3]
+            low_countries = [
+                c
+                for c, cov in coverage_map.items()
+                if cov.total_chunks < max_chunks * 0.3
+            ]
             imbalances.append(
                 f"Evidence volume imbalance: {', '.join(low_countries)} have significantly fewer "
                 f"evidence chunks than other countries."
@@ -146,7 +150,9 @@ def assess_comparison_fairness(
             fairness_score -= 0.2
 
     # Primary evidence imbalance
-    primary_ratios = {c: cov.primary_ratio for c, cov in coverage_map.items() if cov.total_chunks > 0}
+    primary_ratios = {
+        c: cov.primary_ratio for c, cov in coverage_map.items() if cov.total_chunks > 0
+    }
     if primary_ratios and len(primary_ratios) >= 2:
         max_ratio = max(primary_ratios.values())
         min_ratio = min(primary_ratios.values())

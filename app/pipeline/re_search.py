@@ -100,7 +100,9 @@ def compute_re_search_score(
         }
 
     # Signal 1: insufficient_weighted
-    insuf_count = sum(1 for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE")
+    insuf_count = sum(
+        1 for a in relevant_assessments if a["verdict"] == "INSUFFICIENT_EVIDENCE"
+    )
     insufficient_weighted = insuf_count / max(len(relevant_assessments), 1)
 
     # Build metadata maps from pre-fetched rows
@@ -130,7 +132,11 @@ def compute_re_search_score(
 
     # Signal 3: instrument_mismatch -- fraction of chunks NOT matching detected instrument
     if instrument_detected:
-        matching = sum(1 for c in pack.chunks[:20] if source_instruments.get(c.source_id) == instrument_detected)
+        matching = sum(
+            1
+            for c in pack.chunks[:20]
+            if source_instruments.get(c.source_id) == instrument_detected
+        )
         total = min(len(pack.chunks), 20)
         instrument_mismatch = 1 - (matching / max(total, 1)) if total > 0 else 0.0
     else:
@@ -139,7 +145,9 @@ def compute_re_search_score(
     # Signal 4: source_diversity -- low diversity = concentrated from few sources
     total_chunks = min(len(pack.chunks), 20)
     unique_sources = len({c.source_id for c in pack.chunks[:20]})
-    source_diversity = 1 - (unique_sources / max(total_chunks, 1)) if total_chunks > 0 else 0.0
+    source_diversity = (
+        1 - (unique_sources / max(total_chunks, 1)) if total_chunks > 0 else 0.0
+    )
 
     # Weighted composite score (see module-level constants for rationale)
     score = (
@@ -156,10 +164,16 @@ def compute_re_search_score(
         "source_diversity": round(source_diversity, 3),
         # Weighted contributions for debugging/tuning
         "_contributions": {
-            "insufficient_weighted": round(RESEARCH_WEIGHT_INSUFFICIENT * insufficient_weighted, 4),
+            "insufficient_weighted": round(
+                RESEARCH_WEIGHT_INSUFFICIENT * insufficient_weighted, 4
+            ),
             "authority_gap": round(RESEARCH_WEIGHT_AUTHORITY_GAP * authority_gap, 4),
-            "instrument_mismatch": round(RESEARCH_WEIGHT_INSTRUMENT_MISMATCH * instrument_mismatch, 4),
-            "source_diversity": round(RESEARCH_WEIGHT_SOURCE_DIVERSITY * source_diversity, 4),
+            "instrument_mismatch": round(
+                RESEARCH_WEIGHT_INSTRUMENT_MISMATCH * instrument_mismatch, 4
+            ),
+            "source_diversity": round(
+                RESEARCH_WEIGHT_SOURCE_DIVERSITY * source_diversity, 4
+            ),
         },
         "_threshold": RESEARCH_THRESHOLD,
         "_would_trigger": round(score, 3) > RESEARCH_THRESHOLD,

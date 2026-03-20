@@ -105,7 +105,10 @@ def run_scenario(base_url: str, scenario: dict) -> dict:
     elapsed_ms = round((time.time() - t0) * 1000)
 
     if r.status_code != 200:
-        return {"error": f"HTTP {r.status_code}: {r.text[:200]}", "elapsed_ms": elapsed_ms}
+        return {
+            "error": f"HTTP {r.status_code}: {r.text[:200]}",
+            "elapsed_ms": elapsed_ms,
+        }
 
     data = r.json()
     data["elapsed_ms"] = elapsed_ms
@@ -215,13 +218,19 @@ def evaluate_one(scenario: dict, response: dict) -> dict:
     expected_satisfied = scenario.get("expected_satisfied_agencies", [])
 
     if expected_conflicts:
-        hits = sum(1 for ec in expected_conflicts if _fuzzy_agency_match(ec, conflict_agencies))
+        hits = sum(
+            1 for ec in expected_conflicts if _fuzzy_agency_match(ec, conflict_agencies)
+        )
         metrics["conflict_recall"] = hits / len(expected_conflicts)
     else:
         metrics["conflict_recall"] = 1.0
 
     if expected_satisfied:
-        hits = sum(1 for es in expected_satisfied if _fuzzy_agency_match(es, satisfied_agencies))
+        hits = sum(
+            1
+            for es in expected_satisfied
+            if _fuzzy_agency_match(es, satisfied_agencies)
+        )
         metrics["satisfied_recall"] = hits / len(expected_satisfied)
     else:
         metrics["satisfied_recall"] = 1.0
@@ -250,11 +259,17 @@ def main():
 
     results = []
     for i, scenario in enumerate(scenarios, 1):
-        print(f"\n[{i}/{len(scenarios)}] {scenario['id']}: {scenario['scenario_text'][:60]}...")
+        print(
+            f"\n[{i}/{len(scenarios)}] {scenario['id']}: {scenario['scenario_text'][:60]}..."
+        )
         response = run_scenario(args.url, scenario)
         metrics = evaluate_one(scenario, response)
         results.append(metrics)
-        status_flag = "✓" if metrics["status_match"] else ("⚠ refusal" if metrics.get("correct_refusal") else "✗")
+        status_flag = (
+            "✓"
+            if metrics["status_match"]
+            else ("⚠ refusal" if metrics.get("correct_refusal") else "✗")
+        )
         print(
             f"  status={status_flag}  obj={metrics['objective_recall']:.2f}  "
             f"conf_recall={metrics.get('conflict_recall', 0):.2f}  "
@@ -263,7 +278,9 @@ def main():
             f"cit={metrics['citation_valid_rate']:.2f}  time={metrics['elapsed_ms']}ms"
         )
         if metrics.get("correct_refusal"):
-            print(f"  ↳ correct refusal: system returned '{metrics['actual_status']}' (KB gap likely)")
+            print(
+                f"  ↳ correct refusal: system returned '{metrics['actual_status']}' (KB gap likely)"
+            )
 
     # ── Summary ──────────────────────────────────────────────────────────
     n = len(results)
@@ -272,11 +289,15 @@ def main():
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "scenarios": n,
         "avg_objective_recall": sum(r["objective_recall"] for r in results) / max(n, 1),
-        "avg_unsupported_rate": sum(r.get("unsupported_rate", 0) for r in results) / max(n, 1),
+        "avg_unsupported_rate": sum(r.get("unsupported_rate", 0) for r in results)
+        / max(n, 1),
         "total_url_violations": sum(r["url_violations"] for r in results),
-        "avg_citation_valid_rate": sum(r["citation_valid_rate"] for r in results) / max(n, 1),
-        "avg_conflict_recall": sum(r.get("conflict_recall", 0) for r in results) / max(n, 1),
-        "avg_satisfied_recall": sum(r.get("satisfied_recall", 0) for r in results) / max(n, 1),
+        "avg_citation_valid_rate": sum(r["citation_valid_rate"] for r in results)
+        / max(n, 1),
+        "avg_conflict_recall": sum(r.get("conflict_recall", 0) for r in results)
+        / max(n, 1),
+        "avg_satisfied_recall": sum(r.get("satisfied_recall", 0) for r in results)
+        / max(n, 1),
         "status_match_rate": sum(1 for r in results if r["status_match"]) / max(n, 1),
         "correct_refusals": correct_refusals,
         "avg_elapsed_ms": round(sum(r["elapsed_ms"] for r in results) / max(n, 1)),
@@ -296,9 +317,9 @@ def main():
             writer.writeheader()
             writer.writerows(results)
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"SUMMARY ({n} scenarios)")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     for k, v in summary.items():
         if k == "timestamp":
             continue
@@ -307,7 +328,9 @@ def main():
         else:
             print(f"  {k:30s} {v}")
     if correct_refusals:
-        print(f"\n  Note: {correct_refusals} scenario(s) returned 'needs_clarification'")
+        print(
+            f"\n  Note: {correct_refusals} scenario(s) returned 'needs_clarification'"
+        )
         print("  (correct refusal due to KB gaps — not counted as failures)")
     print(f"\nResults saved to {out_dir}/")
 

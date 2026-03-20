@@ -14,7 +14,7 @@ export default function QualityIndicators({ data, idx }: { data: ScenarioResult;
 
   const evidenceCount = diag.evidence_chunks ?? 0;
   const sourcesCount = (data.citation_details || []).length;
-  const curatedCount = (data.citation_details || []).filter((c: any) => c.tier === "curated").length;
+  const curatedCount = (data.citation_details || []).filter((c) => c.tier === "curated").length;
   const verifyOk = diag.verify_ok;
   const auditSummary = diag.audit_summary;
   const recencyScore = diag.recency_score;

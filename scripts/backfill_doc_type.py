@@ -62,7 +62,13 @@ _PATTERNS: list[tuple[re.Pattern, str]] = [
         ),
         "analysis_report",
     ),
-    (re.compile(r"news|press|release|statement|announcement|reuters|tass|xinhua|BBC|Statista", re.I), "news"),
+    (
+        re.compile(
+            r"news|press|release|statement|announcement|reuters|tass|xinhua|BBC|Statista",
+            re.I,
+        ),
+        "news",
+    ),
 ]
 
 # Perspective → fallback doc_type (if no title match)
@@ -131,7 +137,9 @@ def backfill_doc_type(db_path: str, apply: bool = False):
     if apply:
         cur = con.cursor()
         for sid, dt, _ in updates:
-            cur.execute("UPDATE sources SET doc_type = ? WHERE source_id = ?", (dt, sid))
+            cur.execute(
+                "UPDATE sources SET doc_type = ? WHERE source_id = ?", (dt, sid)
+            )
         con.commit()
         print(f"\nApplied {len(updates)} updates")
         print("\nFinal doc_type distribution:")

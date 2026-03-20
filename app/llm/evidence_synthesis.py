@@ -45,8 +45,14 @@ CLUSTER_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "chunk_id": {"type": "string"},
-                    "topic": {"type": "string", "description": "Short topic label, e.g. 'UNCLOS_navigation'"},
-                    "confidence": {"type": "number", "description": "0.0-1.0 confidence in topic assignment"},
+                    "topic": {
+                        "type": "string",
+                        "description": "Short topic label, e.g. 'UNCLOS_navigation'",
+                    },
+                    "confidence": {
+                        "type": "number",
+                        "description": "0.0-1.0 confidence in topic assignment",
+                    },
                 },
                 "required": ["chunk_id", "topic", "confidence"],
                 "additionalProperties": False,
@@ -279,7 +285,10 @@ def _build_assertion_input(cluster_chunks: list[dict], topic: str) -> str:
         key=lambda c: _TIER_SORT_ORDER.get(c.get("authority_sub_tier", "3"), 3),
     )
 
-    parts = [f"TOPIC: {topic}", f"\nCLUSTER CHUNKS ({len(sorted_chunks)}) — ordered by authority tier, highest first:"]
+    parts = [
+        f"TOPIC: {topic}",
+        f"\nCLUSTER CHUNKS ({len(sorted_chunks)}) — ordered by authority tier, highest first:",
+    ]
 
     current_tier_group = None
     for c in sorted_chunks:
@@ -294,13 +303,21 @@ def _build_assertion_input(cluster_chunks: list[dict], topic: str) -> str:
         if tier_group != current_tier_group:
             current_tier_group = tier_group
             if sub_tier == "1A":
-                parts.append("\n── TIER 1A (binding authority: treaties, statutes, regulations) ──")
+                parts.append(
+                    "\n── TIER 1A (binding authority: treaties, statutes, regulations) ──"
+                )
             elif sub_tier == "1B":
-                parts.append("\n── TIER 1B (official non-binding: government statements, doctrine) ──")
+                parts.append(
+                    "\n── TIER 1B (official non-binding: government statements, doctrine) ──"
+                )
             else:
-                parts.append("\n── TIER 2-3 (secondary/tertiary: commentary, analysis, reporting) ──")
+                parts.append(
+                    "\n── TIER 2-3 (secondary/tertiary: commentary, analysis, reporting) ──"
+                )
 
-        parts.append(f"[{chunk_id}] (source={source_id}, tier={sub_tier}, perspective={perspective})\n{text}")
+        parts.append(
+            f"[{chunk_id}] (source={source_id}, tier={sub_tier}, perspective={perspective})\n{text}"
+        )
     return "\n".join(parts)
 
 
@@ -432,8 +449,13 @@ async def synthesize_evidence_bundle(
                 "chunk_id": c.chunk_id,
                 "source_id": c.source_id,
                 "text": c.text,
-                "authority_sub_tier": getattr(src, "authority_sub_tier", "3") or "3" if src else "3",
-                "source_perspective": getattr(src, "source_perspective", "unknown") or "unknown" if src else "unknown",
+                "authority_sub_tier": getattr(src, "authority_sub_tier", "3") or "3"
+                if src
+                else "3",
+                "source_perspective": getattr(src, "source_perspective", "unknown")
+                or "unknown"
+                if src
+                else "unknown",
             }
         )
 
@@ -449,8 +471,12 @@ async def synthesize_evidence_bundle(
     # Priority: keep all tier 1A/1B chunks, then fill from top-ranked.
     _MAX_SYNTHESIS_CHUNKS = 50
     if len(chunk_dicts) > _MAX_SYNTHESIS_CHUNKS:
-        _tier1_chunks = [c for c in chunk_dicts if c["authority_sub_tier"] in ("1A", "1B")]
-        _other_chunks = [c for c in chunk_dicts if c["authority_sub_tier"] not in ("1A", "1B")]
+        _tier1_chunks = [
+            c for c in chunk_dicts if c["authority_sub_tier"] in ("1A", "1B")
+        ]
+        _other_chunks = [
+            c for c in chunk_dicts if c["authority_sub_tier"] not in ("1A", "1B")
+        ]
         _budget = max(0, _MAX_SYNTHESIS_CHUNKS - len(_tier1_chunks))
         chunk_dicts = _tier1_chunks + _other_chunks[:_budget]
         log.info(
@@ -472,7 +498,10 @@ async def synthesize_evidence_bundle(
         return EvidenceBundle(
             assertions=[],
             gap_topics=[],
-            diagnostics={"synthesis_time_s": time.time() - t0, "error": f"clustering_failed: {e}"},
+            diagnostics={
+                "synthesis_time_s": time.time() - t0,
+                "error": f"clustering_failed: {e}",
+            },
         )
     cluster_time = time.time() - t1
 
@@ -515,7 +544,9 @@ async def synthesize_evidence_bundle(
     non_misc_clusters = {t: cs for t, cs in clusters.items() if t != "misc_relevant"}
     if not non_misc_clusters and clusters:
         # All chunks assigned to misc_relevant — run extraction on misc_relevant
-        log.warning("All chunks assigned to misc_relevant — extracting from full cluster")
+        log.warning(
+            "All chunks assigned to misc_relevant — extracting from full cluster"
+        )
         non_misc_clusters = clusters
 
     # Merge small clusters (<=1 chunk) into a combined cluster to reduce LLM calls
@@ -530,11 +561,16 @@ async def synthesize_evidence_bundle(
             _merged_clusters[topic] = topic_chunks
     if _small_chunks:
         _merged_label = (
-            "+".join(_small_topics[:5]) if len(_small_topics) <= 5 else f"combined_{len(_small_topics)}_small"
+            "+".join(_small_topics[:5])
+            if len(_small_topics) <= 5
+            else f"combined_{len(_small_topics)}_small"
         )
         _merged_clusters[_merged_label] = _small_chunks
         log.info(
-            "Merged %d small clusters (%d chunks) into '%s'", len(_small_topics), len(_small_chunks), _merged_label
+            "Merged %d small clusters (%d chunks) into '%s'",
+            len(_small_topics),
+            len(_small_chunks),
+            _merged_label,
         )
 
     # Cap extraction to top 8 clusters by size to limit LLM calls and improve utilization
@@ -542,15 +578,21 @@ async def synthesize_evidence_bundle(
     if len(_merged_clusters) > 8:
         log.info("Capping extraction to 8 of %d clusters", len(_merged_clusters))
 
-    _LLM_CONCURRENCY = asyncio.Semaphore(4)  # cap concurrent LLM calls to avoid rate limits
+    _LLM_CONCURRENCY = asyncio.Semaphore(
+        4
+    )  # cap concurrent LLM calls to avoid rate limits
 
     async def _rate_limited_extract(topic_chunks, topic, id_start):
         async with _LLM_CONCURRENCY:
-            return await _extract_cluster_assertions(client, model, topic_chunks, topic, id_start)
+            return await _extract_cluster_assertions(
+                client, model, topic_chunks, topic, id_start
+            )
 
     for topic, topic_chunks in _sorted_clusters:
         topic_order.append(topic)
-        extraction_tasks.append(_rate_limited_extract(topic_chunks, topic, assertion_id_counter))
+        extraction_tasks.append(
+            _rate_limited_extract(topic_chunks, topic, assertion_id_counter)
+        )
         assertion_id_counter += len(topic_chunks)  # generous ID spacing
 
     all_assertions: list[EvidenceAssertion] = []
@@ -558,7 +600,11 @@ async def synthesize_evidence_bundle(
         results = await asyncio.gather(*extraction_tasks, return_exceptions=True)
         for idx, result in enumerate(results):
             if isinstance(result, Exception):
-                log.warning("Assertion extraction failed for topic '%s': %s", topic_order[idx], result)
+                log.warning(
+                    "Assertion extraction failed for topic '%s': %s",
+                    topic_order[idx],
+                    result,
+                )
                 continue
             all_assertions.extend(result)
     except Exception as e:
@@ -595,7 +641,9 @@ async def synthesize_evidence_bundle(
         "gap_topics": gap_topics,
         "validator_corrections": total_corrections,
         "assertion_modes": dict(Counter(ea.assertion_mode for ea in all_assertions)),
-        "assertion_tiers": dict(Counter(ea.best_authority_sub_tier for ea in all_assertions)),
+        "assertion_tiers": dict(
+            Counter(ea.best_authority_sub_tier for ea in all_assertions)
+        ),
     }
 
     log.info(
@@ -689,9 +737,15 @@ def extract_approved_quotes(
     source_text_map: dict[str, str] = {}  # source_id -> concatenated text
     if pack is not None:
         for c in pack.chunks:
-            cid = getattr(c, "chunk_id", None) or (c.get("chunk_id") if isinstance(c, dict) else None)
-            sid = getattr(c, "source_id", None) or (c.get("source_id") if isinstance(c, dict) else None)
-            text = getattr(c, "text", None) or (c.get("text") if isinstance(c, dict) else None)
+            cid = getattr(c, "chunk_id", None) or (
+                c.get("chunk_id") if isinstance(c, dict) else None
+            )
+            sid = getattr(c, "source_id", None) or (
+                c.get("source_id") if isinstance(c, dict) else None
+            )
+            text = getattr(c, "text", None) or (
+                c.get("text") if isinstance(c, dict) else None
+            )
             if cid and text:
                 chunk_text_map[cid] = text
             if sid and text:

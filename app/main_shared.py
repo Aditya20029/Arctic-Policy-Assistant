@@ -11,7 +11,9 @@ import threading
 
 # ── Latency tracking (legacy ring-buffer, supplements Prometheus) ──
 _LATENCY_BUFFER_SIZE = 200
-_latency_buffer: collections.deque[float] = collections.deque(maxlen=_LATENCY_BUFFER_SIZE)
+_latency_buffer: collections.deque[float] = collections.deque(
+    maxlen=_LATENCY_BUFFER_SIZE
+)
 _latency_lock = threading.Lock()
 
 
@@ -20,7 +22,11 @@ def _record_latency(ms: float) -> dict:
     with _latency_lock:
         _latency_buffer.append(ms)
         if len(_latency_buffer) < 5:
-            return {"p50_ms": round(ms), "p95_ms": round(ms), "sample_size": len(_latency_buffer)}
+            return {
+                "p50_ms": round(ms),
+                "p95_ms": round(ms),
+                "sample_size": len(_latency_buffer),
+            }
         sorted_buf = sorted(_latency_buffer)
         n = len(sorted_buf)
         p50 = sorted_buf[n // 2]
@@ -29,7 +35,9 @@ def _record_latency(ms: float) -> dict:
 
 
 # ── Per-request context ──
-_request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="")
+_request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "request_id", default=""
+)
 
 # ── Rate limiting state ──
 _rate_counters: dict[str, list[float]] = {}  # IP -> list of request timestamps

@@ -20,6 +20,7 @@ from app.retrievers.curated_sqlite import (
 # Core fallback generation
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 class TestBuildFallbackHyde:
     """Test the deterministic HyDE fallback generator."""
 
@@ -60,8 +61,12 @@ class TestFallbackActorInclusion:
         doc, _ = _build_fallback_hyde(
             "Compare Russia and Canada Arctic policies",
             query_type="comparison",
-            constraints={"actors": ["Russia", "Canada"], "instrument": None,
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": ["Russia", "Canada"],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "Russia" in doc
         assert "Canada" in doc
@@ -77,8 +82,12 @@ class TestFallbackActorInclusion:
         """When no actors detected, uses 'Arctic states' generic."""
         doc, _ = _build_fallback_hyde(
             "What are the environmental challenges in the Arctic?",
-            constraints={"actors": [], "instrument": None,
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": [],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "Arctic states" in doc
 
@@ -91,8 +100,12 @@ class TestFallbackInstrumentInclusion:
         doc, _ = _build_fallback_hyde(
             "What does UNCLOS say about continental shelf?",
             query_type="legal_provision",
-            constraints={"actors": [], "instrument": "UNCLOS",
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": [],
+                "instrument": "UNCLOS",
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "UNCLOS" in doc
 
@@ -108,8 +121,12 @@ class TestFallbackInstrumentInclusion:
         """Reason records whether instrument was found."""
         _, reason = _build_fallback_hyde(
             "UNCLOS Article 76",
-            constraints={"actors": [], "instrument": "UNCLOS",
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": [],
+                "instrument": "UNCLOS",
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "instrument=yes" in reason
 
@@ -117,8 +134,12 @@ class TestFallbackInstrumentInclusion:
         """Reason records instrument=no when none found."""
         _, reason = _build_fallback_hyde(
             "What is the weather like?",
-            constraints={"actors": [], "instrument": None,
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": [],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "instrument=no" in reason
 
@@ -131,8 +152,12 @@ class TestFallbackQueryTypeRouting:
         doc, _ = _build_fallback_hyde(
             "What does UNCLOS Article 234 say about ice-covered areas?",
             query_type="legal_provision",
-            constraints={"actors": [], "instrument": "UNCLOS",
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": [],
+                "instrument": "UNCLOS",
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "provisions" in doc.lower() or "obligations" in doc.lower()
 
@@ -141,8 +166,12 @@ class TestFallbackQueryTypeRouting:
         doc, _ = _build_fallback_hyde(
             "Compare Russia and Norway Arctic strategies",
             query_type="comparison",
-            constraints={"actors": ["Russia", "Norway"], "instrument": None,
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": ["Russia", "Norway"],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "comparative" in doc.lower() or "differences" in doc.lower()
 
@@ -151,8 +180,12 @@ class TestFallbackQueryTypeRouting:
         doc, _ = _build_fallback_hyde(
             "How many icebreakers does Russia operate?",
             query_type="factual",
-            constraints={"actors": ["Russia"], "instrument": None,
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": ["Russia"],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "data" in doc.lower() or "records" in doc.lower()
 
@@ -189,8 +222,12 @@ class TestFallbackJurisdiction:
         """Jurisdiction in constraints appears in the doc."""
         doc, _ = _build_fallback_hyde(
             "What are the rules for the Northern Sea Route?",
-            constraints={"actors": ["Russia"], "instrument": None,
-                         "timeframe": None, "jurisdiction": "Northern Sea Route"},
+            constraints={
+                "actors": ["Russia"],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": "Northern Sea Route",
+            },
         )
         assert "Northern Sea Route" in doc
 
@@ -198,8 +235,12 @@ class TestFallbackJurisdiction:
         """When no jurisdiction, uses 'the Arctic region'."""
         doc, _ = _build_fallback_hyde(
             "General Arctic policy question",
-            constraints={"actors": [], "instrument": None,
-                         "timeframe": None, "jurisdiction": None},
+            constraints={
+                "actors": [],
+                "instrument": None,
+                "timeframe": None,
+                "jurisdiction": None,
+            },
         )
         assert "Arctic" in doc
 
@@ -207,17 +248,25 @@ class TestFallbackJurisdiction:
 class TestFallbackTemplateCompleteness:
     """Ensure all template types exist and produce valid output."""
 
-    @pytest.mark.parametrize("query_type", ["legal_provision", "comparison", "factual", "analytical"])
+    @pytest.mark.parametrize(
+        "query_type", ["legal_provision", "comparison", "factual", "analytical"]
+    )
     def test_all_types_have_templates(self, query_type):
         assert query_type in _HYDE_TEMPLATES
 
-    @pytest.mark.parametrize("query_type", ["legal_provision", "comparison", "factual", "analytical"])
+    @pytest.mark.parametrize(
+        "query_type", ["legal_provision", "comparison", "factual", "analytical"]
+    )
     def test_all_types_produce_output(self, query_type):
         doc, reason = _build_fallback_hyde(
             "What are Russia's Arctic policies?",
             query_type=query_type,
-            constraints={"actors": ["Russia"], "instrument": "UNCLOS",
-                         "timeframe": None, "jurisdiction": "Arctic"},
+            constraints={
+                "actors": ["Russia"],
+                "instrument": "UNCLOS",
+                "timeframe": None,
+                "jurisdiction": "Arctic",
+            },
         )
         assert len(doc) >= 80
         assert reason.startswith("llm_hyde_empty")

@@ -191,7 +191,10 @@ THESAURUS: dict[str, list[str]] = {
         "homeland security presidential directive",
         "arctic policy directive",
     ],
-    "nspd 66": ["national security presidential directive", "homeland security presidential directive"],
+    "nspd 66": [
+        "national security presidential directive",
+        "homeland security presidential directive",
+    ],
     "national security presidential directive": ["nspd-66", "nspd 66"],
     # ── Arctic Council ──
     "ottawa declaration": ["arctic council", "1996"],
@@ -267,7 +270,11 @@ def _load_auto_thesaurus() -> dict[str, list[str]]:
                     terms.append(e)
             if terms:
                 _auto_thesaurus[key_lower] = terms
-        log.info("auto_thesaurus: loaded %d entries from %s", len(_auto_thesaurus), _AUTO_THESAURUS_PATH)
+        log.info(
+            "auto_thesaurus: loaded %d entries from %s",
+            len(_auto_thesaurus),
+            _AUTO_THESAURUS_PATH,
+        )
     except Exception as exc:
         log.warning("auto_thesaurus: failed to load: %s", exc)
     return _auto_thesaurus
@@ -452,7 +459,9 @@ _LEGAL_PHRASES = [
     "baselines",
     "archipelagic waters",
 ]
-_LEGAL_PHRASE_RES = [(re.compile(r"\b" + re.escape(p) + r"\b", re.IGNORECASE), p) for p in _LEGAL_PHRASES]
+_LEGAL_PHRASE_RES = [
+    (re.compile(r"\b" + re.escape(p) + r"\b", re.IGNORECASE), p) for p in _LEGAL_PHRASES
+]
 
 
 def _sanitize_fts_phrase(phrase: str) -> str:
@@ -511,7 +520,9 @@ def extract_phrases(query: str) -> list[str]:
     return unique
 
 
-def build_idf_fts_query(must: list[str], should: list[str], phrases: list[str] | None = None) -> str:
+def build_idf_fts_query(
+    must: list[str], should: list[str], phrases: list[str] | None = None
+) -> str:
     """Build an FTS5 MATCH expression with MUST + SHOULD groups + phrase boosts.
 
     Output format: ("must1" AND "must2") AND ("should1" OR "should2" OR "phrase term" OR ...)
@@ -547,7 +558,9 @@ def build_idf_fts_query(must: list[str], should: list[str], phrases: list[str] |
         return should_expr
 
 
-def expand_query(query: str, max_synonyms_per_term: int = 2, max_total_expansions: int = 15) -> str:
+def expand_query(
+    query: str, max_synonyms_per_term: int = 2, max_total_expansions: int = 15
+) -> str:
     """
     Expand query with Arctic-domain synonyms and country aliases.
 
@@ -736,7 +749,11 @@ def sanitize_fts_query_idf(
     tokens = [t for t in clean.split() if t.lower() not in STOP_WORDS and len(t) > 1]
     if not tokens:
         clean_stripped = clean.strip() or "arctic"
-        return f'"{clean_stripped}"', {"bm25_tokens_in": 0, "bm25_tokens_used": 0, "idf_selected_terms": []}
+        return f'"{clean_stripped}"', {
+            "bm25_tokens_in": 0,
+            "bm25_tokens_used": 0,
+            "idf_selected_terms": [],
+        }
 
     tokens = tokens[:max_tokens]
     tokens_in = len(tokens)
@@ -788,7 +805,11 @@ def sanitize_fts_query_idf(
         fts = " OR ".join(f'"{t}"' for t in clean_tokens)
         # Still add phrases if we have them
         if phrases:
-            phrase_parts = " OR ".join(f'"{p.replace(chr(34), "")}"' for p in phrases if p.replace('"', "").strip())
+            phrase_parts = " OR ".join(
+                f'"{p.replace(chr(34), "")}"'
+                for p in phrases
+                if p.replace('"', "").strip()
+            )
             if phrase_parts:
                 fts = f"({fts}) OR ({phrase_parts})"
         return fts, {

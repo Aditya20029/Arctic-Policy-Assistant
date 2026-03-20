@@ -239,7 +239,9 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
         if d.get("authority"):
             authority_count += 1
         corr[d.get("agreement", "Low")] = corr.get(d.get("agreement", "Low"), 0) + 1
-        fresh[d.get("freshness", "Aging")] = fresh.get(d.get("freshness", "Aging"), 0) + 1
+        fresh[d.get("freshness", "Aging")] = (
+            fresh.get(d.get("freshness", "Aging"), 0) + 1
+        )
         if d.get("coverage"):
             coverage_count += 1
 
@@ -252,7 +254,12 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
     #   Strong: majority authoritative + good corroboration + good freshness + good coverage
     #   Weak:   low authority OR mostly uncorroborated OR mostly stale OR poor coverage
     #   Mixed:  everything else
-    if authority_pct >= 0.4 and corr_good_pct >= 0.6 and fresh_good_pct >= 0.6 and coverage_pct >= 0.5:
+    if (
+        authority_pct >= 0.4
+        and corr_good_pct >= 0.6
+        and fresh_good_pct >= 0.6
+        and coverage_pct >= 0.5
+    ):
         level: TrustLevel = "Strong"
     elif authority_pct < 0.2 or corr["Low"] / n > 0.5 or coverage_pct < 0.3:
         level = "Weak"
@@ -274,7 +281,11 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
             weaknesses.append(f"weak corroboration ({corr['Low']}/{n} low-agreement)")
         if coverage_pct < 0.3:
             weaknesses.append(f"poor evidence coverage ({coverage_pct:.0%})")
-        reasoning = "Weak due to " + ", ".join(weaknesses) if weaknesses else "Weak overall signal strength"
+        reasoning = (
+            "Weak due to " + ", ".join(weaknesses)
+            if weaknesses
+            else "Weak overall signal strength"
+        )
     else:
         strengths = []
         weaknesses = []
@@ -295,7 +306,9 @@ def compute_trust_summary(assessments: list[dict]) -> dict:
         else:
             weaknesses.append("coverage")
         if strengths and weaknesses:
-            reasoning = f"Strong on {', '.join(strengths)}; weak on {', '.join(weaknesses)}"
+            reasoning = (
+                f"Strong on {', '.join(strengths)}; weak on {', '.join(weaknesses)}"
+            )
         else:
             reasoning = "Mixed signal strength across all dimensions"
 

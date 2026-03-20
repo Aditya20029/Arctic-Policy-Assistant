@@ -32,31 +32,55 @@ log = logging.getLogger(__name__)
 # ── Legal/policy domain anchors for query rewriting ──
 _LEGAL_ANCHORS: list[tuple[re.Pattern, list[str]]] = [
     (
-        re.compile(r"\b(sea|ocean|maritime|ship|passage|navigation|shipping|vessel)\b", re.I),
-        ["UNCLOS", "innocent passage", "EEZ", "territorial sea", "freedom of navigation"],
+        re.compile(
+            r"\b(sea|ocean|maritime|ship|passage|navigation|shipping|vessel)\b", re.I
+        ),
+        [
+            "UNCLOS",
+            "innocent passage",
+            "EEZ",
+            "territorial sea",
+            "freedom of navigation",
+        ],
     ),
     (
-        re.compile(r"\b(zone|economic|continental|shelf|baseline|jurisdiction|boundary)\b", re.I),
+        re.compile(
+            r"\b(zone|economic|continental|shelf|baseline|jurisdiction|boundary)\b",
+            re.I,
+        ),
         ["EEZ", "continental shelf", "UNCLOS", "maritime boundary", "baselines"],
     ),
     (
-        re.compile(r"\b(route|nsr|northeast|northwest|passage|icebreaker|shipping lane)\b", re.I),
+        re.compile(
+            r"\b(route|nsr|northeast|northwest|passage|icebreaker|shipping lane)\b",
+            re.I,
+        ),
         ["Northern Sea Route", "NSR", "Arctic shipping", "UNCLOS Article 234"],
     ),
     (
-        re.compile(r"\b(military|defense|nato|exercise|operation|fonop|navy|force)\b", re.I),
+        re.compile(
+            r"\b(military|defense|nato|exercise|operation|fonop|navy|force)\b", re.I
+        ),
         ["FONOP", "freedom of navigation", "collective defense", "rules of engagement"],
     ),
     (
-        re.compile(r"\b(sanction|export|import|trade|economy|lng|oil|gas|energy|resource)\b", re.I),
+        re.compile(
+            r"\b(sanction|export|import|trade|economy|lng|oil|gas|energy|resource)\b",
+            re.I,
+        ),
         ["OFAC sanctions", "export control", "Arctic LNG", "energy security"],
     ),
     (
-        re.compile(r"\b(indigenous|sami|inuit|people|rights|land|territory|native)\b", re.I),
+        re.compile(
+            r"\b(indigenous|sami|inuit|people|rights|land|territory|native)\b", re.I
+        ),
         ["indigenous rights", "ILO Convention 169", "UNDRIP", "self-determination"],
     ),
     (
-        re.compile(r"\b(environment|climate|emission|pollution|protect|conservation|ecosystem)\b", re.I),
+        re.compile(
+            r"\b(environment|climate|emission|pollution|protect|conservation|ecosystem)\b",
+            re.I,
+        ),
         ["MARPOL", "Arctic Council", "environmental protection", "Paris Agreement"],
     ),
 ]
@@ -215,7 +239,9 @@ def _extract_comparison_topic(query: str, entities: list[str]) -> str:
         # Remove all alias forms of this entity
         for alias, canon in _CANONICAL_COUNTRIES.items():
             if canon == entity:
-                result = re.sub(r"\b" + re.escape(alias) + r"\b", "", result, flags=re.I)
+                result = re.sub(
+                    r"\b" + re.escape(alias) + r"\b", "", result, flags=re.I
+                )
     # Remove comparison words
     result = _COMPARISON_WORDS.sub("", result)
     # Clean up whitespace and punctuation
@@ -363,16 +389,22 @@ def _build_fallback_hyde(
     instrument_phrase_sentence = ""
     if instrument:
         instrument_phrase = instrument
-        instrument_phrase_sentence = f"The provisions of {instrument} are particularly relevant " f"to this assessment."
+        instrument_phrase_sentence = (
+            f"The provisions of {instrument} are particularly relevant "
+            f"to this assessment."
+        )
 
     actor_list = " and ".join(actors) if actors else "Arctic states"
     if actors:
         actor_phrase = (
-            f"{actor_list} {'have' if len(actors) > 1 else 'has'} " f"articulated distinct positions on this matter. "
+            f"{actor_list} {'have' if len(actors) > 1 else 'has'} "
+            f"articulated distinct positions on this matter. "
         )
         actor_phrase_lower = f"{actor_list.lower()} activities and policies. "
     else:
-        actor_phrase = "Arctic states have articulated distinct positions on this matter. "
+        actor_phrase = (
+            "Arctic states have articulated distinct positions on this matter. "
+        )
         actor_phrase_lower = "Arctic state activities and policies. "
 
     template = _HYDE_TEMPLATES[query_type]
@@ -390,7 +422,10 @@ def _build_fallback_hyde(
     if len(hyde_doc) < 80:
         hyde_doc += f" {query}"
 
-    reason = f"llm_hyde_empty|type={query_type}|actors={len(actors)}" f"|instrument={'yes' if instrument else 'no'}"
+    reason = (
+        f"llm_hyde_empty|type={query_type}|actors={len(actors)}"
+        f"|instrument={'yes' if instrument else 'no'}"
+    )
     return hyde_doc.strip(), reason
 
 
@@ -446,7 +481,13 @@ _QUERY_UNDERSTANDING_SCHEMA = {
             "additionalProperties": False,
         },
     },
-    "required": ["hypothetical_document", "sub_queries", "query_type", "type_confidence", "constraints"],
+    "required": [
+        "hypothetical_document",
+        "sub_queries",
+        "query_type",
+        "type_confidence",
+        "constraints",
+    ],
     "additionalProperties": False,
 }
 
@@ -531,7 +572,11 @@ def _query_understanding(query: str) -> dict | None:
             raw_constraints = parsed.get("constraints", {})
             constraints = {
                 "instrument": raw_constraints.get("instrument") or None,
-                "actors": [a.strip() for a in (raw_constraints.get("actors") or []) if a and a.strip()],
+                "actors": [
+                    a.strip()
+                    for a in (raw_constraints.get("actors") or [])
+                    if a and a.strip()
+                ],
                 "timeframe": raw_constraints.get("timeframe") or None,
                 "jurisdiction": raw_constraints.get("jurisdiction") or None,
             }
@@ -544,7 +589,9 @@ def _query_understanding(query: str) -> dict | None:
             # superior query_type + constraints for routing.
             hyde_fallback_used = True
             llm_hyde_len = len(hyde_doc) if hyde_doc else 0
-            hyde_doc, hyde_fallback_reason = _build_fallback_hyde(query, query_type, constraints)
+            hyde_doc, hyde_fallback_reason = _build_fallback_hyde(
+                query, query_type, constraints
+            )
             if llm_hyde_len == 0:
                 hyde_fallback_reason = (hyde_fallback_reason or "") + "|llm_empty"
 
@@ -564,7 +611,8 @@ def _query_understanding(query: str) -> dict | None:
                 "constraints": constraints,
                 "hyde_fallback_used": hyde_fallback_used,
                 "hyde_fallback_reason": (
-                    (hyde_fallback_reason or "") + ("|sub_queries=rule_based" if sub_queries_fallback_used else "")
+                    (hyde_fallback_reason or "")
+                    + ("|sub_queries=rule_based" if sub_queries_fallback_used else "")
                 ).lstrip("|")
                 or None,
                 "hyde_llm_len": llm_hyde_len,
@@ -584,13 +632,20 @@ def _query_understanding(query: str) -> dict | None:
             )
 
     except Exception as e:
-        log.info("Query understanding failed (%s: %s) — falling back to rule-based", type(e).__name__, e)
+        log.info(
+            "Query understanding failed (%s: %s) — falling back to rule-based",
+            type(e).__name__,
+            e,
+        )
         result = None
 
     # Cache result (even None to avoid repeated failures)
     with _query_understanding_cache_lock:
         if len(_query_understanding_cache) >= _QU_CACHE_MAX:
-            oldest_key = min(_query_understanding_cache, key=lambda k: _query_understanding_cache[k][0])
+            oldest_key = min(
+                _query_understanding_cache,
+                key=lambda k: _query_understanding_cache[k][0],
+            )
             del _query_understanding_cache[oldest_key]
         _query_understanding_cache[normalized] = (now, result)
 
@@ -626,7 +681,9 @@ def _evidence_pre_gate(
     top_score = max(rrf_scores.values())
     score_weak = top_score < top_rrf_threshold
 
-    top5_sources = {r["source_id"] for r in sorted_merged[:5]} if sorted_merged else set()
+    top5_sources = (
+        {r["source_id"] for r in sorted_merged[:5]} if sorted_merged else set()
+    )
     diversity_weak = len(top5_sources) < min_sources
 
     bm25_set = set(primary_bm25_ids[:10])
@@ -666,7 +723,13 @@ def _evidence_pre_gate(
     agreement_weak = jaccard < jaccard_threshold if _chunk_available else False
 
     # ── Signal 4: Authority diversity — top-5 publisher types ──
-    _AUTHORITATIVE_PUBLISHER_TYPES = {"government_ministry", "igo", "military", "legislature", "judiciary"}
+    _AUTHORITATIVE_PUBLISHER_TYPES = {
+        "government_ministry",
+        "igo",
+        "military",
+        "legislature",
+        "judiciary",
+    }
     top5_publisher_types: list[str] = []
     authority_diversity_weak = False
     if source_metadata and sorted_merged:
@@ -675,10 +738,14 @@ def _evidence_pre_gate(
             meta = source_metadata.get(sid, {})
             pt = meta.get("publisher_type", "unknown")
             top5_publisher_types.append(pt)
-        has_authoritative = bool(set(top5_publisher_types) & _AUTHORITATIVE_PUBLISHER_TYPES)
+        has_authoritative = bool(
+            set(top5_publisher_types) & _AUTHORITATIVE_PUBLISHER_TYPES
+        )
         authority_diversity_weak = not has_authoritative
 
-    insufficient = score_weak and (diversity_weak or agreement_weak or authority_diversity_weak)
+    insufficient = score_weak and (
+        diversity_weak or agreement_weak or authority_diversity_weak
+    )
     # Only report reasons when gate actually fires — prevents eval misreporting
     # gate failures when individual signals are weak but insufficient=False.
     if insufficient:
@@ -710,7 +777,9 @@ def _evidence_pre_gate(
     if insufficient:
         if score_weak and diversity_weak and agreement_weak:
             failure_mode = "NO_RELEVANT_CONTENT"
-            remediation = "Topic may not exist in corpus. Try web search or broader query terms."
+            remediation = (
+                "Topic may not exist in corpus. Try web search or broader query terms."
+            )
         elif score_weak and agreement_weak:
             failure_mode = "AMBIGUOUS_QUERY"
             remediation = "BM25 and vector retrievers disagree. Query may be too vague — try more specific legal terms."
@@ -722,7 +791,9 @@ def _evidence_pre_gate(
             remediation = "Scores are below threshold. Try alternative search terms or check corpus coverage."
         else:
             failure_mode = "MIXED_SIGNALS"
-            remediation = "Multiple weak signals detected. Consider query reformulation."
+            remediation = (
+                "Multiple weak signals detected. Consider query reformulation."
+            )
     else:
         failure_mode = None
         remediation = None
@@ -746,7 +817,10 @@ def _evidence_pre_gate(
             "agreement_available": _chunk_available,  # legacy compat
             "agreement_weak": agreement_weak,
             "agreement_chunk_set_sizes": {"bm25": len(bm25_set), "vec": len(vec_set)},
-            "agreement_source_set_sizes": {"bm25": len(bm25_src_set), "vec": len(vec_src_set)},
+            "agreement_source_set_sizes": {
+                "bm25": len(bm25_src_set),
+                "vec": len(vec_src_set),
+            },
             "authority_diversity_weak": authority_diversity_weak,
             "top5_publisher_types": top5_publisher_types,
         },
@@ -790,7 +864,9 @@ def _gate_quality_assessment(gate: dict, query_type: str | None) -> dict:
 
     Returns a quality assessment: within_band (bool), deviations list.
     """
-    bands = _TYPE_ACCEPTANCE_BANDS.get(query_type or "analytical", _TYPE_ACCEPTANCE_BANDS["analytical"])
+    bands = _TYPE_ACCEPTANCE_BANDS.get(
+        query_type or "analytical", _TYPE_ACCEPTANCE_BANDS["analytical"]
+    )
     signals = gate.get("signals", {})
     dist = gate.get("score_distribution", {})
 
@@ -801,13 +877,17 @@ def _gate_quality_assessment(gate: dict, query_type: str | None) -> dict:
     median = dist.get("p50_median", 0)
 
     if top_score < bands["min_top_score"]:
-        deviations.append(f"top_score={top_score:.4f} < expected {bands['min_top_score']}")
+        deviations.append(
+            f"top_score={top_score:.4f} < expected {bands['min_top_score']}"
+        )
     if jaccard < bands["min_jaccard"]:
         deviations.append(f"jaccard={jaccard:.3f} < expected {bands['min_jaccard']}")
     if diversity < bands["min_diversity"]:
         deviations.append(f"diversity={diversity} < expected {bands['min_diversity']}")
     if median < bands["expected_median"] * 0.5:
-        deviations.append(f"median={median:.4f} < expected_min {bands['expected_median'] * 0.5:.4f}")
+        deviations.append(
+            f"median={median:.4f} < expected_min {bands['expected_median'] * 0.5:.4f}"
+        )
 
     return {
         "within_band": len(deviations) == 0,
@@ -841,7 +921,11 @@ def _resolve_country_source_ids(con, country_filter: list[str]) -> set[str]:
         ).fetchall()
         return {r["source_id"] for r in rows}
     except Exception as exc:
-        log.warning("_resolve_country_source_ids failed (country_filter=%s): %s", country_filter, exc)
+        log.warning(
+            "_resolve_country_source_ids failed (country_filter=%s): %s",
+            country_filter,
+            exc,
+        )
         return set()
 
 
@@ -862,7 +946,9 @@ def _apply_country_filter(
     if not country_source_ids:
         return merged, "no_filter"
 
-    pass1 = {cid: e for cid, e in merged.items() if e["source_id"] in country_source_ids}
+    pass1 = {
+        cid: e for cid, e in merged.items() if e["source_id"] in country_source_ids
+    }
     if len(pass1) >= pass1_min_k:
         return pass1, "pass1"
 
@@ -891,12 +977,27 @@ _QUERY_INSTRUMENT_PATTERNS: list[tuple[re.Pattern, str]] = [
         "UNCLOS",
     ),
     (re.compile(r"\bnato\b|north\s+atlantic|collective\s+defense", re.I), "NATO"),
-    (re.compile(r"\barctic\s+council\b|caff|eppr|pame|sdwg|amap", re.I), "Arctic Council"),
+    (
+        re.compile(r"\barctic\s+council\b|caff|eppr|pame|sdwg|amap", re.I),
+        "Arctic Council",
+    ),
     (re.compile(r"\bimo\b|polar\s+code|marpol|solas", re.I), "IMO"),
-    (re.compile(r"\bsvalbard\b|spitsbergen|svalbard\s+(?:zone|waters?|treaty)|equal\s+enjoyment", re.I), "Svalbard Treaty"),
-    (re.compile(r"\bilo\s*(convention)?\s*169\b|indigenous.*convention", re.I), "ILO 169"),
+    (
+        re.compile(
+            r"\bsvalbard\b|spitsbergen|svalbard\s+(?:zone|waters?|treaty)|equal\s+enjoyment",
+            re.I,
+        ),
+        "Svalbard Treaty",
+    ),
+    (
+        re.compile(r"\bilo\s*(convention)?\s*169\b|indigenous.*convention", re.I),
+        "ILO 169",
+    ),
     (re.compile(r"\bun\s+charter\b|united\s+nations\s+charter", re.I), "UN Charter"),
-    (re.compile(r"\bparis\s+agreement\b|unfccc|climate\s+convention", re.I), "Paris Agreement"),
+    (
+        re.compile(r"\bparis\s+agreement\b|unfccc|climate\s+convention", re.I),
+        "Paris Agreement",
+    ),
     (re.compile(r"\bsar\s+agreement\b|search\s+and\s+rescue", re.I), "SAR Agreement"),
 ]
 
@@ -1055,7 +1156,9 @@ def _extract_constraints_fallback(query: str) -> dict:
         elif tf_match.group(1):
             # Relative: "post-2022", "since 2014"
             prefix = (
-                query[max(0, tf_match.start() - 10) : tf_match.start()].strip().split()[-1]
+                query[max(0, tf_match.start() - 10) : tf_match.start()]
+                .strip()
+                .split()[-1]
                 if tf_match.start() > 0
                 else ""
             )
@@ -1084,7 +1187,9 @@ def _extract_constraints_fallback(query: str) -> dict:
 
 
 # ── HyDE drift detection ──
-def _check_hyde_drift(hyde_doc: str, query: str, query_constraints: dict) -> tuple[bool, list[str]]:
+def _check_hyde_drift(
+    hyde_doc: str, query: str, query_constraints: dict
+) -> tuple[bool, list[str]]:
     """Deterministic post-check for HyDE document drift.
 
     Compares entities/instruments in the HyDE document against those in the query
@@ -1256,7 +1361,9 @@ def _resolve_authority_tier_source_ids(con, max_tier: int) -> set[str]:
         ).fetchall()
         return {r["source_id"] for r in rows}
     except Exception as e:
-        log.warning("_resolve_authority_tier_source_ids failed (max_tier=%d): %s", max_tier, e)
+        log.warning(
+            "_resolve_authority_tier_source_ids failed (max_tier=%d): %s", max_tier, e
+        )
         return set()
 
 
@@ -1275,7 +1382,13 @@ _OP_BOOST_QUERY_TYPES = frozenset({"legal_provision", "factual"})
 # ── Freshness-aware scoring ──
 # For recency-intent queries, stale sources are downweighted even if Tier-1,
 # UNLESS they are foundational law (treaties/statutes which don't expire).
-_FRESHNESS_WEIGHTS = {"current": 1.0, "aging": 0.85, "stale": 0.55, "outdated": 0.30, "unknown": 0.75}
+_FRESHNESS_WEIGHTS = {
+    "current": 1.0,
+    "aging": 0.85,
+    "stale": 0.55,
+    "outdated": 0.30,
+    "unknown": 0.75,
+}
 _FRESHNESS_FOUNDATIONAL_TYPES = frozenset({"treaty_text", "statute_regulation"})
 _FRESHNESS_FLOOR = 0.30  # never downweight below this (even outdated Tier-1)
 _RECENCY_QUERY_SIGNALS = re.compile(
@@ -1294,10 +1407,15 @@ def _get_official_primary_ids(con) -> set:
     """Return cached set of source_ids with source_perspective='official_primary'."""
     global _official_primary_cache, _official_primary_cache_ts
     now = _time_module.monotonic()
-    if _official_primary_cache is not None and (now - _official_primary_cache_ts) < _PERSPECTIVE_CACHE_TTL:
+    if (
+        _official_primary_cache is not None
+        and (now - _official_primary_cache_ts) < _PERSPECTIVE_CACHE_TTL
+    ):
         return _official_primary_cache
     try:
-        rows = con.execute("SELECT source_id FROM sources WHERE source_perspective = 'official_primary'").fetchall()
+        rows = con.execute(
+            "SELECT source_id FROM sources WHERE source_perspective = 'official_primary'"
+        ).fetchall()
         _official_primary_cache = {r["source_id"] for r in rows}
     except Exception as e:
         log.warning("_get_official_primary_ids query failed: %s", e)
@@ -1442,7 +1560,9 @@ def _chunk_has_legal_ref(chunk_text: str, ref: str) -> bool:
     return bool(pat.search(chunk_text))
 
 
-_PRIMARY_SOURCE_DOC_TYPES = frozenset({"treaty_text", "statute_regulation", "official_policy_strategy"})
+_PRIMARY_SOURCE_DOC_TYPES = frozenset(
+    {"treaty_text", "statute_regulation", "official_policy_strategy"}
+)
 
 
 def _has_legal_anchor(
@@ -1471,7 +1591,9 @@ def _has_legal_anchor(
         }
 
     # Resolve primary source IDs (treaty_text, statute_regulation)
-    primary_source_ids = _resolve_doc_type_source_ids(con, list(_PRIMARY_SOURCE_DOC_TYPES))
+    primary_source_ids = _resolve_doc_type_source_ids(
+        con, list(_PRIMARY_SOURCE_DOC_TYPES)
+    )
 
     top_chunks = sorted_merged[:top_k]
     refs_found: list[str] = []
@@ -1502,7 +1624,9 @@ def _has_legal_anchor(
     }
 
 
-def _build_anchor_corrective_query(instrument: str | None, missed_refs: list[str]) -> str:
+def _build_anchor_corrective_query(
+    instrument: str | None, missed_refs: list[str]
+) -> str:
     """Build targeted BM25 query for missing legal references.
 
     Examples:
@@ -1517,7 +1641,9 @@ def _build_anchor_corrective_query(instrument: str | None, missed_refs: list[str
     return " ".join(parts)
 
 
-_VEC_RRF_WEIGHT = 1.5  # Vector results weighted 1.5x in RRF fusion (Anthropic research validated)
+_VEC_RRF_WEIGHT = (
+    1.5  # Vector results weighted 1.5x in RRF fusion (Anthropic research validated)
+)
 
 
 def _corrective_reformulate(query: str, gate: dict) -> str | None:
@@ -1604,7 +1730,7 @@ _SOURCE_SELECT_COLS = (
 # ═══════════════════════════════════════════════════════════════════════
 
 
-def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
+def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported lazily)
     """Build an immutable retrieval plan from query understanding + routing.
 
     This is the planner half of the planner/executor split. The plan is
@@ -1628,7 +1754,12 @@ def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
     qu_result = _query_understanding(query) if _qu_on else None
     hyde_doc = None
     type_confidence = "medium"
-    qu_constraints = {"instrument": None, "actors": [], "timeframe": None, "jurisdiction": None}
+    qu_constraints = {
+        "instrument": None,
+        "actors": [],
+        "timeframe": None,
+        "jurisdiction": None,
+    }
     hyde_fallback_used = False
     hyde_fallback_reason: str | None = None
     hyde_llm_len = 0
@@ -1656,11 +1787,18 @@ def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
     # ── Constraint extraction: union LLM + rule-based ──
     regex_constraints = _extract_constraints_fallback(query)
     full_constraints = {
-        "instrument": qu_constraints.get("instrument") or regex_constraints.get("instrument"),
-        "timeframe": qu_constraints.get("timeframe") or regex_constraints.get("timeframe"),
-        "jurisdiction": qu_constraints.get("jurisdiction") or regex_constraints.get("jurisdiction"),
+        "instrument": qu_constraints.get("instrument")
+        or regex_constraints.get("instrument"),
+        "timeframe": qu_constraints.get("timeframe")
+        or regex_constraints.get("timeframe"),
+        "jurisdiction": qu_constraints.get("jurisdiction")
+        or regex_constraints.get("jurisdiction"),
         "actors": sorted(
-            set(a.strip() for a in (qu_constraints.get("actors") or []) if a and a.strip())
+            set(
+                a.strip()
+                for a in (qu_constraints.get("actors") or [])
+                if a and a.strip()
+            )
             | set(regex_constraints.get("actors") or [])
         ),
     }
@@ -1677,7 +1815,9 @@ def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
             type_confidence = "high"
 
     if type_confidence == "low":
-        log.info("type_confidence=low for query_type=%s — query=%r", query_type, query[:60])
+        log.info(
+            "type_confidence=low for query_type=%s — query=%r", query_type, query[:60]
+        )
 
     # ── Article-specific variant for legal queries ──
     # When the query mentions a specific article number (e.g. "Article 76"),
@@ -1692,11 +1832,16 @@ def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
             _art_variant = f'"Article {_art_num}"'
             if _art_variant not in query_variants:
                 query_variants = list(query_variants) + [_art_variant]
-                log.info("article_variant: added %r for targeted treaty text retrieval", _art_variant)
+                log.info(
+                    "article_variant: added %r for targeted treaty text retrieval",
+                    _art_variant,
+                )
 
     # ── Routing profile ──
     if _routing_on:
-        profile = _QUERY_ROUTING_PROFILES.get(query_type, _QUERY_ROUTING_PROFILES["analytical"])
+        profile = _QUERY_ROUTING_PROFILES.get(
+            query_type, _QUERY_ROUTING_PROFILES["analytical"]
+        )
     else:
         profile = _QUERY_ROUTING_PROFILES["analytical"]
 
@@ -1708,21 +1853,41 @@ def build_retrieval_plan(query: str, k: int = 20) -> "RetrievalPlan":
     _vec_env = _env_float("LANE_WEIGHT_VEC_OVERRIDE")
     _subq_env = _env_float("SUB_Q_WEIGHT_OVERRIDE")
 
-    eff_lane_bm25 = _bm25_env if _bm25_env is not None else profile.get("lane_weight_bm25", _LANE_WEIGHT_BM25)
-    eff_lane_vec = _vec_env if _vec_env is not None else profile.get("lane_weight_vec", _LANE_WEIGHT_VEC)
-    eff_sub_q_weight = _subq_env if _subq_env is not None else profile.get("sub_q_weight", _SUB_Q_WEIGHT)
+    eff_lane_bm25 = (
+        _bm25_env
+        if _bm25_env is not None
+        else profile.get("lane_weight_bm25", _LANE_WEIGHT_BM25)
+    )
+    eff_lane_vec = (
+        _vec_env
+        if _vec_env is not None
+        else profile.get("lane_weight_vec", _LANE_WEIGHT_VEC)
+    )
+    eff_sub_q_weight = (
+        _subq_env
+        if _subq_env is not None
+        else profile.get("sub_q_weight", _SUB_Q_WEIGHT)
+    )
 
     eff_lane_bm25 = max(0.1, min(2.0, eff_lane_bm25))
     eff_lane_vec = max(0.1, min(2.0, eff_lane_vec))
     eff_sub_q_weight = max(0.1, min(0.6, eff_sub_q_weight))
 
-    _used_env = (_bm25_env is not None) or (_vec_env is not None) or (_subq_env is not None)
+    _used_env = (
+        (_bm25_env is not None) or (_vec_env is not None) or (_subq_env is not None)
+    )
     rrf_weights_origin = "env_override" if _used_env else "profile"
 
     log.debug(
         "plan: query_type=%s k=%d->%d fetch_k=%d lane_bm25=%.2f lane_vec=%.2f sub_q=%.2f origin=%s",
-        query_type, k, effective_k, fetch_k,
-        eff_lane_bm25, eff_lane_vec, eff_sub_q_weight, rrf_weights_origin,
+        query_type,
+        k,
+        effective_k,
+        fetch_k,
+        eff_lane_bm25,
+        eff_lane_vec,
+        eff_sub_q_weight,
+        rrf_weights_origin,
     )
 
     return RetrievalPlan(

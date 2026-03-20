@@ -44,7 +44,8 @@ def _make_sources_db(
     )
     for sid, tier, doc_type, pex in sources:
         con.execute(
-            "INSERT INTO sources (source_id, tier, doc_type, policy_expression_type) " "VALUES (?, ?, ?, ?)",
+            "INSERT INTO sources (source_id, tier, doc_type, policy_expression_type) "
+            "VALUES (?, ?, ?, ?)",
             (sid, tier, doc_type, pex),
         )
     con.commit()
@@ -71,7 +72,9 @@ class TestCuratedMultiplier:
     def test_curated_tier3_gets_bonus(self):
         """Curated tier-3 source gets 1.03x boost."""
         con = _make_sources_db([("S1", "curated", "analysis", None)])
-        rows = con.execute("SELECT source_id FROM sources WHERE tier = 'curated'").fetchall()
+        rows = con.execute(
+            "SELECT source_id FROM sources WHERE tier = 'curated'"
+        ).fetchall()
         curated_ids = {r["source_id"] for r in rows}
         assert "S1" in curated_ids
         # Multiplier constant is correct
@@ -91,7 +94,9 @@ class TestCuratedMultiplier:
                 ("S3", None, "report", None),
             ]
         )
-        rows = con.execute("SELECT source_id FROM sources WHERE tier = 'curated'").fetchall()
+        rows = con.execute(
+            "SELECT source_id FROM sources WHERE tier = 'curated'"
+        ).fetchall()
         curated_ids = {r["source_id"] for r in rows}
         assert curated_ids == {"S1"}
         assert "S2" not in curated_ids
@@ -168,12 +173,16 @@ class TestTier1Override:
 
     def test_legal_provision_applies_1_15x(self):
         """legal_provision query applies 1.15x to tier1 sources."""
-        override = _AUTHORITY_TIER1_OVERRIDE.get("legal_provision", _AUTHORITY_MULTIPLIER_TIER1)
+        override = _AUTHORITY_TIER1_OVERRIDE.get(
+            "legal_provision", _AUTHORITY_MULTIPLIER_TIER1
+        )
         assert override == 1.15
 
     def test_analytical_uses_default_1_10x(self):
         """analytical query still applies default 1.10x."""
-        override = _AUTHORITY_TIER1_OVERRIDE.get("analytical", _AUTHORITY_MULTIPLIER_TIER1)
+        override = _AUTHORITY_TIER1_OVERRIDE.get(
+            "analytical", _AUTHORITY_MULTIPLIER_TIER1
+        )
         assert override == _AUTHORITY_MULTIPLIER_TIER1
         assert override == 1.10
 
@@ -195,10 +204,14 @@ class TestPreGateAuthorityDiversity:
         """Run pre-gate with minimal inputs for authority diversity testing."""
         source_ids = source_ids or ["S1", "S2", "S3"]
         rrf = {f"C{i}": top_score - i * 0.001 for i, _ in enumerate(source_ids)}
-        sorted_merged = [{"source_id": sid, "chunk_id": f"C{i}"} for i, sid in enumerate(source_ids)]
+        sorted_merged = [
+            {"source_id": sid, "chunk_id": f"C{i}"} for i, sid in enumerate(source_ids)
+        ]
         source_meta = {}
         if publisher_types:
-            source_meta = {sid: {"publisher_type": pt} for sid, pt in publisher_types.items()}
+            source_meta = {
+                sid: {"publisher_type": pt} for sid, pt in publisher_types.items()
+            }
         return _evidence_pre_gate(
             rrf_scores=rrf,
             primary_bm25_ids=list(rrf.keys()),
@@ -280,7 +293,9 @@ class TestRerankerAuthorityHint:
 
     def test_prompt_includes_authority_context(self):
         """_build_rerank_prompt with authority_hint includes AUTHORITY CONTEXT."""
-        prompt = _build_rerank_prompt(authority_hint="This query targets primary legal text.")
+        prompt = _build_rerank_prompt(
+            authority_hint="This query targets primary legal text."
+        )
         assert "AUTHORITY CONTEXT:" in prompt
         assert "This query targets primary legal text." in prompt
 

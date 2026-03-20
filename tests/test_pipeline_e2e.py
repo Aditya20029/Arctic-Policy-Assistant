@@ -17,9 +17,7 @@ This is the regression test that would have caught CRITICALs #1–#3 from the
 March 2026 audit.
 """
 
-import asyncio
-from dataclasses import dataclass
-from unittest.mock import patch, AsyncMock, MagicMock
+from unittest.mock import patch, AsyncMock
 
 import pytest
 
@@ -89,7 +87,11 @@ _TEST_PACK = EvidencePack(
     diagnostics={
         "query_type": "geopolitical_scenario",
         "instrument_detected": "UNCLOS",
-        "query_constraints": {"actors": ["Norway"], "timeframe": None, "jurisdiction": None},
+        "query_constraints": {
+            "actors": ["Norway"],
+            "timeframe": None,
+            "jurisdiction": None,
+        },
     },
 )
 
@@ -131,10 +133,20 @@ _MOCK_REPORT = {
         "[POLICY] Norway's Arctic Strategy commits to strengthening High North presence.",
     ],
     "recommended_actions": [
-        {"action": "Monitor Norwegian military deployments in the High North.", "legal_basis": "UNCLOS Art. 76", "risk_level": "low", "considerations": "Watch for changes in Norwegian force posture."},
+        {
+            "action": "Monitor Norwegian military deployments in the High North.",
+            "legal_basis": "UNCLOS Art. 76",
+            "risk_level": "low",
+            "considerations": "Watch for changes in Norwegian force posture.",
+        },
     ],
     "authorities_and_constraints": [
-        {"authority": "UNCLOS Art. 76 — Continental Shelf", "applies_because": "Defines continental shelf rights applicable to Norway's claims.", "constraint": "Must not extend beyond 200nm without CLCS recommendation.", "status": "established"},
+        {
+            "authority": "UNCLOS Art. 76 — Continental Shelf",
+            "applies_because": "Defines continental shelf rights applicable to Norway's claims.",
+            "constraint": "Must not extend beyond 200nm without CLCS recommendation.",
+            "status": "established",
+        },
     ],
     "decision_matrix": [],
     "legal_caveats": [],
@@ -164,52 +176,69 @@ class TestPipelineSourceMetadata:
         # retrieve_scenario_evidence → return controlled pack + objectives
         mock_retrieve = AsyncMock(return_value=(_TEST_OBJECTIVES, _TEST_PACK))
         patches["retrieve"] = patch(
-            "app.scenario_pipeline.retrieve_scenario_evidence", mock_retrieve,
+            "app.scenario_pipeline.retrieve_scenario_evidence",
+            mock_retrieve,
         )
 
         # rerank_chunks → pass through (return same pack)
         async def _passthrough_rerank(_key, _query, pack, **kw):
             return pack
+
         patches["rerank"] = patch(
-            "app.scenario_pipeline.rerank_chunks", side_effect=_passthrough_rerank,
+            "app.scenario_pipeline.rerank_chunks",
+            side_effect=_passthrough_rerank,
         )
 
         # evaluate_objectives → return controlled assessments
-        async def _mock_evaluate(_key, _model, _summary, _actions, batch, _evidence, _valid_ids):
-            return (_MOCK_ASSESSMENTS[:len(batch)], ["Test reasoning"], 0)
+        async def _mock_evaluate(
+            _key, _model, _summary, _actions, batch, _evidence, _valid_ids
+        ):
+            return (_MOCK_ASSESSMENTS[: len(batch)], ["Test reasoning"], 0)
+
         patches["evaluate"] = patch(
-            "app.scenario_pipeline.evaluate_objectives", side_effect=_mock_evaluate,
+            "app.scenario_pipeline.evaluate_objectives",
+            side_effect=_mock_evaluate,
         )
 
         # summarize_evidence_for_country → pass through chunks
         async def _mock_summarize(_key, _summary, _country, evidence):
             return (evidence, ["summarization skipped"])
+
         patches["summarize"] = patch(
-            "app.scenario_pipeline.summarize_evidence_for_country", side_effect=_mock_summarize,
+            "app.scenario_pipeline.summarize_evidence_for_country",
+            side_effect=_mock_summarize,
         )
 
         # compose_report → return controlled report
         mock_compose = AsyncMock(return_value=dict(_MOCK_REPORT))
         patches["compose"] = patch(
-            "app.scenario_pipeline.compose_report", mock_compose,
+            "app.scenario_pipeline.compose_report",
+            mock_compose,
         )
 
         # audit_and_ground_claims → return (audit_result, groundings) tuple
         # Pipeline unpacks: claim_audit_result, claim_groundings = await ...
-        mock_audit = AsyncMock(return_value=({
-            "audit_summary": {"unsupported": 0},
-            "any_unsupported_bluf": False,
-            "claim_verdicts": [],
-            "numerical_issues": [],
-            "temporal_issues": [],
-        }, []))
+        mock_audit = AsyncMock(
+            return_value=(
+                {
+                    "audit_summary": {"unsupported": 0},
+                    "any_unsupported_bluf": False,
+                    "claim_verdicts": [],
+                    "numerical_issues": [],
+                    "temporal_issues": [],
+                },
+                [],
+            )
+        )
         patches["audit"] = patch(
-            "app.scenario_pipeline.audit_and_ground_claims", mock_audit,
+            "app.scenario_pipeline.audit_and_ground_claims",
+            mock_audit,
         )
 
         # get_allies_opponents → return empty (DB call)
         patches["stakeholders"] = patch(
-            "app.scenario_pipeline.get_allies_opponents", return_value={"allies": [], "opponents": []},
+            "app.scenario_pipeline.get_allies_opponents",
+            return_value={"allies": [], "opponents": []},
         )
 
         # ── I/O boundaries ──
@@ -223,7 +252,9 @@ class TestPipelineSourceMetadata:
         patches["normalize"] = patch("app.scenario_pipeline.normalize_agencies_batch")
 
         # langfuse observe decorator — make it a passthrough
-        patches["observe"] = patch("app.scenario_pipeline.observe", lambda **kw: lambda fn: fn)
+        patches["observe"] = patch(
+            "app.scenario_pipeline.observe", lambda **kw: lambda fn: fn
+        )
 
         # Enter all patches
         mocks = {}
@@ -242,14 +273,25 @@ class TestPipelineSourceMetadata:
         result = await run_scenario_pipeline(
             scenario_text="Norway deploys vessels to contested waters near the Arctic shelf.",
             scenario_summary="Norway deploys vessels to contested Arctic waters",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic shelf"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic shelf",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
             run_id="test-e2e-001",
         )
 
-        assert result["status"] in ("ok", "needs_clarification", "insufficient_evidence")
+        assert result["status"] in (
+            "ok",
+            "needs_clarification",
+            "insufficient_evidence",
+        )
 
         manifest = result.get("source_manifest")
         assert manifest is not None, "Response missing source_manifest"
@@ -258,16 +300,23 @@ class TestPipelineSourceMetadata:
 
         # CRITICAL: country_coverage should have real country names, not just "Unknown"
         coverage = manifest["country_coverage"]
-        assert "Unknown" not in coverage or coverage.get("Unknown", {}).get("count", 0) == 0, (
-            f"Source manifest should not have 'Unknown' country entries: {coverage}"
+        assert (
+            "Unknown" not in coverage
+            or coverage.get("Unknown", {}).get("count", 0) == 0
+        ), f"Source manifest should not have 'Unknown' country entries: {coverage}"
+        assert "Norway" in coverage, (
+            f"Expected 'Norway' in country_coverage: {coverage}"
         )
-        assert "Norway" in coverage, f"Expected 'Norway' in country_coverage: {coverage}"
-        assert "International" in coverage, f"Expected 'International' in country_coverage: {coverage}"
+        assert "International" in coverage, (
+            f"Expected 'International' in country_coverage: {coverage}"
+        )
         assert coverage["Norway"]["count"] == 1
         assert coverage["International"]["count"] == 1
 
         # CRITICAL: max_evidence_year should be populated from published_year
-        assert manifest["max_evidence_year"] is not None, "max_evidence_year should not be None"
+        assert manifest["max_evidence_year"] is not None, (
+            "max_evidence_year should not be None"
+        )
         assert manifest["max_evidence_year"] == 2021, (
             f"max_evidence_year should be 2021 (latest source year), got {manifest['max_evidence_year']}"
         )
@@ -283,7 +332,14 @@ class TestPipelineSourceMetadata:
         result = await run_scenario_pipeline(
             scenario_text="Norway deploys vessels to contested waters.",
             scenario_summary="Norway deploys vessels",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
@@ -314,7 +370,14 @@ class TestPipelineSourceMetadata:
         result = await run_scenario_pipeline(
             scenario_text="Norway deploys vessels to contested waters.",
             scenario_summary="Norway deploys vessels",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
@@ -341,7 +404,14 @@ class TestPipelineSourceMetadata:
         result = await run_scenario_pipeline(
             scenario_text="In 2024, Norway deploys vessels near the Arctic continental shelf.",
             scenario_summary="Norway deploys vessels (2024)",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic shelf"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic shelf",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
@@ -354,7 +424,9 @@ class TestPipelineSourceMetadata:
 
         # Temporal analysis should detect dates in the scenario and evidence
         # It should NOT return an empty dict (which happened before the fix)
-        assert "recency_score" in temporal, f"temporal_context should have recency_score: {temporal}"
+        assert "recency_score" in temporal, (
+            f"temporal_context should have recency_score: {temporal}"
+        )
 
     async def test_citation_details_populated(self, _pipeline_mocks):
         """Citation details should be populated from evidence pack sources."""
@@ -363,7 +435,14 @@ class TestPipelineSourceMetadata:
         result = await run_scenario_pipeline(
             scenario_text="Norway deploys vessels near Arctic shelf.",
             scenario_summary="Norway deploys vessels",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
@@ -390,7 +469,14 @@ class TestPipelineSourceMetadata:
         result = await run_scenario_pipeline(
             scenario_text="Norway deploys vessels near Arctic shelf.",
             scenario_summary="Norway deploys vessels",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
@@ -398,12 +484,23 @@ class TestPipelineSourceMetadata:
         )
 
         required_keys = [
-            "status", "scenario_summary", "parsed_actions",
-            "assessments", "violations_by_country", "risk",
-            "bluf", "executive_summary", "key_findings",
-            "defensibility_scorecard", "source_manifest",
-            "temporal_context", "citations", "citation_details",
-            "diagnostics", "reasoning_trace", "evidence_gaps",
+            "status",
+            "scenario_summary",
+            "parsed_actions",
+            "assessments",
+            "violations_by_country",
+            "risk",
+            "bluf",
+            "executive_summary",
+            "key_findings",
+            "defensibility_scorecard",
+            "source_manifest",
+            "temporal_context",
+            "citations",
+            "citation_details",
+            "diagnostics",
+            "reasoning_trace",
+            "evidence_gaps",
         ]
         for key in required_keys:
             assert key in result, f"Response missing required key: {key}"
@@ -511,28 +608,52 @@ class TestPipelineNationAuthorship:
 
         patches = {}
         mock_retrieve = AsyncMock(return_value=(_TEST_OBJECTIVES, altered_pack))
-        patches["retrieve"] = patch("app.scenario_pipeline.retrieve_scenario_evidence", mock_retrieve)
+        patches["retrieve"] = patch(
+            "app.scenario_pipeline.retrieve_scenario_evidence", mock_retrieve
+        )
 
         async def _passthrough_rerank(_key, _query, pack, **kw):
             return pack
-        patches["rerank"] = patch("app.scenario_pipeline.rerank_chunks", side_effect=_passthrough_rerank)
 
-        async def _mock_evaluate(_key, _model, _summary, _actions, batch, _evidence, _valid_ids):
-            return (altered_assessments[:len(batch)], ["Test reasoning"], 0)
-        patches["evaluate"] = patch("app.scenario_pipeline.evaluate_objectives", side_effect=_mock_evaluate)
+        patches["rerank"] = patch(
+            "app.scenario_pipeline.rerank_chunks", side_effect=_passthrough_rerank
+        )
+
+        async def _mock_evaluate(
+            _key, _model, _summary, _actions, batch, _evidence, _valid_ids
+        ):
+            return (altered_assessments[: len(batch)], ["Test reasoning"], 0)
+
+        patches["evaluate"] = patch(
+            "app.scenario_pipeline.evaluate_objectives", side_effect=_mock_evaluate
+        )
 
         async def _mock_summarize(_key, _summary, _country, evidence):
             return (evidence, [])
-        patches["summarize"] = patch("app.scenario_pipeline.summarize_evidence_for_country", side_effect=_mock_summarize)
+
+        patches["summarize"] = patch(
+            "app.scenario_pipeline.summarize_evidence_for_country",
+            side_effect=_mock_summarize,
+        )
 
         mock_compose = AsyncMock(return_value=dict(_MOCK_REPORT))
         patches["compose"] = patch("app.scenario_pipeline.compose_report", mock_compose)
 
-        mock_audit = AsyncMock(return_value=({
-            "audit_summary": {"unsupported": 0}, "any_unsupported_bluf": False,
-            "claim_verdicts": [], "numerical_issues": [], "temporal_issues": [],
-        }, []))
-        patches["audit"] = patch("app.scenario_pipeline.audit_and_ground_claims", mock_audit)
+        mock_audit = AsyncMock(
+            return_value=(
+                {
+                    "audit_summary": {"unsupported": 0},
+                    "any_unsupported_bluf": False,
+                    "claim_verdicts": [],
+                    "numerical_issues": [],
+                    "temporal_issues": [],
+                },
+                [],
+            )
+        )
+        patches["audit"] = patch(
+            "app.scenario_pipeline.audit_and_ground_claims", mock_audit
+        )
 
         patches["stakeholders"] = patch(
             "app.scenario_pipeline.get_allies_opponents",
@@ -544,7 +665,9 @@ class TestPipelineNationAuthorship:
         patches["log_run"] = patch("app.scenario_pipeline.log_run")
         patches["cache_put"] = patch("app.response_cache.put")
         patches["normalize"] = patch("app.scenario_pipeline.normalize_agencies_batch")
-        patches["observe"] = patch("app.scenario_pipeline.observe", lambda **kw: lambda fn: fn)
+        patches["observe"] = patch(
+            "app.scenario_pipeline.observe", lambda **kw: lambda fn: fn
+        )
 
         mocks = {}
         for key, p in patches.items():
@@ -553,7 +676,9 @@ class TestPipelineNationAuthorship:
         for p in patches.values():
             p.stop()
 
-    async def test_evidence_gap_flagged_for_missing_nation_authored(self, _pipeline_mocks_no_norway_op):
+    async def test_evidence_gap_flagged_for_missing_nation_authored(
+        self, _pipeline_mocks_no_norway_op
+    ):
         """When Norway is discussed but no Norway-authored OP source exists,
         an evidence gap should be flagged."""
         from app.scenario_pipeline import run_scenario_pipeline
@@ -561,7 +686,14 @@ class TestPipelineNationAuthorship:
         result = await run_scenario_pipeline(
             scenario_text="Norway deploys vessels near Arctic shelf.",
             scenario_summary="Norway deploys vessels",
-            actions=[{"actor": "Norway", "action": "deploy vessels", "domain": "military", "location": "Arctic"}],
+            actions=[
+                {
+                    "actor": "Norway",
+                    "action": "deploy vessels",
+                    "domain": "military",
+                    "location": "Arctic",
+                }
+            ],
             countries=["Norway"],
             use_web=False,
             include_evidence=True,
@@ -571,7 +703,8 @@ class TestPipelineNationAuthorship:
         evidence_gaps = result.get("evidence_gaps", [])
         # Should have at least one gap about Norway lacking nation-authored sources
         norway_gaps = [
-            g for g in evidence_gaps
+            g
+            for g in evidence_gaps
             if isinstance(g, dict) and "Norway" in g.get("gap_statement", "")
         ]
         assert len(norway_gaps) > 0, (

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Clock, AlertTriangle } from "lucide-react";
-import type { PolicyTimeline as PolicyTimelineType, PolicyTimelineEntry } from "@/lib/api";
+import type { PolicyTimeline as PolicyTimelineType } from "@/lib/api";
 
 const STATE_COLORS: Record<string, string> = {
   current: "#22C55E",

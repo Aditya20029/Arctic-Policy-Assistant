@@ -49,7 +49,12 @@ def check_legal_anchors(
       - "corrective_hint": str | None — suggested corrective query if insufficient
     """
     if query_type != "legal_provision":
-        return {"sufficient": True, "anchor_count": 0, "anchor_chunk_ids": [], "corrective_hint": None}
+        return {
+            "sufficient": True,
+            "anchor_count": 0,
+            "anchor_chunk_ids": [],
+            "corrective_hint": None,
+        }
 
     anchor_ids: list[str] = []
 

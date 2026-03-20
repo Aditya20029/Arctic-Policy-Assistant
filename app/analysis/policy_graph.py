@@ -81,7 +81,9 @@ class PolicyGraph:
     def add_edge(self, edge: PolicyEdge) -> None:
         self.edges.append(edge)
 
-    def get_neighbors(self, node_id: str, edge_type: str | None = None) -> list[PolicyNode]:
+    def get_neighbors(
+        self, node_id: str, edge_type: str | None = None
+    ) -> list[PolicyNode]:
         """Get nodes connected to a given node, optionally filtered by edge type."""
         neighbor_ids = set()
         for edge in self.edges:
@@ -98,12 +100,18 @@ class PolicyGraph:
         return [
             e
             for e in self.edges
-            if e.edge_type in ("opposes", "disputes") and {e.source_id, e.target_id} == {country_a, country_b}
+            if e.edge_type in ("opposes", "disputes")
+            and {e.source_id, e.target_id} == {country_a, country_b}
         ]
 
     def get_country_positions(self, country: str) -> list[PolicyEdge]:
         """Get all policy position edges for a country."""
-        return [e for e in self.edges if e.source_id == country and e.edge_type in ("supports", "claims", "opposes")]
+        return [
+            e
+            for e in self.edges
+            if e.source_id == country
+            and e.edge_type in ("supports", "claims", "opposes")
+        ]
 
     def to_dict(self) -> dict:
         return {
@@ -152,8 +160,12 @@ def build_policy_graph(
                 PolicyEdge(
                     source_id=ca,
                     target_id=cb,
-                    edge_type="opposes" if conflict.get("tension_type") == "direct_opposition" else "disputes",
-                    strength={"high": 0.9, "medium": 0.6, "low": 0.3}.get(conflict.get("severity", "medium"), 0.5),
+                    edge_type="opposes"
+                    if conflict.get("tension_type") == "direct_opposition"
+                    else "disputes",
+                    strength={"high": 0.9, "medium": 0.6, "low": 0.3}.get(
+                        conflict.get("severity", "medium"), 0.5
+                    ),
                     confidence=conflict.get("conflict_confidence", 0.5),
                     evidence_ids=conflict.get("citations", []),
                     description=conflict.get("description", ""),
@@ -247,7 +259,9 @@ class PolicyStateStore:
     def get_all_for_country(self, country: str) -> list[PolicyState]:
         return [s for (c, _), s in self._states.items() if c == country]
 
-    def populate_from_timelines(self, timelines: dict, evidence_chunks: list[dict] | None = None) -> None:
+    def populate_from_timelines(
+        self, timelines: dict, evidence_chunks: list[dict] | None = None
+    ) -> None:
         """Populate store from policy timeline data.
 
         Args:
@@ -259,7 +273,11 @@ class PolicyStateStore:
         current_year = datetime.now().year
 
         for country, tl in timelines.items():
-            entries = tl.get("entries", []) if isinstance(tl, dict) else getattr(tl, "entries", [])
+            entries = (
+                tl.get("entries", [])
+                if isinstance(tl, dict)
+                else getattr(tl, "entries", [])
+            )
 
             # Group by domain
             domain_entries: dict[str, list] = {}
@@ -276,14 +294,22 @@ class PolicyStateStore:
                 [
                     e
                     for e in de_list
-                    if (e.get("is_current") if isinstance(e, dict) else getattr(e, "is_current", False))
+                    if (
+                        e.get("is_current")
+                        if isinstance(e, dict)
+                        else getattr(e, "is_current", False)
+                    )
                 ]
                 latest = max(
                     de_list,
                     key=lambda e: (
-                        e.get("published_year", 0) if isinstance(e, dict) else getattr(e, "published_year", 0)
-                    )
-                    or 0,
+                        (
+                            e.get("published_year", 0)
+                            if isinstance(e, dict)
+                            else getattr(e, "published_year", 0)
+                        )
+                        or 0
+                    ),
                     default=None,
                 )
 
@@ -293,8 +319,16 @@ class PolicyStateStore:
                         if isinstance(latest, dict)
                         else getattr(latest, "published_year", None)
                     )
-                    title = latest.get("title", "") if isinstance(latest, dict) else getattr(latest, "title", "")
-                    sid = latest.get("source_id", "") if isinstance(latest, dict) else getattr(latest, "source_id", "")
+                    title = (
+                        latest.get("title", "")
+                        if isinstance(latest, dict)
+                        else getattr(latest, "title", "")
+                    )
+                    sid = (
+                        latest.get("source_id", "")
+                        if isinstance(latest, dict)
+                        else getattr(latest, "source_id", "")
+                    )
 
                     self.set(
                         PolicyState(
@@ -305,7 +339,11 @@ class PolicyStateStore:
                             source_ids=[sid] if sid else [],
                             is_stale=(year is not None and current_year - year > 5),
                             supersession_chain=[
-                                (e.get("source_id", "") if isinstance(e, dict) else getattr(e, "source_id", ""))
+                                (
+                                    e.get("source_id", "")
+                                    if isinstance(e, dict)
+                                    else getattr(e, "source_id", "")
+                                )
                                 for e in de_list
                             ],
                         )

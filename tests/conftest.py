@@ -260,6 +260,7 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
     """Patch critical config values for all tests."""
     with patch.dict(os.environ, {}, clear=False):
         import app.config
+
         with (
             patch.object(app.config, "CURATED_DB_PATH", tmp_curated_db),
             patch.object(app.config, "OPS_DB_PATH", tmp_ops_db),
@@ -268,6 +269,7 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
         ):
             # Also patch the module-level imports in main.py
             import app.main as main_mod
+
             orig_db = main_mod.CURATED_DB_PATH
             orig_ops = main_mod.OPS_DB_PATH
             orig_key = main_mod.API_KEY
@@ -277,7 +279,11 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
             main_mod.API_KEY = TEST_API_KEY
             main_mod.RATE_LIMIT_PER_MINUTE = 200
             # Patch ops modules
-            import app.history, app.annotations, app.audit, app.webhooks
+            import app.history
+            import app.annotations
+            import app.audit
+            import app.webhooks
+
             app.history.OPS_DB_PATH = tmp_ops_db
             app.annotations.OPS_DB_PATH = tmp_ops_db
             app.audit.OPS_DB_PATH = tmp_ops_db
@@ -295,6 +301,7 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
 def _reset_rate_limiter():
     """Clear rate-limit counters before each test."""
     import app.main as main_mod
+
     main_mod._rate_counters.clear()
     yield
     main_mod._rate_counters.clear()
@@ -304,6 +311,7 @@ def _reset_rate_limiter():
 def _reset_webhook_table_flag():
     """Reset the webhooks module _TABLE_ENSURED flag so table creation is re-checked."""
     import app.webhooks as wh_mod
+
     wh_mod._TABLE_ENSURED = False
     yield
     wh_mod._TABLE_ENSURED = False
@@ -313,8 +321,11 @@ def _reset_webhook_table_flag():
 async def client():
     """Async httpx test client wired to the FastAPI app."""
     from app.main import app
+
     transport = ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as c:
         yield c
 
 

@@ -23,9 +23,9 @@ QUERIES = [
 
 def run_query(q: dict) -> dict:
     qid = q["id"]
-    print(f"\n{'='*70}")
+    print(f"\n{'=' * 70}")
     print(f"  {qid}")
-    print(f"{'='*70}")
+    print(f"{'=' * 70}")
     t0 = time.time()
     try:
         resp = requests.post(
@@ -42,7 +42,9 @@ def run_query(q: dict) -> dict:
         diag = data.get("diagnostics", {})
         gate = diag.get("objective_gate", {})
 
-        print(f"\n  Status: {data.get('status')}  |  Wall time: {elapsed:.1f}s ({diag.get('total_ms')}ms)")
+        print(
+            f"\n  Status: {data.get('status')}  |  Wall time: {elapsed:.1f}s ({diag.get('total_ms')}ms)"
+        )
         print("\n  --- OBJECTIVE GATE ---")
         print(f"  objectives_before: {gate.get('objectives_before')}")
         print(f"  objectives_after:  {gate.get('objectives_after')}")
@@ -50,24 +52,34 @@ def run_query(q: dict) -> dict:
         print(f"  threshold_effective: {gate.get('threshold_effective')}")
         print(f"  obj_cap:           {gate.get('obj_cap')}")
         print(f"  contested:         {gate.get('contested_regime_relaxation')}")
-        print(f"  rrf_nonzero_count: {json.dumps(gate.get('rrf_nonzero_count', {}), indent=4)}")
-        print(f"  per_country_after: {json.dumps(gate.get('objectives_per_country_after_gate', {}), indent=4)}")
+        print(
+            f"  rrf_nonzero_count: {json.dumps(gate.get('rrf_nonzero_count', {}), indent=4)}"
+        )
+        print(
+            f"  per_country_after: {json.dumps(gate.get('objectives_per_country_after_gate', {}), indent=4)}"
+        )
         print("  top_rrf_scores:")
         for country, scores in (gate.get("top_rrf_scores") or {}).items():
             print(f"    {country:>15}: {scores}")
 
         print("\n  --- BATCH DIAGNOSTICS ---")
         print(f"  batches_created:   {diag.get('objective_batches_created')}")
-        print(f"  batches_by_country: {json.dumps(diag.get('batches_by_country', {}), indent=4)}")
+        print(
+            f"  batches_by_country: {json.dumps(diag.get('batches_by_country', {}), indent=4)}"
+        )
         print(f"  batch_sizes:       {diag.get('batch_sizes')}")
         print(f"  avg_obj_per_batch: {diag.get('avg_objectives_per_batch')}")
         bte = diag.get("batch_token_estimates", {})
-        print(f"  token_estimates:   min={bte.get('min')}  median={bte.get('median')}  max={bte.get('max')}")
+        print(
+            f"  token_estimates:   min={bte.get('min')}  median={bte.get('median')}  max={bte.get('max')}"
+        )
         print(f"  eval_token_budget: {diag.get('eval_token_budget')}")
 
         print("\n  --- MICRO-COUNTRY MERGE ---")
         print(f"  micro_countries_merged:      {diag.get('micro_countries_merged')}")
-        print(f"  merged_micro_batches_created: {diag.get('merged_micro_batches_created')}")
+        print(
+            f"  merged_micro_batches_created: {diag.get('merged_micro_batches_created')}"
+        )
         print(f"  batches_saved_by_merge:      {diag.get('batches_saved_by_merge')}")
 
         print("\n  --- CONCURRENCY ---")
@@ -82,7 +94,9 @@ def run_query(q: dict) -> dict:
         print(f"  violations:           {diag.get('violations_count')}")
         print(f"  conflicts:            {diag.get('conflicts_count')}")
         print(f"  eval_timeouts:        {diag.get('eval_timeouts')}")
-        print(f"  risk:                 {diag.get('risk_level')} ({diag.get('risk_score')})")
+        print(
+            f"  risk:                 {diag.get('risk_level')} ({diag.get('risk_score')})"
+        )
 
         print("\n  --- TIMING BREAKDOWN ---")
         print(f"  parse_ms:       {diag.get('parse_ms')}")

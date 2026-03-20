@@ -6,8 +6,8 @@
 5. Conditional GET in RSS ingestion
 6. Eval diff report
 """
+
 import json
-import pytest
 
 # ── 1. Observability: build_metrics_json ──
 
@@ -218,7 +218,9 @@ class TestHereinafterPatterns:
     def test_alias_phrase(self):
         text = "The Northwest Passage, also known as the Arctic Bridge, connects..."
         pairs = extract_acronyms_from_text(text)
-        found = [(a, e) for a, e in pairs if "Arctic Bridge" in e or "Arctic Bridge" in a]
+        found = [
+            (a, e) for a, e in pairs if "Arctic Bridge" in e or "Arctic Bridge" in a
+        ]
         assert len(found) > 0
 
     def test_blocklist_filters(self):
@@ -230,7 +232,7 @@ class TestHereinafterPatterns:
 
     def test_hereinafter_smart_quotes(self):
         """Handle Unicode smart quotes."""
-        text = 'The Agreement (hereinafter \u201cthe Treaty\u201d) shall apply...'
+        text = "The Agreement (hereinafter \u201cthe Treaty\u201d) shall apply..."
         pairs = extract_acronyms_from_text(text)
         found = [(a, e) for a, e in pairs if "Treaty" in e or "Treaty" in a]
         assert len(found) > 0
@@ -246,20 +248,25 @@ class TestDoChunkAndIndex:
 
     def _make_mock_cursor(self):
         """Create a mock cursor that tracks execute calls."""
+
         class MockCursor:
             def __init__(self):
                 self.calls = []
                 self.rowcount = 1  # pretend insert succeeded
+
             def execute(self, sql, params=None):
                 self.calls.append((sql, params))
+
         return MockCursor()
 
     def test_returns_child_count(self):
         cur = self._make_mock_cursor()
         # Use realistic text that won't be rejected by sanitize/garble checks
-        text = ("The Arctic Council is the leading intergovernmental forum promoting "
-                "cooperation in the Arctic region. It addresses issues faced by "
-                "Arctic governments and indigenous peoples. ") * 5
+        text = (
+            "The Arctic Council is the leading intergovernmental forum promoting "
+            "cooperation in the Arctic region. It addresses issues faced by "
+            "Arctic governments and indigenous peoples. "
+        ) * 5
         count = _do_chunk_and_index(cur, "S123", "Test Title", text)
         assert count > 0
 

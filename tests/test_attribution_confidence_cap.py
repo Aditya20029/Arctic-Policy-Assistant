@@ -1,6 +1,5 @@
 """Tests for _apply_attribution_confidence_caps in scenario_pipeline.py."""
 
-import pytest
 from types import SimpleNamespace
 from enum import Enum
 

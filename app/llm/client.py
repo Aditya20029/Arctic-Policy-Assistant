@@ -44,7 +44,8 @@ def _cb_record_failure():
         if _cb_consecutive_failures >= _CB_THRESHOLD:
             _cb_tripped_at = _t.time()
             log.warning(
-                "LLM circuit breaker TRIPPED after %d consecutive failures — " "short-circuiting for %.0fs",
+                "LLM circuit breaker TRIPPED after %d consecutive failures — "
+                "short-circuiting for %.0fs",
                 _cb_consecutive_failures,
                 _CB_COOLDOWN_S,
             )
@@ -81,7 +82,13 @@ def get_openai_client(api_key: str | None = None) -> AsyncOpenAI:
         return _client
 
 
-async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay: float = 1.0, timeout: float = 120.0):
+async def llm_call_with_retry(
+    coro_factory,
+    *,
+    max_retries: int = 2,
+    base_delay: float = 1.0,
+    timeout: float = 120.0,
+):
     """Execute an async LLM call with exponential backoff on transient failures.
 
     Args:
@@ -112,7 +119,12 @@ async def llm_call_with_retry(coro_factory, *, max_retries: int = 2, base_delay:
             return result
         except asyncio.TimeoutError as exc:
             last_exc = exc
-            log.warning("LLM call timed out after %.0fs (attempt %d/%d)", timeout, attempt + 1, max_retries + 1)
+            log.warning(
+                "LLM call timed out after %.0fs (attempt %d/%d)",
+                timeout,
+                attempt + 1,
+                max_retries + 1,
+            )
             _cb_record_failure()
             if attempt >= max_retries:
                 raise

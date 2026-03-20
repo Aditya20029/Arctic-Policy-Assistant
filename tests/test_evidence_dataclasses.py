@@ -1,6 +1,5 @@
 """Tests for evidence-first dataclasses and deterministic logic in app/evidence.py."""
 
-import pytest
 from app.evidence import (
     compute_eligible_labels,
     normalize_assertion_confidence,
@@ -9,7 +8,6 @@ from app.evidence import (
     EvidenceAssertion,
     EvidenceBundle,
     StructuredFinding,
-    ClaimGrounding,
 )
 
 
@@ -98,23 +96,41 @@ class TestNormalizeAssertionConfidence:
 
     def test_high_tier_gets_boost(self):
         ea_high = EvidenceAssertion(
-            assertion_id="ea_0", assertion_text="test",
+            assertion_id="ea_0",
+            assertion_text="test",
             assertion_mode="quoted_proposition",
-            evidence_spans=[{"source_id": "S001", "chunk_id": "C001_0", "text": "span", "authority_sub_tier": "1A"}],
+            evidence_spans=[
+                {
+                    "source_id": "S001",
+                    "chunk_id": "C001_0",
+                    "text": "span",
+                    "authority_sub_tier": "1A",
+                }
+            ],
             best_authority_sub_tier="1A",
             authority_mix={"1A": 1},
             support_type="direct",
-            confidence=0.7, raw_confidence=0.7,
+            confidence=0.7,
+            raw_confidence=0.7,
             topic_cluster="test",
         )
         ea_low = EvidenceAssertion(
-            assertion_id="ea_1", assertion_text="test",
+            assertion_id="ea_1",
+            assertion_text="test",
             assertion_mode="inference",
-            evidence_spans=[{"source_id": "S002", "chunk_id": "C002_0", "text": "span", "authority_sub_tier": "3"}],
+            evidence_spans=[
+                {
+                    "source_id": "S002",
+                    "chunk_id": "C002_0",
+                    "text": "span",
+                    "authority_sub_tier": "3",
+                }
+            ],
             best_authority_sub_tier="3",
             authority_mix={"3": 1},
             support_type="inferred",
-            confidence=0.7, raw_confidence=0.7,
+            confidence=0.7,
+            raw_confidence=0.7,
             topic_cluster="test",
         )
         high_result = normalize_assertion_confidence(0.7, ea_high)
@@ -154,11 +170,14 @@ class TestValidateAssertion:
             assertion_id="ea_0",
             assertion_text="completely different text with no overlap",
             assertion_mode="near_paraphrase",
-            evidence_spans=[{"text": "original source text here", "authority_sub_tier": "1A"}],
+            evidence_spans=[
+                {"text": "original source text here", "authority_sub_tier": "1A"}
+            ],
             best_authority_sub_tier="1A",
             authority_mix={"1A": 1},
             support_type="direct",
-            confidence=0.8, raw_confidence=0.8,
+            confidence=0.8,
+            raw_confidence=0.8,
             topic_cluster="test",
         )
         corrections = validate_assertion(ea)
@@ -176,10 +195,11 @@ class TestValidateAssertion:
             best_authority_sub_tier="1A",
             authority_mix={"1A": 1},
             support_type="direct",
-            confidence=0.9, raw_confidence=0.9,
+            confidence=0.9,
+            raw_confidence=0.9,
             topic_cluster="test",
         )
-        corrections = validate_assertion(ea)
+        validate_assertion(ea)
         # Exact match should pass
         assert ea.assertion_mode == "quoted_proposition"
 
@@ -197,12 +217,15 @@ class TestEvidenceBundle:
                 best_authority_sub_tier="3",
                 authority_mix={"3": 1},
                 support_type="direct",
-                confidence=0.5, raw_confidence=0.5,
+                confidence=0.5,
+                raw_confidence=0.5,
                 topic_cluster="test",
             )
             for i in range(3)
         ]
-        return EvidenceBundle(assertions=assertions, gap_topics=["missing_topic"], diagnostics={})
+        return EvidenceBundle(
+            assertions=assertions, gap_topics=["missing_topic"], diagnostics={}
+        )
 
     def test_assertion_by_id_found(self):
         bundle = self._make_bundle()

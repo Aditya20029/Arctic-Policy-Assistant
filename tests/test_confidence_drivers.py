@@ -1,9 +1,9 @@
 """Tests for confidence_labels.py — real corroboration + real freshness drivers."""
+
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
-import pytest
 
 from app.analysis.confidence_labels import (
     _classify_freshness_single,
@@ -230,7 +230,11 @@ class TestAuthorityAndCoverage:
         assert d["authority"] is False
 
     def test_coverage_true_with_quote(self):
-        a = {"confidence": 0.8, "citations": [], "evidence_quote": "Article 234 states..."}
+        a = {
+            "confidence": 0.8,
+            "citations": [],
+            "evidence_quote": "Article 234 states...",
+        }
         d = confidence_drivers(a)
         assert d["coverage"] is True
 
@@ -245,7 +249,9 @@ class TestAuthorityAndCoverage:
 
 class TestEnrichAssessments:
     def test_adds_label_and_drivers(self):
-        assessments = [{"confidence": 0.85, "citations": ["C001"], "evidence_quote": "test"}]
+        assessments = [
+            {"confidence": 0.85, "citations": ["C001"], "evidence_quote": "test"}
+        ]
         tiers = {"C001": 1}
         dates = {"C001": "2025-12-01"}
         result = enrich_assessments_with_labels(assessments, tiers, dates)
@@ -280,7 +286,9 @@ class TestEnrichAssessments:
 # ── compute_trust_summary ────────────────────────────────────────────
 
 
-def _make_enriched(authority: bool, agreement: str, freshness: str, coverage: bool, conf: float = 0.8) -> dict:
+def _make_enriched(
+    authority: bool, agreement: str, freshness: str, coverage: bool, conf: float = 0.8
+) -> dict:
     """Helper to create an assessment with pre-built confidence_drivers."""
     return {
         "confidence": conf,

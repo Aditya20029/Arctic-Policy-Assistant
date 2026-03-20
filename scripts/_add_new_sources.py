@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Add new source URLs to the registry and update the domain allowlist."""
+
 import csv
 import yaml
 from pathlib import Path

@@ -42,31 +42,49 @@ _COUNTRY_GOV_ENTITY = {
 # Title/URL → specific entity (checked before country fallback)
 _ENTITY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # US agencies
-    (re.compile(r"GAO-|Government\s+Accountability", re.I), "US Government Accountability Office"),
+    (
+        re.compile(r"GAO-|Government\s+Accountability", re.I),
+        "US Government Accountability Office",
+    ),
     (re.compile(r"NOAA|National\s+Oceanic", re.I), "NOAA"),
     (re.compile(r"Coast\s+Guard|USCG", re.I), "US Coast Guard"),
-    (re.compile(r"Department\s+of\s+Defense|DOD|Pentagon", re.I), "US Department of Defense"),
+    (
+        re.compile(r"Department\s+of\s+Defense|DOD|Pentagon", re.I),
+        "US Department of Defense",
+    ),
     (re.compile(r"Department\s+of\s+State|state\.gov", re.I), "US Department of State"),
     (re.compile(r"Air\s+(?:and\s+Space\s+)?Force", re.I), "US Air Force"),
     (re.compile(r"Navy\s+Arctic|Naval\s+War\s+College|usni\.org", re.I), "US Navy"),
     (re.compile(r"Army\s+in\s+the\s+Arctic|Regaining\s+Arctic", re.I), "US Army"),
     (re.compile(r"NASA|nasa\.gov", re.I), "NASA"),
-    (re.compile(r"Congress|Congressional|Senate|House\s+of\s+Rep", re.I), "US Congress"),
+    (
+        re.compile(r"Congress|Congressional|Senate|House\s+of\s+Rep", re.I),
+        "US Congress",
+    ),
     (re.compile(r"BOEM|Bureau\s+of\s+Ocean", re.I), "BOEM"),
     (re.compile(r"White\s*House|whitehouse", re.I), "White House"),
     # Norway
     (re.compile(r"Storting|Meld\.\s*St", re.I), "Norwegian Storting"),
     (re.compile(r"regjeringen|Norwegian\s+Government", re.I), "Norwegian Government"),
-    (re.compile(r"Norwegian\s+Polar\s+Institute|npolar", re.I), "Norwegian Polar Institute"),
+    (
+        re.compile(r"Norwegian\s+Polar\s+Institute|npolar", re.I),
+        "Norwegian Polar Institute",
+    ),
     # Russia
     (re.compile(r"Kremlin|kremlin\.ru", re.I), "Office of the President of Russia"),
-    (re.compile(r"mid\.ru|Ministry\s+of\s+Foreign", re.I), "Ministry of Foreign Affairs (Russia)"),
+    (
+        re.compile(r"mid\.ru|Ministry\s+of\s+Foreign", re.I),
+        "Ministry of Foreign Affairs (Russia)",
+    ),
     (re.compile(r"Rosatom", re.I), "Rosatom"),
     # International
     (re.compile(r"Arctic\s+Council", re.I), "Arctic Council"),
     (re.compile(r"UNCLOS|Law\s+of\s+the\s+Sea|CLCS", re.I), "United Nations"),
     (re.compile(r"\bNATO\b|nato\.int", re.I), "NATO"),
-    (re.compile(r"\bIMO\b|imo\.org|Polar\s+Code|MARPOL", re.I), "International Maritime Organization"),
+    (
+        re.compile(r"\bIMO\b|imo\.org|Polar\s+Code|MARPOL", re.I),
+        "International Maritime Organization",
+    ),
     (re.compile(r"\bIAEA\b|iaea\.org", re.I), "IAEA"),
     (re.compile(r"\bAMAP\b|Arctic\s+Monitoring", re.I), "AMAP"),
     (re.compile(r"\bPAME\b", re.I), "PAME"),
@@ -103,7 +121,10 @@ _ENTITY_PATTERNS: list[tuple[re.Pattern, str]] = [
     # Denmark/Greenland
     (re.compile(r"Naalakkersuisut", re.I), "Government of Greenland"),
     # Sweden specific
-    (re.compile(r"FOI-R--|Swedish\s+Defence\s+Research", re.I), "Swedish Defence Research Agency (FOI)"),
+    (
+        re.compile(r"FOI-R--|Swedish\s+Defence\s+Research", re.I),
+        "Swedish Defence Research Agency (FOI)",
+    ),
     # Canada specific
     (re.compile(r"Gordon\s+Foundation", re.I), "Gordon Foundation"),
 ]
@@ -141,7 +162,11 @@ def main():
                 break
 
         # Fallback: country + official perspective → government entity
-        if not entity and perspective in ("official_primary", "official_adjacent") and country in _COUNTRY_GOV_ENTITY:
+        if (
+            not entity
+            and perspective in ("official_primary", "official_adjacent")
+            and country in _COUNTRY_GOV_ENTITY
+        ):
             entity = _COUNTRY_GOV_ENTITY[country]
 
         if entity:
@@ -157,10 +182,15 @@ def main():
     if args.apply:
         cur = con.cursor()
         for sid, entity in updates:
-            cur.execute("UPDATE sources SET publisher_entity = ? WHERE source_id = ?", (entity, sid))
+            cur.execute(
+                "UPDATE sources SET publisher_entity = ? WHERE source_id = ?",
+                (entity, sid),
+            )
         con.commit()
         print(f"\nApplied {len(updates)} updates")
-        remaining = con.execute("SELECT COUNT(*) FROM sources WHERE publisher_entity IS NULL").fetchone()[0]
+        remaining = con.execute(
+            "SELECT COUNT(*) FROM sources WHERE publisher_entity IS NULL"
+        ).fetchone()[0]
         print(f"Remaining NULL: {remaining}/1076")
     else:
         print("\n  DRY RUN — use --apply to commit")

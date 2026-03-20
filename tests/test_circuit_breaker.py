@@ -2,7 +2,6 @@
 
 import time
 import pytest
-from unittest.mock import patch
 from app.llm.client import (
     _cb_record_success,
     _cb_record_failure,
@@ -16,6 +15,7 @@ from app.llm.client import (
 def reset_circuit_breaker():
     """Reset circuit breaker state before each test."""
     import app.llm.client as client_mod
+
     with client_mod._cb_lock:
         client_mod._cb_consecutive_failures = 0
         client_mod._cb_tripped_at = 0.0
@@ -48,6 +48,7 @@ class TestCircuitBreaker:
 
     def test_cooldown_expires(self):
         import app.llm.client as client_mod
+
         for _ in range(_CB_THRESHOLD):
             _cb_record_failure()
         assert _cb_is_open()

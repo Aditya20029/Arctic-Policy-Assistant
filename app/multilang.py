@@ -324,7 +324,9 @@ def detect_language(text: str) -> LanguageDetection:
     # 4. Confidence thresholding
     if best_lang == "en":
         confidence = min(1.0, en_score * 3)
-        return LanguageDetection("en", "English", max(0.5, confidence), True, indicators)
+        return LanguageDetection(
+            "en", "English", max(0.5, confidence), True, indicators
+        )
 
     # Non-English: need meaningful signal
     if best_score < 0.03 and not indicators:
@@ -372,7 +374,9 @@ def analyze_corpus_languages(chunks: list[dict[str, Any]]) -> IngestionReport:
         lang: {"count": count, "name": SUPPORTED_LANGUAGES.get(lang, lang)}
         for lang, count in sorted(lang_counts.items(), key=lambda x: -x[1])
     }
-    report.non_english_ratio = report.non_english_count / report.total_chunks if report.total_chunks > 0 else 0
+    report.non_english_ratio = (
+        report.non_english_count / report.total_chunks if report.total_chunks > 0 else 0
+    )
 
     log.info(
         "multilang: %d chunks, %d non-English (%.1f%%), languages: %s",

@@ -4,12 +4,12 @@ Tests the core metric functions (nDCG, precision, grading) independently
 of the retrieval pipeline, so no DB required.
 """
 
-import math
 import pytest
 
 # Import directly from the eval script
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from eval_ndcg import (
@@ -18,9 +18,7 @@ from eval_ndcg import (
     _precision_at_k,
     _grade_chunk,
     _authority_weighted_ndcg,
-    _authority_weighted_dcg,
     _AUTHORITY_TIER_FACTOR,
-    _primary_authority_present,
     aggregate,
 )
 
@@ -28,6 +26,7 @@ from eval_ndcg import (
 # ═══════════════════════════════════════════════════════════════════════════
 # DCG / nDCG
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 class TestDCG:
     def test_empty(self):
@@ -109,6 +108,7 @@ class TestPrecisionAtK:
 # Chunk grading
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 class TestGradeChunk:
     """Test automated relevance grading."""
 
@@ -121,7 +121,13 @@ class TestGradeChunk:
     def test_highly_relevant(self):
         """60%+ evidence match AND source match → grade 2."""
         entry = self._entry(
-            ev_kw=["Article 76", "continental shelf", "200 nautical miles", "CLCS", "submission"],
+            ev_kw=[
+                "Article 76",
+                "continental shelf",
+                "200 nautical miles",
+                "CLCS",
+                "submission",
+            ],
             src_kw=["UNCLOS"],
         )
         # Chunk text matches 4/5 = 80% of evidence keywords
@@ -132,18 +138,32 @@ class TestGradeChunk:
     def test_partially_relevant_by_evidence(self):
         """30-60% evidence match, no source match → grade 1."""
         entry = self._entry(
-            ev_kw=["Article 76", "continental shelf", "200 nautical miles", "CLCS", "submission"],
+            ev_kw=[
+                "Article 76",
+                "continental shelf",
+                "200 nautical miles",
+                "CLCS",
+                "submission",
+            ],
             src_kw=["UNCLOS"],
         )
         # 2/5 = 40% evidence match, source doesn't match
-        chunk_text = "The continental shelf extends beyond 200 nautical miles in some regions."
+        chunk_text = (
+            "The continental shelf extends beyond 200 nautical miles in some regions."
+        )
         grade = _grade_chunk(chunk_text, "Some Analysis Report", "", entry)
         assert grade == 1
 
     def test_partially_relevant_by_source(self):
         """<30% evidence match but source matches → grade 1."""
         entry = self._entry(
-            ev_kw=["Article 76", "continental shelf", "200 nautical miles", "CLCS", "submission"],
+            ev_kw=[
+                "Article 76",
+                "continental shelf",
+                "200 nautical miles",
+                "CLCS",
+                "submission",
+            ],
             src_kw=["UNCLOS"],
         )
         # 1/5 = 20% evidence, but source matches
@@ -157,8 +177,12 @@ class TestGradeChunk:
             ev_kw=["Article 76", "continental shelf", "200 nautical miles", "CLCS"],
             src_kw=["UNCLOS"],
         )
-        chunk_text = "The weather in the Arctic is changing rapidly due to climate factors."
-        grade = _grade_chunk(chunk_text, "Climate Report 2024", "https://climate.org", entry)
+        chunk_text = (
+            "The weather in the Arctic is changing rapidly due to climate factors."
+        )
+        grade = _grade_chunk(
+            chunk_text, "Climate Report 2024", "https://climate.org", entry
+        )
         assert grade == 0
 
     def test_empty_keywords_grade_zero(self):
@@ -174,7 +198,9 @@ class TestGradeChunk:
             src_kw=["UNCLOS"],
         )
         chunk_text = "Transit passage rights are established."
-        grade = _grade_chunk(chunk_text, "Treaty Document", "https://unclos.org/text", entry)
+        grade = _grade_chunk(
+            chunk_text, "Treaty Document", "https://unclos.org/text", entry
+        )
         assert grade >= 1  # URL matches "UNCLOS"
 
     def test_case_insensitive(self):
@@ -191,6 +217,7 @@ class TestGradeChunk:
 # ═══════════════════════════════════════════════════════════════════════════
 # Edge cases
 # ═══════════════════════════════════════════════════════════════════════════
+
 
 class TestEdgeCases:
     def test_ndcg_with_single_grade_2(self):
@@ -213,6 +240,7 @@ class TestEdgeCases:
 # Authority-weighted nDCG
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 class TestAuthorityWeightedNDCG:
     """Test authority-weighted nDCG metric."""
 
@@ -226,7 +254,7 @@ class TestAuthorityWeightedNDCG:
         """Tier-3 chunk ranked above tier-1 chunk (same relevance) → AW-nDCG < 1.0."""
         # Two equally relevant chunks, but tier-3 is ranked first
         rels = [1, 1]
-        bad_order = [3, 1]   # tier-3 first → suboptimal
+        bad_order = [3, 1]  # tier-3 first → suboptimal
         good_order = [1, 3]  # tier-1 first → ideal
 
         aw_bad = _authority_weighted_ndcg(rels, bad_order, 5)
@@ -283,21 +311,46 @@ class TestAuthorityWeightedNDCG:
 # Primary authority rate aggregation
 # ═══════════════════════════════════════════════════════════════════════════
 
+
 class TestPrimaryAuthorityAggregation:
     """Test that primary authority rate only counts applicable queries."""
 
     def test_none_excluded_from_rate(self):
         """Queries with None primary_authority_present are excluded from rate."""
         results = [
-            {"query_type": "legal_provision", "ndcg_5": 0.9, "aw_ndcg_5": 0.85,
-             "precision_5": 1.0, "authority_5": 0.5, "truncation_pressure": 0.0,
-             "primary_authority_present": True, "gate_status": "ok", "retrieval_time_ms": 100},
-            {"query_type": "legal_provision", "ndcg_5": 0.8, "aw_ndcg_5": 0.75,
-             "precision_5": 0.8, "authority_5": 0.3, "truncation_pressure": 0.0,
-             "primary_authority_present": False, "gate_status": "ok", "retrieval_time_ms": 100},
-            {"query_type": "factual", "ndcg_5": 0.7, "aw_ndcg_5": 0.65,
-             "precision_5": 0.6, "authority_5": 0.0, "truncation_pressure": 0.0,
-             "primary_authority_present": None, "gate_status": "ok", "retrieval_time_ms": 100},
+            {
+                "query_type": "legal_provision",
+                "ndcg_5": 0.9,
+                "aw_ndcg_5": 0.85,
+                "precision_5": 1.0,
+                "authority_5": 0.5,
+                "truncation_pressure": 0.0,
+                "primary_authority_present": True,
+                "gate_status": "ok",
+                "retrieval_time_ms": 100,
+            },
+            {
+                "query_type": "legal_provision",
+                "ndcg_5": 0.8,
+                "aw_ndcg_5": 0.75,
+                "precision_5": 0.8,
+                "authority_5": 0.3,
+                "truncation_pressure": 0.0,
+                "primary_authority_present": False,
+                "gate_status": "ok",
+                "retrieval_time_ms": 100,
+            },
+            {
+                "query_type": "factual",
+                "ndcg_5": 0.7,
+                "aw_ndcg_5": 0.65,
+                "precision_5": 0.6,
+                "authority_5": 0.0,
+                "truncation_pressure": 0.0,
+                "primary_authority_present": None,
+                "gate_status": "ok",
+                "retrieval_time_ms": 100,
+            },
         ]
         agg = aggregate(results)
         # Only 2 applicable queries: 1 True, 1 False → rate = 0.5
@@ -306,9 +359,17 @@ class TestPrimaryAuthorityAggregation:
     def test_all_none_gives_none(self):
         """All queries with None → rate is None."""
         results = [
-            {"query_type": "factual", "ndcg_5": 0.7, "aw_ndcg_5": 0.65,
-             "precision_5": 0.6, "authority_5": 0.0, "truncation_pressure": 0.0,
-             "primary_authority_present": None, "gate_status": "ok", "retrieval_time_ms": 100},
+            {
+                "query_type": "factual",
+                "ndcg_5": 0.7,
+                "aw_ndcg_5": 0.65,
+                "precision_5": 0.6,
+                "authority_5": 0.0,
+                "truncation_pressure": 0.0,
+                "primary_authority_present": None,
+                "gate_status": "ok",
+                "retrieval_time_ms": 100,
+            },
         ]
         agg = aggregate(results)
         assert agg["primary_authority_rate"] is None
@@ -316,12 +377,28 @@ class TestPrimaryAuthorityAggregation:
     def test_per_type_rate(self):
         """Per-type aggregation also excludes None."""
         results = [
-            {"query_type": "legal_provision", "ndcg_5": 0.9, "aw_ndcg_5": 0.85,
-             "precision_5": 1.0, "authority_5": 0.5, "truncation_pressure": 0.0,
-             "primary_authority_present": True, "gate_status": "ok", "retrieval_time_ms": 100},
-            {"query_type": "analytical", "ndcg_5": 0.8, "aw_ndcg_5": 0.75,
-             "precision_5": 0.8, "authority_5": 0.0, "truncation_pressure": 0.0,
-             "primary_authority_present": None, "gate_status": "ok", "retrieval_time_ms": 100},
+            {
+                "query_type": "legal_provision",
+                "ndcg_5": 0.9,
+                "aw_ndcg_5": 0.85,
+                "precision_5": 1.0,
+                "authority_5": 0.5,
+                "truncation_pressure": 0.0,
+                "primary_authority_present": True,
+                "gate_status": "ok",
+                "retrieval_time_ms": 100,
+            },
+            {
+                "query_type": "analytical",
+                "ndcg_5": 0.8,
+                "aw_ndcg_5": 0.75,
+                "precision_5": 0.8,
+                "authority_5": 0.0,
+                "truncation_pressure": 0.0,
+                "primary_authority_present": None,
+                "gate_status": "ok",
+                "retrieval_time_ms": 100,
+            },
         ]
         agg = aggregate(results)
         assert agg["by_type"]["legal_provision"]["primary_authority_rate"] == 1.0

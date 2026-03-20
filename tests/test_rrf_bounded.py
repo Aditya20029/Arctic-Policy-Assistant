@@ -40,14 +40,26 @@ RRF_K = 60  # standard constant
 
 # ── Helper to build contributions quickly ──
 
-def _contribs_for(chunk_id: str, lane: str, q_idx: int, rank: int,
-                  lane_w: float = 1.0, q_w: float = 1.0) -> RRFContribution:
+
+def _contribs_for(
+    chunk_id: str,
+    lane: str,
+    q_idx: int,
+    rank: int,
+    lane_w: float = 1.0,
+    q_w: float = 1.0,
+) -> RRFContribution:
     """Build a single RRFContribution for testing."""
     raw = 1.0 / (RRF_K + rank + 1)
     weight = lane_w * q_w
     return RRFContribution(
-        chunk_id=chunk_id, lane=lane, q_idx=q_idx, rank=rank,
-        weight=weight, raw=raw, contrib=weight * raw,
+        chunk_id=chunk_id,
+        lane=lane,
+        q_idx=q_idx,
+        rank=rank,
+        weight=weight,
+        raw=raw,
+        contrib=weight * raw,
     )
 
 
@@ -249,8 +261,8 @@ class TestFuseBoundedWeightedRRF:
     def test_multiple_chunks_ranked_correctly(self):
         """Multiple chunks should be ranked by their fused scores."""
         contribs = [
-            _contribs_for("A", "bm25", 0, 0),   # rank 0 → highest
-            _contribs_for("B", "bm25", 0, 5),   # rank 5
+            _contribs_for("A", "bm25", 0, 0),  # rank 0 → highest
+            _contribs_for("B", "bm25", 0, 5),  # rank 5
             _contribs_for("C", "bm25", 0, 10),  # rank 10 → lowest
         ]
         scores, _, _ = _fuse_bounded_weighted_rrf(contribs, 3)
@@ -259,8 +271,8 @@ class TestFuseBoundedWeightedRRF:
     def test_cap_keeps_best_contributions(self):
         """When capping, the highest-value contributions are kept."""
         contribs = [
-            _contribs_for("A", "bm25", 0, 0),         # 1.0/61 ≈ 0.01639 (best)
-            _contribs_for("A", "vec", 0, 2),           # 1.0/63 ≈ 0.01587
+            _contribs_for("A", "bm25", 0, 0),  # 1.0/61 ≈ 0.01639 (best)
+            _contribs_for("A", "vec", 0, 2),  # 1.0/63 ≈ 0.01587
             _contribs_for("A", "bm25", 1, 20, q_w=0.4),  # 0.4/81 ≈ 0.00494 (worst)
         ]
         scores, trace, _ = _fuse_bounded_weighted_rrf(contribs, 2)
@@ -352,10 +364,10 @@ class TestIntegrationScenarios:
         cap = _MAX_RRF_LISTS_BY_TYPE["comparison"]
 
         contribs = [
-            _contribs_for("A", "bm25", 0, 2),   # primary BM25
-            _contribs_for("A", "vec", 0, 1),     # primary vector
+            _contribs_for("A", "bm25", 0, 2),  # primary BM25
+            _contribs_for("A", "vec", 0, 1),  # primary vector
             _contribs_for("A", "bm25", 1, 3, q_w=0.4),  # sub-query 1
-            _contribs_for("A", "vec", 1, 4, q_w=0.4),    # sub-query 2
+            _contribs_for("A", "vec", 1, 4, q_w=0.4),  # sub-query 2
         ]
         scores, trace, n_capped = _fuse_bounded_weighted_rrf(contribs, cap)
 
@@ -371,8 +383,8 @@ class TestIntegrationScenarios:
         cap = _MAX_RRF_LISTS_BY_TYPE["factual"]
 
         contribs = [
-            _contribs_for("A", "bm25", 0, 0),   # strong
-            _contribs_for("A", "vec", 0, 0),     # strong
+            _contribs_for("A", "bm25", 0, 0),  # strong
+            _contribs_for("A", "vec", 0, 0),  # strong
             _contribs_for("A", "bm25", 1, 20, q_w=0.4),  # weak
         ]
         scores, trace, n_capped = _fuse_bounded_weighted_rrf(contribs, cap)
@@ -387,6 +399,7 @@ class TestIntegrationScenarios:
 # ═══════════════════════════════════════════════════════════════════════
 # MVP #2: Conditional Authority Multiplier Tests
 # ═══════════════════════════════════════════════════════════════════════
+
 
 class TestAuthorityMultiplierConstants:
     """Verify authority multiplier constants match the design spec."""
@@ -429,7 +442,11 @@ class TestAuthorityMultiplierConstants:
 
     def test_max_compound_multiplier(self):
         """Worst-case compound: tier1 × doc_type × perspective should stay < 1.25."""
-        compound = _AUTHORITY_MULTIPLIER_TIER1 * _DOC_TYPE_MULTIPLIER * _OFFICIAL_PRIMARY_MULTIPLIER
+        compound = (
+            _AUTHORITY_MULTIPLIER_TIER1
+            * _DOC_TYPE_MULTIPLIER
+            * _OFFICIAL_PRIMARY_MULTIPLIER
+        )
         assert compound < 1.25, (
             f"Max compound multiplier {compound:.4f} exceeds 1.25 — "
             f"authority could overpower relevance"
@@ -467,7 +484,8 @@ class TestAuthorityFloorGate:
 
         counts, _examples, _floor_dropped = apply_authority_multipliers(
             merged,
-            tier1_ids, tier2_ids,
+            tier1_ids,
+            tier2_ids,
             doc_type_ids,
             set(),  # expr_type_source_ids — not used in these tests
             nation_authored_ids,
@@ -522,8 +540,12 @@ class TestAuthorityFloorGate:
         result, counts = self._apply_authority_multipliers(
             chunks, floor, tier1_ids={"S-tier1"}, tier2_ids=set()
         )
-        tier1_score = next(c["hybrid_score"] for c in result if c["chunk_id"] == "TIER1_JUNK")
-        tier3_score = next(c["hybrid_score"] for c in result if c["chunk_id"] == "TIER3_GOOD")
+        tier1_score = next(
+            c["hybrid_score"] for c in result if c["chunk_id"] == "TIER1_JUNK"
+        )
+        tier3_score = next(
+            c["hybrid_score"] for c in result if c["chunk_id"] == "TIER3_GOOD"
+        )
 
         # Tier1 stays at 0.005 (below floor, no boost)
         # Tier3 stays at 0.015 (above floor, ×1.00 multiplier)
@@ -547,8 +569,12 @@ class TestAuthorityFloorGate:
         result, counts = self._apply_authority_multipliers(
             chunks, floor, tier1_ids={"S-tier1"}, tier2_ids=set()
         )
-        tier1_score = next(c["hybrid_score"] for c in result if c["chunk_id"] == "TIER1_GOOD")
-        tier3_score = next(c["hybrid_score"] for c in result if c["chunk_id"] == "TIER3_GOOD")
+        tier1_score = next(
+            c["hybrid_score"] for c in result if c["chunk_id"] == "TIER1_GOOD"
+        )
+        tier3_score = next(
+            c["hybrid_score"] for c in result if c["chunk_id"] == "TIER3_GOOD"
+        )
 
         assert tier1_score > tier3_score, (
             f"Tier1 ({tier1_score:.6f}) should beat tier3 ({tier3_score:.6f}) "
@@ -568,8 +594,12 @@ class TestAuthorityFloorGate:
         result, _ = self._apply_authority_multipliers(
             chunks, floor, tier1_ids=set(), tier2_ids={"S-tier2"}
         )
-        tier2_score = next(c["hybrid_score"] for c in result if c["chunk_id"] == "TIER2")
-        tier3_score = next(c["hybrid_score"] for c in result if c["chunk_id"] == "TIER3")
+        tier2_score = next(
+            c["hybrid_score"] for c in result if c["chunk_id"] == "TIER2"
+        )
+        tier3_score = next(
+            c["hybrid_score"] for c in result if c["chunk_id"] == "TIER3"
+        )
         assert tier2_score > tier3_score
 
     def test_compound_multiplier_tier1_doctype_perspective(self):
@@ -580,11 +610,19 @@ class TestAuthorityFloorGate:
             {"chunk_id": "FULL_BOOST", "source_id": "S-best", "hybrid_score": base},
         ]
         result, counts = self._apply_authority_multipliers(
-            chunks, floor,
-            tier1_ids={"S-best"}, tier2_ids=set(),
-            doc_type_ids={"S-best"}, nation_authored_ids={"S-best"},
+            chunks,
+            floor,
+            tier1_ids={"S-best"},
+            tier2_ids=set(),
+            doc_type_ids={"S-best"},
+            nation_authored_ids={"S-best"},
         )
-        expected = base * _AUTHORITY_MULTIPLIER_TIER1 * _DOC_TYPE_MULTIPLIER * _OFFICIAL_PRIMARY_MULTIPLIER
+        expected = (
+            base
+            * _AUTHORITY_MULTIPLIER_TIER1
+            * _DOC_TYPE_MULTIPLIER
+            * _OFFICIAL_PRIMARY_MULTIPLIER
+        )
         assert abs(result[0]["hybrid_score"] - expected) < 1e-9
         assert counts["tier1"] == 1
         assert counts["doc_type"] == 1
@@ -614,9 +652,12 @@ class TestAuthorityFloorGate:
             {"chunk_id": "JUNK", "source_id": "S-best", "hybrid_score": 0.003},
         ]
         result, counts = self._apply_authority_multipliers(
-            chunks, floor,
-            tier1_ids={"S-best"}, tier2_ids=set(),
-            doc_type_ids={"S-best"}, nation_authored_ids={"S-best"},
+            chunks,
+            floor,
+            tier1_ids={"S-best"},
+            tier2_ids=set(),
+            doc_type_ids={"S-best"},
+            nation_authored_ids={"S-best"},
         )
         # Score MUST be unchanged — no rescue
         assert result[0]["hybrid_score"] == 0.003
@@ -632,15 +673,23 @@ class TestAuthorityFloorGate:
             {"chunk_id": "A", "source_id": "S1", "hybrid_score": 0.020},  # above, tier1
             {"chunk_id": "B", "source_id": "S2", "hybrid_score": 0.015},  # above, tier2
             {"chunk_id": "C", "source_id": "S3", "hybrid_score": 0.012},  # above, tier3
-            {"chunk_id": "D", "source_id": "S1", "hybrid_score": 0.005},  # below, tier1 src
-            {"chunk_id": "E", "source_id": "S4", "hybrid_score": 0.003},  # below, tier3 src
+            {
+                "chunk_id": "D",
+                "source_id": "S1",
+                "hybrid_score": 0.005,
+            },  # below, tier1 src
+            {
+                "chunk_id": "E",
+                "source_id": "S4",
+                "hybrid_score": 0.003,
+            },  # below, tier3 src
         ]
         _, counts = self._apply_authority_multipliers(
             chunks, floor, tier1_ids={"S1"}, tier2_ids={"S2"}
         )
-        assert counts["tier1"] == 1   # only A (D is below floor)
-        assert counts["tier2"] == 1   # B
-        assert counts["tier3"] == 1   # C
+        assert counts["tier1"] == 1  # only A (D is below floor)
+        assert counts["tier2"] == 1  # B
+        assert counts["tier3"] == 1  # C
         assert counts["below_floor"] == 2  # D, E
 
     def test_floor_fraction_math(self):
@@ -662,7 +711,9 @@ class TestAuthorityFloorGate:
         """Authority gate stays at or above the absolute RRF floor
         regardless of query-type profile threshold."""
         for threshold in [0.010, 0.015, 0.020, 0.025, 0.030, 0.035]:
-            floor = max(_AUTHORITY_FLOOR_ABSOLUTE, threshold * _AUTHORITY_FLOOR_FRACTION)
+            floor = max(
+                _AUTHORITY_FLOOR_ABSOLUTE, threshold * _AUTHORITY_FLOOR_FRACTION
+            )
             assert floor >= _AUTHORITY_FLOOR_ABSOLUTE, (
                 f"Authority floor {floor} dropped below absolute {_AUTHORITY_FLOOR_ABSOLUTE} "
                 f"for threshold {threshold}"
@@ -673,16 +724,17 @@ class TestAuthorityFloorGate:
         floor = 0.010
         base = 0.020
         # Every combination of tier × doc × perspective
-        for tier_set, tier_name in [
-            ({"S"}, "tier1"), (set(), "tier2_or_3")
-        ]:
+        for tier_set, tier_name in [({"S"}, "tier1"), (set(), "tier2_or_3")]:
             for doc in [{"S"}, set()]:
                 for nat in [{"S"}, set()]:
                     chunks = [{"chunk_id": "X", "source_id": "S", "hybrid_score": base}]
                     result, _ = self._apply_authority_multipliers(
-                        chunks, floor,
-                        tier1_ids=tier_set, tier2_ids=set(),
-                        doc_type_ids=doc, nation_authored_ids=nat,
+                        chunks,
+                        floor,
+                        tier1_ids=tier_set,
+                        tier2_ids=set(),
+                        doc_type_ids=doc,
+                        nation_authored_ids=nat,
                     )
                     assert result[0]["hybrid_score"] >= base, (
                         f"Multiplier decreased score: {result[0]['hybrid_score']} < {base}"
@@ -692,6 +744,7 @@ class TestAuthorityFloorGate:
 # ═══════════════════════════════════════════════════════════════════════
 # Phase 6: Query-Adaptive RRF Lane Weights
 # ═══════════════════════════════════════════════════════════════════════
+
 
 class TestAdaptiveLaneWeights:
     """Verify per-profile lane weights and env override safety."""

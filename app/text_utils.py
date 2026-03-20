@@ -218,7 +218,9 @@ def is_garbled(text: str, threshold: float = 0.3) -> bool:
 
     # Check for replacement characters (strong garble signal)
     replacement_count = text.count("\ufffd")
-    if replacement_count > 2 or (replacement_count > 0 and replacement_count / total > 0.02):
+    if replacement_count > 2 or (
+        replacement_count > 0 and replacement_count / total > 0.02
+    ):
         return True
 
     # Count "suspicious" non-ASCII: characters that are NOT letters/numbers/punctuation
@@ -383,7 +385,11 @@ def canonicalize_url(url: str) -> str:
     # Clean query params: remove tracking, sort keys for stability
     if parsed.query:
         params = parse_qs(parsed.query, keep_blank_values=True)
-        clean_params = sorted((k, sorted(v)) for k, v in params.items() if k.lower() not in _TRACKING_PARAMS)
+        clean_params = sorted(
+            (k, sorted(v))
+            for k, v in params.items()
+            if k.lower() not in _TRACKING_PARAMS
+        )
         query = urlencode(clean_params, doseq=True)
     else:
         query = ""

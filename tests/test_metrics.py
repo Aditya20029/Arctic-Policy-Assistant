@@ -4,17 +4,11 @@ import pytest
 import pytest_asyncio
 import httpx
 from httpx import ASGITransport
-from prometheus_client import REGISTRY
-from unittest.mock import patch
 
 from app.metrics import (
     HTTP_REQUESTS_TOTAL,
-    HTTP_REQUEST_DURATION,
-    REQUESTS_IN_FLIGHT,
     LLM_CALLS_TOTAL,
     LLM_TOKENS_TOTAL,
-    CACHE_HITS_TOTAL,
-    CACHE_MISSES_TOTAL,
     BUILD_INFO,
     status_class,
     route_label,
@@ -56,6 +50,7 @@ class TestRouteLabel:
     def test_unknown_when_no_route(self):
         class FakeRequest:
             scope = {}
+
         assert route_label(FakeRequest()) == "__unknown__"
 
     def test_extracts_route_path(self):
@@ -64,6 +59,7 @@ class TestRouteLabel:
 
         class FakeRequest:
             scope = {"route": FakeRoute()}
+
         assert route_label(FakeRequest()) == "/scenario/jobs/{job_id}"
 
 
@@ -75,15 +71,27 @@ class TestCostTrackerMetrics:
 
         # Get baseline values
         before_calls = LLM_CALLS_TOTAL.labels(model="gpt-5-nano")._value.get()
-        before_input = LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="input")._value.get()
-        before_output = LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="output")._value.get()
+        before_input = LLM_TOKENS_TOTAL.labels(
+            model="gpt-5-nano", direction="input"
+        )._value.get()
+        before_output = LLM_TOKENS_TOTAL.labels(
+            model="gpt-5-nano", direction="output"
+        )._value.get()
 
         tracker = CostTracker()
         tracker.record("gpt-5-nano", input_tokens=100, output_tokens=50)
 
-        assert LLM_CALLS_TOTAL.labels(model="gpt-5-nano")._value.get() == before_calls + 1
-        assert LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="input")._value.get() == before_input + 100
-        assert LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="output")._value.get() == before_output + 50
+        assert (
+            LLM_CALLS_TOTAL.labels(model="gpt-5-nano")._value.get() == before_calls + 1
+        )
+        assert (
+            LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="input")._value.get()
+            == before_input + 100
+        )
+        assert (
+            LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="output")._value.get()
+            == before_output + 50
+        )
 
 
 class TestBuildInfo:
@@ -103,6 +111,7 @@ class TestMetricsEndpoint:
     @pytest_asyncio.fixture
     async def client(self):
         from app.main import app
+
         transport = ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
             yield c
@@ -125,7 +134,11 @@ class TestMetricsEndpoint:
 
     async def test_health_increments_request_counter(self, client):
         # Hit /health which should be recorded by the metrics middleware
-        before = HTTP_REQUESTS_TOTAL.labels(endpoint="/health", status_class="2xx")._value.get()
+        before = HTTP_REQUESTS_TOTAL.labels(
+            endpoint="/health", status_class="2xx"
+        )._value.get()
         await client.get("/health")
-        after = HTTP_REQUESTS_TOTAL.labels(endpoint="/health", status_class="2xx")._value.get()
+        after = HTTP_REQUESTS_TOTAL.labels(
+            endpoint="/health", status_class="2xx"
+        )._value.get()
         assert after == before + 1

@@ -50,7 +50,9 @@ def split_sentences(text: str) -> list[str]:
     current = raw_parts[0]
 
     for part in raw_parts[1:]:
-        last_word = current.rsplit(None, 1)[-1].lower().rstrip(".") if current.strip() else ""
+        last_word = (
+            current.rsplit(None, 1)[-1].lower().rstrip(".") if current.strip() else ""
+        )
         last_token = current.rstrip()
         is_abbreviation = (
             last_word in _ABBREVIATIONS

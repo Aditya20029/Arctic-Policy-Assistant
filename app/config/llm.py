@@ -39,15 +39,29 @@ CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "60.0")
 DAILY_COST_ALERT_USD = _safe_float("DAILY_COST_ALERT_USD", "10.0")
 
 # Evidence-first claim composition
-EVIDENCE_FIRST_ENABLED = os.getenv("EVIDENCE_FIRST_ENABLED", "true").lower() in ("true", "1", "yes")
+EVIDENCE_FIRST_ENABLED = os.getenv("EVIDENCE_FIRST_ENABLED", "true").lower() in (
+    "true",
+    "1",
+    "yes",
+)
 EVIDENCE_FIRST_TIER1A_THRESHOLD = _safe_int("EVIDENCE_FIRST_TIER1A_THRESHOLD", "2")
 EVIDENCE_FIRST_MIN_CHUNKS = _safe_int("EVIDENCE_FIRST_MIN_CHUNKS", "5")
 EVIDENCE_FIRST_MIN_ASSERTIONS = _safe_int("EVIDENCE_FIRST_MIN_ASSERTIONS", "3")
-EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN = _safe_float("EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN", "0.8")
+EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN = _safe_float(
+    "EVIDENCE_FIRST_SUPPORT_MAP_COVERAGE_MIN", "0.8"
+)
 
 # Legal anchor gate
-LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower() in ("true", "1", "yes")
+LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower() in (
+    "true",
+    "1",
+    "yes",
+)
 LEGAL_ANCHOR_GATE_MIN = _safe_int("LEGAL_ANCHOR_GATE_MIN", "1")
 
 # Web retrieval kill switch
-WEB_RETRIEVAL_ENABLED = os.getenv("WEB_RETRIEVAL_ENABLED", "true").lower() in ("true", "1", "yes")
+WEB_RETRIEVAL_ENABLED = os.getenv("WEB_RETRIEVAL_ENABLED", "true").lower() in (
+    "true",
+    "1",
+    "yes",
+)

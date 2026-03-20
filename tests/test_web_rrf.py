@@ -24,7 +24,9 @@ def _chunk(sid: str, cid: str, text: str = "Sample text") -> Chunk:
     return Chunk(source_id=sid, chunk_id=cid, text=text, location={"type": "html"})
 
 
-def _branch(q_idx: int, sources: list[Source], chunks: list[Chunk], query: str = "") -> BranchResult:
+def _branch(
+    q_idx: int, sources: list[Source], chunks: list[Chunk], query: str = ""
+) -> BranchResult:
     """Build a successful BranchResult with positional chunk scores."""
     scores = {c.chunk_id: 1.0 / (1 + i) for i, c in enumerate(chunks)}
     return BranchResult(
@@ -38,7 +40,9 @@ def _branch(q_idx: int, sources: list[Source], chunks: list[Chunk], query: str =
 
 
 def _failed_branch(q_idx: int, query: str = "", error: str = "timeout") -> BranchResult:
-    return BranchResult(q_idx=q_idx, query=query or f"query_{q_idx}", ok=False, error=error)
+    return BranchResult(
+        q_idx=q_idx, query=query or f"query_{q_idx}", ok=False, error=error
+    )
 
 
 # ── Tests ──────────────────────────────────────────────────────────────
@@ -81,7 +85,9 @@ class TestMultiQueryAgreement:
 
         c1a = _chunk("W1", "W1:C1", "Text from branch 0")
         c2 = _chunk("W2", "W2:C1")
-        c1b = _chunk("W1", "W1:C2", "Text from branch 1")  # different chunk, same source
+        c1b = _chunk(
+            "W1", "W1:C2", "Text from branch 1"
+        )  # different chunk, same source
         c3 = _chunk("W3", "W3:C1")
 
         b0 = _branch(0, [s1a, s2], [c1a, c2])
@@ -225,7 +231,9 @@ class TestChunkMetadata:
     """web_query_ids, web_query_count, web_fused_score on every output chunk."""
 
     def test_metadata_fields_present(self):
-        b0 = _branch(0, [_src("W1"), _src("W2")], [_chunk("W1", "W1:C1"), _chunk("W2", "W2:C1")])
+        b0 = _branch(
+            0, [_src("W1"), _src("W2")], [_chunk("W1", "W1:C1"), _chunk("W2", "W2:C1")]
+        )
 
         chunks, _, _ = fuse_web_rrf([b0])
 
@@ -303,7 +311,12 @@ class TestCanonicalizeSourceId:
         assert _canonicalize_source_id(s) == "W_abc123"
 
     def test_falls_back_to_canonical_url(self):
-        s = Source(source_id="", title="Test", canonical_url="https://state.gov/arctic", tier="web")
+        s = Source(
+            source_id="",
+            title="Test",
+            canonical_url="https://state.gov/arctic",
+            tier="web",
+        )
         cid = _canonicalize_source_id(s)
         assert "state.gov" in cid
         assert "/arctic" in cid
@@ -332,7 +345,9 @@ class TestRRFScoreMechanics:
         """Source in 2 sub-queries should score higher than source in 1 sub-query."""
         # W1 in sub-query 1 only
         # W2 in sub-queries 1 and 2 (agreement)
-        b1 = _branch(1, [_src("W1"), _src("W2")], [_chunk("W1", "W1:C1"), _chunk("W2", "W2:C1")])
+        b1 = _branch(
+            1, [_src("W1"), _src("W2")], [_chunk("W1", "W1:C1"), _chunk("W2", "W2:C1")]
+        )
         b2 = _branch(2, [_src("W2")], [_chunk("W2", "W2:C2")])
 
         chunks, _, _ = fuse_web_rrf([b1, b2])

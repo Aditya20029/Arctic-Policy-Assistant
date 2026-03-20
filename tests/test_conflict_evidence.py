@@ -8,7 +8,7 @@ Validates:
 - Severity downgrade when evidence is insufficient
 - Backward compatibility with no source_tiers
 """
-import pytest
+
 from app.analysis.conflict_detection import (
     CrossCountryConflict,
     CountryEvidenceProfile,
@@ -114,7 +114,9 @@ class TestCountryEvidenceProfile:
         assert profile.unique_sources == 3  # S001, S003, S004
 
     def test_to_dict_includes_all_fields(self):
-        profile = CountryEvidenceProfile(country="USA", assessment_count=5, avg_confidence=0.82)
+        profile = CountryEvidenceProfile(
+            country="USA", assessment_count=5, avg_confidence=0.82
+        )
         d = profile.to_dict()
         assert d["country"] == "USA"
         assert d["sufficiency_state"] in ("FULL", "QUALIFIED", "DECLINE")
@@ -136,12 +138,21 @@ class TestCountryEvidenceProfile:
 class TestEvidenceBalance:
     def test_both_full_symmetric(self):
         a = CountryEvidenceProfile(
-            country="Russia", assessment_count=3, avg_confidence=0.80,
-            tier1_citations=2, primary_authority_present=True, evidence_quote_coverage=0.8,
+            country="Russia",
+            assessment_count=3,
+            avg_confidence=0.80,
+            tier1_citations=2,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.8,
         )
         b = CountryEvidenceProfile(
-            country="USA", assessment_count=3, avg_confidence=0.78,
-            tier1_citations=1, tier2_citations=1, primary_authority_present=True, evidence_quote_coverage=0.7,
+            country="USA",
+            assessment_count=3,
+            avg_confidence=0.78,
+            tier1_citations=1,
+            tier2_citations=1,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.7,
         )
         assert _assess_evidence_balance(a, b) == "symmetric"
 
@@ -152,8 +163,12 @@ class TestEvidenceBalance:
 
     def test_one_decline_asymmetric(self):
         a = CountryEvidenceProfile(
-            country="Russia", assessment_count=3, avg_confidence=0.80,
-            tier1_citations=2, primary_authority_present=True, evidence_quote_coverage=0.8,
+            country="Russia",
+            assessment_count=3,
+            avg_confidence=0.80,
+            tier1_citations=2,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.8,
         )
         b = CountryEvidenceProfile(country="Denmark", assessment_count=0)
         assert _assess_evidence_balance(a, b) == "asymmetric"
@@ -161,23 +176,37 @@ class TestEvidenceBalance:
     def test_large_confidence_gap_asymmetric(self):
         """Even if both FULL, a large confidence gap → asymmetric."""
         a = CountryEvidenceProfile(
-            country="A", assessment_count=3, avg_confidence=0.90,
-            tier1_citations=2, primary_authority_present=True, evidence_quote_coverage=0.9,
+            country="A",
+            assessment_count=3,
+            avg_confidence=0.90,
+            tier1_citations=2,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.9,
         )
         b = CountryEvidenceProfile(
-            country="B", assessment_count=2, avg_confidence=0.58,
-            tier2_citations=1, primary_authority_present=True, evidence_quote_coverage=0.6,
+            country="B",
+            assessment_count=2,
+            avg_confidence=0.58,
+            tier2_citations=1,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.6,
         )
         assert _assess_evidence_balance(a, b) == "asymmetric"
 
     def test_both_qualified_symmetric(self):
         a = CountryEvidenceProfile(
-            country="A", assessment_count=1, avg_confidence=0.50,
-            tier3_citations=2, evidence_quote_coverage=0.3,
+            country="A",
+            assessment_count=1,
+            avg_confidence=0.50,
+            tier3_citations=2,
+            evidence_quote_coverage=0.3,
         )
         b = CountryEvidenceProfile(
-            country="B", assessment_count=1, avg_confidence=0.48,
-            tier3_citations=1, evidence_quote_coverage=0.4,
+            country="B",
+            assessment_count=1,
+            avg_confidence=0.48,
+            tier3_citations=1,
+            evidence_quote_coverage=0.4,
         )
         assert _assess_evidence_balance(a, b) == "symmetric"
 
@@ -188,32 +217,57 @@ class TestEvidenceBalance:
 class TestConflictConfidence:
     def test_both_strong_confirmed(self):
         a = CountryEvidenceProfile(
-            country="Russia", assessment_count=4, avg_confidence=0.85,
-            tier1_citations=3, tier2_citations=1, primary_authority_present=True,
-            evidence_quote_coverage=0.9, unique_sources=4,
+            country="Russia",
+            assessment_count=4,
+            avg_confidence=0.85,
+            tier1_citations=3,
+            tier2_citations=1,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.9,
+            unique_sources=4,
         )
         b = CountryEvidenceProfile(
-            country="USA", assessment_count=3, avg_confidence=0.80,
-            tier1_citations=2, tier2_citations=1, primary_authority_present=True,
-            evidence_quote_coverage=0.8, unique_sources=3,
+            country="USA",
+            assessment_count=3,
+            avg_confidence=0.80,
+            tier1_citations=2,
+            tier2_citations=1,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.8,
+            unique_sources=3,
         )
-        score, label, explanation = _compute_conflict_confidence(a, b, "symmetric", "strategic_tension")
+        score, label, explanation = _compute_conflict_confidence(
+            a, b, "symmetric", "strategic_tension"
+        )
         assert label == "Confirmed"
         assert score >= 0.75
-        assert "well-supported" in explanation.lower() or "both cite" in explanation.lower()
+        assert (
+            "well-supported" in explanation.lower()
+            or "both cite" in explanation.lower()
+        )
 
     def test_asymmetric_tentative(self):
         a = CountryEvidenceProfile(
-            country="Russia", assessment_count=3, avg_confidence=0.82,
-            tier1_citations=2, primary_authority_present=True,
-            evidence_quote_coverage=0.8, unique_sources=3,
+            country="Russia",
+            assessment_count=3,
+            avg_confidence=0.82,
+            tier1_citations=2,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.8,
+            unique_sources=3,
         )
         b = CountryEvidenceProfile(
-            country="Denmark", assessment_count=1, avg_confidence=0.50,
-            tier3_citations=1, primary_authority_present=False,
-            evidence_quote_coverage=0.5, unique_sources=1,
+            country="Denmark",
+            assessment_count=1,
+            avg_confidence=0.50,
+            tier3_citations=1,
+            primary_authority_present=False,
+            evidence_quote_coverage=0.5,
+            unique_sources=1,
         )
-        score, label, explanation = _compute_conflict_confidence(a, b, "asymmetric", "strategic_tension")
+        score, label, explanation = _compute_conflict_confidence(
+            a, b, "asymmetric", "strategic_tension"
+        )
         assert label == "Tentative"
         assert 0.45 <= score <= 0.70
         assert "imbalanced" in explanation.lower() or "weaker" in explanation.lower()
@@ -221,53 +275,79 @@ class TestConflictConfidence:
     def test_both_weak_insufficient(self):
         a = CountryEvidenceProfile(country="A", assessment_count=0, avg_confidence=0.0)
         b = CountryEvidenceProfile(country="B", assessment_count=0, avg_confidence=0.0)
-        score, label, explanation = _compute_conflict_confidence(a, b, "weak", "strategic_tension")
+        score, label, explanation = _compute_conflict_confidence(
+            a, b, "weak", "strategic_tension"
+        )
         assert label == "Insufficient"
         assert score <= 0.40
         assert "hypothesis" in explanation.lower()
 
     def test_one_decline_insufficient(self):
         a = CountryEvidenceProfile(
-            country="USA", assessment_count=3, avg_confidence=0.85,
-            tier1_citations=2, primary_authority_present=True,
-            unique_sources=3, evidence_quote_coverage=0.9,
+            country="USA",
+            assessment_count=3,
+            avg_confidence=0.85,
+            tier1_citations=2,
+            primary_authority_present=True,
+            unique_sources=3,
+            evidence_quote_coverage=0.9,
         )
         b = CountryEvidenceProfile(country="China", assessment_count=0)
-        score, label, explanation = _compute_conflict_confidence(a, b, "asymmetric", "strategic_tension")
+        score, label, explanation = _compute_conflict_confidence(
+            a, b, "asymmetric", "strategic_tension"
+        )
         assert label == "Insufficient"
-        assert "weak/missing" in explanation.lower() or "tentative" in explanation.lower()
+        assert (
+            "weak/missing" in explanation.lower() or "tentative" in explanation.lower()
+        )
 
     def test_shared_friction_capped_at_075(self):
         """Shared friction inherently less direct → cap at 0.75."""
         a = CountryEvidenceProfile(
-            country="A", assessment_count=4, avg_confidence=0.90,
-            tier1_citations=3, primary_authority_present=True,
-            evidence_quote_coverage=0.95, unique_sources=5,
+            country="A",
+            assessment_count=4,
+            avg_confidence=0.90,
+            tier1_citations=3,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.95,
+            unique_sources=5,
         )
         b = CountryEvidenceProfile(
-            country="B", assessment_count=3, avg_confidence=0.88,
-            tier1_citations=2, primary_authority_present=True,
-            evidence_quote_coverage=0.9, unique_sources=4,
+            country="B",
+            assessment_count=3,
+            avg_confidence=0.88,
+            tier1_citations=2,
+            primary_authority_present=True,
+            evidence_quote_coverage=0.9,
+            unique_sources=4,
         )
-        score, label, _ = _compute_conflict_confidence(a, b, "symmetric", "shared_friction")
+        score, label, _ = _compute_conflict_confidence(
+            a, b, "symmetric", "shared_friction"
+        )
         assert score <= 0.76  # Slight tolerance
 
     def test_confidence_score_bounded(self):
         """Score must always be between 0 and 1."""
         for avg in [0.0, 0.3, 0.5, 0.8, 1.0]:
             a = CountryEvidenceProfile(
-                country="A", assessment_count=2, avg_confidence=avg,
+                country="A",
+                assessment_count=2,
+                avg_confidence=avg,
                 tier1_citations=1 if avg > 0.5 else 0,
                 primary_authority_present=avg > 0.5,
                 evidence_quote_coverage=avg,
             )
             b = CountryEvidenceProfile(
-                country="B", assessment_count=2, avg_confidence=avg * 0.9,
+                country="B",
+                assessment_count=2,
+                avg_confidence=avg * 0.9,
                 primary_authority_present=avg > 0.6,
                 evidence_quote_coverage=avg * 0.8,
             )
             balance = _assess_evidence_balance(a, b)
-            score, _, _ = _compute_conflict_confidence(a, b, balance, "strategic_tension")
+            score, _, _ = _compute_conflict_confidence(
+                a, b, balance, "strategic_tension"
+            )
             assert 0.0 <= score <= 1.0, f"Score {score} out of bounds for avg={avg}"
 
 
@@ -305,7 +385,8 @@ class TestSeverityDowngrade:
             ],
         }
         conflict = CrossCountryConflict(
-            country_a="Russia", country_b="USA",
+            country_a="Russia",
+            country_b="USA",
             tension_type="strategic_tension",
             description="Test",
             severity="high",
@@ -322,8 +403,20 @@ class TestDetectConflictsWithEvidence:
     def test_basic_conflict_detection_still_works(self):
         """Existing behavior preserved: strategic_tension detected when A=CONFLICT, B=SATISFIED."""
         assessments = [
-            _make_assessment("Russia", "CONFLICT", 0.80, ["S001"], objective_text="Northern Sea Route sovereignty"),
-            _make_assessment("USA", "SATISFIED", 0.75, ["S003"], objective_text="Freedom of navigation operations"),
+            _make_assessment(
+                "Russia",
+                "CONFLICT",
+                0.80,
+                ["S001"],
+                objective_text="Northern Sea Route sovereignty",
+            ),
+            _make_assessment(
+                "USA",
+                "SATISFIED",
+                0.75,
+                ["S003"],
+                objective_text="Freedom of navigation operations",
+            ),
         ]
         conflicts = detect_cross_country_conflicts(assessments, source_tiers=TIER_MAP)
         assert len(conflicts) >= 1
@@ -343,7 +436,11 @@ class TestDetectConflictsWithEvidence:
         assert "evidence_balance" in d
         assert "conflict_confidence" in d
         assert "conflict_confidence_label" in d
-        assert d["conflict_confidence_label"] in ("Confirmed", "Tentative", "Insufficient")
+        assert d["conflict_confidence_label"] in (
+            "Confirmed",
+            "Tentative",
+            "Insufficient",
+        )
         assert "evidence_explanation" in d
         assert "country_a_evidence" in d
         assert "country_b_evidence" in d
@@ -368,8 +465,9 @@ class TestDetectConflictsWithEvidence:
         conflicts = detect_cross_country_conflicts(assessments, source_tiers=TIER_MAP)
         assert len(conflicts) >= 1
         for c in conflicts:
-            assert c.conflict_confidence_label != "Confirmed", \
+            assert c.conflict_confidence_label != "Confirmed", (
                 f"Conflict {c.country_a} vs {c.country_b} should not be Confirmed without tier 1/2 sources"
+            )
 
     def test_asymmetric_evidence_labeled(self):
         """Acceptance criterion: asymmetric evidence is explicitly labeled."""
@@ -402,19 +500,33 @@ class TestDetectConflictsWithEvidence:
     def test_shared_friction_also_enriched(self):
         """Shared friction conflicts also get evidence-aware metadata."""
         assessments = [
-            _make_assessment("Russia", "CONFLICT", 0.70, ["S001"],
-                             objective_text="Maritime sovereignty northern waters",
-                             reasoning="Violation of territorial claims in maritime zone"),
-            _make_assessment("Norway", "CONFLICT", 0.65, ["S003"],
-                             objective_text="Maritime jurisdiction arctic zone",
-                             reasoning="Dispute over maritime boundaries in northern region"),
+            _make_assessment(
+                "Russia",
+                "CONFLICT",
+                0.70,
+                ["S001"],
+                objective_text="Maritime sovereignty northern waters",
+                reasoning="Violation of territorial claims in maritime zone",
+            ),
+            _make_assessment(
+                "Norway",
+                "CONFLICT",
+                0.65,
+                ["S003"],
+                objective_text="Maritime jurisdiction arctic zone",
+                reasoning="Dispute over maritime boundaries in northern region",
+            ),
         ]
         conflicts = detect_cross_country_conflicts(assessments, source_tiers=TIER_MAP)
         friction = [c for c in conflicts if c.tension_type == "shared_friction"]
         if friction:
             f = friction[0]
             assert f.evidence_balance in ("symmetric", "asymmetric", "weak")
-            assert f.conflict_confidence_label in ("Confirmed", "Tentative", "Insufficient")
+            assert f.conflict_confidence_label in (
+                "Confirmed",
+                "Tentative",
+                "Insufficient",
+            )
 
 
 # ── Policy gaps unaffected ──
@@ -423,9 +535,27 @@ class TestDetectConflictsWithEvidence:
 class TestPolicyGapsUnchanged:
     def test_policy_gaps_still_work(self):
         assessments = [
-            _make_assessment("A", "INSUFFICIENT_EVIDENCE", 0.2, [], objective_text="Arctic fisheries regulation"),
-            _make_assessment("B", "INSUFFICIENT_EVIDENCE", 0.2, [], objective_text="Arctic fisheries management"),
-            _make_assessment("A", "INSUFFICIENT_EVIDENCE", 0.2, [], objective_text="Fishing quota enforcement"),
+            _make_assessment(
+                "A",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                [],
+                objective_text="Arctic fisheries regulation",
+            ),
+            _make_assessment(
+                "B",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                [],
+                objective_text="Arctic fisheries management",
+            ),
+            _make_assessment(
+                "A",
+                "INSUFFICIENT_EVIDENCE",
+                0.2,
+                [],
+                objective_text="Fishing quota enforcement",
+            ),
         ]
         gaps = detect_policy_gaps(assessments)
         assert len(gaps) >= 1

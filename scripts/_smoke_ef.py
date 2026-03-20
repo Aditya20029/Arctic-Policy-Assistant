@@ -15,9 +15,9 @@ results = []
 
 for idx in range(idx_start, min(idx_end, len(scenarios))):
     scenario = scenarios[idx]["scenario"]
-    print(f"\n{'='*100}")
+    print(f"\n{'=' * 100}")
     print(f"[{idx}] {scenario[:120]}...")
-    print(f"{'='*100}")
+    print(f"{'=' * 100}")
     t0 = time.time()
     try:
         resp = requests.post(
@@ -45,7 +45,9 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
             topic = ea.get("topic_cluster", "?")
             text = ea.get("assertion_text", "")[:100]
             n_spans = len(ea.get("evidence_spans", []))
-            print(f"    [{ea['assertion_id']}] {mode} | {tier} | conf={conf:.2f}(raw={raw_conf:.2f}) | {labels}")
+            print(
+                f"    [{ea['assertion_id']}] {mode} | {tier} | conf={conf:.2f}(raw={raw_conf:.2f}) | {labels}"
+            )
             print(f"      topic={topic} | spans={n_spans}")
             print(f'      "{text}"')
 
@@ -60,7 +62,9 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
             eids = sf.get("evidence_ids", [])
             text = sf.get("claim_text", "")[:120]
             reason = sf.get("reasoning_note", "")[:80]
-            print(f"    [{sf['claim_id']}] [{label}] type={ctype} support={support} auth={auth_req}")
+            print(
+                f"    [{sf['claim_id']}] [{label}] type={ctype} support={support} auth={auth_req}"
+            )
             print(f"      evidence_ids={eids}")
             print(f'      "{text}"')
             if reason:
@@ -99,14 +103,18 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
         shadow = diag.get("shadow_audit_comparison", {})
         if shadow:
             print("\n  SHADOW COMPARISON:")
-            print(f"    shadow_unsupported={shadow.get('shadow_unsupported_claims', '?')}")
+            print(
+                f"    shadow_unsupported={shadow.get('shadow_unsupported_claims', '?')}"
+            )
             print(f"    ef_groundings={shadow.get('ef_grounding_count', '?')}")
             print(f"    shadow_groundings={shadow.get('shadow_grounding_count', '?')}")
             print(f"    overlap_jaccard={shadow.get('grounding_overlap_jaccard', '?')}")
 
         # Confidence decomposition
         cd = data.get("confidence_decomposition", {})
-        print(f"\n  CONFIDENCE: composite={cd.get('composite', '?')} legal_anchor={cd.get('legal_anchor', '?')}")
+        print(
+            f"\n  CONFIDENCE: composite={cd.get('composite', '?')} legal_anchor={cd.get('legal_anchor', '?')}"
+        )
 
         # Validation: check label consistency
         print("\n  VALIDATION CHECKS:")
@@ -126,9 +134,13 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
                 law_ok += 1
             else:
                 law_bad += 1
-                print(f"    WARNING: [{sf['claim_id']}] [LAW] not backed by LAW-eligible assertion!")
+                print(
+                    f"    WARNING: [{sf['claim_id']}] [LAW] not backed by LAW-eligible assertion!"
+                )
         if law_findings:
-            print(f"    [LAW] validation: {law_ok} ok, {law_bad} bad out of {len(law_findings)}")
+            print(
+                f"    [LAW] validation: {law_ok} ok, {law_bad} bad out of {len(law_findings)}"
+            )
 
         # Check: all evidence_ids reference real assertions
         valid_ea_ids = {ea["assertion_id"] for ea in ea_list}
@@ -160,27 +172,37 @@ for idx in range(idx_start, min(idx_end, len(scenarios))):
             "shadow": shadow,
         }
         results.append(row)
-        print(f"\n  ELAPSED: {elapsed:.1f}s (synthesis={es_diag.get('synthesis_time_s', '?')}s)")
+        print(
+            f"\n  ELAPSED: {elapsed:.1f}s (synthesis={es_diag.get('synthesis_time_s', '?')}s)"
+        )
 
     except Exception as e:
         elapsed = time.time() - t0
         print(f"  EXCEPTION: {e}")
-        results.append({"idx": idx, "status": "error", "elapsed": elapsed, "error": str(e)})
+        results.append(
+            {"idx": idx, "status": "error", "elapsed": elapsed, "error": str(e)}
+        )
 
 # Summary
-print(f"\n\n{'='*100}")
+print(f"\n\n{'=' * 100}")
 print("EVIDENCE-FIRST SMOKE TEST SUMMARY")
-print(f"{'='*100}")
+print(f"{'=' * 100}")
 ok = [r for r in results if r["status"] == "ok"]
 print(f"  Total: {len(results)} | OK: {len(ok)} | Errors: {len(results) - len(ok)}")
 if ok:
-    print(f"  Avg assertions: {sum(r['assertions'] for r in ok)/len(ok):.1f}")
-    print(f"  Avg structured findings: {sum(r['structured_findings'] for r in ok)/len(ok):.1f}")
-    print(f"  Avg synthesis time: {sum(r['synthesis_time'] for r in ok)/len(ok):.1f}s")
-    print(f"  Total [LAW] ok/bad: {sum(r['law_ok'] for r in ok)}/{sum(r['law_bad'] for r in ok)}")
+    print(f"  Avg assertions: {sum(r['assertions'] for r in ok) / len(ok):.1f}")
+    print(
+        f"  Avg structured findings: {sum(r['structured_findings'] for r in ok) / len(ok):.1f}"
+    )
+    print(
+        f"  Avg synthesis time: {sum(r['synthesis_time'] for r in ok) / len(ok):.1f}s"
+    )
+    print(
+        f"  Total [LAW] ok/bad: {sum(r['law_ok'] for r in ok)}/{sum(r['law_bad'] for r in ok)}"
+    )
     print(f"  Total orphan refs: {sum(r['orphan_refs'] for r in ok)}")
     print(f"  Total corrections: {sum(r['corrections'] for r in ok)}")
-    print(f"  Avg elapsed: {sum(r['elapsed'] for r in ok)/len(ok):.1f}s")
+    print(f"  Avg elapsed: {sum(r['elapsed'] for r in ok) / len(ok):.1f}s")
 
 with open("data/eval/smoke_ef_results.json", "w") as f:
     json.dump(results, f, indent=2)
