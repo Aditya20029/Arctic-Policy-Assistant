@@ -86,7 +86,9 @@ def _extract_claims(report: dict) -> list[str]:
 # ── Numerical claim validation (#12) ──
 
 _NUMERICAL_CLAIM_RE = re.compile(
-    r"(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*"
+    # Negative lookbehind/lookahead: skip digits embedded in alphanumeric tokens
+    # (hex IDs like W2405592c75, hash fragments, etc.)
+    r"(?<![a-zA-Z0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?)(?![a-zA-Z0-9]{2,})\s*"
     r"(%|percent|increase|decrease|growth|decline|million|billion|thousand|"
     r"icebreakers?|vessels?|submarines?|km|miles|nautical miles)?",
     re.IGNORECASE,
