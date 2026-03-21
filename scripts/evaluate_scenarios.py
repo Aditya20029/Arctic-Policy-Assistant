@@ -188,10 +188,9 @@ def evaluate_one(scenario: dict, response: dict) -> dict:
     metrics["url_violations"] = url_violations
 
     # ── Citation validity ────────────────────────────────────────────────
+    # Ground truth: only source_ids from the evidence pack count as valid.
+    # Citations that don't appear in evidence_sources are fabricated/stale.
     evidence_ids = {s["source_id"] for s in response.get("evidence_sources", [])}
-    for a in assessments:
-        for c in a.get("citations", []):
-            evidence_ids.add(c)  # Permissive for POC
 
     all_cites = []
     for a in assessments:
@@ -200,6 +199,7 @@ def evaluate_one(scenario: dict, response: dict) -> dict:
     if all_cites:
         valid = sum(1 for c in all_cites if c in evidence_ids)
         metrics["citation_valid_rate"] = valid / len(all_cites)
+        metrics["fabricated_citations"] = [c for c in all_cites if c not in evidence_ids]
 
     # ── Conflict / Satisfied recall (with canonicalization + dual-verdict) ──
     # Collect ALL agencies per verdict type. An agency can appear in BOTH sets
@@ -333,6 +333,36 @@ def main():
         )
         print("  (correct refusal due to KB gaps — not counted as failures)")
     print(f"\nResults saved to {out_dir}/")
+
+    # ── Threshold enforcement ─────────────────────────────────────────
+    # These gates make the script exit non-zero when quality regresses.
+    failures = []
+    if summary["total_url_violations"] > 0:
+        failures.append(
+            f"URL violations: {summary['total_url_violations']} (threshold: 0)"
+        )
+    if summary["avg_citation_valid_rate"] < 1.0:
+        failures.append(
+            f"Citation valid rate: {summary['avg_citation_valid_rate']:.4f} (threshold: 1.0)"
+        )
+    if summary["avg_unsupported_rate"] > 0.10:
+        failures.append(
+            f"Unsupported verdict rate: {summary['avg_unsupported_rate']:.4f} (threshold: <= 0.10)"
+        )
+    if summary["avg_objective_recall"] < 0.60:
+        failures.append(
+            f"Objective recall: {summary['avg_objective_recall']:.4f} (threshold: >= 0.60)"
+        )
+
+    if failures:
+        print(f"\n{'=' * 60}")
+        print("THRESHOLD FAILURES (exit 1)")
+        print(f"{'=' * 60}")
+        for f in failures:
+            print(f"  ✗ {f}")
+        raise SystemExit(1)
+    else:
+        print("\n  All quality thresholds passed.")
 
 
 if __name__ == "__main__":

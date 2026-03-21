@@ -350,7 +350,25 @@ async def main():
                 arrow = "↑" if delta > 0 else "↓" if delta < 0 else "="
                 print(f"  {key:30s}  {old:.3f} → {new:.3f}  {arrow} {delta:+.3f}")
 
-    print()
+    # ── Threshold enforcement ─────────────────────────────────────────
+    failures = []
+    if summary["avg_answer_correctness"] < 0.50:
+        failures.append(
+            f"Answer correctness: {summary['avg_answer_correctness']:.1%} (threshold: >= 50%)"
+        )
+    if summary["avg_citation_correctness"] < 0.70:
+        failures.append(
+            f"Citation correctness: {summary['avg_citation_correctness']:.1%} (threshold: >= 70%)"
+        )
+
+    if failures:
+        print()
+        print("THRESHOLD FAILURES (exit 1)")
+        for f in failures:
+            print(f"  ✗ {f}")
+        raise SystemExit(1)
+    else:
+        print("\n  All quality thresholds passed.")
 
 
 if __name__ == "__main__":

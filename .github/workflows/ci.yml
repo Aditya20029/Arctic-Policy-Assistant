@@ -58,11 +58,15 @@ jobs:
 
       - name: Lint
         working-directory: frontend
-        run: npx eslint . || true
+        run: npx eslint .
 
       - name: Type check
         working-directory: frontend
         run: npx tsc --noEmit
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
 
       - name: Run tests
         working-directory: frontend

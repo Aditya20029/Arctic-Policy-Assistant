@@ -560,3 +560,9 @@ summary = {
 with open(outpath, "w") as f:
     json.dump(summary, f, indent=2)
 print(f"\nResults saved to {outpath}")
+
+# ── Exit non-zero if any success criterion failed ──
+any_failed = any(not passed for _, passed in criteria)
+if any_failed:
+    print("\nOne or more success criteria FAILED — exiting with code 1.")
+    raise SystemExit(1)

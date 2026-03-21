@@ -47,7 +47,7 @@ class TestGoldenQueries:
 
     def test_parseable_and_nonempty(self):
         entries = _load_jsonl("golden_queries.jsonl")
-        assert len(entries) >= 10, f"Expected >= 10 golden queries, got {len(entries)}"
+        assert len(entries) >= 25, f"Expected >= 25 golden queries, got {len(entries)}"
 
     def test_required_fields(self):
         for i, entry in enumerate(_load_jsonl("golden_queries.jsonl"), 1):
@@ -91,7 +91,7 @@ class TestGoldenLabels:
 
     def test_parseable_and_nonempty(self):
         entries = _load_jsonl("golden_labels.jsonl")
-        assert len(entries) >= 10, f"Expected >= 10 golden labels, got {len(entries)}"
+        assert len(entries) >= 25, f"Expected >= 25 golden labels, got {len(entries)}"
 
     def test_required_fields(self):
         for i, entry in enumerate(_load_jsonl("golden_labels.jsonl"), 1):
@@ -129,8 +129,7 @@ class TestCrossFileConsistency:
         query_ids = {e["id"] for e in queries}
         label_ids = {e["query_id"] for e in labels}
         missing = query_ids - label_ids
-        if missing:
-            pytest.skip(f"Queries without labels (non-blocking): {missing}")
+        assert not missing, f"Queries without labels: {missing}"
 
     def test_no_orphan_labels(self):
         """Every label should reference an existing query."""
@@ -139,8 +138,7 @@ class TestCrossFileConsistency:
         query_ids = {e["id"] for e in queries}
         label_ids = {e["query_id"] for e in labels}
         orphans = label_ids - query_ids
-        if orphans:
-            pytest.skip(f"Labels without matching queries (non-blocking): {orphans}")
+        assert not orphans, f"Labels without matching queries (orphans): {orphans}"
 
     def test_query_types_agree(self):
         """query_type must match between queries and labels for same ID."""
@@ -157,3 +155,72 @@ class TestCrossFileConsistency:
                     f"{qid}: queries says '{qt}', labels says '{labels[qid]}'"
                 )
         assert not mismatches, f"query_type mismatches between files: {mismatches}"
+
+
+# ── scenario_eval.jsonl ───────────────────────────────────────────────────
+
+
+SCENARIO_REQUIRED = {"id", "scenario_text"}
+
+
+class TestScenarioEval:
+    """Validate eval/scenario_eval.jsonl."""
+
+    def test_file_exists(self):
+        assert (EVAL_DIR / "scenario_eval.jsonl").exists()
+
+    def test_parseable_and_nonempty(self):
+        entries = _load_jsonl("scenario_eval.jsonl")
+        assert len(entries) >= 10, f"Expected >= 10 scenarios, got {len(entries)}"
+
+    def test_required_fields(self):
+        for i, entry in enumerate(_load_jsonl("scenario_eval.jsonl"), 1):
+            missing = SCENARIO_REQUIRED - set(entry.keys())
+            assert not missing, (
+                f"scenario_eval.jsonl entry {i} (id={entry.get('id', '?')}): "
+                f"missing required fields {missing}"
+            )
+
+    def test_no_duplicate_ids(self):
+        entries = _load_jsonl("scenario_eval.jsonl")
+        ids = [e["id"] for e in entries]
+        dupes = [x for x in ids if ids.count(x) > 1]
+        assert not dupes, f"scenario_eval.jsonl has duplicate IDs: {set(dupes)}"
+
+    def test_scenario_text_not_trivially_short(self):
+        for i, entry in enumerate(_load_jsonl("scenario_eval.jsonl"), 1):
+            assert len(entry.get("scenario_text", "")) >= 30, (
+                f"scenario_eval.jsonl entry {i} (id={entry.get('id', '?')}): "
+                f"scenario_text too short"
+            )
+
+
+# ── chat_gold.jsonl ───────────────────────────────────────────────────────
+
+
+CHAT_GOLD_REQUIRED = {"id", "query"}
+
+
+class TestChatGold:
+    """Validate eval/chat_gold.jsonl."""
+
+    def test_file_exists(self):
+        assert (EVAL_DIR / "chat_gold.jsonl").exists()
+
+    def test_parseable_and_nonempty(self):
+        entries = _load_jsonl("chat_gold.jsonl")
+        assert len(entries) >= 15, f"Expected >= 15 chat gold entries, got {len(entries)}"
+
+    def test_required_fields(self):
+        for i, entry in enumerate(_load_jsonl("chat_gold.jsonl"), 1):
+            missing = CHAT_GOLD_REQUIRED - set(entry.keys())
+            assert not missing, (
+                f"chat_gold.jsonl entry {i} (id={entry.get('id', '?')}): "
+                f"missing required fields {missing}"
+            )
+
+    def test_no_duplicate_ids(self):
+        entries = _load_jsonl("chat_gold.jsonl")
+        ids = [e["id"] for e in entries]
+        dupes = [x for x in ids if ids.count(x) > 1]
+        assert not dupes, f"chat_gold.jsonl has duplicate IDs: {set(dupes)}"

@@ -478,5 +478,24 @@ def main():
             print(f"\n  Warning: could not load baseline for diff: {e}")
 
 
+    # ── Threshold enforcement ─────────────────────────────────────────
+    failures = []
+    if avg_src_hit < 0.50:
+        failures.append(f"Source hit rate: {avg_src_hit:.1%} (threshold: >= 50%)")
+    if avg_ev_hit < 0.30:
+        failures.append(f"Evidence hit rate: {avg_ev_hit:.1%} (threshold: >= 30%)")
+    if avg_authority < 0.40:
+        failures.append(f"Authority@K: {avg_authority:.1%} (threshold: >= 40%)")
+
+    if failures:
+        print()
+        print("THRESHOLD FAILURES (exit 1)")
+        for f in failures:
+            print(f"  ✗ {f}")
+        raise SystemExit(1)
+    else:
+        print("\n  All quality thresholds passed.")
+
+
 if __name__ == "__main__":
     main()
