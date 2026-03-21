@@ -1832,7 +1832,9 @@ async def scenario_analyze(req: ScenarioRequest):
     _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
 
     # ── Stage 0: Check response cache (after parsing so countries are known for cache key) ──
-    cached = response_cache.get(scenario_text, countries, _use_web)
+    cached = response_cache.get(
+        scenario_text, countries, _use_web, include_evidence=req.include_evidence
+    )
     if cached:
         logger.info(
             f"  └ Cache HIT — returning cached result  ({round((time.time() - t_start) * 1000)}ms)"
@@ -1847,18 +1849,32 @@ async def scenario_analyze(req: ScenarioRequest):
 
     from app.scenario_pipeline import run_scenario_pipeline
 
-    response = await run_scenario_pipeline(
-        scenario_text=scenario_text,
-        scenario_summary=scenario_summary,
-        actions=actions,
-        countries=countries,
-        use_web=_use_web,
-        include_evidence=req.include_evidence,
-        run_id=run_id,
-        parser_reasoning=parser_reasoning,
-        parse_ms=parse_ms,
-        endpoint_name="scenario",
-    )
+    try:
+        response = await asyncio.wait_for(
+            run_scenario_pipeline(
+                scenario_text=scenario_text,
+                scenario_summary=scenario_summary,
+                actions=actions,
+                countries=countries,
+                use_web=_use_web,
+                include_evidence=req.include_evidence,
+                run_id=run_id,
+                parser_reasoning=parser_reasoning,
+                parse_ms=parse_ms,
+                endpoint_name="scenario",
+            ),
+            timeout=SCENARIO_TIMEOUT_S,
+        )
+    except asyncio.TimeoutError:
+        logger.error(
+            "Scenario pipeline timed out after %.0fs  run=%s",
+            SCENARIO_TIMEOUT_S,
+            run_id,
+        )
+        raise HTTPException(
+            504,
+            f"Analysis timed out after {int(SCENARIO_TIMEOUT_S)}s. Please try a simpler scenario.",
+        )
     return response
 
 

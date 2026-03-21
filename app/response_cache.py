@@ -30,27 +30,42 @@ def configure(max_entries: int = 64, ttl_seconds: float = 1800.0):
     _TTL_SECONDS = ttl_seconds
 
 
-def _make_key(scenario_text: str, countries: list[str], use_web: bool) -> str:
-    """Deterministic cache key from request parameters."""
+def _make_key(
+    scenario_text: str,
+    countries: list[str],
+    use_web: bool,
+    include_evidence: bool = False,
+) -> str:
+    """Deterministic cache key from request parameters.
+
+    All output-affecting flags must be included so that different response
+    shapes never share a cache key.
+    """
     # Normalize: strip, lowercase, sort countries for order-independence
     payload = json.dumps(
         {
             "text": scenario_text.strip().lower(),
             "countries": sorted(c.strip().lower() for c in countries),
             "web": use_web,
+            "evidence": include_evidence,
         },
         sort_keys=True,
     )
     return hashlib.sha256(payload.encode()).hexdigest()[:24]
 
 
-def get(scenario_text: str, countries: list[str], use_web: bool) -> dict | None:
+def get(
+    scenario_text: str,
+    countries: list[str],
+    use_web: bool,
+    include_evidence: bool = False,
+) -> dict | None:
     """Return cached response or None. Thread-safe.
 
     Uses JSON round-trip instead of copy.deepcopy for isolation — significantly
     faster for the 100-500KB response dicts typical here.
     """
-    key = _make_key(scenario_text, countries, use_web)
+    key = _make_key(scenario_text, countries, use_web, include_evidence)
     now = time.time()
     with _lock:
         if key not in _cache:
@@ -67,9 +82,15 @@ def get(scenario_text: str, countries: list[str], use_web: bool) -> dict | None:
     return json.loads(response_json)
 
 
-def put(scenario_text: str, countries: list[str], use_web: bool, response: dict):
+def put(
+    scenario_text: str,
+    countries: list[str],
+    use_web: bool,
+    response: dict,
+    include_evidence: bool = False,
+):
     """Store a response. Evicts oldest if full. Thread-safe."""
-    key = _make_key(scenario_text, countries, use_web)
+    key = _make_key(scenario_text, countries, use_web, include_evidence)
     now = time.time()
     # Serialize outside lock to minimize contention
     response_json = json.dumps(response, default=str)

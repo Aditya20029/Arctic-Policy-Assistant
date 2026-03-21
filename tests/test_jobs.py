@@ -55,6 +55,7 @@ def ops_db(tmp_path):
             progress_pct INTEGER NOT NULL DEFAULT 0,
             stages_json TEXT,
             stage_results_json TEXT,
+            kwargs_json TEXT,
             result_json TEXT,
             error TEXT,
             created_at REAL NOT NULL,

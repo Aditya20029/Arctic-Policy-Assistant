@@ -13,8 +13,11 @@ export async function safeJson(r: Response): Promise<{ data: any; jsonOk: boolea
 export function getHeaders(): Record<string, string> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (typeof window !== "undefined") {
-    // Use sessionStorage instead of localStorage to limit API key exposure
-    const apiKey = sessionStorage.getItem("arctic_api_key") || "";
+    // Priority: sessionStorage (user-set) > build-time env var
+    const apiKey =
+      sessionStorage.getItem("arctic_api_key") ||
+      process.env.NEXT_PUBLIC_API_KEY ||
+      "";
     if (apiKey) headers["x-api-key"] = apiKey;
   }
   return headers;

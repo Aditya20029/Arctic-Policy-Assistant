@@ -503,9 +503,7 @@ def _store_parent_and_children(
             f"DELETE FROM chunks_fts WHERE rowid IN ({placeholders})",
             existing_child_rowids,
         )
-        cur.execute(
-            "DELETE FROM chunks WHERE parent_chunk_id = ?", (parent_id,)
-        )
+        cur.execute("DELETE FROM chunks WHERE parent_chunk_id = ?", (parent_id,))
 
     # Split into children — FTS indexes ALL languages.
     # Non-English body text is indexed with English heading/section_path so BM25

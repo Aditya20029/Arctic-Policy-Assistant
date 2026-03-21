@@ -44,6 +44,7 @@ def db():
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+
 def _insert_source(cur, source_id="src-001", title="Test Document"):
     cur.execute(
         "INSERT INTO sources(source_id, title, canonical_url, tier, fetched_at) "
@@ -76,7 +77,9 @@ class TestIngestRoundtrip:
         cur = db.cursor()
         _insert_source(cur)
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C1:S1",
+            cur,
+            "src-001",
+            "src-001:C1:S1",
             "The Northern Sea Route transit regulations require icebreaker escort.",
             "src-001:C1",
         )
@@ -93,7 +96,9 @@ class TestIngestRoundtrip:
         cur = db.cursor()
         _insert_source(cur)
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C1:S1",
+            cur,
+            "src-001",
+            "src-001:C1:S1",
             "The Svalbard Treaty grants equal rights to all signatories.",
             "src-001:C1",
         )
@@ -109,17 +114,23 @@ class TestIngestRoundtrip:
         cur = db.cursor()
         _insert_source(cur, "src-001", "Arctic Shipping Report")
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C1:S1",
+            cur,
+            "src-001",
+            "src-001:C1:S1",
             "Arctic shipping routes include the Northern Sea Route and Northwest Passage.",
             "src-001:C1",
         )
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C1:S2",
+            cur,
+            "src-001",
+            "src-001:C1:S2",
             "Climate change affects global weather patterns and agriculture.",
             "src-001:C1",
         )
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C2:S1",
+            cur,
+            "src-001",
+            "src-001:C2:S1",
             "The Northern Sea Route shipping traffic has increased significantly.",
             "src-001:C2",
         )
@@ -138,7 +149,9 @@ class TestIngestRoundtrip:
         _insert_source(cur)
         loc = json.dumps({"type": "pdf", "page": 3, "section": "Article 76"})
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:P3:C1:S1",
+            cur,
+            "src-001",
+            "src-001:P3:C1:S1",
             "Continental shelf claims beyond 200 nautical miles.",
             "src-001:P3:C1",
             location=loc,
@@ -165,12 +178,16 @@ class TestIngestRoundtrip:
         )
         # Insert children
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C1:S1",
+            cur,
+            "src-001",
+            "src-001:C1:S1",
             "Child chunk one about UNCLOS Article 76.",
             "src-001:C1",
         )
         _insert_chunk_with_fts(
-            cur, "src-001", "src-001:C1:S2",
+            cur,
+            "src-001",
+            "src-001:C1:S2",
             "Child chunk two about continental shelf.",
             "src-001:C1",
         )
@@ -192,7 +209,14 @@ class TestIngestRoundtrip:
         cur.execute(
             "INSERT INTO sources(source_id, title, canonical_url, tier, fetched_at, authority_tier) "
             "VALUES(?,?,?,?,?,?)",
-            ("src-001", "Original Title", "https://example.com", "curated", "2026-01-01", 1),
+            (
+                "src-001",
+                "Original Title",
+                "https://example.com",
+                "curated",
+                "2026-01-01",
+                1,
+            ),
         )
         db.commit()
 
@@ -202,7 +226,13 @@ class TestIngestRoundtrip:
             "VALUES(?,?,?,?,?) "
             "ON CONFLICT(source_id) DO UPDATE SET "
             "title=excluded.title, canonical_url=excluded.canonical_url",
-            ("src-001", "Updated Title", "https://example.com/new", "curated", "2026-03-01"),
+            (
+                "src-001",
+                "Updated Title",
+                "https://example.com/new",
+                "curated",
+                "2026-03-01",
+            ),
         )
         db.commit()
 
@@ -230,7 +260,8 @@ class TestIngestRoundtrip:
 
         # Simulate re-ingest: delete old children + FTS, insert new
         old_rowids = [
-            r[0] for r in cur.execute(
+            r[0]
+            for r in cur.execute(
                 "SELECT rowid FROM chunks WHERE parent_chunk_id = ?", (parent_id,)
             ).fetchall()
         ]

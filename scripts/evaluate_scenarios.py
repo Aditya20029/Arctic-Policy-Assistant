@@ -199,7 +199,9 @@ def evaluate_one(scenario: dict, response: dict) -> dict:
     if all_cites:
         valid = sum(1 for c in all_cites if c in evidence_ids)
         metrics["citation_valid_rate"] = valid / len(all_cites)
-        metrics["fabricated_citations"] = [c for c in all_cites if c not in evidence_ids]
+        metrics["fabricated_citations"] = [
+            c for c in all_cites if c not in evidence_ids
+        ]
 
     # ── Conflict / Satisfied recall (with canonicalization + dual-verdict) ──
     # Collect ALL agencies per verdict type. An agency can appear in BOTH sets

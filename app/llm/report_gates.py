@@ -1177,4 +1177,3 @@ def build_deterministic_summary(assessments: list[dict], max_items: int = 3) -> 
             "top_insufficient": top("INSUFFICIENT_EVIDENCE"),
         }
     return country_summaries
-

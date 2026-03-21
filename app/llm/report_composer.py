@@ -957,7 +957,12 @@ PLAN_SCHEMA = {
         "support_map": REPORT_SCHEMA_V2["properties"]["support_map"],
         "key_findings": REPORT_SCHEMA["properties"]["key_findings"],
     },
-    "required": ["bluf_sentences", "structured_findings", "support_map", "key_findings"],
+    "required": [
+        "bluf_sentences",
+        "structured_findings",
+        "support_map",
+        "key_findings",
+    ],
     "additionalProperties": False,
 }
 
@@ -990,20 +995,30 @@ RENDER_SCHEMA = {
         "status": REPORT_SCHEMA["properties"]["status"],
         "bluf": REPORT_SCHEMA["properties"]["bluf"],
         "executive_summary": REPORT_SCHEMA["properties"]["executive_summary"],
-        "authorities_and_constraints": REPORT_SCHEMA["properties"]["authorities_and_constraints"],
+        "authorities_and_constraints": REPORT_SCHEMA["properties"][
+            "authorities_and_constraints"
+        ],
         "recommended_actions": REPORT_SCHEMA["properties"]["recommended_actions"],
         "cross_country_impacts": REPORT_SCHEMA["properties"]["cross_country_impacts"],
         "decision_matrix": REPORT_SCHEMA["properties"]["decision_matrix"],
         "legal_caveats": REPORT_SCHEMA["properties"]["legal_caveats"],
     },
     "required": [
-        "status", "bluf", "executive_summary", "authorities_and_constraints",
-        "recommended_actions", "cross_country_impacts", "decision_matrix", "legal_caveats",
+        "status",
+        "bluf",
+        "executive_summary",
+        "authorities_and_constraints",
+        "recommended_actions",
+        "cross_country_impacts",
+        "decision_matrix",
+        "legal_caveats",
     ],
     "additionalProperties": False,
 }
 
-RENDER_PROMPT = REPORT_PROMPT + """
+RENDER_PROMPT = (
+    REPORT_PROMPT
+    + """
 
 RENDER RULES (you are in the RENDER pass):
 You are given a pre-validated FINDING PLAN with structured_findings, key_findings,
@@ -1018,6 +1033,7 @@ and bluf_sentences. Your job is to render the PROSE sections only.
 
 You MUST NOT introduce claims absent from the finding plan.
 Return JSON matching the schema.""".strip()
+)
 
 
 def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
@@ -1073,7 +1089,9 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             if sf.get("draft_label") != "LAW":
                 continue
             cid = sf.get("claim_id", "")
-            fs_entry = next((fs for fs in finding_supports_list if fs.get("claim_id") == cid), None)
+            fs_entry = next(
+                (fs for fs in finding_supports_list if fs.get("claim_id") == cid), None
+            )
             if not fs_entry:
                 continue
             has_law_eligible = any(
@@ -1146,7 +1164,9 @@ async def plan_report(
         )
         return plan
     except json.JSONDecodeError:
-        _rc_logger.warning("plan_report: JSON parse failed, falling back to single-pass")
+        _rc_logger.warning(
+            "plan_report: JSON parse failed, falling back to single-pass"
+        )
         return None
 
 
@@ -1183,7 +1203,10 @@ async def render_report(
     # Truncate evidence portion if too large (plan is preserved at the front)
     MAX_INPUT_CHARS = 40000
     if len(full_input) > MAX_INPUT_CHARS:
-        full_input = full_input[:MAX_INPUT_CHARS] + "\n\n[EVIDENCE TRUNCATED — render from plan above]"
+        full_input = (
+            full_input[:MAX_INPUT_CHARS]
+            + "\n\n[EVIDENCE TRUNCATED — render from plan above]"
+        )
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -1212,7 +1235,9 @@ async def render_report(
         rendered["_reasoning"] = reasoning
         return rendered
     except json.JSONDecodeError:
-        _rc_logger.warning("render_report: JSON parse failed, falling back to single-pass")
+        _rc_logger.warning(
+            "render_report: JSON parse failed, falling back to single-pass"
+        )
         return None
 
 
@@ -1299,36 +1324,53 @@ async def compose_report(
     # Falls back to single-pass if either step fails.
     if use_evidence_first:
         try:
-            finding_plan = await plan_report(openai_key, model, user_text, reasoning_effort)
+            finding_plan = await plan_report(
+                openai_key, model, user_text, reasoning_effort
+            )
             if finding_plan and finding_plan.get("structured_findings"):
                 # ── Inter-pass validation: gate the plan before rendering ──
                 plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
                 if not plan_valid["valid"]:
                     _rc_logger.warning(
                         "compose_report: plan failed validation (%d issues), falling back to single-pass: %s",
-                        len(plan_valid["issues"]), plan_valid["issues"][:3],
+                        len(plan_valid["issues"]),
+                        plan_valid["issues"][:3],
                     )
                 else:
                     rendered = await render_report(
-                        openai_key, model, user_text, finding_plan, reasoning_effort,
+                        openai_key,
+                        model,
+                        user_text,
+                        finding_plan,
+                        reasoning_effort,
                     )
                     if rendered:
                         # Merge plan outputs (findings, support_map, bluf) with rendered prose
                         parsed = {**rendered}
-                        parsed["bluf_sentences"] = finding_plan.get("bluf_sentences", [])[:3]
+                        parsed["bluf_sentences"] = finding_plan.get(
+                            "bluf_sentences", []
+                        )[:3]
                         parsed["bluf"] = " ".join(parsed["bluf_sentences"])
-                        parsed["structured_findings"] = finding_plan["structured_findings"]
+                        parsed["structured_findings"] = finding_plan[
+                            "structured_findings"
+                        ]
                         parsed["support_map"] = finding_plan["support_map"]
-                        parsed["key_findings"] = finding_plan.get("key_findings", rendered.get("key_findings", []))
+                        parsed["key_findings"] = finding_plan.get(
+                            "key_findings", rendered.get("key_findings", [])
+                        )
                         parsed["_composition_mode"] = "plan_then_render"
                         _rc_logger.info(
                             "compose_report: plan-then-render succeeded (%d findings, %d bluf sentences)",
                             len(parsed["structured_findings"]),
                             len(parsed["bluf_sentences"]),
                         )
-                        return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
+                        return _postprocess_report(
+                            parsed, valid_source_ids, use_evidence_first
+                        )
         except Exception as e:
-            _rc_logger.warning("compose_report: two-pass failed (%s), falling back to single-pass", e)
+            _rc_logger.warning(
+                "compose_report: two-pass failed (%s), falling back to single-pass", e
+            )
         # Fall through to single-pass below
 
     resp = await llm_call_with_retry(
@@ -1442,7 +1484,12 @@ def _postprocess_report(
     # Strip URLs from decision_matrix
     for row in parsed.get("decision_matrix", []):
         if isinstance(row, dict):
-            for key in ("condition", "legal_regime", "action_required", "risk_if_violated"):
+            for key in (
+                "condition",
+                "legal_regime",
+                "action_required",
+                "risk_if_violated",
+            ):
                 if key in row and isinstance(row[key], str):
                     row[key] = _strip_urls(row[key])
 

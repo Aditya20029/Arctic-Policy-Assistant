@@ -239,6 +239,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     progress_pct INTEGER NOT NULL DEFAULT 0,
     stages_json TEXT,
     stage_results_json TEXT,
+    kwargs_json TEXT,
     result_json TEXT,
     error TEXT,
     created_at REAL NOT NULL,

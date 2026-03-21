@@ -18,7 +18,9 @@ import re
 import logging
 from enum import Enum
 
-from app.retrievers.country_normalization import extract_countries as _extract_countries_from_text
+from app.retrievers.country_normalization import (
+    extract_countries as _extract_countries_from_text,
+)
 
 from app.text_utils import safe_truncate
 
@@ -133,7 +135,6 @@ def build_chat_queries(
 
 
 # ── Helpers ──
-
 
 
 # ── Multi-query merge ──

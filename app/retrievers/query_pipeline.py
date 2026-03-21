@@ -25,7 +25,9 @@ import time as _time_module
 
 from app.retrievers.embedding import _get_sync_openai_client
 from app.query_expansion import COUNTRY_ALIASES as _COUNTRY_ALIASES
-from app.retrievers.country_normalization import CANONICAL_COUNTRIES as _CANONICAL_COUNTRIES
+from app.retrievers.country_normalization import (
+    CANONICAL_COUNTRIES as _CANONICAL_COUNTRIES,
+)
 
 log = logging.getLogger(__name__)
 
@@ -181,6 +183,7 @@ def _extract_comparison_entities(query: str) -> list[str]:
     Delegates to shared country_normalization module.
     """
     from app.retrievers.country_normalization import extract_countries
+
     return extract_countries(query)
 
 

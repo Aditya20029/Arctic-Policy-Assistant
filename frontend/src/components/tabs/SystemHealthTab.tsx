@@ -95,9 +95,19 @@ export default function SystemHealthTab() {
     try {
       const [h, d, f, c] = await Promise.all([
         checkHealth().catch(() => null),
-        fetchDataStatus().catch(() => null),
-        fetchFeedbackSummary().catch(() => null),
-        fetchCorpusSummary().catch(() => null),
+        // Surface auth errors (401) instead of silently masking them
+        fetchDataStatus().catch((e) => {
+          if (String(e).includes("401")) console.warn("data-status: 401 — check API key");
+          return null;
+        }),
+        fetchFeedbackSummary().catch((e) => {
+          if (String(e).includes("401")) console.warn("feedback: 401 — check API key");
+          return null;
+        }),
+        fetchCorpusSummary().catch((e) => {
+          if (String(e).includes("401")) console.warn("corpus: 401 — check API key");
+          return null;
+        }),
       ]);
       setHealth(h);
       setDataStatus(d);

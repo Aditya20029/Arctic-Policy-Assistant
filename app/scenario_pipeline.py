@@ -1237,7 +1237,9 @@ async def run_scenario_pipeline(
             )
 
     # Classic audit runs when: (a) EF was never active, or (b) EF validation triggered fallback
-    if (not _evidence_first_active or _ef_fallback) and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
+    if (not _evidence_first_active or _ef_fallback) and elapsed_for_audit < (
+        SCENARIO_TIMEOUT_S * 0.95
+    ):
         # ── Classic path: Combined audit + grounding (single LLM call) ──
         from app.config import VERIFY_MODEL as _claim_audit_model
 
@@ -1793,6 +1795,12 @@ async def run_scenario_pipeline(
 
     # Cache successful response
     if response.get("status") == "ok":
-        response_cache.put(scenario_text, countries, use_web, response)
+        response_cache.put(
+            scenario_text,
+            countries,
+            use_web,
+            response,
+            include_evidence=include_evidence,
+        )
 
     return response

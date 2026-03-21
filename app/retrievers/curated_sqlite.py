@@ -42,6 +42,7 @@ log = logging.getLogger(__name__)
 # Called after every _fuse_rebuild() to ensure consistent scoring regardless
 # of which retrieval path (primary, corrective, anchor) produced the results.
 
+
 def _apply_retrieval_policies(
     merged: dict,
     con,
@@ -137,7 +138,8 @@ def _apply_retrieval_policies(
         diag["instrument_hard_filter_reason"] = "not_legal_provision"
     elif diag["instrument_boosted"] and instrument_source_ids:
         inst_matching = {
-            cid: e for cid, e in merged.items()
+            cid: e
+            for cid, e in merged.items()
             if e["source_id"] in instrument_source_ids
         }
         if len(inst_matching) >= 3:
@@ -148,8 +150,8 @@ def _apply_retrieval_policies(
             diag["instrument_hard_filter_reason"] = "insufficient_hits"
 
     # 5. Authority multipliers
-    mult_counts, mult_examples, mult_floor_dropped = (
-        _apply_authority_multipliers(merged, **mult_kwargs)
+    mult_counts, mult_examples, mult_floor_dropped = _apply_authority_multipliers(
+        merged, **mult_kwargs
     )
     diag["authority_multiplier_counts"] = mult_counts
     diag["authority_multiplier_examples"] = mult_examples
@@ -557,8 +559,15 @@ def curated_retrieve(
 
         # ── Apply all post-fusion scoring stages (unified pipeline) ──
         policy_result = _apply_retrieval_policies(
-            merged, con, query, query_type, query_constraints,
-            country_filter, country_source_ids, profile, _mult_kwargs,
+            merged,
+            con,
+            query,
+            query_type,
+            query_constraints,
+            country_filter,
+            country_source_ids,
+            profile,
+            _mult_kwargs,
         )
         merged = policy_result["merged"]
         country_pass = policy_result["country_pass"]
@@ -687,18 +696,27 @@ def curated_retrieve(
 
                 # Apply full scoring pipeline (not just multipliers + country)
                 c_policy = _apply_retrieval_policies(
-                    merged, con, query, query_type, query_constraints,
-                    country_filter, country_source_ids, profile, _mult_kwargs,
+                    merged,
+                    con,
+                    query,
+                    query_type,
+                    query_constraints,
+                    country_filter,
+                    country_source_ids,
+                    profile,
+                    _mult_kwargs,
                 )
                 merged = c_policy["merged"]
 
                 # Collect corrective lane IDs for accurate pre-gate diversity signal
                 c_bm25_ids_all = {
-                    c.chunk_id for c in all_contribs
+                    c.chunk_id
+                    for c in all_contribs
                     if c.lane == "bm25" and c.q_idx >= 200
                 }
                 c_vec_ids_all = {
-                    c.chunk_id for c in all_contribs
+                    c.chunk_id
+                    for c in all_contribs
                     if c.lane == "vec" and c.q_idx >= 200
                 }
                 gate_bm25_ids = primary_bm25_ids | c_bm25_ids_all
@@ -766,8 +784,15 @@ def curated_retrieve(
                         )
                         # Apply full scoring pipeline
                         a_policy = _apply_retrieval_policies(
-                            merged, con, query, query_type, query_constraints,
-                            country_filter, country_source_ids, profile, _mult_kwargs,
+                            merged,
+                            con,
+                            query,
+                            query_type,
+                            query_constraints,
+                            country_filter,
+                            country_source_ids,
+                            profile,
+                            _mult_kwargs,
                         )
                         merged = a_policy["merged"]
 
@@ -872,8 +897,15 @@ def curated_retrieve(
                     )
                     # Apply full scoring pipeline (post-gate anchor gets same treatment)
                     pg_policy = _apply_retrieval_policies(
-                        merged, con, query, query_type, query_constraints,
-                        country_filter, country_source_ids, profile, _mult_kwargs,
+                        merged,
+                        con,
+                        query,
+                        query_type,
+                        query_constraints,
+                        country_filter,
+                        country_source_ids,
+                        profile,
+                        _mult_kwargs,
                     )
                     merged = pg_policy["merged"]
                     legal_anchor_corrective = True

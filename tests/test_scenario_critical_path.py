@@ -64,7 +64,12 @@ class TestFallbackReport:
             "Test scenario", self._make_assessments(), [], [], []
         )
         caveats = report.get("legal_caveats", [])
-        assert any("deterministically" in c.lower() or "fallback" in c.lower() or "composition failure" in c.lower() for c in caveats)
+        assert any(
+            "deterministically" in c.lower()
+            or "fallback" in c.lower()
+            or "composition failure" in c.lower()
+            for c in caveats
+        )
 
     def test_empty_assessments(self):
         """Should not crash with zero assessments."""
@@ -133,8 +138,12 @@ class TestAuditReturnContract:
 
         # Mock both sub-calls to avoid LLM
         with (
-            patch("app.llm.claim_audit.audit_claims", new_callable=AsyncMock) as mock_audit,
-            patch("app.llm.claim_audit.ground_claims", new_callable=AsyncMock) as mock_ground,
+            patch(
+                "app.llm.claim_audit.audit_claims", new_callable=AsyncMock
+            ) as mock_audit,
+            patch(
+                "app.llm.claim_audit.ground_claims", new_callable=AsyncMock
+            ) as mock_ground,
         ):
             mock_audit.return_value = {"claim_verdicts": [], "audit_summary": "ok"}
             mock_ground.return_value = []
@@ -152,8 +161,12 @@ class TestAuditReturnContract:
         from app.llm.claim_audit import audit_and_ground_claims
 
         with (
-            patch("app.llm.claim_audit.audit_claims", new_callable=AsyncMock) as mock_audit,
-            patch("app.llm.claim_audit.ground_claims", new_callable=AsyncMock) as mock_ground,
+            patch(
+                "app.llm.claim_audit.audit_claims", new_callable=AsyncMock
+            ) as mock_audit,
+            patch(
+                "app.llm.claim_audit.ground_claims", new_callable=AsyncMock
+            ) as mock_ground,
         ):
             mock_audit.side_effect = RuntimeError("model error")
             mock_ground.return_value = []
@@ -169,8 +182,12 @@ class TestAuditReturnContract:
         from app.llm.claim_audit import audit_and_ground_claims
 
         with (
-            patch("app.llm.claim_audit.audit_claims", new_callable=AsyncMock) as mock_audit,
-            patch("app.llm.claim_audit.ground_claims", new_callable=AsyncMock) as mock_ground,
+            patch(
+                "app.llm.claim_audit.audit_claims", new_callable=AsyncMock
+            ) as mock_audit,
+            patch(
+                "app.llm.claim_audit.ground_claims", new_callable=AsyncMock
+            ) as mock_ground,
         ):
             mock_audit.return_value = {"claim_verdicts": []}
             mock_ground.side_effect = RuntimeError("model error")

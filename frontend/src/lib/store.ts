@@ -182,7 +182,10 @@ const forStorage = inMemory.map(({ data: _omitted, ...rest }) => rest);
       });
       return;
     }
-    // Fallback: fetch full data from server using run_id
+    // Fallback: fetch full data from server using run_id.
+    // This only works if the backend history endpoint is reachable and stores
+    // this run.  localStorage is the primary history source; the server fetch
+    // is a best-effort recovery for cross-tab / post-reload restores.
     set({ historyOpen: false, scenarioRunning: true });
     try {
       const data = await fetchHistoryDetail(id);
@@ -200,7 +203,17 @@ const forStorage = inMemory.map(({ data: _omitted, ...rest }) => rest);
           scenarioRunning: false,
         });
       } else {
-        set({ scenarioRunning: false });
+        // Server doesn't have this entry — show stale metadata only
+        const entry = get().history.find((e) => e.id === id);
+        if (entry) {
+          set({
+            activeTab: "report",
+            scenarioRunning: false,
+            historyOpen: false,
+          });
+        } else {
+          set({ scenarioRunning: false });
+        }
       }
     } catch {
       set({ scenarioRunning: false });

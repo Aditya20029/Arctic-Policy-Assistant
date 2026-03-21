@@ -62,6 +62,7 @@ CANONICAL_COUNTRIES: dict[str, str] = {
     "singapore": "Singapore",
 }
 
+
 def _alias_to_pattern(alias: str) -> str:
     """Build a regex fragment for one alias with correct boundary handling.
 

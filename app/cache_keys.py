@@ -40,6 +40,7 @@ def make_request_signature_dict(
     idf_bm25_enabled: bool = True,
     auto_thesaurus_enabled: bool = True,
     vector_search_enabled: bool = True,
+    include_evidence: bool = False,
 ) -> dict:
     """Build the canonical request signature dict.
 
@@ -62,6 +63,7 @@ def make_request_signature_dict(
         "idf_bm25": idf_bm25_enabled,
         "auto_thes": auto_thesaurus_enabled,
         "vec_search": vector_search_enabled,
+        "evidence": include_evidence,
     }
 
 

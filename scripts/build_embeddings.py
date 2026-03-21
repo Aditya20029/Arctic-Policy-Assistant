@@ -147,7 +147,10 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
 
         # Update ingestion metadata — track model + dimensions for staleness detection
         _meta_pairs = [
-            ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+            (
+                "last_embedding_build",
+                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            ),
             ("embedding_cch_enabled", "true"),
             ("embedding_model", EMBED_MODEL),
             ("embedding_dim", str(EMBED_DIM)),
@@ -158,7 +161,9 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
                 (k, v),
             )
         con.commit()
-        print(f"\nDone: {total} embeddings generated ({EMBED_MODEL}, dim={EMBED_DIM}) with CCH headers")
+        print(
+            f"\nDone: {total} embeddings generated ({EMBED_MODEL}, dim={EMBED_DIM}) with CCH headers"
+        )
     finally:
         con.close()
 

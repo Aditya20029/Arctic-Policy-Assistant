@@ -157,7 +157,9 @@ async def retrieve_scenario_evidence(
         logger.debug("Primary retrieval plan failed (non-fatal): %s", e)
 
     obj_task = asyncio.create_task(get_objectives())
-    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k, primary_plan))]
+    curated_tasks = [
+        asyncio.create_task(get_curated(sub_queries[0], main_k, primary_plan))
+    ]
     for sq in sub_queries[1:]:
         curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
 

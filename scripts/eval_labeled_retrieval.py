@@ -477,7 +477,6 @@ def main():
         except Exception as e:
             print(f"\n  Warning: could not load baseline for diff: {e}")
 
-
     # ── Threshold enforcement ─────────────────────────────────────────
     failures = []
     if avg_src_hit < 0.50:

@@ -209,7 +209,9 @@ class TestChatGold:
 
     def test_parseable_and_nonempty(self):
         entries = _load_jsonl("chat_gold.jsonl")
-        assert len(entries) >= 15, f"Expected >= 15 chat gold entries, got {len(entries)}"
+        assert len(entries) >= 15, (
+            f"Expected >= 15 chat gold entries, got {len(entries)}"
+        )
 
     def test_required_fields(self):
         for i, entry in enumerate(_load_jsonl("chat_gold.jsonl"), 1):

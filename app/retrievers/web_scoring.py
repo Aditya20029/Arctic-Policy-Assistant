@@ -94,9 +94,7 @@ def _country_match_score(
     from app.retrievers.country_normalization import normalize_country, country_in_text
 
     # Normalize filter countries for consistent comparison
-    filter_canonical = {
-        normalize_country(c) or c for c in country_filter
-    }
+    filter_canonical = {normalize_country(c) or c for c in country_filter}
 
     # Check domain → country from the shared registry
     dc = domain_country(domain)

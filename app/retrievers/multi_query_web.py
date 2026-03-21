@@ -139,7 +139,9 @@ def _generate_scenario_queries(
         for template in rule["queries"]:
             if "{country}" in template:
                 for country in countries[:2]:
-                    queries.append(template.format(country=country, countries=countries_joined))
+                    queries.append(
+                        template.format(country=country, countries=countries_joined)
+                    )
             else:
                 queries.append(template.format(countries=countries_joined))
 

@@ -26,19 +26,48 @@ _POLICY_PERSPECTIVES = frozenset({"official_primary", "official_adjacent"})
 _LEGAL_PUB_TYPES = frozenset({"parliament", "international_org", "government_ministry"})
 
 # Keywords suggesting operational/factual content
-_OPERATIONAL_KEYWORDS = frozenset({
-    "deploy", "transit", "passage", "patrol", "exercise", "incident",
-    "vessel", "aircraft", "intercept", "maritime", "navigation", "route",
-    "icebreaker", "coast guard", "port", "base", "infrastructure",
-})
+_OPERATIONAL_KEYWORDS = frozenset(
+    {
+        "deploy",
+        "transit",
+        "passage",
+        "patrol",
+        "exercise",
+        "incident",
+        "vessel",
+        "aircraft",
+        "intercept",
+        "maritime",
+        "navigation",
+        "route",
+        "icebreaker",
+        "coast guard",
+        "port",
+        "base",
+        "infrastructure",
+    }
+)
 
 # Keywords suggesting evidence gaps or missing information
-_GAP_KEYWORDS = frozenset({
-    "unclear", "unknown", "insufficient", "no data", "lack of",
-    "unresolved", "ambiguous", "no evidence", "not established",
-    "remains to be seen", "further research", "no consensus",
-    "disputed", "uncertain", "inconclusive",
-})
+_GAP_KEYWORDS = frozenset(
+    {
+        "unclear",
+        "unknown",
+        "insufficient",
+        "no data",
+        "lack of",
+        "unresolved",
+        "ambiguous",
+        "no evidence",
+        "not established",
+        "remains to be seen",
+        "further research",
+        "no consensus",
+        "disputed",
+        "uncertain",
+        "inconclusive",
+    }
+)
 
 
 def classify_evidence_role(
@@ -65,14 +94,29 @@ def classify_evidence_role(
     # 1. Legal authority: binding instruments
     if sub_tier in ("1A", "1B") and tier <= 1:
         return "legal_authority"
-    if perspective in _LEGAL_PERSPECTIVES and pub_type in _LEGAL_PUB_TYPES and tier <= 2:
+    if (
+        perspective in _LEGAL_PERSPECTIVES
+        and pub_type in _LEGAL_PUB_TYPES
+        and tier <= 2
+    ):
         return "legal_authority"
 
     # 2. Contradiction: chunk from a country that's in conflict with another
     if conflict_countries and pub_country in conflict_countries:
         # Check if text mentions the opposing position or dispute
-        if any(kw in text_lower for kw in ("dispute", "reject", "oppose", "protest",
-                                            "violation", "illegal", "contest", "claim")):
+        if any(
+            kw in text_lower
+            for kw in (
+                "dispute",
+                "reject",
+                "oppose",
+                "protest",
+                "violation",
+                "illegal",
+                "contest",
+                "claim",
+            )
+        ):
             return "contradiction"
 
     # 3. Policy position: official national strategies/directives
@@ -96,19 +140,19 @@ def classify_evidence_role(
 # Budget allocation as fractions of total evidence slots.
 # Sum > 1.0 because roles may not fill their quota; overflow goes to others.
 _DEFAULT_BUDGETS: dict[str, float] = {
-    "legal_authority": 0.30,   # ~7-8 of 25 slots
-    "policy_position": 0.24,   # ~6 slots
-    "contradiction": 0.16,     # ~4 slots
+    "legal_authority": 0.30,  # ~7-8 of 25 slots
+    "policy_position": 0.24,  # ~6 slots
+    "contradiction": 0.16,  # ~4 slots
     "operational_fact": 0.24,  # ~6 slots
-    "gap_indicator": 0.06,     # ~1-2 slots
+    "gap_indicator": 0.06,  # ~1-2 slots
 }
 
 _ROLE_PRIORITY = [
-    "legal_authority",   # Most important: enables [LAW] findings
-    "contradiction",     # Critical: prevents one-sided analysis
-    "policy_position",   # Important: enables [POLICY] findings
+    "legal_authority",  # Most important: enables [LAW] findings
+    "contradiction",  # Critical: prevents one-sided analysis
+    "policy_position",  # Important: enables [POLICY] findings
     "operational_fact",  # Context: factual grounding
-    "gap_indicator",     # Useful: explicit gap identification
+    "gap_indicator",  # Useful: explicit gap identification
 ]
 
 
@@ -141,10 +185,15 @@ def select_evidence(
     role_budgets = budgets or _DEFAULT_BUDGETS
 
     # Classify each chunk
-    classified: dict[str, list[tuple[int, dict]]] = {role: [] for role in _ROLE_PRIORITY}
+    classified: dict[str, list[tuple[int, dict]]] = {
+        role: [] for role in _ROLE_PRIORITY
+    }
     for i, chunk in enumerate(evidence_chunks):
         role = classify_evidence_role(
-            chunk, authority_tiers, authority_sub_tiers, conflict_countries,
+            chunk,
+            authority_tiers,
+            authority_sub_tiers,
+            conflict_countries,
         )
         if role in classified:
             classified[role].append((i, chunk))
@@ -153,8 +202,12 @@ def select_evidence(
 
     # Log role distribution
     role_counts = {role: len(items) for role, items in classified.items() if items}
-    logger.info("evidence_selector: role distribution=%s (total=%d, budget=%d)",
-                role_counts, len(evidence_chunks), max_evidence)
+    logger.info(
+        "evidence_selector: role distribution=%s (total=%d, budget=%d)",
+        role_counts,
+        len(evidence_chunks),
+        max_evidence,
+    )
 
     # Allocate budget per role
     selected_indices: set[int] = set()
@@ -172,8 +225,7 @@ def select_evidence(
 
             # Pre-compile word-boundary patterns for country matching in text
             _country_patterns = {
-                c: re.compile(r"\b" + re.escape(c.lower()) + r"\b")
-                for c in countries
+                c: re.compile(r"\b" + re.escape(c.lower()) + r"\b") for c in countries
             }
 
             for idx, chunk in candidates:
@@ -218,7 +270,10 @@ def select_evidence(
     for i, chunk in enumerate(evidence_chunks):
         if i not in selected_indices and len(selected) < max_evidence:
             role = classify_evidence_role(
-                chunk, authority_tiers, authority_sub_tiers, conflict_countries,
+                chunk,
+                authority_tiers,
+                authority_sub_tiers,
+                conflict_countries,
             )
             selected.append((i, chunk, role))
             selected_indices.add(i)

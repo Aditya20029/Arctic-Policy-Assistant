@@ -185,8 +185,13 @@ def _insert_job(
     job_id: str,
     request_hash: str,
     stages_json: str | None = None,
+    kwargs_json: str | None = None,
 ) -> None:
-    """Insert a new job row."""
+    """Insert a new job row.
+
+    ``kwargs_json`` stores the pipeline kwargs so that retry can reconstruct
+    the original inputs without the caller re-supplying them.
+    """
     now = time.time()
     con = _get_ops_con()
     # stage_results_json is nullable — added for checkpoint support.
@@ -195,13 +200,14 @@ def _insert_job(
         """INSERT INTO jobs
            (job_id, status, request_hash, cancel_requested,
             current_stage, progress_pct, stages_json, stage_results_json,
-            result_json, error,
+            kwargs_json, result_json, error,
             created_at, started_at, completed_at, updated_at, version)
-           VALUES (?, 'pending', ?, 0, NULL, 0, ?, NULL, NULL, NULL, ?, NULL, NULL, ?, 1)""",
+           VALUES (?, 'pending', ?, 0, NULL, 0, ?, NULL, ?, NULL, NULL, ?, NULL, NULL, ?, 1)""",
         (
             job_id,
             request_hash,
             stages_json or json.dumps(initial_stages_json()),
+            kwargs_json,
             now,
             now,
         ),
@@ -330,6 +336,21 @@ def _ensure_stage_results_column() -> None:
         log.info("Added stage_results_json column to jobs table")
 
 
+def _ensure_kwargs_json_column() -> None:
+    """Add kwargs_json column if it doesn't exist (schema migration).
+
+    Stores the original pipeline kwargs so that retry can reconstruct
+    the call without the endpoint re-supplying them.
+    """
+    con = _get_ops_con()
+    try:
+        con.execute("SELECT kwargs_json FROM jobs LIMIT 0")
+    except Exception:
+        con.execute("ALTER TABLE jobs ADD COLUMN kwargs_json TEXT")
+        con.commit()
+        log.info("Added kwargs_json column to jobs table")
+
+
 # ---------------------------------------------------------------------------
 # JobManager (async-safe interface)
 # ---------------------------------------------------------------------------
@@ -374,10 +395,15 @@ class JobManager:
         if existing:
             return existing["job_id"], True
 
-        # Create new job
+        # Create new job — persist kwargs for retry support
         job_id = uuid.uuid4().hex[:16]
         stages_json = json.dumps(initial_stages_json())
-        await asyncio.to_thread(_insert_job, job_id, request_hash, stages_json)
+        kwargs_json = (
+            json.dumps(pipeline_kwargs, default=str) if pipeline_kwargs else None
+        )
+        await asyncio.to_thread(
+            _insert_job, job_id, request_hash, stages_json, kwargs_json
+        )
         await asyncio.to_thread(_append_event, job_id, "created")
 
         # Launch background task
@@ -630,8 +656,12 @@ class JobManager:
     ) -> tuple[str, bool] | None:
         """Retry a FAILED job by re-submitting with the same request_hash.
 
-        Creates a new job (fresh job_id) for the same request_hash. The failed
-        job's stage_results are preserved for audit but a new pipeline run starts.
+        Creates a new job (fresh job_id) for the same request_hash.  Pipeline
+        kwargs are loaded from the failed job's stored ``kwargs_json`` so the
+        retry endpoint doesn't need to re-supply them.  Any explicit
+        ``pipeline_kwargs`` override the stored values (useful for one-off
+        parameter tweaks on retry).
+
         Returns (new_job_id, False) or None if the original job isn't retriable.
         """
         row = await asyncio.to_thread(_fetch_job, job_id)
@@ -639,6 +669,18 @@ class JobManager:
             return None
 
         request_hash = row["request_hash"]
+
+        # Reconstruct original kwargs from the failed job
+        stored_kwargs: dict = {}
+        raw = row["kwargs_json"] if "kwargs_json" in row.keys() else None
+        if raw:
+            try:
+                stored_kwargs = json.loads(raw)
+            except (json.JSONDecodeError, TypeError):
+                log.warning("retry_job: could not parse kwargs_json for %s", job_id)
+        # Explicit kwargs override stored values
+        merged_kwargs = {**stored_kwargs, **pipeline_kwargs}
+
         await asyncio.to_thread(
             _append_event,
             job_id,
@@ -646,10 +688,13 @@ class JobManager:
             f"Creating retry job for request_hash={request_hash}",
         )
 
-        # Create a new job with same request_hash
+        # Create a new job with same request_hash and kwargs
         new_job_id = uuid.uuid4().hex[:16]
         stages_json = json.dumps(initial_stages_json())
-        await asyncio.to_thread(_insert_job, new_job_id, request_hash, stages_json)
+        kwargs_json = json.dumps(merged_kwargs, default=str) if merged_kwargs else None
+        await asyncio.to_thread(
+            _insert_job, new_job_id, request_hash, stages_json, kwargs_json
+        )
         await asyncio.to_thread(
             _append_event, new_job_id, "created", f"Retry of {job_id}"
         )
@@ -659,7 +704,7 @@ class JobManager:
             self._subscribers[new_job_id] = []
 
         task = asyncio.create_task(
-            self._run_job(new_job_id, pipeline_coro_factory, pipeline_kwargs),
+            self._run_job(new_job_id, pipeline_coro_factory, merged_kwargs),
             name=f"job-{new_job_id}-retry",
         )
         self._tasks[new_job_id] = task
@@ -744,8 +789,9 @@ class JobManager:
 
         Returns the number of recovered jobs.
         """
-        # Ensure schema migration has run
+        # Ensure schema migrations have run
         await asyncio.to_thread(_ensure_stage_results_column)
+        await asyncio.to_thread(_ensure_kwargs_json_column)
 
         def _do_recover():
             con = _get_ops_con()
