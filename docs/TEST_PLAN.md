@@ -14,14 +14,14 @@ The Arctic Policy Intelligence Engine uses a **four-layer testing strategy** to 
 |-------|---------|-------|-------|
 | **Unit** | Individual function correctness | pytest | ~1300 |
 | **Integration** | API endpoint behavior, auth, rate limiting, concurrency | pytest + httpx AsyncClient | ~100 |
-| **Frontend** | Utility functions, state management, lint, build | vitest + jsdom + ESLint + next build | 36 |
+| **Frontend** | Utility functions, state management, lint, build | vitest + jsdom + ESLint + next build | 73 |
 | **Retrieval Quality** | Search relevance and ranking fidelity | nDCG@K, golden queries/labels | 35 labeled queries |
 | **Scenario Evaluation** | End-to-end scenario correctness | Eval harness + golden scenarios | 14 scenarios |
 | **Chat Quality** | Chat response correctness, citations, abstention | Eval harness + chat gold set | 20 queries |
 | **Phase E Evaluation** | Evidence-first pipeline quality | 25-scenario benchmark + 6 success criteria | 25 scenarios |
 | **Web A/B Comparison** | Web retrieval impact assessment | Controlled 25-scenario comparison (web-on vs web-off) | 25 scenarios |
 
-**Total automated tests:** 1408 backend + 36 frontend, all passing as of March 2026
+**Total automated tests:** 1408 backend + 73 frontend, all passing as of March 2026
 
 ---
 
@@ -245,15 +245,15 @@ These are properties we enforce regardless of input:
 
 Before any code change:
 ```bash
-python scripts/eval_retrieval_quality.py --output eval/baseline_$(date +%Y%m%d).json
+python scripts/eval_labeled_retrieval.py --save-baseline
 ```
 
 ### 7.2 Diff Reporting
 
 After code change:
 ```bash
-python scripts/eval_retrieval_quality.py --output eval/current.json
-# Compare nDCG, recall, source diversity against baseline
+python scripts/eval_labeled_retrieval.py --baseline eval_runs/baseline.json
+# Prints regression diff; exits non-zero if thresholds breached
 ```
 
 ### 7.3 Veto Conditions
@@ -292,7 +292,7 @@ The system previously included Expected Calibration Error (ECE) and Brier score 
 | Job | Matrix | What It Does |
 |-----|--------|--------------|
 | **backend** | Python 3.11, 3.12 | Ruff lint + format check, pytest (1408 tests) |
-| **frontend** | Node 22 | ESLint (strict — no `\|\| true`), TypeScript check, `next build`, vitest (36 tests) |
+| **frontend** | Node 22 | ESLint (strict — no `\|\| true`), TypeScript check, `next build`, vitest (73 tests) |
 
 ### Pre-Merge Requirements
 
@@ -301,7 +301,7 @@ The system previously included Expected Calibration Error (ECE) and Brier score 
 - Frontend ESLint passes (strict, not soft-failed)
 - `next build` succeeds (catches real UI build regressions)
 - TypeScript type check passes (`tsc --noEmit`)
-- All 36 frontend tests pass
+- All 73 frontend tests pass
 - Eval data schema tests pass (minimum counts, no orphans, type consistency)
 
 ---
