@@ -97,9 +97,9 @@ _SKIP_NUMERICAL_CONTEXTS = re.compile(
     r"(?:Article|Art\.|Section|UNCLOS|paragraph|Chapter|Resolution)\s+\d",
     re.IGNORECASE,
 )
-# Citation reference patterns: [1], [src-001], footnote markers, etc.
+# Citation reference patterns: [1], [src-001], [chk-002], W77ede94db0, etc.
 _CITATION_ID_RE = re.compile(
-    r"\[\d+\]|\[src-[^\]]+\]|\[chk-[^\]]+\]|\bsrc-\d+\b|\bchk-\d+\b",
+    r"\[\d+\]|\[src-[^\]]+\]|\[chk-[^\]]+\]|\bsrc-\d+\b|\bchk-\d+\b|\bW[0-9a-f]{8,}\b",
     re.IGNORECASE,
 )
 

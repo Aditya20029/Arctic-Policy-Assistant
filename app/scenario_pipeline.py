@@ -281,12 +281,17 @@ async def run_scenario_pipeline(
       and jumps straight to compose.
     """
 
-    def _report(stage_name: str, detail: str | None = None):
-        """Report stage entry and check for cancellation."""
-        if cancel_check and cancel_check():
-            raise PipelineCancelled()
+    async def _report(stage_name: str, detail: str | None = None):
+        """Report stage entry and check for cancellation.
+
+        Offloads sync DB work to a thread so the event loop stays clean.
+        """
+        if cancel_check:
+            cancelled = await asyncio.to_thread(cancel_check)
+            if cancelled:
+                raise PipelineCancelled()
         if progress_callback:
-            progress_callback(stage_name, detail)
+            await asyncio.to_thread(progress_callback, stage_name, detail)
 
     cost = reset_tracker()
     t_start = time.time()
@@ -315,7 +320,7 @@ async def run_scenario_pipeline(
     )
 
     # ── Stage 0: Retrieve ──
-    _report("retrieve")
+    await _report("retrieve")
     t_ret = time.time()
     search_query = build_search_query(scenario_summary, actions)
     objectives, pack = await retrieve_scenario_evidence(
@@ -432,7 +437,7 @@ async def run_scenario_pipeline(
             logger.warning(f"  ├ Tier overlap detection failed: {e}")
 
     # ── Stage 1: Rerank ──
-    _report("rerank", f"{len(pack.chunks)} chunks")
+    await _report("rerank", f"{len(pack.chunks)} chunks")
     reranker_reasoning = []
     # Start stakeholder retrieval early (DB-only, fast) to overlap with LLM work
     stakeholders_task = asyncio.create_task(
@@ -538,7 +543,7 @@ async def run_scenario_pipeline(
         )
 
     if not _eval_resumed:
-        _report("evaluate", f"{len(objectives)} objectives")
+        await _report("evaluate", f"{len(objectives)} objectives")
         t_eval = time.time()
 
         # Evidence summarization (parallel per country)
@@ -930,7 +935,7 @@ async def run_scenario_pipeline(
     logger.info("  ├ Policy timelines: %s", _tl_summary)
 
     # ── Stage 3: Compose ──
-    _report("compose", f"{len(relevant_assessments)} assessments")
+    await _report("compose", f"{len(relevant_assessments)} assessments")
     t_compose = time.time()
     remaining_budget = max(45.0, SCENARIO_TIMEOUT_S - (t_compose - t_start))
 
@@ -1465,7 +1470,7 @@ async def run_scenario_pipeline(
     )
 
     # ── Stage 4: Analyze (risk scoring) ──
-    _report("analyze", f"{len(structured_conflicts)} conflicts, risk scoring")
+    await _report("analyze", f"{len(structured_conflicts)} conflicts, risk scoring")
     all_cross_impacts = report.get("cross_country_impacts", []) + [
         c.to_dict() for c in structured_conflicts
     ]
@@ -1508,10 +1513,10 @@ async def run_scenario_pipeline(
     normalize_agencies_batch(relevant_assessments)
 
     # ── Stage 5: Audit ──
-    _report("audit")
+    await _report("audit")
 
     # ── Stage 6: Finalize ──
-    _report("finalize")
+    await _report("finalize")
     all_cited, citation_details = collect_cited_sources(
         relevant_assessments,
         report,
