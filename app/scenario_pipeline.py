@@ -73,6 +73,8 @@ from app.checkpoint import (
     save_checkpoint as _save_checkpoint_sync,
     delete_checkpoint as _delete_checkpoint_sync,
     cleanup_old_checkpoints as _cleanup_checkpoints_sync,
+    load_checkpoint as _load_checkpoint_sync,
+    stage_gte,
 )
 from app.audit import log_run, build_metrics_json
 from app.job_manager import PipelineCancelled
@@ -100,8 +102,10 @@ logger = logging.getLogger(__name__)
 # event-loop thread causes db_pool's async-safety warning and risks
 # lock contention under concurrency.  These thin wrappers offload to
 # a worker thread.
-async def save_checkpoint(run_id: str, stage: str, state: dict) -> None:
-    await asyncio.to_thread(_save_checkpoint_sync, run_id, stage, state)
+async def save_checkpoint(
+    run_id: str, stage: str, state: dict, stage_data: dict | None = None
+) -> None:
+    await asyncio.to_thread(_save_checkpoint_sync, run_id, stage, state, stage_data)
 
 
 async def delete_checkpoint(run_id: str) -> None:
@@ -110,6 +114,10 @@ async def delete_checkpoint(run_id: str) -> None:
 
 async def cleanup_old_checkpoints() -> None:
     await asyncio.to_thread(_cleanup_checkpoints_sync)
+
+
+async def load_checkpoint(run_id: str) -> dict | None:
+    return await asyncio.to_thread(_load_checkpoint_sync, run_id)
 
 
 __all__ = [
@@ -255,6 +263,7 @@ async def run_scenario_pipeline(
     risk_profile: str = "balanced",
     progress_callback=None,
     cancel_check=None,
+    resume_checkpoint: dict | None = None,
 ) -> dict:
     """Run the full scenario evaluation pipeline: retrieve → rerank → eval → compose → risk.
 
@@ -264,6 +273,12 @@ async def run_scenario_pipeline(
     Optional job orchestration hooks:
       progress_callback(stage_name, detail) — called at each of the 7 stage boundaries
       cancel_check() → bool — checked at each boundary; raises PipelineCancelled if True
+
+    Resume support:
+      resume_checkpoint — checkpoint dict from a previous failed run. When the
+      checkpoint stage is >= "evaluated" and contains stored assessments, the
+      pipeline skips retrieve + rerank + evaluate (the most expensive stages)
+      and jumps straight to compose.
     """
 
     def _report(stage_name: str, detail: str | None = None):
@@ -477,133 +492,177 @@ async def run_scenario_pipeline(
             }
 
     # ── Stage 2: Evaluate ──
-    _report("evaluate", f"{len(objectives)} objectives")
-    t_eval = time.time()
+    # Resume fast-path: if checkpoint has cached assessments, skip the expensive
+    # evaluate stage entirely (saves 30-60s of LLM calls on retry).
+    _resume_stage = resume_checkpoint.get("stage") if resume_checkpoint else None
+    _resume_data = (
+        (resume_checkpoint.get("stage_data") or {}) if resume_checkpoint else {}
+    )
+    _eval_resumed = (
+        _resume_stage is not None
+        and stage_gte(_resume_stage, "evaluated")
+        and isinstance(_resume_data.get("assessments"), list)
+        and len(_resume_data["assessments"]) > 0
+    )
+
     valid_source_ids, combined_evidence, by_country = prepare_objectives_by_country(
         objectives, pack
     )
 
-    # Evidence summarization (parallel per country)
-    country_evidence_cache = {}
-    summarizer_reasoning = []
-    summarize_tasks = {}
-    for country in by_country:
-        ranked = rank_evidence_for_country(country, combined_evidence)
-        summarize_tasks[country] = asyncio.create_task(
-            summarize_evidence_for_country(
-                OPENAI_API_KEY, scenario_summary, country, ranked
+    if _eval_resumed:
+        all_assessments = _resume_data["assessments"]
+        relevant_assessments = [
+            a for a in all_assessments if a["verdict"] != "NOT_RELEVANT"
+        ]
+        _CONFLICT_MIN_CONFIDENCE = max(MIN_CONFIDENCE + 0.1, 0.5)
+        relevant_assessments = [
+            a
+            for a in relevant_assessments
+            if a["verdict"] == "INSUFFICIENT_EVIDENCE"
+            or (
+                a["verdict"] == "CONFLICT"
+                and a.get("confidence", 0) >= _CONFLICT_MIN_CONFIDENCE
             )
+            or (a["verdict"] != "CONFLICT" and a.get("confidence", 0) >= MIN_CONFIDENCE)
+        ]
+        evaluator_reasoning = []
+        summarizer_reasoning = []
+        assessments_backfilled_count = 0
+        logger.info(
+            "  ├ RESUME: restored %d assessments (%d relevant) from checkpoint — skipping evaluate",
+            len(all_assessments),
+            len(relevant_assessments),
         )
-    summarize_countries = list(summarize_tasks.keys())
-    summarize_results = await asyncio.gather(
-        *[
-            asyncio.wait_for(summarize_tasks[c], timeout=8.0)
-            for c in summarize_countries
-        ],
-        return_exceptions=True,
-    )
-    for country, result in zip(summarize_countries, summarize_results):
-        if isinstance(result, Exception):
-            logger.info(f"  ├ Summarization for {country}: skipped ({result})")
-            country_evidence_cache[country] = rank_evidence_for_country(
-                country, combined_evidence
+
+    if not _eval_resumed:
+        _report("evaluate", f"{len(objectives)} objectives")
+        t_eval = time.time()
+
+        # Evidence summarization (parallel per country)
+        country_evidence_cache = {}
+        summarizer_reasoning = []
+        summarize_tasks = {}
+        for country in by_country:
+            ranked = rank_evidence_for_country(country, combined_evidence)
+            summarize_tasks[country] = asyncio.create_task(
+                summarize_evidence_for_country(
+                    OPENAI_API_KEY, scenario_summary, country, ranked
+                )
             )
-        else:
-            chunks_list, reasoning_list = result
-            country_evidence_cache[country] = chunks_list
-            if reasoning_list:
-                summarizer_reasoning.extend(
-                    [f"[{country}] {r}" for r in reasoning_list]
+        summarize_countries = list(summarize_tasks.keys())
+        summarize_results = await asyncio.gather(
+            *[
+                asyncio.wait_for(summarize_tasks[c], timeout=8.0)
+                for c in summarize_countries
+            ],
+            return_exceptions=True,
+        )
+        for country, result in zip(summarize_countries, summarize_results):
+            if isinstance(result, Exception):
+                logger.info(f"  ├ Summarization for {country}: skipped ({result})")
+                country_evidence_cache[country] = rank_evidence_for_country(
+                    country, combined_evidence
+                )
+            else:
+                chunks_list, reasoning_list = result
+                country_evidence_cache[country] = chunks_list
+                if reasoning_list:
+                    summarizer_reasoning.extend(
+                        [f"[{country}] {r}" for r in reasoning_list]
+                    )
+
+        # Evaluate in batches — semaphore limits concurrency to avoid API rate-limit cascades
+        logger.info(
+            f"  ├ Eval config: batch_size={EVAL_BATCH_SIZE}, concurrency={EVAL_CONCURRENCY}, timeout={EVAL_TIMEOUT_S}s, countries={len(by_country)}"
+        )
+        eval_semaphore = asyncio.Semaphore(EVAL_CONCURRENCY)
+
+        async def _eval_with_timeout(batch, country_evidence, batch_label: str):
+            async with eval_semaphore:
+                try:
+                    return await asyncio.wait_for(
+                        evaluate_objectives(
+                            OPENAI_API_KEY,
+                            EVALUATOR_MODEL,
+                            scenario_summary,
+                            actions,
+                            batch,
+                            country_evidence[:15],
+                            valid_source_ids,
+                        ),
+                        timeout=EVAL_TIMEOUT_S,
+                    )
+                except Exception as e:
+                    logger.info(
+                        f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}"
+                    )
+                    # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch
+                    fallback = [
+                        {
+                            "objective_id": obj["objective_id"],
+                            "country": obj["country"],
+                            "agency": obj["agency"],
+                            "objective_text": obj["objective_text"],
+                            "verdict": "INSUFFICIENT_EVIDENCE",
+                            "confidence": 0.0,
+                            "evidence_quote": "",
+                            "citations": [],
+                            "reasoning": f"Evaluation timed out ({type(e).__name__}).",
+                        }
+                        for obj in batch
+                    ]
+                    return fallback, [], len(batch)
+
+        eval_tasks = []
+        for country, country_objs in by_country.items():
+            country_evidence = country_evidence_cache.get(
+                country, rank_evidence_for_country(country, combined_evidence)
+            )
+            for batch_start in range(0, len(country_objs), EVAL_BATCH_SIZE):
+                batch = country_objs[batch_start : batch_start + EVAL_BATCH_SIZE]
+                eval_tasks.append(
+                    _eval_with_timeout(
+                        batch, country_evidence, f"{country}/{batch_start}"
+                    )
                 )
 
-    # Evaluate in batches — semaphore limits concurrency to avoid API rate-limit cascades
-    logger.info(
-        f"  ├ Eval config: batch_size={EVAL_BATCH_SIZE}, concurrency={EVAL_CONCURRENCY}, timeout={EVAL_TIMEOUT_S}s, countries={len(by_country)}"
-    )
-    eval_semaphore = asyncio.Semaphore(EVAL_CONCURRENCY)
+        eval_results = await asyncio.gather(*eval_tasks)
 
-    async def _eval_with_timeout(batch, country_evidence, batch_label: str):
-        async with eval_semaphore:
-            try:
-                return await asyncio.wait_for(
-                    evaluate_objectives(
-                        OPENAI_API_KEY,
-                        EVALUATOR_MODEL,
-                        scenario_summary,
-                        actions,
-                        batch,
-                        country_evidence[:15],
-                        valid_source_ids,
-                    ),
-                    timeout=EVAL_TIMEOUT_S,
-                )
-            except Exception as e:
-                logger.info(f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}")
-                # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch
-                fallback = [
-                    {
-                        "objective_id": obj["objective_id"],
-                        "country": obj["country"],
-                        "agency": obj["agency"],
-                        "objective_text": obj["objective_text"],
-                        "verdict": "INSUFFICIENT_EVIDENCE",
-                        "confidence": 0.0,
-                        "evidence_quote": "",
-                        "citations": [],
-                        "reasoning": f"Evaluation timed out ({type(e).__name__}).",
-                    }
-                    for obj in batch
-                ]
-                return fallback, [], len(batch)
+        all_assessments = []
+        evaluator_reasoning = []
+        assessments_backfilled_count = 0
+        for res in eval_results:
+            if isinstance(res, Exception):
+                logger.warning(f"  ├ Eval batch failed: {res}")
+                continue
+            assessments_batch, reasoning_batch, batch_backfilled = res
+            all_assessments.extend(assessments_batch)
+            evaluator_reasoning.extend(reasoning_batch)
+            assessments_backfilled_count += batch_backfilled
 
-    eval_tasks = []
-    for country, country_objs in by_country.items():
-        country_evidence = country_evidence_cache.get(
-            country, rank_evidence_for_country(country, combined_evidence)
-        )
-        for batch_start in range(0, len(country_objs), EVAL_BATCH_SIZE):
-            batch = country_objs[batch_start : batch_start + EVAL_BATCH_SIZE]
-            eval_tasks.append(
-                _eval_with_timeout(batch, country_evidence, f"{country}/{batch_start}")
+        relevant_assessments = [
+            a for a in all_assessments if a["verdict"] != "NOT_RELEVANT"
+        ]
+        before_thresh = len(relevant_assessments)
+
+        # Asymmetric confidence thresholds:
+        # CONFLICT verdicts need higher bar (false CONFLICT = bad for JAG officers)
+        _CONFLICT_MIN_CONFIDENCE = max(MIN_CONFIDENCE + 0.1, 0.5)
+
+        relevant_assessments = [
+            a
+            for a in relevant_assessments
+            if a["verdict"] == "INSUFFICIENT_EVIDENCE"
+            or (
+                a["verdict"] == "CONFLICT"
+                and a.get("confidence", 0) >= _CONFLICT_MIN_CONFIDENCE
             )
-
-    eval_results = await asyncio.gather(*eval_tasks)
-
-    all_assessments = []
-    evaluator_reasoning = []
-    assessments_backfilled_count = 0
-    for res in eval_results:
-        if isinstance(res, Exception):
-            logger.warning(f"  ├ Eval batch failed: {res}")
-            continue
-        assessments_batch, reasoning_batch, batch_backfilled = res
-        all_assessments.extend(assessments_batch)
-        evaluator_reasoning.extend(reasoning_batch)
-        assessments_backfilled_count += batch_backfilled
-
-    relevant_assessments = [
-        a for a in all_assessments if a["verdict"] != "NOT_RELEVANT"
-    ]
-    before_thresh = len(relevant_assessments)
-
-    # Asymmetric confidence thresholds:
-    # CONFLICT verdicts need higher bar (false CONFLICT = bad for JAG officers)
-    _CONFLICT_MIN_CONFIDENCE = max(MIN_CONFIDENCE + 0.1, 0.5)
-
-    relevant_assessments = [
-        a
-        for a in relevant_assessments
-        if a["verdict"] == "INSUFFICIENT_EVIDENCE"
-        or (
-            a["verdict"] == "CONFLICT"
-            and a.get("confidence", 0) >= _CONFLICT_MIN_CONFIDENCE
+            or (a["verdict"] != "CONFLICT" and a.get("confidence", 0) >= MIN_CONFIDENCE)
+        ]
+        filtered_by_conf = before_thresh - len(relevant_assessments)
+        logger.info(
+            f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} filtered  ({time.time() - t_eval:.2f}s)"
         )
-        or (a["verdict"] != "CONFLICT" and a.get("confidence", 0) >= MIN_CONFIDENCE)
-    ]
-    filtered_by_conf = before_thresh - len(relevant_assessments)
-    logger.info(
-        f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} filtered  ({time.time() - t_eval:.2f}s)"
-    )
 
     await save_checkpoint(
         run_id,
@@ -615,6 +674,11 @@ async def run_scenario_pipeline(
             "countries": countries,
             "assessments_total": len(all_assessments),
             "relevant": len(relevant_assessments),
+        },
+        stage_data={
+            "assessments": all_assessments,
+            "chunk_ids": sorted({c.chunk_id for c in pack.chunks}),
+            "source_ids": sorted({s.source_id for s in pack.sources}),
         },
     )
 

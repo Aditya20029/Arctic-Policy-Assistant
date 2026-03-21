@@ -1,9 +1,12 @@
 import asyncio
+import hashlib
 import hmac
+import json
 import os
 import logging
 import threading
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 
 import uuid
@@ -88,6 +91,11 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(message)s",
 )
 logger = logging.getLogger(__name__)
+
+# ── Chat response cache (lightweight, in-memory, TTL-based) ──
+_chat_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
+_CHAT_CACHE_TTL_S = 900.0  # 15 minutes
+_CHAT_CACHE_MAX = 128
 
 
 # ── Shared state (extracted to main_shared to avoid circular imports) ──
@@ -632,6 +640,29 @@ async def chat(req: ChatRequest):
         raise HTTPException(400, "Empty question.")
 
     logger.info(f"▶ CHAT  q={question[:80]}...  web={req.use_web}")
+
+    # ── Chat response cache (lightweight, in-memory) ──
+    _chat_cache_key = hashlib.sha256(
+        f"{question.lower()}:{req.use_web}:{','.join(sorted(req.country_filter or []))}".encode()
+    ).hexdigest()[:24]
+    _cached_chat = _chat_response_cache.get(_chat_cache_key)
+    if _cached_chat:
+        _age = time.time() - _cached_chat[0]
+        if _age < _CHAT_CACHE_TTL_S:
+            logger.info(
+                "  └ Chat cache HIT  age=%.0fs  (%dms)",
+                _age,
+                round((time.time() - t_start) * 1000),
+            )
+            cached_resp = json.loads(_cached_chat[1])
+            cached_resp.setdefault("diagnostics", {})["cached"] = True
+            cached_resp["diagnostics"]["total_ms"] = round(
+                (time.time() - t_start) * 1000
+            )
+            return cached_resp
+        else:
+            del _chat_response_cache[_chat_cache_key]
+
     allowlist = load_allowlist_domains()
 
     # ── Job 0: build retrieval plan (classification + routing, cached LLM call) ──
@@ -783,14 +814,31 @@ async def chat(req: ChatRequest):
 
     pack = curated_pack
 
-    # Always merge web results — more evidence = better accuracy
+    # Merge web results with dilution guard — suppress web evidence when curated
+    # tier-1 density is strong and web would dilute it significantly.
     if web_task:
         try:
             web_pack = await web_task
-            pack = merge_packs(curated_pack, web_pack)
-            logger.info(
-                f"  ├ Web: {len(web_pack.chunks)} chunks merged  ({time.time() - t_ret:.2f}s)"
-            )
+            merged = merge_packs(curated_pack, web_pack)
+
+            # Dilution guard (same logic as scenario retriever)
+            from app.pipeline.retrieval import _tier1_density
+
+            curated_density = _tier1_density(curated_pack)
+            merged_density = _tier1_density(merged)
+            dilution = curated_density - merged_density
+            if curated_density >= 0.5 and dilution > 0.20:
+                logger.info(
+                    "  ├ Web: suppressed (tier-1 density %.2f→%.2f, dilution %.2f)",
+                    curated_density,
+                    merged_density,
+                    dilution,
+                )
+            else:
+                pack = merged
+                logger.info(
+                    f"  ├ Web: {len(web_pack.chunks)} chunks merged  ({time.time() - t_ret:.2f}s)"
+                )
         except Exception as e:
             logger.info(f"  ├ Web: failed ({e})")
     else:
@@ -1369,7 +1417,7 @@ async def chat(req: ChatRequest):
         if "temporal_issues" not in provenance_result:
             provenance_result["temporal_issues"] = det_temp
 
-    return {
+    chat_response = {
         **draft,
         "citation_details": render_citation_details(pack, cited_ids),
         "claim_groundings": provenance_result.get("claim_groundings", []),
@@ -1392,6 +1440,18 @@ async def chat(req: ChatRequest):
             "request_id": _request_id_var.get(""),
         },
     }
+
+    # Cache successful responses
+    if draft.get("status") == "ok":
+        try:
+            _chat_resp_json = json.dumps(chat_response, default=str)
+            while len(_chat_response_cache) >= _CHAT_CACHE_MAX:
+                _chat_response_cache.popitem(last=False)
+            _chat_response_cache[_chat_cache_key] = (time.time(), _chat_resp_json)
+        except Exception:
+            pass  # cache store is best-effort
+
+    return chat_response
 
 
 # ═══════════════════════════════════════════════════════════════════════

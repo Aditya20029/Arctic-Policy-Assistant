@@ -371,6 +371,9 @@ class JobManager:
         self._subscribers: dict[str, list[asyncio.Queue]] = {}
         self._lock = asyncio.Lock()
         self._max_concurrent = max_concurrent
+        # Semaphore enforces actual backpressure — jobs beyond the limit
+        # wait in PENDING state until a slot opens.
+        self._semaphore = asyncio.Semaphore(max_concurrent)
         # In-memory status cache (300ms debounce)
         self._status_cache: dict[str, tuple[float, dict]] = {}
         self._status_cache_ttl = 0.3  # 300ms
@@ -425,7 +428,27 @@ class JobManager:
         pipeline_coro_factory: Callable[..., Coroutine],
         kwargs: dict,
     ) -> None:
-        """Execute the pipeline and update job state at each stage boundary."""
+        """Execute the pipeline and update job state at each stage boundary.
+
+        Acquires the concurrency semaphore before running — if all slots are
+        occupied, the job waits in PENDING state until a slot opens.  This
+        prevents API rate-limit cascades and SQLite lock contention under
+        parallel load.
+        """
+        # Wait for a concurrency slot (backpressure)
+        await self._semaphore.acquire()
+        try:
+            await self._run_job_inner(job_id, pipeline_coro_factory, kwargs)
+        finally:
+            self._semaphore.release()
+
+    async def _run_job_inner(
+        self,
+        job_id: str,
+        pipeline_coro_factory: Callable[..., Coroutine],
+        kwargs: dict,
+    ) -> None:
+        """Inner pipeline execution (called after semaphore is acquired)."""
         now = time.time()
         await asyncio.to_thread(
             _update_job,
@@ -680,6 +703,24 @@ class JobManager:
                 log.warning("retry_job: could not parse kwargs_json for %s", job_id)
         # Explicit kwargs override stored values
         merged_kwargs = {**stored_kwargs, **pipeline_kwargs}
+
+        # Load checkpoint from the failed run for resume support.
+        # The pipeline's run_id is in stored_kwargs; use it to find the checkpoint.
+        _old_run_id = stored_kwargs.get("run_id")
+        if _old_run_id:
+            try:
+                from app.checkpoint import load_checkpoint
+
+                ckpt = load_checkpoint(_old_run_id)
+                if ckpt and ckpt.get("stage_data"):
+                    merged_kwargs["resume_checkpoint"] = ckpt
+                    log.info(
+                        "retry_job: loaded checkpoint stage=%s for run=%s",
+                        ckpt.get("stage"),
+                        _old_run_id,
+                    )
+            except Exception as e:
+                log.warning("retry_job: checkpoint load failed: %s", e)
 
         await asyncio.to_thread(
             _append_event,

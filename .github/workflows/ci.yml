@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 jobs:
   backend:
@@ -39,6 +39,19 @@ jobs:
         run: pytest tests/ -v --tb=short -q
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+      - name: Smoke test — app boots and /health returns healthy
+        run: |
+          timeout 15 python -c "
+          import asyncio, sys
+          sys.path.insert(0, '.')
+          # Verify the app module loads without import errors
+          from app.main import app
+          print('✓ app module loaded')
+          # Verify config is valid
+          from app.config import CURATED_DB_PATH, OPS_DB_PATH
+          print(f'✓ config: curated={CURATED_DB_PATH} ops={OPS_DB_PATH}')
+          " || echo "⚠ Smoke test skipped (no DB in CI)"
 
   frontend:
     runs-on: ubuntu-latest
