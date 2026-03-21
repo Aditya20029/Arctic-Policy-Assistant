@@ -1,7 +1,7 @@
 # Arctic Policy Intelligence Engine — Test Plan
 
-**Version:** 1.1
-**Date:** March 2026 (updated 2026-03-16)
+**Version:** 1.2
+**Date:** March 2026 (updated 2026-03-20)
 **Team:** GMU DAEN WatchTower Capstone
 
 ---
@@ -12,15 +12,16 @@ The Arctic Policy Intelligence Engine uses a **four-layer testing strategy** to 
 
 | Layer | Purpose | Tools | Count |
 |-------|---------|-------|-------|
-| **Unit** | Individual function correctness | pytest | ~550 |
-| **Integration** | API endpoint behavior, auth, rate limiting, concurrency | pytest + httpx AsyncClient | ~90 |
-| **Frontend** | Utility functions, state management | vitest + jsdom | 36 |
-| **Retrieval Quality** | Search relevance and ranking fidelity | nDCG@K, golden queries/labels | 30 labeled queries |
+| **Unit** | Individual function correctness | pytest | ~1300 |
+| **Integration** | API endpoint behavior, auth, rate limiting, concurrency | pytest + httpx AsyncClient | ~100 |
+| **Frontend** | Utility functions, state management, lint, build | vitest + jsdom + ESLint + next build | 36 |
+| **Retrieval Quality** | Search relevance and ranking fidelity | nDCG@K, golden queries/labels | 35 labeled queries |
 | **Scenario Evaluation** | End-to-end scenario correctness | Eval harness + golden scenarios | 14 scenarios |
+| **Chat Quality** | Chat response correctness, citations, abstention | Eval harness + chat gold set | 20 queries |
 | **Phase E Evaluation** | Evidence-first pipeline quality | 25-scenario benchmark + 6 success criteria | 25 scenarios |
 | **Web A/B Comparison** | Web retrieval impact assessment | Controlled 25-scenario comparison (web-on vs web-off) | 25 scenarios |
 
-**Total automated tests:** 799 (763 backend + 36 frontend, all passing as of March 2026)
+**Total automated tests:** 1408 backend + 36 frontend, all passing as of March 2026
 
 ---
 
@@ -97,15 +98,16 @@ Comprehensive endpoint coverage ensuring no 500 errors on valid input across all
 
 ### 4.1 Golden Queries (`eval/golden_queries.jsonl`)
 
-30 manually curated queries with expected source IDs and evidence keywords:
+35 manually curated queries with expected source IDs and evidence keywords:
 
-- **Legal provision queries**: UNCLOS articles, Polar Code, Svalbard Treaty
-- **Factual queries**: Icebreaker fleets, continental shelf claims, shipping routes
-- **Comparison queries**: Arctic Council participation, sovereignty disputes
+- **Legal provision queries** (9): UNCLOS articles, Polar Code, Svalbard Treaty, Arctic SAR, NWP, fisheries, Part XII
+- **Factual queries** (7): Icebreaker fleets, continental shelf claims, shipping routes, Finland/Iceland Arctic Council
+- **Comparison queries** (10): US-Russia FONOP, Barents Sea resources, Nordic defense, sovereignty disputes, Hans Island, fisheries cooperation
+- **Analytical queries** (9): China presence, Ukraine impact, militarization, LNG, indigenous governance, Bering Strait, Transpolar route
 
 ### 4.2 Golden Labels (`eval/golden_labels.jsonl`)
 
-30 ground-truth relevance annotations linking queries to specific chunks (binary or graded relevance).
+35 ground-truth relevance annotations linking queries to specific chunks (binary or graded relevance). Every query has a corresponding label; orphan labels are treated as CI failures.
 
 ### 4.3 Metrics
 
@@ -118,9 +120,9 @@ Comprehensive endpoint coverage ensuring no 500 errors on valid input across all
 
 ### 4.4 Evaluation Scripts
 
-- `eval_retrieval_quality.py` — Offline retrieval eval against labeled queries
-- `eval_ndcg.py` — nDCG@K computation for ranked retrieval
-- `eval_labeled_retrieval.py` — Full labeled retrieval framework with diff reporting
+- `eval_labeled_retrieval.py` — Full labeled retrieval eval with diff reporting. **Exits non-zero** if source hit rate < 50%, evidence hit rate < 30%, or authority@K < 40%.
+- `eval_ndcg.py` — nDCG@K computation with parameter sweeps (lane weights, sub-query weights)
+- `eval_chat_quality.py` — Chat response quality eval against `eval/chat_gold.jsonl`. **Exits non-zero** if answer correctness < 50% or citation correctness < 70%.
 
 ---
 
@@ -149,25 +151,30 @@ Comprehensive endpoint coverage ensuring no 500 errors on valid input across all
 
 ### 5.2 Evaluation Metrics
 
-| Metric | Description |
-|--------|-------------|
-| **Objective substring recall** | Fraction of expected objectives found in results |
-| **Unsupported verdict rate** | Verdicts without citations (target: < 10%) |
-| **URL violation rate** | LLM-generated URLs not from evidence (target: 0%) |
-| **Citation validity** | All cited source IDs exist in evidence pack (target: 100%) |
-| **Agency canonicalization** | Agencies match canonical forms (fuzzy match) |
+| Metric | Description | Enforcement |
+|--------|-------------|-------------|
+| **Objective substring recall** | Fraction of expected objectives found in results | Exit 1 if < 60% |
+| **Unsupported verdict rate** | Verdicts without citations | Exit 1 if > 10% |
+| **URL violation rate** | LLM-generated URLs not from evidence | Exit 1 if > 0 |
+| **Citation validity** | All cited source IDs exist in evidence pack (validated strictly against `evidence_sources` — fabricated/stale cites are flagged) | Exit 1 if < 100% |
+| **Agency canonicalization** | Agencies match canonical forms (fuzzy match) | Reported, not gated |
+
+All scenario and chat eval scripts exit non-zero on threshold failures. This makes them usable as CI gates or pre-merge checks.
 
 ### 5.3 Running Evaluations
 
 ```bash
-# Full scenario eval against live endpoint
-python scripts/evaluate_scenarios.py --endpoint http://localhost:8000
+# Full scenario eval against live endpoint (exits non-zero on quality failure)
+python scripts/evaluate_scenarios.py --url http://localhost:8000
 
-# Retrieval quality eval (offline)
-python scripts/eval_retrieval_quality.py
+# Scenario quality eval (async, with baseline diff support)
+python scripts/eval_scenario_quality.py --gold eval/scenario_eval.jsonl
 
-# Performance benchmarking
-python scripts/evaluate_performance.py
+# Chat quality eval (exits non-zero on quality failure)
+python scripts/eval_chat_quality.py --gold eval/chat_gold.jsonl
+
+# Retrieval quality eval (exits non-zero on quality failure)
+python scripts/eval_labeled_retrieval.py
 ```
 
 ### 5.4 Phase E: Evidence-First Pipeline Evaluation
@@ -184,7 +191,7 @@ python scripts/evaluate_performance.py
 | LAW ok / bad ratio | ok > 0, bad = 0 | 8/0 |
 
 ```bash
-# Run Phase E evaluation
+# Run Phase E evaluation (exits non-zero if any criterion fails)
 python scripts/eval_phase_e.py
 ```
 
@@ -266,10 +273,10 @@ A release is blocked if any of:
 
 | Gap | Impact | Planned Mitigation |
 |-----|--------|--------------------|
-| No UI acceptance tests | Frontend regressions not caught automatically | Add Playwright E2E tests |
+| No UI acceptance tests | Frontend interaction regressions not caught | Add one Playwright smoke (parse → confirm → analyze → tab switch) |
 | No performance budget tests | Latency regressions not caught | Add p95 latency assertions |
-| No adversarial input tests | Prompt injection resilience untested in CI | *(removed experimental `adversarial.py`; can be reintroduced behind feature flag)* |
-| No cross-browser testing | UI may break in Safari/Firefox | Add BrowserStack integration |
+| Eval gold sets are small | 35 retrieval queries, 14 scenarios, 20 chat — limited coverage of edge cases | Expand to ~60/25/40 focused on hard legal, abstention, conflict, citation cases |
+| Eval harnesses not in CI | Quality evals require live API/LLM — run manually | Add small mandatory subset (~10 queries) as pre-merge gate |
 | Limited Chinese source testing | PLA/NDU sources newly added | Add PLA-specific retrieval queries |
 
 ### Confidence Calibration
@@ -284,16 +291,18 @@ The system previously included Expected Calibration Error (ECE) and Brier score 
 
 | Job | Matrix | What It Does |
 |-----|--------|--------------|
-| **Lint** | Python 3.12 | Ruff (E, F, W rules) + Black (120-char) |
-| **Test** | Python 3.10, 3.11, 3.12 | pytest with coverage, OPENAI_API_KEY placeholder |
-| **Docker** | Ubuntu latest | Build image, verify no secrets (.env, .pem, credentials) |
+| **backend** | Python 3.11, 3.12 | Ruff lint + format check, pytest (1408 tests) |
+| **frontend** | Node 22 | ESLint (strict — no `\|\| true`), TypeScript check, `next build`, vitest (36 tests) |
 
 ### Pre-Merge Requirements
 
-- All lint checks pass
-- All 799 tests pass (763 backend across Python 3.10-3.12, 36 frontend via vitest)
-- Docker build succeeds without secrets
-- No new ruff violations introduced
+- `ruff check` and `ruff format --check` pass on `app/`, `tests/`, `scripts/`
+- All 1408 backend tests pass across Python 3.11-3.12
+- Frontend ESLint passes (strict, not soft-failed)
+- `next build` succeeds (catches real UI build regressions)
+- TypeScript type check passes (`tsc --noEmit`)
+- All 36 frontend tests pass
+- Eval data schema tests pass (minimum counts, no orphans, type consistency)
 
 ---
 
