@@ -12,6 +12,10 @@ from unittest.mock import patch
 
 # Let retrieval/pipeline fail loudly on programming bugs during tests
 os.environ["TESTING"] = "1"
+# Prevent ambient .env from leaking telemetry into test runs
+os.environ.pop("LANGFUSE_SECRET_KEY", None)
+os.environ.pop("LANGFUSE_PUBLIC_KEY", None)
+os.environ.pop("LANGFUSE_HOST", None)
 
 import pytest
 import pytest_asyncio

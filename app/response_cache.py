@@ -1,15 +1,17 @@
 """Thread-safe, TTL-based response cache for scenario analysis results.
 
-Cache key is SHA-256 of (scenario_text, sorted countries, use_web).
-Avoids redundant 21+ LLM calls when the same scenario is re-submitted.
+Cache key delegates to ``cache_keys.make_cache_key`` — the single source of
+truth for request signatures.  This ensures the response cache, job dedup,
+and any future consumers all share the same key space.
 """
 
-import hashlib
 import json
 import logging
 import threading
 import time
 from collections import OrderedDict
+
+from app.cache_keys import make_cache_key
 
 log = logging.getLogger(__name__)
 
@@ -30,28 +32,19 @@ def configure(max_entries: int = 64, ttl_seconds: float = 1800.0):
     _TTL_SECONDS = ttl_seconds
 
 
-def _make_key(
-    scenario_text: str,
-    countries: list[str],
-    use_web: bool,
-    include_evidence: bool = False,
-) -> str:
-    """Deterministic cache key from request parameters.
+def _get_corpus_version() -> int:
+    """Best-effort corpus version for cache key (0 if unavailable)."""
+    try:
+        from app.config import CURATED_DB_PATH
+        import os
 
-    All output-affecting flags must be included so that different response
-    shapes never share a cache key.
-    """
-    # Normalize: strip, lowercase, sort countries for order-independence
-    payload = json.dumps(
-        {
-            "text": scenario_text.strip().lower(),
-            "countries": sorted(c.strip().lower() for c in countries),
-            "web": use_web,
-            "evidence": include_evidence,
-        },
-        sort_keys=True,
-    )
-    return hashlib.sha256(payload.encode()).hexdigest()[:24]
+        return (
+            int(os.path.getmtime(CURATED_DB_PATH))
+            if os.path.exists(CURATED_DB_PATH)
+            else 0
+        )
+    except Exception:
+        return 0
 
 
 def get(
@@ -59,13 +52,17 @@ def get(
     countries: list[str],
     use_web: bool,
     include_evidence: bool = False,
+    risk_profile: str = "balanced",
 ) -> dict | None:
-    """Return cached response or None. Thread-safe.
-
-    Uses JSON round-trip instead of copy.deepcopy for isolation — significantly
-    faster for the 100-500KB response dicts typical here.
-    """
-    key = _make_key(scenario_text, countries, use_web, include_evidence)
+    """Return cached response or None. Thread-safe."""
+    key = make_cache_key(
+        scenario_text=scenario_text,
+        countries=countries,
+        use_web=use_web,
+        risk_profile=risk_profile,
+        corpus_version=_get_corpus_version(),
+        include_evidence=include_evidence,
+    )
     now = time.time()
     with _lock:
         if key not in _cache:
@@ -88,9 +85,17 @@ def put(
     use_web: bool,
     response: dict,
     include_evidence: bool = False,
+    risk_profile: str = "balanced",
 ):
     """Store a response. Evicts oldest if full. Thread-safe."""
-    key = _make_key(scenario_text, countries, use_web, include_evidence)
+    key = make_cache_key(
+        scenario_text=scenario_text,
+        countries=countries,
+        use_web=use_web,
+        risk_profile=risk_profile,
+        corpus_version=_get_corpus_version(),
+        include_evidence=include_evidence,
+    )
     now = time.time()
     # Serialize outside lock to minimize contention
     response_json = json.dumps(response, default=str)

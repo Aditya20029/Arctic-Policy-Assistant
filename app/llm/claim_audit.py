@@ -92,9 +92,14 @@ _NUMERICAL_CLAIM_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Numbers that are too generic to validate (article numbers, years, etc.)
+# Numbers that are too generic to validate (article numbers, years, citations, etc.)
 _SKIP_NUMERICAL_CONTEXTS = re.compile(
     r"(?:Article|Art\.|Section|UNCLOS|paragraph|Chapter|Resolution)\s+\d",
+    re.IGNORECASE,
+)
+# Citation reference patterns: [1], [src-001], footnote markers, etc.
+_CITATION_ID_RE = re.compile(
+    r"\[\d+\]|\[src-[^\]]+\]|\[chk-[^\]]+\]|\bsrc-\d+\b|\bchk-\d+\b",
     re.IGNORECASE,
 )
 
@@ -117,6 +122,10 @@ def validate_numerical_claims(
         start = max(0, match.start() - 30)
         preceding = report_text[start : match.start()]
         if _SKIP_NUMERICAL_CONTEXTS.search(preceding + context):
+            continue
+        # Skip citation IDs (e.g., [1], [src-001], chk-002)
+        surround = report_text[max(0, match.start() - 5) : match.end() + 5]
+        if _CITATION_ID_RE.search(surround):
             continue
 
         # Check if this number appears anywhere in evidence

@@ -363,7 +363,16 @@ export interface HealthResponse {
 }
 
 export async function checkHealth(): Promise<HealthResponse> {
-  const r = await fetch(`${API_BASE}/health`);
+  // Use the authenticated detail endpoint for full diagnostics.
+  // Falls back to the public /health liveness probe if auth fails.
+  const r = await fetch(`${API_BASE}/health/detail`, { headers: getHeaders() });
+  if (r.status === 401 || r.status === 403) {
+    // No API key or wrong key — fall back to public liveness
+    const fallback = await fetch(`${API_BASE}/health`);
+    const { data, jsonOk } = await safeJson(fallback);
+    if (!fallback.ok || !jsonOk) throw new Error(`Health check failed: ${fallback.status}`);
+    return data;
+  }
   const { data, jsonOk } = await safeJson(r);
   if (!r.ok || !jsonOk) throw new Error(`Health check failed: ${r.status}`);
   return data;

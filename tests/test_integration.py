@@ -27,8 +27,10 @@ class TestHealth:
         data = resp.json()
         assert data["status"] in ("healthy", "degraded")
 
-    async def test_health_includes_db_stats(self, client: httpx.AsyncClient):
-        resp = await client.get("/health")
+    async def test_health_includes_db_stats(
+        self, client: httpx.AsyncClient, auth_headers
+    ):
+        resp = await client.get("/health/detail", headers=auth_headers)
         data = resp.json()
         # The test DB has seed data
         assert "curated_chunks" in data

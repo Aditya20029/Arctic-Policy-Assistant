@@ -192,10 +192,12 @@ def _insert_job(
     ``kwargs_json`` stores the pipeline kwargs so that retry can reconstruct
     the original inputs without the caller re-supplying them.
     """
+    # Lazy schema migrations — ensures columns exist before first insert
+    _ensure_stage_results_column()
+    _ensure_kwargs_json_column()
+
     now = time.time()
     con = _get_ops_con()
-    # stage_results_json is nullable — added for checkpoint support.
-    # Schema migration: column added nullable, existing jobs unaffected.
     con.execute(
         """INSERT INTO jobs
            (job_id, status, request_hash, cancel_requested,

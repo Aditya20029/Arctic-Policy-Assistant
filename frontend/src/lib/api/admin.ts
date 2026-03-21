@@ -33,14 +33,14 @@ export interface CorpusSummaryResponse {
 export async function fetchDataStatus(): Promise<DataStatusResponse> {
   const r = await fetch(`${API_BASE}/admin/data-status`, { headers: getHeaders() });
   const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) return { status: "error" };
+  if (!r.ok || !jsonOk) throw new Error(`data-status failed: ${r.status} ${data?.detail || ""}`);
   return data;
 }
 
 export async function fetchFeedbackSummary(): Promise<FeedbackSummaryResponse> {
   const r = await fetch(`${API_BASE}/feedback/summary`, { headers: getHeaders() });
   const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) return { total: 0, avg_rating: 0, by_endpoint: {} };
+  if (!r.ok || !jsonOk) throw new Error(`feedback-summary failed: ${r.status} ${data?.detail || ""}`);
   return data;
 }
 

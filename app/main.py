@@ -97,6 +97,32 @@ _chat_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
 _CHAT_CACHE_TTL_S = 900.0  # 15 minutes
 _CHAT_CACHE_MAX = 128
 
+# ── Job manager singleton — used by scenario endpoints for backpressure/dedupe ──
+from app.job_manager import JobManager
+
+_job_manager = JobManager()
+
+
+async def _wait_for_job_result(job_id: str, poll_interval: float = 0.5) -> dict:
+    """Poll until a job completes or fails, then return its result.
+
+    Raises RuntimeError if the job fails (so the caller can translate to HTTP 500).
+    """
+    while True:
+        snapshot = await _job_manager.get_status(job_id)
+        if snapshot is None:
+            raise RuntimeError(f"Job {job_id} not found")
+        status = snapshot.get("status")
+        if status == "completed":
+            result = await _job_manager.get_result(job_id)
+            if result is not None:
+                return result
+            raise RuntimeError(f"Job {job_id} completed but result is None")
+        if status in ("failed", "cancelled"):
+            error = snapshot.get("error", "Unknown error")
+            raise RuntimeError(f"Job {job_id} {status}: {error}")
+        await asyncio.sleep(poll_interval)
+
 
 # ── Shared state (extracted to main_shared to avoid circular imports) ──
 from app.main_shared import (
@@ -402,6 +428,26 @@ async def version():
 
 @app.get("/health")
 async def health():
+    """Public liveness probe — returns status only, no sensitive diagnostics.
+
+    Use ``/health/detail`` (authenticated) for model IDs, key state, and corpus counts.
+    """
+    info: dict = {"status": "healthy"}
+
+    # Degrade status if critical dependencies are missing
+    if not (OPENAI_API_KEY and OPENAI_API_KEY.startswith("sk-")):
+        info["status"] = "degraded"
+
+    return info
+
+
+@app.get("/health/detail")
+async def health_detail():
+    """Authenticated health endpoint with full diagnostics.
+
+    Returns model IDs, key state, corpus counts, and ingestion metadata.
+    Protected by the same API key as other endpoints.
+    """
     info = {
         "status": "healthy",
         "answer_model": ANSWER_MODEL,
@@ -409,7 +455,6 @@ async def health():
         "demo_mode": DEMO_MODE,
     }
 
-    # Basic API key format check (no API call — just validates presence and prefix)
     if OPENAI_API_KEY and OPENAI_API_KEY.startswith("sk-"):
         info["openai_key"] = "configured"
     else:
@@ -671,7 +716,7 @@ async def chat(req: ChatRequest):
     try:
         plan = await asyncio.wait_for(
             asyncio.to_thread(build_retrieval_plan, question, CURATED_MAX_CHUNKS),
-            timeout=2.0,
+            timeout=4.0,  # Was 2s — too tight for cold LLM calls, causes duplicate work
         )
     except Exception as e:
         logger.warning("  ├ Retrieval plan failed (non-fatal): %s", e)
@@ -1273,8 +1318,14 @@ async def chat(req: ChatRequest):
                     timeout=VERIFY_TIMEOUT_S,
                 )
             except Exception as e:
-                logger.warning(f"  ├ Escalation verifier failed: {e} — assuming ok")
-                verdict = {"ok": True, "issues": []}
+                # Fail closed: keep verdict from before escalation (which had
+                # ok=False + HIGH severity issues).  Forcing ok=True here would
+                # serve an unverified escalated answer — wrong for legal analysis.
+                logger.warning(
+                    "  ├ Escalation verifier failed: %s — keeping pre-escalation verdict (ok=%s)",
+                    e,
+                    verdict.get("ok"),
+                )
             logger.info(
                 f"  ├ Escalation verify: ok={verdict.get('ok')}  ({time.time() - t_esc:.2f}s)"
             )
@@ -1375,6 +1426,9 @@ async def chat(req: ChatRequest):
         )
 
     # ── Job 4: Provenance chain (post-composition, non-blocking) ──
+    # Cap cited_ids to limit provenance work — prevents timeouts on verbose answers
+    _MAX_PROVENANCE_CITATIONS = 8
+    provenance_cited_ids = cited_ids[:_MAX_PROVENANCE_CITATIONS]
     provenance_result: dict = {}
     provenance_status = "skipped_budget"
     elapsed_prov = time.time() - t_start
@@ -1386,7 +1440,7 @@ async def chat(req: ChatRequest):
                 run_chat_provenance(
                     OPENAI_API_KEY,
                     draft.get("answer", ""),
-                    cited_ids,
+                    provenance_cited_ids,
                     pack,
                     model=VERIFY_MODEL,
                 ),
@@ -1696,27 +1750,50 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         f"▶ SCENARIO CONFIRM  run={run_id}  countries={countries}  actions={len(actions)}  web={_use_web}"
     )
 
+    from app.cache_keys import make_cache_key
+
+    pipeline_kwargs = dict(
+        scenario_text=scenario_text,
+        scenario_summary=scenario_summary,
+        actions=actions,
+        countries=countries,
+        use_web=_use_web,
+        include_evidence=req.include_evidence,
+        run_id=run_id,
+        parser_reasoning=parser_reasoning,
+        parse_ms=original_parse_ms,
+        endpoint_name="scenario_interactive",
+        risk_profile=req.risk_profile,
+    )
+
+    request_hash = make_cache_key(
+        scenario_text=scenario_text,
+        countries=countries,
+        use_web=_use_web,
+        risk_profile=req.risk_profile,
+        corpus_version=0,
+        include_evidence=req.include_evidence,
+    )
+    job_id, deduped = await _job_manager.submit(
+        request_hash, run_scenario_pipeline, **pipeline_kwargs
+    )
+    if deduped:
+        result = await _job_manager.get_result(job_id)
+        if result:
+            logger.info("  └ Deduped to job %s — returning existing result", job_id)
+            result["mode"] = "interactive"
+            return result
+
     try:
         response = await asyncio.wait_for(
-            run_scenario_pipeline(
-                scenario_text=scenario_text,
-                scenario_summary=scenario_summary,
-                actions=actions,
-                countries=countries,
-                use_web=_use_web,
-                include_evidence=req.include_evidence,
-                run_id=run_id,
-                parser_reasoning=parser_reasoning,
-                parse_ms=original_parse_ms,
-                endpoint_name="scenario_interactive",
-                risk_profile=req.risk_profile,
-            ),
+            _wait_for_job_result(job_id),
             timeout=SCENARIO_TIMEOUT_S,
         )
     except asyncio.TimeoutError:
         logger.error(
-            "Scenario pipeline timed out after %.0fs  run=%s",
+            "Scenario pipeline timed out after %.0fs  job=%s run=%s",
             SCENARIO_TIMEOUT_S,
+            job_id,
             run_id,
         )
         raise HTTPException(
@@ -1891,9 +1968,13 @@ async def scenario_analyze(req: ScenarioRequest):
 
     _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
 
-    # ── Stage 0: Check response cache (after parsing so countries are known for cache key) ──
+    # ── Stage 0: Check response cache (uses canonical cache key from cache_keys.py) ──
     cached = response_cache.get(
-        scenario_text, countries, _use_web, include_evidence=req.include_evidence
+        scenario_text,
+        countries,
+        _use_web,
+        include_evidence=req.include_evidence,
+        risk_profile=getattr(req, "risk_profile", "balanced"),
     )
     if cached:
         logger.info(
@@ -1908,34 +1989,58 @@ async def scenario_analyze(req: ScenarioRequest):
     parse_ms = round((time.time() - t_parse) * 1000)
 
     from app.scenario_pipeline import run_scenario_pipeline
+    from app.cache_keys import make_cache_key
 
+    pipeline_kwargs = dict(
+        scenario_text=scenario_text,
+        scenario_summary=scenario_summary,
+        actions=actions,
+        countries=countries,
+        use_web=_use_web,
+        include_evidence=req.include_evidence,
+        run_id=run_id,
+        parser_reasoning=parser_reasoning,
+        parse_ms=parse_ms,
+        endpoint_name="scenario",
+    )
+
+    # Submit through JobManager for backpressure, dedupe, retry, and durable state
+    request_hash = make_cache_key(
+        scenario_text=scenario_text,
+        countries=countries,
+        use_web=_use_web,
+        risk_profile="balanced",
+        corpus_version=0,
+        include_evidence=req.include_evidence,
+    )
+    job_id, deduped = await _job_manager.submit(
+        request_hash, run_scenario_pipeline, **pipeline_kwargs
+    )
+    if deduped:
+        # Existing job — wait for its result
+        result = await _job_manager.get_result(job_id)
+        if result:
+            logger.info("  └ Deduped to job %s — returning existing result", job_id)
+            return result
+
+    # Wait for the job to complete (with timeout)
     try:
-        response = await asyncio.wait_for(
-            run_scenario_pipeline(
-                scenario_text=scenario_text,
-                scenario_summary=scenario_summary,
-                actions=actions,
-                countries=countries,
-                use_web=_use_web,
-                include_evidence=req.include_evidence,
-                run_id=run_id,
-                parser_reasoning=parser_reasoning,
-                parse_ms=parse_ms,
-                endpoint_name="scenario",
-            ),
+        result = await asyncio.wait_for(
+            _wait_for_job_result(job_id),
             timeout=SCENARIO_TIMEOUT_S,
         )
     except asyncio.TimeoutError:
         logger.error(
-            "Scenario pipeline timed out after %.0fs  run=%s",
+            "Scenario pipeline timed out after %.0fs  job=%s run=%s",
             SCENARIO_TIMEOUT_S,
+            job_id,
             run_id,
         )
         raise HTTPException(
             504,
             f"Analysis timed out after {int(SCENARIO_TIMEOUT_S)}s. Please try a simpler scenario.",
         )
-    return response
+    return result
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1961,10 +2066,6 @@ async def scenario_analyze(req: ScenarioRequest):
 # ═══════════════════════════════════════════════════════════════════════
 #  JOB MANAGEMENT ENDPOINTS
 # ═══════════════════════════════════════════════════════════════════════
-
-from app.job_manager import JobManager
-
-_job_manager = JobManager()
 
 
 @app.get("/scenario/jobs/{job_id}")

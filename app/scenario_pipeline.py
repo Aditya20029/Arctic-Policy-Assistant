@@ -509,6 +509,9 @@ async def run_scenario_pipeline(
         objectives, pack
     )
 
+    # Default timing — overridden below if the stage actually runs
+    t_eval = time.time()
+
     if _eval_resumed:
         all_assessments = _resume_data["assessments"]
         relevant_assessments = [
@@ -1843,7 +1846,7 @@ async def run_scenario_pipeline(
         log_run,
         endpoint=endpoint_name,
         request_text=scenario_text,
-        response_status=report.get("status", "ok"),
+        response_status=_final_status,
         total_ms=total_ms,
         llm_calls=cost_info.get("llm_calls", 0),
         cost_usd=cost_info.get("total_cost_usd", 0),
@@ -1887,6 +1890,7 @@ async def run_scenario_pipeline(
             use_web,
             response,
             include_evidence=include_evidence,
+            risk_profile=risk_profile,
         )
 
     return response
