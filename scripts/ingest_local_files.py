@@ -214,26 +214,15 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
             if ext in SUPPORTED_EXTENSIONS:
                 fpath = os.path.join(dirpath, fname)
                 file_url = f"file://{fpath}"
-                if not full and file_url in existing:
-                    # Check if file content changed via hash comparison
-                    try:
-                        with open(fpath, "rb") as _fh:
-                            _file_hash = hashlib.sha256(_fh.read()).hexdigest()[:16]
-                        if _file_hash == existing[file_url]:
-                            continue  # unchanged — skip
-                    except Exception:
-                        continue  # can't read — skip
                 files.append((fpath, fname, ext, file_url))
 
     if not files:
-        print(
-            f"No new files to ingest in {local_dir} ({len(existing)} already ingested)"
-        )
+        print(f"No supported files found in {local_dir}")
         con.close()
         return
 
     print(
-        f"Local ingest: {len(files)} files to process ({len(existing)} already ingested)"
+        f"Local ingest: {len(files)} files found, {len(existing)} previously ingested"
     )
 
     ingested = 0
@@ -243,18 +232,23 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
         try:
             extractor = EXTRACTORS[ext]
             text, title = extractor(fpath)
-            # Begin explicit transaction — all-or-nothing per file
-            cur.execute("BEGIN")
 
             if not text or len(text) < 100:
-                con.rollback()
-                print(f"  SKIP {fname} — too short ({len(text)} chars)")
+                print(f"  SKIP {fname} — too short ({len(text or '')} chars)")
                 skipped += 1
                 continue
 
+            c_hash = _content_hash(text)
+
+            # Incremental mode: skip if extracted text hash matches stored value
+            if not full and file_url in existing and c_hash == existing[file_url]:
+                continue
+
+            # Begin explicit transaction — all-or-nothing per file
+            cur.execute("BEGIN")
+
             source_id = _local_source_id(fpath)
             fetched_at = datetime.datetime.now(datetime.UTC).isoformat()
-            c_hash = _content_hash(text)
             content_preview = text[:2000]
 
             # Detect metadata

@@ -1207,27 +1207,37 @@ async def run_scenario_pipeline(
             _ef_fallback = True
             _ef_fallback_stage = f"support_map_validation:coverage={_sm_validation['coverage_ratio']:.2f}"
 
-        # ── Authorities source discipline ──
-        from app.llm.report_gates import validate_authorities_source_discipline
+        # ── Post-validation fallback: if EF validation failed, re-compose classic ──
+        if _ef_fallback:
+            logger.warning(
+                f"  ├ EF validation fallback ({_ef_fallback_stage}) — re-composing with classic path"
+            )
+            report = await _run_compose(ef_bundle=None)
+            evidence_bundle = None  # prevent EF artifacts in response
 
-        _auth_discipline = validate_authorities_source_discipline(
-            report, evidence_bundle
-        )
-        if _auth_discipline["violations"]:
+        if not _ef_fallback:
+            # ── Authorities source discipline ──
+            from app.llm.report_gates import validate_authorities_source_discipline
+
+            _auth_discipline = validate_authorities_source_discipline(
+                report, evidence_bundle
+            )
+            if _auth_discipline["violations"]:
+                logger.info(
+                    f"  ├ Authority discipline: {len(_auth_discipline['violations'])} violation(s), "
+                    f"caveat_added={_auth_discipline['caveat_added']}"
+                )
+
+            claim_groundings = build_groundings_from_structured_findings(
+                report, evidence_bundle
+            )
+            _grounded_count = len(claim_groundings)
             logger.info(
-                f"  ├ Authority discipline: {len(_auth_discipline['violations'])} violation(s), "
-                f"caveat_added={_auth_discipline['caveat_added']}"
+                f"  ├ Evidence-first grounding: {_grounded_count} groundings built deterministically"
             )
 
-        claim_groundings = build_groundings_from_structured_findings(
-            report, evidence_bundle
-        )
-        _grounded_count = len(claim_groundings)
-        logger.info(
-            f"  ├ Evidence-first grounding: {_grounded_count} groundings built deterministically"
-        )
-
-    elif elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
+    # Classic audit runs when: (a) EF was never active, or (b) EF validation triggered fallback
+    if (not _evidence_first_active or _ef_fallback) and elapsed_for_audit < (SCENARIO_TIMEOUT_S * 0.95):
         # ── Classic path: Combined audit + grounding (single LLM call) ──
         from app.config import VERIFY_MODEL as _claim_audit_model
 
