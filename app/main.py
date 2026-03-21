@@ -623,7 +623,7 @@ def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
 @app.post("/chat")
 @observe(name="chat-pipeline")
 async def chat(req: ChatRequest):
-    _prune_sessions()  # Clean up expired scenario sessions on chat traffic too
+    await _prune_sessions()  # Clean up expired scenario sessions on chat traffic too
     cost = reset_tracker()
     t_start = time.time()
     question = normalize_question(req.question)
@@ -1405,7 +1405,7 @@ _scenario_sessions: dict[str, dict] = {}
 _session_lock = threading.Lock()
 
 
-def _prune_sessions():
+async def _prune_sessions():
     """Remove expired sessions, enforce max session limit, and clean stale checkpoints."""
     now = time.time()
     with _session_lock:
@@ -1424,9 +1424,9 @@ def _prune_sessions():
             excess = len(_scenario_sessions) - _MAX_SESSIONS
             for sid, _ in sorted_sessions[:excess]:
                 del _scenario_sessions[sid]
-    # Also clean up orphaned checkpoints from crashed runs
+    # Also clean up orphaned checkpoints from crashed runs (off event loop)
     try:
-        cleanup_old_checkpoints()
+        await asyncio.to_thread(cleanup_old_checkpoints)
     except Exception as e:
         logger.debug("Checkpoint cleanup failed (non-fatal): %s", e)
 
@@ -1467,7 +1467,7 @@ class ScenarioConfirmRequest(BaseModel):
 @observe(name="scenario-parse")
 async def scenario_parse(req: ScenarioParseRequest):
     """Parse scenario into actions + countries — fast (~3s). Returns session_id for /scenario/confirm."""
-    _prune_sessions()
+    await _prune_sessions()
     cost = reset_tracker()
     t_start = time.time()
 
@@ -1582,7 +1582,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
     """Run full evaluation with user-confirmed countries/actions from /scenario/parse."""
     from app.scenario_pipeline import run_scenario_pipeline
 
-    _prune_sessions()
+    await _prune_sessions()
 
     with _session_lock:
         session = _scenario_sessions.get(req.session_id)
