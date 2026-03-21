@@ -336,7 +336,7 @@ def _build_fallback_report(
                 break
 
     return {
-        "status": "ok",
+        "status": "degraded",
         "bluf": bluf,
         "executive_summary": executive_summary,
         "authorities_and_constraints": [],

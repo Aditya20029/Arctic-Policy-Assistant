@@ -145,20 +145,20 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
                 f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})"
             )
 
-        # Update ingestion metadata
-        con.execute(
-            "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
-            (
-                "last_embedding_build",
-                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            ),
-        )
-        con.execute(
-            "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+        # Update ingestion metadata — track model + dimensions for staleness detection
+        _meta_pairs = [
+            ("last_embedding_build", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
             ("embedding_cch_enabled", "true"),
-        )
+            ("embedding_model", EMBED_MODEL),
+            ("embedding_dim", str(EMBED_DIM)),
+        ]
+        for k, v in _meta_pairs:
+            con.execute(
+                "INSERT OR REPLACE INTO ingestion_meta(key, value) VALUES(?, ?)",
+                (k, v),
+            )
         con.commit()
-        print(f"\nDone: {total} embeddings generated ({EMBED_MODEL}) with CCH headers")
+        print(f"\nDone: {total} embeddings generated ({EMBED_MODEL}, dim={EMBED_DIM}) with CCH headers")
     finally:
         con.close()
 

@@ -13,6 +13,7 @@ Usage:
 import argparse
 import datetime
 import hashlib
+import json
 import logging
 import os
 import sqlite3
@@ -191,14 +192,14 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
     con = sqlite3.connect(db_path)
     cur = con.cursor()
 
-    # Get existing local sources for incremental mode
-    existing = set()
+    # Get existing local sources for incremental mode (URL → content_hash)
+    existing: dict[str, str] = {}
     if not full:
         try:
             existing = {
-                r[0]
+                r[0]: (r[1] or "")
                 for r in cur.execute(
-                    "SELECT canonical_url FROM sources WHERE tier = 'local'"
+                    "SELECT canonical_url, content_hash FROM sources WHERE tier = 'local'"
                 ).fetchall()
                 if r[0]
             }
@@ -214,7 +215,14 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
                 fpath = os.path.join(dirpath, fname)
                 file_url = f"file://{fpath}"
                 if not full and file_url in existing:
-                    continue
+                    # Check if file content changed via hash comparison
+                    try:
+                        with open(fpath, "rb") as _fh:
+                            _file_hash = hashlib.sha256(_fh.read()).hexdigest()[:16]
+                        if _file_hash == existing[file_url]:
+                            continue  # unchanged — skip
+                    except Exception:
+                        continue  # can't read — skip
                 files.append((fpath, fname, ext, file_url))
 
     if not files:
@@ -239,6 +247,7 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
             cur.execute("BEGIN")
 
             if not text or len(text) < 100:
+                con.rollback()
                 print(f"  SKIP {fname} — too short ({len(text)} chars)")
                 skipped += 1
                 continue
@@ -276,10 +285,14 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
                 country = _folder_country_map.get(parent_folder, country)
 
             cur.execute(
-                "INSERT OR REPLACE INTO sources"
+                "INSERT INTO sources"
                 "(source_id, title, canonical_url, tier, fetched_at, country, "
                 "content_hash, last_checked, doc_type, instrument) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "VALUES(?,?,?,?,?,?,?,?,?,?) "
+                "ON CONFLICT(source_id) DO UPDATE SET "
+                "title=excluded.title, canonical_url=excluded.canonical_url, "
+                "content_hash=excluded.content_hash, last_checked=excluded.last_checked, "
+                "doc_type=excluded.doc_type, instrument=excluded.instrument",
                 (
                     source_id,
                     title,
@@ -311,7 +324,7 @@ def ingest_local(db_path: str, local_dir: str, full: bool = False, tier: str = "
                         source_id,
                         parent_id,
                         parent_text,
-                        repr({"type": ext.lstrip("."), "file": fname}),
+                        json.dumps({"type": ext.lstrip("."), "file": fname}),
                         section_path=sec.section_path,
                         heading=sec.heading,
                         ordinal_in_section=sec.ordinal,

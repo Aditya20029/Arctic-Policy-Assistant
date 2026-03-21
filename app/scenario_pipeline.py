@@ -1136,8 +1136,10 @@ async def run_scenario_pipeline(
         _original_bluf = (report.get("bluf", "") or "").strip()
         _original_bluf_sentence_count = len(_split_bluf_fn(_original_bluf))
 
-    _evidence_first_active = evidence_bundle is not None and report.get(
-        "structured_findings"
+    _evidence_first_active = (
+        evidence_bundle is not None
+        and not _ef_fallback
+        and report.get("structured_findings")
     )
     _sm_validation: dict = {}
     _auth_discipline: dict = {}
@@ -1230,12 +1232,14 @@ async def run_scenario_pipeline(
         from app.config import VERIFY_MODEL as _claim_audit_model
 
         try:
-            claim_audit_result, claim_groundings = await asyncio.wait_for(
+            _combined = await asyncio.wait_for(
                 audit_and_ground_claims(
                     OPENAI_API_KEY, report, pack, model=_claim_audit_model
                 ),
                 timeout=CLAIM_AUDIT_TIMEOUT_S,
             )
+            claim_groundings = _combined.pop("groundings", [])
+            claim_audit_result = _combined
             if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
                 # Corrective rewrite instead of [CAUTION] flag
                 try:

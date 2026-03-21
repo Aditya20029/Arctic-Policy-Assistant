@@ -1265,8 +1265,6 @@ async def audit_and_ground_claims(
         dict(audit_result) if isinstance(audit_result, dict) else {"claim_verdicts": []}
     )
     result["groundings"] = (
-        [grounding_to_dict(g) for g in grounding_list]
-        if isinstance(grounding_list, list)
-        else []
+        list(grounding_list) if isinstance(grounding_list, list) else []
     )
     return result

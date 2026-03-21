@@ -74,6 +74,31 @@ def _load_faiss_index(
             emb_count = 0
         cache_key = f"{db_path}:{emb_count}"
 
+        # Embedding version check: warn if stored model/dim doesn't match current
+        try:
+            _meta = dict(
+                con.execute(
+                    "SELECT key, value FROM ingestion_meta WHERE key IN ('embedding_model', 'embedding_dim')"
+                ).fetchall()
+            )
+            _stored_model = _meta.get("embedding_model")
+            _stored_dim = _meta.get("embedding_dim")
+            if _stored_model and _stored_model != "text-embedding-3-small":
+                log.warning(
+                    "Embedding model mismatch: stored=%s, expected=text-embedding-3-small. "
+                    "Run build_embeddings.py --force to rebuild.",
+                    _stored_model,
+                )
+            if _stored_dim and int(_stored_dim) != EMBED_DIM:
+                log.warning(
+                    "Embedding dimension mismatch: stored=%s, expected=%d. "
+                    "Run build_embeddings.py --force to rebuild.",
+                    _stored_dim,
+                    EMBED_DIM,
+                )
+        except Exception:
+            pass  # ingestion_meta table may not exist in test DBs
+
         # Fast path: return cached if same DB + same embedding count
         if _faiss_index is not None and _faiss_cache_key == cache_key:
             return _faiss_index, _faiss_chunk_ids

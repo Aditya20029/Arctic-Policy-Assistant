@@ -12,6 +12,7 @@ import csv
 import hashlib
 import datetime
 import io
+import json
 import logging
 import os
 import re
@@ -435,7 +436,13 @@ def _store_source(
     instrument = _classify_instrument(title or "", final_url, content_preview)
     source_perspective = _derive_source_perspective(doc_type, final_url, title or "")
     cur.execute(
-        "INSERT OR REPLACE INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked,doc_type,instrument,source_perspective) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO sources(source_id,title,canonical_url,tier,fetched_at,country,content_hash,last_checked,doc_type,instrument,source_perspective) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?) "
+        "ON CONFLICT(source_id) DO UPDATE SET "
+        "title=excluded.title, canonical_url=excluded.canonical_url, "
+        "content_hash=excluded.content_hash, last_checked=excluded.last_checked, "
+        "doc_type=excluded.doc_type, instrument=excluded.instrument, "
+        "source_perspective=excluded.source_perspective",
         (
             source_id,
             title or final_url,
@@ -482,6 +489,24 @@ def _store_parent_and_children(
         (parent_id, source_id, clean_parent, loc_repr, lang, section_path, heading),
     )
 
+    # On re-ingest, delete existing children + FTS rows for this parent
+    # so stale chunks don't persist when parent text changes.
+    existing_child_rowids = [
+        row[0]
+        for row in cur.execute(
+            "SELECT rowid FROM chunks WHERE parent_chunk_id = ?", (parent_id,)
+        ).fetchall()
+    ]
+    if existing_child_rowids:
+        placeholders = ",".join("?" * len(existing_child_rowids))
+        cur.execute(
+            f"DELETE FROM chunks_fts WHERE rowid IN ({placeholders})",
+            existing_child_rowids,
+        )
+        cur.execute(
+            "DELETE FROM chunks WHERE parent_chunk_id = ?", (parent_id,)
+        )
+
     # Split into children — FTS indexes ALL languages.
     # Non-English body text is indexed with English heading/section_path so BM25
     # can discover the chunk via its English metadata. The original text is preserved
@@ -496,7 +521,7 @@ def _store_parent_and_children(
             continue
         child_id = f"{parent_id}:S{sub_idx}"
         cur.execute(
-            "INSERT OR IGNORE INTO chunks"
+            "INSERT INTO chunks"
             "(source_id, chunk_id, text, location, parent_chunk_id, section_path, heading, ordinal_in_section) "
             "VALUES(?,?,?,?,?,?,?,?)",
             (
@@ -510,17 +535,15 @@ def _store_parent_and_children(
                 ordinal_in_section + sub_idx - 1,
             ),
         )
-        if cur.rowcount > 0:
-            # For non-English, index heading/section_path (English metadata) only
-            # so BM25 can discover the chunk; for English, index full enriched text
-            if lang == "en":
-                fts_text = build_fts_text(heading, section_path, child_clean)
-            else:
-                fts_text = build_fts_text(heading, section_path, "")
-            cur.execute(
-                "INSERT INTO chunks_fts(rowid, text) VALUES(last_insert_rowid(), ?)",
-                (fts_text,),
-            )
+        # Index in FTS for BM25 search
+        if lang == "en":
+            fts_text = build_fts_text(heading, section_path, child_clean)
+        else:
+            fts_text = build_fts_text(heading, section_path, "")
+        cur.execute(
+            "INSERT INTO chunks_fts(rowid, text) VALUES(last_insert_rowid(), ?)",
+            (fts_text,),
+        )
         count += 1
     return count
 
@@ -573,7 +596,7 @@ async def _process_html(
                     source_id,
                     parent_id,
                     parent_text,
-                    repr(
+                    json.dumps(
                         {
                             "type": "html",
                             "section": sec.heading[:80] if sec.heading else "",
@@ -640,7 +663,7 @@ async def _process_pdf(
                         source_id,
                         parent_id,
                         parent_text,
-                        repr(
+                        json.dumps(
                             {
                                 "type": "pdf",
                                 "page": page_num,
