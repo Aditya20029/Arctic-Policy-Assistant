@@ -11,7 +11,7 @@ Validates that the new fusion system:
 
 import pytest
 
-from app.retrievers.curated_sqlite import (
+from app.retrievers.rrf_fusion import (
     RRFContribution,
     _make_rrf_contribs,
     _fuse_bounded_weighted_rrf,
@@ -21,9 +21,11 @@ from app.retrievers.curated_sqlite import (
     _LANE_WEIGHT_VEC,
     _PRIMARY_Q_WEIGHT,
     _SUB_Q_WEIGHT,
-    _QUERY_ROUTING_PROFILES,
     _MAX_RRF_LISTS_BY_TYPE,
     _DEFAULT_MAX_RRF_LISTS,
+)
+from app.retrievers.query_pipeline import (
+    _QUERY_ROUTING_PROFILES,
     _AUTHORITY_MULTIPLIER_TIER1,
     _AUTHORITY_MULTIPLIER_TIER2,
     _AUTHORITY_MULTIPLIER_TIER3,

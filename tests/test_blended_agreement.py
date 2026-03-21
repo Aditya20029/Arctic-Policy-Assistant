@@ -8,7 +8,7 @@ Validates that:
 5. No vec results → agreement not penalized (BM25-only mode)
 """
 
-from app.retrievers.curated_sqlite import _evidence_pre_gate
+from app.retrievers.query_pipeline import _evidence_pre_gate
 
 
 # ---------------------------------------------------------------------------

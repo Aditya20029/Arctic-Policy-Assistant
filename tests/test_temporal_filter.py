@@ -121,7 +121,7 @@ class TestTimeframeWeighting:
 
     def test_foundational_law_exempt_from_penalty(self):
         """Treaty_text sources should not be penalized even if out of range."""
-        from app.retrievers.curated_sqlite import (
+        from app.retrievers.query_pipeline import (
             _resolve_doc_type_source_ids,
             _FRESHNESS_FOUNDATIONAL_TYPES,
         )
@@ -165,7 +165,7 @@ class TestFreshnessUnification:
 
     def test_timeframe_triggers_recency_intent(self):
         """A timeframe constraint should activate freshness scoring."""
-        from app.retrievers.curated_sqlite import _RECENCY_QUERY_SIGNALS
+        from app.retrievers.query_pipeline import _RECENCY_QUERY_SIGNALS
 
         query = "What are Russia's Arctic policies"
         constraints = {"timeframe": "post-2022"}
@@ -180,7 +180,7 @@ class TestFreshnessUnification:
 
     def test_regex_still_triggers(self):
         """Regex recency signals still work (backward compatible)."""
-        from app.retrievers.curated_sqlite import _RECENCY_QUERY_SIGNALS
+        from app.retrievers.query_pipeline import _RECENCY_QUERY_SIGNALS
 
         query = "What are the latest developments in Arctic shipping"
         constraints = {}
@@ -193,7 +193,7 @@ class TestFreshnessUnification:
 
     def test_neither_skips_freshness(self):
         """No recency signal + no timeframe → no freshness scoring."""
-        from app.retrievers.curated_sqlite import _RECENCY_QUERY_SIGNALS
+        from app.retrievers.query_pipeline import _RECENCY_QUERY_SIGNALS
 
         query = "What does UNCLOS Article 76 say about continental shelves"
         constraints = {}

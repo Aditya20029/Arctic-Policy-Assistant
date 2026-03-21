@@ -393,7 +393,7 @@ class TestPhraseEscapingIntegration:
 
 # ── 6. Pre-gate Agreement Signal with Empty Vector Results ──
 
-from app.retrievers.curated_sqlite import _evidence_pre_gate
+from app.retrievers.query_pipeline import _evidence_pre_gate
 
 
 class TestPreGateBm25Only:

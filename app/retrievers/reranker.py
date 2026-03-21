@@ -709,7 +709,7 @@ async def rerank_chunks(
         reranked = [c for _, c in indexed]
 
         # ── Entity diversity enforcement (all multi-country queries) ──
-        from app.retrievers.curated_sqlite import _extract_comparison_entities
+        from app.retrievers.query_pipeline import _extract_comparison_entities
 
         comp_entities = _extract_comparison_entities(query)
         if len(comp_entities) >= 2:

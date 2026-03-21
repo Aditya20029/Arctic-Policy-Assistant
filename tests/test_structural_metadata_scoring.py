@@ -7,7 +7,7 @@ reranker authority hint, and diagnostics.
 
 import sqlite3
 
-from app.retrievers.curated_sqlite import (
+from app.retrievers.query_pipeline import (
     _AUTHORITY_MULTIPLIER_CURATED,
     _AUTHORITY_MULTIPLIER_TIER1,
     _AUTHORITY_TIER1_OVERRIDE,

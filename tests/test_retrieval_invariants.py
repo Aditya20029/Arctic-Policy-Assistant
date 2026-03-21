@@ -8,7 +8,7 @@ Tests mathematical guarantees for RRF fusion, authority multipliers, and pre-gat
 - Lane/query weights are positive
 """
 
-from app.retrievers.curated_sqlite import (
+from app.retrievers.rrf_fusion import (
     RRFContribution,
     _make_rrf_contribs,
     _fuse_bounded_weighted_rrf,
@@ -18,6 +18,8 @@ from app.retrievers.curated_sqlite import (
     _SUB_Q_WEIGHT,
     _MAX_RRF_LISTS_BY_TYPE,
     _DEFAULT_MAX_RRF_LISTS,
+)
+from app.retrievers.query_pipeline import (
     _AUTHORITY_MULTIPLIER_TIER1,
     _AUTHORITY_MULTIPLIER_TIER2,
     _AUTHORITY_MULTIPLIER_TIER3,

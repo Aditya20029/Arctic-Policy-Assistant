@@ -8,7 +8,7 @@ import struct
 import faiss
 
 # We test the module-level functions directly
-from app.retrievers.curated_sqlite import (
+from app.retrievers.faiss_index import (
     _load_faiss_index,
     _vector_search,
     _filtered_vector_search,

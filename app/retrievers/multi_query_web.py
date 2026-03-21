@@ -29,6 +29,77 @@ _CASCADE_THRESHOLDS: dict[str, tuple[int, int, bool]] = {
 _DEFAULT_THRESHOLD = (2, 4, True)
 
 
+# ── Domain-specific web query expansion rules ──
+# Each rule: keywords to trigger on, query templates to generate.
+# Templates support {country} (per-country expansion) and {countries} (joined).
+# Rules with country_required only fire when that country is in the scenario.
+_DOMAIN_QUERY_RULES: list[dict] = [
+    {
+        "keywords": ["sámediggi", "sami", "indigenous", "consultation", "community"],
+        "country_required": "Norway",
+        "queries": [
+            "Norway Sámediggi consultation rights ILO 169 indigenous",
+            "Sami parliament Norway military training land rights",
+        ],
+    },
+    {
+        "keywords": ["military", "training", "base", "defense", "troops", "rotational"],
+        "queries": ["{country} Arctic military cooperation requirements"],
+    },
+    {
+        "keywords": ["environment", "climate", "emissions", "pollution", "carbon"],
+        "queries": [
+            "Arctic environmental regulations shipping emissions {countries}",
+            "IMO Arctic black carbon polar code shipping standards",
+        ],
+    },
+    {
+        "keywords": ["shipping", "vessel", "maritime", "port", "navigation", "escort"],
+        "queries": ["Arctic maritime policy shipping regulations {countries}"],
+    },
+    {
+        "keywords": ["sabotage", "cable", "infrastructure", "critical"],
+        "queries": [
+            "Arctic undersea cable infrastructure protection NATO",
+            "critical infrastructure sabotage investigation international law",
+        ],
+    },
+    {
+        "keywords": ["gps", "gnss", "interference", "jamming", "disruption"],
+        "queries": [
+            "GPS GNSS interference Arctic Norway aviation shipping",
+            "electronic warfare jamming international law response",
+        ],
+    },
+    {
+        "keywords": ["fishing", "fisheries", "detention", "enforcement"],
+        "queries": [
+            "Arctic fishing enforcement maritime boundary disputes",
+            "Norway Russia fishing rights Barents Sea enforcement",
+        ],
+    },
+    {
+        "keywords": ["sanctions", "transshipment", "cargo", "port"],
+        "queries": [
+            "Russia sanctions enforcement Arctic shipping transshipment",
+            "port state control sanctions compliance Norway",
+        ],
+    },
+    {
+        "keywords": ["espionage", "research", "scientific", "openness"],
+        "queries": ["Arctic research security espionage scientific cooperation"],
+    },
+    {
+        "keywords": ["search", "rescue", "sar", "emergency"],
+        "queries": ["Arctic search and rescue SAR agreement cooperation"],
+    },
+    {
+        "keywords": ["working group", "excludes", "exclude", "council"],
+        "queries": ["Arctic Council working group Russia exclusion cooperation"],
+    },
+]
+
+
 def _generate_scenario_queries(
     scenario_summary: str, actions: list[dict], countries: list[str]
 ) -> list[str]:
@@ -55,100 +126,26 @@ def _generate_scenario_queries(
                 f"{country} Arctic policy {safe_truncate(scenario_summary, 80)}"
             )
 
-    # 4. Domain-specific queries based on scenario keywords
+    # 4. Domain-specific queries from rule table
     lower_summary = scenario_summary.lower()
+    countries_joined = " ".join(countries[:2])
 
-    # Indigenous/consultation keywords
-    if any(
-        term in lower_summary
-        for term in ["sámediggi", "sami", "indigenous", "consultation", "community"]
-    ):
-        if "norway" in lower_summary or "Norway" in countries:
-            queries.append("Norway Sámediggi consultation rights ILO 169 indigenous")
-            queries.append("Sami parliament Norway military training land rights")
-
-    # Military/defense keywords
-    if any(
-        term in lower_summary
-        for term in ["military", "training", "base", "defense", "troops", "rotational"]
-    ):
-        for country in countries[:2]:
-            queries.append(f"{country} Arctic military cooperation requirements")
-
-    # Environmental keywords
-    if any(
-        term in lower_summary
-        for term in ["environment", "climate", "emissions", "pollution", "carbon"]
-    ):
-        queries.append(
-            f"Arctic environmental regulations shipping emissions {' '.join(countries[:2])}"
-        )
-        queries.append("IMO Arctic black carbon polar code shipping standards")
-
-    # Maritime/shipping keywords
-    if any(
-        term in lower_summary
-        for term in ["shipping", "vessel", "maritime", "port", "navigation", "escort"]
-    ):
-        queries.append(
-            f"Arctic maritime policy shipping regulations {' '.join(countries[:2])}"
-        )
-
-    # Security/sabotage keywords
-    if any(
-        term in lower_summary
-        for term in ["sabotage", "cable", "infrastructure", "critical"]
-    ):
-        queries.append("Arctic undersea cable infrastructure protection NATO")
-        queries.append(
-            "critical infrastructure sabotage investigation international law"
-        )
-
-    # Interference/jamming keywords
-    if any(
-        term in lower_summary
-        for term in ["gps", "gnss", "interference", "jamming", "disruption"]
-    ):
-        queries.append("GPS GNSS interference Arctic Norway aviation shipping")
-        queries.append("electronic warfare jamming international law response")
-
-    # Fishing/enforcement keywords
-    if any(
-        term in lower_summary
-        for term in ["fishing", "fisheries", "detention", "enforcement"]
-    ):
-        queries.append("Arctic fishing enforcement maritime boundary disputes")
-        queries.append("Norway Russia fishing rights Barents Sea enforcement")
-
-    # Sanctions/trade keywords
-    if any(
-        term in lower_summary
-        for term in ["sanctions", "transshipment", "cargo", "port"]
-    ):
-        queries.append("Russia sanctions enforcement Arctic shipping transshipment")
-        queries.append("port state control sanctions compliance Norway")
-
-    # Espionage/research keywords
-    if any(
-        term in lower_summary
-        for term in ["espionage", "research", "scientific", "openness"]
-    ):
-        queries.append("Arctic research security espionage scientific cooperation")
-
-    # SAR/search and rescue
-    if any(term in lower_summary for term in ["search", "rescue", "sar", "emergency"]):
-        queries.append("Arctic search and rescue SAR agreement cooperation")
-
-    # Diplomacy/exclusion
-    if any(
-        term in lower_summary
-        for term in ["working group", "excludes", "exclude", "council"]
-    ):
-        queries.append("Arctic Council working group Russia exclusion cooperation")
+    for rule in _DOMAIN_QUERY_RULES:
+        if not any(kw in lower_summary for kw in rule["keywords"]):
+            continue
+        req = rule.get("country_required")
+        if req and req.lower() not in lower_summary and req not in countries:
+            continue
+        for template in rule["queries"]:
+            if "{country}" in template:
+                for country in countries[:2]:
+                    queries.append(template.format(country=country, countries=countries_joined))
+            else:
+                queries.append(template.format(countries=countries_joined))
 
     # Remove duplicates while preserving order, truncate to search API limit
-    seen = set()
-    unique_queries = []
+    seen: set[str] = set()
+    unique_queries: list[str] = []
     for q in queries:
         q_truncated = safe_truncate(q, 390)
         q_lower = q_truncated.lower().strip()

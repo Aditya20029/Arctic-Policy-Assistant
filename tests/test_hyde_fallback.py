@@ -10,7 +10,7 @@ the system generates a deterministic fallback that:
 
 import pytest
 
-from app.retrievers.curated_sqlite import (
+from app.retrievers.query_pipeline import (
     _build_fallback_hyde,
     _HYDE_TEMPLATES,
 )

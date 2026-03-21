@@ -9,7 +9,7 @@ import pathlib
 import pytest
 
 # Use the canonical query type set from the retrieval module
-from app.retrievers.curated_sqlite import _VALID_QUERY_TYPES
+from app.retrievers.query_pipeline import _VALID_QUERY_TYPES
 
 EVAL_DIR = pathlib.Path(__file__).resolve().parent.parent / "eval"
 

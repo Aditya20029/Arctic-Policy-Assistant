@@ -606,7 +606,7 @@ def _objective_vector_search(
         return {}
 
     # Get query embedding (reuse the chunk embedding function)
-    from app.retrievers.curated_sqlite import _get_query_embedding
+    from app.retrievers.embedding import _get_query_embedding
 
     q_emb = _get_query_embedding(query)
     if q_emb is None:

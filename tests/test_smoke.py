@@ -126,7 +126,7 @@ def test_conflict_detection():
 
 def test_fts_sanitize():
     """FTS query sanitization works."""
-    from app.retrievers.curated_sqlite import _sanitize_fts_query
+    from app.query_expansion import sanitize_fts_query as _sanitize_fts_query
 
     q = _sanitize_fts_query("What is the US Arctic policy on FONOP?")
     assert "OR" in q
@@ -135,7 +135,7 @@ def test_fts_sanitize():
 
 def test_query_expansion():
     """Thesaurus expansion adds synonyms."""
-    from app.retrievers.curated_sqlite import _expand_query
+    from app.query_expansion import expand_query as _expand_query
 
     expanded = _expand_query("US FONOP in the NSR")
     assert "freedom of navigation" in expanded.lower()
@@ -414,7 +414,7 @@ def test_merge_packs_deduplicates_sources_by_id():
 
 def test_expand_query_deterministic():
     """_expand_query produces the same output across multiple calls (no set randomness)."""
-    from app.retrievers.curated_sqlite import _expand_query
+    from app.query_expansion import expand_query as _expand_query
 
     results = set()
     for _ in range(10):
@@ -888,7 +888,7 @@ def test_build_reasoning_trace_empty():
 
 def test_apply_country_filter_pass1():
     """Pass 1 returns only country-tagged chunks when enough exist."""
-    from app.retrievers.curated_sqlite import _apply_country_filter
+    from app.retrievers.query_pipeline import _apply_country_filter
 
     merged = {
         "c1": {"source_id": "S1", "hybrid_score": 0.9},
@@ -906,7 +906,7 @@ def test_apply_country_filter_pass1():
 
 def test_apply_country_filter_pass2_penalty():
     """Pass 2 keeps all chunks but penalises non-country ones."""
-    from app.retrievers.curated_sqlite import _apply_country_filter
+    from app.retrievers.query_pipeline import _apply_country_filter
 
     merged = {
         "c1": {"source_id": "S1", "hybrid_score": 0.9},
@@ -924,7 +924,7 @@ def test_apply_country_filter_pass2_penalty():
 
 def test_apply_country_filter_penalty_floor():
     """Pass 2 penalty never drops score below 0.0."""
-    from app.retrievers.curated_sqlite import _apply_country_filter
+    from app.retrievers.query_pipeline import _apply_country_filter
 
     merged = {"c1": {"source_id": "S1", "hybrid_score": 0.1}}
     result, label = _apply_country_filter(
@@ -935,7 +935,7 @@ def test_apply_country_filter_penalty_floor():
 
 def test_apply_country_filter_empty_ids():
     """Empty country_source_ids returns merged unchanged as no_filter."""
-    from app.retrievers.curated_sqlite import _apply_country_filter
+    from app.retrievers.query_pipeline import _apply_country_filter
 
     merged = {"c1": {"source_id": "S1", "hybrid_score": 0.9}}
     result, label = _apply_country_filter(merged, set())
@@ -945,7 +945,7 @@ def test_apply_country_filter_empty_ids():
 
 def test_apply_country_filter_does_not_mutate_original():
     """Pass 2 should not mutate the original merged entries."""
-    from app.retrievers.curated_sqlite import _apply_country_filter
+    from app.retrievers.query_pipeline import _apply_country_filter
 
     original_score = 0.8
     merged = {"c1": {"source_id": "S1", "hybrid_score": original_score}}
@@ -1510,7 +1510,7 @@ def test_multi_query_generates_queries():
 def test_threshold_values_tightened():
     """Step 1: Verify retrieval thresholds are tighter than defaults."""
     import inspect
-    from app.retrievers.curated_sqlite import _evidence_pre_gate
+    from app.retrievers.query_pipeline import _evidence_pre_gate
 
     sig = inspect.signature(_evidence_pre_gate)
     params = sig.parameters
@@ -1529,7 +1529,7 @@ def test_threshold_values_tightened():
 def test_fallback_penalty_tightened():
     """Step 1: Verify country filter fallback penalty is stricter."""
     import inspect
-    from app.retrievers.curated_sqlite import _apply_country_filter
+    from app.retrievers.query_pipeline import _apply_country_filter
 
     sig = inspect.signature(_apply_country_filter)
     params = sig.parameters
@@ -1557,7 +1557,7 @@ def test_verify_failure_triggers_escalation():
 
 def test_rewrite_queries_fallback_exists():
     """Step 3: Rule-based rewrite is preserved as fallback."""
-    from app.retrievers.curated_sqlite import _rewrite_queries_fallback
+    from app.retrievers.query_pipeline import _rewrite_queries_fallback
 
     variants = _rewrite_queries_fallback(
         "What is Norway's Arctic military policy under UNCLOS?"
@@ -1571,7 +1571,7 @@ def test_rewrite_queries_fallback_exists():
 
 def test_query_understanding_function_exists():
     """Step 3: _query_understanding function exists with correct signature."""
-    from app.retrievers.curated_sqlite import _query_understanding
+    from app.retrievers.query_pipeline import _query_understanding
     import inspect
 
     sig = inspect.signature(_query_understanding)
@@ -1581,7 +1581,7 @@ def test_query_understanding_function_exists():
 
 def test_query_understanding_schema():
     """Step 3: Query understanding JSON schema has required fields."""
-    from app.retrievers.curated_sqlite import _QUERY_UNDERSTANDING_SCHEMA
+    from app.retrievers.query_pipeline import _QUERY_UNDERSTANDING_SCHEMA
 
     assert _QUERY_UNDERSTANDING_SCHEMA["type"] == "object"
     assert "query_type" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
@@ -1593,7 +1593,7 @@ def test_query_understanding_schema():
 
 def test_vec_rrf_weight_configured():
     """Step 6: Vector RRF weight is configured at 1.5x."""
-    from app.retrievers.curated_sqlite import _VEC_RRF_WEIGHT
+    from app.retrievers.query_pipeline import _VEC_RRF_WEIGHT
 
     assert _VEC_RRF_WEIGHT == 1.5, (
         f"_VEC_RRF_WEIGHT should be 1.5, got {_VEC_RRF_WEIGHT}"
@@ -1602,7 +1602,7 @@ def test_vec_rrf_weight_configured():
 
 def test_corrective_reformulate_exists():
     """Step 7: Corrective reformulation function exists and works."""
-    from app.retrievers.curated_sqlite import _corrective_reformulate
+    from app.retrievers.query_pipeline import _corrective_reformulate
 
     # Test with agreement_weak signal
     gate_agree = {
@@ -1633,7 +1633,7 @@ def test_corrective_reformulate_exists():
 
 def test_corrective_reformulate_produces_different_query():
     """Step 7: Corrective reformulation produces a different query than input."""
-    from app.retrievers.curated_sqlite import _corrective_reformulate
+    from app.retrievers.query_pipeline import _corrective_reformulate
 
     gate = {
         "signals": {"agreement_weak": True, "score_weak": False},
@@ -1705,7 +1705,7 @@ def test_build_embeddings_cch_header():
 
 def test_evidence_pre_gate_with_tighter_thresholds():
     """Step 1: Pre-gate correctly flags weak evidence with new thresholds."""
-    from app.retrievers.curated_sqlite import _evidence_pre_gate
+    from app.retrievers.query_pipeline import _evidence_pre_gate
 
     # Scores below new threshold (0.030) should trigger score_weak
     weak_scores = {"c1": 0.020, "c2": 0.015}
@@ -1738,7 +1738,7 @@ def test_evidence_pre_gate_with_tighter_thresholds():
 
 def test_keyword_rewrite_strips_stopwords():
     """Keyword rewrite strips stop words and keeps content words."""
-    from app.retrievers.curated_sqlite import _keyword_rewrite
+    from app.retrievers.query_pipeline import _keyword_rewrite
 
     result = _keyword_rewrite("What is the Arctic policy for Norway and Russia?")
     assert "what" not in result.lower().split()
@@ -1749,7 +1749,7 @@ def test_keyword_rewrite_strips_stopwords():
 
 def test_legal_anchor_injects_domain_terms():
     """Legal anchor rewrite injects relevant legal terms."""
-    from app.retrievers.curated_sqlite import _legal_anchor_rewrite
+    from app.retrievers.query_pipeline import _legal_anchor_rewrite
 
     result = _legal_anchor_rewrite("Norway maritime shipping policy")
     # Should inject UNCLOS-related terms for maritime queries
@@ -1883,7 +1883,7 @@ def test_classify_instrument_none():
 
 def test_extract_query_constraints_unclos():
     """Query mentioning UNCLOS extracts instrument constraint."""
-    from app.retrievers.curated_sqlite import _extract_query_constraints
+    from app.retrievers.query_pipeline import _extract_query_constraints
 
     c = _extract_query_constraints(
         "What does UNCLOS Article 234 say about ice-covered areas?"
@@ -1893,7 +1893,7 @@ def test_extract_query_constraints_unclos():
 
 def test_extract_query_constraints_nato():
     """Query mentioning NATO extracts instrument constraint."""
-    from app.retrievers.curated_sqlite import _extract_query_constraints
+    from app.retrievers.query_pipeline import _extract_query_constraints
 
     c = _extract_query_constraints("Norway's military obligations under NATO")
     assert c.get("instrument") == "NATO"
@@ -1901,7 +1901,7 @@ def test_extract_query_constraints_nato():
 
 def test_extract_query_constraints_arctic_council():
     """Query mentioning Arctic Council extracts instrument constraint."""
-    from app.retrievers.curated_sqlite import _extract_query_constraints
+    from app.retrievers.query_pipeline import _extract_query_constraints
 
     c = _extract_query_constraints("What did the Arctic Council decide about shipping?")
     assert c.get("instrument") == "Arctic Council"
@@ -1909,7 +1909,7 @@ def test_extract_query_constraints_arctic_council():
 
 def test_extract_query_constraints_polar_code():
     """Query mentioning Polar Code extracts IMO instrument constraint."""
-    from app.retrievers.curated_sqlite import _extract_query_constraints
+    from app.retrievers.query_pipeline import _extract_query_constraints
 
     c = _extract_query_constraints("How does the Polar Code affect Arctic shipping?")
     assert c.get("instrument") == "IMO"
@@ -1917,7 +1917,7 @@ def test_extract_query_constraints_polar_code():
 
 def test_extract_query_constraints_none():
     """Query without instrument reference returns empty constraints."""
-    from app.retrievers.curated_sqlite import _extract_query_constraints
+    from app.retrievers.query_pipeline import _extract_query_constraints
 
     c = _extract_query_constraints("What is Norway's Arctic policy?")
     assert c == {}
@@ -1925,7 +1925,7 @@ def test_extract_query_constraints_none():
 
 def test_extract_query_constraints_law_of_the_sea():
     """'Law of the sea' maps to UNCLOS."""
-    from app.retrievers.curated_sqlite import _extract_query_constraints
+    from app.retrievers.query_pipeline import _extract_query_constraints
 
     c = _extract_query_constraints("International law of the sea provisions")
     assert c.get("instrument") == "UNCLOS"
@@ -1933,7 +1933,7 @@ def test_extract_query_constraints_law_of_the_sea():
 
 def test_instrument_boost_constant():
     """Instrument boost is set to 1.3."""
-    from app.retrievers.curated_sqlite import _INSTRUMENT_BOOST
+    from app.retrievers.query_pipeline import _INSTRUMENT_BOOST
 
     assert _INSTRUMENT_BOOST == 1.3
 
@@ -1945,7 +1945,7 @@ def test_instrument_boost_constant():
 
 def test_needs_expansion_short_text():
     """Very short chunks need expansion."""
-    from app.retrievers.curated_sqlite import _needs_expansion
+    from app.retrievers.query_pipeline import _needs_expansion
 
     assert _needs_expansion("Short") is True
     assert _needs_expansion("") is True
@@ -1954,7 +1954,7 @@ def test_needs_expansion_short_text():
 
 def test_needs_expansion_pronouns():
     """Chunks with unresolved pronouns need expansion."""
-    from app.retrievers.curated_sqlite import _needs_expansion
+    from app.retrievers.query_pipeline import _needs_expansion
 
     assert (
         _needs_expansion(
@@ -1972,7 +1972,7 @@ def test_needs_expansion_pronouns():
 
 def test_needs_expansion_legal_crossrefs():
     """Chunks with legal cross-references need expansion."""
-    from app.retrievers.curated_sqlite import _needs_expansion
+    from app.retrievers.query_pipeline import _needs_expansion
 
     assert (
         _needs_expansion(
@@ -1996,7 +1996,7 @@ def test_needs_expansion_legal_crossrefs():
 
 def test_needs_expansion_truncated_start():
     """Chunks starting mid-sentence need expansion."""
-    from app.retrievers.curated_sqlite import _needs_expansion
+    from app.retrievers.query_pipeline import _needs_expansion
 
     assert (
         _needs_expansion(
@@ -2020,7 +2020,7 @@ def test_needs_expansion_truncated_start():
 
 def test_needs_expansion_self_contained():
     """Self-contained chunks with no references do NOT need expansion."""
-    from app.retrievers.curated_sqlite import _needs_expansion
+    from app.retrievers.query_pipeline import _needs_expansion
 
     assert (
         _needs_expansion(
@@ -2033,7 +2033,7 @@ def test_needs_expansion_self_contained():
 
 def test_needs_expansion_article_reference():
     """Chunks referencing specific articles need expansion for context."""
-    from app.retrievers.curated_sqlite import _needs_expansion
+    from app.retrievers.query_pipeline import _needs_expansion
 
     assert (
         _needs_expansion(
@@ -2087,7 +2087,7 @@ def test_verify_schema_unchanged():
 
 def test_query_understanding_schema_has_query_type():
     """_QUERY_UNDERSTANDING_SCHEMA includes query_type enum field."""
-    from app.retrievers.curated_sqlite import _QUERY_UNDERSTANDING_SCHEMA
+    from app.retrievers.query_pipeline import _QUERY_UNDERSTANDING_SCHEMA
 
     props = _QUERY_UNDERSTANDING_SCHEMA["properties"]
     assert "query_type" in props
@@ -2103,7 +2103,7 @@ def test_query_understanding_schema_has_query_type():
 
 def test_classify_query_type_fallback_legal():
     """Legal provision queries are classified correctly."""
-    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    from app.retrievers.query_pipeline import _classify_query_type_fallback
 
     assert (
         _classify_query_type_fallback(
@@ -2123,7 +2123,7 @@ def test_classify_query_type_fallback_legal():
 
 def test_classify_query_type_fallback_comparison():
     """Comparison queries are classified correctly."""
-    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    from app.retrievers.query_pipeline import _classify_query_type_fallback
 
     assert (
         _classify_query_type_fallback("Compare US and Russia Arctic strategies")
@@ -2143,7 +2143,7 @@ def test_classify_query_type_fallback_comparison():
 
 def test_classify_query_type_fallback_factual():
     """Factual queries are classified correctly."""
-    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    from app.retrievers.query_pipeline import _classify_query_type_fallback
 
     assert (
         _classify_query_type_fallback("How many icebreakers does Russia have?")
@@ -2158,7 +2158,7 @@ def test_classify_query_type_fallback_factual():
 
 def test_classify_query_type_fallback_analytical():
     """Analytical queries are classified correctly (also the default)."""
-    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    from app.retrievers.query_pipeline import _classify_query_type_fallback
 
     assert (
         _classify_query_type_fallback(
@@ -2174,7 +2174,7 @@ def test_classify_query_type_fallback_analytical():
 
 def test_classify_query_type_fallback_default():
     """Ambiguous queries default to 'analytical'."""
-    from app.retrievers.curated_sqlite import _classify_query_type_fallback
+    from app.retrievers.query_pipeline import _classify_query_type_fallback
 
     assert _classify_query_type_fallback("Arctic shipping") == "analytical"
     assert _classify_query_type_fallback("NATO in the Arctic") == "analytical"
@@ -2185,7 +2185,7 @@ def test_classify_query_type_fallback_default():
 
 def test_query_routing_profiles_exist():
     """All 4 query type profiles are defined with required keys."""
-    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    from app.retrievers.query_pipeline import _QUERY_ROUTING_PROFILES
 
     expected_types = {"legal_provision", "comparison", "factual", "analytical"}
     assert set(_QUERY_ROUTING_PROFILES.keys()) == expected_types
@@ -2203,7 +2203,7 @@ def test_query_routing_profiles_exist():
 
 def test_query_routing_profiles_k_multiplier_range():
     """k_multiplier values are in (0, 2] range."""
-    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    from app.retrievers.query_pipeline import _QUERY_ROUTING_PROFILES
 
     for qt, profile in _QUERY_ROUTING_PROFILES.items():
         assert 0 < profile["k_multiplier"] <= 2.0, (
@@ -2213,7 +2213,7 @@ def test_query_routing_profiles_k_multiplier_range():
 
 def test_query_routing_legal_has_higher_instrument_boost():
     """Legal provision gets higher instrument boost than standard."""
-    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    from app.retrievers.query_pipeline import _QUERY_ROUTING_PROFILES
 
     legal_boost = _QUERY_ROUTING_PROFILES["legal_provision"]["instrument_boost"]
     analytical_boost = _QUERY_ROUTING_PROFILES["analytical"]["instrument_boost"]
@@ -2222,7 +2222,7 @@ def test_query_routing_legal_has_higher_instrument_boost():
 
 def test_query_routing_comparison_has_tighter_source_cap():
     """Comparison queries get tighter per-source cap for diversity."""
-    from app.retrievers.curated_sqlite import _QUERY_ROUTING_PROFILES
+    from app.retrievers.query_pipeline import _QUERY_ROUTING_PROFILES
 
     assert (
         _QUERY_ROUTING_PROFILES["comparison"]["max_per_source"]
@@ -2536,7 +2536,7 @@ def test_backfill_idempotence(tmp_path):
 
 def test_doc_type_preference_uses_canonical_values():
     """Every value in _DOC_TYPE_PREFERENCE lists is a valid canonical doc_type."""
-    from app.retrievers.curated_sqlite import _DOC_TYPE_PREFERENCE
+    from app.retrievers.query_pipeline import _DOC_TYPE_PREFERENCE
     from scripts.backfill_source_metadata import CANONICAL_DOC_TYPE_SET
 
     for qt, dt_list in _DOC_TYPE_PREFERENCE.items():
@@ -2941,7 +2941,7 @@ def test_claim_audit_timeout_config():
 
 def test_authority_first_constants_exist():
     """_AUTHORITY_FIRST_MIN_K and _AUTHORITY_FIRST_DOC_TYPES exist with expected values."""
-    from app.retrievers.curated_sqlite import (
+    from app.retrievers.query_pipeline import (
         _AUTHORITY_FIRST_MIN_K,
         _AUTHORITY_FIRST_DOC_TYPES,
     )
@@ -2954,7 +2954,7 @@ def test_authority_first_constants_exist():
 
 def test_authority_first_doc_types_are_valid():
     """Every value in _AUTHORITY_FIRST_DOC_TYPES matches known doc_type values."""
-    from app.retrievers.curated_sqlite import _AUTHORITY_FIRST_DOC_TYPES
+    from app.retrievers.query_pipeline import _AUTHORITY_FIRST_DOC_TYPES
 
     # All should be lowercase strings used in the metadata system
     known_doc_types = {
