@@ -121,6 +121,7 @@ def apply_thresholds(
     custom_thresholds: dict[str, tuple[float, float]] | None = None,
     assessments: list[dict] | None = None,
     source_tiers: dict[str, int] | None = None,
+    actions: list[dict] | None = None,
 ) -> dict:
     """
     Apply commander's intent thresholds to a RiskProfile.
@@ -196,7 +197,7 @@ def apply_thresholds(
 
     # Recompute overall score if dampening was applied
     if dim_evidence:
-        weights = _derive_weights(None)  # Use default weights for dampened recalc
+        weights = _derive_weights(actions)  # Preserve action-adaptive weights
         dampened_overall = sum(
             d["score"] * w for d, w in zip(base["dimensions"], weights)
         )
@@ -521,20 +522,21 @@ def compute_dimension_evidence_profiles(
         confidences = [float(a.get("confidence", 0)) for a in dim_asmts]
         p["avg_confidence"] = round(sum(confidences) / len(confidences), 3)
 
-        # Tier breakdown
+        # Tier breakdown — count unique sources per tier, not citation references
         cited: set[str] = set()
         for a in dim_asmts:
             for sid in a.get("citations") or []:
                 cited.add(sid)
-                tier = source_tiers.get(sid, 3)
-                if tier <= 1:
-                    p["tier1_citations"] += 1
-                elif tier <= 2:
-                    p["tier2_citations"] += 1
-                else:
-                    p["tier3_citations"] += 1
 
         p["unique_sources"] = len(cited)
+        for sid in cited:
+            tier = source_tiers.get(sid, 3)
+            if tier <= 1:
+                p["tier1_citations"] += 1
+            elif tier <= 2:
+                p["tier2_citations"] += 1
+            else:
+                p["tier3_citations"] += 1
         p["primary_authority_present"] = (
             p["tier1_citations"] + p["tier2_citations"]
         ) > 0
@@ -616,17 +618,26 @@ def _confidence_weighted_text(assessments: list[dict]) -> str:
 
 
 def _dim_rationale(
-    name: str, raw_score: float, hits_text: str, n_conflicts: int, n_satisfied: int
+    name: str,
+    final_score: float,
+    hits_text: str,
+    n_conflicts: int,
+    n_satisfied: int,
 ) -> str:
-    """Build a human-readable rationale string for a risk dimension."""
+    """Build a human-readable rationale string for a risk dimension.
+
+    Uses the final (dampened + boosted) score for level classification
+    so the rationale matches what the user sees.
+    """
     level = "low"
-    if raw_score >= 0.7:
+    if final_score >= 0.7:
         level = "high"
-    elif raw_score >= 0.4:
+    elif final_score >= 0.4:
         level = "moderate"
     return (
         f"{level.capitalize()} {name} risk signal "
-        f"({n_conflicts} conflict{'s' if n_conflicts != 1 else ''}, "
+        f"(score={final_score:.2f}, "
+        f"{n_conflicts} conflict{'s' if n_conflicts != 1 else ''}, "
         f"{n_satisfied} satisfied). {hits_text}"
     ).strip()
 
@@ -660,16 +671,29 @@ _DOMAIN_WEIGHTS: dict[str, list[float]] = {
 
 
 def _derive_weights(actions: list[dict] | None) -> list[float]:
-    """Return dimension weights adapted to the dominant action domain."""
+    """Return dimension weights adapted to the dominant action domain.
+
+    Deterministic: sorts domains alphabetically, tries exact match first,
+    then substring match. For multi-domain scenarios, the first alphabetical
+    domain with a weight profile wins.
+    """
     if not actions:
         return _DEFAULT_WEIGHTS
-    # Collect all domains from actions, lower-cased
-    domains = set()
-    for a in actions:
-        d = (a.get("domain") or "").lower().strip()
-        if d:
-            domains.add(d)
-    # Find first matching domain key (most specific wins)
+    # Collect all domains from actions, lower-cased, sorted for determinism
+    domains = sorted(
+        {
+            (a.get("domain") or "").lower().strip()
+            for a in actions
+            if (a.get("domain") or "").strip()
+        }
+    )
+    if not domains:
+        return _DEFAULT_WEIGHTS
+    # Pass 1: exact match (most specific)
+    for d in domains:
+        if d in _DOMAIN_WEIGHTS:
+            return _DOMAIN_WEIGHTS[d]
+    # Pass 2: substring match (domain string contains a weight key)
     for d in domains:
         for key, w in _DOMAIN_WEIGHTS.items():
             if key in d:
@@ -957,7 +981,6 @@ def compute_risk(
         return "; ".join(parts)
 
     # 1. Sovereignty
-    sov_raw = _weighted_keyword_score(risk_text, _SOVEREIGNTY_KW)
     sov_struct = _get_structured_boost("sovereignty")
     sov = _score(_SOVEREIGNTY_KW, risk_text, extra_boost=sov_struct)
     dims.append(
@@ -966,7 +989,7 @@ def compute_risk(
             score=sov,
             rationale=_dim_rationale(
                 "sovereignty",
-                sov_raw,
+                sov,
                 _struct_note("sovereignty"),
                 n_conflicts,
                 n_satisfied,
@@ -975,7 +998,6 @@ def compute_risk(
     )
 
     # 2. Treaty
-    treaty_raw = _weighted_keyword_score(risk_text, _TREATY_KW)
     treaty_struct = _get_structured_boost("treaty")
     treaty = _score(_TREATY_KW, risk_text, extra_boost=treaty_struct)
     dims.append(
@@ -983,13 +1005,12 @@ def compute_risk(
             name="treaty",
             score=treaty,
             rationale=_dim_rationale(
-                "treaty", treaty_raw, _struct_note("treaty"), n_conflicts, n_satisfied
+                "treaty", treaty, _struct_note("treaty"), n_conflicts, n_satisfied
             ),
         )
     )
 
     # 3. Military
-    mil_raw = _weighted_keyword_score(risk_text, _MILITARY_KW)
     mil_struct = _get_structured_boost("military")
     mil = _score(_MILITARY_KW, risk_text, extra_boost=mil_struct)
     dims.append(
@@ -997,13 +1018,12 @@ def compute_risk(
             name="military",
             score=mil,
             rationale=_dim_rationale(
-                "military", mil_raw, _struct_note("military"), n_conflicts, n_satisfied
+                "military", mil, _struct_note("military"), n_conflicts, n_satisfied
             ),
         )
     )
 
     # 4. Maritime
-    mar_raw = _weighted_keyword_score(risk_text, _MARITIME_KW)
     mar_struct = _get_structured_boost("maritime")
     mar = _score(_MARITIME_KW, risk_text, extra_boost=mar_struct)
     dims.append(
@@ -1011,13 +1031,12 @@ def compute_risk(
             name="maritime",
             score=mar,
             rationale=_dim_rationale(
-                "maritime", mar_raw, _struct_note("maritime"), n_conflicts, n_satisfied
+                "maritime", mar, _struct_note("maritime"), n_conflicts, n_satisfied
             ),
         )
     )
 
     # 5. Environmental
-    env_raw = _weighted_keyword_score(risk_text, _ENVIRONMENTAL_KW)
     env_struct = _get_structured_boost("environmental")
     env = _score(_ENVIRONMENTAL_KW, risk_text, extra_boost=env_struct)
     dims.append(
@@ -1026,7 +1045,7 @@ def compute_risk(
             score=env,
             rationale=_dim_rationale(
                 "environmental",
-                env_raw,
+                env,
                 _struct_note("environmental"),
                 n_conflicts,
                 n_satisfied,
@@ -1035,7 +1054,6 @@ def compute_risk(
     )
 
     # 6. Diplomatic — additionally boosted by cross-country tension count + structured signals
-    dip_raw = _weighted_keyword_score(risk_text, _DIPLOMATIC_KW)
     cross_boost = min(0.30, 0.10 * n_cross)  # cap cross-country boost at +0.30
     dip_struct = _get_structured_boost("diplomatic")
     dip = _score(_DIPLOMATIC_KW, risk_text, extra_boost=cross_boost + dip_struct)
@@ -1047,7 +1065,7 @@ def compute_risk(
             name="diplomatic",
             score=dip,
             rationale=_dim_rationale(
-                "diplomatic", dip_raw, dip_note, n_conflicts, n_satisfied
+                "diplomatic", dip, dip_note, n_conflicts, n_satisfied
             ),
         )
     )
@@ -1064,13 +1082,12 @@ def compute_risk(
             name="economic",
             score=econ,
             rationale=_dim_rationale(
-                "economic", econ_raw, _struct_note("economic"), n_conflicts, n_satisfied
+                "economic", econ, _struct_note("economic"), n_conflicts, n_satisfied
             ),
         )
     )
 
     # 8. Cascade — boosted when multiple cross-country conflicts present + structured signals
-    cas_raw = _weighted_keyword_score(risk_text, _CASCADE_KW)
     cascade_boost = 0.25 if n_cross >= 2 else (0.10 if n_cross == 1 else 0.0)
     cas_struct = _get_structured_boost("cascade")
     cascade = _score(_CASCADE_KW, risk_text, extra_boost=cascade_boost + cas_struct)
@@ -1086,7 +1103,7 @@ def compute_risk(
             name="cascade",
             score=cascade,
             rationale=_dim_rationale(
-                "cascade", cas_raw, cas_note, n_conflicts, n_satisfied
+                "cascade", cascade, cas_note, n_conflicts, n_satisfied
             ),
         )
     )
@@ -1116,7 +1133,7 @@ def compute_risk(
 
     # Calibration note
     if n_conflicts == 0:
-        note = "No conflicts detected; risk based on keyword analysis of scenario text only."
+        note = "No conflicts detected; risk scores are minimal (driven by structural signals only)."
     elif avg_conflict_conf < 0.5:
         note = f"Low average confidence ({avg_conflict_conf:.2f}) across conflict assessments; risk may be overstated."
     elif n_conflicts >= 3 and avg_conflict_conf >= 0.8:

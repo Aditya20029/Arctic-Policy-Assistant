@@ -1592,6 +1592,7 @@ async def run_scenario_pipeline(
             preset=risk_profile,
             assessments=relevant_assessments,
             source_tiers=_source_tiers,
+            actions=actions,
         ),
         "bluf": report.get("bluf", ""),
         "bluf_sentences": report.get("bluf_sentences", []),

@@ -226,7 +226,7 @@ def compute_calibration_from_assessments(
     assessments: list[dict],
     confidence_key: str = "confidence",
     verdict_key: str = "verdict",
-    positive_verdicts: tuple = ("SATISFIED", "CONSISTENT_WITH"),
+    positive_verdicts: tuple = ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"),
     n_bins: int = 10,
 ) -> CalibrationReport:
     """Compute calibration from pipeline assessment results.
