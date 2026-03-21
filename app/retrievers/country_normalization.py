@@ -62,10 +62,26 @@ CANONICAL_COUNTRIES: dict[str, str] = {
     "singapore": "Singapore",
 }
 
+def _alias_to_pattern(alias: str) -> str:
+    """Build a regex fragment for one alias with correct boundary handling.
+
+    Plain-word aliases (e.g. "russia") use ``\\b`` word boundaries.
+    Aliases ending in punctuation (e.g. "u.s.") use a negative lookbehind
+    for a word char at the start and a negative lookahead for a word char
+    at the end, so "U.S. policy" matches but "U.S.Army" does not.
+    """
+    escaped = re.escape(alias)
+    starts_with_word = re.match(r"\w", alias) is not None
+    ends_with_word = re.search(r"\w$", alias) is not None
+    left = r"\b" if starts_with_word else r"(?<!\w)"
+    right = r"\b" if ends_with_word else r"(?!\w)"
+    return left + escaped + right
+
+
 # Regex matching any known alias (longest-first to avoid partial matches)
 _sorted_aliases = sorted(CANONICAL_COUNTRIES.keys(), key=len, reverse=True)
 COUNTRY_REGEX = re.compile(
-    r"\b(" + "|".join(re.escape(a) for a in _sorted_aliases) + r")\b",
+    "(" + "|".join(_alias_to_pattern(a) for a in _sorted_aliases) + ")",
     re.IGNORECASE,
 )
 
@@ -85,7 +101,7 @@ _CANONICAL_PATTERNS: dict[str, re.Pattern] = {}
 for _canon, _aliases in _CANONICAL_TO_ALIASES.items():
     _sorted = sorted(_aliases, key=len, reverse=True)
     _CANONICAL_PATTERNS[_canon] = re.compile(
-        r"\b(" + "|".join(re.escape(a) for a in _sorted) + r")\b",
+        "(" + "|".join(_alias_to_pattern(a) for a in _sorted) + ")",
         re.IGNORECASE,
     )
 

@@ -116,7 +116,9 @@ async def retrieve_scenario_evidence(
             retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40
         )
 
-    # Multi-vector query decomposition
+    # Scenario-level query fan-out: actions + bilateral relationships.
+    # This is *orchestration* decomposition (scenario-specific), distinct from the
+    # *linguistic* decomposition the planner does (sub-queries, HyDE, routing).
     sub_queries = [search_query]
     if len(actions) >= 2:
         for action in actions[:5]:
