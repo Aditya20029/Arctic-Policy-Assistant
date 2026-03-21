@@ -57,8 +57,11 @@ async def exa_web_evidence(
             ),
         }
 
-    if include_domains:
-        search_kwargs["include_domains"] = include_domains[:100]
+    # Wire allowed_domains into the provider request when include_domains is not set.
+    # Previously allowed_domains was accepted but silently ignored.
+    effective_domains = include_domains or allowed_domains or None
+    if effective_domains:
+        search_kwargs["include_domains"] = effective_domains[:100]
 
     # ── Single API call: search + contents ──
     loop = asyncio.get_running_loop()

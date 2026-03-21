@@ -18,6 +18,8 @@ import re
 import logging
 from enum import Enum
 
+from app.retrievers.country_normalization import extract_countries as _extract_countries_from_text
+
 from app.text_utils import safe_truncate
 
 log = logging.getLogger(__name__)
@@ -132,52 +134,6 @@ def build_chat_queries(
 
 # ── Helpers ──
 
-_COUNTRY_NAMES = re.compile(
-    r"\b(United States|US|USA|Russia|Russian|Norway|Norwegian|"
-    r"Denmark|Danish|Greenland|Sweden|Swedish|Finland|Finnish|"
-    r"Iceland|Icelandic|Canada|Canadian|China|Chinese|"
-    r"UK|United Kingdom|British)\b",
-    re.IGNORECASE,
-)
-
-_COUNTRY_NORM: dict[str, str] = {
-    "united states": "US",
-    "us": "US",
-    "usa": "US",
-    "russia": "Russia",
-    "russian": "Russia",
-    "norway": "Norway",
-    "norwegian": "Norway",
-    "denmark": "Denmark",
-    "danish": "Denmark",
-    "greenland": "Denmark",
-    "sweden": "Sweden",
-    "swedish": "Sweden",
-    "finland": "Finland",
-    "finnish": "Finland",
-    "iceland": "Iceland",
-    "icelandic": "Iceland",
-    "canada": "Canada",
-    "canadian": "Canada",
-    "china": "China",
-    "chinese": "China",
-    "uk": "UK",
-    "united kingdom": "UK",
-    "british": "UK",
-}
-
-
-def _extract_countries_from_text(text: str) -> list[str]:
-    """Extract unique country names from text."""
-    matches = _COUNTRY_NAMES.findall(text)
-    seen: set[str] = set()
-    result: list[str] = []
-    for m in matches:
-        norm = _COUNTRY_NORM.get(m.lower())
-        if norm and norm not in seen:
-            seen.add(norm)
-            result.append(norm)
-    return result
 
 
 # ── Multi-query merge ──
@@ -212,7 +168,7 @@ def merge_chat_and_curated_queries(
 
     Entity-aware selection: Prefer sub-queries containing relevant entities
     (countries, organizations, treaties) absent from the raw query. Phase 1
-    implements this first for country names via ``_COUNTRY_NAMES``.
+    implements this first for country names via ``country_normalization``.
 
     Args:
         chat_queries: Rule-based queries from ``build_chat_queries()``.

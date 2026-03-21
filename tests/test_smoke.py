@@ -1584,10 +1584,11 @@ def test_query_understanding_schema():
     from app.retrievers.curated_sqlite import _QUERY_UNDERSTANDING_SCHEMA
 
     assert _QUERY_UNDERSTANDING_SCHEMA["type"] == "object"
-    assert "hypothetical_document" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
-    assert "sub_queries" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
-    assert "hypothetical_document" in _QUERY_UNDERSTANDING_SCHEMA["required"]
-    assert "sub_queries" in _QUERY_UNDERSTANDING_SCHEMA["required"]
+    assert "query_type" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
+    assert "type_confidence" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
+    assert "constraints" in _QUERY_UNDERSTANDING_SCHEMA["properties"]
+    assert "query_type" in _QUERY_UNDERSTANDING_SCHEMA["required"]
+    assert "constraints" in _QUERY_UNDERSTANDING_SCHEMA["required"]
 
 
 def test_vec_rrf_weight_configured():

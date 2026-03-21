@@ -25,6 +25,7 @@ import time as _time_module
 
 from app.retrievers.embedding import _get_sync_openai_client
 from app.query_expansion import COUNTRY_ALIASES as _COUNTRY_ALIASES
+from app.retrievers.country_normalization import CANONICAL_COUNTRIES as _CANONICAL_COUNTRIES
 
 log = logging.getLogger(__name__)
 
@@ -162,48 +163,7 @@ _KW_STOP: set[str] = {
 }
 
 
-# ── Canonical country names for entity extraction ──
-_CANONICAL_COUNTRIES: dict[str, str] = {
-    "us": "United States",
-    "u.s.": "United States",
-    "united states": "United States",
-    "america": "United States",
-    "american": "United States",
-    "russia": "Russia",
-    "russian": "Russia",
-    "russian federation": "Russia",
-    "moscow": "Russia",
-    "norway": "Norway",
-    "norwegian": "Norway",
-    "canada": "Canada",
-    "canadian": "Canada",
-    "denmark": "Denmark",
-    "danish": "Denmark",
-    "greenland": "Greenland",
-    "greenlandic": "Greenland",
-    "china": "China",
-    "chinese": "China",
-    "prc": "China",
-    "beijing": "China",
-    "sweden": "Sweden",
-    "swedish": "Sweden",
-    "finland": "Finland",
-    "finnish": "Finland",
-    "iceland": "Iceland",
-    "icelandic": "Iceland",
-    "uk": "United Kingdom",
-    "united kingdom": "United Kingdom",
-    "britain": "United Kingdom",
-    "british": "United Kingdom",
-    "japan": "Japan",
-    "south korea": "South Korea",
-    "india": "India",
-    "germany": "Germany",
-    "france": "France",
-    "italy": "Italy",
-    "poland": "Poland",
-    "singapore": "Singapore",
-}
+# ── Canonical country names (from shared country_normalization module) ──
 
 # Comparison keyword pattern for stripping from topic extraction
 _COMPARISON_WORDS = re.compile(
@@ -218,18 +178,10 @@ def _extract_comparison_entities(query: str) -> list[str]:
 
     Returns de-duplicated list of canonical country names found in the query,
     matched longest-first to avoid partial matches (e.g., "United States" before "us").
+    Delegates to shared country_normalization module.
     """
-    lower = query.lower()
-    found: list[str] = []
-    seen_canonical: set[str] = set()
-    # Sort by length descending so "united states" matches before "us"
-    for alias in sorted(_CANONICAL_COUNTRIES, key=len, reverse=True):
-        if re.search(r"\b" + re.escape(alias) + r"\b", lower):
-            canonical = _CANONICAL_COUNTRIES[alias]
-            if canonical not in seen_canonical:
-                found.append(canonical)
-                seen_canonical.add(canonical)
-    return found
+    from app.retrievers.country_normalization import extract_countries
+    return extract_countries(query)
 
 
 def _extract_comparison_topic(query: str, entities: list[str]) -> str:
@@ -429,22 +381,24 @@ def _build_fallback_hyde(
     return hyde_doc.strip(), reason
 
 
-# ── LLM-powered query understanding (HyDE + decomposition in one call) ──
-_QUERY_UNDERSTANDING_PROMPT = """Given this Arctic policy question, provide:
-1. A hypothetical policy document paragraph (150-200 words) that would appear in an official government policy document, treaty, or report answering this question. Use formal policy language, cite specific legal frameworks where relevant. Do NOT say "I" or address the reader.
-   ANCHORING RULE: The hypothetical document MUST include ALL entity names (countries, organizations) and legal instruments explicitly mentioned in the question. It MUST NOT introduce new countries, organizations, or treaties that are not referenced or directly implied by the question.
-2. 3-5 focused search sub-queries targeting different aspects (legal framework, country policy, specific treaty, enforcement mechanism, historical precedent, etc.). Each sub-query should be under 100 words. IMPORTANT: For comparison queries, ensure at least one sub-query targets EACH compared entity/country separately (e.g., "Russia Arctic strategy", "Canada Arctic policy").
-3. Classify the query type:
-   - "legal_provision": Asks about specific legal text, treaty articles, or statutory provisions. Also use this type for scenario descriptions that raise questions about legal rights, obligations, sovereignty, jurisdiction, passage rights, or treaty compliance under international law
-   - "comparison": Compares policies, positions, or capabilities across countries
-   - "factual": Asks for specific facts, numbers, dates, or status
-   - "analytical": Asks for analysis, implications, risks, or geopolitical assessment
-4. Your confidence in the type classification: "high" if clearly one type, "medium" if partially fits two, "low" if ambiguous.
-5. Extract structured constraints:
-   - instrument: specific legal instrument/treaty mentioned (e.g., "UNCLOS"), or null
-   - actors: list of countries/organizations explicitly mentioned (e.g., ["Russia", "Norway"]), empty if none
-   - timeframe: temporal scope if mentioned (e.g., "post-2022", "1996-present"), or null
-   - jurisdiction: specific jurisdictional context (e.g., "Northern Sea Route", "continental shelf"), or null
+# ── LLM-powered query understanding (classification + constraints only) ──
+# HyDE and sub-queries were previously requested from the LLM but always
+# replaced with deterministic fallbacks (LLM HyDE drifts from corpus
+# terminology, causing -6pp nDCG). Removing them from the schema saves
+# ~60% output tokens and simplifies the code.
+_QUERY_UNDERSTANDING_PROMPT = """Classify this Arctic policy question and extract constraints.
+
+1. query_type:
+   - "legal_provision": legal text, treaty articles, statutory provisions, or scenarios raising questions about legal rights, obligations, sovereignty, jurisdiction, passage rights, or treaty compliance
+   - "comparison": compares policies, positions, or capabilities across countries
+   - "factual": asks for specific facts, numbers, dates, or status
+   - "analytical": asks for analysis, implications, risks, or geopolitical assessment
+2. type_confidence: "high" if clearly one type, "medium" if partially fits two, "low" if ambiguous
+3. constraints:
+   - instrument: specific legal instrument/treaty (e.g., "UNCLOS"), or null
+   - actors: countries/organizations explicitly mentioned (e.g., ["Russia", "Norway"]), empty if none
+   - timeframe: temporal scope if mentioned (e.g., "post-2022"), or null
+   - jurisdiction: jurisdictional context (e.g., "Northern Sea Route"), or null
 
 Question: {query}
 
@@ -453,11 +407,6 @@ Return JSON matching the schema exactly."""
 _QUERY_UNDERSTANDING_SCHEMA = {
     "type": "object",
     "properties": {
-        "hypothetical_document": {"type": "string"},
-        "sub_queries": {
-            "type": "array",
-            "items": {"type": "string"},
-        },
         "query_type": {
             "type": "string",
             "enum": ["legal_provision", "comparison", "factual", "analytical"],
@@ -482,8 +431,6 @@ _QUERY_UNDERSTANDING_SCHEMA = {
         },
     },
     "required": [
-        "hypothetical_document",
-        "sub_queries",
         "query_type",
         "type_confidence",
         "constraints",
@@ -498,13 +445,15 @@ _query_understanding_cache: dict[str, tuple[float, dict | None]] = {}
 _query_understanding_cache_lock = threading.Lock()
 _QU_CACHE_TTL = 3600.0  # 1 hour
 _QU_CACHE_MAX = 128
-_QU_TIMEOUT = 12.0  # seconds — timeout for LLM query understanding (expanded schema needs more time)
+_QU_TIMEOUT = 8.0  # seconds — classification + constraints only (no HyDE/sub-queries)
 
 
 def _query_understanding(query: str) -> dict | None:
-    """Use gpt-5-nano to generate a HyDE document + decomposed sub-queries in one call.
+    """Use gpt-5-nano to classify query type and extract constraints.
 
-    Returns dict with keys: hypothetical_document (str), sub_queries (list[str])
+    Returns dict with keys: hypothetical_document, sub_queries, query_type,
+    type_confidence, constraints.  HyDE and sub-queries are always generated
+    deterministically (not by the LLM).
     Returns None on failure (caller falls back to rule-based rewriting).
     """
     normalized = query.strip().lower()[:500]
@@ -532,7 +481,7 @@ def _query_understanding(query: str) -> dict | None:
                 {"role": "user", "content": prompt},
             ],
             reasoning={"effort": "minimal"},
-            max_output_tokens=1200,
+            max_output_tokens=400,
             text={
                 "format": {
                     "type": "json_schema",
@@ -557,10 +506,8 @@ def _query_understanding(query: str) -> dict | None:
             result = None
         else:
             parsed = json.loads(raw)
-            hyde_doc = parsed.get("hypothetical_document", "")
-            parsed.get("sub_queries", [])
 
-            # ── Extract structured fields first (needed for fallback) ──
+            # ── Classification (from LLM) ──
             query_type = parsed.get("query_type", "analytical")
             if query_type not in _VALID_QUERY_TYPES:
                 query_type = "analytical"
@@ -581,52 +528,26 @@ def _query_understanding(query: str) -> dict | None:
                 "jurisdiction": raw_constraints.get("jurisdiction") or None,
             }
 
-            # ── HyDE: always use deterministic fallback for embedding ──
-            # LLM HyDE produces richer text but drifts from corpus terminology,
-            # hurting nDCG even with quality gating (tested: token-overlap gate
-            # at 0.35 threshold still yielded -6pp nDCG).  Deterministic HyDE
-            # is tightly aligned with the corpus while LLM still provides
-            # superior query_type + constraints for routing.
-            hyde_fallback_used = True
-            llm_hyde_len = len(hyde_doc) if hyde_doc else 0
-            hyde_doc, hyde_fallback_reason = _build_fallback_hyde(
+            # ── HyDE + sub-queries: always deterministic ──
+            hyde_doc, _hyde_reason = _build_fallback_hyde(
                 query, query_type, constraints
             )
-            if llm_hyde_len == 0:
-                hyde_fallback_reason = (hyde_fallback_reason or "") + "|llm_empty"
-
-            # ── Sub-queries: always use rule-based for retrieval stability ──
-            # LLM sub-queries are diverse but introduce vocabulary mismatch
-            # with the corpus.  Rule-based rewrites are tightly corpus-aligned
-            # and produce higher nDCG.  LLM query_type + constraints still
-            # improve routing.
-            sub_queries_fallback_used = True
-            valid_sub_queries = _rewrite_queries_fallback(query, query_type)
+            sub_queries = _rewrite_queries_fallback(query, query_type)
 
             result = {
                 "hypothetical_document": hyde_doc,
-                "sub_queries": valid_sub_queries,
+                "sub_queries": sub_queries,
                 "query_type": query_type,
                 "type_confidence": type_confidence,
                 "constraints": constraints,
-                "hyde_fallback_used": hyde_fallback_used,
-                "hyde_fallback_reason": (
-                    (hyde_fallback_reason or "")
-                    + ("|sub_queries=rule_based" if sub_queries_fallback_used else "")
-                ).lstrip("|")
-                or None,
-                "hyde_llm_len": llm_hyde_len,
-                "sub_queries_fallback_used": sub_queries_fallback_used,
             }
             log.info(
-                "Query understanding: HyDE=%d chars%s, %d sub-queries%s, "
-                "type=%s (confidence=%s), actors=%s, instrument=%s",
-                len(hyde_doc),
-                " [FALLBACK]" if hyde_fallback_used else "",
-                len(valid_sub_queries),
-                " [RULE-BASED]" if sub_queries_fallback_used else "",
+                "Query understanding: type=%s (confidence=%s), "
+                "HyDE=%d chars, %d sub-queries, actors=%s, instrument=%s",
                 query_type,
                 type_confidence,
+                len(hyde_doc),
+                len(sub_queries),
                 constraints.get("actors", []),
                 constraints.get("instrument"),
             )
@@ -1750,7 +1671,7 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
         _env_float,
     )
 
-    # ── Query understanding (LLM or rule-based fallback) ──
+    # ── Query understanding (LLM classification or rule-based fallback) ──
     qu_result = _query_understanding(query) if _qu_on else None
     hyde_doc = None
     type_confidence = "medium"
@@ -1760,10 +1681,6 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
         "timeframe": None,
         "jurisdiction": None,
     }
-    hyde_fallback_used = False
-    hyde_fallback_reason: str | None = None
-    hyde_llm_len = 0
-    sub_queries_fallback_used = False
 
     if qu_result:
         query_variants = qu_result["sub_queries"]
@@ -1771,14 +1688,7 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
         query_type = qu_result.get("query_type", "analytical")
         type_confidence = qu_result.get("type_confidence", "medium")
         qu_constraints = qu_result.get("constraints", qu_constraints)
-        hyde_fallback_used = qu_result.get("hyde_fallback_used", False)
-        hyde_fallback_reason = qu_result.get("hyde_fallback_reason")
-        hyde_llm_len = qu_result.get("hyde_llm_len", len(hyde_doc) if hyde_doc else 0)
-        sub_queries_fallback_used = qu_result.get("sub_queries_fallback_used", False)
-        if hyde_fallback_used and sub_queries_fallback_used:
-            qu_mode = "llm_degraded"
-        else:
-            qu_mode = "llm"
+        qu_mode = "llm"
     else:
         query_type = _classify_query_type_fallback(query)
         query_variants = _rewrite_queries_fallback(query, query_type)
@@ -1907,10 +1817,6 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
         rrf_weights_origin=rrf_weights_origin,
         vector_search_enabled=_vec_on,
         dual_profile_enabled=_dual_on,
-        hyde_fallback_used=hyde_fallback_used,
-        hyde_fallback_reason=hyde_fallback_reason,
-        hyde_llm_len=hyde_llm_len,
-        sub_queries_fallback_used=sub_queries_fallback_used,
     )
 
 

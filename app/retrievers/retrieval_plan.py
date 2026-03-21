@@ -40,8 +40,5 @@ class RetrievalPlan:
     vector_search_enabled: bool = True
     dual_profile_enabled: bool = True
 
-    # ── Diagnostics (planning-phase metadata for the response) ──
-    hyde_fallback_used: bool = False
-    hyde_fallback_reason: str | None = None
-    hyde_llm_len: int = 0
-    sub_queries_fallback_used: bool = False
+    # HyDE and sub-queries are always generated deterministically (not by LLM).
+    # The LLM only provides query_type + constraints for routing.

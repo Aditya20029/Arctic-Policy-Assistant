@@ -26,6 +26,170 @@ from app.query_expansion import (
 
 log = logging.getLogger(__name__)
 
+
+# ── Unified post-fusion scoring pipeline ──────────────────────────────
+# Called after every _fuse_rebuild() to ensure consistent scoring regardless
+# of which retrieval path (primary, corrective, anchor) produced the results.
+
+def _apply_retrieval_policies(
+    merged: dict,
+    con,
+    query: str,
+    query_type: str,
+    query_constraints: dict,
+    country_filter: list[str] | None,
+    country_source_ids: set[str] | None,
+    profile: dict,
+    mult_kwargs: dict,
+    *,
+    apply_authority_first: bool = True,
+    apply_freshness: bool = True,
+) -> dict:
+    """Apply all post-fusion scoring stages to a merged result set.
+
+    Stages (in order):
+    1. Hard country filter
+    2. Authority-first hard filter (legal_provision only)
+    3. Instrument boost (multiplicative)
+    4. Instrument hard filter (legal_provision only)
+    5. Authority multipliers (tier/doctype/expression/official_primary)
+    6. Freshness scoring (recency-intent queries only)
+
+    Returns dict with:
+        merged: the filtered/scored merged dict
+        country_pass: str
+        authority_first_pass: int
+        authority_first_reason: str
+        instrument_boosted: bool
+        instrument_hard_filter: bool
+        instrument_hard_filter_reason: str
+    """
+    import app.retrievers.query_pipeline as _qp
+
+    diag = {
+        "country_pass": "no_filter",
+        "authority_first_pass": 0,
+        "authority_first_reason": "not_eligible",
+        "instrument_boosted": False,
+        "instrument_hard_filter": False,
+        "instrument_hard_filter_reason": "no_instrument",
+    }
+
+    # 1. Hard country filter
+    if country_filter and country_source_ids:
+        merged, diag["country_pass"] = _qp._apply_country_filter(
+            merged, country_source_ids
+        )
+
+    # 2. Authority-first hard filter (legal_provision + instrument only)
+    _af_instrument = query_constraints.get("instrument")
+    if apply_authority_first and query_type == "legal_provision" and _af_instrument:
+        af_tier1_ids = _qp._resolve_authority_tier_source_ids(con, 1)
+        af_tier2_ids = _qp._resolve_authority_tier_source_ids(con, 2)
+        af_authority_ids = af_tier1_ids | af_tier2_ids
+        af_doctype_ids = _qp._resolve_doc_type_source_ids(
+            con, list(_qp._AUTHORITY_FIRST_DOC_TYPES)
+        )
+        af_primary_ids = af_authority_ids & af_doctype_ids
+        af_instrument_ids = _qp._resolve_instrument_source_ids(con, _af_instrument)
+        if af_instrument_ids:
+            af_primary_ids = af_primary_ids & af_instrument_ids
+
+        af_filtered = {
+            cid: e for cid, e in merged.items() if e["source_id"] in af_primary_ids
+        }
+        if len(af_filtered) >= _qp._AUTHORITY_FIRST_MIN_K:
+            merged = af_filtered
+            diag["authority_first_pass"] = 1
+            diag["authority_first_reason"] = "applied"
+        else:
+            diag["authority_first_pass"] = 2
+            diag["authority_first_reason"] = "insufficient_hits"
+
+    # 3. Instrument boost (multiplicative, before floor)
+    instrument_source_ids: set[str] = set()
+    if query_constraints.get("instrument"):
+        target_instrument = query_constraints["instrument"]
+        instrument_source_ids = _qp._resolve_instrument_source_ids(
+            con, target_instrument
+        )
+        if instrument_source_ids:
+            for entry in merged.values():
+                if entry["source_id"] in instrument_source_ids:
+                    entry["hybrid_score"] *= profile["instrument_boost"]
+            diag["instrument_boosted"] = True
+
+    # 4. Instrument hard filter (legal_provision + explicit mention + 3+ hits)
+    if not query_constraints.get("instrument"):
+        diag["instrument_hard_filter_reason"] = "no_instrument"
+    elif query_type != "legal_provision":
+        diag["instrument_hard_filter_reason"] = "not_legal_provision"
+    elif diag["instrument_boosted"] and instrument_source_ids:
+        inst_matching = {
+            cid: e for cid, e in merged.items()
+            if e["source_id"] in instrument_source_ids
+        }
+        if len(inst_matching) >= 3:
+            merged = inst_matching
+            diag["instrument_hard_filter"] = True
+            diag["instrument_hard_filter_reason"] = "applied"
+        else:
+            diag["instrument_hard_filter_reason"] = "insufficient_hits"
+
+    # 5. Authority multipliers
+    mult_counts, mult_examples, mult_floor_dropped = (
+        _apply_authority_multipliers(merged, **mult_kwargs)
+    )
+    diag["authority_multiplier_counts"] = mult_counts
+    diag["authority_multiplier_examples"] = mult_examples
+    diag["authority_floor_dropped"] = mult_floor_dropped
+
+    # 6. Freshness scoring (recency-intent queries only)
+    if apply_freshness and _qp._RECENCY_QUERY_SIGNALS.search(query):
+        try:
+            _src_ids = {e["source_id"] for e in merged.values()}
+            if _src_ids:
+                placeholders = ",".join("?" * len(_src_ids))
+                rows = con.execute(
+                    f"SELECT source_id, published_year, doc_type FROM sources WHERE source_id IN ({placeholders})",
+                    list(_src_ids),
+                ).fetchall()
+                from datetime import datetime, timezone
+
+                _current_year = datetime.now(timezone.utc).year
+                for row in rows:
+                    sid = row["source_id"]
+                    pub_year = row["published_year"]
+                    doc_type = row["doc_type"]
+                    if pub_year:
+                        try:
+                            _age_years = _current_year - int(pub_year)
+                            if _age_years < 1:
+                                tier = "current"
+                            elif _age_years < 3:
+                                tier = "aging"
+                            elif _age_years < 7:
+                                tier = "stale"
+                            else:
+                                tier = "outdated"
+                        except (ValueError, TypeError):
+                            tier = "unknown"
+                    else:
+                        tier = "unknown"
+                    weight = _qp._FRESHNESS_WEIGHTS.get(tier, 0.75)
+                    if (doc_type or "") in _qp._FRESHNESS_FOUNDATIONAL_TYPES:
+                        weight = max(weight, 0.70)
+                    weight = max(weight, _qp._FRESHNESS_FLOOR)
+                    # Apply to all chunks from this source
+                    for entry in merged.values():
+                        if entry["source_id"] == sid:
+                            entry["hybrid_score"] *= weight
+        except Exception as e:
+            log.warning("freshness_scoring: failed — %s", e)
+
+    return {"merged": merged, **diag}
+
+
 # ── Backward-compatible re-exports ──────────────────────────────────────
 # Tests and other modules import these symbols from this module.
 # New code should import from the specific submodule.
@@ -295,7 +459,7 @@ def curated_retrieve(
             sources=[], chunks=[], diagnostics={"curated": "empty_query"}
         )
 
-    # ── LLM query understanding (HyDE + decomposition + type classification) or rule-based fallback ──
+    # ── LLM query understanding (classification + constraints) or rule-based fallback ──
     qu_result = _qp._query_understanding(query)
     hyde_doc = None
     type_confidence = "medium"
@@ -305,26 +469,13 @@ def curated_retrieve(
         "timeframe": None,
         "jurisdiction": None,
     }
-    hyde_fallback_used = False
-    hyde_fallback_reason: str | None = None
-    hyde_llm_len = 0
-    sub_queries_fallback_used = False
     if qu_result:
         query_variants = qu_result["sub_queries"]
         hyde_doc = qu_result.get("hypothetical_document")
         query_type = qu_result.get("query_type", "analytical")
         type_confidence = qu_result.get("type_confidence", "medium")
         qu_constraints = qu_result.get("constraints", qu_constraints)
-        hyde_fallback_used = qu_result.get("hyde_fallback_used", False)
-        hyde_fallback_reason = qu_result.get("hyde_fallback_reason")
-        hyde_llm_len = qu_result.get("hyde_llm_len", len(hyde_doc) if hyde_doc else 0)
-        sub_queries_fallback_used = qu_result.get("sub_queries_fallback_used", False)
-        # Classify mode: "llm" if LLM provided useful output, "llm_degraded" if both
-        # HyDE and sub-queries fell back, "rule_based" if QU returned None
-        if hyde_fallback_used and sub_queries_fallback_used:
-            qu_mode = "llm_degraded"
-        else:
-            qu_mode = "llm"
+        qu_mode = "llm"
     else:
         query_type = _qp._classify_query_type_fallback(query)
         query_variants = _qp._rewrite_queries_fallback(query, query_type)
@@ -632,116 +783,11 @@ def curated_retrieve(
         # Use full_constraints (LLM + regex union) — backward-compatible "instrument" key
         query_constraints = full_constraints
 
-        # Initialize authority-first diagnostics
-        authority_first_mode = False
-        authority_first_pass = 0  # 0=not eligible, 1=applied, 2=fallback
-        authority_first_reason = "not_eligible"
-
-        # ── Hard country filter (Pass 1 strict / Pass 2 fallback) ──
-        # country_source_ids was resolved earlier (before retrieval loop) for pre-filtered vector search
-        country_pass = "no_filter"
-        if country_filter and country_source_ids:
-            merged, country_pass = _qp._apply_country_filter(merged, country_source_ids)
-            log.debug(
-                "country_filter=%s pass=%s chunks=%d",
-                country_filter,
-                country_pass,
-                len(merged),
-            )
-
-        # ── Authority-first hard filter (AFTER country filter) ──
-        _af_instrument = query_constraints.get("instrument")
-
-        if query_type == "legal_provision" and _af_instrument:
-            authority_first_mode = True
-            # Resolve authority sets
-            af_tier1_ids = _qp._resolve_authority_tier_source_ids(con, 1)
-            af_tier2_ids = _qp._resolve_authority_tier_source_ids(con, 2)
-            af_authority_ids = af_tier1_ids | af_tier2_ids  # tier <= 2
-            af_doctype_ids = _qp._resolve_doc_type_source_ids(
-                con, list(_qp._AUTHORITY_FIRST_DOC_TYPES)
-            )
-            af_primary_ids = (
-                af_authority_ids & af_doctype_ids
-            )  # must be BOTH authority AND primary doc_type
-
-            # Further restrict by instrument if detected
-            af_instrument_ids = _qp._resolve_instrument_source_ids(con, _af_instrument)
-            if af_instrument_ids:
-                af_primary_ids = af_primary_ids & af_instrument_ids
-
-            # Phase 1: filter post-country merged to authority-only
-            af_filtered = {
-                cid: e for cid, e in merged.items() if e["source_id"] in af_primary_ids
-            }
-
-            if len(af_filtered) >= _qp._AUTHORITY_FIRST_MIN_K:
-                merged = af_filtered
-                authority_first_pass = 1
-                authority_first_reason = "applied"
-                log.info(
-                    "authority_first: APPLIED — %d chunks from %d primary sources (post-country)",
-                    len(af_filtered),
-                    len({e["source_id"] for e in af_filtered.values()}),
-                )
-            else:
-                # Phase 2: insufficient authority hits — keep post-country merged intact
-                authority_first_pass = 2
-                authority_first_reason = "insufficient_hits"
-                log.info(
-                    "authority_first: FALLBACK — only %d authority chunks post-country (need %d)",
-                    len(af_filtered),
-                    _qp._AUTHORITY_FIRST_MIN_K,
-                )
-
-        # ── Conditional authority multipliers (MVP #2) ──────────────────────
-        # Compute floor from query-type profile (max of absolute + relative)
+        # ── Build authority multiplier kwargs once (DB-dependent, reused across all paths) ──
         _authority_floor = max(
             _qp._AUTHORITY_FLOOR_ABSOLUTE,
             profile["pre_gate_threshold"] * _qp._AUTHORITY_FLOOR_FRACTION,
         )
-
-        # ── Instrument boost (multiplicative, applied before floor) ──
-        instrument_boosted = False
-        instrument_source_ids: set[str] = set()
-        if query_constraints.get("instrument"):
-            target_instrument = query_constraints["instrument"]
-            instrument_source_ids = _qp._resolve_instrument_source_ids(
-                con, target_instrument
-            )
-            if instrument_source_ids:
-                for cid, entry in merged.items():
-                    if entry["source_id"] in instrument_source_ids:
-                        entry["hybrid_score"] *= profile["instrument_boost"]
-                instrument_boosted = True
-                log.debug(
-                    "instrument_boost=%s sources=%d",
-                    target_instrument,
-                    len(instrument_source_ids),
-                )
-
-        # ── Hard instrument filter (legal_provision + explicit mention only) ──
-        instrument_hard_filter = False
-        instrument_hard_filter_reason = "no_instrument"
-        if not query_constraints.get("instrument"):
-            instrument_hard_filter_reason = "no_instrument"
-        elif query_type != "legal_provision":
-            instrument_hard_filter_reason = "not_legal_provision"
-        elif instrument_boosted and instrument_source_ids:
-            inst_matching = {
-                cid: e
-                for cid, e in merged.items()
-                if e["source_id"] in instrument_source_ids
-            }
-            if len(inst_matching) >= 3:
-                merged = inst_matching
-                instrument_hard_filter = True
-                instrument_hard_filter_reason = "applied"
-                log.debug("instrument_hard_filter: kept %d chunks", len(merged))
-            else:
-                instrument_hard_filter_reason = "insufficient_hits"
-
-        # ── Resolve authority metadata + apply multipliers ──
         tier1_source_ids = _qp._resolve_authority_tier_source_ids(con, 1)
         tier2_source_ids = (
             _qp._resolve_authority_tier_source_ids(con, 2) - tier1_source_ids
@@ -781,74 +827,26 @@ def curated_retrieve(
             expr_type_mult=_qp._EXPRESSION_TYPE_MULTIPLIER,
             op_mult=_qp._OFFICIAL_PRIMARY_MULTIPLIER,
         )
-        authority_multiplier_counts, authority_examples, authority_floor_dropped = (
-            _apply_authority_multipliers(merged, **_mult_kwargs)
+
+        # ── Apply all post-fusion scoring stages (unified pipeline) ──
+        policy_result = _apply_retrieval_policies(
+            merged, con, query, query_type, query_constraints,
+            country_filter, country_source_ids, profile, _mult_kwargs,
         )
+        merged = policy_result["merged"]
+        country_pass = policy_result["country_pass"]
+        authority_first_mode = policy_result["authority_first_pass"] > 0
+        authority_first_pass = policy_result["authority_first_pass"]
+        authority_first_reason = policy_result["authority_first_reason"]
+        instrument_hard_filter = policy_result["instrument_hard_filter"]
+        instrument_hard_filter_reason = policy_result["instrument_hard_filter_reason"]
+        authority_multiplier_counts = policy_result["authority_multiplier_counts"]
+        authority_examples = policy_result["authority_multiplier_examples"]
+        authority_floor_dropped = policy_result["authority_floor_dropped"]
 
         authority_boosted = bool(tier1_source_ids or tier2_source_ids)
         doc_type_boosted = bool(doc_type_source_ids)
         perspective_boosted = bool(nation_authored_ids)
-
-        log.debug(
-            "authority_multipliers: floor=%.4f, counts=%s",
-            _authority_floor,
-            authority_multiplier_counts,
-        )
-
-        # ── Freshness-aware scoring (recency-intent queries) ──
-        if _qp._RECENCY_QUERY_SIGNALS.search(query):
-            try:
-                _src_freshness: dict[
-                    str, tuple[str, str]
-                ] = {}  # source_id -> (freshness_tier, doc_type)
-                _src_ids = {e["source_id"] for e in merged.values()}
-                if _src_ids:
-                    placeholders = ",".join("?" * len(_src_ids))
-                    rows = con.execute(
-                        f"SELECT source_id, published_year, doc_type FROM sources WHERE source_id IN ({placeholders})",
-                        list(_src_ids),
-                    ).fetchall()
-                    from datetime import datetime, timezone
-
-                    _now = datetime.now(timezone.utc)
-                    _current_year = _now.year
-                    for row in rows:
-                        sid = row["source_id"]
-                        pub_year = row["published_year"]
-                        doc_type = row["doc_type"]
-                        if pub_year:
-                            try:
-                                _age_years = _current_year - int(pub_year)
-                                if _age_years < 1:
-                                    tier = "current"
-                                elif _age_years < 3:
-                                    tier = "aging"
-                                elif _age_years < 7:
-                                    tier = "stale"
-                                else:
-                                    tier = "outdated"
-                            except (ValueError, TypeError):
-                                tier = "unknown"
-                        else:
-                            tier = "unknown"
-                        _src_freshness[sid] = (tier, doc_type or "")
-
-                    for cid, entry in merged.items():
-                        freshness_info = _src_freshness.get(entry["source_id"])
-                        if freshness_info:
-                            tier, doc_type = freshness_info
-                            weight = _qp._FRESHNESS_WEIGHTS.get(tier, 0.75)
-                            # Don't downweight foundational law (treaties/statutes)
-                            if doc_type in _qp._FRESHNESS_FOUNDATIONAL_TYPES:
-                                weight = max(weight, 0.70)
-                            weight = max(weight, _qp._FRESHNESS_FLOOR)
-                            entry["hybrid_score"] *= weight
-                    log.debug(
-                        "freshness_scoring: applied to %d sources for recency query",
-                        len(_src_freshness),
-                    )
-            except Exception as e:
-                log.warning("freshness_scoring: failed — %s", e)
 
         # ── 3-signal evidence pre-gate ──
         filtered_rrf = (
@@ -960,16 +958,26 @@ def curated_retrieve(
                     all_contribs, max_lists, chunk_data
                 )
 
-                # Re-apply authority multipliers to corrective chunks
-                _apply_authority_multipliers(merged, **_mult_kwargs)
+                # Apply full scoring pipeline (not just multipliers + country)
+                c_policy = _apply_retrieval_policies(
+                    merged, con, query, query_type, query_constraints,
+                    country_filter, country_source_ids, profile, _mult_kwargs,
+                )
+                merged = c_policy["merged"]
 
-                # Re-apply country filter if needed
-                if country_filter:
-                    merged, country_pass = _qp._apply_country_filter(
-                        merged, country_source_ids
-                    )
+                # Collect corrective lane IDs for accurate pre-gate diversity signal
+                c_bm25_ids_all = {
+                    c.chunk_id for c in all_contribs
+                    if c.lane == "bm25" and c.q_idx >= 200
+                }
+                c_vec_ids_all = {
+                    c.chunk_id for c in all_contribs
+                    if c.lane == "vec" and c.q_idx >= 200
+                }
+                gate_bm25_ids = primary_bm25_ids | c_bm25_ids_all
+                gate_vec_ids = primary_vec_ids | c_vec_ids_all
 
-                # Re-check pre-gate
+                # Re-check pre-gate with updated lane IDs
                 c_filtered_rrf = (
                     {cid: s for cid, s in rrf_scores.items() if cid in merged}
                     if country_filter
@@ -980,8 +988,8 @@ def curated_retrieve(
                 )
                 gate2 = _qp._evidence_pre_gate(
                     c_filtered_rrf,
-                    primary_bm25_ids,
-                    primary_vec_ids,
+                    gate_bm25_ids,
+                    gate_vec_ids,
                     c_sorted_for_gate,
                     top_rrf_threshold=profile["pre_gate_threshold"],
                     chunk_data=chunk_data,
@@ -1029,10 +1037,21 @@ def curated_retrieve(
                         rrf_scores, contrib_trace, n_rrf_capped, merged = _fuse_rebuild(
                             all_contribs, max_lists, chunk_data
                         )
-                        if country_filter:
-                            merged, country_pass = _qp._apply_country_filter(
-                                merged, country_source_ids
-                            )
+                        # Apply full scoring pipeline
+                        a_policy = _apply_retrieval_policies(
+                            merged, con, query, query_type, query_constraints,
+                            country_filter, country_source_ids, profile, _mult_kwargs,
+                        )
+                        merged = a_policy["merged"]
+
+                        # Collect all lane IDs (primary + corrective + anchor)
+                        all_bm25_ids = {
+                            c.chunk_id for c in all_contribs if c.lane == "bm25"
+                        }
+                        all_vec_ids = {
+                            c.chunk_id for c in all_contribs if c.lane == "vec"
+                        }
+
                         # Re-check pre-gate
                         a_filtered_rrf = (
                             {cid: s for cid, s in rrf_scores.items() if cid in merged}
@@ -1044,8 +1063,8 @@ def curated_retrieve(
                         )
                         gate3 = _qp._evidence_pre_gate(
                             a_filtered_rrf,
-                            primary_bm25_ids,
-                            primary_vec_ids,
+                            all_bm25_ids,
+                            all_vec_ids,
                             a_sorted,
                             top_rrf_threshold=profile["pre_gate_threshold"],
                             chunk_data=chunk_data,
@@ -1124,10 +1143,12 @@ def curated_retrieve(
                     rrf_scores, contrib_trace, n_rrf_capped, merged = _fuse_rebuild(
                         all_contribs, max_lists, chunk_data
                     )
-                    if country_filter:
-                        merged, country_pass = _qp._apply_country_filter(
-                            merged, country_source_ids
-                        )
+                    # Apply full scoring pipeline (post-gate anchor gets same treatment)
+                    pg_policy = _apply_retrieval_policies(
+                        merged, con, query, query_type, query_constraints,
+                        country_filter, country_source_ids, profile, _mult_kwargs,
+                    )
+                    merged = pg_policy["merged"]
                     legal_anchor_corrective = True
                     log.info(
                         "anchor_postgate: added %d corrective chunks", len(a2_rows)
@@ -1341,19 +1362,8 @@ def curated_retrieve(
             "authority_first_reason": authority_first_reason,
             "query_constraints": query_constraints,
             "hyde_used": bool(hyde_doc),
-            "hyde_available": bool(hyde_doc),
             "hyde_len": len(hyde_doc) if hyde_doc else 0,
-            "hyde_llm_len": hyde_llm_len,
-            "hyde_fallback_used": hyde_fallback_used,
-            "hyde_fallback_reason": hyde_fallback_reason,
-            "hyde_status": (
-                "llm"
-                if (hyde_doc and not hyde_fallback_used)
-                else "fallback"
-                if hyde_fallback_used
-                else "unavailable"
-            ),
-            "sub_queries_fallback_used": sub_queries_fallback_used,
+            "hyde_status": "deterministic" if hyde_doc else "unavailable",
             "hyde_drift_detected": hyde_drift_detected,
             "hyde_drift_entities": hyde_drift_entities,
             "rrf_lane_weights": {"bm25": eff_lane_bm25, "vec": eff_lane_vec},

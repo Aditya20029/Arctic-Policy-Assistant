@@ -186,9 +186,9 @@ class TestCountryExtraction:
         countries = _extract_countries_from_text("US strategy, the US also, and USA")
         assert countries.count("US") == 1
 
-    def test_greenland_maps_to_denmark(self):
+    def test_greenland_maps_to_greenland(self):
         countries = _extract_countries_from_text("Greenland mineral rights")
-        assert "Denmark" in countries
+        assert "Greenland" in countries
 
     def test_no_countries(self):
         countries = _extract_countries_from_text("Arctic shipping routes")

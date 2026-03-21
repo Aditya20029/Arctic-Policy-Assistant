@@ -91,16 +91,25 @@ def _country_match_score(
     if not country_filter:
         return 0.0
 
+    from app.retrievers.country_normalization import normalize_country, country_in_text
+
+    # Normalize filter countries for consistent comparison
+    filter_canonical = {
+        normalize_country(c) or c for c in country_filter
+    }
+
     # Check domain → country from the shared registry
     dc = domain_country(domain)
-    if dc and dc.lower() in {c.lower() for c in country_filter}:
-        return 1.0
+    if dc:
+        dc_canon = normalize_country(dc) or dc
+        if dc_canon in filter_canonical:
+            return 1.0
 
-    # Lightweight title scan
-    title_lower = (title or "").lower()
-    for country in country_filter:
-        if country.lower() in title_lower:
-            return 0.5
+    # Word-boundary title scan (safe: "us" won't match "trust")
+    if title:
+        for country in country_filter:
+            if country_in_text(country, title):
+                return 0.5
 
     return 0.0
 

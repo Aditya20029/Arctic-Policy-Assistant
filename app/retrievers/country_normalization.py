@@ -1,0 +1,114 @@
+"""Shared country normalization for all retrieval modules.
+
+Single source of truth for mapping country aliases to canonical names.
+Used by query_pipeline, chat_query_builder, web_scoring, and evidence_selector.
+"""
+
+import re
+
+# Maps lowercase aliases → canonical country name.
+# Canonical names are the short forms used across the pipeline.
+CANONICAL_COUNTRIES: dict[str, str] = {
+    # United States
+    "us": "US",
+    "u.s.": "US",
+    "usa": "US",
+    "united states": "US",
+    "america": "US",
+    "american": "US",
+    # Russia
+    "russia": "Russia",
+    "russian": "Russia",
+    "russian federation": "Russia",
+    "moscow": "Russia",
+    # Norway
+    "norway": "Norway",
+    "norwegian": "Norway",
+    # Canada
+    "canada": "Canada",
+    "canadian": "Canada",
+    # Denmark / Greenland
+    "denmark": "Denmark",
+    "danish": "Denmark",
+    "greenland": "Greenland",
+    "greenlandic": "Greenland",
+    # China
+    "china": "China",
+    "chinese": "China",
+    "prc": "China",
+    "beijing": "China",
+    # Sweden
+    "sweden": "Sweden",
+    "swedish": "Sweden",
+    # Finland
+    "finland": "Finland",
+    "finnish": "Finland",
+    # Iceland
+    "iceland": "Iceland",
+    "icelandic": "Iceland",
+    # United Kingdom
+    "uk": "UK",
+    "united kingdom": "UK",
+    "britain": "UK",
+    "british": "UK",
+    # Others
+    "japan": "Japan",
+    "south korea": "South Korea",
+    "india": "India",
+    "germany": "Germany",
+    "france": "France",
+    "italy": "Italy",
+    "poland": "Poland",
+    "singapore": "Singapore",
+}
+
+# Regex matching any known alias (longest-first to avoid partial matches)
+_sorted_aliases = sorted(CANONICAL_COUNTRIES.keys(), key=len, reverse=True)
+COUNTRY_REGEX = re.compile(
+    r"\b(" + "|".join(re.escape(a) for a in _sorted_aliases) + r")\b",
+    re.IGNORECASE,
+)
+
+# Pre-compiled word-boundary patterns for each canonical name
+_CANONICAL_PATTERNS: dict[str, re.Pattern] = {
+    name: re.compile(r"\b" + re.escape(name) + r"\b", re.IGNORECASE)
+    for name in set(CANONICAL_COUNTRIES.values())
+}
+
+
+def normalize_country(name: str) -> str | None:
+    """Normalize a country name/alias to its canonical form.
+
+    Returns None if the name is not recognized.
+    """
+    return CANONICAL_COUNTRIES.get(name.lower().strip())
+
+
+def extract_countries(text: str) -> list[str]:
+    """Extract unique canonical country names from text.
+
+    Returns de-duplicated list in order of first appearance.
+    """
+    matches = COUNTRY_REGEX.findall(text)
+    seen: set[str] = set()
+    result: list[str] = []
+    for m in matches:
+        canon = CANONICAL_COUNTRIES.get(m.lower())
+        if canon and canon not in seen:
+            seen.add(canon)
+            result.append(canon)
+    return result
+
+
+def country_in_text(country: str, text: str) -> bool:
+    """Check if a country name appears in text using word-boundary matching.
+
+    Accepts either canonical or alias forms. Safe against substring false
+    positives (e.g., "us" won't match "trust").
+    """
+    canon = normalize_country(country) or country
+    pattern = _CANONICAL_PATTERNS.get(canon)
+    if pattern:
+        return bool(pattern.search(text))
+    # Fallback: compile on the fly for unknown names
+    return bool(re.search(r"\b" + re.escape(country) + r"\b", text, re.IGNORECASE))
