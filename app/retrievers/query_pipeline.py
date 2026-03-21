@@ -610,8 +610,19 @@ def _evidence_pre_gate(
     )
     diversity_weak = len(top5_sources) < min_sources
 
-    bm25_set = set(primary_bm25_ids[:10])
-    vec_set = set(primary_vec_ids[:10])
+    # Normalize to list so slicing works regardless of caller type (list or set)
+    _bm25_list = (
+        list(primary_bm25_ids)
+        if not isinstance(primary_bm25_ids, list)
+        else primary_bm25_ids
+    )
+    _vec_list = (
+        list(primary_vec_ids)
+        if not isinstance(primary_vec_ids, list)
+        else primary_vec_ids
+    )
+    bm25_set = set(_bm25_list[:10])
+    vec_set = set(_vec_list[:10])
 
     # ── Blended agreement: chunk-level + source-level Jaccard (MVP #4) ──
     # Source-level agreement catches cases where both lanes hit the SAME source
@@ -633,8 +644,8 @@ def _evidence_pre_gate(
                 sids.add(cd["source_id"])
         return sids
 
-    bm25_src_set = _to_source_ids(primary_bm25_ids)
-    vec_src_set = _to_source_ids(primary_vec_ids)
+    bm25_src_set = _to_source_ids(_bm25_list)
+    vec_src_set = _to_source_ids(_vec_list)
     j_source = _jaccard(bm25_src_set, vec_src_set)
 
     # Blended: equal weight chunk + source (source rescues sibling-expansion disagreement)

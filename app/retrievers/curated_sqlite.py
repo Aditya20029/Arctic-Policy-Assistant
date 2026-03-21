@@ -719,8 +719,8 @@ def curated_retrieve(
                     for c in all_contribs
                     if c.lane == "vec" and c.q_idx >= 200
                 }
-                gate_bm25_ids = set(primary_bm25_ids) | c_bm25_ids_all
-                gate_vec_ids = set(primary_vec_ids) | c_vec_ids_all
+                gate_bm25_ids = sorted(set(primary_bm25_ids) | c_bm25_ids_all)
+                gate_vec_ids = sorted(set(primary_vec_ids) | c_vec_ids_all)
 
                 # Re-check pre-gate with updated lane IDs
                 c_filtered_rrf = (
