@@ -69,7 +69,11 @@ from app.temporal import analyze_temporal_context
 from app.trust_map import get_trust_map_summary
 from app.analysis.policy_graph import build_policy_graph
 from app.analysis.calibration_eval import compute_calibration_from_assessments
-from app.checkpoint import save_checkpoint, delete_checkpoint, cleanup_old_checkpoints
+from app.checkpoint import (
+    save_checkpoint as _save_checkpoint_sync,
+    delete_checkpoint as _delete_checkpoint_sync,
+    cleanup_old_checkpoints as _cleanup_checkpoints_sync,
+)
 from app.audit import log_run, build_metrics_json
 from app.job_manager import PipelineCancelled
 import app.response_cache as response_cache
@@ -89,6 +93,24 @@ from app.pipeline.response import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# ── Async-safe checkpoint wrappers ──
+# The checkpoint module uses sync SQLite.  Running it directly on the
+# event-loop thread causes db_pool's async-safety warning and risks
+# lock contention under concurrency.  These thin wrappers offload to
+# a worker thread.
+async def save_checkpoint(run_id: str, stage: str, state: dict) -> None:
+    await asyncio.to_thread(_save_checkpoint_sync, run_id, stage, state)
+
+
+async def delete_checkpoint(run_id: str) -> None:
+    await asyncio.to_thread(_delete_checkpoint_sync, run_id)
+
+
+async def cleanup_old_checkpoints() -> None:
+    await asyncio.to_thread(_cleanup_checkpoints_sync)
+
 
 __all__ = [
     # Main pipeline
@@ -266,7 +288,7 @@ async def run_scenario_pipeline(
         query_intent.detected_countries,
     )
 
-    save_checkpoint(
+    await save_checkpoint(
         run_id,
         "started",
         {
@@ -293,7 +315,7 @@ async def run_scenario_pipeline(
         f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time() - t_ret:.2f}s)"
     )
 
-    save_checkpoint(
+    await save_checkpoint(
         run_id,
         "retrieved",
         {
@@ -307,7 +329,7 @@ async def run_scenario_pipeline(
     )
 
     if not pack.chunks and not objectives:
-        delete_checkpoint(run_id)
+        await delete_checkpoint(run_id)
         total_ms = round((time.time() - t_start) * 1000)
         return {
             "status": "insufficient_evidence",
@@ -583,7 +605,7 @@ async def run_scenario_pipeline(
         f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} filtered  ({time.time() - t_eval:.2f}s)"
     )
 
-    save_checkpoint(
+    await save_checkpoint(
         run_id,
         "evaluated",
         {
@@ -1438,8 +1460,8 @@ async def run_scenario_pipeline(
         f"  └ Done  {total_ms}ms  assessments={len(all_assessments)}  violations={n_viols}  risk={risk.overall.value}"
     )
 
-    delete_checkpoint(run_id)
-    cleanup_old_checkpoints()
+    await delete_checkpoint(run_id)
+    await cleanup_old_checkpoints()
 
     composer_reasoning = report.pop("_reasoning", [])
     reasoning_trace = build_reasoning_trace(

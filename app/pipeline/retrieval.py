@@ -128,10 +128,10 @@ async def retrieve_scenario_evidence(
                 if sub_q != search_query:
                     sub_queries.append(sub_q)
 
-    # Relationship-aware retrieval
+    # Relationship-aware retrieval (sync DB call — run off event loop)
     try:
-        rel_queries = get_relationship_queries(
-            CURATED_DB_PATH, countries, max_queries=3
+        rel_queries = await asyncio.to_thread(
+            get_relationship_queries, CURATED_DB_PATH, countries, 3
         )
         if rel_queries:
             sub_queries.extend(rel_queries)

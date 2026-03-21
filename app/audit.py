@@ -12,6 +12,40 @@ from app.text_utils import sanitize_text, safe_truncate
 
 log = logging.getLogger(__name__)
 
+_table_ensured = False
+
+
+def _ensure_audit_table(con) -> None:
+    """Create audit_log table if it doesn't exist (runtime migration for existing ops.db)."""
+    global _table_ensured
+    if _table_ensured:
+        return
+    try:
+        con.execute("SELECT 1 FROM audit_log LIMIT 0")
+    except Exception:
+        con.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS audit_log(
+                run_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                endpoint      TEXT,
+                request_text  TEXT,
+                response_status TEXT,
+                total_ms      INTEGER,
+                llm_calls     INTEGER,
+                cost_usd      REAL,
+                evidence_chunks INTEGER,
+                assessments   INTEGER,
+                violations    INTEGER,
+                verifier_ok   INTEGER,
+                escalated     INTEGER DEFAULT 0,
+                metrics_json  TEXT,
+                created_at    TEXT
+            );
+            """
+        )
+        log.info("Created missing audit_log table in ops.db")
+    _table_ensured = True
+
 
 def build_metrics_json(diagnostics: dict | None) -> str | None:
     """Extract key operational metrics from retrieval diagnostics into a compact
@@ -103,6 +137,7 @@ def log_run(
         from app.db_pool import get_connection
 
         con = get_connection(OPS_DB_PATH)
+        _ensure_audit_table(con)
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
                llm_calls, cost_usd, evidence_chunks, assessments, violations,

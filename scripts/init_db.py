@@ -270,6 +270,35 @@ CREATE TABLE IF NOT EXISTS response_cache (
     size_bytes INTEGER
 );
 
+-- Run Audit Log (operational — belongs in ops.db, not curated.db)
+CREATE TABLE IF NOT EXISTS audit_log(
+    run_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint      TEXT,
+    request_text  TEXT,
+    response_status TEXT,
+    total_ms      INTEGER,
+    llm_calls     INTEGER,
+    cost_usd      REAL,
+    evidence_chunks INTEGER,
+    assessments   INTEGER,
+    violations    INTEGER,
+    verifier_ok   INTEGER,
+    escalated     INTEGER DEFAULT 0,
+    metrics_json  TEXT,
+    created_at    TEXT
+);
+
+-- User Feedback (operational — belongs in ops.db)
+CREATE TABLE IF NOT EXISTS feedback(
+    feedback_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint     TEXT,
+    request_text TEXT,
+    response_json TEXT,
+    rating       INTEGER,
+    comment      TEXT,
+    created_at   TEXT
+);
+
 -- Source version tracking (change detection)
 CREATE TABLE IF NOT EXISTS source_versions (
     version_id INTEGER PRIMARY KEY AUTOINCREMENT,
