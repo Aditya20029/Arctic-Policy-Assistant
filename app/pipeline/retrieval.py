@@ -19,6 +19,7 @@ from app.config import (
 )
 from app.evidence import EvidencePack, merge_packs
 from app.retrievers.curated_sqlite import curated_retrieve
+from app.retrievers.query_pipeline import build_retrieval_plan
 from app.retrievers.objectives_sqlite import retrieve_objectives
 from app.retrievers.relationships import get_relationship_queries
 from app.retrievers.objective_web_search import objective_aware_web_search
@@ -136,16 +137,25 @@ async def retrieve_scenario_evidence(
     except Exception as e:
         logger.debug("Relationship query expansion failed (non-fatal): %s", e)
 
-    async def get_curated(q: str, k: int):
+    async def get_curated(q: str, k: int, plan=None):
         return await asyncio.to_thread(
-            curated_retrieve, CURATED_DB_PATH, q, k, countries
+            curated_retrieve, CURATED_DB_PATH, q, k, countries, plan
         )
 
     main_k = SCENARIO_MAX_CHUNKS
     sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
 
+    # Build plan for primary query (avoids redundant _query_understanding inside curated_retrieve)
+    primary_plan = None
+    try:
+        primary_plan = await asyncio.to_thread(
+            build_retrieval_plan, sub_queries[0], main_k
+        )
+    except Exception as e:
+        logger.debug("Primary retrieval plan failed (non-fatal): %s", e)
+
     obj_task = asyncio.create_task(get_objectives())
-    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k))]
+    curated_tasks = [asyncio.create_task(get_curated(sub_queries[0], main_k, primary_plan))]
     for sq in sub_queries[1:]:
         curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
 

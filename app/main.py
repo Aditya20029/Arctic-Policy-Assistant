@@ -63,7 +63,8 @@ from app.evidence import (
     CONFLICT_SNIFF_SCHEMA,
     CONFLICT_SNIFF_PROMPT,
 )
-from app.retrievers.curated_sqlite import curated_retrieve, _query_understanding
+from app.retrievers.curated_sqlite import curated_retrieve
+from app.retrievers.query_pipeline import build_retrieval_plan
 from app.retrievers.web_search import web_evidence, get_web_api_key, get_provider_name
 from app.retrievers.web_rrf import fuse_web_rrf, BranchResult
 from app.retrievers.reranker import rerank_chunks
@@ -633,18 +634,18 @@ async def chat(req: ChatRequest):
     logger.info(f"▶ CHAT  q={question[:80]}...  web={req.use_web}")
     allowlist = load_allowlist_domains()
 
-    # ── Job 0: query understanding (cached, ~0ms repeat / ~200ms first) ──
+    # ── Job 0: build retrieval plan (classification + routing, cached LLM call) ──
     t_ret = time.time()
-    qu_result = None
+    plan = None
     try:
-        qu_result = await asyncio.wait_for(
-            asyncio.to_thread(_query_understanding, question),
+        plan = await asyncio.wait_for(
+            asyncio.to_thread(build_retrieval_plan, question, CURATED_MAX_CHUNKS),
             timeout=2.0,
         )
     except Exception as e:
-        logger.warning("  ├ Query understanding failed (non-fatal): %s", e)
+        logger.warning("  ├ Retrieval plan failed (non-fatal): %s", e)
 
-    curated_sub_queries = qu_result["sub_queries"] if qu_result else None
+    curated_sub_queries = list(plan.query_variants) if plan else None
 
     # ── Job 1 & 2: retrieval (parallel — curated + web at the same time) ──
     curated_task = asyncio.create_task(
@@ -655,6 +656,7 @@ async def chat(req: ChatRequest):
                 question,
                 CURATED_MAX_CHUNKS,
                 req.country_filter or None,
+                plan,
             ),
             timeout=CURATED_TIMEOUT_S,
         )

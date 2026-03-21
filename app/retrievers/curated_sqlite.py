@@ -1,12 +1,24 @@
-"""Curated SQLite hybrid retrieval — main entry point.
+"""Curated SQLite hybrid retrieval — executor.
 
-This module was decomposed into submodules for maintainability:
-- app.retrievers.rrf_fusion      — RRF contribution types and fusion logic
-- app.retrievers.faiss_index     — FAISS index singleton and vector search
-- app.retrievers.embedding       — OpenAI client singleton and embedding cache
-- app.retrievers.query_pipeline  — Query understanding, classification, pre-gate, filters
+The retrieval stack follows a planner/executor split:
+- **Planner**: ``query_pipeline.build_retrieval_plan()`` — classification,
+  constraint extraction, HyDE, sub-queries, routing profile, RRF weights.
+- **Executor**: ``curated_retrieve()`` in this module — consumes a
+  ``RetrievalPlan`` and runs BM25 + vector search, RRF fusion, pre-gate,
+  corrective retrieval, and post-fusion scoring policies.
 
-All public symbols are re-exported below for backward compatibility.
+Callers (main.py, chat_service.py, pipeline/retrieval.py) build a plan
+first, then pass it to ``curated_retrieve(plan=...)``.
+
+Submodules:
+- app.retrievers.rrf_fusion          — RRF contribution types and fusion logic
+- app.retrievers.faiss_index         — FAISS index singleton and vector search
+- app.retrievers.embedding           — OpenAI client singleton and embedding cache
+- app.retrievers.query_pipeline      — Query understanding, classification, pre-gate, filters
+- app.retrievers.retrieval_plan      — RetrievalPlan dataclass (the contract)
+- app.retrievers.country_normalization — Shared country alias resolution
+
+Internal symbols are re-exported below for backward compatibility with tests.
 New code should import from the specific submodule.
 """
 
@@ -430,16 +442,18 @@ __all__ = [
 
 
 def curated_retrieve(
-    db_path: str, query: str, k: int = 20, country_filter: list[str] | None = None
+    db_path: str,
+    query: str,
+    k: int = 20,
+    country_filter: list[str] | None = None,
+    plan=None,
 ) -> EvidencePack:
     """
     Multi-query hybrid BM25 + vector retrieval with structure-aware ranking.
 
-    Uses LLM-powered query understanding (HyDE + decomposition) when available,
-    falling back to rule-based rewrites. All ranked lists are fused via RRF with
-    vector results weighted 1.5x. A 3-signal pre-gate flags INSUFFICIENT_EVIDENCE
-    before expensive LLM evaluation, with one corrective retrieval retry.
-    Falls back to BM25-only if embeddings are not available.
+    Accepts an optional ``RetrievalPlan`` (from ``build_retrieval_plan``).
+    When provided, skips inline planning and consumes the plan directly.
+    When omitted, builds a plan internally (backward-compatible).
     """
     # Import from submodules for mutable singleton access
     import app.retrievers.faiss_index as _fi
@@ -459,93 +473,28 @@ def curated_retrieve(
             sources=[], chunks=[], diagnostics={"curated": "empty_query"}
         )
 
-    # ── LLM query understanding (classification + constraints) or rule-based fallback ──
-    qu_result = _qp._query_understanding(query)
-    hyde_doc = None
-    type_confidence = "medium"
-    qu_constraints = {
-        "instrument": None,
-        "actors": [],
-        "timeframe": None,
-        "jurisdiction": None,
-    }
-    if qu_result:
-        query_variants = qu_result["sub_queries"]
-        hyde_doc = qu_result.get("hypothetical_document")
-        query_type = qu_result.get("query_type", "analytical")
-        type_confidence = qu_result.get("type_confidence", "medium")
-        qu_constraints = qu_result.get("constraints", qu_constraints)
-        qu_mode = "llm"
-    else:
-        query_type = _qp._classify_query_type_fallback(query)
-        query_variants = _qp._rewrite_queries_fallback(query, query_type)
-        qu_mode = "rule_based"
+    # ── Build or consume retrieval plan ──
+    if plan is None:
+        plan = _qp.build_retrieval_plan(query, k=k)
 
-    # ── Constraint extraction: UNION LLM + rule-based actors, merge other fields ──
-    regex_constraints = _qp._extract_constraints_fallback(query)
-    full_constraints = {
-        # LLM takes precedence for instrument/timeframe/jurisdiction; regex as fallback
-        "instrument": qu_constraints.get("instrument")
-        or regex_constraints.get("instrument"),
-        "timeframe": qu_constraints.get("timeframe")
-        or regex_constraints.get("timeframe"),
-        "jurisdiction": qu_constraints.get("jurisdiction")
-        or regex_constraints.get("jurisdiction"),
-        # Actors: UNION of LLM + regex, deduplicated
-        "actors": sorted(
-            set(
-                a.strip()
-                for a in (qu_constraints.get("actors") or [])
-                if a and a.strip()
-            )
-            | set(regex_constraints.get("actors") or [])
-        ),
-    }
+    query_type = plan.query_type
+    type_confidence = plan.type_confidence
+    qu_mode = plan.qu_mode
+    query_variants = list(plan.query_variants)
+    hyde_doc = plan.hyde_doc
+    full_constraints = plan.constraints
+    profile = plan.profile
+    effective_k = plan.effective_k
+    fetch_k = plan.fetch_k
+    eff_lane_bm25 = plan.lane_weight_bm25
+    eff_lane_vec = plan.lane_weight_vec
+    eff_sub_q_weight = plan.sub_q_weight
+    _rrf_weights_origin = plan.rrf_weights_origin
 
     if type_confidence == "low":
         log.info(
             "type_confidence=low for query_type=%s — query=%r", query_type, query[:60]
         )
-
-    # ── Apply query-type routing profile ──
-    profile = _qp._QUERY_ROUTING_PROFILES.get(
-        query_type, _qp._QUERY_ROUTING_PROFILES["analytical"]
-    )
-
-    effective_k = max(4, int(k * profile["k_multiplier"]))
-    fetch_k = min(effective_k * profile["fetch_k_multiplier"], 80)
-
-    # ── Per-profile RRF lane weights (precedence: env override > profile > global) ──
-    _bm25_env = _env_float("LANE_WEIGHT_BM25_OVERRIDE")
-    _vec_env = _env_float("LANE_WEIGHT_VEC_OVERRIDE")
-    _subq_env = _env_float("SUB_Q_WEIGHT_OVERRIDE")
-
-    eff_lane_bm25 = (
-        _bm25_env
-        if _bm25_env is not None
-        else profile.get("lane_weight_bm25", _LANE_WEIGHT_BM25)
-    )
-    eff_lane_vec = (
-        _vec_env
-        if _vec_env is not None
-        else profile.get("lane_weight_vec", _LANE_WEIGHT_VEC)
-    )
-    eff_sub_q_weight = (
-        _subq_env
-        if _subq_env is not None
-        else profile.get("sub_q_weight", _SUB_Q_WEIGHT)
-    )
-
-    # Clamp to safe bounds (prevents runaway overrides)
-    eff_lane_bm25 = max(0.1, min(2.0, eff_lane_bm25))
-    eff_lane_vec = max(0.1, min(2.0, eff_lane_vec))
-    eff_sub_q_weight = max(0.1, min(0.6, eff_sub_q_weight))
-
-    # Determine weight origin for diagnostics
-    _used_env = (
-        (_bm25_env is not None) or (_vec_env is not None) or (_subq_env is not None)
-    )
-    _rrf_weights_origin = "env_override" if _used_env else "profile"
 
     log.debug(
         "query_type=%s k=%d->%d fetch_k=%d lane_bm25=%.2f lane_vec=%.2f sub_q=%.2f origin=%s",

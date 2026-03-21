@@ -34,7 +34,8 @@ from app.evidence import (
     CONFLICT_SNIFF_SCHEMA,
     CONFLICT_SNIFF_PROMPT,
 )
-from app.retrievers.curated_sqlite import curated_retrieve, _query_understanding
+from app.retrievers.curated_sqlite import curated_retrieve
+from app.retrievers.query_pipeline import build_retrieval_plan
 from app.retrievers.web_search import web_evidence, get_web_api_key
 from app.retrievers.web_rrf import fuse_web_rrf, BranchResult
 from app.retrievers.reranker import rerank_chunks
@@ -583,25 +584,22 @@ async def run_chat(
 
     logger.info(f"▶ CHAT  q={question[:80]}...  web={use_web}")
 
-    # ── Query understanding ──
-    from app._ablations import QUERY_UNDERSTANDING_ENABLED as _qu_on
-
+    # ── Build retrieval plan (classification + routing, cached LLM call) ──
     t_ret = time.time()
-    qu_result = None
-    if _qu_on:
-        try:
-            qu_result = await asyncio.wait_for(
-                asyncio.to_thread(_query_understanding, question),
-                timeout=2.0,
-            )
-        except Exception as e:
-            logger.warning(
-                "  ├ Query understanding failed (non-fatal): %s: %s",
-                type(e).__name__,
-                e,
-            )
+    plan = None
+    try:
+        plan = await asyncio.wait_for(
+            asyncio.to_thread(build_retrieval_plan, question, CURATED_MAX_CHUNKS),
+            timeout=2.0,
+        )
+    except Exception as e:
+        logger.warning(
+            "  ├ Retrieval plan failed (non-fatal): %s: %s",
+            type(e).__name__,
+            e,
+        )
 
-    curated_sub_queries = qu_result["sub_queries"] if qu_result else None
+    curated_sub_queries = list(plan.query_variants) if plan else None
 
     # ── Parallel retrieval: curated + web ──
     curated_task = asyncio.create_task(
@@ -612,6 +610,7 @@ async def run_chat(
                 question,
                 CURATED_MAX_CHUNKS,
                 country_filter,
+                plan,
             ),
             timeout=CURATED_TIMEOUT_S,
         )

@@ -719,19 +719,23 @@ class TestChatEndpoint:
         self, client: httpx.AsyncClient, auth_headers
     ):
         """Basic /chat round-trip: real route, real retrieval, mocked LLM."""
-        mock_qu = MagicMock(
-            return_value={
-                "query_type": "factual",
-                "sub_queries": [],
-                "constraints": {
+        from app.retrievers.retrieval_plan import RetrievalPlan
+
+        mock_plan = MagicMock(
+            return_value=RetrievalPlan(
+                query="What is the EEZ limit under UNCLOS?",
+                query_type="factual",
+                type_confidence="high",
+                qu_mode="llm",
+                query_variants=(),
+                hyde_doc=None,
+                constraints={
                     "instrument": None,
                     "actors": [],
                     "timeframe": None,
                     "jurisdiction": None,
                 },
-                "hyde_doc": None,
-                "type_confidence": "high",
-            }
+            )
         )
         mock_answer = AsyncMock(
             return_value={
@@ -751,7 +755,7 @@ class TestChatEndpoint:
             return pack
 
         with (
-            patch("app.main._query_understanding", mock_qu),
+            patch("app.main.build_retrieval_plan", mock_plan),
             patch("app.main.generate_answer", mock_answer),
             patch("app.main.verify_answer", mock_verify),
             patch("app.main.rerank_chunks", side_effect=passthrough_rerank),

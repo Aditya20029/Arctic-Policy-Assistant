@@ -69,11 +69,25 @@ COUNTRY_REGEX = re.compile(
     re.IGNORECASE,
 )
 
-# Pre-compiled word-boundary patterns for each canonical name
-_CANONICAL_PATTERNS: dict[str, re.Pattern] = {
-    name: re.compile(r"\b" + re.escape(name) + r"\b", re.IGNORECASE)
-    for name in set(CANONICAL_COUNTRIES.values())
-}
+# Reverse map: canonical name → all aliases (including the canonical itself)
+_CANONICAL_TO_ALIASES: dict[str, list[str]] = {}
+for _alias, _canon in CANONICAL_COUNTRIES.items():
+    _CANONICAL_TO_ALIASES.setdefault(_canon, []).append(_alias)
+# Ensure the canonical name itself is included (for names like "Japan" that
+# appear as both key and value)
+for _canon in set(CANONICAL_COUNTRIES.values()):
+    if _canon.lower() not in {a.lower() for a in _CANONICAL_TO_ALIASES.get(_canon, [])}:
+        _CANONICAL_TO_ALIASES.setdefault(_canon, []).append(_canon)
+
+# Pre-compiled patterns that match ANY alias for a canonical name.
+# Sorted longest-first within each group to avoid partial matches.
+_CANONICAL_PATTERNS: dict[str, re.Pattern] = {}
+for _canon, _aliases in _CANONICAL_TO_ALIASES.items():
+    _sorted = sorted(_aliases, key=len, reverse=True)
+    _CANONICAL_PATTERNS[_canon] = re.compile(
+        r"\b(" + "|".join(re.escape(a) for a in _sorted) + r")\b",
+        re.IGNORECASE,
+    )
 
 
 def normalize_country(name: str) -> str | None:
