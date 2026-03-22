@@ -1214,6 +1214,18 @@ async def run_scenario_pipeline(
     rec_gate = enforcement_result.rec_gate
     _law_findings_before = enforcement_result.law_findings_before
 
+    # ── Post-downgrade tag sync: align key_findings with enforced draft_labels ──
+    # Enforcement gates may have downgraded [LAW]→[INFERENCE] in structured_findings.
+    # This deterministic step ensures key_findings[i] prefix matches the current label.
+    from app.llm.report_composer import _sync_finding_tags
+
+    _tags_corrected = _sync_finding_tags(report)
+    if _tags_corrected:
+        logger.info(
+            "  ├ Tag sync: corrected %d key_findings tags post-enforcement",
+            _tags_corrected,
+        )
+
     # ── Claim↔citation audit + claim-to-span grounding (gated by feature flag + time budget) ──
     bluf_structured_gaps: list[EvidenceGap] = []
     claim_audit_result = None
@@ -1581,11 +1593,12 @@ async def run_scenario_pipeline(
         _evidence_gaps_summary,
     ) = summarize_evidence_gaps(all_structured_gaps)
 
-    # ── Aggregate status override (now includes trust-level downgrade) ──
+    # ── Aggregate status override (trust + abstention downgrade, guarded upgrade) ──
     _final_status = compute_status_override(
         report,
         relevant_assessments,
         all_structured_gaps,
+        abstention_decisions=abstention_decisions,
         trust_summary=trust_summary,
     )
 
@@ -1728,6 +1741,7 @@ async def run_scenario_pipeline(
             "retrieval_ms": round((t_eval - t_ret) * 1000),
             "evaluation_ms": round((t_compose - t_eval) * 1000),
             "composition_ms": compose_ms,
+            "composition_mode": report.get("_composition_mode", "unknown"),
             "analysis_ms": analysis_ms,
             "countries": countries,
             "objectives_retrieved": len(objectives),

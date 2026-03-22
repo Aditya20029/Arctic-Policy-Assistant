@@ -28,55 +28,89 @@ _POLICY_DOC_TYPES = frozenset(
 # ── Status override ────────────────────────────────────────────────────
 
 
+def _is_trust_weak(
+    trust_summary: dict | None,
+    abstention_decisions: list | None,
+) -> tuple[bool, str]:
+    """Check if trust signals indicate the brief is unreliable.
+
+    Uses concrete signals, not just the coarse 3-bucket label:
+    - trust_summary.level == "Weak"
+    - trust_summary.coverage_pct < 0.4 (poor evidence coverage)
+    - trust_summary.authority_pct < 0.2 (almost no authoritative sources)
+    - Any abstention decision with level >= HEDGE
+
+    Returns (is_weak, reason).
+    """
+    if abstention_decisions:
+        for ad in abstention_decisions:
+            level = getattr(ad, "level", None) or (
+                ad.get("level") if isinstance(ad, dict) else None
+            )
+            level_str = str(level).upper() if level else ""
+            if level_str in ("HEDGE", "ABSTAIN", "DECLINE"):
+                dim = getattr(ad, "dimension", None) or (
+                    ad.get("dimension") if isinstance(ad, dict) else ""
+                )
+                return True, f"abstention:{dim}={level_str}"
+
+    if trust_summary:
+        trust_level = trust_summary.get("level", "")
+        if trust_level == "Weak":
+            return True, "trust_level=Weak"
+        # Concrete signals beyond the label
+        if trust_summary.get("coverage_pct", 1.0) < 0.4:
+            return True, f"coverage_pct={trust_summary['coverage_pct']:.2f}"
+        if trust_summary.get("authority_pct", 1.0) < 0.2:
+            return True, f"authority_pct={trust_summary['authority_pct']:.2f}"
+
+    return False, ""
+
+
 def compute_status_override(
     report: dict,
     relevant_assessments: list[dict],
     all_structured_gaps: list,
     *,
-    abstention_result: dict | None = None,
+    abstention_decisions: list | None = None,
     trust_summary: dict | None = None,
 ) -> str:
     """Deterministic status override incorporating abstention + trust signals.
 
     Three modes:
-    1. Upgrade: composer said needs_clarification/insufficient_evidence but evidence
-       is strong → override to "ok" (original behaviour).
-    2. Downgrade: composer said "ok" but abstention/trust signals indicate the brief
-       is unreliable → override to "needs_clarification" (NEW).
+    1. Downgrade: composer said "ok" but trust/abstention signals indicate weakness
+       → override to "needs_clarification".
+    2. Upgrade: composer said needs_clarification/insufficient_evidence but evidence
+       is strong AND trust is not weak → override to "ok".
     3. Pass-through: all other cases keep the raw status.
+
+    Downgrade is checked FIRST so weak briefs can't be upgraded.
     """
     raw_status = report.get("status", "ok")
+    is_weak, weak_reason = _is_trust_weak(trust_summary, abstention_decisions)
 
-    # ── Mode 2: Downgrade "ok" when abstention or trust says the brief is weak ──
-    if raw_status == "ok" and abstention_result:
-        should_abstain = abstention_result.get("should_abstain", False)
-        weak_dims = [
-            d
-            for d, v in abstention_result.get("dimensions", {}).items()
-            if isinstance(v, (int, float)) and v < 0.3
-        ]
-        if should_abstain or len(weak_dims) >= 2:
-            logger.info(
-                "  ├ Status downgrade: ok → needs_clarification (abstain=%s, weak_dims=%s)",
-                should_abstain,
-                weak_dims,
-            )
-            return "needs_clarification"
+    # ── Mode 1: Downgrade "ok" when trust/abstention says the brief is weak ──
+    if raw_status == "ok" and is_weak:
+        logger.info(
+            "  ├ Status downgrade: ok → needs_clarification (%s)",
+            weak_reason,
+        )
+        return "needs_clarification"
 
-    if raw_status == "ok" and trust_summary:
-        trust_level = trust_summary.get("level", "")
-        if trust_level in ("very_low", "low"):
-            logger.info(
-                "  ├ Status downgrade: ok → needs_clarification (trust_level=%s)",
-                trust_level,
-            )
-            return "needs_clarification"
-
-    # ── Mode 1: Upgrade when evidence is strong ──
+    # ── Mode 2: Upgrade when evidence is strong AND trust is not weak ──
     if (
         raw_status not in ("needs_clarification", "insufficient_evidence")
         or not relevant_assessments
     ):
+        return raw_status
+
+    # Block upgrade if trust is weak
+    if is_weak:
+        logger.info(
+            "  ├ Status upgrade blocked: %s stays (trust weak: %s)",
+            raw_status,
+            weak_reason,
+        )
         return raw_status
 
     supported = sum(

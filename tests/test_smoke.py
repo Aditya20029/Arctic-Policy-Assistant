@@ -4749,3 +4749,44 @@ def test_scrub_internal_tokens_preserves_normal_text():
 
     text = "UNCLOS Article 234 permits coastal state jurisdiction in ice-covered areas."
     assert _scrub_internal_tokens(text) == text
+
+
+def test_sync_finding_tags_injects_missing_prefix():
+    """_sync_finding_tags should inject [LAW] prefix when structured_finding says LAW."""
+    from app.llm.report_composer import _sync_finding_tags
+
+    parsed = {
+        "structured_findings": [
+            {"claim_id": "c1", "draft_label": "LAW", "claim_text": "UNCLOS Art 87"},
+            {"claim_id": "c2", "draft_label": "POLICY", "claim_text": "Norway strategy"},
+            {"claim_id": "c3", "draft_label": "FACT", "claim_text": "Ice coverage"},
+        ],
+        "key_findings": [
+            "UNCLOS Article 87 permits freedom of navigation.",
+            "[POLICY] Norway's Arctic strategy emphasizes cooperation.",
+            "[INFERENCE] Ice coverage is declining.",  # wrong tag — should become [FACT]
+        ],
+    }
+    corrected = _sync_finding_tags(parsed)
+    assert corrected == 2
+    assert parsed["key_findings"][0].startswith("[LAW]")
+    assert "UNCLOS Article 87" in parsed["key_findings"][0]
+    assert parsed["key_findings"][1].startswith("[POLICY]")  # already correct
+    assert parsed["key_findings"][2].startswith("[FACT]")  # was [INFERENCE], now [FACT]
+
+
+def test_sync_finding_tags_no_change_when_correct():
+    """_sync_finding_tags should not modify already-correct tags."""
+    from app.llm.report_composer import _sync_finding_tags
+
+    parsed = {
+        "structured_findings": [
+            {"claim_id": "c1", "draft_label": "LAW", "claim_text": "Art 234"},
+        ],
+        "key_findings": [
+            "[LAW] Article 234 permits coastal state jurisdiction.",
+        ],
+    }
+    corrected = _sync_finding_tags(parsed)
+    assert corrected == 0
+    assert parsed["key_findings"][0] == "[LAW] Article 234 permits coastal state jurisdiction."

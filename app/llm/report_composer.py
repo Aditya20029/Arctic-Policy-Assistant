@@ -1426,6 +1426,8 @@ async def compose_report(
                 "compose_report: two-pass failed (%s), falling back to single-pass", e
             )
         # Fall through to single-pass below
+        _rc_logger.info("compose_report: SINGLE-PASS FALLBACK active")
+        # Mark that we fell back — pipeline will surface this in diagnostics
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -1477,6 +1479,9 @@ async def compose_report(
 
     # Attach reasoning chain-of-thought
     parsed["_reasoning"] = reasoning
+    # Mark as single-pass for diagnostics (plan-then-render sets "_composition_mode")
+    if "_composition_mode" not in parsed:
+        parsed["_composition_mode"] = "single_pass"
 
     return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
 
@@ -1530,12 +1535,68 @@ def _scrub_internal_tokens(text: str) -> str:
     return cleaned
 
 
+_TAG_PREFIX_RE = re.compile(r"^\[(?:LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.I)
+
+
+def _sync_finding_tags(parsed: dict) -> int:
+    """Deterministic tag synchronization: align key_findings tags with structured_findings labels.
+
+    The plan pass produces ``structured_findings[i].draft_label`` and ``key_findings[i]``
+    independently. The LLM often writes a finding like "UNCLOS Article 87 permits..."
+    without the ``[LAW]`` prefix, even when ``draft_label`` is ``LAW``.
+
+    This function ensures every ``key_findings[i]`` starts with ``[{draft_label}]``
+    from the corresponding ``structured_findings[i]``, and strips any mismatched
+    prefix that the LLM may have used.
+
+    Returns the number of tags corrected.
+    """
+    findings = parsed.get("structured_findings", [])
+    key_findings = parsed.get("key_findings", [])
+    if not findings or not key_findings:
+        return 0
+
+    corrected = 0
+    for i, sf in enumerate(findings):
+        if i >= len(key_findings):
+            break
+        label = sf.get("draft_label", "").upper()
+        if label not in ("LAW", "POLICY", "FACT", "INFERENCE", "GAP"):
+            continue
+
+        kf = key_findings[i]
+        if not isinstance(kf, str):
+            continue
+
+        expected_prefix = f"[{label}]"
+
+        # Check if already correctly tagged
+        stripped = kf.strip()
+        if stripped.upper().startswith(expected_prefix):
+            continue
+
+        # Strip any existing (wrong) tag prefix and inject the correct one
+        without_tag = _TAG_PREFIX_RE.sub("", stripped)
+        key_findings[i] = f"{expected_prefix} {without_tag}"
+        corrected += 1
+
+    if corrected:
+        _rc_logger.info(
+            "tag_sync: corrected %d/%d key_findings tags", corrected, len(key_findings)
+        )
+    return corrected
+
+
 def _postprocess_report(
     parsed: dict,
     valid_source_ids: list[str],
     use_evidence_first: bool,
 ) -> dict:
-    """Post-process a composed report: hygiene scrub, URL stripping, BLUF normalization, citation validation."""
+    """Post-process a composed report: tag sync, hygiene scrub, URL stripping, BLUF normalization, citation validation."""
+    # ── Tag synchronization: align key_findings with structured_findings labels ──
+    # Must run BEFORE hygiene scrub so tags are correct before any text cleanup.
+    _sync_finding_tags(parsed)
+
     # ── Hygiene: scrub internal tokens from all user-facing text ──
     for field in ("bluf", "executive_summary"):
         if field in parsed and isinstance(parsed[field], str):
