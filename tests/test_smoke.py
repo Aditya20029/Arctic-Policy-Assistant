@@ -4669,3 +4669,54 @@ def test_collect_cited_sources_normalises_chunk_ids():
     assert "src-001" in cited
     assert "src-002" in cited
     assert len(cited) == 2  # deduplicated
+
+
+def test_collect_cited_sources_drops_hallucinated_ids():
+    """collect_cited_sources should drop IDs not in pack or DB."""
+    from dataclasses import dataclass
+
+    @dataclass
+    class FakeChunk:
+        chunk_id: str
+        source_id: str
+        text: str = ""
+
+    @dataclass
+    class FakeSource:
+        source_id: str
+        title: str = ""
+        canonical_url: str = ""
+        tier: str = ""
+        source_perspective: str = "unknown"
+
+    @dataclass
+    class FakePack:
+        chunks: list
+        sources: list
+        diagnostics: dict = None
+
+        def __post_init__(self):
+            if self.diagnostics is None:
+                self.diagnostics = {}
+
+    from app.pipeline.helpers import collect_cited_sources
+
+    pack = FakePack(
+        chunks=[FakeChunk(chunk_id="C_real", source_id="src-001")],
+        sources=[FakeSource(source_id="src-001")],
+    )
+    # Mix real and hallucinated IDs
+    assessments = [
+        {"citations": ["src-001", "C03cb93ca06", "C077c7bbef47"]},
+    ]
+    report = {"cross_country_impacts": []}
+    stakeholders = {"allies": [], "opponents": []}
+
+    cited, _ = collect_cited_sources(
+        assessments, report, stakeholders, [], pack
+    )
+    # Real source ID kept, hallucinated ones dropped
+    assert "src-001" in cited
+    assert "C03cb93ca06" not in cited, "Hallucinated IDs should be dropped"
+    assert "C077c7bbef47" not in cited, "Hallucinated IDs should be dropped"
+    assert len(cited) == 1

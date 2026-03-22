@@ -412,9 +412,13 @@ def collect_cited_sources(
     for c in pack.chunks:
         chunk_to_source[c.chunk_id] = c.source_id
 
-    # Normalise: convert chunk IDs to source IDs, pass through source IDs
+    # Normalise: convert chunk IDs to source IDs, drop hallucinated IDs.
+    # The LLM sometimes fabricates source_id-shaped strings that don't
+    # correspond to any real source or chunk.  Including them would cause
+    # the grounding check to flag them as "fabricated citations."
     all_cited: set[str] = set()
     known_source_ids = {s.source_id for s in pack.sources}
+    _dropped_ids: list[str] = []
     for cid in raw_cited:
         if not cid:
             continue
@@ -423,8 +427,16 @@ def collect_cited_sources(
         elif cid in chunk_to_source:
             all_cited.add(chunk_to_source[cid])
         else:
-            # Unknown ID — still include it so citation_details can attempt lookup
-            all_cited.add(cid)
+            # Unknown ID — likely hallucinated by the LLM.  Drop it.
+            _dropped_ids.append(cid)
+    if _dropped_ids:
+        import logging
+
+        logging.getLogger(__name__).info(
+            "collect_cited_sources: dropped %d unrecognised citation IDs: %s",
+            len(_dropped_ids),
+            _dropped_ids[:5],
+        )
 
     # Render from prefetched rows or empty
     citation_details = []
