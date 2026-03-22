@@ -32,14 +32,47 @@ def compute_status_override(
     report: dict,
     relevant_assessments: list[dict],
     all_structured_gaps: list,
+    *,
+    abstention_result: dict | None = None,
+    trust_summary: dict | None = None,
 ) -> str:
-    """Deterministic majority-evidence status override.
+    """Deterministic status override incorporating abstention + trust signals.
 
-    The LLM composer may set ``needs_clarification`` / ``insufficient_evidence``
-    even when evidence is abundant.  Overrides to ``"ok"`` when a majority
-    of assessments are evidence-supported and no critical faults exist.
+    Three modes:
+    1. Upgrade: composer said needs_clarification/insufficient_evidence but evidence
+       is strong → override to "ok" (original behaviour).
+    2. Downgrade: composer said "ok" but abstention/trust signals indicate the brief
+       is unreliable → override to "needs_clarification" (NEW).
+    3. Pass-through: all other cases keep the raw status.
     """
     raw_status = report.get("status", "ok")
+
+    # ── Mode 2: Downgrade "ok" when abstention or trust says the brief is weak ──
+    if raw_status == "ok" and abstention_result:
+        should_abstain = abstention_result.get("should_abstain", False)
+        weak_dims = [
+            d
+            for d, v in abstention_result.get("dimensions", {}).items()
+            if isinstance(v, (int, float)) and v < 0.3
+        ]
+        if should_abstain or len(weak_dims) >= 2:
+            logger.info(
+                "  ├ Status downgrade: ok → needs_clarification (abstain=%s, weak_dims=%s)",
+                should_abstain,
+                weak_dims,
+            )
+            return "needs_clarification"
+
+    if raw_status == "ok" and trust_summary:
+        trust_level = trust_summary.get("level", "")
+        if trust_level in ("very_low", "low"):
+            logger.info(
+                "  ├ Status downgrade: ok → needs_clarification (trust_level=%s)",
+                trust_level,
+            )
+            return "needs_clarification"
+
+    # ── Mode 1: Upgrade when evidence is strong ──
     if (
         raw_status not in ("needs_clarification", "insufficient_evidence")
         or not relevant_assessments

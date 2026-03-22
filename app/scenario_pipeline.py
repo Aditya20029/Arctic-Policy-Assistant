@@ -1581,9 +1581,12 @@ async def run_scenario_pipeline(
         _evidence_gaps_summary,
     ) = summarize_evidence_gaps(all_structured_gaps)
 
-    # ── Aggregate status override ──
+    # ── Aggregate status override (now includes trust-level downgrade) ──
     _final_status = compute_status_override(
-        report, relevant_assessments, all_structured_gaps
+        report,
+        relevant_assessments,
+        all_structured_gaps,
+        trust_summary=trust_summary,
     )
 
     # ── Temporal intelligence (lightweight, no LLM) ──

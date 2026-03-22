@@ -4720,3 +4720,32 @@ def test_collect_cited_sources_drops_hallucinated_ids():
     assert "C03cb93ca06" not in cited, "Hallucinated IDs should be dropped"
     assert "C077c7bbef47" not in cited, "Hallucinated IDs should be dropped"
     assert len(cited) == 1
+
+
+def test_scrub_internal_tokens_removes_ea_ids():
+    """_scrub_internal_tokens should strip ea_* assertion IDs."""
+    from app.llm.report_composer import _scrub_internal_tokens
+
+    text = "UNCLOS Article 87 supports ea_0 and ea_1 freedom of navigation."
+    cleaned = _scrub_internal_tokens(text)
+    assert "ea_0" not in cleaned
+    assert "ea_1" not in cleaned
+    assert "UNCLOS Article 87" in cleaned
+
+
+def test_scrub_internal_tokens_removes_field_names():
+    """_scrub_internal_tokens should strip field name tokens."""
+    from app.llm.report_composer import _scrub_internal_tokens
+
+    text = "See cross_country_impacts_shortfall_notes for details."
+    cleaned = _scrub_internal_tokens(text)
+    assert "cross_country_impacts" not in cleaned
+    assert "shortfall_notes" not in cleaned
+
+
+def test_scrub_internal_tokens_preserves_normal_text():
+    """_scrub_internal_tokens should not modify normal legal text."""
+    from app.llm.report_composer import _scrub_internal_tokens
+
+    text = "UNCLOS Article 234 permits coastal state jurisdiction in ice-covered areas."
+    assert _scrub_internal_tokens(text) == text

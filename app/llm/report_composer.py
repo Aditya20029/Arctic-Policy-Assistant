@@ -58,7 +58,7 @@ REPORT_SCHEMA = {
         },
         "executive_summary": {
             "type": "string",
-            "description": "Flowing prose in three sections: WHAT WE KNOW, WHAT IS UNRESOLVED, WHAT CHANGES THE ANSWER. Each section is a short paragraph of plain, direct sentences. No bullet points, no jargon.",
+            "description": "Flowing prose in three sections. NO bullet points, NO jargon. Adapt the structure to the scenario type — see prompt for template.",
         },
         "authorities_and_constraints": {
             "type": "array",
@@ -217,15 +217,24 @@ DO NOT cram in diplomatic risk, operational constraints, recommended posture, AN
 
 executive_summary:
 Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
+Choose the template that fits the scenario:
 
-SITUATION (2-3 sentences max):
-What happened, who is involved, where. Just the facts. Do not restate the BLUF.
+TEMPLATE A — Bilateral dispute (two or more opposing parties):
+  SITUATION (2-3 sentences): What happened, who is involved, where.
+  WHY [SIDE A] HAS A CASE (2-3 sentences): Specific legal basis + strongest evidence.
+  WHY [SIDE B] HAS A CASE (2-3 sentences): Same structure.
 
-WHY [SIDE A] HAS A CASE (2-3 sentences max):
-Name the specific legal basis. Explain in one line why it applies. Note the strongest piece of evidence.
+TEMPLATE B — Single-actor enforcement or permission question:
+  SITUATION (2-3 sentences): What the actor intends, the geographic/legal context.
+  APPLICABLE LEGAL FRAMEWORK (2-3 sentences): Name the specific instruments, articles, and constraints.
+  KEY CONDITIONS OR LIMITS (2-3 sentences): What must hold for the action to be lawful.
 
-WHY [SIDE B] HAS A CASE (2-3 sentences max):
-Same structure. Name the legal basis, why it applies, strongest evidence.
+TEMPLATE C — Ambiguous or fact-dependent scenario:
+  WHAT WE KNOW (2-3 sentences): Confirmed facts and applicable legal regimes.
+  WHAT IS UNRESOLVED (2-3 sentences): Missing facts, contested interpretations, or unsettled law.
+  WHAT CHANGES THE ANSWER (2-3 sentences): The specific factual or legal pivot points.
+
+In ALL templates: name specific treaties, articles, and legal doctrines from the [LAW] findings. Do not restate the BLUF.
 
 Replace [SIDE A] and [SIDE B] with actual country names (e.g., "WHY NORWAY HAS A CASE", "WHY RUSSIA HAS A CASE").
 
@@ -981,11 +990,20 @@ RULES:
    Those come in the render pass.
 
 TAG DISCIPLINE:
-- [LAW]: binding legal instrument + LAW-eligible assertion + [source_id]
+- [LAW]: states a legal rule, permission, prohibition, or jurisdictional conclusion backed by a LAW-eligible assertion. Cite with [source_id]. A verbatim quote strengthens the finding but a paraphrase with [source_id] is sufficient.
 - [POLICY]: official strategy/doctrine + POLICY-eligible assertion
 - [FACT]: verifiable claim grounded in evidence
 - [INFERENCE]: analytical reasoning across sources
 - [GAP]: insufficient or absent evidence
+IMPORTANT: When treaty/statute text IS in the evidence and LAW-eligible assertions exist,
+you MUST use [LAW] for findings that state legal rules. Do not default to [FACT] or [INFERENCE].
+Aim for at least one [LAW], one [POLICY], and one [FACT] or [GAP].
+
+BLUF RULES (CRITICAL):
+- BLUF sentences describe the legal conclusion in plain language for a commander.
+- NEVER include internal assertion IDs (ea_0, ea_1, etc.) in bluf_sentences or key_findings.
+- NEVER include field names (key_findings, cross_country_impacts, etc.) as literal text.
+- Each bluf_sentence must be a self-contained, plain-English statement.
 
 Return JSON matching the schema.""".strip()
 
@@ -1025,11 +1043,11 @@ You are given a pre-validated FINDING PLAN with structured_findings, key_finding
 and bluf_sentences. Your job is to render the PROSE sections only.
 
 1. bluf: join the provided bluf_sentences with spaces. Do not change them.
-2. executive_summary: MUST contain three distinct prose sections:
-   - SITUATION: What happened, who is involved, where (2-3 sentences).
-   - WHY [SIDE A] HAS A CASE: Name the specific legal basis + strongest evidence (2-3 sentences).
-   - WHY [SIDE B] HAS A CASE: Same structure (2-3 sentences).
-   Use the plan's structured_findings as the source. Name specific treaties, articles, and legal doctrines from the [LAW] findings. Do not add claims not in the plan.
+2. executive_summary: MUST contain three distinct prose sections following the template
+   that best fits the scenario (A=bilateral dispute, B=single-actor, C=ambiguous).
+   Use the plan's structured_findings as the source. Name specific treaties, articles,
+   and legal doctrines from the [LAW] findings. Do not add claims not in the plan.
+   For ambiguous/edge cases, prefer Template C and emphasize what is unresolved.
 3. authorities_and_constraints: cite legal instruments from the plan's [LAW] findings.
 4. recommended_actions: derive from the plan. Match ambition to evidence coverage.
 5. decision_matrix: derive from the plan's structured_findings.
@@ -1105,6 +1123,23 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             if not has_law_eligible:
                 issues.append(f"[LAW] finding '{cid}' has no LAW-eligible assertion")
 
+    # Check 5b: Reverse LAW gate — if LAW-eligible assertions exist, at least
+    # one finding should be tagged [LAW].  Missing [LAW] when legal text is
+    # available means the plan is under-utilizing evidence.  This is a soft
+    # warning (doesn't block validation) but is logged for diagnostics.
+    if evidence_bundle is not None:
+        has_law_eligible_assertions = any(
+            "LAW" in set(ea.eligible_labels) for ea in evidence_bundle.assertions
+        )
+        has_law_finding = any(sf.get("draft_label") == "LAW" for sf in findings)
+        if has_law_eligible_assertions and not has_law_finding:
+            _rc_logger.warning(
+                "plan_validation: LAW-eligible assertions exist but no [LAW] finding — "
+                "plan may be under-utilizing legal evidence"
+            )
+            # Soft issue — recorded but doesn't fail validation
+            issues.append("missing_law_finding_with_law_eligible_assertions")
+
     # Check 6: bluf_sentences
     bluf = plan.get("bluf_sentences", [])
     if not bluf or not isinstance(bluf, list):
@@ -1116,12 +1151,27 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             if not isinstance(s, str) or not s.strip():
                 issues.append(f"bluf_sentences[{i}] is empty")
 
-    valid = len(issues) == 0
-    if valid:
+    # Separate hard failures from soft warnings
+    _SOFT_PREFIXES = ("missing_law_finding",)
+    hard_issues = [
+        i for i in issues if not any(i.startswith(p) for p in _SOFT_PREFIXES)
+    ]
+    soft_warnings = [i for i in issues if any(i.startswith(p) for p in _SOFT_PREFIXES)]
+
+    valid = len(hard_issues) == 0
+    if valid and soft_warnings:
+        _rc_logger.info(
+            "plan_validation: PASS with %d warning(s): %s",
+            len(soft_warnings),
+            soft_warnings,
+        )
+    elif valid:
         _rc_logger.info("plan_validation: PASS (%d findings)", len(findings))
     else:
-        _rc_logger.warning("plan_validation: FAIL (%d issues): %s", len(issues), issues)
-    return {"valid": valid, "issues": issues}
+        _rc_logger.warning(
+            "plan_validation: FAIL (%d issues): %s", len(hard_issues), hard_issues
+        )
+    return {"valid": valid, "issues": hard_issues, "warnings": soft_warnings}
 
 
 @observe(name="plan-report")
@@ -1440,12 +1490,66 @@ def _strip_urls(text: str) -> str:
     return text
 
 
+_INTERNAL_TOKEN_RE = re.compile(
+    r"\bea_\d+\b"  # assertion IDs like ea_0, ea_1
+    r"|\b(?:supports|references|cites)\s+ea_\d+"  # "supports ea_0"
+    r"|\bclaim_\d+\b"  # internal claim IDs
+    r"|\b(?:key_findings|cross_country_impacts|structured_findings|"
+    r"bluf_sentences|support_map|decision_matrix|legal_caveats|"
+    r"recommended_actions|authorities_and_constraints)"  # field names
+    r"_shortfall_notes?\b",
+    re.I,
+)
+
+_FIELD_NAME_TOKENS = frozenset(
+    {
+        "key_findings",
+        "cross_country_impacts",
+        "structured_findings",
+        "bluf_sentences",
+        "support_map",
+        "decision_matrix",
+        "legal_caveats",
+        "recommended_actions",
+        "authorities_and_constraints",
+        "cross_country_impacts_shortfall_notes",
+    }
+)
+
+
+def _scrub_internal_tokens(text: str) -> str:
+    """Remove internal assertion IDs, field names, and placeholders from user-facing text."""
+    if not text:
+        return text
+    cleaned = _INTERNAL_TOKEN_RE.sub("", text)
+    # Also catch bare field-name tokens not caught by the regex
+    for token in _FIELD_NAME_TOKENS:
+        cleaned = cleaned.replace(token, "")
+    # Clean up residual double-spaces and leading/trailing whitespace
+    cleaned = re.sub(r"  +", " ", cleaned).strip()
+    return cleaned
+
+
 def _postprocess_report(
     parsed: dict,
     valid_source_ids: list[str],
     use_evidence_first: bool,
 ) -> dict:
-    """Post-process a composed report: URL stripping, BLUF normalization, citation validation."""
+    """Post-process a composed report: hygiene scrub, URL stripping, BLUF normalization, citation validation."""
+    # ── Hygiene: scrub internal tokens from all user-facing text ──
+    for field in ("bluf", "executive_summary"):
+        if field in parsed and isinstance(parsed[field], str):
+            parsed[field] = _scrub_internal_tokens(parsed[field])
+    for field in ("key_findings", "legal_caveats"):
+        if field in parsed and isinstance(parsed[field], list):
+            parsed[field] = [
+                _scrub_internal_tokens(str(item)) for item in parsed[field]
+            ]
+    if parsed.get("bluf_sentences") and isinstance(parsed["bluf_sentences"], list):
+        parsed["bluf_sentences"] = [
+            _scrub_internal_tokens(str(s)) for s in parsed["bluf_sentences"]
+        ]
+
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
 
     # ── Normalize bluf_sentences ↔ bluf ──
