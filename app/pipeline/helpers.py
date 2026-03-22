@@ -390,17 +390,41 @@ def collect_cited_sources(
 ):
     """Collect all cited source_ids and render citation details.
 
+    Citation IDs may be chunk IDs (``C...``) or source IDs (``src-...``,
+    ``W...``).  We normalise chunk IDs → source IDs using the pack's
+    chunk→source mapping so the returned set only contains source-level IDs
+    that match ``evidence_sources[].source_id``.
+
     If _prefetched_rows is provided, uses those instead of hitting the DB.
     """
-    all_cited = set()
+    raw_cited: set[str] = set()
     for a in relevant_assessments:
-        all_cited.update(a.get("citations", []))
+        raw_cited.update(a.get("citations", []))
     for impact in report.get("cross_country_impacts", []):
-        all_cited.update(impact.get("citations", []))
+        raw_cited.update(impact.get("citations", []))
     for entry in stakeholders.get("allies", []) + stakeholders.get("opponents", []):
-        all_cited.update(entry.get("citations", []))
+        raw_cited.update(entry.get("citations", []))
     for cf in structured_conflicts:
-        all_cited.update(cf.citations)
+        raw_cited.update(cf.citations)
+
+    # Build chunk_id → source_id mapping for normalisation
+    chunk_to_source: dict[str, str] = {}
+    for c in pack.chunks:
+        chunk_to_source[c.chunk_id] = c.source_id
+
+    # Normalise: convert chunk IDs to source IDs, pass through source IDs
+    all_cited: set[str] = set()
+    known_source_ids = {s.source_id for s in pack.sources}
+    for cid in raw_cited:
+        if not cid:
+            continue
+        if cid in known_source_ids:
+            all_cited.add(cid)
+        elif cid in chunk_to_source:
+            all_cited.add(chunk_to_source[cid])
+        else:
+            # Unknown ID — still include it so citation_details can attempt lookup
+            all_cited.add(cid)
 
     # Render from prefetched rows or empty
     citation_details = []

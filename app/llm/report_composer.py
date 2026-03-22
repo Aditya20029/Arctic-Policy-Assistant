@@ -260,12 +260,12 @@ Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [
 If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
 
 Each finding MUST begin with exactly one tag:
-- [LAW] — cites a specific treaty article with a verbatim quote (<= 20 words) in double quotes plus [source_id].
+- [LAW] — states a legal rule, permission, prohibition, or jurisdictional conclusion backed by a LAW-eligible assertion. Cite with [source_id]. A verbatim quote (<= 20 words) strengthens the finding but a paraphrase with [source_id] is sufficient.
 - [POLICY] — supported by official strategy or doctrine.
 - [FACT] — verifiable factual claim grounded in evidence.
 - [INFERENCE] — analytical conclusion drawn from multiple sources.
 - [GAP] — evidence gap or unresolved question.
-If you can't quote the source text directly for [LAW], use [INFERENCE] or [GAP] instead.
+IMPORTANT: When treaty/statute text IS in the evidence, you MUST use [LAW] — do not default to [FACT] or [INFERENCE] for legal propositions that have LAW-eligible backing.
 
 legal_caveats:
 3-4 unresolved questions. Each is ONE sentence with this structure:
@@ -1025,7 +1025,11 @@ You are given a pre-validated FINDING PLAN with structured_findings, key_finding
 and bluf_sentences. Your job is to render the PROSE sections only.
 
 1. bluf: join the provided bluf_sentences with spaces. Do not change them.
-2. executive_summary: narrate the findings. Do not add claims not in the plan.
+2. executive_summary: MUST contain three distinct prose sections:
+   - SITUATION: What happened, who is involved, where (2-3 sentences).
+   - WHY [SIDE A] HAS A CASE: Name the specific legal basis + strongest evidence (2-3 sentences).
+   - WHY [SIDE B] HAS A CASE: Same structure (2-3 sentences).
+   Use the plan's structured_findings as the source. Name specific treaties, articles, and legal doctrines from the [LAW] findings. Do not add claims not in the plan.
 3. authorities_and_constraints: cite legal instruments from the plan's [LAW] findings.
 4. recommended_actions: derive from the plan. Match ambition to evidence coverage.
 5. decision_matrix: derive from the plan's structured_findings.

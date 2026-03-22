@@ -4605,3 +4605,67 @@ def test_source_quality_perspective_boost():
     # S1 (official_primary, 0.4+0.05=0.45) should come before S2 (unknown, 0.4)
     assert result[0]["source_id"] == "S1"
     assert result[1]["source_id"] == "S2"
+
+
+def test_collect_cited_sources_normalises_chunk_ids():
+    """collect_cited_sources should map chunk IDs to source IDs."""
+    from dataclasses import dataclass
+
+    @dataclass
+    class FakeChunk:
+        chunk_id: str
+        source_id: str
+        text: str = ""
+
+    @dataclass
+    class FakeSource:
+        source_id: str
+        title: str = ""
+        canonical_url: str = ""
+        tier: str = ""
+        source_perspective: str = "unknown"
+
+    @dataclass
+    class FakePack:
+        chunks: list
+        sources: list
+        diagnostics: dict = None
+
+        def __post_init__(self):
+            if self.diagnostics is None:
+                self.diagnostics = {}
+
+    from app.pipeline.helpers import collect_cited_sources
+
+    pack = FakePack(
+        chunks=[
+            FakeChunk(chunk_id="C_abc123", source_id="src-001"),
+            FakeChunk(chunk_id="C_def456", source_id="src-002"),
+        ],
+        sources=[
+            FakeSource(source_id="src-001"),
+            FakeSource(source_id="src-002"),
+        ],
+    )
+    assessments = [
+        {"citations": ["C_abc123", "C_def456"]},  # chunk IDs
+        {"citations": ["src-001"]},  # already a source ID
+    ]
+    report = {"cross_country_impacts": []}
+    stakeholders = {"allies": [], "opponents": []}
+
+    @dataclass
+    class FakeConflict:
+        citations: list
+
+    conflicts = [FakeConflict(citations=["C_abc123"])]
+
+    cited, details = collect_cited_sources(
+        assessments, report, stakeholders, conflicts, pack
+    )
+    # All chunk IDs should be normalised to source IDs
+    assert "C_abc123" not in cited, "Chunk IDs should be normalised to source IDs"
+    assert "C_def456" not in cited
+    assert "src-001" in cited
+    assert "src-002" in cited
+    assert len(cited) == 2  # deduplicated
