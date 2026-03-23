@@ -34,6 +34,31 @@ from app.text_utils import sanitize_prompt_field, safe_truncate
 
 log = logging.getLogger(__name__)
 
+
+def _remaining_budget_s(deadline: float | None) -> float | None:
+    """Seconds remaining until deadline, or None if unbounded."""
+    if deadline is None:
+        return None
+    return max(0.0, deadline - time.time())
+
+
+def _cap_chunks_by_authority(chunks: list[dict], max_chunks: int) -> list[dict]:
+    """Cap a chunk list while preserving strongest-authority items first."""
+    if max_chunks <= 0 or len(chunks) <= max_chunks:
+        return chunks
+
+    tier1_chunks = [c for c in chunks if c.get("authority_sub_tier") in ("1A", "1B")]
+    other_chunks = [
+        c for c in chunks if c.get("authority_sub_tier") not in ("1A", "1B")
+    ]
+
+    if len(tier1_chunks) >= max_chunks:
+        return tier1_chunks[:max_chunks]
+
+    remaining = max_chunks - len(tier1_chunks)
+    return tier1_chunks + other_chunks[:remaining]
+
+
 # ── Schemas ──
 
 CLUSTER_SCHEMA = {
@@ -222,6 +247,7 @@ async def _cluster_topics(
     chunks: list[dict],
     scenario_summary: str,
     actions: list[dict],
+    timeout_s: float = 45.0,
 ) -> tuple[dict[str, str], dict[str, float], list[str]]:
     """Cluster chunks into topics. Returns (chunk_id→topic, chunk_id→confidence, gap_topics)."""
     user_text = _build_cluster_input(chunks, scenario_summary, actions)
@@ -244,7 +270,7 @@ async def _cluster_topics(
                 }
             },
         ),
-        timeout=45.0,
+        timeout=timeout_s,
     )
 
     record_usage(resp, model)
@@ -254,8 +280,8 @@ async def _cluster_topics(
     chunk_to_conf: dict[str, float] = {}
 
     for assignment in raw.get("assignments", []):
-        cid = assignment["chunk_id"]
-        topic = assignment["topic"]
+        cid = assignment.get("chunk_id", "")
+        topic = assignment.get("topic", "misc_relevant")
         conf = assignment.get("confidence", 0.5)
         # Escape hatch: weak assignments go to misc_relevant
         if conf < 0.3:
@@ -328,9 +354,16 @@ async def _extract_cluster_assertions(
     cluster_chunks: list[dict],
     topic: str,
     assertion_id_start: int,
+    timeout_s: float = 30.0,
+    cluster_chunk_cap: int | None = None,
 ) -> list[EvidenceAssertion]:
     """Extract assertions from a single topic cluster."""
-    user_text = _build_assertion_input(cluster_chunks, topic)
+    effective_chunks = (
+        _cap_chunks_by_authority(cluster_chunks, cluster_chunk_cap)
+        if cluster_chunk_cap is not None
+        else cluster_chunks
+    )
+    user_text = _build_assertion_input(effective_chunks, topic)
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -350,7 +383,7 @@ async def _extract_cluster_assertions(
                 }
             },
         ),
-        timeout=30.0,
+        timeout=timeout_s,
     )
 
     record_usage(resp, model)
@@ -358,7 +391,7 @@ async def _extract_cluster_assertions(
 
     # Build chunk_id → metadata lookup for this cluster
     chunk_meta: dict[str, dict] = {}
-    for c in cluster_chunks:
+    for c in effective_chunks:
         chunk_meta[c.get("chunk_id", "")] = c
 
     def _resolve_chunk_meta(cid: str) -> dict:
@@ -424,6 +457,7 @@ async def synthesize_evidence_bundle(
     scenario_summary: str,
     actions: list[dict],
     query_intent: str = "",
+    time_budget_s: float | None = None,
 ) -> EvidenceBundle:
     """Synthesize evidence assertions from an EvidencePack.
 
@@ -436,6 +470,7 @@ async def synthesize_evidence_bundle(
     from app.config import SYNTHESIS_MODEL
 
     t0 = time.time()
+    deadline = (t0 + time_budget_s) if time_budget_s is not None else None
     client = get_openai_client(api_key)
     model = SYNTHESIS_MODEL
 
@@ -470,28 +505,46 @@ async def synthesize_evidence_bundle(
     # Chunks are already ranked by rerank score (pack.chunks order).
     # Priority: keep all tier 1A/1B chunks, then fill from top-ranked.
     _MAX_SYNTHESIS_CHUNKS = 50
+    _MAX_EXTRACTION_CLUSTERS = 8
+    _MAX_CLUSTER_CHUNKS = 12
+    if time_budget_s is not None:
+        if time_budget_s <= 45:
+            _MAX_SYNTHESIS_CHUNKS = 36
+            _MAX_EXTRACTION_CLUSTERS = 5
+            _MAX_CLUSTER_CHUNKS = 8
+        elif time_budget_s <= 60:
+            _MAX_SYNTHESIS_CHUNKS = 42
+            _MAX_EXTRACTION_CLUSTERS = 6
+            _MAX_CLUSTER_CHUNKS = 10
     if len(chunk_dicts) > _MAX_SYNTHESIS_CHUNKS:
-        _tier1_chunks = [
-            c for c in chunk_dicts if c["authority_sub_tier"] in ("1A", "1B")
-        ]
-        _other_chunks = [
-            c for c in chunk_dicts if c["authority_sub_tier"] not in ("1A", "1B")
-        ]
-        _budget = max(0, _MAX_SYNTHESIS_CHUNKS - len(_tier1_chunks))
-        chunk_dicts = _tier1_chunks + _other_chunks[:_budget]
+        original_count = len(chunk_dicts)
+        chunk_dicts = _cap_chunks_by_authority(chunk_dicts, _MAX_SYNTHESIS_CHUNKS)
         log.info(
             "Capped synthesis input: %d → %d chunks (kept %d tier-1, %d other)",
-            len(_tier1_chunks) + len(_other_chunks),
+            original_count,
             len(chunk_dicts),
-            len(_tier1_chunks),
-            min(_budget, len(_other_chunks)),
+            sum(1 for c in chunk_dicts if c.get("authority_sub_tier") in ("1A", "1B")),
+            sum(
+                1
+                for c in chunk_dicts
+                if c.get("authority_sub_tier") not in ("1A", "1B")
+            ),
         )
 
     # Step 1: Topic clustering
     t1 = time.time()
     try:
+        cluster_timeout_s = 45.0
+        remaining_s = _remaining_budget_s(deadline)
+        if remaining_s is not None:
+            cluster_timeout_s = min(20.0, max(0.5, remaining_s * 0.45))
         chunk_to_topic, chunk_to_conf, gap_topics = await _cluster_topics(
-            client, model, chunk_dicts, scenario_summary, actions
+            client,
+            model,
+            chunk_dicts,
+            scenario_summary,
+            actions,
+            timeout_s=cluster_timeout_s,
         )
     except Exception as e:
         log.error("Evidence synthesis clustering failed: %s", e)
@@ -573,10 +626,16 @@ async def synthesize_evidence_bundle(
             _merged_label,
         )
 
-    # Cap extraction to top 8 clusters by size to limit LLM calls and improve utilization
-    _sorted_clusters = sorted(_merged_clusters.items(), key=lambda x: -len(x[1]))[:8]
-    if len(_merged_clusters) > 8:
-        log.info("Capping extraction to 8 of %d clusters", len(_merged_clusters))
+    # Cap extraction clusters to limit LLM calls and improve utilization
+    _sorted_clusters = sorted(_merged_clusters.items(), key=lambda x: -len(x[1]))[
+        :_MAX_EXTRACTION_CLUSTERS
+    ]
+    if len(_merged_clusters) > _MAX_EXTRACTION_CLUSTERS:
+        log.info(
+            "Capping extraction to %d of %d clusters",
+            _MAX_EXTRACTION_CLUSTERS,
+            len(_merged_clusters),
+        )
 
     _LLM_CONCURRENCY = asyncio.Semaphore(
         4
@@ -584,8 +643,18 @@ async def synthesize_evidence_bundle(
 
     async def _rate_limited_extract(topic_chunks, topic, id_start):
         async with _LLM_CONCURRENCY:
+            remaining_s = _remaining_budget_s(deadline)
+            extract_timeout_s = 30.0
+            if remaining_s is not None:
+                extract_timeout_s = min(18.0, max(0.5, remaining_s))
             return await _extract_cluster_assertions(
-                client, model, topic_chunks, topic, id_start
+                client,
+                model,
+                topic_chunks,
+                topic,
+                id_start,
+                timeout_s=extract_timeout_s,
+                cluster_chunk_cap=_MAX_CLUSTER_CHUNKS,
             )
 
     for topic, topic_chunks in _sorted_clusters:
@@ -596,19 +665,53 @@ async def synthesize_evidence_bundle(
         assertion_id_counter += len(topic_chunks)  # generous ID spacing
 
     all_assertions: list[EvidenceAssertion] = []
-    try:
-        results = await asyncio.gather(*extraction_tasks, return_exceptions=True)
-        for idx, result in enumerate(results):
-            if isinstance(result, Exception):
-                log.warning(
-                    "Assertion extraction failed for topic '%s': %s",
-                    topic_order[idx],
-                    result,
+    cancelled_clusters = 0
+    if extraction_tasks:
+        pending = {
+            asyncio.create_task(task): topic_order[idx]
+            for idx, task in enumerate(extraction_tasks)
+        }
+        try:
+            while pending:
+                remaining_s = _remaining_budget_s(deadline)
+                if remaining_s is not None and remaining_s <= 0.5:
+                    break
+                wait_timeout = (
+                    5.0 if remaining_s is None else max(0.1, min(5.0, remaining_s))
                 )
-                continue
-            all_assertions.extend(result)
-    except Exception as e:
-        log.error("Evidence synthesis assertion extraction failed: %s", e)
+                current_pending = pending
+                done, still_pending = await asyncio.wait(
+                    current_pending.keys(),
+                    timeout=wait_timeout,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                done_topics = {task: current_pending[task] for task in done}
+                pending = {task: current_pending[task] for task in still_pending}
+                if not done:
+                    continue
+                for task in done:
+                    topic = done_topics.get(task, "unknown")
+                    try:
+                        result = task.result()
+                    except Exception as e:
+                        log.warning(
+                            "Assertion extraction failed for topic '%s': %s",
+                            topic,
+                            e,
+                        )
+                        continue
+                    all_assertions.extend(result)
+        finally:
+            if pending:
+                cancelled_clusters = len(pending)
+                for task in pending:
+                    task.cancel()
+                await asyncio.gather(*pending.keys(), return_exceptions=True)
+                log.warning(
+                    "Evidence synthesis: deadline reached, returning partial bundle (%d assertions, %d cluster(s) cancelled)",
+                    len(all_assertions),
+                    cancelled_clusters,
+                )
 
     extraction_time = time.time() - t2
 
@@ -637,6 +740,11 @@ async def synthesize_evidence_bundle(
         "total_clusters": len(clusters),
         "extraction_clusters": len(_sorted_clusters),
         "cluster_sizes": {t: len(cs) for t, cs in _sorted_clusters},
+        "extraction_cluster_cap": _MAX_EXTRACTION_CLUSTERS,
+        "cluster_chunk_cap": _MAX_CLUSTER_CHUNKS,
+        "time_budget_s": time_budget_s,
+        "partial_extraction": cancelled_clusters > 0,
+        "cancelled_clusters": cancelled_clusters,
         "total_assertions": len(all_assertions),
         "gap_topics": gap_topics,
         "validator_corrections": total_corrections,

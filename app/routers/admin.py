@@ -15,12 +15,14 @@ def _get_corpus_sync(offset: int = 0, limit: int = 50):
     from app.db_pool import get_connection
 
     con = get_connection(CURATED_DB_PATH)
-    total_sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+    _total_sources_row = con.execute("SELECT COUNT(*) FROM sources").fetchone()
+    total_sources = _total_sources_row[0] if _total_sources_row else 0
     sources = con.execute(
         "SELECT source_id, title, country, instrument, authority_tier, doc_type FROM sources LIMIT ? OFFSET ?",
         (limit, offset),
     ).fetchall()
-    chunks_count = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    _chunks_count_row = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
+    chunks_count = _chunks_count_row[0] if _chunks_count_row else 0
     countries = sorted(
         set(
             r[0]

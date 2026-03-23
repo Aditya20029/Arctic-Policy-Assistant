@@ -47,10 +47,16 @@ def _is_trust_weak(
             level = getattr(ad, "level", None) or (
                 ad.get("level") if isinstance(ad, dict) else None
             )
-            level_str = str(level).upper() if level else ""
+            if hasattr(level, "value"):
+                level_str = str(level.value).upper()
+            else:
+                level_str = str(level).upper() if level else ""
             if level_str in ("HEDGE", "ABSTAIN", "DECLINE"):
-                dim = getattr(ad, "dimension", None) or (
-                    ad.get("dimension") if isinstance(ad, dict) else ""
+                dim = (
+                    getattr(ad, "aspect", None)
+                    or getattr(ad, "dimension", None)
+                    or (ad.get("aspect") if isinstance(ad, dict) else "")
+                    or (ad.get("dimension") if isinstance(ad, dict) else "")
                 )
                 return True, f"abstention:{dim}={level_str}"
 
@@ -150,6 +156,24 @@ def compute_status_override(
             "  ├ Status upgrade blocked: %s stays (trust weak: %s)",
             raw_status,
             weak_reason,
+        )
+        return raw_status
+
+    # Only upgrade weak-status reports when trust is affirmatively Strong.
+    # "Mixed" trust is good enough to keep evaluating, but not good enough
+    # to erase a composer/emitter request for clarification.
+    if trust_summary and trust_summary.get("level") != "Strong":
+        logger.info(
+            "  ├ Status upgrade blocked: %s stays (trust not Strong: %s)",
+            raw_status,
+            trust_summary.get("level"),
+        )
+        return raw_status
+
+    if _has_high_gap_count(report):
+        logger.info(
+            "  ├ Status upgrade blocked: %s stays (high GAP count in key findings)",
+            raw_status,
         )
         return raw_status
 
@@ -431,7 +455,7 @@ def compute_gen_quality(
 
     # Abstention rate (both paths)
     gen["abstention_rate"] = round(
-        sum(1 for d in abstention_decisions if d.level.value in ("ABSTAIN", "HEDGE"))
+        sum(1 for d in abstention_decisions if d.level is not None and d.level.value in ("ABSTAIN", "HEDGE"))
         / max(len(abstention_decisions), 1),
         3,
     )

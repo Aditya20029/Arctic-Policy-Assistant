@@ -113,7 +113,8 @@ def compute_re_search_score(
 
     for r in _prefetched_rows or []:
         sid = r.get("source_id", "")
-        authority_tiers[sid] = r.get("authority_tier") or 3
+        _at = r.get("authority_tier")
+        authority_tiers[sid] = _at if _at is not None else 3
         source_instruments[sid] = r.get("instrument")
         source_perspectives[sid] = r.get("source_perspective") or "unknown"
         source_countries[sid] = r.get("country") or ""

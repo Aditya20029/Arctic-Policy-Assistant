@@ -442,6 +442,7 @@ async def multi_query_web_search(
     packs = []
     cascade_diagnostics = {}
     supplementary_used = 0
+    queries_with_results: list[str] = []
 
     if queries:
         main_pack, cascade_diagnostics = await _cascading_main_search(
@@ -449,6 +450,7 @@ async def multi_query_web_search(
         )
         if main_pack is not None:
             packs.append(main_pack)
+            queries_with_results.append(queries[0])
         else:
             log.info("  ├ Multi-query[0/cascade] returned no results")
 
@@ -480,6 +482,7 @@ async def multi_query_web_search(
         supplementary_used += 1
         if r is not None:
             packs.append(r)
+            queries_with_results.append(q)
         else:
             log.info("  ├ Multi-query[%d] returned no results", i)
 
@@ -500,7 +503,7 @@ async def multi_query_web_search(
     merged.diagnostics["multi_query_count"] = len(queries)
     merged.diagnostics["multi_query_successful"] = len(packs)
     merged.diagnostics["multi_query_supplementary_used"] = supplementary_used
-    merged.diagnostics["queries_used"] = queries[: 1 + supplementary_used]
+    merged.diagnostics["queries_used"] = queries_with_results
     merged.diagnostics["web_cascade"] = cascade_diagnostics
     merged.diagnostics["web_budget_remaining"] = exa_call_budget.get()
 

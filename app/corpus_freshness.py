@@ -216,7 +216,7 @@ def scan_corpus_freshness(db_path: str | None = None) -> FreshnessReport:
             days_since_check=days_since_check,
             freshness=freshness,
             needs_recheck=needs_recheck,
-            authority_tier=row["authority_tier"] or 3,
+            authority_tier=row["authority_tier"] if row["authority_tier"] is not None else 3,
         )
 
         # Aggregate

@@ -25,7 +25,9 @@ from app.text_utils import sanitize_chunk, safe_truncate
 from app.evidence import ClaimGrounding, find_span_in_chunk
 from app.evidence_gap import (
     EvidenceGap,
+    GAP_SOURCE_BLUF_REWRITE,
     GAP_SOURCE_FINDINGS_CORRECTION,
+    GAP_TYPE_BLUF_UNSUPPORTED,
     GAP_TYPE_UNSUPPORTED_CLAIM,
 )
 
@@ -932,6 +934,95 @@ async def rewrite_bluf_supported_only(
     }
 
 
+def deterministic_bluf_rewrite(report: dict, audit_result: dict) -> dict:
+    """Fallback BLUF repair that does not require another LLM call.
+
+    Keeps only BLUF sentences whose audit verdict is SUPPORTED or PARTIAL.
+    NOT_SUPPORTED BLUF sentences are converted into evidence-gap statements.
+    """
+    bluf = (report.get("bluf", "") or "").strip()
+    verdicts = audit_result.get("claim_verdicts", []) or []
+    if not bluf:
+        return {"bluf_rewritten": "", "evidence_gaps": []}
+
+    sentences = [s.strip() for s in _SENTENCE_SPLIT.split(bluf) if s.strip()]
+    if not sentences:
+        return {"bluf_rewritten": bluf, "evidence_gaps": []}
+
+    verdict_by_index = {
+        int(v.get("claim_index")): (v.get("verdict") or "").upper()
+        for v in verdicts
+        if isinstance(v, dict) and isinstance(v.get("claim_index"), int)
+    }
+    reason_by_index = {
+        int(v.get("claim_index")): safe_truncate((v.get("reason") or "").strip(), 140)
+        for v in verdicts
+        if isinstance(v, dict) and isinstance(v.get("claim_index"), int)
+    }
+
+    kept_sentences: list[str] = []
+    evidence_gaps: list[str] = []
+
+    for idx, sentence in enumerate(sentences):
+        verdict = verdict_by_index.get(idx, "SUPPORTED")
+        if verdict == "NOT_SUPPORTED":
+            reason = reason_by_index.get(idx)
+            if reason:
+                evidence_gaps.append(f"{sentence} ({reason})")
+            else:
+                evidence_gaps.append(sentence)
+            continue
+        kept_sentences.append(sentence)
+
+    if kept_sentences:
+        bluf_rewritten = " ".join(kept_sentences)
+    else:
+        bluf_rewritten = (
+            "Insufficient evidence to draw legal conclusions. See evidence gaps below."
+        )
+
+    return {
+        "bluf_rewritten": bluf_rewritten,
+        "evidence_gaps": evidence_gaps,
+    }
+
+
+def apply_bluf_rewrite(
+    report: dict,
+    audit_result: dict | None,
+    rewrite: dict,
+    structured_gaps: list[EvidenceGap] | None = None,
+) -> int:
+    """Apply a BLUF rewrite result and synchronize downstream diagnostics."""
+    report["bluf_original"] = report.get("bluf", "")
+    report["bluf"] = rewrite.get("bluf_rewritten", report["bluf_original"])
+
+    gaps = [
+        g.strip()
+        for g in (rewrite.get("evidence_gaps") or [])
+        if isinstance(g, str) and g.strip()
+    ]
+    existing_caveats = report.get("legal_caveats", []) or []
+    report["legal_caveats"] = existing_caveats + [f"[EVIDENCE GAP] {g}" for g in gaps]
+
+    if structured_gaps is not None:
+        for g in gaps:
+            structured_gaps.append(
+                EvidenceGap(
+                    gap_statement=f"BLUF claim unsupported: {g[:120]}",
+                    significance="A claim in the executive summary (BLUF) could not be verified against cited evidence and was removed during corrective rewrite.",
+                    resolution_hint=f"Retrieve authoritative sources that directly support this BLUF claim: {g[:80]}",
+                    source=GAP_SOURCE_BLUF_REWRITE,
+                    gap_type=GAP_TYPE_BLUF_UNSUPPORTED,
+                )
+            )
+
+    if isinstance(audit_result, dict):
+        audit_result["any_unsupported_bluf"] = False
+
+    return len(gaps)
+
+
 # ── Corrective key_findings re-tagging ──
 # Deterministic: no LLM. Uses audit verdicts to re-tag unsupported key_findings
 # from their current tag to [GAP] and move them to legal_caveats.
@@ -1123,6 +1214,17 @@ def validate_assertion_references(
 
         # Need to downgrade — find strongest eligible shared label
         # Compute intersection of all referenced assertion label sets
+        if not per_assertion_labels:
+            best = "GAP"
+            if best != draft_label:
+                corrections.append(
+                    f"{claim_id}: {draft_label}→{best} (no {draft_label}-eligible assertion)"
+                )
+                if draft_label == "LAW":
+                    law_downgrades += 1
+                sf["draft_label"] = best
+                label_downgrades += 1
+            continue
         shared = per_assertion_labels[0].copy()
         for labels in per_assertion_labels[1:]:
             shared &= labels
