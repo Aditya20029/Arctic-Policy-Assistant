@@ -30,10 +30,14 @@ from app.retrievers.web_helpers import web_source_id, split_sentences
 _log = logging.getLogger(__name__)
 _EXA_INCLUDE_DOMAIN_LIMIT = 100
 
-# ── Per-scenario Exa call budget ──
-# Set at the start of each scenario by the retrieval pipeline.
+# ── Per-request Exa call budget + circuit breaker ──
+# Set at the start of each request by the retrieval pipeline or chat handler.
 # Each Exa.search() call decrements by 1.  When <= 0, calls are skipped.
 exa_call_budget: ContextVar[int] = ContextVar("exa_call_budget", default=999)
+# Circuit breaker: set True after a 402 (no credits) or 2+ 429s (rate limit).
+# Once tripped, all subsequent Exa calls in the same request are skipped.
+exa_circuit_open: ContextVar[bool] = ContextVar("exa_circuit_open", default=False)
+_consecutive_429s: ContextVar[int] = ContextVar("_consecutive_429s", default=0)
 
 
 def _prepare_domain_batches(
@@ -76,6 +80,15 @@ async def _search_exa_batches(
     loop = asyncio.get_running_loop()
     batches_to_run = domain_batches or [None]
 
+    # Circuit breaker check
+    if exa_circuit_open.get():
+        _log.info("  ├ Exa circuit OPEN — skipping %d batch(es)", len(batches_to_run))
+        return [], {
+            "web_api_calls": 0,
+            "web_budget_skipped": len(batches_to_run),
+            "web_circuit_breaker": True,
+        }
+
     # Budget check: trim batches to remaining budget
     remaining = exa_call_budget.get()
     if remaining <= 0:
@@ -103,17 +116,47 @@ async def _search_exa_batches(
         kwargs = dict(search_kwargs)
         if batch:
             kwargs["include_domains"] = batch
-        return await loop.run_in_executor(
-            None,
-            lambda: AsyncExa(api_key=api_key).search(**kwargs),
-        )
+        try:
+            return await loop.run_in_executor(
+                None,
+                lambda: AsyncExa(api_key=api_key).search(**kwargs),
+            )
+        except Exception as e:
+            err_str = str(e)
+            status = getattr(e, "status_code", 0) or 0
+            # Extract status from error message if not on the exception
+            if not status:
+                import re as _re
 
-    responses = await asyncio.gather(*[_search_one(batch) for batch in batches_to_run])
+                m = _re.search(r"\b(402|429)\b", err_str)
+                if m:
+                    status = int(m.group(1))
+            if status == 402:
+                _log.warning("  ├ Exa 402 NO_MORE_CREDITS — circuit breaker OPEN")
+                exa_circuit_open.set(True)
+                return None
+            if status == 429:
+                prev = _consecutive_429s.get()
+                _consecutive_429s.set(prev + 1)
+                if prev + 1 >= 2:
+                    _log.warning("  ├ Exa 2+ consecutive 429s — circuit breaker OPEN")
+                    exa_circuit_open.set(True)
+                else:
+                    _log.info("  ├ Exa 429 rate limited (count=%d)", prev + 1)
+                return None
+            raise
+
+    responses = await asyncio.gather(
+        *[_search_one(batch) for batch in batches_to_run],
+        return_exceptions=True,
+    )
 
     merged_results: list = []
     seen_urls: set[str] = set()
     duplicate_urls = 0
     for response in responses:
+        if response is None or isinstance(response, Exception):
+            continue
         results = response.results if hasattr(response, "results") else []
         for result in results:
             url = getattr(result, "url", "") or ""

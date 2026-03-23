@@ -785,6 +785,18 @@ async def chat(req: ChatRequest):
     if req.use_web:
 
         async def _chat_web_search(curated_subs: list[str] | None):
+            # Set per-request Exa budget + reset circuit breaker for chat
+            from app.retrievers.exa_web import (
+                exa_call_budget,
+                exa_circuit_open,
+                _consecutive_429s,
+            )
+
+            _CHAT_EXA_BUDGET = 4  # max Exa calls per chat request
+            exa_call_budget.set(_CHAT_EXA_BUDGET)
+            exa_circuit_open.set(False)
+            _consecutive_429s.set(0)
+
             from app.retrievers.chat_query_builder import (
                 build_chat_queries,
                 merge_chat_and_curated_queries,

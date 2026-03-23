@@ -4918,3 +4918,34 @@ def test_summary_validator_detects_missing_unresolved():
     result = validate_summary_coverage("Norway has jurisdiction near Svalbard.", sheet)
     assert result["missing_unresolved"] is True
     assert len(result["repair_hints"]) >= 1
+
+
+def test_domain_profiles_legal_selects_legal_domains():
+    """Domain profiles for legal queries should include legal databases."""
+    from app.retrievers.domain_profiles import select_domains
+
+    domains = select_domains(query_type="legal_provision", instrument_hint="UNCLOS")
+    domain_str = " ".join(domains).lower()
+    # Should include legal/maritime domains
+    assert any("un.org" in d for d in domains), "Should include UN domains"
+    assert len(domains) >= 15, f"Should select at least 15 domains, got {len(domains)}"
+    assert len(domains) <= 80, f"Should cap at 80 domains, got {len(domains)}"
+
+
+def test_domain_profiles_military_selects_defense_domains():
+    """Domain profiles for military queries should include defense sources."""
+    from app.retrievers.domain_profiles import select_domains
+
+    domains = select_domains(query_type="policy_position", instrument_hint="NATO")
+    domain_str = " ".join(domains).lower()
+    assert any("nato" in d for d in domains), "Should include NATO domains"
+
+
+def test_domain_profiles_always_includes_core():
+    """Every profile should include Arctic core domains."""
+    from app.retrievers.domain_profiles import select_domains
+
+    for qt in ["legal_provision", "policy_position", "factual", "news", None]:
+        domains = select_domains(query_type=qt)
+        domain_str = " ".join(domains).lower()
+        assert any("arctic" in d for d in domains), f"Missing Arctic core for query_type={qt}"

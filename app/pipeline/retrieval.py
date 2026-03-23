@@ -30,6 +30,35 @@ from app.text_utils import sanitize_chunk
 logger = logging.getLogger(__name__)
 
 
+def _infer_instrument(scenario_summary: str) -> str | None:
+    """Quick heuristic to detect a dominant legal instrument for domain profiling."""
+    lower = scenario_summary.lower()
+    _INSTRUMENTS = [
+        ("unclos", "UNCLOS"),
+        ("law of the sea", "UNCLOS"),
+        ("svalbard treaty", "Svalbard Treaty"),
+        ("spitsbergen", "Svalbard Treaty"),
+        ("nato", "NATO"),
+        ("north atlantic treaty", "NATO"),
+        ("polar code", "Polar Code"),
+        ("imo", "IMO"),
+        ("marpol", "IMO"),
+        ("ilo 169", "ILO 169"),
+        ("indigenous", "ILO 169"),
+        ("arctic council", "Arctic Council"),
+        ("un charter", "UN Charter"),
+        ("self-defense", "UN Charter"),
+        ("self-defence", "UN Charter"),
+        ("continental shelf", "UNCLOS"),
+        ("fisheries agreement", "CAOFA"),
+        ("sar agreement", "SAR Agreement"),
+    ]
+    for kw, inst in _INSTRUMENTS:
+        if kw in lower:
+            return inst
+    return None
+
+
 def _infer_query_type(scenario_summary: str) -> str | None:
     """Quick heuristic to infer query_type for cascade thresholds.
 
@@ -113,9 +142,15 @@ async def retrieve_scenario_evidence(
     # Set per-scenario Exa call budget
     if use_web:
         from app.config import EXA_MAX_CALLS_PER_SCENARIO
-        from app.retrievers.exa_web import exa_call_budget
+        from app.retrievers.exa_web import (
+            exa_call_budget,
+            exa_circuit_open,
+            _consecutive_429s,
+        )
 
         exa_call_budget.set(EXA_MAX_CALLS_PER_SCENARIO)
+        exa_circuit_open.set(False)
+        _consecutive_429s.set(0)
 
     async def get_objectives():
         return await asyncio.to_thread(
@@ -172,6 +207,8 @@ async def retrieve_scenario_evidence(
     web_task = None
     if use_web:
         allowlist = load_allowlist_domains()
+        _query_type = _infer_query_type(scenario_summary)
+        _instrument = _infer_instrument(scenario_summary)
         web_task = asyncio.create_task(
             asyncio.wait_for(
                 multi_query_web_search(
@@ -181,7 +218,8 @@ async def retrieve_scenario_evidence(
                     allowlist,
                     get_web_api_key(),
                     country_filter=countries,
-                    query_type=_infer_query_type(scenario_summary),
+                    query_type=_query_type,
+                    instrument_hint=_instrument,
                 ),
                 timeout=SCENARIO_TIMEOUT_S * 0.5,
             )
