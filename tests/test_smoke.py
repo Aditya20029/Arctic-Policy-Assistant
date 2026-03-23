@@ -4852,3 +4852,69 @@ def test_status_no_downgrade_strong_trust():
         report, [], [], trust_summary=trust_summary
     )
     assert result == "ok", f"Should not downgrade Strong trust, got {result}"
+
+
+def test_fact_sheet_extracts_actors_and_locations():
+    """extract_fact_sheet should find actors and locations from scenario text."""
+    from app.pipeline.fact_sheet import extract_fact_sheet
+
+    text = "A US Navy destroyer transits the Northern Sea Route without Russian authorization."
+    actions = [{"actor": "US Navy", "action": "transit along NSR"}]
+    sheet = extract_fact_sheet(text, actions)
+    assert "US Navy" in sheet.actors
+    assert any("Northern Sea Route" in loc for loc in sheet.locations)
+    assert not sheet.has_unresolved
+
+
+def test_fact_sheet_detects_unresolved_facts():
+    """extract_fact_sheet should identify unresolved/unknown facts."""
+    from app.pipeline.fact_sheet import extract_fact_sheet
+
+    text = "An unknown-flag vessel near Svalbard ignores radio calls. The exact position is unknown and its cargo is unclear."
+    actions = [{"actor": "unknown", "action": "vessel near Svalbard"}]
+    sheet = extract_fact_sheet(text, actions)
+    assert sheet.has_unresolved
+    assert len(sheet.unresolved_facts) >= 1
+
+
+def test_fact_sheet_extracts_legal_anchors():
+    """extract_fact_sheet should pull legal instruments from structured_findings."""
+    from app.pipeline.fact_sheet import extract_fact_sheet
+
+    text = "Russia claims UNCLOS Article 234 permits enforcement."
+    findings = [
+        {"draft_label": "LAW", "claim_text": "UNCLOS Article 234 permits coastal state jurisdiction."},
+        {"draft_label": "POLICY", "claim_text": "Russia's Northern Sea Route regulations require authorization."},
+    ]
+    sheet = extract_fact_sheet(text, [], structured_findings=findings)
+    assert any("UNCLOS" in a for a in sheet.legal_anchors)
+    assert any("Article 234" in a for a in sheet.legal_anchors)
+
+
+def test_summary_validator_detects_missing_actor():
+    """validate_summary_coverage should flag missing actors."""
+    from app.pipeline.fact_sheet import ScenarioFactSheet, validate_summary_coverage
+
+    sheet = ScenarioFactSheet(
+        actors=["Norway", "Russia"],
+        locations=["Svalbard"],
+    )
+    # Summary mentions location but not actors
+    result = validate_summary_coverage("The legal framework around Svalbard is complex.", sheet)
+    assert result["missing_actor"] is True
+    assert result["missing_location"] is False
+
+
+def test_summary_validator_detects_missing_unresolved():
+    """validate_summary_coverage should flag missing unresolved facts."""
+    from app.pipeline.fact_sheet import ScenarioFactSheet, validate_summary_coverage
+
+    sheet = ScenarioFactSheet(
+        actors=["Norway"],
+        locations=["Svalbard"],
+        unresolved_facts=["The exact position of the vessel and its cargo remain unclear."],
+    )
+    # Summary mentions actor and location but not the unresolved facts
+    result = validate_summary_coverage("Norway has jurisdiction near Svalbard.", sheet)
+    assert result["missing_unresolved"] is True
+    assert len(result["repair_hints"]) >= 1

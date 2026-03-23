@@ -1231,10 +1231,13 @@ async def render_report(
     user_text: str,
     plan: dict,
     reasoning_effort: str = "low",
+    fact_sheet_block: str = "",
 ) -> dict | None:
     """Pass 2: render prose sections from validated finding plan.
 
     The plan is placed FIRST in the input so truncation cuts evidence, not the plan.
+    ``fact_sheet_block`` provides scenario-level facts (actors, locations, unknowns)
+    that the summary should name — placed between the plan and evidence sections.
     Returns the parsed prose dict, or None if rendering fails.
     """
     client = get_openai_client(openai_key)
@@ -1248,8 +1251,15 @@ async def render_report(
     plan_section += "\nSTRUCTURED FINDINGS:\n"
     for sf in plan.get("structured_findings", []):
         plan_section += f"  [{sf.get('draft_label', '?')}] {sf.get('claim_text', '')}\n"
-    plan_section += "\nDo NOT introduce claims absent from the plan above.\n"
+    plan_section += (
+        "\nDo NOT introduce new legal conclusions absent from the plan above.\n"
+    )
+    plan_section += "You MAY restate scenario facts from the fact sheet below.\n"
     plan_section += "═══ END PLAN ═══\n\n"
+
+    # Fact sheet between plan and evidence — concrete scenario material for the summary
+    if fact_sheet_block:
+        plan_section += fact_sheet_block + "\n\n"
 
     # Plan first, then evidence context — truncation cuts from the end (evidence), not the plan
     full_input = plan_section + user_text
@@ -1391,12 +1401,23 @@ async def compose_report(
                         plan_valid["issues"][:3],
                     )
                 else:
+                    # ── Build fact sheet for render pass ──
+                    from app.pipeline.fact_sheet import extract_fact_sheet
+
+                    _fact_sheet = extract_fact_sheet(
+                        scenario_summary,
+                        actions,
+                        structured_findings=finding_plan.get("structured_findings"),
+                    )
+                    _fact_block = _fact_sheet.to_prompt_block()
+
                     rendered = await render_report(
                         openai_key,
                         model,
                         user_text,
                         finding_plan,
                         reasoning_effort,
+                        fact_sheet_block=_fact_block,
                     )
                     if rendered:
                         # Merge plan outputs (findings, support_map, bluf) with rendered prose

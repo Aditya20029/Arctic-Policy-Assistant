@@ -1277,6 +1277,35 @@ async def run_scenario_pipeline(
                 _law_citations_injected,
             )
 
+    # ── Summary coverage validation + targeted repair ──
+    try:
+        from app.pipeline.fact_sheet import (
+            extract_fact_sheet,
+            validate_summary_coverage,
+        )
+
+        _fact_sheet = extract_fact_sheet(
+            scenario_text,
+            actions,
+            structured_findings=report.get("structured_findings"),
+        )
+        _summary_check = validate_summary_coverage(
+            report.get("executive_summary", ""), _fact_sheet
+        )
+        _repair_hints = _summary_check.get("repair_hints", [])
+        if _repair_hints and report.get("executive_summary"):
+            # Append a brief factual sentence to cover gaps — constrained to fact sheet
+            _repair_text = " ".join(_repair_hints)
+            report["executive_summary"] = (
+                report["executive_summary"].rstrip() + " " + _repair_text
+            )
+            logger.info(
+                "  ├ Summary repair: appended %d hint(s) for missing facts",
+                len(_repair_hints),
+            )
+    except Exception as e:
+        logger.warning("  ├ Summary validation failed (non-fatal): %s", e)
+
     # ── Post-composition enforcement gates ──
     authority_maps = build_authority_maps(pack, _source_meta_by_id, evidence_bundle)
     enforcement_result = run_enforcement_gates(
