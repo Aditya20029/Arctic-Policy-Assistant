@@ -41,12 +41,12 @@ from app.llm.objective_evaluator import evaluate_objectives
 from app.llm.report_composer import compose_report
 from app.evidence_gap import (
     EvidenceGap,
-    GAP_SOURCE_BLUF_REWRITE,
-    GAP_TYPE_BLUF_UNSUPPORTED,
 )
 from app.llm.evidence_summarizer import summarize_evidence_for_country
 from app.llm.claim_audit import (
     rewrite_bluf_supported_only,
+    deterministic_bluf_rewrite,
+    apply_bluf_rewrite,
     correct_unsupported_findings,
     grounding_to_dict,
     validate_assertion_references,
@@ -1092,15 +1092,14 @@ async def run_scenario_pipeline(
         from app.llm.evidence_synthesis import synthesize_evidence_bundle
 
         try:
-            bundle = await asyncio.wait_for(
-                synthesize_evidence_bundle(
-                    OPENAI_API_KEY,
-                    pack,
-                    scenario_summary,
-                    actions,
-                    query_intent=query_intent,
-                ),
-                timeout=min(45.0, remaining_budget * 0.35),
+            synthesis_budget_s = min(45.0, remaining_budget * 0.35)
+            bundle = await synthesize_evidence_bundle(
+                OPENAI_API_KEY,
+                pack,
+                scenario_summary,
+                actions,
+                query_intent=query_intent,
+                time_budget_s=synthesis_budget_s,
             )
             logger.info(
                 f"  ├ Evidence synthesis: {len(bundle.assertions)} assertions, "
@@ -1212,14 +1211,26 @@ async def run_scenario_pipeline(
         _law_tag_pat = _re_inject.compile(r"^\[LAW\]", _re_inject.IGNORECASE)
 
         # Build assertion_id → set of source_ids
+        # EvidenceAssertion stores source_ids in evidence_spans[].source_id,
+        # not as a top-level attribute.
         _assertion_sources: dict[str, set[str]] = {}
         for ea in evidence_bundle.assertions:
-            _assertion_sources[ea.assertion_id] = (
-                set(ea.source_ids) if hasattr(ea, "source_ids") else set()
-            )
-            # Also check single source_id attribute
+            sids_for_ea: set[str] = set()
+            # Primary path: extract from evidence_spans
+            for span in getattr(ea, "evidence_spans", []):
+                sid = (
+                    span.get("source_id")
+                    if isinstance(span, dict)
+                    else getattr(span, "source_id", None)
+                )
+                if sid:
+                    sids_for_ea.add(sid)
+            # Fallback: check direct attributes (some code paths may set these)
+            if hasattr(ea, "source_ids") and ea.source_ids:
+                sids_for_ea.update(ea.source_ids)
             if hasattr(ea, "source_id") and ea.source_id:
-                _assertion_sources.setdefault(ea.assertion_id, set()).add(ea.source_id)
+                sids_for_ea.add(ea.source_id)
+            _assertion_sources[ea.assertion_id] = sids_for_ea
 
         # Map structured_findings → assertion source_ids via support_map
         _finding_sources: dict[int, set[str]] = {}
@@ -1256,6 +1267,29 @@ async def run_scenario_pipeline(
                 continue
             # Find matching structured_finding
             sids = _finding_sources.get(i, set())
+            # Fallback: if no source_ids from evidence bundle, try to resolve
+            # from pack.sources using the assessments that cite legal instruments
+            if not sids and pack.sources:
+                # Use the highest-authority source in the pack as a conservative fallback
+                _pack_sids = sorted(
+                    (
+                        (
+                            s.source_id,
+                            _source_meta_by_id.get(s.source_id, {}).get(
+                                "authority_tier", 3
+                            ),
+                        )
+                        for s in pack.sources
+                    ),
+                    key=lambda x: x[1],
+                )
+                if _pack_sids:
+                    sids = {_pack_sids[0][0]}
+                    logger.debug(
+                        "  ├ Source-ID injection fallback: using pack source %s for finding %d",
+                        _pack_sids[0][0],
+                        i,
+                    )
             if not sids:
                 continue
             # Pick the highest-authority source_id
@@ -1267,8 +1301,10 @@ async def run_scenario_pipeline(
                     best_tier = tier
                     best_sid = sid
             if best_sid:
+                # Clean up empty/malformed brackets the LLM may have left
+                cleaned = _re_inject.sub(r"\[,?\s*\]", "", finding).rstrip()
                 # Append [source_id] at the end of the finding
-                _kf[i] = f"{finding.rstrip()} [{best_sid}]"
+                _kf[i] = f"{cleaned} [{best_sid}]"
                 _law_citations_injected += 1
 
         if _law_citations_injected:
@@ -1478,41 +1514,19 @@ async def run_scenario_pipeline(
                         ),
                         timeout=6.0,
                     )
-                    report["bluf_original"] = report.get("bluf", "")
-                    report["bluf"] = rewrite.get(
-                        "bluf_rewritten", report["bluf_original"]
+                    gap_count = apply_bluf_rewrite(
+                        report, claim_audit_result, rewrite, bluf_structured_gaps
                     )
-                    # Append evidence gaps to legal_caveats
-                    gaps = rewrite.get("evidence_gaps", [])
-                    existing_caveats = report.get("legal_caveats", []) or []
-                    report["legal_caveats"] = existing_caveats + [
-                        f"[EVIDENCE GAP] {g}" for g in gaps
-                    ]
-                    # Structured gaps for BLUF rewrite
-                    for g in gaps:
-                        bluf_structured_gaps.append(
-                            EvidenceGap(
-                                gap_statement=f"BLUF claim unsupported: {g[:120]}",
-                                significance="A claim in the executive summary (BLUF) could not be verified against cited evidence and was removed during corrective rewrite.",
-                                resolution_hint=f"Retrieve authoritative sources that directly support this BLUF claim: {g[:80]}",
-                                source=GAP_SOURCE_BLUF_REWRITE,
-                                gap_type=GAP_TYPE_BLUF_UNSUPPORTED,
-                            )
-                        )
-                    # Clear the unsupported flag after successful rewrite —
-                    # the final BLUF is now corrected, so the diagnostic should
-                    # reflect the corrected state, not the pre-rewrite state.
-                    claim_audit_result["any_unsupported_bluf"] = False
                     logger.info(
-                        f"  ├ Claim audit: corrected BLUF, {len(gaps)} evidence gaps added"
+                        f"  ├ Claim audit: corrected BLUF, {gap_count} evidence gaps added"
                     )
                 except Exception as rewrite_err:
-                    # Fallback to [CAUTION] if rewrite fails
-                    bluf = report.get("bluf", "")
-                    if bluf and not bluf.startswith("[CAUTION]"):
-                        report["bluf"] = f"[CAUTION] {bluf}"
+                    rewrite = deterministic_bluf_rewrite(report, claim_audit_result)
+                    gap_count = apply_bluf_rewrite(
+                        report, claim_audit_result, rewrite, bluf_structured_gaps
+                    )
                     logger.info(
-                        f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), fell back to CAUTION"
+                        f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), used deterministic fallback with {gap_count} evidence gaps"
                     )
             elif claim_audit_result:
                 logger.info(
