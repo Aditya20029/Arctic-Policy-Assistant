@@ -168,14 +168,57 @@ async def lifespan(app):
     from app.db_pool import init_db_kinds
 
     init_db_kinds(curated_path=CURATED_DB_PATH, ops_path=OPS_DB_PATH)
-    # Auto-create ops.db if it doesn't exist (history/annotations/audit/webhooks)
-    if not os.path.exists(OPS_DB_PATH):
-        import sqlite3 as _sqlite3
+    # Ensure ops.db has full schema (jobs, job_events, response_cache).
+    # On cold start the file may not exist; on warm start tables may be missing.
+    # CREATE TABLE IF NOT EXISTS is idempotent either way.
+    import sqlite3 as _sqlite3
 
-        _ops_con = _sqlite3.connect(OPS_DB_PATH)
-        _ops_con.execute("PRAGMA journal_mode=WAL")
-        _ops_con.close()
-        logger.info("Created ops.db at %s", OPS_DB_PATH)
+    _ops_is_new = not os.path.exists(OPS_DB_PATH)
+    _ops_con = _sqlite3.connect(OPS_DB_PATH)
+    _ops_con.execute("PRAGMA journal_mode=WAL")
+    _ops_con.executescript("""
+        CREATE TABLE IF NOT EXISTS jobs (
+            job_id TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT 'pending',
+            request_hash TEXT NOT NULL,
+            cancel_requested INTEGER NOT NULL DEFAULT 0,
+            current_stage TEXT,
+            progress_pct INTEGER NOT NULL DEFAULT 0,
+            stages_json TEXT,
+            stage_results_json TEXT,
+            kwargs_json TEXT,
+            result_json TEXT,
+            error TEXT,
+            created_at REAL NOT NULL,
+            started_at REAL,
+            completed_at REAL,
+            updated_at REAL NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+        CREATE INDEX IF NOT EXISTS idx_jobs_request_hash ON jobs(request_hash);
+        CREATE TABLE IF NOT EXISTS job_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL,
+            event TEXT NOT NULL,
+            detail TEXT,
+            created_at REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_job_events_job_id ON job_events(job_id);
+        CREATE TABLE IF NOT EXISTS response_cache (
+            cache_key TEXT PRIMARY KEY,
+            response_json TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            last_accessed_at REAL NOT NULL,
+            size_bytes INTEGER
+        );
+    """)
+    _ops_con.commit()
+    _ops_con.close()
+    if _ops_is_new:
+        logger.info("Created ops.db with full schema at %s", OPS_DB_PATH)
+    else:
+        logger.debug("ops.db schema ensured at %s", OPS_DB_PATH)
 
     # ── Prometheus build info ──
     init_build_info(version="1.0.0")

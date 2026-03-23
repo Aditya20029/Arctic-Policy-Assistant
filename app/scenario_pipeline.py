@@ -1499,6 +1499,10 @@ async def run_scenario_pipeline(
                                 gap_type=GAP_TYPE_BLUF_UNSUPPORTED,
                             )
                         )
+                    # Clear the unsupported flag after successful rewrite —
+                    # the final BLUF is now corrected, so the diagnostic should
+                    # reflect the corrected state, not the pre-rewrite state.
+                    claim_audit_result["any_unsupported_bluf"] = False
                     logger.info(
                         f"  ├ Claim audit: corrected BLUF, {len(gaps)} evidence gaps added"
                     )
