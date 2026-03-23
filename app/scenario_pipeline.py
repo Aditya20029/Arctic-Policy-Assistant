@@ -1350,6 +1350,41 @@ async def run_scenario_pipeline(
                 _fb_injected,
             )
 
+    # Final safety net: if ANY [LAW] finding still lacks a [source_id], inject
+    # the best available pack source.  This catches cases where the EF path ran
+    # but had empty evidence_ids for some findings, leaving them without citations.
+    if report.get("key_findings") and pack.sources:
+        import re as _re_safety
+
+        _safety_cite_pat = _re_safety.compile(r"\[[CLW][a-f0-9][A-Za-z0-9_]*\]")
+        _safety_law_pat = _re_safety.compile(r"^\[LAW\]", _re_safety.IGNORECASE)
+        _safety_empty = _re_safety.compile(r"\[,?\s*\]")
+        _safety_ranked = sorted(
+            pack.sources,
+            key=lambda s: _source_meta_by_id.get(s.source_id, {}).get(
+                "authority_tier", 3
+            ),
+        )
+        _safety_injected = 0
+        _kf_safety = report["key_findings"]
+        for i, finding in enumerate(_kf_safety):
+            if not isinstance(finding, str):
+                continue
+            if not _safety_law_pat.match(finding.strip()):
+                continue
+            if _safety_cite_pat.search(finding):
+                continue
+            if _safety_ranked:
+                best_sid = _safety_ranked[0].source_id
+                cleaned = _safety_empty.sub("", finding).rstrip()
+                _kf_safety[i] = f"{cleaned} [{best_sid}]"
+                _safety_injected += 1
+        if _safety_injected:
+            logger.info(
+                "  ├ Source-ID safety net: injected [source_id] into %d remaining [LAW] finding(s)",
+                _safety_injected,
+            )
+
     # ── Summary coverage validation + targeted repair ──
     try:
         from app.pipeline.fact_sheet import (

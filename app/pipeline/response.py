@@ -43,6 +43,8 @@ def _is_trust_weak(
     Returns (is_weak, reason).
     """
     if abstention_decisions:
+        # Only ABSTAIN and DECLINE are strong enough to force status downgrade.
+        # HEDGE is a mild signal (adds caveats) — it should NOT override status.
         for ad in abstention_decisions:
             level = getattr(ad, "level", None) or (
                 ad.get("level") if isinstance(ad, dict) else None
@@ -51,7 +53,7 @@ def _is_trust_weak(
                 level_str = str(level.value).upper()
             else:
                 level_str = str(level).upper() if level else ""
-            if level_str in ("HEDGE", "ABSTAIN", "DECLINE"):
+            if level_str in ("ABSTAIN", "DECLINE"):
                 dim = (
                     getattr(ad, "aspect", None)
                     or getattr(ad, "dimension", None)
@@ -64,11 +66,13 @@ def _is_trust_weak(
         trust_level = trust_summary.get("level", "")
         if trust_level == "Weak":
             return True, "trust_level=Weak"
-        # Concrete signals beyond the label
-        if trust_summary.get("coverage_pct", 1.0) < 0.4:
-            return True, f"coverage_pct={trust_summary['coverage_pct']:.2f}"
-        if trust_summary.get("authority_pct", 1.0) < 0.2:
-            return True, f"authority_pct={trust_summary['authority_pct']:.2f}"
+        # Concrete signals: only trigger when BOTH coverage and authority are poor.
+        # A single weak dimension isn't enough — many legitimate briefs have low
+        # authority_pct when the evidence is dominated by secondary analysis.
+        coverage = trust_summary.get("coverage_pct", 1.0)
+        authority = trust_summary.get("authority_pct", 1.0)
+        if coverage < 0.3 and authority < 0.15:
+            return True, f"coverage_pct={coverage:.2f}+authority_pct={authority:.2f}"
 
     return False, ""
 
@@ -455,7 +459,11 @@ def compute_gen_quality(
 
     # Abstention rate (both paths)
     gen["abstention_rate"] = round(
-        sum(1 for d in abstention_decisions if d.level is not None and d.level.value in ("ABSTAIN", "HEDGE"))
+        sum(
+            1
+            for d in abstention_decisions
+            if d.level is not None and d.level.value in ("ABSTAIN", "HEDGE")
+        )
         / max(len(abstention_decisions), 1),
         3,
     )
