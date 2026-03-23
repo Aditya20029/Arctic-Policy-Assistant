@@ -110,6 +110,12 @@ async def retrieve_scenario_evidence(
     use_web: bool,
 ) -> tuple[list, EvidencePack]:
     """Shared retrieval pipeline: objectives + curated (multi-vector) + web + relationship queries."""
+    # Set per-scenario Exa call budget
+    if use_web:
+        from app.config import EXA_MAX_CALLS_PER_SCENARIO
+        from app.retrievers.exa_web import exa_call_budget
+
+        exa_call_budget.set(EXA_MAX_CALLS_PER_SCENARIO)
 
     async def get_objectives():
         return await asyncio.to_thread(

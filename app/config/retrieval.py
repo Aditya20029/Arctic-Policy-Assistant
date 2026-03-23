@@ -28,6 +28,11 @@ MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "5")
 EXA_MAX_RESULTS = _safe_int("EXA_MAX_RESULTS", "12")
 CHAT_WEB_TIMEOUT_S = _safe_float("CHAT_WEB_TIMEOUT_S", "9.0")
 
+# Exa API budget per scenario — hard cap on total search() calls.
+# Prevents credit exhaustion during benchmark runs.
+# Default 6 = cascade main (1-3) + 2-3 supplementary. No objective-aware overflow.
+EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "6")
+
 # Reranking provider
 RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "openai").lower().strip()
 COHERE_API_KEY = os.getenv("COHERE_API_KEY", "")
