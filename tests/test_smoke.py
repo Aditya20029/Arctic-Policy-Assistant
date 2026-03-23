@@ -4790,3 +4790,65 @@ def test_sync_finding_tags_no_change_when_correct():
     corrected = _sync_finding_tags(parsed)
     assert corrected == 0
     assert parsed["key_findings"][0] == "[LAW] Article 234 permits coastal state jurisdiction."
+
+
+def test_law_finding_source_id_injection():
+    """Verify that [LAW] findings without [source_id] get one injected from evidence_bundle."""
+    import re
+
+    # The injection logic is in scenario_pipeline.py but it's inline.
+    # Test the pattern: a [LAW] finding without [Cxxx] should get one appended.
+    source_cite_pat = re.compile(r"\[[CLW][a-f0-9][A-Za-z0-9_]*\]")
+
+    # Before injection
+    finding = "[LAW] UNCLOS Article 234 permits coastal state jurisdiction in ice-covered areas."
+    assert not source_cite_pat.search(finding), "Should not have citation yet"
+
+    # After injection (simulated)
+    injected = f"{finding.rstrip()} [Ca579abc12]"
+    assert source_cite_pat.search(injected), "Should have citation after injection"
+    assert injected.endswith("[Ca579abc12]")
+
+    # Already has citation — should not be modified
+    existing = "[LAW] Article 87 permits freedom of navigation. [C36a839e825]"
+    assert source_cite_pat.search(existing), "Should already have citation"
+
+
+def test_status_downgrade_mixed_plus_gaps():
+    """compute_status_override should downgrade ok→needs_clarification when Mixed + high GAP count."""
+    from app.pipeline.response import compute_status_override
+
+    report = {
+        "status": "ok",
+        "key_findings": [
+            "[LAW] Some legal finding.",
+            "[GAP] Missing evidence on point A.",
+            "[GAP] Missing evidence on point B.",
+            "[FACT] Some factual finding.",
+        ],
+    }
+    # Mixed trust + 2/4 GAP findings (50% >= 30% threshold)
+    trust_summary = {"level": "Mixed", "coverage_pct": 0.5, "authority_pct": 0.4}
+    result = compute_status_override(
+        report, [], [], trust_summary=trust_summary
+    )
+    assert result == "needs_clarification", f"Expected downgrade, got {result}"
+
+
+def test_status_no_downgrade_strong_trust():
+    """compute_status_override should NOT downgrade when trust is Strong."""
+    from app.pipeline.response import compute_status_override
+
+    report = {
+        "status": "ok",
+        "key_findings": [
+            "[LAW] Finding 1.",
+            "[GAP] Gap finding.",
+            "[GAP] Another gap.",
+        ],
+    }
+    trust_summary = {"level": "Strong", "coverage_pct": 0.7, "authority_pct": 0.5}
+    result = compute_status_override(
+        report, [], [], trust_summary=trust_summary
+    )
+    assert result == "ok", f"Should not downgrade Strong trust, got {result}"

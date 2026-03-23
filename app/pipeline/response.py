@@ -67,6 +67,23 @@ def _is_trust_weak(
     return False, ""
 
 
+def _has_high_gap_count(report: dict) -> bool:
+    """True if the report has a high proportion of [GAP] findings.
+
+    A report with ≥2 [GAP] findings making up ≥30% of all findings
+    signals that the brief has significant evidence holes.
+    """
+    findings = report.get("key_findings", [])
+    if not findings:
+        return False
+    gap_count = sum(
+        1
+        for f in findings
+        if isinstance(f, str) and f.strip().upper().startswith("[GAP]")
+    )
+    return gap_count >= 2 and gap_count / len(findings) >= 0.3
+
+
 def compute_status_override(
     report: dict,
     relevant_assessments: list[dict],
@@ -94,6 +111,29 @@ def compute_status_override(
         logger.info(
             "  ├ Status downgrade: ok → needs_clarification (%s)",
             weak_reason,
+        )
+        return "needs_clarification"
+
+    # ── Mode 1b: Downgrade "ok" when trust is "Mixed" AND report has many [GAP] findings ──
+    # "Mixed" trust alone isn't enough to downgrade, but combined with high GAP
+    # proportion it signals the brief is answering despite significant evidence holes.
+    if (
+        raw_status == "ok"
+        and trust_summary
+        and trust_summary.get("level") == "Mixed"
+        and _has_high_gap_count(report)
+    ):
+        logger.info(
+            "  ├ Status downgrade: ok → needs_clarification (Mixed trust + %d%% GAP findings)",
+            round(
+                sum(
+                    1
+                    for f in (report.get("key_findings") or [])
+                    if isinstance(f, str) and f.strip().upper().startswith("[GAP]")
+                )
+                / max(len(report.get("key_findings") or []), 1)
+                * 100
+            ),
         )
         return "needs_clarification"
 

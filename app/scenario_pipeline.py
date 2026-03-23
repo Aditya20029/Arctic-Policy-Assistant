@@ -1195,6 +1195,88 @@ async def run_scenario_pipeline(
 
     compose_ms = round((time.time() - t_compose) * 1000)
 
+    # ── Deterministic [source_id] injection for [LAW] findings ──
+    # The LLM often cites legal instruments by name ("UNCLOS Article 234") but
+    # omits the machine-readable [source_id] (e.g. [Ca579abc12]) that the
+    # law-tag checker requires.  Without it, the checker downgrades [LAW]→[INFERENCE].
+    # Fix: look up source_ids from the evidence bundle's assertions and inject them.
+    _law_citations_injected = 0
+    if (
+        evidence_bundle
+        and report.get("structured_findings")
+        and report.get("key_findings")
+    ):
+        import re as _re_inject
+
+        _source_cite_pat = _re_inject.compile(r"\[[CLW][a-f0-9][A-Za-z0-9_]*\]")
+        _law_tag_pat = _re_inject.compile(r"^\[LAW\]", _re_inject.IGNORECASE)
+
+        # Build assertion_id → set of source_ids
+        _assertion_sources: dict[str, set[str]] = {}
+        for ea in evidence_bundle.assertions:
+            _assertion_sources[ea.assertion_id] = (
+                set(ea.source_ids) if hasattr(ea, "source_ids") else set()
+            )
+            # Also check single source_id attribute
+            if hasattr(ea, "source_id") and ea.source_id:
+                _assertion_sources.setdefault(ea.assertion_id, set()).add(ea.source_id)
+
+        # Map structured_findings → assertion source_ids via support_map
+        _finding_sources: dict[int, set[str]] = {}
+        _support_map = report.get("support_map", {})
+        _finding_supports = (
+            _support_map.get("finding_supports", [])
+            if isinstance(_support_map, dict)
+            else []
+        )
+        _sf_list = report.get("structured_findings", [])
+        for idx, sf in enumerate(_sf_list):
+            cid = sf.get("claim_id", "")
+            # Gather source_ids from evidence_ids on the finding itself
+            eids = sf.get("evidence_ids", [])
+            sids: set[str] = set()
+            for eid in eids:
+                sids.update(_assertion_sources.get(eid, set()))
+            # Also gather from support_map
+            for fs in _finding_supports:
+                if fs.get("claim_id") == cid:
+                    for aid in fs.get("assertion_ids", []):
+                        sids.update(_assertion_sources.get(aid, set()))
+            _finding_sources[idx] = sids
+
+        # Inject source_ids into key_findings that lack them
+        _kf = report["key_findings"]
+        for i, finding in enumerate(_kf):
+            if not isinstance(finding, str):
+                continue
+            if not _law_tag_pat.match(finding.strip()):
+                continue
+            # Already has a machine-readable citation?
+            if _source_cite_pat.search(finding):
+                continue
+            # Find matching structured_finding
+            sids = _finding_sources.get(i, set())
+            if not sids:
+                continue
+            # Pick the highest-authority source_id
+            best_sid = None
+            best_tier = 99
+            for sid in sids:
+                tier = _source_meta_by_id.get(sid, {}).get("authority_tier", 3)
+                if tier < best_tier:
+                    best_tier = tier
+                    best_sid = sid
+            if best_sid:
+                # Append [source_id] at the end of the finding
+                _kf[i] = f"{finding.rstrip()} [{best_sid}]"
+                _law_citations_injected += 1
+
+        if _law_citations_injected:
+            logger.info(
+                "  ├ Source-ID injection: added [source_id] to %d [LAW] finding(s)",
+                _law_citations_injected,
+            )
+
     # ── Post-composition enforcement gates ──
     authority_maps = build_authority_maps(pack, _source_meta_by_id, evidence_bundle)
     enforcement_result = run_enforcement_gates(
