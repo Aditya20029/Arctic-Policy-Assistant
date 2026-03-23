@@ -1313,6 +1313,43 @@ async def run_scenario_pipeline(
                 _law_citations_injected,
             )
 
+    # Fallback injection: when evidence_bundle is None (classic/fallback path),
+    # still inject source_ids using pack.sources directly.
+    if not evidence_bundle and report.get("key_findings") and pack.sources:
+        import re as _re_inject_fb
+
+        _source_cite_pat_fb = _re_inject_fb.compile(r"\[[CLW][a-f0-9][A-Za-z0-9_]*\]")
+        _law_tag_pat_fb = _re_inject_fb.compile(r"^\[LAW\]", _re_inject_fb.IGNORECASE)
+        _empty_bracket_fb = _re_inject_fb.compile(r"\[,?\s*\]")
+
+        # Sort pack sources by authority tier (lowest = best)
+        _ranked_sources = sorted(
+            pack.sources,
+            key=lambda s: _source_meta_by_id.get(s.source_id, {}).get(
+                "authority_tier", 3
+            ),
+        )
+        _fb_injected = 0
+        _kf_fb = report["key_findings"]
+        for i, finding in enumerate(_kf_fb):
+            if not isinstance(finding, str):
+                continue
+            if not _law_tag_pat_fb.match(finding.strip()):
+                continue
+            if _source_cite_pat_fb.search(finding):
+                continue
+            # Use the best-authority source from the pack
+            if _ranked_sources:
+                best_sid = _ranked_sources[0].source_id
+                cleaned = _empty_bracket_fb.sub("", finding).rstrip()
+                _kf_fb[i] = f"{cleaned} [{best_sid}]"
+                _fb_injected += 1
+        if _fb_injected:
+            logger.info(
+                "  ├ Source-ID injection (fallback): added [source_id] to %d [LAW] finding(s) from pack",
+                _fb_injected,
+            )
+
     # ── Summary coverage validation + targeted repair ──
     try:
         from app.pipeline.fact_sheet import (
