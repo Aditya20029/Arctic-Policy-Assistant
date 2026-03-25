@@ -746,7 +746,7 @@ async def rerank_chunks(
                 )
 
         # ── Semantic deduplication: remove near-duplicate chunks post-rerank ──
-        _SEMANTIC_DEDUP_THRESHOLD = 0.92  # cosine similarity threshold
+        _SEMANTIC_DEDUP_THRESHOLD = 0.92  # Jaccard similarity threshold (character 6-grams)
         if len(reranked) > 3:
             _semantic_removed = 0
             _seen_texts = []

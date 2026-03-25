@@ -30,6 +30,35 @@ from app.text_utils import sanitize_chunk
 logger = logging.getLogger(__name__)
 
 
+def _infer_instrument(scenario_summary: str) -> str | None:
+    """Quick heuristic to detect a dominant legal instrument for domain profiling."""
+    lower = scenario_summary.lower()
+    _INSTRUMENTS = [
+        ("unclos", "UNCLOS"),
+        ("law of the sea", "UNCLOS"),
+        ("svalbard treaty", "Svalbard Treaty"),
+        ("spitsbergen", "Svalbard Treaty"),
+        ("nato", "NATO"),
+        ("north atlantic treaty", "NATO"),
+        ("polar code", "Polar Code"),
+        ("imo", "IMO"),
+        ("marpol", "IMO"),
+        ("ilo 169", "ILO 169"),
+        ("indigenous", "ILO 169"),
+        ("arctic council", "Arctic Council"),
+        ("un charter", "UN Charter"),
+        ("self-defense", "UN Charter"),
+        ("self-defence", "UN Charter"),
+        ("continental shelf", "UNCLOS"),
+        ("fisheries agreement", "CAOFA"),
+        ("sar agreement", "SAR Agreement"),
+    ]
+    for kw, inst in _INSTRUMENTS:
+        if kw in lower:
+            return inst
+    return None
+
+
 def _infer_query_type(scenario_summary: str) -> str | None:
     """Quick heuristic to infer query_type for cascade thresholds.
 
@@ -110,6 +139,18 @@ async def retrieve_scenario_evidence(
     use_web: bool,
 ) -> tuple[list, EvidencePack]:
     """Shared retrieval pipeline: objectives + curated (multi-vector) + web + relationship queries."""
+    # Set per-scenario Exa call budget
+    if use_web:
+        from app.config import EXA_MAX_CALLS_PER_SCENARIO
+        from app.retrievers.exa_web import (
+            exa_call_budget,
+            exa_circuit_open,
+            _consecutive_429s,
+        )
+
+        exa_call_budget.set(EXA_MAX_CALLS_PER_SCENARIO)
+        exa_circuit_open.set(False)
+        _consecutive_429s.set(0)
 
     async def get_objectives():
         return await asyncio.to_thread(
@@ -156,30 +197,13 @@ async def retrieve_scenario_evidence(
     except Exception as e:
         logger.debug("Primary retrieval plan failed (non-fatal): %s", e)
 
+    # ── Phase 1: Curated-first — run curated + objectives before web ──
     obj_task = asyncio.create_task(get_objectives())
     curated_tasks = [
         asyncio.create_task(get_curated(sub_queries[0], main_k, primary_plan))
     ]
     for sq in sub_queries[1:]:
         curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
-
-    web_task = None
-    if use_web:
-        allowlist = load_allowlist_domains()
-        web_task = asyncio.create_task(
-            asyncio.wait_for(
-                multi_query_web_search(
-                    scenario_summary,
-                    actions,
-                    countries,
-                    allowlist,
-                    get_web_api_key(),
-                    country_filter=countries,
-                    query_type=_infer_query_type(scenario_summary),
-                ),
-                timeout=SCENARIO_TIMEOUT_S * 0.5,
-            )
-        )
 
     try:
         objectives = await obj_task
@@ -200,21 +224,75 @@ async def retrieve_scenario_evidence(
             f"  ├ Multi-query: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks"
         )
 
+    # ── Phase 2: Decide web budget based on curated sufficiency ──
+    # Strong curated = skip web entirely (0 Exa calls).
+    # Moderate = 1-2 calls.  Weak = full budget.
+    _curated_density = _tier1_density(curated_pack)
+    _curated_chunks = len(curated_pack.chunks)
+    _curated_sources = len(curated_pack.sources)
+
+    _WEB_SKIP_DENSITY = 0.5  # tier-1 density above which we skip web
+    _WEB_SKIP_MIN_CHUNKS = 12  # minimum chunks for "strong curated"
+    _WEB_SKIP_MIN_SOURCES = 4  # minimum unique sources for "strong curated"
+
+    _web_gated_out = False
+    if use_web:
+        curated_strong = (
+            _curated_density >= _WEB_SKIP_DENSITY
+            and _curated_chunks >= _WEB_SKIP_MIN_CHUNKS
+            and _curated_sources >= _WEB_SKIP_MIN_SOURCES
+        )
+        if curated_strong:
+            _web_gated_out = True
+            logger.info(
+                "  ├ Curated-first gate: SKIP web (density=%.2f, chunks=%d, sources=%d)",
+                _curated_density,
+                _curated_chunks,
+                _curated_sources,
+            )
+        else:
+            logger.info(
+                "  ├ Curated-first gate: RUN web (density=%.2f, chunks=%d, sources=%d)",
+                _curated_density,
+                _curated_chunks,
+                _curated_sources,
+            )
+
     pack = curated_pack
     web_pack = None
     _web_diag: dict = {
         "web_requested": use_web,
+        "web_gated_out": _web_gated_out,
         "web_used": False,
         "web_source_count": 0,
         "web_chunk_count": 0,
         "quality_guard_suppressed": False,
         "quality_guard_reason": None,
-        "curated_tier1_density": round(_tier1_density(curated_pack), 3),
+        "curated_tier1_density": round(_curated_density, 3),
+        "curated_chunks": _curated_chunks,
+        "curated_sources": _curated_sources,
         "merged_tier1_density": None,
     }
-    if web_task:
+
+    # ── Phase 3: Run web search only if curated was insufficient ──
+    if use_web and not _web_gated_out:
+        allowlist = load_allowlist_domains()
+        _query_type = _infer_query_type(scenario_summary)
+        _instrument = _infer_instrument(scenario_summary)
         try:
-            web_pack = await web_task
+            web_pack = await asyncio.wait_for(
+                multi_query_web_search(
+                    scenario_summary,
+                    actions,
+                    countries,
+                    allowlist,
+                    get_web_api_key(),
+                    country_filter=countries,
+                    query_type=_query_type,
+                    instrument_hint=_instrument,
+                ),
+                timeout=SCENARIO_TIMEOUT_S * 0.5,
+            )
             pack = merge_packs(curated_pack, web_pack)
             _web_diag["web_used"] = True
             _web_diag["web_source_count"] = len(web_pack.sources)
@@ -274,7 +352,16 @@ async def retrieve_scenario_evidence(
         except Exception as e:
             logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
 
-    # ── Attach web policy diagnostics to pack ──
+    # ── Attach web policy diagnostics + Exa spend telemetry to pack ──
+    if use_web:
+        from app.retrievers.exa_web import exa_call_budget, exa_circuit_open
+
+        _budget_start = EXA_MAX_CALLS_PER_SCENARIO if use_web else 0
+        _budget_remaining = exa_call_budget.get()
+        _web_diag["exa_budget_start"] = _budget_start
+        _web_diag["exa_budget_remaining"] = _budget_remaining
+        _web_diag["exa_calls_used"] = _budget_start - _budget_remaining
+        _web_diag["exa_circuit_open"] = exa_circuit_open.get()
     pack.diagnostics["web_policy"] = _web_diag
 
     return objectives, pack

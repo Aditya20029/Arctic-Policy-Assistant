@@ -231,6 +231,7 @@ def score_web_results(
 
     # Apply soft max-per-domain diversity cap
     domain_counts: dict[str, int] = {}
+    exempted_domains: set[str] = set()
     final: list[dict] = []
     capped_count = 0
 
@@ -240,11 +241,16 @@ def score_web_results(
         # The top-scored official_primary result per domain is "free" —
         # it doesn't consume a diversity slot, giving official domains
         # effectively max_per_domain + 1 results.
+        # Only the first qualifying result per domain gets the exemption
+        # (handles ties: scored is sorted descending, so first == best).
         is_top_official = (
             sr.tier_name == "official_primary"
             and sr.domain in best_official_per_domain
             and sr.score >= best_official_per_domain[sr.domain]
+            and sr.domain not in exempted_domains
         )
+        if is_top_official:
+            exempted_domains.add(sr.domain)
 
         if count >= max_per_domain and not is_top_official:
             sr.filtered_reason = "diversity_capped"

@@ -238,7 +238,7 @@ async def _cascading_main_search(
                     keep_top_n=5,
                     search_depth="advanced",
                     chunks_per_source=3,
-                    include_domains=tiered.official_primary[:100],
+                    include_domains=tiered.official_primary,
                     enable_highlights=True,
                     country_filter=country_filter,
                 ),
@@ -246,7 +246,9 @@ async def _cascading_main_search(
             )
             cascade_diag["passes_executed"].append("A")
             cascade_diag["pass_a_results"] = len(pass_a.sources)
-            cascade_diag["total_api_calls"] += 1
+            cascade_diag["total_api_calls"] += int(
+                pass_a.diagnostics.get("web_api_calls", 1)
+            )
             combined_pack = pass_a
 
             if _is_pass_sufficient(pass_a, min_tier1, require_1a=is_legal):
@@ -279,7 +281,7 @@ async def _cascading_main_search(
                     keep_top_n=min(remaining, 5),
                     search_depth="advanced",
                     chunks_per_source=3,
-                    include_domains=tiered.trusted_secondary[:100],
+                    include_domains=tiered.trusted_secondary,
                     enable_highlights=True,
                     country_filter=country_filter,
                 ),
@@ -287,7 +289,9 @@ async def _cascading_main_search(
             )
             cascade_diag["passes_executed"].append("B")
             cascade_diag["pass_b_results"] = len(pass_b.sources)
-            cascade_diag["total_api_calls"] += 1
+            cascade_diag["total_api_calls"] += int(
+                pass_b.diagnostics.get("web_api_calls", 1)
+            )
 
             if combined_pack:
                 combined_pack = merge_packs(combined_pack, pass_b)
@@ -339,7 +343,9 @@ async def _cascading_main_search(
 
             cascade_diag["passes_executed"].append("C")
             cascade_diag["pass_c_results"] = len(pass_c.sources)
-            cascade_diag["total_api_calls"] += 1
+            cascade_diag["total_api_calls"] += int(
+                pass_c.diagnostics.get("web_api_calls", 1)
+            )
 
             if combined_pack:
                 combined_pack = merge_packs(combined_pack, pass_c)
@@ -377,18 +383,32 @@ async def multi_query_web_search(
     api_key: str,
     country_filter: list[str] | None = None,
     query_type: str | None = None,
+    instrument_hint: str | None = None,
 ) -> EvidencePack:
     """
     Execute multiple web searches with different queries and merge results.
 
-    Phase 5: Main query uses cascading tier-aware search instead of
-    the old dual-search (restricted + unrestricted in parallel).
+    Main query uses cascading tier-aware search.  Supplementary queries
+    run sequentially with early stopping when main results are sufficient.
 
-    Supplementary queries use unrestricted fast search.
+    Domain profiles narrow the allowlist based on query_type and instrument
+    hints, improving result relevance and reducing noise.
 
     Args:
         query_type: "legal_provision" | "policy_position" | "factual" | "news" | None
+        instrument_hint: detected legal instrument (e.g., "UNCLOS", "NATO")
     """
+    # Use domain profiles to narrow the allowlist for this query
+    from app.retrievers.domain_profiles import select_domains
+
+    profiled_domains = select_domains(
+        query_type=query_type,
+        countries=countries,
+        instrument_hint=instrument_hint,
+    )
+    # Use profiled domains if available, fall back to full allowlist
+    effective_domains = profiled_domains if profiled_domains else allowed_domains
+
     queries = _generate_scenario_queries(scenario_summary, actions, countries)
     log.info(
         "  ├ Multi-query: %d queries generated (query_type=%s)",
@@ -402,7 +422,7 @@ async def multi_query_web_search(
             return await asyncio.wait_for(
                 web_evidence(
                     query,
-                    allowed_domains,
+                    effective_domains,
                     api_key,
                     max_results=5,
                     keep_top_n=3,
@@ -416,38 +436,55 @@ async def multi_query_web_search(
             log.info("  ├ Multi-query[%d] %s: %s", idx, type(e).__name__, e)
             return None
 
-    # Execute: cascading main search + supplementary queries all in parallel
-    tasks = []
-    cascade_task_idx = None
-    if queries:
-        cascade_task_idx = 0
-        tasks.append(
-            _cascading_main_search(
-                queries[0], allowed_domains, api_key, query_type, country_filter
-            )
-        )
-    for i, q in enumerate(queries[1:], start=1):
-        tasks.append(_supplementary_search(q, i))
-
-    results = await asyncio.gather(*tasks)
-
-    # Collect successful packs
+    # Execute: cascading main search FIRST, then sequential supplementary
+    # queries with early stopping.  This preserves Exa budget by only
+    # spending on supplementary queries when the main result is insufficient.
     packs = []
     cascade_diagnostics = {}
+    supplementary_used = 0
+    queries_with_results: list[str] = []
 
-    for i, r in enumerate(results):
-        if i == cascade_task_idx:
-            # Cascading search returns (pack, diag) tuple
-            pack, cascade_diagnostics = r
-            if pack is not None:
-                packs.append(pack)
-            else:
-                log.info("  ├ Multi-query[0/cascade] returned no results")
+    if queries:
+        main_pack, cascade_diagnostics = await _cascading_main_search(
+            queries[0], effective_domains, api_key, query_type, country_filter
+        )
+        if main_pack is not None:
+            packs.append(main_pack)
+            queries_with_results.append(queries[0])
         else:
-            if r is not None:
-                packs.append(r)
-            else:
-                log.info("  ├ Multi-query[%d] returned no results", i)
+            log.info("  ├ Multi-query[0/cascade] returned no results")
+
+    # Supplementary queries: run sequentially, stop when we have enough.
+    # "Enough" = main search returned ≥3 good chunks AND at least 2 unique sources.
+    _MIN_MAIN_CHUNKS = 3
+    _MIN_MAIN_SOURCES = 2
+    _main_sufficient = (
+        packs
+        and len(packs[0].chunks) >= _MIN_MAIN_CHUNKS
+        and len(packs[0].sources) >= _MIN_MAIN_SOURCES
+    )
+
+    from app.retrievers.exa_web import exa_call_budget, exa_circuit_open
+
+    for i, q in enumerate(queries[1:], start=1):
+        # Stop early if main was sufficient or budget/circuit is exhausted
+        if _main_sufficient and supplementary_used >= 1:
+            log.info(
+                "  ├ Multi-query: stopping supplementary (main sufficient, %d rescue used)",
+                supplementary_used,
+            )
+            break
+        if exa_call_budget.get() <= 0 or exa_circuit_open.get():
+            log.info("  ├ Multi-query: stopping supplementary (budget/circuit)")
+            break
+
+        r = await _supplementary_search(q, i)
+        supplementary_used += 1
+        if r is not None:
+            packs.append(r)
+            queries_with_results.append(q)
+        else:
+            log.info("  ├ Multi-query[%d] returned no results", i)
 
     if not packs:
         return EvidencePack(
@@ -465,7 +502,9 @@ async def multi_query_web_search(
 
     merged.diagnostics["multi_query_count"] = len(queries)
     merged.diagnostics["multi_query_successful"] = len(packs)
-    merged.diagnostics["queries_used"] = queries[: len(packs)]
+    merged.diagnostics["multi_query_supplementary_used"] = supplementary_used
+    merged.diagnostics["queries_used"] = queries_with_results
     merged.diagnostics["web_cascade"] = cascade_diagnostics
+    merged.diagnostics["web_budget_remaining"] = exa_call_budget.get()
 
     return merged

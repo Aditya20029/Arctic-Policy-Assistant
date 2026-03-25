@@ -127,7 +127,7 @@ def evaluate_policy_attribution(
             (getattr(s, "publisher_country", None) or "").strip().lower()
         )
         source_country = (getattr(s, "source_country", None) or "").strip().lower()
-        getattr(s, "nation_position_strength", None) or "unknown"
+        nation_position_strength = getattr(s, "nation_position_strength", None) or "unknown"
         position_conf = getattr(s, "nation_position_confidence", None)
         published_year = getattr(s, "published_year", None)
         policy_state = getattr(s, "policy_state", None) or "unclear"

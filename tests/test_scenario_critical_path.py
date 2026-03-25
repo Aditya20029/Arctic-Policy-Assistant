@@ -16,6 +16,7 @@ import pytest
 
 from app.pipeline.helpers import _build_fallback_report
 from app.pipeline.response import compute_status_override
+from app.analysis.abstention import AbstentionDecision, AbstentionLevel
 
 
 # ── Fallback report ──────────────────────────────────────────────────────────
@@ -122,6 +123,105 @@ class TestStatusOverride:
         Gap = namedtuple("Gap", ["gap_type"])
         gaps = [Gap(gap_type="FABRICATED_CLAIM")]
         result = compute_status_override(report, assessments, gaps)
+        assert result == "needs_clarification"
+
+    def test_ok_not_downgraded_on_hedge(self):
+        """HEDGE is a mild signal — should NOT trigger status downgrade."""
+        report = {"status": "ok"}
+        abstention = [
+            AbstentionDecision(
+                level=AbstentionLevel.HEDGE,
+                reason="Legal basis remains fact-dependent.",
+                aspect="legal_basis",
+            )
+        ]
+        result = compute_status_override(
+            report,
+            self._make_supported_assessments(),
+            [],
+            abstention_decisions=abstention,
+        )
+        assert result == "ok"
+
+    def test_ok_downgraded_when_abstention_enum_abstain_present(self):
+        """ABSTAIN is a strong signal — should trigger status downgrade."""
+        report = {"status": "ok"}
+        abstention = [
+            AbstentionDecision(
+                level=AbstentionLevel.ABSTAIN,
+                reason="Evidence is insufficient.",
+                aspect="evidence_coverage",
+            )
+        ]
+        result = compute_status_override(
+            report,
+            self._make_supported_assessments(),
+            [],
+            abstention_decisions=abstention,
+        )
+        assert result == "needs_clarification"
+
+    def test_needs_clarification_upgraded_on_mixed_trust_with_strong_evidence(self):
+        """Mixed trust with strong evidence support allows upgrade to ok."""
+        report = {"status": "needs_clarification"}
+        assessments = self._make_supported_assessments(6)
+        result = compute_status_override(
+            report,
+            assessments,
+            [],
+            trust_summary={
+                "level": "Mixed",
+                "coverage_pct": 0.75,
+                "authority_pct": 0.5,
+            },
+        )
+        assert result == "ok"
+
+    def test_needs_clarification_not_upgraded_on_mixed_trust_with_gaps(self):
+        """Mixed trust with high GAP count blocks upgrade."""
+        report = {
+            "status": "needs_clarification",
+            "key_findings": [
+                "[GAP] Missing evidence.",
+                "[GAP] Another gap.",
+                "[FACT] Some fact.",
+                "[GAP] Third gap.",
+            ],
+        }
+        assessments = self._make_supported_assessments(6)
+        result = compute_status_override(
+            report,
+            assessments,
+            [],
+            trust_summary={
+                "level": "Mixed",
+                "coverage_pct": 0.75,
+                "authority_pct": 0.5,
+            },
+        )
+        assert result == "needs_clarification"
+
+    def test_needs_clarification_not_upgraded_with_high_gap_count(self):
+        report = {
+            "status": "needs_clarification",
+            "key_findings": [
+                "[LAW] Some legal finding.",
+                "[GAP] Missing evidence on point A.",
+                "[GAP] Missing evidence on point B.",
+                "[FACT] Some factual finding.",
+            ],
+        }
+        assessments = self._make_supported_assessments(6)
+        result = compute_status_override(
+            report,
+            assessments,
+            [],
+            trust_summary={
+                "level": "Strong",
+                "coverage_pct": 0.8,
+                "authority_pct": 0.5,
+            },
+        )
         assert result == "needs_clarification"
 
 

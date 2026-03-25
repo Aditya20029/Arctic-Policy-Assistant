@@ -360,9 +360,8 @@ def assemble_evidence_gaps(
     )
     all_gaps = dedup_gaps(all_gaps)
 
-    # Mandatory gaps when weak-support signals exist
-    if not all_gaps:
-        _add_quality_signal_gaps(all_gaps, pack, enforcement)
+    # Always check for weak-support signal gaps regardless of other gaps
+    _add_quality_signal_gaps(all_gaps, pack, enforcement)
 
     return all_gaps
 

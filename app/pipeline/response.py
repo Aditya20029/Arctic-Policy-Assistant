@@ -28,22 +28,151 @@ _POLICY_DOC_TYPES = frozenset(
 # ── Status override ────────────────────────────────────────────────────
 
 
+def _is_trust_weak(
+    trust_summary: dict | None,
+    abstention_decisions: list | None,
+) -> tuple[bool, str]:
+    """Check if trust signals indicate the brief is unreliable.
+
+    Uses concrete signals, not just the coarse 3-bucket label:
+    - trust_summary.level == "Weak"
+    - trust_summary.coverage_pct < 0.4 (poor evidence coverage)
+    - trust_summary.authority_pct < 0.2 (almost no authoritative sources)
+    - Any abstention decision with level >= HEDGE
+
+    Returns (is_weak, reason).
+    """
+    if abstention_decisions:
+        # Only ABSTAIN and DECLINE are strong enough to force status downgrade.
+        # HEDGE is a mild signal (adds caveats) — it should NOT override status.
+        for ad in abstention_decisions:
+            level = getattr(ad, "level", None) or (
+                ad.get("level") if isinstance(ad, dict) else None
+            )
+            if hasattr(level, "value"):
+                level_str = str(level.value).upper()
+            else:
+                level_str = str(level).upper() if level else ""
+            if level_str in ("ABSTAIN", "DECLINE"):
+                dim = (
+                    getattr(ad, "aspect", None)
+                    or getattr(ad, "dimension", None)
+                    or (ad.get("aspect") if isinstance(ad, dict) else "")
+                    or (ad.get("dimension") if isinstance(ad, dict) else "")
+                )
+                return True, f"abstention:{dim}={level_str}"
+
+    if trust_summary:
+        trust_level = trust_summary.get("level", "")
+        if trust_level == "Weak":
+            return True, "trust_level=Weak"
+        # Concrete signals: only trigger when BOTH coverage and authority are poor.
+        # A single weak dimension isn't enough — many legitimate briefs have low
+        # authority_pct when the evidence is dominated by secondary analysis.
+        coverage = trust_summary.get("coverage_pct", 1.0)
+        authority = trust_summary.get("authority_pct", 1.0)
+        if coverage < 0.3 and authority < 0.15:
+            return True, f"coverage_pct={coverage:.2f}+authority_pct={authority:.2f}"
+
+    return False, ""
+
+
+def _has_high_gap_count(report: dict) -> bool:
+    """True if the report has a high proportion of [GAP] findings.
+
+    A report with ≥2 [GAP] findings making up ≥30% of all findings
+    signals that the brief has significant evidence holes.
+    """
+    findings = report.get("key_findings", [])
+    if not findings:
+        return False
+    gap_count = sum(
+        1
+        for f in findings
+        if isinstance(f, str) and f.strip().upper().startswith("[GAP]")
+    )
+    return gap_count >= 2 and gap_count / len(findings) >= 0.3
+
+
 def compute_status_override(
     report: dict,
     relevant_assessments: list[dict],
     all_structured_gaps: list,
+    *,
+    abstention_decisions: list | None = None,
+    trust_summary: dict | None = None,
 ) -> str:
-    """Deterministic majority-evidence status override.
+    """Deterministic status override incorporating abstention + trust signals.
 
-    The LLM composer may set ``needs_clarification`` / ``insufficient_evidence``
-    even when evidence is abundant.  Overrides to ``"ok"`` when a majority
-    of assessments are evidence-supported and no critical faults exist.
+    Three modes:
+    1. Downgrade: composer said "ok" but trust/abstention signals indicate weakness
+       → override to "needs_clarification".
+    2. Upgrade: composer said needs_clarification/insufficient_evidence but evidence
+       is strong AND trust is not weak → override to "ok".
+    3. Pass-through: all other cases keep the raw status.
+
+    Downgrade is checked FIRST so weak briefs can't be upgraded.
     """
     raw_status = report.get("status", "ok")
+    is_weak, weak_reason = _is_trust_weak(trust_summary, abstention_decisions)
+
+    # ── Mode 1: Downgrade "ok" when trust/abstention says the brief is weak ──
+    if raw_status == "ok" and is_weak:
+        logger.info(
+            "  ├ Status downgrade: ok → needs_clarification (%s)",
+            weak_reason,
+        )
+        return "needs_clarification"
+
+    # ── Mode 1b: Downgrade "ok" when trust is "Mixed" AND report has many [GAP] findings ──
+    # "Mixed" trust alone isn't enough to downgrade, but combined with high GAP
+    # proportion it signals the brief is answering despite significant evidence holes.
+    if (
+        raw_status == "ok"
+        and trust_summary
+        and trust_summary.get("level") == "Mixed"
+        and _has_high_gap_count(report)
+    ):
+        logger.info(
+            "  ├ Status downgrade: ok → needs_clarification (Mixed trust + %d%% GAP findings)",
+            round(
+                sum(
+                    1
+                    for f in (report.get("key_findings") or [])
+                    if isinstance(f, str) and f.strip().upper().startswith("[GAP]")
+                )
+                / max(len(report.get("key_findings") or []), 1)
+                * 100
+            ),
+        )
+        return "needs_clarification"
+
+    # ── Mode 2: Upgrade when evidence is strong AND trust is not weak ──
     if (
         raw_status not in ("needs_clarification", "insufficient_evidence")
         or not relevant_assessments
     ):
+        return raw_status
+
+    # Block upgrade if trust is weak
+    if is_weak:
+        logger.info(
+            "  ├ Status upgrade blocked: %s stays (trust weak: %s)",
+            raw_status,
+            weak_reason,
+        )
+        return raw_status
+
+    # Block upgrade when trust is Weak (already handled above) or when
+    # the report has significant evidence gaps.  "Mixed" trust is allowed
+    # to proceed to the evidence-support check below — many legitimate
+    # briefs land in "Mixed" because of secondary-source dominance, not
+    # because the answer is wrong.
+    if _has_high_gap_count(report):
+        logger.info(
+            "  ├ Status upgrade blocked: %s stays (high GAP count in key findings)",
+            raw_status,
+        )
         return raw_status
 
     supported = sum(
@@ -324,7 +453,11 @@ def compute_gen_quality(
 
     # Abstention rate (both paths)
     gen["abstention_rate"] = round(
-        sum(1 for d in abstention_decisions if d.level.value in ("ABSTAIN", "HEDGE"))
+        sum(
+            1
+            for d in abstention_decisions
+            if d.level is not None and d.level.value in ("ABSTAIN", "HEDGE")
+        )
         / max(len(abstention_decisions), 1),
         3,
     )

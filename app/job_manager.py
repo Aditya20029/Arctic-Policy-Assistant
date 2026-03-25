@@ -600,6 +600,12 @@ class JobManager:
         now = time.time()
         now_ms = round((now - job_started) * 1000)
 
+        # Determine the immediately preceding stage index (handles non-consecutive indices)
+        prev_stage_index = max(
+            (s2.index for s2 in STAGE_BY_NAME.values() if s2.index < spec.index),
+            default=None,
+        )
+
         # Mark previous stages as completed + save checkpoint for just-completed stage
         for s in stages:
             s_spec = STAGE_BY_NAME.get(s["name"])
@@ -607,7 +613,7 @@ class JobManager:
                 if s["start_ms"] is not None and s["end_ms"] is None:
                     s["end_ms"] = now_ms
                     # Save stage result for the stage that just completed
-                    if stage_result and s_spec.index == spec.index - 1:
+                    if stage_result and prev_stage_index is not None and s_spec.index == prev_stage_index:
                         try:
                             _save_stage_result(job_id, s["name"], stage_result)
                         except Exception as e:
