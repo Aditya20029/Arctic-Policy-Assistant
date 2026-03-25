@@ -163,17 +163,11 @@ def compute_status_override(
         )
         return raw_status
 
-    # Only upgrade weak-status reports when trust is affirmatively Strong.
-    # "Mixed" trust is good enough to keep evaluating, but not good enough
-    # to erase a composer/emitter request for clarification.
-    if trust_summary and trust_summary.get("level") != "Strong":
-        logger.info(
-            "  ├ Status upgrade blocked: %s stays (trust not Strong: %s)",
-            raw_status,
-            trust_summary.get("level"),
-        )
-        return raw_status
-
+    # Block upgrade when trust is Weak (already handled above) or when
+    # the report has significant evidence gaps.  "Mixed" trust is allowed
+    # to proceed to the evidence-support check below — many legitimate
+    # briefs land in "Mixed" because of secondary-source dominance, not
+    # because the answer is wrong.
     if _has_high_gap_count(report):
         logger.info(
             "  ├ Status upgrade blocked: %s stays (high GAP count in key findings)",

@@ -161,8 +161,33 @@ class TestStatusOverride:
         )
         assert result == "needs_clarification"
 
-    def test_needs_clarification_not_upgraded_on_mixed_trust(self):
+    def test_needs_clarification_upgraded_on_mixed_trust_with_strong_evidence(self):
+        """Mixed trust with strong evidence support allows upgrade to ok."""
         report = {"status": "needs_clarification"}
+        assessments = self._make_supported_assessments(6)
+        result = compute_status_override(
+            report,
+            assessments,
+            [],
+            trust_summary={
+                "level": "Mixed",
+                "coverage_pct": 0.75,
+                "authority_pct": 0.5,
+            },
+        )
+        assert result == "ok"
+
+    def test_needs_clarification_not_upgraded_on_mixed_trust_with_gaps(self):
+        """Mixed trust with high GAP count blocks upgrade."""
+        report = {
+            "status": "needs_clarification",
+            "key_findings": [
+                "[GAP] Missing evidence.",
+                "[GAP] Another gap.",
+                "[FACT] Some fact.",
+                "[GAP] Third gap.",
+            ],
+        }
         assessments = self._make_supported_assessments(6)
         result = compute_status_override(
             report,
