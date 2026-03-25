@@ -43,6 +43,40 @@ _LAW_MAX_SNIPPET_WORDS = (
     30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
 )
 
+
+def _downgrade_law_finding(
+    report: dict,
+    finding_index: int,
+    target_label: str = "INFERENCE",
+    suffix: str = "",
+) -> bool:
+    """Centralised [LAW] → [target_label] downgrade for a single finding.
+
+    Updates BOTH key_findings text AND structured_findings.draft_label
+    so that post-enforcement tag sync cannot resurrect the old tag.
+
+    Returns True if a downgrade was applied.
+    """
+    findings = report.get("key_findings", [])
+    if finding_index >= len(findings):
+        return False
+    finding = findings[finding_index]
+    if not isinstance(finding, str) or not _LAW_TAG_RE.match(finding):
+        return False
+
+    downgraded = _LAW_TAG_RE.sub(f"[{target_label}] ", finding)
+    if suffix:
+        downgraded += f" {suffix}"
+    findings[finding_index] = downgraded
+
+    # Keep structured_findings in sync
+    sf_list = report.get("structured_findings", [])
+    if finding_index < len(sf_list) and isinstance(sf_list[finding_index], dict):
+        sf_list[finding_index]["draft_label"] = target_label
+
+    return True
+
+
 # ── Canonical BLUF sentence splitter ──
 # Used by: composer post-processing, validate_support_map(), eval script, BLUF repair.
 # Single source of truth for BLUF sentence segmentation.
@@ -118,15 +152,8 @@ def check_law_tag_compliance(report: dict) -> dict:
                     "reasons": reasons,
                 }
             )
-            # Auto-downgrade: [LAW] → [INFERENCE] in key_findings text
-            downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
-            findings[i] = downgraded
-            downgrades += 1
-            # Also update structured_findings.draft_label so that
-            # post-enforcement tag sync doesn't re-inject [LAW].
-            sf_list = report.get("structured_findings", [])
-            if i < len(sf_list) and isinstance(sf_list[i], dict):
-                sf_list[i]["draft_label"] = "INFERENCE"
+            if _downgrade_law_finding(report, i):
+                downgrades += 1
             _rc_logger.warning(
                 "law_tag_violation: finding[%d] downgraded to [INFERENCE] — %s",
                 i,
@@ -258,14 +285,8 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
                     "reason": "snippet_not_found_in_cited_chunks",
                 }
             )
-            # Auto-downgrade: [LAW] → [INFERENCE]
-            downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
-            findings[i] = downgraded
-            downgrades += 1
-            # Also update structured_findings.draft_label
-            sf_list = report.get("structured_findings", [])
-            if i < len(sf_list) and isinstance(sf_list[i], dict):
-                sf_list[i]["draft_label"] = "INFERENCE"
+            if _downgrade_law_finding(report, i):
+                downgrades += 1
             _rc_logger.warning(
                 "snippet_provenance: finding[%d] downgraded — quoted text not found in cited chunks",
                 i,
@@ -386,17 +407,11 @@ def verify_law_authority_tier(
                     "output_label": "INFERENCE",
                 }
             )
-            # Auto-downgrade: [LAW] → [INFERENCE]
-            downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
+            suffix = ""
             if reason == "no_official_authority":
-                # Add note about lacking official authority (only tier 2/3 cited)
-                downgraded += " (Legal conclusion lacks official authority citation — based on secondary analysis only.)"
-            findings[i] = downgraded
-            downgrades += 1
-            # Also update structured_findings.draft_label
-            sf_list = report.get("structured_findings", [])
-            if i < len(sf_list) and isinstance(sf_list[i], dict):
-                sf_list[i]["draft_label"] = "INFERENCE"
+                suffix = "(Legal conclusion lacks official authority citation — based on secondary analysis only.)"
+            if _downgrade_law_finding(report, i, suffix=suffix):
+                downgrades += 1
             _rc_logger.warning(
                 "authority_tier: finding[%d] downgraded (%s) — sub_tiers=%s, tiers=%s",
                 i,
@@ -630,7 +645,6 @@ def apply_no_primary_authority_policy(
     # Determine downgrade level
     if not has_primary:
         # Case 1: No tier ≤ 2 at all → downgrade to [GAP]
-        target_tag = "[GAP] "
         downgrade_target = "GAP"
         disclaimer = (
             "[NOTE: Insufficient primary legal authority retrieved to state binding legal "
@@ -638,7 +652,6 @@ def apply_no_primary_authority_policy(
         )
     else:
         # Case 2: Has 1B but no 1A → downgrade to [INFERENCE] (softer)
-        target_tag = "[INFERENCE] "
         downgrade_target = "INFERENCE"
         disclaimer = (
             "[NOTE: Legal conclusions based on official statements rather than binding "
@@ -653,9 +666,8 @@ def apply_no_primary_authority_policy(
             continue
         if not _LAW_TAG_RE.match(finding):
             continue
-        downgraded = _LAW_TAG_RE.sub(target_tag, finding)
-        findings[i] = downgraded
-        downgrades += 1
+        if _downgrade_law_finding(report, i, target_label=downgrade_target):
+            downgrades += 1
 
     if downgrades > 0:
         gap_msg = (
