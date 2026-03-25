@@ -14,15 +14,23 @@ export const cardVariant = {
 export default function ReportCard({ title, idx, accentBorder, copyKey, data, headerExtra, children }: {
   title: string; idx: number; accentBorder?: string; copyKey?: string; data?: ScenarioResult; citeTitleMap?: Record<string, string>; headerExtra?: React.ReactNode; children: React.ReactNode;
 }) {
+  const borderHex = accentBorder === "var(--accent)" ? "#6366F1" : accentBorder === "var(--yellow)" ? "#F59E0B" : accentBorder || "#6366F1";
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
-      className="glass-card overflow-hidden" style={accentBorder ? { borderLeft: `3px solid ${accentBorder}` } : {}}>
-      <div className="flex items-center gap-2 px-4 py-3">
-        <h3 className="flex-1 text-xs font-bold tracking-wider text-[var(--muted)]">{title}</h3>
-        {headerExtra}
-        {copyKey && data && <CopySectionButton sectionKey={copyKey} data={data} />}
+      className="group/rc relative overflow-hidden rounded-2xl">
+      {/* Gradient border */}
+      <div className="absolute inset-0 rounded-2xl opacity-40 group-hover/rc:opacity-70 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${borderHex}50, transparent 30%, transparent 70%, ${borderHex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="relative backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+        {/* Top accent line */}
+        <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${borderHex}50, transparent)` }} />
+        {accentBorder && <div className="absolute top-0 left-0 bottom-0 w-[3px]" style={{ background: `linear-gradient(180deg, ${borderHex}, ${borderHex}40)` }} />}
+        <div className="flex items-center gap-2 px-6 py-4">
+          <h3 className="flex-1 text-[11px] font-bold tracking-[0.15em] text-[var(--muted)]">{title}</h3>
+          {headerExtra}
+          {copyKey && data && <CopySectionButton sectionKey={copyKey} data={data} />}
+        </div>
+        <div className="px-6 pb-6">{children}</div>
       </div>
-      <div className="px-4 pb-4">{children}</div>
     </motion.div>
   );
 }

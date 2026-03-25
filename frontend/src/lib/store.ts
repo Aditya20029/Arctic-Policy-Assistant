@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { ScenarioResult, ParseResponse, ChatResponse } from "./api";
 import { fetchHistoryDetail } from "./api";
 
-export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "chat" | "health";
+export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "technical" | "chat" | "health";
 
 /** Summary-only history entry stored in localStorage (no full ScenarioResult). */
 export interface HistoryEntry {

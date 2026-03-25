@@ -143,16 +143,31 @@ function ArcticMapTab() {
   if (!scenarioData) {
     return (
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="flex flex-col items-center justify-center py-32 text-center"
+        transition={{ duration: 0.6 }}
+        className="flex flex-col items-center justify-center py-28 text-center"
       >
-        <div className="mb-6 rounded-2xl bg-[var(--surface)] p-6" style={{ boxShadow: "var(--card-shadow)" }}>
-          <Globe2 size={40} className="text-[var(--accent)]" strokeWidth={1.5} />
-        </div>
-        <p className="text-base font-semibold text-[var(--muted)]" style={{ letterSpacing: "-0.02em" }}>No Map Data</p>
-        <p className="mt-1 text-sm text-[var(--dim)]">Run a scenario to visualize results on the Arctic map</p>
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
+          className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#06B6D4] via-[var(--accent)] to-[#8B5CF6] shadow-xl shadow-[#06B6D4]/20"
+        >
+          <Globe2 size={28} className="text-white" />
+        </motion.div>
+        <motion.h2
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="text-xl font-extrabold tracking-tight"
+          style={{ background: "linear-gradient(135deg, var(--text) 0%, #06B6D4 50%, var(--accent) 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
+        >
+          Arctic Geopolitical Map
+        </motion.h2>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-2 text-sm text-[var(--muted)] max-w-md">
+          Run a scenario analysis to visualize country assessments, conflict zones, and action locations on the interactive Arctic map.
+        </motion.p>
       </motion.div>
     );
   }
@@ -532,23 +547,19 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
         animate={{ opacity: 1, y: 0 }}
         className="flex flex-wrap items-center gap-3"
       >
-        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
-          <Target size={14} style={{ color: riskHex(risk?.overall_score || 0) }} />
-          <span className="text-xs font-semibold text-[var(--muted)]">Risk:</span>
-          <span className="font-mono text-sm font-bold" style={{ color: riskHex(risk?.overall_score || 0) }}>{riskScore}% {riskLevel}</span>
-        </div>
-        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
-          <Shield size={14} className="text-[#3B82F6]" />
-          <span className="text-xs font-semibold text-[var(--muted)]">{assessments.length} assessments</span>
-        </div>
-        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
-          <AlertTriangle size={14} className="text-[#EF4444]" />
-          <span className="text-xs font-semibold text-[var(--muted)]">{conflicts.length} tensions</span>
-        </div>
-        <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-4 py-2" style={{ border: "1px solid var(--border-color)" }}>
-          <Globe2 size={14} className="text-[#22D3EE]" />
-          <span className="text-xs font-semibold text-[var(--muted)]">{countries.length} nations</span>
-        </div>
+        {[
+          { icon: <Target size={14} style={{ color: riskHex(risk?.overall_score || 0) }} />, text: <><span className="text-xs font-semibold text-[var(--muted)]">Risk:</span> <span className="font-mono text-sm font-bold" style={{ color: riskHex(risk?.overall_score || 0) }}>{riskScore}% {riskLevel}</span></>, hex: riskHex(risk?.overall_score || 0) },
+          { icon: <Shield size={14} className="text-[#3B82F6]" />, text: <span className="text-xs font-semibold text-[var(--muted)]">{assessments.length} assessments</span>, hex: "#3B82F6" },
+          { icon: <AlertTriangle size={14} className="text-[#EF4444]" />, text: <span className="text-xs font-semibold text-[var(--muted)]">{conflicts.length} tensions</span>, hex: "#EF4444" },
+          { icon: <Globe2 size={14} className="text-[#22D3EE]" />, text: <span className="text-xs font-semibold text-[var(--muted)]">{countries.length} nations</span>, hex: "#22D3EE" },
+        ].map((pill, pi) => (
+          <div key={pi} className="relative overflow-hidden rounded-xl">
+            <div className="absolute inset-0 rounded-xl opacity-40" style={{ padding: "1px", background: `linear-gradient(135deg, ${pill.hex}40, transparent 50%, ${pill.hex}20)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+            <div className="relative flex items-center gap-2 px-4 py-2 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.6)" }}>
+              {pill.icon}{pill.text}
+            </div>
+          </div>
+        ))}
       </motion.div>
 
       {/* ── Map + Side Panel ── */}
@@ -663,12 +674,12 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.3 }}
-              className="w-[300px] flex-shrink-0 overflow-hidden rounded-2xl"
-              style={{ border: "1px solid var(--border-color)", boxShadow: "var(--card-shadow)" }}
+              className="w-[300px] flex-shrink-0 overflow-hidden rounded-2xl relative"
             >
-              <div className="flex h-full flex-col bg-[var(--surface)]">
+              <div className="absolute inset-0 rounded-2xl opacity-50" style={{ padding: "1px", background: "linear-gradient(180deg, #6366F140, transparent 30%, transparent 70%, #6366F120)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+              <div className="flex h-full flex-col relative backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.7)" }}>
                 {/* Panel Header */}
-                <div className="flex items-center justify-between border-b border-[var(--border-color)] px-4 py-3">
+                <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
                   <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--muted)]">
                     Country Intel
                   </h3>
@@ -693,15 +704,15 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                       <motion.button
                         key={country}
                         onClick={() => flyToCountry(country)}
-                        className={`w-full rounded-xl p-3 text-left transition-all ${
+                        className={`w-full rounded-xl p-3 text-left transition-all duration-300 ${
                           isSelected
                             ? "ring-1"
-                            : "hover:bg-[var(--bg)]"
+                            : ""
                         }`}
                         style={{
-                          background: isSelected ? `${primaryColor}08` : "transparent",
-                          border: `1px solid ${isSelected ? `${primaryColor}40` : "var(--border-color)"}`,
-                          boxShadow: isSelected ? `0 0 0 1px ${primaryColor}` : undefined,
+                          background: isSelected ? `${primaryColor}10` : "rgba(255,255,255,0.02)",
+                          border: `1px solid ${isSelected ? `${primaryColor}40` : "rgba(255,255,255,0.04)"}`,
+                          boxShadow: isSelected ? `0 0 12px ${primaryColor}15` : undefined,
                         }}
                         whileHover={{ scale: 1.01 }}
                         whileTap={{ scale: 0.99 }}
@@ -807,7 +818,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                             )}
                             {c.citations && c.citations.length > 0 && (
                               <div className="mt-1.5 flex flex-wrap gap-1">
-                                {c.citations.map((citeId) => {
+                                {c.citations.map((citeId, cIdx) => {
                                   const title = citeTitleMap[citeId];
                                   const url = citeUrlMap[citeId];
                                   const handleCiteClick = () => {
@@ -837,7 +848,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                   };
                                   return url ? (
                                     <button
-                                      key={citeId}
+                                      key={`${citeId}-${cIdx}`}
                                       onClick={handleCiteClick}
                                       className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-semibold transition-opacity hover:opacity-100"
                                       style={{
@@ -854,7 +865,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                                     </button>
                                   ) : (
                                     <span
-                                      key={citeId}
+                                      key={`${citeId}-${cIdx}`}
                                       className="inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-semibold"
                                       style={{ background: "rgba(255,255,255,.06)", color: "var(--dim)" }}
                                       title={title || citeId}

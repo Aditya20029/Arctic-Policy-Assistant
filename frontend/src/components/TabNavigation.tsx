@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { motion } from "framer-motion";
-import { Crosshair, BarChart3, Globe2, FileText, MessageSquare, Activity } from "lucide-react";
+import { Crosshair, BarChart3, Globe2, FileText, MessageSquare, Activity, Settings2 } from "lucide-react";
 import { useAppStore, type TabId } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 
@@ -11,6 +11,7 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode; badgeKey?: "vizBa
   { id: "visualizations", label: "Situation Awareness", icon: <BarChart3 size={15} />, badgeKey: "vizBadge" },
   { id: "arcticmap", label: "Arctic Map", icon: <Globe2 size={15} />, badgeKey: "mapBadge" },
   { id: "report", label: "Legal Brief", icon: <FileText size={15} />, badgeKey: "reportBadge" },
+  { id: "technical", label: "Technical Details", icon: <Settings2 size={15} /> },
   { id: "chat", label: "Legal Research", icon: <MessageSquare size={15} /> },
   { id: "health", label: "System Health", icon: <Activity size={15} /> },
 ];
@@ -43,16 +44,18 @@ export default function TabNavigation() {
   };
 
   return (
-    <nav className="sticky top-14 z-40 border-b border-[var(--border-color)] bg-[var(--bg)]/90 backdrop-blur-lg">
+    <nav className="sticky top-14 z-40 bg-[var(--bg)]/50 backdrop-blur-2xl backdrop-saturate-150 border-b border-[var(--border-color)]/50">
       <div ref={tablistRef} role="tablist" onKeyDown={handleKeyDown} className="mx-auto flex max-w-[1440px] gap-0 overflow-x-auto px-4 md:px-6">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           const badgeVal = tab.badgeKey ? badges[tab.badgeKey] : 0;
 
           return (
-            <button
+            <motion.button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               className="group relative flex items-center gap-2 whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors"
               style={{
                 color: isActive ? "var(--accent)" : "var(--muted)",
@@ -61,16 +64,21 @@ export default function TabNavigation() {
               role="tab"
               tabIndex={isActive ? 0 : -1}
             >
-              <span className="transition-transform group-hover:scale-110">
+              <motion.span
+                animate={{ scale: isActive ? 1.15 : 1, rotate: isActive ? 0 : 0 }}
+                whileHover={{ scale: 1.2 }}
+                transition={{ type: "spring", stiffness: 400, damping: 20 }}
+              >
                 {tab.icon}
-              </span>
+              </motion.span>
               <span className="hidden sm:inline">{tab.label}</span>
 
               {badgeVal > 0 && (
                 <motion.span
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
-                  className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white"
+                  transition={{ type: "spring", stiffness: 500, damping: 20 }}
+                  className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6] px-1 text-[9px] font-bold text-white shadow-sm shadow-[var(--accent)]/30"
                 >
                   {badgeVal}
                 </motion.span>
@@ -79,11 +87,12 @@ export default function TabNavigation() {
               {isActive && (
                 <motion.div
                   layoutId="activeTabIndicator"
-                  className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-[var(--accent)]"
+                  className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6]"
+                  style={{ boxShadow: "0 0 12px var(--accent-glow)" }}
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />
               )}
-            </button>
+            </motion.button>
           );
         })}
       </div>

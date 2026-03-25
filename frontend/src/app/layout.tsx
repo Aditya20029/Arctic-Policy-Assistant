@@ -36,7 +36,10 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${sora.variable} ${geistMono.variable} antialiased`}
       >
-        <Providers>{children}</Providers>
+        <div className="arctic-bg-layer" aria-hidden="true" />
+        <div className="relative z-10">
+          <Providers>{children}</Providers>
+        </div>
       </body>
     </html>
   );

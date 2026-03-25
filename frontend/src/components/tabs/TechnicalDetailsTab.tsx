@@ -1,0 +1,301 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { motion } from "framer-motion";
+import { Settings2, MessageSquare } from "lucide-react";
+import { useAppStore } from "@/lib/store";
+import { riskHex } from "@/lib/utils";
+import type { ScenarioResult } from "@/lib/api";
+import { TrustBanner, QualityIndicators, ConfidenceDecomposition, CrossCountryImpacts, CostPanel, ReportFilter } from "@/components/report";
+import type { ReportFilters } from "@/components/report";
+import AnnotationButton from "@/components/report/AnnotationButton";
+import AnnotationList from "@/components/report/AnnotationList";
+import ReportCard, { cardVariant } from "@/components/report/ReportCard";
+import { stripEaIds, CiteLinked } from "@/components/report/CitationUtils";
+import CountryAssessments from "@/components/report/CountryAssessments";
+import { ViolationsSection, StakeholdersSection, ManifestPanel } from "@/components/report/ReportSections";
+import { ReasoningTrace } from "@/components/report/ReportActions";
+import EvidenceChainPanel, { DiagnosticsGrid } from "@/components/report/EvidenceChainPanel";
+
+export default function TechnicalDetailsTab() {
+  const { scenarioData } = useAppStore();
+
+  const [filters, setFilters] = useState<ReportFilters>({ searchQuery: "", countryFilter: "", verdictFilter: [], confidenceThreshold: 0 });
+  const [annotationKey, setAnnotationKey] = useState(0);
+  const bumpAnnotations = () => setAnnotationKey((k) => k + 1);
+
+  const data = scenarioData;
+  const runId = data?.run_manifest?.run_id;
+
+  const allCountries = useMemo(() => {
+    const set = new Set<string>();
+    (data?.assessments || []).forEach((a) => set.add(a.country));
+    return Array.from(set).sort();
+  }, [data?.assessments]);
+
+  const filteredAssessments = useMemo(() => {
+    let list = data?.assessments || [];
+    const q = filters.searchQuery.toLowerCase();
+    if (filters.countryFilter) list = list.filter((a) => a.country === filters.countryFilter);
+    if (filters.verdictFilter.length > 0) list = list.filter((a) => filters.verdictFilter.includes(a.verdict));
+    if (filters.confidenceThreshold > 0) list = list.filter((a) => a.confidence * 100 >= filters.confidenceThreshold);
+    if (q.length >= 2) list = list.filter((a) =>
+      a.objective_text.toLowerCase().includes(q) ||
+      (a.reasoning || "").toLowerCase().includes(q) ||
+      (a.evidence_quote || "").toLowerCase().includes(q) ||
+      a.agency.toLowerCase().includes(q)
+    );
+    return list;
+  }, [data?.assessments, filters]);
+
+  const { citeTitleMap, citeUrlMap, citeNumberMap } = useMemo(() => {
+    const titleMap: Record<string, string> = {};
+    const urlMap: Record<string, string> = {};
+    const numberMap: Record<string, number> = {};
+    (data?.citation_details || []).forEach((c, idx) => {
+      titleMap[c.source_id] = c.title || "";
+      if (c.url) urlMap[c.source_id] = c.url;
+      numberMap[c.source_id] = idx + 1;
+    });
+    return { citeTitleMap: titleMap, citeUrlMap: urlMap, citeNumberMap: numberMap };
+  }, [data?.citation_details]);
+
+  if (!data) {
+    return (
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="flex flex-col items-center justify-center py-28 text-center">
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
+          className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8B5CF6] via-[var(--accent)] to-[#06B6D4] shadow-xl shadow-[#8B5CF6]/20">
+          <Settings2 size={28} className="text-white" />
+        </motion.div>
+        <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+          className="text-xl font-extrabold tracking-tight"
+          style={{ background: "linear-gradient(135deg, var(--text) 0%, #8B5CF6 50%, var(--accent) 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+          Technical Details
+        </motion.h2>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-2 text-sm text-[var(--muted)] max-w-md">
+          Run a scenario analysis to view detailed assessment data, evidence chains, diagnostics, and reasoning traces.
+        </motion.p>
+      </motion.div>
+    );
+  }
+
+  const totalCount = data.assessments?.length || 0;
+  const filterActive = filters.searchQuery.length > 0 || filters.countryFilter !== "" || filters.verdictFilter.length > 0 || filters.confidenceThreshold > 0;
+  const conflictCount = (data.structured_conflicts || []).length;
+  const assessmentCount = totalCount;
+  const gapCount = (data.policy_gaps || []).length;
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      {/* Header */}
+      <motion.div custom={0} variants={cardVariant} initial="hidden" animate="visible"
+        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#8B5CF6] via-[var(--accent)] to-[#06B6D4] p-6 text-white shadow-xl shadow-[#8B5CF6]/15">
+        <div className="relative z-10">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-sm">
+              <Settings2 size={20} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold tracking-widest uppercase">Technical Details</h2>
+              <p className="text-xs font-medium opacity-80">In-depth analysis data and diagnostics</p>
+            </div>
+          </div>
+          <p className="mt-1 text-[10px] opacity-60">
+            {assessmentCount} assessments, {conflictCount} tensions{gapCount > 0 ? `, ${gapCount} gaps` : ""}
+          </p>
+        </div>
+        <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/5" />
+        <div className="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-white/5" />
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+      </motion.div>
+
+      {/* Trust & Quality */}
+      <TrustBanner trust={data.trust_summary} idx={0.3} />
+      <QualityIndicators data={data} idx={0.5} />
+      <ConfidenceDecomposition data={data.confidence_decomposition} idx={0.6} />
+
+      {/* Key Findings */}
+      {data.key_findings && data.key_findings.length > 0 && (
+        <ReportCard title="KEY FINDINGS" idx={2} copyKey="key_findings" data={data} citeTitleMap={citeTitleMap}>
+          <div className="space-y-2">
+            {data.key_findings.map((f, i) => (
+              <div key={i} className="flex gap-3">
+                <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[10px] font-bold text-[var(--accent)]">{i + 1}</span>
+                <span className="flex-1 text-xs leading-relaxed text-[var(--text)]"><CiteLinked text={f} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></span>
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Applicable Law */}
+      {(data.authorities_and_constraints || []).length > 0 && (
+        <ReportCard title="APPLICABLE LAW" idx={2.3} accentBorder="var(--accent)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-2">
+            {(data.authorities_and_constraints || []).map((auth, i) => (
+              <div key={i} className="border-l-2 border-[var(--accent)] py-1.5 pl-3">
+                <span className="text-xs font-bold text-[var(--text)]">{typeof auth === "string" ? auth : auth.authority}</span>
+                {typeof auth === "object" && auth.constraint && (
+                  <p className="mt-0.5 text-xs text-[var(--muted)]">{auth.constraint}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Risk Assessment */}
+      {data.risk?.overall && (
+        <ReportCard title="RISK ASSESSMENT" idx={4} copyKey="risk" data={data} citeTitleMap={citeTitleMap}
+          headerExtra={<span className={`risk-badge ${data.risk.overall}`}>{data.risk.overall}</span>}>
+          <div className="space-y-1.5">
+            {(data.risk.dimensions || []).map((d) => (
+              <div key={d.name} className="flex items-center gap-2">
+                <span className="w-24 flex-shrink-0 truncate text-right text-[11px] font-medium text-[var(--muted)]">{d.name.charAt(0).toUpperCase() + d.name.slice(1)}</span>
+                <div className="flex-1 h-2.5 rounded-full bg-[var(--surface2)] overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(d.score * 100).toFixed(0)}%`, background: riskHex(d.score) }} />
+                </div>
+                <span className="w-10 text-right font-mono text-[10px] font-bold" style={{ color: riskHex(d.score) }}>{(d.score * 100).toFixed(0)}%</span>
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Decision Matrix */}
+      {(data.decision_matrix || []).length > 0 && (
+        <ReportCard title="DECISION MATRIX" idx={5} citeTitleMap={citeTitleMap}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px]">
+              <thead>
+                <tr className="border-b border-[var(--border-color)]">
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">If...</th>
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">Law</th>
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">Do</th>
+                  <th className="p-2 text-left font-bold text-[var(--red)]">Risk</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.decision_matrix || []).map((row, i) => (
+                  <tr key={i} className="border-b border-[var(--border-color)]/50">
+                    <td className="p-2 font-semibold text-[var(--text)]">{row.condition}</td>
+                    <td className="p-2 text-[var(--muted)]">{row.legal_regime}</td>
+                    <td className="p-2 text-[var(--muted)]">{row.action_required}</td>
+                    <td className="p-2 text-[var(--red)]">{row.risk_if_violated}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Contested Legal Positions */}
+      <ViolationsSection data={data} runId={runId} annotationKey={annotationKey} onAnnotationCreated={bumpAnnotations} />
+
+      {/* Cross-Country Impacts */}
+      <CrossCountryImpacts impacts={data.cross_country_impacts} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} idx={10.5} />
+
+      <ReportFilter filters={filters} onChange={setFilters} countries={allCountries} />
+
+      {/* Country Assessments */}
+      <CountryAssessments assessments={filteredAssessments} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} filterActive={filterActive} totalCount={totalCount} />
+
+      {/* Inter-State Tensions */}
+      {conflictCount > 0 && (
+        <ReportCard title={`INTER-STATE TENSIONS (${conflictCount})`} idx={10} accentBorder="var(--red)" copyKey="conflicts" data={data} citeTitleMap={citeTitleMap}>
+          <div className="space-y-2">
+            {data.structured_conflicts!.map((c, i) => (
+              <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-[var(--text)]">{c.country_a} vs {c.country_b}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${c.severity === "high" ? "bg-[var(--red)]/10 text-[var(--red)]" : c.severity === "medium" ? "bg-[var(--yellow)]/10 text-[var(--yellow)]" : "bg-[var(--blue)]/10 text-[var(--blue)]"}`}>{c.severity}</span>
+                </div>
+                <p className="mt-1 text-xs text-[var(--muted)]">{c.description}</p>
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Coverage Gaps */}
+      {gapCount > 0 && (
+        <ReportCard title={`COVERAGE GAPS (${gapCount})`} idx={11} accentBorder="var(--yellow)" copyKey="gaps" data={data} citeTitleMap={citeTitleMap}>
+          <div className="space-y-2">
+            {(data.policy_gaps || []).map((g, i) => (
+              <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3 text-xs text-[var(--text)]">{g.description}</div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Parsed Actions */}
+      {(data.parsed_actions || []).length > 0 && (
+        <ReportCard title="PARSED ACTIONS" idx={6} copyKey="actions" data={data} citeTitleMap={citeTitleMap}>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px]">
+              <thead>
+                <tr className="border-b border-[var(--border-color)]">
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">Actor</th>
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">Action</th>
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">Domain</th>
+                  <th className="p-2 text-left font-bold text-[var(--muted)]">Location</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(data.parsed_actions || []).map((a, i) => (
+                  <tr key={i} className="border-b border-[var(--border-color)]/50">
+                    <td className="p-2 font-semibold text-[var(--text)]">{a.actor}</td>
+                    <td className="p-2 text-[var(--muted)]">{a.action}</td>
+                    <td className="p-2 text-[var(--muted)]">{a.domain}</td>
+                    <td className="p-2 text-[var(--muted)]">{a.location}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Stakeholders */}
+      <StakeholdersSection data={data} />
+
+      {/* Evidence Chain */}
+      <EvidenceChainPanel data={data} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} />
+
+      {/* Evidence Manifest */}
+      <ManifestPanel data={data} />
+
+      {/* Reasoning Trace */}
+      {(data.reasoning_trace || []).length > 0 && (
+        <ReportCard title="ANALYSIS CHAIN OF THOUGHT" idx={16} citeTitleMap={citeTitleMap}>
+          <ReasoningTrace stages={data.reasoning_trace!} />
+        </ReportCard>
+      )}
+
+      {/* Cost & Performance */}
+      <CostPanel diagnostics={data.diagnostics} runManifest={data.run_manifest} idx={16.5} />
+
+      {/* Annotations */}
+      {runId && (
+        <div className="relative overflow-hidden rounded-2xl">
+          <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #8B5CF650, transparent 30%, transparent 70%, #8B5CF630)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+          <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+          <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #8B5CF640, transparent)" }} />
+          <div className="flex items-center gap-2 mb-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: "linear-gradient(135deg, #8B5CF625, #8B5CF608)" }}>
+              <MessageSquare size={13} className="text-[#8B5CF6]" />
+            </div>
+            <h3 className="flex-1 text-xs font-bold tracking-[0.12em] text-[var(--muted)]">ANALYST ANNOTATIONS</h3>
+            <AnnotationButton targetType="run" targetId={runId} runId={runId} onCreated={bumpAnnotations} />
+          </div>
+          <AnnotationList runId={runId} refreshKey={annotationKey} />
+          </div>
+        </div>
+      )}
+
+      {/* Diagnostics */}
+      <DiagnosticsGrid data={data} />
+    </div>
+  );
+}

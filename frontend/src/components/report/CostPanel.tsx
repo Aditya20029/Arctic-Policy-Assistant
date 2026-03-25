@@ -45,11 +45,16 @@ export default function CostPanel({
 
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
-      className="rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3 cursor-pointer"
+      className="relative overflow-hidden rounded-2xl cursor-pointer"
       onClick={() => setExpanded(!expanded)}
     >
+      <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F150, transparent 30%, transparent 70%, #6366F130)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #6366F140, transparent)" }} />
       <div className="flex items-center gap-2.5">
-        <Cpu size={14} className="text-[var(--accent)]" />
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg, #6366F125, #6366F108)", boxShadow: "0 0 10px #6366F110" }}>
+          <Cpu size={14} className="text-[#6366F1]" />
+        </div>
         <div className="flex-1 flex items-center gap-3 flex-wrap">
           <span className="text-[10px] font-bold text-[var(--text)]">Performance</span>
           <span className="inline-flex items-center gap-1 text-[10px] text-[var(--muted)]">
@@ -131,6 +136,7 @@ export default function CostPanel({
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </motion.div>
   );
 }

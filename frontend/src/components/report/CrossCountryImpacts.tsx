@@ -37,11 +37,16 @@ export default function CrossCountryImpacts({
 
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
-      className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-4"
+      className="relative overflow-hidden rounded-2xl"
     >
+      <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #3B82F650, transparent 30%, transparent 70%, #3B82F630)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="relative p-5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #3B82F640, transparent)" }} />
       <div className="flex items-center gap-2 mb-3">
-        <Globe size={14} className="text-[var(--accent)]" />
-        <h3 className="text-[11px] font-bold tracking-wider uppercase text-[var(--muted)]">
+        <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg, #3B82F625, #3B82F608)", boxShadow: "0 0 12px #3B82F612" }}>
+          <Globe size={14} className="text-[#3B82F6]" />
+        </div>
+        <h3 className="text-[11px] font-bold tracking-[0.12em] uppercase text-[var(--muted)]">
           Cross-Country Impacts ({impacts.length})
         </h3>
       </div>
@@ -81,6 +86,7 @@ export default function CrossCountryImpacts({
             </div>
           </motion.div>
         ))}
+      </div>
       </div>
     </motion.div>
   );

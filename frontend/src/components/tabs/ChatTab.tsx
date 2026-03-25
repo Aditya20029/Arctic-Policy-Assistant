@@ -122,28 +122,48 @@ export default function ChatTab() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mx-auto max-w-xl space-y-4 py-12"
+              className="mx-auto max-w-xl space-y-5 py-10"
             >
               <div className="text-center">
-                <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-glow)]">
-                  <Search size={24} className="text-[var(--accent)]" />
-                </div>
-                <h3 className="text-sm font-bold text-[var(--text)]">Arctic Legal Research</h3>
-                <p className="text-xs text-[var(--muted)]">
+                <motion.div
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
+                  className="mb-4 mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--accent)] via-[#8B5CF6] to-[#06B6D4] shadow-xl shadow-[var(--accent)]/20"
+                >
+                  <Brain size={24} className="text-white" />
+                </motion.div>
+                <motion.h3
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 }}
+                  className="text-lg font-extrabold tracking-tight"
+                  style={{ background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
+                >
+                  Arctic Legal Research
+                </motion.h3>
+                <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-1 text-xs text-[var(--muted)] max-w-sm mx-auto">
                   Ask questions about international law, maritime regulations, and Arctic policy
-                </p>
+                </motion.p>
               </div>
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {QUICK_PROMPTS.map((prompt, i) => (
                   <motion.button
                     key={i}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.1 + i * 0.1 }}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.15 + i * 0.1, type: "spring", stiffness: 300, damping: 25 }}
                     onClick={() => handleSend(prompt)}
-                    className="block w-full rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-4 py-2.5 text-left text-xs text-[var(--muted)] transition-all hover:border-[var(--accent)] hover:text-[var(--text)]"
+                    className="group/q relative w-full overflow-hidden rounded-xl text-left transition-all duration-300 hover:-translate-y-0.5"
                   >
-                    {prompt}
+                    <div className="absolute inset-0 rounded-xl opacity-30 group-hover/q:opacity-70 transition-opacity duration-500" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F150, transparent 40%, transparent 60%, #8B5CF640)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+                    <div className="relative flex items-start gap-3 px-4 py-3 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.55)" }}>
+                      <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg mt-0.5" style={{ background: "linear-gradient(135deg, #6366F125, #8B5CF610)", boxShadow: "0 0 10px #6366F110" }}>
+                        <Search size={13} className="text-[#6366F1]" />
+                      </div>
+                      <span className="flex-1 text-xs leading-relaxed text-[var(--muted)] group-hover/q:text-[var(--text)] transition-colors">{prompt}</span>
+                      <ChevronRight size={14} className="flex-shrink-0 mt-1 text-[var(--dim)] opacity-0 -translate-x-2 group-hover/q:opacity-100 group-hover/q:translate-x-0 transition-all duration-300" />
+                    </div>
                   </motion.button>
                 ))}
               </div>
@@ -162,7 +182,7 @@ export default function ChatTab() {
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-3 ${
                     msg.role === "user"
-                      ? "bg-[var(--accent)] text-white"
+                      ? "bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6] text-white shadow-lg shadow-[var(--accent)]/15"
                       : "glass-card"
                   }`}
                 >
@@ -176,11 +196,11 @@ export default function ChatTab() {
                   {/* Citations */}
                   {msg.data?.citations && msg.data.citations.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
-                      {msg.data.citations.map((c) => {
+                      {msg.data.citations.map((c, ci) => {
                         const detail = (msg.data?.citation_details || []).find((d) => d.source_id === c);
                         const isWeb = c.startsWith("W");
                         return (
-                          <span key={c} className={`cite-tag ${isWeb ? "web" : ""}`} title={detail?.title || c}>
+                          <span key={`${c}-${ci}`} className={`cite-tag ${isWeb ? "web" : ""}`} title={detail?.title || c}>
                             {detail?.url ? (
                               <a href={detail.url} target="_blank" rel="noopener noreferrer" className="text-inherit no-underline">{c}</a>
                             ) : c}
@@ -254,9 +274,10 @@ export default function ChatTab() {
         </div>
 
         {/* Input Area */}
-        <div className="border-t border-[var(--border-color)] bg-[var(--surface)] px-4 py-3">
+        <div className="px-4 py-3 backdrop-blur-xl" style={{ borderTop: "1px solid rgba(255,255,255,0.06)", background: "rgba(12,14,20,0.5)" }}>
           <div className="mx-auto flex max-w-2xl items-end gap-2">
-            <div className="relative flex-1">
+            <div className="relative flex-1 group">
+              <div className="absolute -inset-[1px] rounded-xl bg-gradient-to-r from-[var(--accent)] via-[#8B5CF6] to-[#06B6D4] opacity-0 group-focus-within:opacity-30 transition-opacity duration-500 blur-sm" />
               <textarea
                 ref={inputRef}
                 value={input}
@@ -264,11 +285,11 @@ export default function ChatTab() {
                 onKeyDown={handleKeyDown}
                 placeholder="Ask about Arctic law, maritime regulations, treaties..."
                 rows={1}
-                className="w-full resize-none rounded-xl border border-[var(--border-color)] bg-[var(--bg)] px-4 py-2.5 pr-20 text-sm text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)] transition-all"
+                className="relative w-full resize-none rounded-xl border border-[var(--border-color)] bg-[var(--surface2)]/50 backdrop-blur-sm px-4 py-2.5 pr-20 text-sm text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 transition-all duration-300"
                 disabled={sending}
               />
-              <div className="absolute bottom-2 right-2 flex items-center gap-1">
-                <label className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] text-[var(--muted)] hover:bg-[var(--surface2)] transition-colors">
+              <div className="absolute bottom-2 right-2 flex items-center gap-1 z-10">
+                <label className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[9px] text-[var(--muted)] hover:bg-[var(--surface2)] transition-colors">
                   <input type="checkbox" checked={useWeb} onChange={(e) => setUseWeb(e.target.checked)} className="hidden" />
                   <Globe size={10} className={useWeb ? "text-[var(--accent)]" : "text-[var(--dim)]"} />
                   Web
@@ -276,10 +297,11 @@ export default function ChatTab() {
               </div>
             </div>
             <motion.button
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.05, boxShadow: "0 0 20px rgba(99,102,241,0.4)" }}
+              whileTap={{ scale: 0.93 }}
               onClick={() => handleSend()}
               disabled={sending || !input.trim()}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)] text-white transition-opacity disabled:opacity-40"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6] text-white shadow-lg shadow-[var(--accent)]/20 transition-all disabled:opacity-40 disabled:shadow-none"
               aria-label="Send"
             >
               {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
@@ -382,8 +404,8 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
           <div>
             <h4 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Sources ({citations.length})</h4>
             <div className="space-y-1.5">
-              {citations.map((c) => (
-                <div key={c.source_id} className="rounded-lg bg-[var(--surface2)] p-2">
+              {citations.map((c, ci) => (
+                <div key={`${c.source_id}-${ci}`} className="rounded-lg bg-[var(--surface2)] p-2">
                   <div className="flex items-center gap-1.5">
                     <span className={`rounded px-1.5 py-0.5 text-[8px] font-bold ${c.tier === "curated" ? "bg-[var(--green)]/10 text-[var(--green)]" : "bg-[var(--accent-glow)] text-[var(--accent)]"}`}>{c.source_id}</span>
                     <span className={`text-[8px] font-bold uppercase ${c.tier === "curated" ? "text-[var(--green)]" : "text-[var(--accent)]"}`}>{c.tier}</span>

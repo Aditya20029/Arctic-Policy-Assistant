@@ -26,17 +26,23 @@ export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx:
     ? "Evidence base has gaps — verify critical claims before acting."
     : "Evidence base is insufficient for confident recommendations.";
 
+  const hex = level === "Strong" ? "#22C55E" : level === "Mixed" ? "#EAB308" : "#EF4444";
+
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
-      className="rounded-lg border p-3 cursor-pointer"
-      style={{ background: bg, borderColor: border }}
+      className="relative overflow-hidden rounded-2xl cursor-pointer"
       onClick={() => setShowDetail(!showDetail)}
     >
+      <div className="absolute inset-0 rounded-2xl opacity-50" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}50, transparent 30%, transparent 70%, ${hex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}50, transparent)` }} />
       <div className="flex items-center gap-2.5">
-        <Icon size={18} style={{ color }} />
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${hex}25, ${hex}08)`, boxShadow: `0 0 12px ${hex}12` }}>
+          <Icon size={16} style={{ color: hex }} />
+        </div>
         <div className="flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold" style={{ color }}>Trust Level: {level}</span>
+            <span className="text-xs font-bold" style={{ color: hex }}>Trust Level: {level}</span>
             <ChevronDown size={12} className={`text-[var(--dim)] transition-transform ${showDetail ? "rotate-180" : ""}`} />
           </div>
           <p className="text-[10px] text-[var(--muted)] mt-0.5">{summary}</p>
@@ -62,6 +68,7 @@ export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx:
           </div>
         </div>
       )}
+      </div>
     </motion.div>
   );
 }

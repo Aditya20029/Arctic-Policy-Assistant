@@ -148,7 +148,49 @@ def _snapshot_from_row(row, *, deduped: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 
 
+_jobs_table_ensured = False
+
+
+def _ensure_jobs_table():
+    global _jobs_table_ensured
+    if _jobs_table_ensured:
+        return
+    con = get_connection(OPS_DB_PATH)
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS jobs (
+            job_id TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT 'pending',
+            request_hash TEXT,
+            cancel_requested INTEGER NOT NULL DEFAULT 0,
+            current_stage TEXT,
+            progress_pct REAL NOT NULL DEFAULT 0,
+            stages_json TEXT,
+            stage_results_json TEXT,
+            kwargs_json TEXT,
+            result_json TEXT,
+            error TEXT,
+            created_at REAL,
+            started_at REAL,
+            completed_at REAL,
+            updated_at REAL,
+            version INTEGER NOT NULL DEFAULT 1
+        )"""
+    )
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS job_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL,
+            event TEXT NOT NULL,
+            detail TEXT,
+            created_at REAL
+        )"""
+    )
+    con.commit()
+    _jobs_table_ensured = True
+
+
 def _get_ops_con():
+    _ensure_jobs_table()
     return get_connection(OPS_DB_PATH)
 
 

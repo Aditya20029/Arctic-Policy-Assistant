@@ -44,19 +44,22 @@ function StatCard({
   sub?: string;
   color?: string;
 }) {
+  const hex = color.startsWith("#") ? color : color === "var(--blue)" ? "#3B82F6" : color === "var(--cyan)" ? "#06B6D4" : color === "var(--accent)" ? "#6366F1" : color === "var(--orange)" ? "#F59E0B" : "#6366F1";
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-4 shadow-sm">
-      <div
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-        style={{ background: `color-mix(in srgb, ${color} 15%, transparent)` }}
-      >
-        <span style={{ color }}>{icon}</span>
+    <div className="group/sc relative overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-1">
+      <div className="absolute inset-0 rounded-2xl opacity-40 group-hover/sc:opacity-80 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}50, transparent 40%, transparent 60%, ${hex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="relative flex items-start gap-3 p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+        <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}40, transparent)` }} />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${hex}25, ${hex}08)`, boxShadow: `0 0 12px ${hex}12` }}>
+          <span style={{ color: hex }}>{icon}</span>
+        </div>
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--dim)]">{label}</p>
+          <p className="text-xl font-extrabold" style={{ color: hex, textShadow: `0 0 20px ${hex}25` }}>{value}</p>
+          {sub && <p className="mt-0.5 text-[10px] text-[var(--dim)]">{sub}</p>}
+        </div>
       </div>
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-[var(--muted)]">{label}</p>
-        <p className="text-xl font-bold text-[var(--text)]">{value}</p>
-        {sub && <p className="mt-0.5 text-[10px] text-[var(--dim)]">{sub}</p>}
-      </div>
+      <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full opacity-0 group-hover/sc:opacity-[0.06] transition-opacity duration-500 blur-xl" style={{ background: hex }} />
     </div>
   );
 }
@@ -131,11 +134,21 @@ export default function SystemHealthTab() {
         animate="visible"
         className="flex items-center justify-between"
       >
-        <div>
-          <h2 className="text-lg font-bold text-[var(--text)]">System Health</h2>
-          <p className="text-xs text-[var(--muted)]">
-            Corpus status, model configuration, and operational metrics
-          </p>
+        <div className="flex items-center gap-3">
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 200 }}
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#22C55E] via-[var(--accent)] to-[#8B5CF6] shadow-lg shadow-[#22C55E]/15"
+          >
+            <Server size={20} className="text-white" />
+          </motion.div>
+          <div>
+            <h2 className="text-lg font-extrabold tracking-tight" style={{ background: "linear-gradient(135deg, var(--text) 0%, #22C55E 60%, var(--accent) 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>System Health</h2>
+            <p className="text-xs text-[var(--muted)]">
+              Corpus status, model configuration, and operational metrics
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           {lastRefresh && (
@@ -143,14 +156,16 @@ export default function SystemHealthTab() {
               Updated {lastRefresh.toLocaleTimeString()}
             </span>
           )}
-          <button
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             onClick={loadAll}
             disabled={loading}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--surface)]/80 backdrop-blur-sm px-4 py-2 text-xs font-semibold text-[var(--muted)] transition-all hover:border-[var(--accent)]/50 hover:text-[var(--accent)] disabled:opacity-50"
           >
             <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
             Refresh
-          </button>
+          </motion.button>
         </div>
       </motion.div>
 
@@ -160,11 +175,16 @@ export default function SystemHealthTab() {
         variants={cardVariant}
         initial="hidden"
         animate="visible"
-        className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-5"
+        className="relative overflow-hidden rounded-2xl"
       >
+        <div className="absolute inset-0 rounded-2xl opacity-40" style={{ padding: "1px", background: "linear-gradient(135deg, #22C55E50, transparent 30%, transparent 70%, #22C55E30)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+        <div className="relative p-5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+        <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: "linear-gradient(90deg, transparent, #22C55E40, transparent)" }} />
         <div className="mb-4 flex items-center gap-2">
-          <Server size={16} className="text-[var(--accent)]" />
-          <h3 className="text-sm font-semibold text-[var(--text)]">Service Status</h3>
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg, #22C55E25, #22C55E08)", boxShadow: "0 0 12px #22C55E12" }}>
+            <Server size={14} className="text-[#22C55E]" />
+          </div>
+          <h3 className="text-sm font-bold text-[var(--text)]">Service Status</h3>
         </div>
         <div className="flex flex-wrap gap-2">
           <StatusPill ok={isHealthy} label={isHealthy ? "Backend Healthy" : "Backend Degraded"} />
@@ -210,6 +230,7 @@ export default function SystemHealthTab() {
             )}
           </div>
         )}
+        </div>
       </motion.div>
 
       {/* ── Corpus Overview Grid ────────────────────────────── */}
@@ -264,8 +285,11 @@ export default function SystemHealthTab() {
         className="grid gap-4 sm:grid-cols-2"
       >
         {/* Countries */}
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-4">
-          <p className="mb-2 text-xs font-semibold text-[var(--muted)]">
+        <div className="relative overflow-hidden rounded-2xl">
+          <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #3B82F650, transparent 30%, transparent 70%, #3B82F630)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+          <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+          <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #3B82F640, transparent)" }} />
+          <p className="mb-2 text-xs font-bold text-[var(--muted)]">
             Countries Covered ({countries.length})
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -282,11 +306,15 @@ export default function SystemHealthTab() {
               <span className="text-xs text-[var(--dim)]">Loading...</span>
             )}
           </div>
+          </div>
         </div>
 
         {/* Instruments */}
-        <div className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-4">
-          <p className="mb-2 text-xs font-semibold text-[var(--muted)]">
+        <div className="relative overflow-hidden rounded-2xl">
+          <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #8B5CF650, transparent 30%, transparent 70%, #8B5CF630)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+          <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+          <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #8B5CF640, transparent)" }} />
+          <p className="mb-2 text-xs font-bold text-[var(--muted)]">
             Legal Instruments ({instruments.length})
           </p>
           <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
@@ -303,6 +331,7 @@ export default function SystemHealthTab() {
               <span className="text-xs text-[var(--dim)]">Loading...</span>
             )}
           </div>
+          </div>
         </div>
       </motion.div>
 
@@ -312,11 +341,16 @@ export default function SystemHealthTab() {
         variants={cardVariant}
         initial="hidden"
         animate="visible"
-        className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-5"
+        className="relative overflow-hidden rounded-2xl"
       >
+        <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F150, transparent 30%, transparent 70%, #6366F130)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+        <div className="relative p-5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+        <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #6366F140, transparent)" }} />
         <div className="mb-4 flex items-center gap-2">
-          <MessageSquare size={16} className="text-[var(--accent)]" />
-          <h3 className="text-sm font-semibold text-[var(--text)]">User Feedback</h3>
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg, #6366F125, #6366F108)", boxShadow: "0 0 12px #6366F112" }}>
+            <MessageSquare size={14} className="text-[#6366F1]" />
+          </div>
+          <h3 className="text-sm font-bold text-[var(--text)]">User Feedback</h3>
         </div>
 
         {feedback && feedback.total > 0 ? (
@@ -347,6 +381,7 @@ export default function SystemHealthTab() {
             No feedback collected yet. Users can submit ratings from the Legal Brief tab.
           </p>
         )}
+        </div>
       </motion.div>
 
       {/* ── Source Intelligence ─────────────────────────────── */}
@@ -362,11 +397,16 @@ export default function SystemHealthTab() {
           variants={cardVariant}
           initial="hidden"
           animate="visible"
-          className="rounded-xl border border-[var(--border-color)] bg-[var(--surface)] p-5"
+          className="relative overflow-hidden rounded-2xl"
         >
+          <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #06B6D450, transparent 30%, transparent 70%, #06B6D430)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+          <div className="relative p-5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+          <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #06B6D440, transparent)" }} />
           <div className="mb-3 flex items-center gap-2">
-            <Clock size={16} className="text-[var(--accent)]" />
-            <h3 className="text-sm font-semibold text-[var(--text)]">Ingestion History</h3>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: "linear-gradient(135deg, #06B6D425, #06B6D408)", boxShadow: "0 0 12px #06B6D412" }}>
+              <Clock size={14} className="text-[#06B6D4]" />
+            </div>
+            <h3 className="text-sm font-bold text-[var(--text)]">Ingestion History</h3>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {Object.entries(dataStatus.ingestion_meta).map(([key, value]) => (
@@ -375,6 +415,7 @@ export default function SystemHealthTab() {
                 <span className="font-mono text-xs text-[var(--text)]">{value}</span>
               </div>
             ))}
+          </div>
           </div>
         </motion.div>
       )}
@@ -386,11 +427,16 @@ export default function SystemHealthTab() {
           variants={cardVariant}
           initial="hidden"
           animate="visible"
-          className="rounded-xl border border-[var(--yellow)]/30 bg-[color-mix(in_srgb,var(--yellow)_5%,var(--surface))] p-4"
+          className="relative overflow-hidden rounded-2xl"
         >
+          <div className="absolute inset-0 rounded-2xl opacity-40" style={{ padding: "1px", background: "linear-gradient(135deg, #F59E0B50, transparent 30%, transparent 70%, #F59E0B30)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+          <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+          <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: "linear-gradient(90deg, transparent, #F59E0B50, transparent)" }} />
           <div className="mb-2 flex items-center gap-2">
-            <AlertTriangle size={14} className="text-[var(--yellow)]" />
-            <p className="text-xs font-semibold text-[var(--yellow)]">Recommendations</p>
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: "linear-gradient(135deg, #F59E0B25, #F59E0B08)" }}>
+              <AlertTriangle size={13} className="text-[#F59E0B]" />
+            </div>
+            <p className="text-xs font-bold text-[#F59E0B]">Recommendations</p>
           </div>
           <ul className="space-y-1">
             {dataStatus.recommendations.map((rec, i) => (
@@ -399,6 +445,7 @@ export default function SystemHealthTab() {
               </li>
             ))}
           </ul>
+          </div>
         </motion.div>
       )}
 

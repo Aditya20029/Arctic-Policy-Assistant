@@ -72,7 +72,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                         ) : <span className="text-[var(--dim)]">--</span>}
                         {a.citations && a.citations.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1">
-                            {a.citations.map((c) => <CiteBadge key={c} sourceId={c} title={citeTitleMap[c]} url={citeUrlMap[c]} evidenceQuote={a.evidence_quote} displayNumber={citeNumberMap[c]} />)}
+                            {a.citations.map((c, ci) => <CiteBadge key={`${c}-${ci}`} sourceId={c} title={citeTitleMap[c]} url={citeUrlMap[c]} evidenceQuote={a.evidence_quote} displayNumber={citeNumberMap[c]} />)}
                           </div>
                         )}
                       </td>

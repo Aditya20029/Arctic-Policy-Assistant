@@ -156,14 +156,14 @@ export function SourcesSection({ data }: { data: ScenarioResult }) {
       <ReportCard title={`AUTHORITATIVE SOURCES (${curated.length})`} idx={14} citeTitleMap={{}}>
         {curated.length > 0 ? (
           <div className="max-h-56 space-y-1 overflow-y-auto">
-            {curated.map((c, i) => <SourceItem key={c.source_id} citation={c} displayNumber={i + 1} />)}
+            {curated.map((c, i) => <SourceItem key={`${c.source_id}-${i}`} citation={c} displayNumber={i + 1} />)}
           </div>
         ) : <p className="text-xs text-[var(--dim)]">No curated sources used</p>}
       </ReportCard>
       <ReportCard title={`OPEN SOURCE INTELLIGENCE (${web.length})`} idx={15} citeTitleMap={{}}>
         {web.length > 0 ? (
           <div className="max-h-56 space-y-1 overflow-y-auto">
-            {web.map((c, i) => <SourceItem key={c.source_id} citation={c} displayNumber={curated.length + i + 1} />)}
+            {web.map((c, i) => <SourceItem key={`${c.source_id}-w${i}`} citation={c} displayNumber={curated.length + i + 1} />)}
           </div>
         ) : <p className="text-xs text-[var(--dim)]">No web sources used</p>}
       </ReportCard>

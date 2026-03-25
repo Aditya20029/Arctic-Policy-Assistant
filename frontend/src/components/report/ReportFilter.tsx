@@ -36,9 +36,12 @@ export default function ReportFilter({
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3 space-y-2.5"
+      className="relative overflow-hidden rounded-2xl"
       data-print-hide
     >
+      <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F140, transparent 30%, transparent 70%, #6366F120)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="relative p-3 space-y-2.5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #6366F130, transparent)" }} />
       {/* Search bar */}
       <div className="relative">
         <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--dim)]" />
@@ -124,6 +127,7 @@ export default function ReportFilter({
             </motion.button>
           )}
         </AnimatePresence>
+      </div>
       </div>
     </motion.div>
   );

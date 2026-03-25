@@ -28,25 +28,37 @@ export default function TopBar() {
   }, [loadHistory, setHealthStatus]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[var(--border-color)] bg-[var(--surface)]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 bg-[var(--bg)]/60 backdrop-blur-2xl backdrop-saturate-150" style={{ borderBottom: "1px solid transparent", borderImage: "linear-gradient(90deg, transparent, var(--accent), #8B5CF6, transparent) 1" }}>
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 md:px-6">
         {/* Left: Logo + Title */}
         <div className="flex items-center gap-3">
           <motion.div
             initial={{ rotate: -10, scale: 0.9 }}
             animate={{ rotate: 0, scale: 1 }}
-            transition={{ type: "spring", stiffness: 200, damping: 15 }}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)] text-white"
+            whileHover={{ scale: 1.1, rotate: 5 }}
+            whileTap={{ scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 300, damping: 15 }}
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--accent)] to-[#8B5CF6] text-white shadow-lg shadow-[var(--accent)]/25 cursor-pointer"
           >
             <Shield size={18} />
           </motion.div>
           <div className="flex flex-col">
-            <span className="text-sm font-bold tracking-tight text-[var(--text)]">
+            <motion.span
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.1 }}
+              className="text-sm font-bold tracking-tight text-[var(--text)]"
+            >
               Arctic Policy Intelligence
-            </span>
-            <span className="hidden text-[10px] font-medium tracking-wider text-[var(--dim)] uppercase sm:block">
+            </motion.span>
+            <motion.span
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.2 }}
+              className="hidden text-[10px] font-medium tracking-wider text-[var(--dim)] uppercase sm:block"
+            >
               JAG Decision Support System
-            </span>
+            </motion.span>
           </div>
         </div>
 

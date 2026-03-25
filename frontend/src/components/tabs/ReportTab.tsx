@@ -1,52 +1,19 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { FileText, ChevronDown, ChevronRight, MessageSquare } from "lucide-react";
+import { useMemo } from "react";
+import { motion } from "framer-motion";
+import { FileText } from "lucide-react";
 import { useAppStore } from "@/lib/store";
-import { riskHex } from "@/lib/utils";
-import type { ScenarioResult, Assessment } from "@/lib/api";
-import { TrustBanner, QualityIndicators, ConfidenceDecomposition, CrossCountryImpacts, CostPanel, ReportFilter } from "@/components/report";
-import type { ReportFilters } from "@/components/report";
-import AnnotationButton from "@/components/report/AnnotationButton";
-import AnnotationList from "@/components/report/AnnotationList";
+import type { ScenarioResult } from "@/lib/api";
 import ReportCard, { cardVariant, CopyFullBriefButton } from "@/components/report/ReportCard";
 import { stripEaIds, FormattedSummary, CiteLinked } from "@/components/report/CitationUtils";
-import CountryAssessments from "@/components/report/CountryAssessments";
-import { ViolationsSection, StakeholdersSection, ManifestPanel, SourcesSection } from "@/components/report/ReportSections";
-import { ReasoningTrace, DownloadReceiptButton, PrintReportButton, FeedbackButton } from "@/components/report/ReportActions";
-import EvidenceChainPanel, { DiagnosticsGrid } from "@/components/report/EvidenceChainPanel";
+import { SourcesSection } from "@/components/report/ReportSections";
+import { DownloadReceiptButton, PrintReportButton, FeedbackButton } from "@/components/report/ReportActions";
 
 export default function ReportTab() {
   const { scenarioData } = useAppStore();
 
-  const [filters, setFilters] = useState<ReportFilters>({ searchQuery: "", countryFilter: "", verdictFilter: [], confidenceThreshold: 0 });
-  const [annotationKey, setAnnotationKey] = useState(0);
-  const bumpAnnotations = () => setAnnotationKey((k) => k + 1);
-
   const data = scenarioData;
-  const runId = data?.run_manifest?.run_id;
-
-  const allCountries = useMemo(() => {
-    const set = new Set<string>();
-    (data?.assessments || []).forEach((a) => set.add(a.country));
-    return Array.from(set).sort();
-  }, [data?.assessments]);
-
-  const filteredAssessments = useMemo(() => {
-    let list = data?.assessments || [];
-    const q = filters.searchQuery.toLowerCase();
-    if (filters.countryFilter) list = list.filter((a) => a.country === filters.countryFilter);
-    if (filters.verdictFilter.length > 0) list = list.filter((a) => filters.verdictFilter.includes(a.verdict));
-    if (filters.confidenceThreshold > 0) list = list.filter((a) => a.confidence * 100 >= filters.confidenceThreshold);
-    if (q.length >= 2) list = list.filter((a) =>
-      a.objective_text.toLowerCase().includes(q) ||
-      (a.reasoning || "").toLowerCase().includes(q) ||
-      (a.evidence_quote || "").toLowerCase().includes(q) ||
-      a.agency.toLowerCase().includes(q)
-    );
-    return list;
-  }, [data?.assessments, filters]);
 
   const { citeTitleMap, citeUrlMap, citeNumberMap } = useMemo(() => {
     const titleMap: Record<string, string> = {};
@@ -68,16 +35,25 @@ export default function ReportTab() {
 
   if (!data) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <FileText size={48} className="mb-4 text-[var(--dim)]" />
-        <p className="text-sm font-semibold text-[var(--muted)]">No report generated yet</p>
-        <p className="text-xs text-[var(--dim)]">Run a scenario analysis to generate a legal brief</p>
-      </div>
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="flex flex-col items-center justify-center py-28 text-center">
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
+          className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--accent)] via-[#8B5CF6] to-[#06B6D4] shadow-xl shadow-[var(--accent)]/20">
+          <FileText size={28} className="text-white" />
+        </motion.div>
+        <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+          className="text-xl font-extrabold tracking-tight"
+          style={{ background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+          JAG Legal Brief
+        </motion.h2>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-2 text-sm text-[var(--muted)] max-w-md">
+          Run a scenario analysis to generate a comprehensive legal brief with risk assessments, treaty obligations, and recommended courses of action.
+        </motion.p>
+      </motion.div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-6">
       {/* Print-only branded header */}
       <div className="print-header">
         <h1>ARCTIC POLICY INTELLIGENCE ENGINE</h1>
@@ -88,24 +64,32 @@ export default function ReportTab() {
 
       {/* Banner */}
       <motion.div custom={0} variants={cardVariant} initial="hidden" animate="visible"
-        className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[var(--accent)] to-[#7a6ac8] p-5 text-white">
+        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[var(--accent)] via-[#7C3AED] to-[#8B5CF6] p-6 text-white shadow-xl shadow-[var(--accent)]/15">
         <div className="relative z-10">
-          <h2 className="text-sm font-bold tracking-widest uppercase">JAG Decision Support Brief</h2>
-          <p className="text-xs font-medium opacity-80">Arctic Legal Intelligence System</p>
+          <div className="flex items-center gap-3 mb-2">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-sm">
+              <FileText size={20} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold tracking-widest uppercase">JAG Decision Support Brief</h2>
+              <p className="text-xs font-medium opacity-80">Arctic Legal Intelligence System</p>
+            </div>
+          </div>
           <p className="mt-1 text-[10px] opacity-60">
             {reportDate} • {(data.diagnostics?.countries || []).length} Nations Assessed • {(data.assessments || []).length} Obligations Evaluated
           </p>
           <CopyFullBriefButton data={data} />
         </div>
-        <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/5" />
-        <div className="absolute -bottom-4 -right-4 h-20 w-20 rounded-full bg-white/5" />
+        <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-white/5" />
+        <div className="absolute -bottom-6 -right-6 h-24 w-24 rounded-full bg-white/5" />
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
       </motion.div>
 
       {/* 1. BOTTOM LINE */}
       {data.bluf && (
         <ReportCard title="BOTTOM LINE" idx={0.8} accentBorder="var(--accent)" copyKey="bluf" data={data} citeTitleMap={citeTitleMap}
           headerExtra={data.risk?.overall ? <span className={`risk-badge ${data.risk.overall}`}>{data.risk.overall === "GO" || data.risk.overall === "CONDITIONAL GO" ? data.risk.overall : data.risk.overall}</span> : undefined}>
-          <p className="text-sm leading-relaxed text-[var(--text)] font-medium"><CiteLinked text={stripEaIds(data.bluf)} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></p>
+          <p className="text-sm leading-[1.8] text-[var(--text)] font-medium"><CiteLinked text={stripEaIds(data.bluf)} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></p>
         </ReportCard>
       )}
 
@@ -119,20 +103,20 @@ export default function ReportTab() {
       {/* 3. OPTIONS */}
       {(data.recommended_actions || []).length > 0 && (
         <ReportCard title="OPTIONS" idx={2} citeTitleMap={citeTitleMap}>
-          <div className="space-y-2">
+          <div className="space-y-4">
             {(data.recommended_actions || []).map((coa, i) => (
-              <div key={i} className="border-l-2 py-1.5 pl-3" style={{ borderColor: coa.risk_level === "low" ? "var(--green)" : coa.risk_level === "high" ? "var(--red)" : "var(--yellow)" }}>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-[var(--text)]">Option {i + 1}</span>
+              <div key={i} className="border-l-2 py-2.5 pl-4" style={{ borderColor: coa.risk_level === "low" ? "var(--green)" : coa.risk_level === "high" ? "var(--red)" : "var(--yellow)" }}>
+                <div className="flex items-center gap-2.5 mb-1.5">
+                  <span className="text-sm font-bold text-[var(--text)]">Option {i + 1}</span>
                   {typeof coa === "object" && coa.risk_level && (
-                    <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${coa.risk_level === "low" ? "bg-emerald-500/10 text-emerald-400" : coa.risk_level === "high" ? "bg-red-500/10 text-red-400" : "bg-amber-500/10 text-amber-400"}`}>{coa.risk_level} risk</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${coa.risk_level === "low" ? "bg-emerald-500/10 text-emerald-400" : coa.risk_level === "high" ? "bg-red-500/10 text-red-400" : "bg-amber-500/10 text-amber-400"}`}>{coa.risk_level} risk</span>
                   )}
                 </div>
-                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text)]">
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">
                   <CiteLinked text={stripEaIds(typeof coa === "string" ? coa : coa.action || "")} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} />
                 </p>
                 {typeof coa === "object" && coa.considerations && (
-                  <p className="mt-0.5 text-[10px] text-[var(--dim)]">{stripEaIds(coa.considerations)}</p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--dim)] italic">{stripEaIds(coa.considerations)}</p>
                 )}
               </div>
             ))}
@@ -143,9 +127,9 @@ export default function ReportTab() {
       {/* 4. UNRESOLVED */}
       {(data.legal_caveats || []).length > 0 && (
         <ReportCard title="UNRESOLVED QUESTIONS" idx={3} accentBorder="var(--yellow)" citeTitleMap={citeTitleMap}>
-          <div className="space-y-1.5">
+          <div className="space-y-3">
             {(data.legal_caveats || []).map((c, i) => (
-              <div key={i} className="border-l-2 border-[var(--yellow)] py-1 pl-3 text-xs leading-relaxed text-[var(--text)]">{stripEaIds(c)}</div>
+              <div key={i} className="border-l-2 border-[var(--yellow)] py-2 pl-4 text-[13px] leading-[1.75] text-[var(--text)]">{stripEaIds(c)}</div>
             ))}
           </div>
         </ReportCard>
@@ -161,235 +145,7 @@ export default function ReportTab() {
         <FeedbackButton data={data} />
       </div>
 
-      {/* Collapsible Technical Details */}
-      <TechnicalDetailsSection
-        data={data}
-        citeTitleMap={citeTitleMap}
-        citeUrlMap={citeUrlMap}
-        citeNumberMap={citeNumberMap}
-        filteredAssessments={filteredAssessments}
-        filters={filters}
-        setFilters={setFilters}
-        allCountries={allCountries}
-        runId={runId}
-        annotationKey={annotationKey}
-        bumpAnnotations={bumpAnnotations}
-      />
     </div>
   );
 }
 
-function TechnicalDetailsSection({ data, citeTitleMap, citeUrlMap, citeNumberMap, filteredAssessments, filters, setFilters, allCountries, runId, annotationKey, bumpAnnotations }: {
-  data: ScenarioResult; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string>; citeNumberMap: Record<string, number>;
-  filteredAssessments: Assessment[]; filters: ReportFilters; setFilters: (f: ReportFilters) => void; allCountries: string[];
-  runId?: string; annotationKey: number; bumpAnnotations: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const filterActive = filters.searchQuery.length > 0 || filters.countryFilter !== "" || filters.verdictFilter.length > 0 || filters.confidenceThreshold > 0;
-  const totalCount = data.assessments?.length || 0;
-
-  const conflictCount = (data.structured_conflicts || []).length;
-  const assessmentCount = totalCount;
-  const gapCount = (data.policy_gaps || []).length;
-
-  return (
-    <motion.div custom={15} variants={cardVariant} initial="hidden" animate="visible" className="glass-card overflow-hidden" data-print-hide>
-      <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-[var(--surface2)] transition-colors">
-        {open ? <ChevronDown size={14} className="text-[var(--dim)]" /> : <ChevronRight size={14} className="text-[var(--dim)]" />}
-        <h3 className="flex-1 text-xs font-bold tracking-wider text-[var(--muted)]">TECHNICAL DETAILS</h3>
-        <span className="text-[10px] text-[var(--dim)]">
-          {assessmentCount} assessments, {conflictCount} tensions{gapCount > 0 ? `, ${gapCount} gaps` : ""}
-        </span>
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
-            <div className="space-y-4 px-4 pb-4">
-              {/* Trust & Quality */}
-              <TrustBanner trust={data.trust_summary} idx={0.3} />
-              <QualityIndicators data={data} idx={0.5} />
-              <ConfidenceDecomposition data={data.confidence_decomposition} idx={0.6} />
-
-              {/* Key Findings */}
-              {data.key_findings && data.key_findings.length > 0 && (
-                <ReportCard title="KEY FINDINGS" idx={2} copyKey="key_findings" data={data} citeTitleMap={citeTitleMap}>
-                  <div className="space-y-2">
-                    {data.key_findings.map((f, i) => (
-                      <div key={i} className="flex gap-3">
-                        <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[10px] font-bold text-[var(--accent)]">{i + 1}</span>
-                        <span className="flex-1 text-xs leading-relaxed text-[var(--text)]"><CiteLinked text={f} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></span>
-                      </div>
-                    ))}
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Applicable Law */}
-              {(data.authorities_and_constraints || []).length > 0 && (
-                <ReportCard title="APPLICABLE LAW" idx={2.3} accentBorder="var(--accent)" citeTitleMap={citeTitleMap}>
-                  <div className="space-y-2">
-                    {(data.authorities_and_constraints || []).map((auth, i) => (
-                      <div key={i} className="border-l-2 border-[var(--accent)] py-1.5 pl-3">
-                        <span className="text-xs font-bold text-[var(--text)]">{typeof auth === "string" ? auth : auth.authority}</span>
-                        {typeof auth === "object" && auth.constraint && (
-                          <p className="mt-0.5 text-xs text-[var(--muted)]">{auth.constraint}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Risk Assessment */}
-              {data.risk?.overall && (
-                <ReportCard title="RISK ASSESSMENT" idx={4} copyKey="risk" data={data} citeTitleMap={citeTitleMap}
-                  headerExtra={<span className={`risk-badge ${data.risk.overall}`}>{data.risk.overall}</span>}>
-                  <div className="space-y-1.5">
-                    {(data.risk.dimensions || []).map((d) => (
-                      <div key={d.name} className="flex items-center gap-2">
-                        <span className="w-24 flex-shrink-0 truncate text-right text-[11px] font-medium text-[var(--muted)]">{d.name.charAt(0).toUpperCase() + d.name.slice(1)}</span>
-                        <div className="flex-1 h-2.5 rounded-full bg-[var(--surface2)] overflow-hidden">
-                          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(d.score * 100).toFixed(0)}%`, background: riskHex(d.score) }} />
-                        </div>
-                        <span className="w-10 text-right font-mono text-[10px] font-bold" style={{ color: riskHex(d.score) }}>{(d.score * 100).toFixed(0)}%</span>
-                      </div>
-                    ))}
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Decision Matrix */}
-              {(data.decision_matrix || []).length > 0 && (
-                <ReportCard title="DECISION MATRIX" idx={5} citeTitleMap={citeTitleMap}>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-[11px]">
-                      <thead>
-                        <tr className="border-b border-[var(--border-color)]">
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">If...</th>
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">Law</th>
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">Do</th>
-                          <th className="p-2 text-left font-bold text-[var(--red)]">Risk</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(data.decision_matrix || []).map((row, i) => (
-                          <tr key={i} className="border-b border-[var(--border-color)]/50">
-                            <td className="p-2 font-semibold text-[var(--text)]">{row.condition}</td>
-                            <td className="p-2 text-[var(--muted)]">{row.legal_regime}</td>
-                            <td className="p-2 text-[var(--muted)]">{row.action_required}</td>
-                            <td className="p-2 text-[var(--red)]">{row.risk_if_violated}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Contested Legal Positions */}
-              <ViolationsSection data={data} runId={runId} annotationKey={annotationKey} onAnnotationCreated={bumpAnnotations} />
-
-              {/* Cross-Country Impacts */}
-              <CrossCountryImpacts impacts={data.cross_country_impacts} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} idx={10.5} />
-
-              <ReportFilter filters={filters} onChange={setFilters} countries={allCountries} />
-
-              {/* Country Assessments */}
-              <CountryAssessments assessments={filteredAssessments} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} filterActive={filterActive} totalCount={totalCount} />
-
-              {/* Inter-State Tensions */}
-              {conflictCount > 0 && (
-                <ReportCard title={`INTER-STATE TENSIONS (${conflictCount})`} idx={10} accentBorder="var(--red)" copyKey="conflicts" data={data} citeTitleMap={citeTitleMap}>
-                  <div className="space-y-2">
-                    {data.structured_conflicts!.map((c, i) => (
-                      <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-[var(--text)]">{c.country_a} vs {c.country_b}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${c.severity === "high" ? "bg-[var(--red)]/10 text-[var(--red)]" : c.severity === "medium" ? "bg-[var(--yellow)]/10 text-[var(--yellow)]" : "bg-[var(--blue)]/10 text-[var(--blue)]"}`}>{c.severity}</span>
-                        </div>
-                        <p className="mt-1 text-xs text-[var(--muted)]">{c.description}</p>
-                      </div>
-                    ))}
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Coverage Gaps */}
-              {gapCount > 0 && (
-                <ReportCard title={`COVERAGE GAPS (${gapCount})`} idx={11} accentBorder="var(--yellow)" copyKey="gaps" data={data} citeTitleMap={citeTitleMap}>
-                  <div className="space-y-2">
-                    {(data.policy_gaps || []).map((g, i) => (
-                      <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3 text-xs text-[var(--text)]">{g.description}</div>
-                    ))}
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Parsed Actions */}
-              {(data.parsed_actions || []).length > 0 && (
-                <ReportCard title="PARSED ACTIONS" idx={6} copyKey="actions" data={data} citeTitleMap={citeTitleMap}>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-[11px]">
-                      <thead>
-                        <tr className="border-b border-[var(--border-color)]">
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">Actor</th>
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">Action</th>
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">Domain</th>
-                          <th className="p-2 text-left font-bold text-[var(--muted)]">Location</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(data.parsed_actions || []).map((a, i) => (
-                          <tr key={i} className="border-b border-[var(--border-color)]/50">
-                            <td className="p-2 font-semibold text-[var(--text)]">{a.actor}</td>
-                            <td className="p-2 text-[var(--muted)]">{a.action}</td>
-                            <td className="p-2 text-[var(--muted)]">{a.domain}</td>
-                            <td className="p-2 text-[var(--muted)]">{a.location}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </ReportCard>
-              )}
-
-              {/* Stakeholders */}
-              <StakeholdersSection data={data} />
-
-              {/* Evidence Chain */}
-              <EvidenceChainPanel data={data} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} />
-
-              {/* Evidence Manifest */}
-              <ManifestPanel data={data} />
-
-              {/* Reasoning Trace */}
-              {(data.reasoning_trace || []).length > 0 && (
-                <ReportCard title="ANALYSIS CHAIN OF THOUGHT" idx={16} citeTitleMap={citeTitleMap}>
-                  <ReasoningTrace stages={data.reasoning_trace!} />
-                </ReportCard>
-              )}
-
-              {/* Cost & Performance */}
-              <CostPanel diagnostics={data.diagnostics} runManifest={data.run_manifest} idx={16.5} />
-
-              {/* Annotations */}
-              {runId && (
-                <div className="rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3">
-                  <div className="flex items-center gap-2 mb-2">
-                    <MessageSquare size={14} className="text-[var(--accent)]" />
-                    <h3 className="flex-1 text-xs font-bold tracking-wider text-[var(--muted)]">ANALYST ANNOTATIONS</h3>
-                    <AnnotationButton targetType="run" targetId={runId} runId={runId} onCreated={bumpAnnotations} />
-                  </div>
-                  <AnnotationList runId={runId} refreshKey={annotationKey} />
-                </div>
-              )}
-
-              {/* Diagnostics */}
-              <DiagnosticsGrid data={data} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import dynamic from "next/dynamic";
 import TopBar from "@/components/TopBar";
 import TabNavigation from "@/components/TabNavigation";
@@ -12,6 +13,7 @@ const ScenarioTab = dynamic(() => import("@/components/tabs/ScenarioTab"), { ssr
 const VisualizationsTab = dynamic(() => import("@/components/tabs/VisualizationsTab"), { ssr: false });
 const ArcticMapTab = dynamic(() => import("@/components/tabs/ArcticMapTab"), { ssr: false });
 const ReportTab = dynamic(() => import("@/components/tabs/ReportTab"), { ssr: false });
+const TechnicalDetailsTab = dynamic(() => import("@/components/tabs/TechnicalDetailsTab"), { ssr: false });
 const ChatTab = dynamic(() => import("@/components/tabs/ChatTab"), { ssr: false });
 const SystemHealthTab = dynamic(() => import("@/components/tabs/SystemHealthTab"), { ssr: false });
 
@@ -20,6 +22,7 @@ const tabComponents: Record<string, React.ComponentType> = {
   visualizations: VisualizationsTab,
   arcticmap: ArcticMapTab,
   report: ReportTab,
+  technical: TechnicalDetailsTab,
   chat: ChatTab,
   health: SystemHealthTab,
 };
@@ -72,7 +75,7 @@ export default function Home() {
 
   if (!ActiveComponent) {
     return (
-      <div className="flex min-h-screen flex-col bg-[var(--bg)]">
+      <div className="flex min-h-screen flex-col">
         <div data-print-hide><TopBar /></div>
         <div data-print-hide><TabNavigation /></div>
         <main className="flex-1"><div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">Tab not found</div></main>
@@ -81,20 +84,30 @@ export default function Home() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg)]">
+    <div className="flex min-h-screen flex-col">
       <div data-print-hide><TopBar /></div>
       <div data-print-hide><TabNavigation /></div>
 
       <main className="flex-1">
         <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">
-          <TabErrorBoundary tabKey={activeTab}>
-            <ActiveComponent />
-          </TabErrorBoundary>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+              transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+            >
+              <TabErrorBoundary tabKey={activeTab}>
+                <ActiveComponent />
+              </TabErrorBoundary>
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
 
       {/* Classification Banner */}
-      <footer data-print-hide className="border-t border-[var(--border-color)] bg-[var(--surface)] px-4 py-1.5 text-center">
+      <footer data-print-hide className="border-t border-[var(--border-color)] bg-[var(--bg)]/60 backdrop-blur-xl px-4 py-1.5 text-center">
         <p className="text-[9px] font-bold tracking-[3px] text-[var(--dim)] uppercase">
           Unclassified // For Demonstration Purposes Only
         </p>

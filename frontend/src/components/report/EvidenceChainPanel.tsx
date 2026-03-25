@@ -155,9 +155,12 @@ export function DiagnosticsGrid({ data }: { data: ScenarioResult }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {items.map((item) => (
-        <div key={item.label} className="rounded-lg bg-[var(--surface2)] p-2">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">{item.label}</p>
-          <p className="mt-0.5 font-mono text-xs font-bold text-[var(--text)]">{item.value}</p>
+        <div key={item.label} className="relative overflow-hidden rounded-xl">
+          <div className="absolute inset-0 rounded-xl opacity-20" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F140, transparent 50%, #6366F120)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+          <div className="relative p-2.5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.55)" }}>
+            <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-[var(--dim)]">{item.label}</p>
+            <p className="mt-0.5 font-mono text-xs font-bold text-[var(--text)]">{item.value}</p>
+          </div>
         </div>
       ))}
     </div>

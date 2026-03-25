@@ -34,11 +34,16 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
 
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
-      className="rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3 cursor-pointer"
+      className="relative overflow-hidden rounded-2xl cursor-pointer"
       onClick={() => setExpanded(!expanded)}
     >
+      {(() => { const hex = composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"; return <div className="absolute inset-0 rounded-2xl opacity-40" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}50, transparent 30%, transparent 70%, ${hex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />; })()}
+      <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      {(() => { const hex = composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"; return <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}50, transparent)` }} />; })()}
       <div className="flex items-center gap-2.5">
-        <Target size={16} style={{ color: compositeColor }} />
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"}25, ${composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"}08)`, boxShadow: `0 0 12px ${composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"}12` }}>
+          <Target size={15} style={{ color: compositeColor }} />
+        </div>
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text)]">Confidence Decomposition</span>
@@ -112,6 +117,7 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </motion.div>
   );
 }

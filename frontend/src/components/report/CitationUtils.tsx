@@ -21,13 +21,13 @@ export function FormattedSummary({ text, citeTitleMap, citeUrlMap, citeNumberMap
   const sections = cleaned.split(regex);
 
   return (
-    <div className="space-y-3 text-xs leading-relaxed text-[var(--text)]">
+    <div className="space-y-4 text-[13px] leading-[1.75] text-[var(--text)]">
       {sections.map((part, i) => {
         // Check if this part is a section header (static or dynamic WHY X HAS A CASE:)
         const isHeader = staticHeaders.includes(part) || /^WHY [A-Z][A-Z ]+HAS A CASE:$/.test(part);
         if (isHeader) {
           const label = part.replace(/:$/, "");
-          return <p key={i} className="mt-2 text-[11px] font-bold tracking-widest text-[var(--accent)]">{label}</p>;
+          return <p key={i} className="mt-3 text-xs font-bold tracking-[0.15em] text-[var(--accent)]">{label}</p>;
         }
         if (part.trim()) return <p key={i}><CiteLinked text={part.trim()} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></p>;
         return null;
