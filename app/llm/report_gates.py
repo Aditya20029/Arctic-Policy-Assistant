@@ -118,10 +118,15 @@ def check_law_tag_compliance(report: dict) -> dict:
                     "reasons": reasons,
                 }
             )
-            # Auto-downgrade: [LAW] → [INFERENCE]
+            # Auto-downgrade: [LAW] → [INFERENCE] in key_findings text
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             findings[i] = downgraded
             downgrades += 1
+            # Also update structured_findings.draft_label so that
+            # post-enforcement tag sync doesn't re-inject [LAW].
+            sf_list = report.get("structured_findings", [])
+            if i < len(sf_list) and isinstance(sf_list[i], dict):
+                sf_list[i]["draft_label"] = "INFERENCE"
             _rc_logger.warning(
                 "law_tag_violation: finding[%d] downgraded to [INFERENCE] — %s",
                 i,
@@ -257,6 +262,10 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
             downgraded = _LAW_TAG_RE.sub("[INFERENCE] ", finding)
             findings[i] = downgraded
             downgrades += 1
+            # Also update structured_findings.draft_label
+            sf_list = report.get("structured_findings", [])
+            if i < len(sf_list) and isinstance(sf_list[i], dict):
+                sf_list[i]["draft_label"] = "INFERENCE"
             _rc_logger.warning(
                 "snippet_provenance: finding[%d] downgraded — quoted text not found in cited chunks",
                 i,
@@ -384,6 +393,10 @@ def verify_law_authority_tier(
                 downgraded += " (Legal conclusion lacks official authority citation — based on secondary analysis only.)"
             findings[i] = downgraded
             downgrades += 1
+            # Also update structured_findings.draft_label
+            sf_list = report.get("structured_findings", [])
+            if i < len(sf_list) and isinstance(sf_list[i], dict):
+                sf_list[i]["draft_label"] = "INFERENCE"
             _rc_logger.warning(
                 "authority_tier: finding[%d] downgraded (%s) — sub_tiers=%s, tiers=%s",
                 i,
