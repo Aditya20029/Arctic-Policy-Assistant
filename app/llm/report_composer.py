@@ -879,12 +879,17 @@ CLAIM BUDGET (HARD LIMITS):
 - Every claim must trace to ≥1 assertion_id. If untraceable, cut it or tag [GAP].
 
 BLUF STRUCTURE (CRITICAL):
-- You MUST produce "bluf_sentences": an array of 1-3 sentences (strings).
+- You MUST produce "bluf_sentences": an array of EXACTLY 3 sentences (strings).
 - You MUST also produce "bluf": a single string that is these sentences joined with spaces.
 - support_map.bluf_supports indexes into bluf_sentences by 0-based position.
 - The bluf_sentences array length and bluf_supports length MUST match exactly.
-- If you have 3 bluf_sentences, you MUST have 3 bluf_supports entries (indices 0, 1, 2).
-- Do NOT exceed 3 sentences. Compress if needed.
+- You MUST have exactly 3 bluf_supports entries (indices 0, 1, 2).
+
+BLUF SENTENCE STRUCTURE:
+1. The core legal situation (what legal instruments/rights are at stake).
+2. The key unresolved legal question or conflict between the parties.
+3. A concrete recommended posture or action for the commander (e.g., "Monitor and document...", "Seek legal clarification on...", "Avoid X until Y is confirmed...").
+The third sentence MUST be actionable — tell the commander what to do or watch for.
 
 BLUF GENERATION ORDER:
 1. Generate key_findings and structured_findings FIRST.
@@ -892,7 +897,7 @@ BLUF GENERATION ORDER:
    (prefer those backed by BLUF CANDIDATES if provided).
 3. BLUF summarizes structured findings ONLY. No new conclusions.
 4. BLUF label strength cannot exceed the strongest draft_label among its supporting findings.
-5. EXACTLY 1-3 sentences in bluf_sentences. No more.
+5. EXACTLY 3 sentences in bluf_sentences. No more, no fewer.
 
 QUOTE PROVENANCE POLICY (CRITICAL — violations cause automatic downgrade):
 - The system WILL verify every double-quoted snippet against source text after composition.
@@ -1001,6 +1006,11 @@ Aim for at least one [LAW], one [POLICY], and one [FACT] or [GAP].
 
 BLUF RULES (CRITICAL):
 - BLUF sentences describe the legal conclusion in plain language for a commander.
+- EXACTLY 3 sentences required:
+  1. The core legal situation (what legal instruments/rights are at stake).
+  2. The key unresolved legal question or conflict.
+  3. A concrete recommended posture or action (e.g., "Monitor and document...", "Seek legal clarification on...", "Avoid X until Y is confirmed...").
+- The third sentence MUST be actionable — tell the commander what to do or watch for.
 - NEVER include internal assertion IDs (ea_0, ea_1, etc.) in bluf_sentences or key_findings.
 - NEVER include field names (key_findings, cross_country_impacts, etc.) as literal text.
 - Each bluf_sentence must be a self-contained, plain-English statement.

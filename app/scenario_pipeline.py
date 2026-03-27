@@ -2056,10 +2056,11 @@ async def run_scenario_pipeline(
         CLAIM_AUDIT_TIMEOUT_S,
         reserve_s=5.0,
     )
-    if (
-        not _evidence_first_active or _ef_fallback
-    ) and _audit_timeout >= _MIN_OPTIONAL_STAGE_BUDGET_S:
-        # ── Classic path: Combined audit + grounding (single LLM call) ──
+    # Run claim audit on ALL composition paths (EF and classic).
+    # EF reports have structured_findings with evidence_ids, but the BLUF
+    # and key_findings still benefit from independent grounding verification.
+    if _audit_timeout >= _MIN_OPTIONAL_STAGE_BUDGET_S:
+        # ── Combined audit + grounding (single LLM call) ──
         from app.config import VERIFY_MODEL as _claim_audit_model
 
         try:

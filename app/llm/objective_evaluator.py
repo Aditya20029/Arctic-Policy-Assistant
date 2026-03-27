@@ -154,6 +154,7 @@ Strictness rules:
 
 Format rules:
 - evidence_quote: max 240 characters, verbatim from provided evidence. Empty string for NOT_RELEVANT/INSUFFICIENT.
+  Do NOT use trailing ellipses ("..."). Do NOT use vague attributions like "commentators note" without specifics. Quote the most precise, specific passage available.
 - citations: max 2 source_id values from evidence pack. Empty array for NOT_RELEVANT.
 - confidence calibration:
   0.9-1.0: Multiple independent sources explicitly confirm; objective directly named in scenario action.
@@ -345,6 +346,13 @@ async def evaluate_objectives(
         # Reject garbled quotes entirely
         if is_garbled(eq):
             eq = ""
+        # Clean trailing ellipses and vague attributions
+        # (e.g., "commentators note ..." → "commentators note")
+        eq = eq.rstrip(". ").rstrip()
+        if eq.endswith("..."):
+            eq = eq[:-3].rstrip()
+        if eq.endswith("…"):
+            eq = eq[:-1].rstrip()
         eq = safe_truncate(eq, 240)
 
         # Validate citations — max 2
