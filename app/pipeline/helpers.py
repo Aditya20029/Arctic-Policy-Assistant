@@ -807,6 +807,65 @@ def prepare_objectives_by_country(
             }
         )
 
+    # ── Synthesize ad-hoc objectives for under-covered countries ──
+    # When a country appears in the scenario but has very few corpus
+    # objectives (e.g. a non-Arctic actor like China or Spain), generate
+    # lightweight objectives from the parsed actions so the evaluator
+    # still covers that actor's role in the scenario.
+    _MIN_OBJECTIVES_PER_COUNTRY = 3
+    _action_countries = set()
+    for act in (actions or []):
+        _actor = (act.get("actor") or "").strip()
+        if _actor:
+            from app.config.normalization import normalize_country
+            _nc = normalize_country(_actor)
+            if _nc:
+                _action_countries.add(_nc)
+
+    for _ac in _action_countries:
+        existing = by_country.get(_ac, [])
+        if len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
+            continue
+        # Build objectives from actions where this country is the actor
+        _synth_count = 0
+        for act in (actions or []):
+            _actor = (act.get("actor") or "").strip()
+            from app.config.normalization import normalize_country as _nc2
+            if _nc2(_actor) != _ac:
+                continue
+            _action_text = act.get("action") or act.get("description") or ""
+            _target = act.get("target") or ""
+            _domain = act.get("domain") or "general"
+            _location = act.get("location") or ""
+            if not _action_text:
+                continue
+            _obj_text = (
+                f"{_ac}'s action: {_action_text}"
+                + (f" targeting {_target}" if _target else "")
+                + (f" in {_location}" if _location else "")
+            )
+            _obj_id = f"SYNTH-{_ac[:2].upper()}-{hash(_obj_text) & 0xFFFF:04x}"
+            # Don't duplicate if similar text already exists
+            if any(_action_text.lower()[:40] in e.get("objective_text", "").lower() for e in existing):
+                continue
+            existing.append({
+                "objective_id": _obj_id,
+                "country": _ac,
+                "agency": f"({_domain})",
+                "objective_text": _obj_text,
+                "source_id": "",
+                "_synthetic": True,
+            })
+            _synth_count += 1
+            if len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
+                break
+        if _synth_count:
+            by_country[_ac] = existing
+            logger.info(
+                "  ├ Synthesized %d ad-hoc objective(s) for %s (corpus had %d)",
+                _synth_count, _ac, len(existing) - _synth_count,
+            )
+
     # Agency-diverse capping: guarantee >=1 objective per unique agency,
     # then fill remaining slots by retrieval rank (preserves quality).
     for c in list(by_country):
@@ -908,7 +967,6 @@ def _build_fallback_report(
     # Build [LAW] findings from law_pack when available
     key_findings = []
     if law_pack and not law_pack.is_empty() and evidence_pack:
-        # Generate [LAW] findings from law_pack instruments and source chunks
         _lp_source_ids = law_pack.source_ids
         _lp_sources = [
             s for s in (evidence_pack.sources or [])
@@ -918,22 +976,48 @@ def _build_fallback_report(
             c for c in (evidence_pack.chunks or [])
             if getattr(c, "chunk_id", None) in law_pack.chunk_ids
         ]
-        for _ls in _lp_sources[:3]:
+
+        # Build instrument-level [LAW] findings with legal reasoning
+        _instruments_str = " and ".join(law_pack.instruments_found[:3])
+        _articles_str = ", ".join(law_pack.articles_found[:5])
+
+        # Find which countries have CONFLICT verdicts (these are the legal issues)
+        _conflict_countries = sorted({a["country"] for a in assessments if a["verdict"] == "CONFLICT"})
+        _conflict_summary = (
+            f"affecting {', '.join(_conflict_countries)}" if _conflict_countries
+            else "identified in this scenario"
+        )
+
+        # Primary [LAW] finding: instrument applicability
+        if _instruments_str:
+            _primary_finding = (
+                f"[LAW] {_instruments_str} establish the governing legal framework for this scenario. "
+                f"Relevant provisions include {_articles_str}. "
+                f"Legal conflicts {_conflict_summary} must be evaluated under these instruments."
+            )
+            # Attach citation from best law_pack source
+            if _lp_sources:
+                _primary_finding += f" [{getattr(_lp_sources[0], 'source_id', '')}]"
+            key_findings.append(_primary_finding)
+
+        # Per-instrument [LAW] findings with specific article references
+        for _ls in _lp_sources[:2]:
             _sid = getattr(_ls, "source_id", "")
             _title = getattr(_ls, "title", "")
-            # Find the best chunk for this source
-            _best_chunk = next(
-                (c for c in _lp_chunks if getattr(c, "source_id", "") == _sid),
-                None,
-            )
-            _snippet = ""
-            if _best_chunk:
-                _ct = getattr(_best_chunk, "text", "")
-                _snippet = f": {_ct[:150].strip()}" if _ct else ""
-            # Build the [LAW] finding with a citation tag
-            _instruments = ", ".join(law_pack.instruments_found[:3]) if law_pack.instruments_found else _title
+            # Find relevant chunks for this source
+            _src_chunks = [c for c in _lp_chunks if getattr(c, "source_id", "") == _sid]
+            if not _src_chunks:
+                continue
+            # Extract the most legally relevant snippet (prefer article text)
+            _best = _src_chunks[0]
+            for _ch in _src_chunks:
+                _ct = getattr(_ch, "text", "").lower()
+                if "article" in _ct or "shall" in _ct or "obligation" in _ct:
+                    _best = _ch
+                    break
+            _snippet_text = getattr(_best, "text", "")[:200].strip()
             key_findings.append(
-                f"[LAW] {_instruments} applies to this scenario{_snippet} [{_sid}]"
+                f"[LAW] Under {_title or _instruments_str}: \"{_snippet_text}\" [{_sid}]"
             )
 
     # Build key findings from top conflict assessments

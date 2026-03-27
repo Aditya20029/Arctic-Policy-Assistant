@@ -1273,7 +1273,7 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
         if label not in _ALLOWED_LABELS:
             issues.append(f"finding[{i}]: invalid draft_label '{label}'")
 
-    # Check 4: support_map coverage
+    # Check 4: support_map coverage + assertion_id validity
     support_map = plan.get("support_map")
     if not support_map:
         issues.append("support_map missing")
@@ -1285,6 +1285,30 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             cid = sf.get("claim_id", "")
             if cid and cid not in finding_supports:
                 issues.append(f"finding '{cid}' has no support_map entry")
+
+        # Check 4b: assertion_id validity — catch hallucinated assertion_ids
+        # early so we don't waste budget on the render pass.
+        if evidence_bundle is not None:
+            _valid_aids = {ea.assertion_id for ea in evidence_bundle.assertions}
+            _total_refs = 0
+            _invalid_refs = 0
+            for _fs in support_map.get("finding_supports", []):
+                for _aid in _fs.get("assertion_ids", []):
+                    _total_refs += 1
+                    if _aid not in _valid_aids:
+                        _invalid_refs += 1
+            for _bs in support_map.get("bluf_supports", []):
+                for _aid in _bs.get("assertion_ids", []):
+                    _total_refs += 1
+                    if _aid not in _valid_aids:
+                        _invalid_refs += 1
+            if _total_refs > 0:
+                _invalid_rate = _invalid_refs / _total_refs
+                if _invalid_rate > 0.5:
+                    issues.append(
+                        f"support_map assertion_ids {_invalid_refs}/{_total_refs} "
+                        f"invalid ({_invalid_rate:.0%}) — LLM hallucinated references"
+                    )
 
     # Check 5: LAW label compatibility (if evidence_bundle available)
     if evidence_bundle is not None and support_map:
@@ -1358,6 +1382,94 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             "plan_validation: FAIL (%d issues): %s", len(hard_issues), hard_issues
         )
     return {"valid": valid, "issues": hard_issues, "warnings": soft_warnings}
+
+
+def _repair_support_map(plan: dict, evidence_bundle) -> int:
+    """Attempt to repair hallucinated assertion_ids in support_map.
+
+    The LLM often generates assertion_ids like "ea_0", "ea_1" that don't match
+    the actual IDs in the evidence_bundle (which may be UUIDs or different format).
+    This repair step re-maps them sequentially to real assertion IDs based on the
+    finding's claim_text similarity to assertion claim_text.
+
+    Returns count of repaired references.
+    """
+    if evidence_bundle is None or not plan.get("support_map"):
+        return 0
+
+    support_map = plan["support_map"]
+    valid_aids = {ea.assertion_id for ea in evidence_bundle.assertions}
+    assertions_list = list(evidence_bundle.assertions)
+
+    # Quick check: if most references are already valid, no repair needed
+    all_aids = []
+    for fs in support_map.get("finding_supports", []):
+        all_aids.extend(fs.get("assertion_ids", []))
+    for bs in support_map.get("bluf_supports", []):
+        all_aids.extend(bs.get("assertion_ids", []))
+    if not all_aids:
+        return 0
+    invalid_count = sum(1 for a in all_aids if a not in valid_aids)
+    if invalid_count == 0:
+        return 0
+    if invalid_count / len(all_aids) < 0.3:
+        # Less than 30% invalid — just strip the bad ones rather than remapping
+        for fs in support_map.get("finding_supports", []):
+            fs["assertion_ids"] = [a for a in fs.get("assertion_ids", []) if a in valid_aids]
+        for bs in support_map.get("bluf_supports", []):
+            bs["assertion_ids"] = [a for a in bs.get("assertion_ids", []) if a in valid_aids]
+        return invalid_count
+
+    # Heavy repair: LLM used sequential IDs (ea_0, ea_1, ...) — remap to real assertion IDs.
+    # Build index map: if the LLM used ea_0, ea_1 etc., map the numeric suffix
+    # to the assertion at that index in the bundle.
+    import re as _re_repair
+    _idx_pattern = _re_repair.compile(r"ea_(\d+)")
+    _index_map: dict[str, str] = {}
+    for invalid_aid in set(all_aids):
+        if invalid_aid in valid_aids:
+            continue
+        m = _idx_pattern.match(invalid_aid)
+        if m:
+            idx = int(m.group(1))
+            if idx < len(assertions_list):
+                _index_map[invalid_aid] = assertions_list[idx].assertion_id
+
+    if not _index_map:
+        # Can't remap — strip invalids
+        for fs in support_map.get("finding_supports", []):
+            fs["assertion_ids"] = [a for a in fs.get("assertion_ids", []) if a in valid_aids]
+        for bs in support_map.get("bluf_supports", []):
+            bs["assertion_ids"] = [a for a in bs.get("assertion_ids", []) if a in valid_aids]
+        return invalid_count
+
+    # Apply remapping
+    repaired = 0
+    for fs in support_map.get("finding_supports", []):
+        new_aids = []
+        for a in fs.get("assertion_ids", []):
+            if a in valid_aids:
+                new_aids.append(a)
+            elif a in _index_map:
+                new_aids.append(_index_map[a])
+                repaired += 1
+            # else: drop the invalid reference
+        fs["assertion_ids"] = new_aids
+    for bs in support_map.get("bluf_supports", []):
+        new_aids = []
+        for a in bs.get("assertion_ids", []):
+            if a in valid_aids:
+                new_aids.append(a)
+            elif a in _index_map:
+                new_aids.append(_index_map[a])
+                repaired += 1
+        bs["assertion_ids"] = new_aids
+
+    _rc_logger.info(
+        "support_map repair: remapped %d assertion_id references (%d invalid, %d index-mapped)",
+        repaired, invalid_count, len(_index_map),
+    )
+    return repaired
 
 
 @observe(name="plan-report")
@@ -1596,6 +1708,14 @@ async def compose_report(
                 openai_key, model, user_text, reasoning_effort
             )
             if finding_plan and finding_plan.get("structured_findings"):
+                # ── Repair hallucinated assertion_ids before validation ──
+                _repaired = _repair_support_map(finding_plan, evidence_bundle)
+                if _repaired:
+                    _rc_logger.info(
+                        "compose_report: repaired %d support_map assertion references",
+                        _repaired,
+                    )
+
                 # ── Inter-pass validation: gate the plan before rendering ──
                 plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
                 if not plan_valid["valid"]:

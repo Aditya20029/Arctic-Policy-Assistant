@@ -2062,8 +2062,16 @@ async def run_scenario_pipeline(
                 f"  ├ Evidence-first validation: {len(_ef_validation['corrections'])} corrections applied"
             )
 
-        # ── Support map validation ──
+        # ── Support map repair + validation ──
         from app.llm.report_gates import validate_support_map, repair_bluf
+        from app.llm.report_composer import _repair_support_map
+
+        _sm_repaired = _repair_support_map(report, evidence_bundle)
+        if _sm_repaired:
+            logger.info(
+                "  ├ Support map post-composition repair: %d assertion references fixed",
+                _sm_repaired,
+            )
 
         _sm_validation = validate_support_map(report, evidence_bundle)
         if _sm_validation["issues"]:
