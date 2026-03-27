@@ -119,6 +119,108 @@ export default function TechnicalDetailsTab() {
       <QualityIndicators data={data} idx={0.5} />
       <ConfidenceDecomposition data={data.confidence_decomposition} idx={0.6} />
 
+      {/* Evidence Authority Breakdown */}
+      {data.defensibility_scorecard?.authority_mix && (
+        <ReportCard title="EVIDENCE AUTHORITY BREAKDOWN" idx={0.7} accentBorder="var(--accent)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            <p className="text-[10px] text-[var(--dim)]">How much of the analysis rests on binding law vs secondary analysis</p>
+            {(() => {
+              const mix = data.defensibility_scorecard.authority_mix;
+              const total = (mix.tier1 || 0) + (mix.tier2 || 0) + (mix.tier3 || 0);
+              if (total === 0) return <p className="text-xs text-[var(--muted)]">No authority data</p>;
+              const tiers = [
+                { label: "Tier 1A — Binding (treaties, statutes)", count: mix.tier1a || 0, color: "#22C55E" },
+                { label: "Tier 1B — Official (policy, doctrine)", count: mix.tier1b || 0, color: "#3B82F6" },
+                { label: "Tier 2 — Trusted secondary", count: mix.tier2 || 0, color: "#F59E0B" },
+                { label: "Tier 3 — General analysis", count: mix.tier3 || 0, color: "#6B7280" },
+              ];
+              return (
+                <>
+                  <div className="flex h-4 w-full overflow-hidden rounded-full bg-[var(--surface2)]">
+                    {tiers.map((t) => t.count > 0 && (
+                      <div key={t.label} style={{ width: `${(t.count / total) * 100}%`, background: t.color }} className="h-full transition-all duration-500" title={`${t.label}: ${t.count}`} />
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-[10px]">
+                    {tiers.map((t) => (
+                      <div key={t.label} className="flex items-center gap-1.5">
+                        <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />
+                        <span className="text-[var(--muted)]">{t.label}: <span className="font-bold text-[var(--text)]">{t.count}</span> ({Math.round((t.count / total) * 100)}%)</span>
+                      </div>
+                    ))}
+                  </div>
+                  {data.defensibility_scorecard.source_perspective_mix && (
+                    <div className="flex flex-wrap gap-2 text-[9px] mt-1">
+                      {Object.entries(data.defensibility_scorecard.source_perspective_mix).map(([k, v]) => (
+                        <span key={k} className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">
+                          {k.replaceAll("_", " ")}: {v as number}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* Policy Timeline */}
+      {data.policy_timelines && Object.keys(data.policy_timelines).length > 0 && (
+        <ReportCard title="POLICY TIMELINE" idx={0.8} accentBorder="var(--cyan)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-4">
+            <p className="text-[10px] text-[var(--dim)]">Policy evolution per country — current vs historical/superseded documents</p>
+            {Object.entries(data.policy_timelines).map(([country, timeline]) => {
+              const tl = timeline as { entries?: Array<{ source_id: string; title: string; published_year?: number; policy_state: string; is_current: boolean; domain: string; superseded_by?: string }>; has_supersession?: boolean; staleness_warnings?: string[] };
+              if (!tl.entries || tl.entries.length === 0) return (
+                <div key={country} className="rounded-lg border border-[var(--border-color)]/50 bg-[var(--surface2)] p-3">
+                  <p className="text-xs font-bold text-[var(--text)]">{country}</p>
+                  <p className="text-[10px] text-[var(--dim)] mt-1">No policy timeline data available</p>
+                </div>
+              );
+              const current = tl.entries.filter((e) => e.is_current);
+              const historical = tl.entries.filter((e) => !e.is_current);
+              return (
+                <div key={country} className="rounded-xl border border-[var(--border-color)]/60 bg-[var(--surface)]/70 p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-bold text-[var(--text)]">{country}</p>
+                    <div className="flex gap-1.5 text-[9px]">
+                      <span className="rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[#22C55E] font-semibold">{current.length} current</span>
+                      {historical.length > 0 && <span className="rounded bg-[var(--yellow)]/15 px-1.5 py-0.5 text-[var(--yellow)] font-semibold">{historical.length} historical</span>}
+                      {tl.has_supersession && <span className="rounded bg-[var(--red)]/15 px-1.5 py-0.5 text-[var(--red)] font-semibold">supersessions</span>}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    {current.slice(0, 5).map((e, i) => (
+                      <div key={`${e.source_id}-${i}`} className="flex items-center gap-2 text-[10px]">
+                        <span className="h-2 w-2 rounded-full bg-[#22C55E] flex-shrink-0" />
+                        <span className="text-[var(--text)] flex-1 truncate">{e.title || e.source_id}</span>
+                        {e.published_year && <span className="text-[var(--dim)] flex-shrink-0">{e.published_year}</span>}
+                        <span className="rounded bg-[var(--surface2)] px-1 py-0.5 text-[8px] text-[var(--dim)]">{e.domain}</span>
+                      </div>
+                    ))}
+                    {current.length > 5 && <p className="text-[9px] text-[var(--dim)]">+{current.length - 5} more current</p>}
+                    {historical.map((e, i) => (
+                      <div key={`${e.source_id}-h-${i}`} className="flex items-center gap-2 text-[10px] opacity-60">
+                        <span className="h-2 w-2 rounded-full bg-[var(--yellow)] flex-shrink-0" />
+                        <span className="text-[var(--muted)] flex-1 truncate line-through">{e.title || e.source_id}</span>
+                        {e.published_year && <span className="text-[var(--dim)] flex-shrink-0">{e.published_year}</span>}
+                        {e.superseded_by && <span className="text-[8px] text-[var(--red)]">superseded</span>}
+                      </div>
+                    ))}
+                  </div>
+                  {tl.staleness_warnings && tl.staleness_warnings.length > 0 && (
+                    <div className="mt-2 text-[9px] text-[var(--yellow)]">
+                      {tl.staleness_warnings.slice(0, 2).map((w, i) => <p key={i}>{w}</p>)}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </ReportCard>
+      )}
+
       {/* Key Findings */}
       {data.key_findings && data.key_findings.length > 0 && (
         <ReportCard title="KEY FINDINGS" idx={2} copyKey="key_findings" data={data} citeTitleMap={citeTitleMap}>

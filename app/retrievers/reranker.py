@@ -237,6 +237,13 @@ def _build_rerank_prompt(
             "Chunks from official government or treaty sources should receive a slight "
             "scoring preference over media commentary or opinion pieces when relevance is similar."
         )
+    # Always add a mild recency tiebreaker (does not override relevance)
+    prompt += (
+        "\n\nRECENCY TIEBREAKER: When two chunks are equally relevant, prefer "
+        "the more recent one. Treaty text and statute provisions are exempt — "
+        "their age does not reduce their relevance. But for policy statements, "
+        "news, and analytical pieces, newer is better when relevance is similar."
+    )
     return prompt
 
 

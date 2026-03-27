@@ -1085,6 +1085,60 @@ async def run_scenario_pipeline(
         )
         logger.info(f"  ├ Eval breakdown: {_eval_breakdown}")
 
+    # ── Post-hoc calibration remap ──
+    # Apply the isotonic calibration curve (derived from 100-scenario empirical
+    # baseline) to raw LLM confidences.  This corrects systematic under/over-
+    # confidence so the numeric value better matches actual positive-verdict rate.
+    # Applied AFTER filtering (so threshold checks use raw values) but BEFORE
+    # composition (so the report shows calibrated confidence).
+    from app.analysis.calibration_eval import calibrate_confidence
+
+    for a in relevant_assessments:
+        raw_conf = a.get("confidence", 0)
+        if raw_conf > 0:
+            a["raw_confidence"] = raw_conf
+            a["confidence"] = round(calibrate_confidence(raw_conf), 4)
+
+    # ── Minimum assessment floor per country ──
+    # In bilateral scenarios, ensure each detected country has at least 2
+    # relevant assessments.  If a country has fewer (typically because all
+    # its objectives were marked NOT_RELEVANT), add INSUFFICIENT_EVIDENCE
+    # placeholders so the report acknowledges the country's interests.
+    _MIN_ASSESSMENTS_PER_COUNTRY = 2
+    _assessed_countries = {}
+    for a in relevant_assessments:
+        c = a.get("country", "")
+        _assessed_countries[c] = _assessed_countries.get(c, 0) + 1
+    for c in countries:
+        if _assessed_countries.get(c, 0) < _MIN_ASSESSMENTS_PER_COUNTRY:
+            _deficit = _MIN_ASSESSMENTS_PER_COUNTRY - _assessed_countries.get(c, 0)
+            logger.info(
+                "  ├ Assessment floor: %s has %d relevant assessments (min %d) — "
+                "adding %d INSUFFICIENT_EVIDENCE placeholder(s)",
+                c, _assessed_countries.get(c, 0), _MIN_ASSESSMENTS_PER_COUNTRY, _deficit,
+            )
+            for _i in range(_deficit):
+                _placeholder = {
+                    "objective_id": f"FLOOR-{c}-{_i}",
+                    "country": c,
+                    "agency": "(affected party)",
+                    "objective_text": f"{c}'s interests as an affected party in this scenario.",
+                    "verdict": "INSUFFICIENT_EVIDENCE",
+                    "confidence": 0.3,
+                    "evidence_quote": "",
+                    "citations": [],
+                    "reasoning": f"[GAP] {c} is an affected party but no specific policy objectives "
+                    f"were evaluated as relevant. Further evidence on {c}'s position is needed.",
+                    "confidence_label": "Low",
+                    "confidence_drivers": {
+                        "label": "Low", "strength": "Weak", "authority": False,
+                        "agreement": "Low", "freshness": "Aging", "coverage": False,
+                        "tooltip": f"No specific {c} objectives evaluated — placeholder for bilateral coverage."
+                    },
+                }
+                relevant_assessments.append(_placeholder)
+                all_assessments.append(_placeholder)
+
     await save_checkpoint(
         run_id,
         "evaluated",

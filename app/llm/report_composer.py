@@ -645,8 +645,15 @@ def _build_evidence_first_input(
                 if ea.assertion_mode == "quoted_proposition"
                 else "paraphrase OK"
             )
+            # Extract article references from assertion text and spans
+            import re as _re_lc
+            _article_refs = set()
+            for _text in [ea.assertion_text] + [s.get("text", "") for s in ea.evidence_spans]:
+                for m in _re_lc.finditer(r"Art(?:icle)?\.?\s*\d+", _text, _re_lc.IGNORECASE):
+                    _article_refs.add(m.group().strip())
+            _article_str = f" | articles={', '.join(sorted(_article_refs))}" if _article_refs else ""
             parts.append(
-                f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
+                f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording}{_article_str} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
             )
             parts.append(f"    → {safe_truncate(ea.assertion_text, 200)}")
         parts.append("")
@@ -935,6 +942,9 @@ WARRANTED [LAW] USAGE (IMPORTANT — do not avoid LAW out of excessive caution):
 - [LAW] is appropriate for: treaty provisions, statutory requirements, regulatory
   obligations, legal permissions, jurisdictional boundaries, and rights/duties under
   international or domestic law — when backed by LAW-eligible assertions.
+- When a LAW CANDIDATE includes article references (e.g., "articles=Art. 234, Art. 87"),
+  include the specific article number in the [LAW] finding text (e.g., "[LAW] Under
+  UNCLOS Art. 234, coastal states may adopt laws for ice-covered areas [source_id]").
 - Prefer [LAW] over [FACT] when the claim IS a legal rule or legal constraint directly
   supported by a LAW-eligible assertion. [FACT] is for non-legal verifiable claims.
 - If LAW-ELIGIBLE ASSERTIONS or LAW CANDIDATES are present and directly answer the

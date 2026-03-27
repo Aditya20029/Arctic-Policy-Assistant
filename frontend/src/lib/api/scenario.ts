@@ -427,6 +427,16 @@ export interface ScenarioResult {
   confidence_decomposition?: ConfidenceDecompositionData;
   policy_timelines?: Record<string, PolicyTimeline>;
   policy_attribution_summary?: PolicyAttributionSummary[];
+  defensibility_scorecard?: {
+    authority_mix?: { tier1?: number; tier2?: number; tier3?: number; tier1a?: number; tier1b?: number };
+    source_perspective_mix?: Record<string, number>;
+    primary_authority_present?: boolean;
+    has_official_primary?: boolean;
+    law_findings_before?: number;
+    law_findings_after?: number;
+    law_tag_downgrades?: number;
+    [key: string]: unknown;
+  };
 }
 
 export interface HealthResponse {
