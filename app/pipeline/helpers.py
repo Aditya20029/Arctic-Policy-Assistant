@@ -813,37 +813,71 @@ def prepare_objectives_by_country(
     # lightweight objectives from the parsed actions so the evaluator
     # still covers that actor's role in the scenario.
     _MIN_OBJECTIVES_PER_COUNTRY = 3
-    _action_countries = set()
+    from app.config.normalization import normalize_country as _norm_country, COUNTRY_NORMALIZATION
+
+    # Collect ALL countries mentioned in actions — as actor, target, or location
+    _action_countries: set[str] = set()
     for act in (actions or []):
-        _actor = (act.get("actor") or "").strip()
-        if _actor:
-            from app.config.normalization import normalize_country
-            _nc = normalize_country(_actor)
+        for _field in ("actor", "target", "location"):
+            _val = (act.get(_field) or "").strip()
+            if not _val:
+                continue
+            # Try to normalize the whole field (e.g., "Spain", "Norway")
+            _nc = _norm_country(_val)
             if _nc:
                 _action_countries.add(_nc)
+                continue
+            # Try to find a country name within the field text
+            # (e.g., "Spanish fishing vessel" → Spain, "Norway's continental shelf" → Norway)
+            for _word in _val.replace("'s", "").replace("'s", "").split():
+                _nc = _norm_country(_word)
+                if _nc:
+                    _action_countries.add(_nc)
 
     for _ac in _action_countries:
         existing = by_country.get(_ac, [])
         if len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
             continue
-        # Build objectives from actions where this country is the actor
+        # Build objectives from actions where this country appears (as actor, target, or location)
         _synth_count = 0
         for act in (actions or []):
+            # Check if this country appears anywhere in the action
+            _act_text_combined = " ".join(
+                str(act.get(f) or "") for f in ("actor", "action", "target", "location", "domain")
+            ).lower()
+            if _ac.lower() not in _act_text_combined:
+                # Also check demonyms (e.g., "Spanish" for Spain)
+                _demonyms = [k for k, v in COUNTRY_NORMALIZATION.items() if v == _ac]
+                if not any(d in _act_text_combined for d in _demonyms):
+                    continue
+
             _actor = (act.get("actor") or "").strip()
-            from app.config.normalization import normalize_country as _nc2
-            if _nc2(_actor) != _ac:
-                continue
             _action_text = act.get("action") or act.get("description") or ""
             _target = act.get("target") or ""
             _domain = act.get("domain") or "general"
             _location = act.get("location") or ""
             if not _action_text:
                 continue
-            _obj_text = (
-                f"{_ac}'s action: {_action_text}"
-                + (f" targeting {_target}" if _target else "")
-                + (f" in {_location}" if _location else "")
-            )
+
+            # Determine the country's role in this action
+            _actor_nc = _norm_country(_actor)
+            if _actor_nc == _ac:
+                _role = "action"
+                _obj_text = (
+                    f"{_ac}'s action: {_action_text}"
+                    + (f" targeting {_target}" if _target else "")
+                    + (f" in {_location}" if _location else "")
+                )
+            else:
+                _role = "affected_party"
+                _obj_text = (
+                    f"{_ac}'s interests as affected party: {_actor or 'Another state'} "
+                    f"{_action_text}"
+                    + (f" targeting {_target}" if _target else "")
+                    + (f" in {_location}" if _location else "")
+                    + f". Evaluate {_ac}'s legal rights and potential responses."
+                )
+
             _obj_id = f"SYNTH-{_ac[:2].upper()}-{hash(_obj_text) & 0xFFFF:04x}"
             # Don't duplicate if similar text already exists
             if any(_action_text.lower()[:40] in e.get("objective_text", "").lower() for e in existing):

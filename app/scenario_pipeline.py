@@ -2124,13 +2124,32 @@ async def run_scenario_pipeline(
             _ef_fallback = True
             _ef_fallback_stage = f"support_map_validation:coverage={_sm_validation['coverage_ratio']:.2f}"
 
-        # ── Post-validation fallback: if EF validation failed, re-compose classic ──
+        # ── Post-validation fallback: if EF validation failed ──
+        # Strategy: keep the EF-composed report content (findings, prose) but
+        # strip the broken support_map.  Re-composing classic wastes budget and
+        # often also times out, producing a worse deterministic fallback.
+        # Only re-compose if the EF report itself is degenerate (no findings).
         if _ef_fallback:
-            logger.warning(
-                f"  ├ EF validation fallback ({_ef_fallback_stage}) — re-composing with classic path"
+            _ef_has_content = bool(
+                report.get("key_findings")
+                and report.get("executive_summary")
+                and not report.get("_composition_failed")
             )
-            report = await _run_compose(ef_bundle=None)
-            _apply_summary_repair(report, scenario_text, actions)
+            if _ef_has_content:
+                logger.info(
+                    "  ├ EF validation fallback (%s) — keeping EF report content, stripping broken support_map",
+                    _ef_fallback_stage,
+                )
+                report.pop("support_map", None)
+                report["_composition_mode"] = "evidence_first_degraded"
+                report["_support_map_stripped"] = True
+                _apply_summary_repair(report, scenario_text, actions)
+            else:
+                logger.warning(
+                    f"  ├ EF validation fallback ({_ef_fallback_stage}) — EF report degenerate, re-composing classic"
+                )
+                report = await _run_compose(ef_bundle=None)
+                _apply_summary_repair(report, scenario_text, actions)
             evidence_bundle = None  # prevent EF artifacts in response
 
         if not _ef_fallback:
