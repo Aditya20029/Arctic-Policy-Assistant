@@ -161,7 +161,7 @@ async def test_synthesis_caps_total_chunks_even_when_tier1_exceeds_budget(monkey
         time_budget_s=40.0,
     )
 
-    assert seen_chunk_count["value"] == 36
-    assert bundle.diagnostics["total_chunks"] == 36
-    assert bundle.diagnostics["extraction_cluster_cap"] == 5
-    assert bundle.diagnostics["cluster_chunk_cap"] == 8
+    assert seen_chunk_count["value"] == 45
+    assert bundle.diagnostics["total_chunks"] == 45
+    assert bundle.diagnostics["extraction_cluster_cap"] == 6
+    assert bundle.diagnostics["cluster_chunk_cap"] == 10

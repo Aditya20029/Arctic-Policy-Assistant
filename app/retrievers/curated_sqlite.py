@@ -157,8 +157,13 @@ def _apply_retrieval_policies(
     diag["authority_multiplier_examples"] = mult_examples
     diag["authority_floor_dropped"] = mult_floor_dropped
 
-    # 6. Freshness scoring (recency-intent queries only)
-    if apply_freshness and _qp._RECENCY_QUERY_SIGNALS.search(query):
+    # 6. Freshness scoring — always apply a mild recency signal.
+    # For recency-intent queries the weights are stronger (via _FRESHNESS_WEIGHTS).
+    # For general queries use a gentler curve so newer sources get a soft
+    # advantage over very stale ones without dominating the ranking.
+    _is_recency_query = bool(_qp._RECENCY_QUERY_SIGNALS.search(query))
+    _GENTLE_FRESHNESS = {"current": 1.0, "aging": 0.95, "stale": 0.80, "outdated": 0.65, "unknown": 0.90}
+    if apply_freshness:
         try:
             _src_ids = {e["source_id"] for e in merged.values()}
             if _src_ids:
@@ -189,7 +194,8 @@ def _apply_retrieval_policies(
                             tier = "unknown"
                     else:
                         tier = "unknown"
-                    weight = _qp._FRESHNESS_WEIGHTS.get(tier, 0.75)
+                    _fw = _qp._FRESHNESS_WEIGHTS if _is_recency_query else _GENTLE_FRESHNESS
+                    weight = _fw.get(tier, 0.75)
                     if (doc_type or "") in _qp._FRESHNESS_FOUNDATIONAL_TYPES:
                         weight = max(weight, 0.70)
                     weight = max(weight, _qp._FRESHNESS_FLOOR)

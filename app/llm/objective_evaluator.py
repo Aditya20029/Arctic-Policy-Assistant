@@ -134,7 +134,7 @@ Verdicts:
 - SATISFIED: Action meets one of the 3 causal link criteria above AND directly advances this objective. The connection must be specific, concrete, and traceable to a named action or legal mechanism. Requires evidence_quote + citations.
 - CONSISTENT_WITH: Action is aligned with this objective's direction but the causal link is indirect — e.g., the action broadly supports the policy area without explicitly fulfilling the objective. Use this instead of SATISFIED when the connection requires inference. Requires evidence_quote + citations.
 - CONFLICT: Action meets one of the 3 causal link criteria above AND contradicts or undermines this objective under applicable law or treaty obligations, OR demonstrably undermines the policy goal. Requires evidence_quote + citations.
-- NOT_RELEVANT: None of the 3 causal link criteria are met, OR the connection is only thematic/tangential. Use this liberally for objectives from agencies not directly involved in the scenario.
+- NOT_RELEVANT: None of the 3 causal link criteria are met, OR the connection is only thematic/tangential. Use this for objectives with no causal link to the scenario — but remember that in bilateral or multilateral scenarios, BOTH the acting country AND the affected country's objectives can be causally linked (e.g., Norway's maritime sovereignty objectives are directly relevant when Russia transits near Norwegian waters).
 - INSUFFICIENT_EVIDENCE: One of the causal link criteria IS met but evidence is ambiguous, conflicting, or insufficient to determine the direction of impact. Use this when you cannot determine whether the action SATISFIES or CONFLICTS. Empty quote.
 
 Decision hierarchy when in doubt:
@@ -149,7 +149,7 @@ Procedural Rights: If an objective requires consultation, notification, or appro
 Strictness rules:
 - Only mark SATISFIED/CONFLICT when at least one of the 3 causal link criteria is met.
 - Thematic overlap alone is NOT enough. Example: a shipping emissions scenario does NOT conflict with fisheries objectives just because both involve the ocean.
-- An agency from a country NOT directly involved in the scenario action should almost always be NOT_RELEVANT unless the scenario explicitly names that country.
+- An agency from a country NOT mentioned anywhere in the scenario (neither as actor nor as affected party) should almost always be NOT_RELEVANT. However, if the scenario's actions occur near, within, or affecting a country's territory, waters, or legal jurisdiction, that country IS an affected party and its objectives ARE relevant — evaluate them for SATISFIED, CONFLICT, or CONSISTENT_WITH.
 - Do NOT invoke LOAC for peacetime scenarios: ADIZ intercepts, FONOPs, fisheries enforcement, scientific research disputes. Only invoke LOAC if the scenario explicitly involves armed hostilities.
 
 Format rules:
@@ -159,9 +159,10 @@ Format rules:
 - confidence calibration:
   0.9-1.0: Multiple independent sources explicitly confirm; objective directly named in scenario action.
   0.7-0.8: 1-2 sources support verdict; scenario action matches objective domain; minor inferences needed.
-  0.5-0.6: Evidence is suggestive but ambiguous; objective is related but not directly named.
+  0.5-0.6: Single source supports verdict with moderate relevance; objective is related to the scenario domain but causal link requires some inference.
   0.3-0.4: Weak evidence or significant inferences required; verdict is speculative.
   Below 0.3: Use INSUFFICIENT_EVIDENCE instead of SATISFIED/CONFLICT.
+  NOTE: If the evidence clearly supports the verdict but comes from secondary sources only, do NOT lower confidence below 0.6 — secondary source quality is handled separately by the system.
 - reasoning: ONE sentence explaining the specific causal link between the action and the objective.
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.
@@ -540,10 +541,14 @@ async def evaluate_objectives(
                 has_primary_cite = True
                 break
         if not has_primary_cite:
-            # Secondary-only evidence: reduce confidence by 0.08
-            v["confidence"] = max(0.35, v["confidence"] - 0.08)
+            # Secondary-only evidence: reduce confidence by 0.04
+            # (was 0.08 — reduced because triple-stacking with LLM
+            # conservatism and attribution caps caused systematic
+            # underconfidence; ECE 0.37-0.43 with 100% accuracy in
+            # the 0.5-0.6 bin)
+            v["confidence"] = max(0.35, v["confidence"] - 0.04)
             if "[Secondary only]" not in v.get("reasoning", ""):
-                v["reasoning"] = v["reasoning"] + " [Secondary only: -0.08 confidence]"
+                v["reasoning"] = v["reasoning"] + " [Secondary only: -0.04 confidence]"
 
     # Fill in INSUFFICIENT_EVIDENCE for any objectives the LLM didn't return
     missing_obj_ids = set(obj_map.keys()) - assessed_obj_ids

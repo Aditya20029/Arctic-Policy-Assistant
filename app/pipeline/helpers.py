@@ -1180,6 +1180,8 @@ def collect_cited_sources(
     structured_conflicts,
     pack,
     *,
+    evidence_bundle=None,
+    claim_groundings: list | None = None,
     _prefetched_rows: list[dict] | None = None,
 ):
     """Collect all cited source_ids and render citation details.
@@ -1191,6 +1193,10 @@ def collect_cited_sources(
 
     If _prefetched_rows is provided, uses those instead of hitting the DB.
     """
+    # Regex to extract inline [source_id] patterns from narrative text.
+    # Matches patterns like [C36a839e825], [La4b9...], [W1f...].
+    _inline_cite_re = re.compile(r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]")
+
     raw_cited: set[str] = set()
     for a in relevant_assessments:
         raw_cited.update(a.get("citations", []))
@@ -1200,6 +1206,59 @@ def collect_cited_sources(
         raw_cited.update(entry.get("citations", []))
     for cf in structured_conflicts:
         raw_cited.update(cf.citations)
+
+    # ── Extract inline citations from narrative fields ──
+    # key_findings, bluf, executive_summary, recommended_actions,
+    # authorities_and_constraints, and legal_caveats may contain
+    # [source_id] references injected by the composer or deterministic
+    # law-finding enrichment.  Without this extraction, law_pack sources
+    # cited only in these fields would be absent from citation_details.
+    def _extract_inline(text: str) -> None:
+        for m in _inline_cite_re.finditer(text):
+            raw_cited.add(m.group(1))
+
+    for finding in report.get("key_findings", []):
+        if isinstance(finding, str):
+            _extract_inline(finding)
+    for field in ("bluf", "executive_summary"):
+        val = report.get(field)
+        if isinstance(val, str):
+            _extract_inline(val)
+    for caveat in report.get("legal_caveats", []):
+        if isinstance(caveat, str):
+            _extract_inline(caveat)
+    for action in report.get("recommended_actions", []):
+        if isinstance(action, dict):
+            for k in ("action", "legal_basis", "considerations"):
+                v = action.get(k)
+                if isinstance(v, str):
+                    _extract_inline(v)
+        elif isinstance(action, str):
+            _extract_inline(action)
+    for auth in report.get("authorities_and_constraints", []):
+        if isinstance(auth, dict):
+            for k in ("authority", "applies_because", "constraint"):
+                v = auth.get(k)
+                if isinstance(v, str):
+                    _extract_inline(v)
+        elif isinstance(auth, str):
+            _extract_inline(auth)
+
+    # ── Extract source_ids from evidence_assertions and claim_groundings ──
+    # These contain the actual evidence spans backing structured findings.
+    # Without this, sources used only as evidence backing (not inline-cited
+    # in prose) would be absent from citation_details.
+    if evidence_bundle is not None:
+        for assertion in evidence_bundle.assertions:
+            for span in assertion.evidence_spans:
+                if hasattr(span, "source_id") and span.source_id:
+                    raw_cited.add(span.source_id)
+    for cg in claim_groundings or []:
+        sid = getattr(cg, "source_id", None) or (
+            cg.get("source_id") if isinstance(cg, dict) else None
+        )
+        if sid:
+            raw_cited.add(sid)
 
     # Build chunk_id → source_id mapping for normalisation
     chunk_to_source: dict[str, str] = {}

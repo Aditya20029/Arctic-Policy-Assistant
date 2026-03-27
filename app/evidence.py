@@ -508,10 +508,15 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
             assertion.assertion_mode = "near_paraphrase"
 
     # near_paraphrase strict demotion
+    # For Tier 1A (treaty/statute) sources, use a lower threshold (0.35)
+    # because treaty paraphrases are often condensed but still legally
+    # grounded.  Demoting them to "inference" strips LAW eligibility and
+    # prevents [LAW] findings from surviving downstream gates.
+    _np_threshold = 0.35 if assertion.best_authority_sub_tier == "1A" else 0.5
     if assertion.assertion_mode == "near_paraphrase":
-        if best_overlap < 0.5:
+        if best_overlap < _np_threshold:
             corrections.append(
-                f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < 0.5)"
+                f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < {_np_threshold})"
             )
             assertion.assertion_mode = "inference"
         elif best_overlap < 0.7:
@@ -529,8 +534,11 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     else:
         assertion.recompute_eligible_labels()
 
-    # For near_paraphrase with overlap 0.5-0.7, strip LAW even if rules would allow it
-    if assertion.assertion_mode == "near_paraphrase" and best_overlap < 0.7:
+    # For near_paraphrase with weak overlap, strip LAW — but preserve LAW
+    # for Tier 1A sources (treaty/statute text) where overlap ≥ 0.35,
+    # since condensed paraphrases of binding authority are still legally sound.
+    _law_strip_threshold = 0.35 if assertion.best_authority_sub_tier == "1A" else 0.7
+    if assertion.assertion_mode == "near_paraphrase" and best_overlap < _law_strip_threshold:
         if "LAW" in assertion.eligible_labels:
             assertion.eligible_labels = [
                 lab for lab in assertion.eligible_labels if lab != "LAW"

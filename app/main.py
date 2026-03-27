@@ -742,26 +742,28 @@ async def chat(req: ChatRequest):
     logger.info(f"▶ CHAT  q={question[:80]}...  web={req.use_web}")
 
     # ── Chat response cache (lightweight, in-memory) ──
-    _chat_cache_key = hashlib.sha256(
-        f"{question.lower()}:{req.use_web}:{','.join(sorted(req.country_filter or []))}".encode()
-    ).hexdigest()[:24]
-    _cached_chat = _chat_response_cache.get(_chat_cache_key)
-    if _cached_chat:
-        _age = time.time() - _cached_chat[0]
-        if _age < _CHAT_CACHE_TTL_S:
-            logger.info(
-                "  └ Chat cache HIT  age=%.0fs  (%dms)",
-                _age,
-                round((time.time() - t_start) * 1000),
-            )
-            cached_resp = json.loads(_cached_chat[1])
-            cached_resp.setdefault("diagnostics", {})["cached"] = True
-            cached_resp["diagnostics"]["total_ms"] = round(
-                (time.time() - t_start) * 1000
-            )
-            return cached_resp
-        else:
-            del _chat_response_cache[_chat_cache_key]
+    # Chat cache DISABLED (re-enable when ready)
+    # _chat_cache_key = hashlib.sha256(
+    #     f"{question.lower()}:{req.use_web}:{','.join(sorted(req.country_filter or []))}".encode()
+    # ).hexdigest()[:24]
+    # _cached_chat = _chat_response_cache.get(_chat_cache_key)
+    # if _cached_chat:
+    #     _age = time.time() - _cached_chat[0]
+    #     if _age < _CHAT_CACHE_TTL_S:
+    #         logger.info(
+    #             "  └ Chat cache HIT  age=%.0fs  (%dms)",
+    #             _age,
+    #             round((time.time() - t_start) * 1000),
+    #         )
+    #         cached_resp = json.loads(_cached_chat[1])
+    #         cached_resp.setdefault("diagnostics", {})["cached"] = True
+    #         cached_resp["diagnostics"]["total_ms"] = round(
+    #             (time.time() - t_start) * 1000
+    #         )
+    #         return cached_resp
+    #     else:
+    #         del _chat_response_cache[_chat_cache_key]
+    _chat_cache_key = None  # cache disabled
 
     allowlist = load_allowlist_domains()
 
@@ -1562,15 +1564,15 @@ async def chat(req: ChatRequest):
         },
     }
 
-    # Cache successful responses
-    if draft.get("status") == "ok":
-        try:
-            _chat_resp_json = json.dumps(chat_response, default=str)
-            while len(_chat_response_cache) >= _CHAT_CACHE_MAX:
-                _chat_response_cache.popitem(last=False)
-            _chat_response_cache[_chat_cache_key] = (time.time(), _chat_resp_json)
-        except Exception:
-            pass  # cache store is best-effort
+    # Cache DISABLED (re-enable when ready)
+    # if draft.get("status") == "ok":
+    #     try:
+    #         _chat_resp_json = json.dumps(chat_response, default=str)
+    #         while len(_chat_response_cache) >= _CHAT_CACHE_MAX:
+    #             _chat_response_cache.popitem(last=False)
+    #         _chat_response_cache[_chat_cache_key] = (time.time(), _chat_resp_json)
+    #     except Exception:
+    #         pass  # cache store is best-effort
 
     return chat_response
 
@@ -2035,21 +2037,21 @@ async def scenario_analyze(req: ScenarioRequest):
 
     _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
 
-    # ── Stage 0: Check response cache (uses canonical cache key from cache_keys.py) ──
-    cached = response_cache.get(
-        scenario_text,
-        countries,
-        _use_web,
-        include_evidence=req.include_evidence,
-        risk_profile=getattr(req, "risk_profile", "balanced"),
-    )
-    if cached:
-        logger.info(
-            f"  └ Cache HIT — returning cached result  ({round((time.time() - t_start) * 1000)}ms)"
-        )
-        cached["diagnostics"]["cached"] = True
-        cached["diagnostics"]["total_ms"] = round((time.time() - t_start) * 1000)
-        return cached
+    # ── Stage 0: Response cache DISABLED (re-enable when ready) ──
+    # cached = response_cache.get(
+    #     scenario_text,
+    #     countries,
+    #     _use_web,
+    #     include_evidence=req.include_evidence,
+    #     risk_profile=getattr(req, "risk_profile", "balanced"),
+    # )
+    # if cached:
+    #     logger.info(
+    #         f"  └ Cache HIT — returning cached result  ({round((time.time() - t_start) * 1000)}ms)"
+    #     )
+    #     cached["diagnostics"]["cached"] = True
+    #     cached["diagnostics"]["total_ms"] = round((time.time() - t_start) * 1000)
+    #     return cached
 
     run_id = uuid.uuid4().hex[:16]
     parser_reasoning = parsed.get("_reasoning", [])

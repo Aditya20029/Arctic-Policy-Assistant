@@ -212,9 +212,9 @@ bluf (Bottom Line Up Front):
 EXACTLY 3 sentences. Not 2, not 4 — always 3. Structure:
 1. What happened and the core legal question it raises (one sentence).
 2. The provisional legal assessment — which side's position is stronger and why, stated conditionally if key facts are missing (one sentence).
-3. What the commander should do now — a concrete, actionable directive (e.g., "Monitor and document...", "Coordinate with...", "Avoid... until...") (one sentence).
+3. What the commander should do now — a concrete, actionable directive derived from the key findings (e.g., "Monitor and document...", "Coordinate with...", "Avoid... until...") (one sentence).
 DO NOT cram in diplomatic risk, operational constraints, recommended posture, AND legal triggers. Pick the essentials only.
-The third sentence MUST be an action directive, not another legal observation.
+The third sentence MUST be an action directive grounded in the evidence — it must follow logically from the legal/policy findings above it. Do NOT generate operational directives that go beyond what the evidence supports. If the evidence only supports monitoring, say "monitor"; do not add prosecution, enforcement, or escalation steps without evidence backing.
 
 executive_summary:
 Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
@@ -1135,9 +1135,9 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
                 issues.append(f"[LAW] finding '{cid}' has no LAW-eligible assertion")
 
     # Check 5b: Reverse LAW gate — if LAW-eligible assertions exist, at least
-    # one finding should be tagged [LAW].  Missing [LAW] when legal text is
-    # available means the plan is under-utilizing evidence.  This is a soft
-    # warning (doesn't block validation) but is logged for diagnostics.
+    # one finding MUST be tagged [LAW].  Missing [LAW] when legal text is
+    # available means the plan is under-utilizing evidence.  This is now a
+    # hard validation failure that triggers re-planning.
     if evidence_bundle is not None:
         has_law_eligible_assertions = any(
             "LAW" in set(ea.eligible_labels) for ea in evidence_bundle.assertions
@@ -1146,10 +1146,13 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
         if has_law_eligible_assertions and not has_law_finding:
             _rc_logger.warning(
                 "plan_validation: LAW-eligible assertions exist but no [LAW] finding — "
-                "plan may be under-utilizing legal evidence"
+                "triggering re-plan"
             )
-            # Soft issue — recorded but doesn't fail validation
-            issues.append("missing_law_finding_with_law_eligible_assertions")
+            issues.append(
+                "HARD: LAW-eligible assertions exist but no [LAW] finding produced. "
+                "At least one structured_finding must use draft_label='LAW' when "
+                "LAW-eligible evidence is available."
+            )
 
     # Check 6: bluf_sentences
     bluf = plan.get("bluf_sentences", [])

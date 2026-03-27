@@ -1186,8 +1186,8 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "instrument_boost": 1.5,  # 50% boost — instrument match critical
         "pre_gate_threshold": 0.025,  # slightly lower — legal text may be sparse
         "max_per_source": 4,  # legacy (unused after MVP #3, kept for compat)
-        "pre_rerank_max_per_src": 10,  # broad pool — treaties have many relevant articles
-        "post_rerank_max_per_src": 4,  # final diversity cap (treaty exception can raise to 5)
+        "pre_rerank_max_per_src": 6,  # was 10 — lowered to force source diversity (min ~5 unique sources in top-25)
+        "post_rerank_max_per_src": 3,  # was 4 — tighter to ensure 8+ unique sources in final evidence
         "lane_weight_bm25": 1.4,  # favor lexical for exact article text
         "lane_weight_vec": 0.9,  # de-emphasize semantic drift on legal provisions
         "sub_q_weight": 0.25,  # sub-queries less useful for precise provisions
@@ -1198,7 +1198,7 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "instrument_boost": 1.0,  # no instrument boost (cross-cutting)
         "pre_gate_threshold": 0.020,  # lower — comparison is inherently scattered
         "max_per_source": 3,  # legacy
-        "pre_rerank_max_per_src": 10,  # broad for cross-country evidence
+        "pre_rerank_max_per_src": 6,  # was 10 — lowered to prevent source clustering
         "post_rerank_max_per_src": 3,  # tight — source diversity critical for comparisons
         "lane_weight_bm25": 0.9,  # slightly lower lexical; country names still need BM25
         "lane_weight_vec": 1.3,  # favor semantic for cross-country matching
@@ -1210,8 +1210,8 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "instrument_boost": 1.3,  # standard
         "pre_gate_threshold": 0.035,  # higher — factual needs confident retrieval
         "max_per_source": 4,  # legacy
-        "pre_rerank_max_per_src": 8,  # moderate
-        "post_rerank_max_per_src": 4,
+        "pre_rerank_max_per_src": 5,  # was 8 — lowered for diversity
+        "post_rerank_max_per_src": 3,  # was 4
         "lane_weight_bm25": 1.1,  # slightly favor lexical for named entities/dates
         "lane_weight_vec": 1.1,  # balanced semantic
         "sub_q_weight": 0.35,  # standard sub-query weight
@@ -1222,8 +1222,8 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "instrument_boost": 1.3,  # standard
         "pre_gate_threshold": 0.030,  # standard
         "max_per_source": 4,  # legacy
-        "pre_rerank_max_per_src": 8,  # moderate
-        "post_rerank_max_per_src": 4,
+        "pre_rerank_max_per_src": 5,  # was 8 — lowered for diversity
+        "post_rerank_max_per_src": 3,  # was 4
         "lane_weight_bm25": 1.0,  # matches current global default
         "lane_weight_vec": 1.2,  # matches current global default
         "sub_q_weight": 0.35,  # matches current global default

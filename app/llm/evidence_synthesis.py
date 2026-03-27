@@ -193,9 +193,9 @@ Chunks are presented in authority-tier order. You MUST follow this selection pri
 5. For legal, jurisdictional, treaty, or navigation-rights claims: ground the assertion in treaty text, statute, regulation, or other Tier 1A authority if ANY is present. Do NOT draft a legal assertion from commentary or analysis when primary authority is available.
 
 ASSERTION MODES — assertions are NOT mini-conclusions:
-- quoted_proposition: Reproduces text almost verbatim from a source. Use when a chunk explicitly states the proposition. PREFER this mode when quoting from Tier 1A sources.
-- near_paraphrase: Closely restates what a source says. Must stay very close to original wording.
-- inference: Synthesizes across multiple sources. Label clearly. Only use when no single source states the proposition directly.
+- quoted_proposition: Reproduces text almost verbatim from a source. Use when a chunk explicitly states the proposition. PREFER this mode when quoting from Tier 1A sources. CRITICAL: If a single Tier 1A chunk contains treaty/statute text that directly states a legal rule (e.g., "States shall enjoy the right of innocent passage"), use quoted_proposition even if you reference additional context from other chunks.
+- near_paraphrase: Closely restates what a source says. Must stay very close to original wording. Use when a Tier 1A chunk states the proposition but you need to slightly condense or adapt it.
+- inference: Synthesizes across multiple sources to derive a NEW proposition not stated by any single source. ONLY use when NO single source states the proposition directly. Do NOT use inference for treaty provisions that are stated in a chunk — that is quoted_proposition or near_paraphrase.
 
 For each assertion:
 - assertion_text: What the evidence proves (one clear proposition)
@@ -227,9 +227,14 @@ def _build_cluster_input(
         action_labels = [a.get("action", a.get("label", "")) for a in actions[:10]]
         parts.append(f"ACTIONS: {', '.join(action_labels)}")
 
-    # Cap to 20 chunks to keep clustering output within token limits
-    # and reduce downstream cluster count
-    capped_chunks = chunks[:20]
+    # Scale clustering input with pack size.  Hardcoded 20 was too small
+    # for larger packs (50+ chunks): the LLM would assign only 20 chunk IDs
+    # but the downstream loop expects assignments for all ~36-50 capped
+    # chunks, causing an ID mismatch and clustering_failed fallback.
+    # Use min(len, 35) so larger packs get adequate coverage while staying
+    # within token limits (each chunk is truncated to 200 chars).
+    _cluster_cap = min(len(chunks), 35)
+    capped_chunks = chunks[:_cluster_cap]
     parts.append(f"\nCHUNKS ({len(capped_chunks)}):")
     for c in capped_chunks:
         chunk_id = c.get("chunk_id", "?")
@@ -260,7 +265,7 @@ async def _cluster_topics(
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": "low"},
-            max_output_tokens=6000,
+            max_output_tokens=8000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -509,9 +514,9 @@ async def synthesize_evidence_bundle(
     _MAX_CLUSTER_CHUNKS = 12
     if time_budget_s is not None:
         if time_budget_s <= 45:
-            _MAX_SYNTHESIS_CHUNKS = 36
-            _MAX_EXTRACTION_CLUSTERS = 5
-            _MAX_CLUSTER_CHUNKS = 8
+            _MAX_SYNTHESIS_CHUNKS = 45
+            _MAX_EXTRACTION_CLUSTERS = 6
+            _MAX_CLUSTER_CHUNKS = 10
         elif time_budget_s <= 60:
             _MAX_SYNTHESIS_CHUNKS = 42
             _MAX_EXTRACTION_CLUSTERS = 6
@@ -537,7 +542,7 @@ async def synthesize_evidence_bundle(
         cluster_timeout_s = 45.0
         remaining_s = _remaining_budget_s(deadline)
         if remaining_s is not None:
-            cluster_timeout_s = min(20.0, max(0.5, remaining_s * 0.45))
+            cluster_timeout_s = min(30.0, max(2.0, remaining_s * 0.55))
         chunk_to_topic, chunk_to_conf, gap_topics = await _cluster_topics(
             client,
             model,

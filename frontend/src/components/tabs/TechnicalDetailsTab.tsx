@@ -13,7 +13,7 @@ import AnnotationList from "@/components/report/AnnotationList";
 import ReportCard, { cardVariant } from "@/components/report/ReportCard";
 import { stripEaIds, CiteLinked } from "@/components/report/CitationUtils";
 import CountryAssessments from "@/components/report/CountryAssessments";
-import { ViolationsSection, StakeholdersSection, ManifestPanel } from "@/components/report/ReportSections";
+import { ViolationsSection, StakeholdersSection, ManifestPanel, SourcesSection } from "@/components/report/ReportSections";
 import { ReasoningTrace } from "@/components/report/ReportActions";
 import EvidenceChainPanel, { DiagnosticsGrid } from "@/components/report/EvidenceChainPanel";
 
@@ -389,6 +389,9 @@ export default function TechnicalDetailsTab() {
 
       {/* Cost & Performance */}
       <CostPanel diagnostics={data.diagnostics} runManifest={data.run_manifest} idx={16.5} />
+
+      {/* Cited Sources */}
+      <SourcesSection data={data} />
 
       {/* Annotations */}
       {runId && (

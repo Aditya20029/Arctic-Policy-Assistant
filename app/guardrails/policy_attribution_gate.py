@@ -166,7 +166,7 @@ def evaluate_policy_attribution(
             # A policy document marked "current" (not superseded) is still
             # valid regardless of publication year. Treaties and statutes
             # don't expire with age.
-            doc_type = (s.get("doc_type") or "").lower()
+            doc_type = (getattr(s, "doc_type", None) or getattr(s, "policy_expression_type", None) or "").lower()
             _DURABLE_DOC_TYPES = {
                 "treaty_text", "statute_regulation", "treaty", "convention",
                 "regulation", "statute", "official_policy_strategy",

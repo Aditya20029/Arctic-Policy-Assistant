@@ -96,31 +96,13 @@ export interface ChatMessage {
 const HISTORY_KEY = "arctic_history";
 
 function getStoredHistory(): HistoryEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(HISTORY_KEY) || "[]";
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item: unknown) => item && typeof item === 'object' && item !== null && 'id' in item && typeof (item as Record<string, unknown>).id === 'string');
-  } catch {
-    return [];
-  }
+  // History/caching DISABLED (re-enable when ready)
+  return [];
 }
 
-function setStoredHistory(entries: HistoryEntry[]) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
-  } catch {
-    // localStorage quota exceeded — trim oldest entries and retry
-    const trimmed = entries.slice(0, Math.max(10, Math.floor(entries.length / 2)));
-    try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
-    } catch {
-      // Still too large — clear entirely
-      localStorage.removeItem(HISTORY_KEY);
-    }
-  }
+function setStoredHistory(_entries: HistoryEntry[]) {
+  // History/caching DISABLED (re-enable when ready)
+  return;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -150,26 +132,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   history: [],
   loadHistory: () => set({ history: getStoredHistory() }),
-  saveToHistory: (data) => {
-    // Prefer backend run_id for stable cross-session identity
-    const runId = data.run_manifest?.run_id || data.diagnostics?.request_id || "";
-    const entry: HistoryEntry = {
-      id: runId || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-      timestamp: Date.now(),
-      scenario_summary: data.scenario_summary || data.executive_summary?.substring(0, 120) || "Analysis",
-      countries: data.diagnostics?.countries || [],
-      risk_level: data.risk?.overall || "unknown",
-      risk_score: data.risk?.overall_score || 0,
-      violations_count: data.diagnostics?.violations_count || 0,
-      data, // kept in-memory for current session
-    };
-    // In-memory list keeps full data for restore in current session
-    const inMemory = [entry, ...get().history].slice(0, 50);
-    // localStorage list strips full ScenarioResult to cap size (~1KB/entry vs ~500KB)
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-const forStorage = inMemory.map(({ data: _omitted, ...rest }) => rest);
-    setStoredHistory(forStorage as HistoryEntry[]);
-    set({ history: inMemory });
+  saveToHistory: (_data) => {
+    // History/caching DISABLED (re-enable when ready)
+    return;
   },
   deleteHistoryEntry: (id) => {
     const entries = getStoredHistory().filter((e) => e.id !== id);

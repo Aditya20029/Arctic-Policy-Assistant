@@ -2239,6 +2239,8 @@ async def run_scenario_pipeline(
         stakeholders,
         structured_conflicts,
         pack,
+        evidence_bundle=evidence_bundle,
+        claim_groundings=claim_groundings,
         _prefetched_rows=_source_meta_rows,
     )
 
@@ -2610,15 +2612,15 @@ async def run_scenario_pipeline(
         ]
         response["evidence_chunks"] = final_evidence
 
-    # Cache successful response
-    if response.get("status") == "ok":
-        response_cache.put(
-            scenario_text,
-            countries,
-            use_web,
-            response,
-            include_evidence=include_evidence,
-            risk_profile=risk_profile,
-        )
+    # Cache DISABLED (re-enable when ready)
+    # if response.get("status") == "ok":
+    #     response_cache.put(
+    #         scenario_text,
+    #         countries,
+    #         use_web,
+    #         response,
+    #         include_evidence=include_evidence,
+    #         risk_profile=risk_profile,
+    #     )
 
     return response

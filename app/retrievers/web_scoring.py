@@ -41,11 +41,13 @@ class ScoredResult:
     filtered_reason: str  # "" if included, else reason filtered
 
 
-# Default weights
+# Default weights — recency raised from 0.15 to 0.20 so that
+# recent web sources are more competitive against older high-tier
+# curated sources.  Tier weight reduced 0.40→0.35 to compensate.
 _W_RANK = 0.30
-_W_TIER = 0.40
+_W_TIER = 0.35
 _W_COUNTRY = 0.15
-_W_RECENCY = 0.15
+_W_RECENCY = 0.20
 
 
 def _normalize_rank(position: int, total: int) -> float:
