@@ -834,9 +834,20 @@ def prepare_objectives_by_country(
                 if _nc:
                     _action_countries.add(_nc)
 
+    # Identify primary actors (countries that are the "actor" field in parsed actions)
+    _primary_actors: set[str] = set()
+    for act in (actions or []):
+        _pa = _norm_country((act.get("actor") or "").strip())
+        if _pa:
+            _primary_actors.add(_pa)
+
     for _ac in _action_countries:
         existing = by_country.get(_ac, [])
-        if len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
+        # Always synthesize for primary actors (their corpus objectives are often
+        # generic strategy that evaluators mark NOT_RELEVANT for specific scenarios).
+        # For non-primary actors, only synthesize if under the minimum threshold.
+        _is_primary = _ac in _primary_actors
+        if not _is_primary and len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
             continue
         # Build objectives from actions where this country appears (as actor, target, or location)
         _synth_count = 0
@@ -891,7 +902,9 @@ def prepare_objectives_by_country(
                 "_synthetic": True,
             })
             _synth_count += 1
-            if len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
+            # For primary actors, synthesize one objective per action (don't cap early).
+            # For non-primary actors, stop once we reach the minimum threshold.
+            if not _is_primary and len(existing) >= _MIN_OBJECTIVES_PER_COUNTRY:
                 break
         if _synth_count:
             by_country[_ac] = existing

@@ -1064,9 +1064,26 @@ async def run_scenario_pipeline(
             or (a["verdict"] != "CONFLICT" and a.get("confidence", 0) >= MIN_CONFIDENCE)
         ]
         filtered_by_conf = before_thresh - len(relevant_assessments)
+        # Per-country breakdown for debugging
+        _country_eval_counts: dict[str, dict] = {}
+        for a in all_assessments:
+            c = a.get("country", "?")
+            _country_eval_counts.setdefault(c, {"total": 0, "relevant": 0, "not_relevant": 0, "filtered": 0})
+            _country_eval_counts[c]["total"] += 1
+            if a["verdict"] == "NOT_RELEVANT":
+                _country_eval_counts[c]["not_relevant"] += 1
+            elif a in relevant_assessments:
+                _country_eval_counts[c]["relevant"] += 1
+            else:
+                _country_eval_counts[c]["filtered"] += 1
+        _eval_breakdown = " | ".join(
+            f"{c}: {v['relevant']}rel/{v['not_relevant']}nr/{v['filtered']}filt of {v['total']}"
+            for c, v in sorted(_country_eval_counts.items())
+        )
         logger.info(
             f"  ├ Evaluated: {len(all_assessments)} total, {len(relevant_assessments)} relevant, {filtered_by_conf} filtered  ({time.time() - t_eval:.2f}s)"
         )
+        logger.info(f"  ├ Eval breakdown: {_eval_breakdown}")
 
     await save_checkpoint(
         run_id,
@@ -1260,6 +1277,7 @@ async def run_scenario_pipeline(
     from app.pipeline.law_pack import (
         plan_legal_anchors,
         extract_law_pack,
+        augment_pack_with_law_retrieval,
     )
 
     _instrument_hints = (
@@ -1268,6 +1286,19 @@ async def run_scenario_pipeline(
         else []
     )
     _legal_plan = plan_legal_anchors(scenario_text, actions, _instrument_hints)
+
+    # Dedicated law retrieval: pull treaty/statute chunks from curated DB
+    # even if the main retrieval missed them
+    _law_augment = augment_pack_with_law_retrieval(
+        pack, _legal_plan, _source_meta_by_id, CURATED_DB_PATH
+    )
+    if _law_augment.get("added_chunks"):
+        logger.info(
+            "  ├ Law retrieval: +%d sources, +%d chunks",
+            _law_augment["added_sources"],
+            _law_augment["added_chunks"],
+        )
+
     _law_pack = extract_law_pack(pack, _legal_plan, _source_meta_by_id)
 
     # ── Structured analysis (stakeholders already fetching in background) ──
