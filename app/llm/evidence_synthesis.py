@@ -285,7 +285,7 @@ async def _cluster_topics(
     chunk_to_conf: dict[str, float] = {}
 
     for assignment in raw.get("assignments", []):
-        cid = assignment.get("chunk_id", "")
+        cid = assignment.get("chunk_id", "").strip("[]")  # LLM sometimes wraps IDs in brackets
         topic = assignment.get("topic", "misc_relevant")
         conf = assignment.get("confidence", 0.5)
         # Escape hatch: weak assignments go to misc_relevant

@@ -1186,8 +1186,8 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "instrument_boost": 1.5,  # 50% boost — instrument match critical
         "pre_gate_threshold": 0.025,  # slightly lower — legal text may be sparse
         "max_per_source": 4,  # legacy (unused after MVP #3, kept for compat)
-        "pre_rerank_max_per_src": 6,  # was 10 — lowered to force source diversity (min ~5 unique sources in top-25)
-        "post_rerank_max_per_src": 3,  # was 4 — tighter to ensure 8+ unique sources in final evidence
+        "pre_rerank_max_per_src": 8,  # was 10→6→8 — legal queries need more chunks from treaty sources; balanced with diversity
+        "post_rerank_max_per_src": 4,  # was 4→3→4 — restored for legal_provision; treaty sources legitimately need 4 chunks
         "lane_weight_bm25": 1.4,  # favor lexical for exact article text
         "lane_weight_vec": 0.9,  # de-emphasize semantic drift on legal provisions
         "sub_q_weight": 0.25,  # sub-queries less useful for precise provisions
