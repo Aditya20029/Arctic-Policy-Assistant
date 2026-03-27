@@ -1311,6 +1311,12 @@ async def run_scenario_pipeline(
     # Build source tier map early — used by both conflict detection and confidence labels
     _source_tiers: dict[str, int] = {}
     _source_dates: dict[str, str] = {}
+    # doc_type map — used to exempt legal instruments from freshness penalties
+    _source_doc_types: dict[str, str] = {}
+    for _sid, _meta in _source_meta_by_id.items():
+        _dt = _meta.get("doc_type") or ""
+        if _dt:
+            _source_doc_types[_sid] = _dt
     # Perspective-aware tier mapping for web sources:
     _WEB_PERSPECTIVE_TIERS = {
         "official_primary": 1,  # gov sites, treaty bodies, IGOs
@@ -2059,6 +2065,7 @@ async def run_scenario_pipeline(
     # Run claim audit on ALL composition paths (EF and classic).
     # EF reports have structured_findings with evidence_ids, but the BLUF
     # and key_findings still benefit from independent grounding verification.
+    logger.info(f"  ├ Claim audit budget: {_audit_timeout:.1f}s (min={_MIN_OPTIONAL_STAGE_BUDGET_S}s, ef_active={_evidence_first_active})")
     if _audit_timeout >= _MIN_OPTIONAL_STAGE_BUDGET_S:
         # ── Combined audit + grounding (single LLM call) ──
         from app.config import VERIFY_MODEL as _claim_audit_model
@@ -2070,7 +2077,8 @@ async def run_scenario_pipeline(
                 ),
                 timeout=_audit_timeout,
             )
-            claim_groundings = _combined.pop("groundings", [])
+            _ef_groundings_backup = list(claim_groundings)  # preserve EF groundings
+            claim_groundings = _combined.pop("groundings", []) or _ef_groundings_backup
             claim_audit_result = _combined
             if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
                 # Corrective rewrite instead of [CAUTION] flag
@@ -2205,7 +2213,7 @@ async def run_scenario_pipeline(
 
     # ── Enrich assessments with qualitative confidence labels ──
     # _source_tiers already built above (before conflict detection)
-    enrich_assessments_with_labels(relevant_assessments, _source_tiers, _source_dates)
+    enrich_assessments_with_labels(relevant_assessments, _source_tiers, _source_dates, _source_doc_types)
 
     # ── Attribution confidence caps for missing nation-authored sources ──
     _attr_caps = _apply_attribution_confidence_caps(

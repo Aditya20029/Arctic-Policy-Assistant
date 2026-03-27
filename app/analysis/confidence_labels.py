@@ -66,21 +66,41 @@ def _compute_freshness(
     citations: list[str],
     source_dates: dict[str, str] | None,
     now: datetime | None = None,
+    source_doc_types: dict[str, str] | None = None,
 ) -> str:
     """Aggregate freshness across cited sources.
 
     Uses best-of strategy: if any cited source is fresh, the assessment
     is considered to have fresh support (optimistic but defensible —
     the JAG officer benefits from knowing recent material was used).
+
+    Legal instruments (treaties, statutes, court decisions, current policy)
+    are always treated as "Fresh" regardless of publication date — their
+    authority derives from legal force, not recency.
     """
     if not source_dates or not citations:
         return "Aging"  # no temporal data → conservative default
+
+    _LEGAL_DOC_TYPES = {
+        "treaty_text", "statute_regulation", "treaty", "convention",
+        "regulation", "statute", "executive_order", "declaration",
+        "agreement", "protocol", "resolution", "law",
+        "official_policy_strategy",
+    }
 
     rank = {"Fresh": 0, "Aging": 1, "Stale": 2}
     best = 2  # start at Stale
     found_any = False
 
     for sid in citations:
+        # Legal instruments are always fresh — they're binding law
+        if source_doc_types:
+            dt = (source_doc_types.get(sid) or "").lower()
+            if dt in _LEGAL_DOC_TYPES:
+                best = 0  # Fresh
+                found_any = True
+                continue
+
         date_str = source_dates.get(sid)
         if not date_str:
             continue
@@ -98,6 +118,7 @@ def confidence_drivers(
     assessment: dict,
     source_tiers: dict[str, int] | None = None,
     source_dates: dict[str, str] | None = None,
+    source_doc_types: dict[str, str] | None = None,
 ) -> dict:
     """
     Extract confidence driver signals from an assessment.
@@ -142,7 +163,8 @@ def confidence_drivers(
     has_coverage = bool(quote)
 
     # Freshness: real signal from cited source dates
-    freshness = _compute_freshness(citations, source_dates)
+    # Legal instruments are always fresh — their authority doesn't expire
+    freshness = _compute_freshness(citations, source_dates, source_doc_types=source_doc_types)
 
     # Build tooltip
     parts = []
@@ -184,6 +206,7 @@ def enrich_assessments_with_labels(
     assessments: list[dict],
     source_tiers: dict[str, int] | None = None,
     source_dates: dict[str, str] | None = None,
+    source_doc_types: dict[str, str] | None = None,
 ) -> list[dict]:
     """
     Add confidence_label + confidence_drivers to each assessment dict (in-place).
@@ -191,7 +214,7 @@ def enrich_assessments_with_labels(
     Does NOT mutate the original confidence score — adds new keys only.
     """
     for a in assessments:
-        drivers = confidence_drivers(a, source_tiers, source_dates)
+        drivers = confidence_drivers(a, source_tiers, source_dates, source_doc_types)
         a["confidence_label"] = drivers["label"]
         a["confidence_drivers"] = drivers
     return assessments

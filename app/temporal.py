@@ -310,7 +310,11 @@ def compute_staleness(
             score_map = legal_weights if is_legal else weights
             scores.append(score_map[category])
 
-            if category in ("stale", "very_stale"):
+            # Only generate staleness warnings for non-legal sources.
+            # Legal instruments (treaties, statutes, court decisions, current
+            # policy) are authoritative regardless of age — warning about them
+            # being "old" misleads JAG officers and triggers false abstentions.
+            if category in ("stale", "very_stale") and not is_legal:
                 warnings.append(
                     {
                         "source_id": src.get("source_id", "unknown"),
@@ -319,14 +323,10 @@ def compute_staleness(
                         "days_old": days_old,
                         "years_old": round(days_old / 365.25, 1),
                         "category": category,
-                        "is_legal_instrument": is_legal,
+                        "is_legal_instrument": False,
                         "warning": (
                             f"Source is {round(days_old / 365.25, 1)} years old — "
-                            + (
-                                "established legal instrument, still authoritative"
-                                if is_legal
-                                else "verify current applicability"
-                            )
+                            "verify current applicability"
                         ),
                     }
                 )

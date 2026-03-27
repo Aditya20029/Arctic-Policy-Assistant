@@ -209,11 +209,12 @@ BREVITY TARGET: The entire report should read like a sharp human edited it. If a
 STRUCTURE:
 
 bluf (Bottom Line Up Front):
-MAXIMUM 3 sentences. No more. Structure:
-1. What happened (one sentence).
-2. The provisional legal view (one sentence). Stay conditional if key facts are missing — don't overstate certainty.
-3. The single most important fact that would change the answer (one sentence).
+EXACTLY 3 sentences. Not 2, not 4 — always 3. Structure:
+1. What happened and the core legal question it raises (one sentence).
+2. The provisional legal assessment — which side's position is stronger and why, stated conditionally if key facts are missing (one sentence).
+3. What the commander should do now — a concrete, actionable directive (e.g., "Monitor and document...", "Coordinate with...", "Avoid... until...") (one sentence).
 DO NOT cram in diplomatic risk, operational constraints, recommended posture, AND legal triggers. Pick the essentials only.
+The third sentence MUST be an action directive, not another legal observation.
 
 executive_summary:
 Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
@@ -743,13 +744,13 @@ REPORT_SCHEMA_V2 = {
         **REPORT_SCHEMA["properties"],
         # Override bluf: keep as rendered string for backward compat
         "bluf": REPORT_SCHEMA["properties"]["bluf"],
-        # Canonical structured BLUF: array of max 3 sentences
+        # Canonical structured BLUF: exactly 3 sentences
         "bluf_sentences": {
             "type": "array",
             "items": {"type": "string"},
-            "minItems": 1,
+            "minItems": 3,
             "maxItems": 3,
-            "description": "BLUF as exactly 1-3 separate sentences. Each sentence maps to a bluf_supports entry by index. The 'bluf' field should be these sentences joined with spaces.",
+            "description": "BLUF as exactly 3 sentences: (1) situation + legal question, (2) provisional legal assessment, (3) actionable commander directive. The 'bluf' field should be these sentences joined with spaces.",
         },
         "structured_findings": {
             "type": "array",

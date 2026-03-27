@@ -162,17 +162,25 @@ def evaluate_policy_attribution(
 
         if evidence_class == "primary":
             primary_sources.append(s)
-            # Check recency
-            if published_year:
+            # Check recency — but policy_state overrides age-based staleness.
+            # A policy document marked "current" (not superseded) is still
+            # valid regardless of publication year. Treaties and statutes
+            # don't expire with age.
+            doc_type = (s.get("doc_type") or "").lower()
+            _DURABLE_DOC_TYPES = {
+                "treaty_text", "statute_regulation", "treaty", "convention",
+                "regulation", "statute", "official_policy_strategy",
+            }
+            if policy_state == "current" or doc_type in _DURABLE_DOC_TYPES:
+                current_primary_count += 1
+            elif published_year:
                 age = current_year - published_year
                 if age <= recency_threshold_years:
                     current_primary_count += 1
                 else:
                     stale_primary_count += 1
-            elif policy_state == "current":
-                current_primary_count += 1
             else:
-                stale_primary_count += 1  # Assume stale if no year
+                stale_primary_count += 1  # Assume stale if no year and no policy_state
         else:
             secondary_sources.append(s)
 
