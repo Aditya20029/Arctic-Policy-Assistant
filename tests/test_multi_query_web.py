@@ -2,6 +2,12 @@
 
 import re
 from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from app.config import TieredAllowlist
+from app.evidence import EvidencePack, Source
 
 
 class TestCountryDiversityWordBoundary:
@@ -95,3 +101,68 @@ class TestCountryDiversityWordBoundary:
         ]
         result = self._simulate_country_diversity(sources, ["russia"])
         assert result is True
+
+
+@pytest.mark.asyncio
+async def test_cascading_search_counts_provider_batch_calls():
+    """Cascade diagnostics should reflect batched provider calls from web_evidence."""
+    from app.retrievers.multi_query_web import _cascading_main_search
+
+    tiered = TieredAllowlist(
+        official_primary=[f"www.official{i}.gov" for i in range(120)],
+        trusted_secondary=["csis.org"],
+        disallowed=[],
+        _domain_to_tier={
+            "official.gov": "official_primary",
+            "csis.org": "trusted_secondary",
+        },
+        _domain_to_weight={"official.gov": 1.0, "csis.org": 0.6},
+    )
+
+    pass_a_pack = EvidencePack(
+        sources=[],
+        chunks=[],
+        diagnostics={"web_api_calls": 2, "web_score_details": []},
+    )
+    pass_b_pack = EvidencePack(
+        sources=[
+            Source(
+                source_id=f"W{i}",
+                title=f"CSIS Arctic {i}",
+                canonical_url=f"https://www.csis.org/report-{i}",
+                tier="web",
+            )
+            for i in range(5)
+        ],
+        chunks=[],
+        diagnostics={"web_api_calls": 1, "web_score_details": [{"composite": 0.8}]},
+    )
+
+    async def _fake_web_evidence(*args, **kwargs):
+        include_domains = kwargs.get("include_domains")
+        if include_domains == tiered.official_primary:
+            return pass_a_pack
+        if include_domains == tiered.trusted_secondary:
+            return pass_b_pack
+        return EvidencePack(sources=[], chunks=[], diagnostics={"web_api_calls": 1})
+
+    with (
+        patch(
+            "app.retrievers.multi_query_web.load_tiered_allowlist",
+            return_value=tiered,
+        ),
+        patch(
+            "app.retrievers.multi_query_web.web_evidence",
+            side_effect=_fake_web_evidence,
+        ),
+    ):
+        _, diag = await _cascading_main_search(
+            query="Arctic legal issue",
+            allowed_domains=[],
+            api_key="test-key",
+            query_type="policy_position",
+            country_filter=None,
+        )
+
+    assert diag["passes_executed"] == ["A", "B"]
+    assert diag["total_api_calls"] == 3

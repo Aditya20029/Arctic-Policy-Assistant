@@ -59,8 +59,20 @@ interface AppState {
   detailPanelOpen: boolean;
   setDetailPanelOpen: (open: boolean) => void;
 
-  healthStatus: { ok: boolean; indexed?: number; demoMode?: boolean } | null;
-  setHealthStatus: (s: { ok: boolean; indexed?: number; demoMode?: boolean } | null) => void;
+  healthStatus: {
+    ok: boolean;
+    status?: "healthy" | "degraded" | "offline";
+    indexed?: number;
+    demoMode?: boolean;
+  } | null;
+  setHealthStatus: (
+    s: {
+      ok: boolean;
+      status?: "healthy" | "degraded" | "offline";
+      indexed?: number;
+      demoMode?: boolean;
+    } | null
+  ) => void;
 
   // Comparison mode
   compareIds: [string, string] | null;

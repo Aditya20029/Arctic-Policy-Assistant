@@ -681,6 +681,53 @@ docker/                    Docker deployment (FastAPI + Next.js + Nginx)
 
 ---
 
+## 10.1 How Risk Scores Are Calculated
+
+The scenario analysis computes risk across **8 dimensions**: sovereignty, treaty, military, maritime, environmental, diplomatic, economic, and cascade (domino effects). Each dimension is scored 0–100%.
+
+**How it works (simplified):**
+
+1. **Evidence gathering** — The system first evaluates each country's policy objectives against the scenario (SATISFIED, CONFLICT, or UNCERTAIN). Only CONFLICT and UNCERTAIN verdicts feed into risk scoring.
+
+2. **Keyword analysis** — For each dimension, the system scans the evidence for domain-specific keywords (e.g., "sanction" and "NATO" for diplomatic risk, "missile" and "warship" for military risk). High-signal terms carry more weight than generic ones, and a diminishing-returns curve prevents keyword flooding.
+
+3. **Conflict ratio** — If most objectives are in conflict (rather than satisfied), all risk scores are amplified. More disagreement across the board = higher risk everywhere.
+
+4. **Structural boosts** — Cross-country tensions boost the diplomatic and cascade dimensions. Specific legal instruments (e.g., UNCLOS), country targets, and near-term timeframes identified by the scenario parser add further targeted boosts.
+
+5. **Weighted average** — The 8 dimension scores are combined using weights that adapt to the scenario domain (e.g., maritime scenarios weight the maritime dimension more heavily).
+
+6. **Evidence dampening** — Dimensions with weak evidence are automatically reduced (up to 40% dampening) to follow the principle: "strong claims require strong evidence."
+
+7. **Commander's intent** — A risk tolerance preset (conservative / balanced / aggressive) determines the green/amber/red thresholds and the final GO / CAUTION / NO-GO decision.
+
+**Why a dimension can reach 100%:** When multiple signals stack — many high-weight keywords in high-confidence conflict assessments, a high conflict ratio, several cross-country tensions, and structured signal boosts — the scores add up and hit the cap.
+
+> For the full detailed explanation with tables and examples, see [docs/risk_scoring_explained.md](docs/risk_scoring_explained.md).
+
+## 10.2 How Trust and Legal Grounding Work
+
+Every report includes a **Trust Summary** (Strong / Mixed / Weak) and undergoes **legal grounding validation** before being shown to the analyst.
+
+**Trust Summary** combines four signals:
+- **Authority** — % of assessments citing tier 1-2 sources (treaties, government docs)
+- **Corroboration** — Whether conclusions are backed by multiple independent sources
+- **Freshness** — How recent the cited sources are (Fresh / Aging / Stale)
+- **Coverage** — % of assessments that include an actual evidence quote
+
+Strong requires all four signals to be good. Any single bad signal can trigger Weak.
+
+**Legal Grounding Gates** validate every [LAW]-tagged finding through three checks:
+1. **Citation compliance** — Does the finding cite a source? If not, downgraded to [INFERENCE].
+2. **Snippet provenance** — If it includes a quote, does that quote actually exist in the cited source? Catches hallucinated quotes.
+3. **Authority tier** — Does the cited source have actual legal authority (treaty text, statute, official policy)? Findings citing only news articles are downgraded.
+
+**Status Override** acts as a final safety net — if the AI says the report is "ok" but the trust signals say otherwise, the status is automatically downgraded to "needs clarification."
+
+> For the full detailed explanation with worked examples, see [docs/trust_and_grounding_explained.md](docs/trust_and_grounding_explained.md).
+
+---
+
 ## 11. What Changed — Code Evolution History
 
 This project evolved through ~25 commits. Here are the **major migrations** and why they happened:

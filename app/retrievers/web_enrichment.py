@@ -135,6 +135,11 @@ _GOVERNMENT_DOMAIN_MAP: dict[str, dict[str, str | None]] = {
         "country": "US",
         "entity": "NOAA",
     },
+    "epa.gov": {
+        "publisher_type": "government_ministry",
+        "country": "US",
+        "entity": "Environmental Protection Agency",
+    },
     "dhs.gov": {
         "publisher_type": "government_ministry",
         "country": "US",
@@ -202,6 +207,11 @@ _GOVERNMENT_DOMAIN_MAP: dict[str, dict[str, str | None]] = {
         "publisher_type": "government_ministry",
         "country": "Norway",
         "entity": "Norwegian Government",
+    },
+    "spaceagency.no": {
+        "publisher_type": "government_ministry",
+        "country": "Norway",
+        "entity": "Norwegian Space Agency",
     },
     "stortinget.no": {
         "publisher_type": "parliament",

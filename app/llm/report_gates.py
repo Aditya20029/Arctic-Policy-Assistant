@@ -44,6 +44,13 @@ _LAW_MAX_SNIPPET_WORDS = (
 )
 
 
+def _strip_verbatim_quotes(text: str) -> str:
+    """Convert quoted legal snippets into paraphrase-safe text."""
+    if not text:
+        return text
+    return _VERBATIM_QUOTE_RE.sub(lambda m: m.group(1), text)
+
+
 def _downgrade_law_finding(
     report: dict,
     finding_index: int,
@@ -278,6 +285,15 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
 
         if not snippet_found and quotes:
             best_quote = quotes[0][:80]
+            repaired = _strip_verbatim_quotes(finding)
+            if repaired != finding:
+                findings[i] = repaired
+                _rc_logger.info(
+                    "snippet_provenance: finding[%d] dequoted — falling back to paraphrase with citation",
+                    i,
+                )
+                continue
+
             failures.append(
                 {
                     "index": i,
@@ -378,9 +394,9 @@ def verify_law_authority_tier(
         # Check authority tiers for cited sources
         cited_tiers = {sid: authority_tiers.get(sid, 3) for sid in cited_sources}
         cited_sub = {sid: sub_tiers.get(sid, "3") for sid in cited_sources}
-        has_primary = any(t <= 2 for t in cited_tiers.values())
         has_1a = any(st == "1A" for st in cited_sub.values())
         has_1b = any(st == "1B" for st in cited_sub.values())
+        has_primary = any(t <= 2 for t in cited_tiers.values()) or has_1a or has_1b
 
         reason = None
         if not has_primary:

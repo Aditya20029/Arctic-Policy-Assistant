@@ -188,3 +188,51 @@ class TestExaProviderAdapter:
             )
 
             assert "web_score_details" in pack.diagnostics
+
+    @pytest.mark.asyncio
+    async def test_include_domains_are_batched_and_normalized(self):
+        """Provider batching should use normalized unique domains beyond the 100-domain cap."""
+        mock_response = MagicMock()
+        mock_response.results = []
+
+        raw_domains = [f"www.example{i}.gov" for i in range(105)] + [
+            "www.state.gov",
+            "state.gov",
+            "2021-2025.state.gov",
+        ]
+
+        with (
+            patch("app.retrievers.exa_web.AsyncExa") as MockExa,
+            patch(
+                "app.retrievers.exa_web.load_tiered_allowlist",
+                return_value=_make_tiered(),
+            ),
+        ):
+            client_instance = MagicMock()
+            client_instance.search = MagicMock(return_value=mock_response)
+            MockExa.return_value = client_instance
+
+            from app.retrievers.exa_web import exa_web_evidence
+
+            pack = await exa_web_evidence(
+                question="Arctic policy",
+                allowed_domains=[],
+                include_domains=raw_domains,
+                api_key="test-key",
+            )
+
+            assert client_instance.search.call_count == 2
+            include_batches = [
+                call.kwargs["include_domains"]
+                for call in client_instance.search.call_args_list
+            ]
+            assert all(len(batch) <= 100 for batch in include_batches)
+
+            flattened = [domain for batch in include_batches for domain in batch]
+            assert "state.gov" in flattened
+            assert "www.state.gov" not in flattened
+            assert "2021-2025.state.gov" not in flattened
+            assert len(flattened) == len(set(flattened))
+
+            assert pack.diagnostics["web_api_calls"] == 2
+            assert pack.diagnostics["web_domain_batches"] == 2

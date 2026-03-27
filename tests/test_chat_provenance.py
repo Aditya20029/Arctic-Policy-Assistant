@@ -390,6 +390,8 @@ class TestRenderCitationDetailsProvenance:
 
         s = _src(
             "C1",
+            source_perspective="official_primary",
+            authority_sub_tier="1B",
             evidence_class="primary",
             policy_expression_type="legal_instrument",
             publisher_entity="UN",
@@ -404,6 +406,8 @@ class TestRenderCitationDetailsProvenance:
         assert len(details) == 1
         d = details[0]
         assert d["source_id"] == "C1"
+        assert d["source_perspective"] == "official_primary"
+        assert d["authority_tier"] == 1
         assert d["evidence_class"] == "primary"
         assert d["policy_expression_type"] == "legal_instrument"
         assert d["publisher_entity"] == "UN"

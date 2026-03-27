@@ -30,8 +30,11 @@ CHAT_WEB_TIMEOUT_S = _safe_float("CHAT_WEB_TIMEOUT_S", "9.0")
 
 # Exa API budget per scenario — hard cap on total search() calls.
 # Prevents credit exhaustion during benchmark runs.
-# Default 6 = cascade main (1-3) + 2-3 supplementary. No objective-aware overflow.
-EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "6")
+# Budget 8 = cascade main (1-3) + supplementary (1-2) + objective-aware (0-2)
+#           + corrective legal (0-1) + re-search (0-2).
+# Raised from 6→8 to accommodate bilateral scenarios where one country
+# has zero curated coverage and needs dedicated web retrieval.
+EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "8")
 
 # Reranking provider
 RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "openai").lower().strip()

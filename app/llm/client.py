@@ -4,9 +4,11 @@ Includes retry helper for transient API failures (429, 5xx, timeouts).
 """
 
 import asyncio
+import inspect
 import logging
 import random
 import threading
+from dataclasses import dataclass
 
 from langfuse.openai import AsyncOpenAI
 
@@ -24,46 +26,84 @@ _client_lock = threading.Lock()
 # to avoid hammering a degraded API and burning timeout budget.
 _CB_THRESHOLD = 5  # consecutive failures to trip the breaker
 _CB_COOLDOWN_S = 30.0  # seconds to wait before retrying after trip
-_cb_consecutive_failures = 0
-_cb_tripped_at: float = 0.0
+
+
+@dataclass
+class _CircuitBreakerState:
+    consecutive_failures: int = 0
+    tripped_at: float = 0.0
+
+
+_cb_states: dict[str, _CircuitBreakerState] = {}
 _cb_lock = threading.Lock()
 
 
-def _cb_record_success():
-    global _cb_consecutive_failures
+def _cb_scope_key(breaker_key: str | None = None) -> str:
+    if breaker_key:
+        return breaker_key
+
+    frame = inspect.currentframe()
+    llm_frame = frame.f_back if frame else None
+    caller_frame = llm_frame.f_back if llm_frame else None
+    try:
+        if caller_frame is None:
+            return "default"
+        module = caller_frame.f_globals.get("__name__", "unknown")
+        func = caller_frame.f_code.co_name
+        return f"{module}:{func}"
+    finally:
+        del frame
+        del llm_frame
+        del caller_frame
+
+
+def _cb_record_success(scope_key: str):
     with _cb_lock:
-        _cb_consecutive_failures = 0
+        state = _cb_states.setdefault(scope_key, _CircuitBreakerState())
+        state.consecutive_failures = 0
+        state.tripped_at = 0.0
 
 
-def _cb_record_failure():
-    global _cb_consecutive_failures, _cb_tripped_at
+def _cb_record_failure(scope_key: str):
     import time as _t
 
     with _cb_lock:
-        _cb_consecutive_failures += 1
-        if _cb_consecutive_failures >= _CB_THRESHOLD:
-            _cb_tripped_at = _t.time()
+        state = _cb_states.setdefault(scope_key, _CircuitBreakerState())
+        state.consecutive_failures += 1
+        if state.consecutive_failures >= _CB_THRESHOLD:
+            state.tripped_at = _t.time()
             log.warning(
-                "LLM circuit breaker TRIPPED after %d consecutive failures — "
+                "LLM circuit breaker TRIPPED for %s after %d consecutive failures — "
                 "short-circuiting for %.0fs",
-                _cb_consecutive_failures,
+                scope_key,
+                state.consecutive_failures,
                 _CB_COOLDOWN_S,
             )
 
 
-def _cb_is_open() -> bool:
-    global _cb_consecutive_failures
+def _cb_is_open(scope_key: str) -> tuple[bool, int]:
     import time as _t
 
     with _cb_lock:
-        if _cb_consecutive_failures < _CB_THRESHOLD:
-            return False
-        if _t.time() - _cb_tripped_at > _CB_COOLDOWN_S:
+        state = _cb_states.get(scope_key)
+        failures = state.consecutive_failures if state else 0
+        if state is None or failures < _CB_THRESHOLD:
+            return False, failures
+        if _t.time() - state.tripped_at > _CB_COOLDOWN_S:
             # Half-open: reset counter to allow a probe request through.
             # If it fails, _cb_record_failure will re-trip immediately.
-            _cb_consecutive_failures = 0
-            return False
-        return True
+            state.consecutive_failures = 0
+            state.tripped_at = 0.0
+            return False, 0
+        return True, failures
+
+
+def _reset_circuit_breakers(scope_key: str | None = None):
+    with _cb_lock:
+        if scope_key is None:
+            _cb_states.clear()
+            return
+        _cb_states.pop(scope_key, None)
 
 
 def get_openai_client(api_key: str | None = None) -> AsyncOpenAI:
@@ -88,6 +128,7 @@ async def llm_call_with_retry(
     max_retries: int = 2,
     base_delay: float = 1.0,
     timeout: float = 120.0,
+    breaker_key: str | None = None,
 ):
     """Execute an async LLM call with exponential backoff on transient failures.
 
@@ -105,9 +146,12 @@ async def llm_call_with_retry(
         The last exception if all retries are exhausted.
     """
     # Circuit breaker check — fail fast if API is down
-    if _cb_is_open():
+    scope_key = _cb_scope_key(breaker_key)
+    is_open, failure_count = _cb_is_open(scope_key)
+    if is_open:
         raise RuntimeError(
-            f"LLM circuit breaker is OPEN ({_cb_consecutive_failures} consecutive failures). "
+            f"LLM circuit breaker is OPEN for {scope_key} "
+            f"({failure_count} consecutive failures). "
             f"Waiting {_CB_COOLDOWN_S}s cooldown before retrying."
         )
 
@@ -115,7 +159,7 @@ async def llm_call_with_retry(
     for attempt in range(max_retries + 1):
         try:
             result = await asyncio.wait_for(coro_factory(), timeout=timeout)
-            _cb_record_success()
+            _cb_record_success(scope_key)
             return result
         except asyncio.TimeoutError as exc:
             last_exc = exc
@@ -125,7 +169,7 @@ async def llm_call_with_retry(
                 attempt + 1,
                 max_retries + 1,
             )
-            _cb_record_failure()
+            _cb_record_failure(scope_key)
             if attempt >= max_retries:
                 raise
             delay = base_delay * (2**attempt) + random.uniform(0, 0.5)
@@ -145,7 +189,8 @@ async def llm_call_with_retry(
             elif "overloaded" in str(exc).lower() or "rate" in str(exc).lower():
                 retryable = True
 
-            _cb_record_failure()
+            if retryable:
+                _cb_record_failure(scope_key)
             if not retryable or attempt >= max_retries:
                 raise
 

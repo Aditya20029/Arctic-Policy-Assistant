@@ -84,6 +84,11 @@ export default function TechnicalDetailsTab() {
   const conflictCount = (data.structured_conflicts || []).length;
   const assessmentCount = totalCount;
   const gapCount = (data.policy_gaps || []).length;
+  const lawPack = data.law_pack || data.diagnostics?.law_pack;
+  const lawValidation = data.law_pack_validation || data.diagnostics?.law_pack_validation;
+  const supportMap = data.support_map;
+  const supportLinkCount = (supportMap?.bluf_supports?.length || 0) + (supportMap?.finding_supports?.length || 0);
+  const policyAttributionSummary = data.policy_attribution_summary || [];
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -138,6 +143,115 @@ export default function TechnicalDetailsTab() {
                 {typeof auth === "object" && auth.constraint && (
                   <p className="mt-0.5 text-xs text-[var(--muted)]">{auth.constraint}</p>
                 )}
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {(lawPack || lawValidation || supportMap) && (
+        <ReportCard title="LEGAL TRACEABILITY" idx={2.6} accentBorder="var(--cyan)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2 text-[9px]">
+              <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">
+                Law Sources: {lawPack?.source_ids?.length ?? 0}
+              </span>
+              <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">
+                Law Chunks: {lawPack?.chunk_ids?.length ?? 0}
+              </span>
+              <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">
+                LAW Coverage: {lawValidation ? `${Math.round((lawValidation.law_pack_coverage || 0) * 100)}%` : "--"}
+              </span>
+              <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">
+                Support Links: {supportLinkCount}
+              </span>
+              <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">
+                Composition: {data.diagnostics?.composition_mode ?? "--"}
+              </span>
+            </div>
+
+            {!!lawPack?.instruments_found?.length && (
+              <div>
+                <p className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">Instruments</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {lawPack.instruments_found.map((instrument) => (
+                    <span key={instrument} className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                      {instrument}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!!lawPack?.articles_found?.length && (
+              <div>
+                <p className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">Article Hints</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {lawPack.articles_found.slice(0, 8).map((article) => (
+                    <span key={article} className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text)]">
+                      {article}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {lawValidation && lawValidation.law_findings_outside_pack.length > 0 && (
+              <div>
+                <p className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">Outside-Pack Findings</p>
+                <div className="space-y-1">
+                  {lawValidation.law_findings_outside_pack.map((issue) => (
+                    <div key={`${issue.index}-${issue.reason}`} className="rounded border border-[var(--border-color)]/50 bg-[var(--surface)] px-2.5 py-2 text-[10px] text-[var(--muted)]">
+                      Finding {issue.index + 1}: {issue.reason}
+                      {issue.cited && issue.cited.length > 0 ? ` (${issue.cited.join(", ")})` : ""}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </ReportCard>
+      )}
+
+      {policyAttributionSummary.length > 0 && (
+        <ReportCard title="POLICY ATTRIBUTION" idx={2.8} accentBorder="var(--yellow)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            {policyAttributionSummary.map((item) => (
+              <div key={`${item.country}-${item.attribution_level}`} className="rounded-xl border border-[var(--border-color)]/60 bg-[var(--surface)]/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-[var(--text)]">{item.country}</p>
+                    <p className="text-[10px] uppercase tracking-wider text-[var(--dim)]">{item.attribution_level.replaceAll("_", " ")}</p>
+                  </div>
+                  <span className="rounded-full bg-[var(--yellow)]/15 px-2 py-1 text-[10px] font-semibold text-[var(--yellow)]">
+                    {item.attribution_label}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-[11px] leading-relaxed text-[var(--text)]">
+                  {item.required_wording}
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-[var(--muted)]">
+                  {item.strength_cap}
+                </p>
+                <p className="mt-2 text-[10px] leading-relaxed text-[var(--dim)]">
+                  {item.basis_note}
+                </p>
+
+                <div className="mt-2 flex flex-wrap gap-2 text-[9px]">
+                  <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+                    Primary: {item.primary_source_count}
+                  </span>
+                  <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+                    Nation-authored: {item.nation_authored_source_count}
+                  </span>
+                  <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+                    Secondary: {item.secondary_source_count}
+                  </span>
+                  <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+                    Confidence: {Math.round((item.attribution_confidence || 0) * 100)}%
+                  </span>
+                </div>
               </div>
             ))}
           </div>

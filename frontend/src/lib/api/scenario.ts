@@ -87,6 +87,24 @@ export interface PolicyTimeline {
   staleness_warnings: string[];
 }
 
+export interface PolicyAttributionSummary {
+  country: string;
+  attribution_level:
+    | "DIRECT_POLICY_EVIDENCE_PRESENT"
+    | "ONLY_SECONDARY_EVIDENCE"
+    | "MIXED_ATTRIBUTION"
+    | "STALE_PRIMARY_POLICY_ONLY"
+    | "NO_POLICY_BASIS";
+  attribution_label: string;
+  required_wording: string;
+  strength_cap: string;
+  basis_note: string;
+  primary_source_count: number;
+  nation_authored_source_count: number;
+  secondary_source_count: number;
+  attribution_confidence: number;
+}
+
 export interface SourceManifest {
   total_sources: number;
   total_chunks: number;
@@ -201,8 +219,66 @@ export interface DiagnosticsData {
   audit_summary?: string;
   recency_score?: number;
   staleness_warnings_count?: number;
+  composition_mode?: string;
+  law_pack?: LawPackSummary;
+  law_pack_validation?: LawPackValidation;
+  web_policy?: {
+    web_requested?: boolean;
+    web_gated_out?: boolean;
+    web_used?: boolean;
+    web_source_count?: number;
+    web_chunk_count?: number;
+    quality_guard_suppressed?: boolean;
+    quality_guard_reason?: string | null;
+    curated_chunks?: number;
+    curated_sources?: number;
+    merged_tier1_density?: number;
+    exa_calls_used?: number;
+    exa_circuit_open?: boolean;
+  };
+  web_cascade?: {
+    passes_executed?: string[];
+    pass_a_results?: number;
+    pass_b_results?: number;
+    pass_c_results?: number;
+    total_api_calls?: number;
+    cascade_reason?: string;
+    query_type?: string;
+  };
   numerical_issues?: { claim: string; issue: string; severity: string }[];
   temporal_issues?: { claim: string; issue: string; severity: string }[];
+}
+
+export interface LawPackSummary {
+  source_ids: string[];
+  chunk_ids: string[];
+  instruments_found: string[];
+  articles_found: string[];
+  primary_authority_present: boolean;
+}
+
+export interface LawPackValidationIssue {
+  index: number;
+  reason: string;
+  cited?: string[];
+}
+
+export interface LawPackValidation {
+  law_findings_total: number;
+  law_findings_in_pack: number;
+  law_findings_outside_pack: LawPackValidationIssue[];
+  law_pack_coverage: number;
+}
+
+export interface SupportMapLink {
+  sentence_index?: number;
+  claim_id?: string;
+  assertion_ids: string[];
+}
+
+export interface SupportMap {
+  bluf_supports?: SupportMapLink[];
+  finding_supports?: SupportMapLink[];
 }
 
 export interface ConfidenceDecompositionData {
@@ -294,6 +370,10 @@ export interface Citation {
   title: string;
   url?: string;
   tier: string;
+  source_perspective?: string;
+  authority_tier?: number;
+  doc_type?: string;
+  publisher_type?: string;
 }
 
 export interface DecisionRow {
@@ -338,11 +418,15 @@ export interface ScenarioResult {
   source_manifest?: SourceManifest;
   trust_summary?: TrustSummary;
   run_manifest?: RunManifest;
+  law_pack?: LawPackSummary;
+  law_pack_validation?: LawPackValidation;
+  support_map?: SupportMap;
   structured_findings?: StructuredFinding[];
   evidence_assertions?: EvidenceAssertionSummary[];
   claim_groundings?: ClaimGroundingSummary[];
   confidence_decomposition?: ConfidenceDecompositionData;
   policy_timelines?: Record<string, PolicyTimeline>;
+  policy_attribution_summary?: PolicyAttributionSummary[];
 }
 
 export interface HealthResponse {

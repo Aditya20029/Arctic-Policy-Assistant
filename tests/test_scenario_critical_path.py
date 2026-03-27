@@ -16,6 +16,7 @@ import pytest
 
 from app.pipeline.helpers import _build_fallback_report
 from app.pipeline.response import compute_status_override
+from app.scenario_pipeline import _bounded_stage_timeout, _remaining_stage_budget
 from app.analysis.abstention import AbstentionDecision, AbstentionLevel
 
 
@@ -177,6 +178,42 @@ class TestStatusOverride:
         )
         assert result == "ok"
 
+
+class TestTimeoutBudgetHelpers:
+    def _make_supported_assessments(self, n=6):
+        return [
+            {
+                "verdict": "SATISFIED",
+                "evidence_quote": f"Evidence text {i}",
+                "citations": [f"src-{i}"],
+            }
+            for i in range(n)
+        ]
+
+    def test_remaining_stage_budget_respects_reserve(self):
+        remaining = _remaining_stage_budget(240.0, 210.0, reserve_s=20.0)
+        assert remaining == 10.0
+
+    def test_bounded_stage_timeout_never_exceeds_true_time_left(self):
+        timeout = _bounded_stage_timeout(
+            45.0,
+            240.0,
+            220.0,
+            reserve_s=10.0,
+            minimum_s=1.0,
+        )
+        assert timeout == 10.0
+
+    def test_bounded_stage_timeout_returns_zero_when_below_minimum(self):
+        timeout = _bounded_stage_timeout(
+            45.0,
+            240.0,
+            236.0,
+            reserve_s=2.0,
+            minimum_s=5.0,
+        )
+        assert timeout == 0.0
+
     def test_needs_clarification_not_upgraded_on_mixed_trust_with_gaps(self):
         """Mixed trust with high GAP count blocks upgrade."""
         report = {
@@ -184,8 +221,12 @@ class TestStatusOverride:
             "key_findings": [
                 "[GAP] Missing evidence.",
                 "[GAP] Another gap.",
-                "[FACT] Some fact.",
                 "[GAP] Third gap.",
+                "[GAP] Fourth gap.",
+                "[FACT] Some fact.",
+                "[FACT] Another fact.",
+                "[FACT] Third fact.",
+                "[FACT] Fourth fact.",
             ],
         }
         assessments = self._make_supported_assessments(6)
@@ -201,7 +242,33 @@ class TestStatusOverride:
         )
         assert result == "needs_clarification"
 
-    def test_needs_clarification_not_upgraded_with_high_gap_count(self):
+    def test_needs_clarification_upgraded_when_gap_ratio_is_not_high_enough(self):
+        report = {
+            "status": "needs_clarification",
+            "key_findings": [
+                "[GAP] Missing evidence.",
+                "[GAP] Another gap.",
+                "[GAP] Third gap.",
+                "[FACT] Some fact.",
+                "[FACT] Another fact.",
+                "[FACT] Third fact.",
+                "[LAW] Legal finding survives.",
+            ],
+        }
+        assessments = self._make_supported_assessments(6)
+        result = compute_status_override(
+            report,
+            assessments,
+            [],
+            trust_summary={
+                "level": "Mixed",
+                "coverage_pct": 0.75,
+                "authority_pct": 0.5,
+            },
+        )
+        assert result == "ok"
+
+    def test_needs_clarification_upgraded_when_gap_profile_is_not_severe(self):
         report = {
             "status": "needs_clarification",
             "key_findings": [
@@ -222,7 +289,7 @@ class TestStatusOverride:
                 "authority_pct": 0.5,
             },
         )
-        assert result == "needs_clarification"
+        assert result == "ok"
 
 
 # ── audit_and_ground_claims return contract ──────────────────────────────────

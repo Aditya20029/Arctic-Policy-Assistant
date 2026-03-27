@@ -132,6 +132,12 @@ class TestDomainCountry:
     def test_canada_gc_ca(self):
         assert domain_country("www.rcaanc-cirnac.gc.ca") == "Canada"
 
+    def test_epa_domain(self):
+        assert domain_country("www.epa.gov") == "US"
+
+    def test_norwegian_space_agency_domain(self):
+        assert domain_country("spaceagency.no") == "Norway"
+
 
 # ── domain_publisher_type ──
 
@@ -184,6 +190,20 @@ class TestEnrichWebSource:
         s = enrich_web_source(s)
         assert s.publisher_type == "military"
         assert s.source_country == "US"
+
+    def test_epa_domain(self):
+        s = self._make_source("https://www.epa.gov/international-cooperation")
+        s = enrich_web_source(s)
+        assert s.publisher_type == "government_ministry"
+        assert s.source_country == "US"
+        assert s.publisher_entity == "Environmental Protection Agency"
+
+    def test_norwegian_space_agency_domain(self):
+        s = self._make_source("https://spaceagency.no/arctic-access")
+        s = enrich_web_source(s)
+        assert s.publisher_type == "government_ministry"
+        assert s.source_country == "Norway"
+        assert s.publisher_entity == "Norwegian Space Agency"
 
     def test_think_tank_domain(self):
         s = self._make_source("https://www.csis.org/analysis/arctic")

@@ -1,5 +1,7 @@
 """Unit tests for deterministic functions in app/llm/claim_audit.py."""
 
+import pytest
+
 from app.llm.claim_audit import (
     _extract_claims,
     validate_numerical_claims,
@@ -154,6 +156,74 @@ class TestCorrectUnsupportedFindings:
             report, audit_result, original_bluf_sentence_count=1
         )
         assert result["findings_corrected"] == 0
+
+    def test_skips_unreliable_audit(self):
+        report = {
+            "bluf": "BLUF here.",
+            "key_findings": ["[LAW] Finding should remain unchanged."],
+            "legal_caveats": [],
+        }
+        audit_result = {
+            "audit_reliable": False,
+            "claim_verdicts": [
+                {"claim_index": 1, "verdict": "NOT_SUPPORTED", "reason": "bad audit"}
+            ],
+        }
+        result = correct_unsupported_findings(
+            report, audit_result, original_bluf_sentence_count=1
+        )
+        assert result["findings_corrected"] == 0
+        assert report["key_findings"][0].startswith("[LAW]")
+        assert report["legal_caveats"] == []
+
+
+@pytest.mark.asyncio
+async def test_audit_claims_malformed_json_marks_audit_unavailable(monkeypatch):
+    from app.evidence import EvidencePack, Source, Chunk
+    from app.llm import claim_audit
+
+    async def _fake_llm_call_with_retry(_callable):
+        return object()
+
+    monkeypatch.setattr(claim_audit, "get_openai_client", lambda _key: object())
+    monkeypatch.setattr(claim_audit, "llm_call_with_retry", _fake_llm_call_with_retry)
+    monkeypatch.setattr(claim_audit, "record_usage", lambda _resp, _model: None)
+    monkeypatch.setattr(claim_audit, "extract_response_text", lambda _resp: "{bad json")
+
+    pack = EvidencePack(
+        sources=[
+            Source(
+                source_id="src-001",
+                title="UNCLOS",
+                canonical_url="https://example.com/unclos",
+                tier="curated",
+                source_perspective="official_primary",
+            )
+        ],
+        chunks=[
+            Chunk(
+                source_id="src-001",
+                chunk_id="chk-001",
+                text="Article 234 addresses ice-covered areas in the exclusive economic zone.",
+                location={"type": "html"},
+            )
+        ],
+        diagnostics={},
+    )
+    report = {
+        "bluf": "UNCLOS Article 234 governs navigation in ice-covered areas.",
+        "key_findings": [],
+    }
+
+    result = await claim_audit.audit_claims("test-key", report, pack)
+
+    assert result["claim_verdicts"] == []
+    assert result["any_unsupported_bluf"] is False
+    assert result["audit_reliable"] is False
+    assert result["audit_error"] == "malformed_json"
+    assert result["audit_summary"] == "audit unavailable (malformed audit response)"
+    assert isinstance(result["numerical_issues"], list)
+    assert isinstance(result["temporal_issues"], list)
 
 
 class TestClaimSection:

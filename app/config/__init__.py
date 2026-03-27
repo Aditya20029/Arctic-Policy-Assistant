@@ -82,6 +82,7 @@ from app.config.retrieval import (  # noqa: F401
     WEB_TIMEOUT_S,
     MAX_WEB_QUERIES,
     EXA_MAX_RESULTS,
+    EXA_MAX_CALLS_PER_SCENARIO,
     CHAT_WEB_TIMEOUT_S,
     RERANK_PROVIDER,
     COHERE_API_KEY,

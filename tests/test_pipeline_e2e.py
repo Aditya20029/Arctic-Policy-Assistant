@@ -17,11 +17,12 @@ This is the regression test that would have caught CRITICALs #1–#3 from the
 March 2026 audit.
 """
 
+from copy import deepcopy
 from unittest.mock import patch, AsyncMock
 
 import pytest
 
-from app.evidence import Source, Chunk, EvidencePack
+from app.evidence import Source, Chunk, EvidenceAssertion, EvidenceBundle, EvidencePack
 from app.retrievers.objectives_sqlite import Objective
 
 pytestmark = pytest.mark.asyncio
@@ -170,11 +171,17 @@ class TestPipelineSourceMetadata:
     @pytest.fixture
     def _pipeline_mocks(self):
         """Context manager that patches all LLM + I/O boundaries in the pipeline."""
+        from app.llm.client import _reset_circuit_breakers
+
+        _reset_circuit_breakers()
         patches = {}
 
         # ── LLM boundaries ──
         # retrieve_scenario_evidence → return controlled pack + objectives
-        mock_retrieve = AsyncMock(return_value=(_TEST_OBJECTIVES, _TEST_PACK))
+        async def _mock_retrieve(*_args, **_kwargs):
+            return deepcopy(_TEST_OBJECTIVES), deepcopy(_TEST_PACK)
+
+        mock_retrieve = AsyncMock(side_effect=_mock_retrieve)
         patches["retrieve"] = patch(
             "app.scenario_pipeline.retrieve_scenario_evidence",
             mock_retrieve,
@@ -193,7 +200,7 @@ class TestPipelineSourceMetadata:
         async def _mock_evaluate(
             _key, _model, _summary, _actions, batch, _evidence, _valid_ids
         ):
-            return (_MOCK_ASSESSMENTS[: len(batch)], ["Test reasoning"], 0)
+            return (deepcopy(_MOCK_ASSESSMENTS[: len(batch)]), ["Test reasoning"], 0)
 
         patches["evaluate"] = patch(
             "app.scenario_pipeline.evaluate_objectives",
@@ -210,10 +217,26 @@ class TestPipelineSourceMetadata:
         )
 
         # compose_report → return controlled report
-        mock_compose = AsyncMock(return_value=dict(_MOCK_REPORT))
+        async def _mock_compose(*_args, **_kwargs):
+            return deepcopy(_MOCK_REPORT)
+
+        mock_compose = AsyncMock(side_effect=_mock_compose)
         patches["compose"] = patch(
             "app.scenario_pipeline.compose_report",
             mock_compose,
+        )
+
+        # evidence synthesis → return empty bundle so EF routing stays deterministic
+        async def _mock_synthesize(*_args, **_kwargs):
+            return EvidenceBundle(
+                assertions=[],
+                gap_topics=[],
+                diagnostics={"synthesis_time_s": 0.0, "stubbed": True},
+            )
+
+        patches["synthesize"] = patch(
+            "app.llm.evidence_synthesis.synthesize_evidence_bundle",
+            AsyncMock(side_effect=_mock_synthesize),
         )
 
         # audit_and_ground_claims → return (audit_result, groundings) tuple
@@ -240,6 +263,14 @@ class TestPipelineSourceMetadata:
             "app.scenario_pipeline.get_allies_opponents",
             return_value={"allies": [], "opponents": []},
         )
+        patches["primary_legal_aug"] = patch(
+            "app.scenario_pipeline._augment_pack_with_primary_legal_sources",
+            AsyncMock(return_value=0),
+        )
+        patches["law_retrieval_aug"] = patch(
+            "app.pipeline.law_pack.augment_pack_with_law_retrieval",
+            return_value={"added_sources": 0, "added_chunks": 0},
+        )
 
         # ── I/O boundaries ──
         patches["save_cp"] = patch("app.scenario_pipeline.save_checkpoint")
@@ -265,6 +296,7 @@ class TestPipelineSourceMetadata:
 
         for p in patches.values():
             p.stop()
+        _reset_circuit_breakers()
 
     async def test_source_manifest_has_real_country_coverage(self, _pipeline_mocks):
         """Source manifest should reflect actual source_country values, not 'Unknown'."""
@@ -501,6 +533,9 @@ class TestPipelineSourceMetadata:
             "diagnostics",
             "reasoning_trace",
             "evidence_gaps",
+            "law_pack",
+            "law_pack_validation",
+            "policy_attribution_summary",
         ]
         for key in required_keys:
             assert key in result, f"Response missing required key: {key}"
@@ -515,6 +550,242 @@ class TestPipelineSourceMetadata:
         diag = result["diagnostics"]
         assert diag["evidence_chunks"] == 3
         assert "Norway" in diag["countries"]
+        assert diag["law_pack"] == result["law_pack"]
+        assert diag["law_pack_validation"] == result["law_pack_validation"]
+        assert result["policy_attribution_summary"], (
+            "Response should include deterministic policy attribution standards"
+        )
+        assert result["policy_attribution_summary"][0]["country"] == "Norway"
+
+    async def test_evidence_first_response_includes_support_map(self, _pipeline_mocks):
+        """Evidence-first responses should preserve the planner support_map."""
+        from app.scenario_pipeline import run_scenario_pipeline
+
+        ef_sources = [
+            Source(
+                source_id="src-ef-001",
+                title="UNCLOS Article 8",
+                canonical_url="https://example.com/unclos-art-8",
+                tier="curated",
+                publisher="United Nations",
+                publish_date="1982-12-10",
+                fetched_at="2024-01-15",
+                source_perspective="official_primary",
+                source_country="International",
+                published_year=1982,
+                authority_sub_tier="1A",
+            ),
+            Source(
+                source_id="src-ef-002",
+                title="Norway Arctic Strategy",
+                canonical_url="https://example.com/nor-arctic",
+                tier="curated",
+                publisher="Norwegian MFA",
+                publish_date="2021-04-01",
+                fetched_at="2024-01-15",
+                source_perspective="official_primary",
+                source_country="Norway",
+                published_year=2021,
+                authority_sub_tier="1B",
+            ),
+        ]
+        setattr(ef_sources[0], "instrument", "UNCLOS")
+
+        ef_pack = EvidencePack(
+            sources=ef_sources,
+            chunks=[
+                Chunk(
+                    source_id="src-ef-001",
+                    chunk_id="chk-ef-001",
+                    text='Article 8 provides that waters on the landward side of the baseline form part of the internal waters of the State.',
+                    location={"type": "pdf", "page": 1},
+                    section_path="Part II, Art 8",
+                ),
+                Chunk(
+                    source_id="src-ef-001",
+                    chunk_id="chk-ef-002",
+                    text="Where straight baselines enclose areas not previously considered internal waters, a right of innocent passage exists.",
+                    location={"type": "pdf", "page": 2},
+                    section_path="Part II, Art 8(2)",
+                ),
+                Chunk(
+                    source_id="src-ef-002",
+                    chunk_id="chk-ef-003",
+                    text="Norway will maintain a strong presence in the High North.",
+                    location={"type": "html"},
+                    section_path="Ch 3",
+                ),
+                Chunk(
+                    source_id="src-ef-002",
+                    chunk_id="chk-ef-004",
+                    text="Norway will coordinate Arctic policy with allies and partners.",
+                    location={"type": "html"},
+                    section_path="Ch 4",
+                ),
+                Chunk(
+                    source_id="src-ef-002",
+                    chunk_id="chk-ef-005",
+                    text="Norway treats Arctic governance as a core national policy priority.",
+                    location={"type": "html"},
+                    section_path="Intro",
+                ),
+            ],
+            diagnostics={
+                "query_type": "legal_provision",
+                "instrument_detected": "UNCLOS",
+                "query_constraints": {"actors": ["Norway"]},
+            },
+        )
+
+        ef_bundle = EvidenceBundle(
+            assertions=[
+                EvidenceAssertion(
+                    assertion_id="ea_0",
+                    assertion_text="Waters on the landward side of the baseline form part of the internal waters of the State.",
+                    assertion_mode="quoted_proposition",
+                    evidence_spans=[
+                        {
+                            "source_id": "src-ef-001",
+                            "chunk_id": "chk-ef-001",
+                            "text": "waters on the landward side of the baseline form part of the internal waters of the State",
+                            "authority_sub_tier": "1A",
+                        }
+                    ],
+                    best_authority_sub_tier="1A",
+                    authority_mix={"1A": 1},
+                    support_type="direct",
+                    confidence=0.95,
+                    raw_confidence=0.95,
+                    eligible_labels=["LAW", "POLICY", "FACT", "INFERENCE"],
+                    topic_cluster="UNCLOS_baselines",
+                ),
+                EvidenceAssertion(
+                    assertion_id="ea_1",
+                    assertion_text="Where straight baselines enclose areas not previously internal waters, a right of innocent passage exists.",
+                    assertion_mode="near_paraphrase",
+                    evidence_spans=[
+                        {
+                            "source_id": "src-ef-001",
+                            "chunk_id": "chk-ef-002",
+                            "text": "Where straight baselines enclose areas not previously considered internal waters, a right of innocent passage exists.",
+                            "authority_sub_tier": "1A",
+                        }
+                    ],
+                    best_authority_sub_tier="1A",
+                    authority_mix={"1A": 1},
+                    support_type="direct",
+                    confidence=0.91,
+                    raw_confidence=0.91,
+                    eligible_labels=["LAW", "POLICY", "FACT", "INFERENCE"],
+                    topic_cluster="UNCLOS_baselines",
+                ),
+                EvidenceAssertion(
+                    assertion_id="ea_2",
+                    assertion_text="Norway will maintain a strong presence in the High North.",
+                    assertion_mode="quoted_proposition",
+                    evidence_spans=[
+                        {
+                            "source_id": "src-ef-002",
+                            "chunk_id": "chk-ef-003",
+                            "text": "Norway will maintain a strong presence in the High North.",
+                            "authority_sub_tier": "1B",
+                        }
+                    ],
+                    best_authority_sub_tier="1B",
+                    authority_mix={"1B": 1},
+                    support_type="direct",
+                    confidence=0.88,
+                    raw_confidence=0.88,
+                    eligible_labels=["POLICY", "FACT", "INFERENCE"],
+                    topic_cluster="Norway_policy",
+                ),
+            ],
+            gap_topics=[],
+            diagnostics={"synthesis_time_s": 0.1},
+        )
+
+        ef_report = {
+            **_MOCK_REPORT,
+            "bluf_sentences": [
+                "UNCLOS Article 8 provides the baseline internal-waters rule.",
+                "Norway's Arctic policy remains relevant to the operational context.",
+            ],
+            "structured_findings": [
+                {
+                    "claim_id": "F1",
+                    "claim_text": "UNCLOS Article 8 provides that waters landward of the baseline are internal waters.",
+                    "claim_type": "law",
+                    "support_type": "direct",
+                    "authority_requirement": "binding_required",
+                    "evidence_ids": ["ea_0"],
+                    "draft_label": "LAW",
+                    "reasoning_note": "Direct treaty support.",
+                },
+                {
+                    "claim_id": "F2",
+                    "claim_text": "Where straight baselines enclose previously non-internal waters, innocent passage remains.",
+                    "claim_type": "law",
+                    "support_type": "direct",
+                    "authority_requirement": "binding_required",
+                    "evidence_ids": ["ea_1"],
+                    "draft_label": "LAW",
+                    "reasoning_note": "Direct treaty support.",
+                },
+                {
+                    "claim_id": "F3",
+                    "claim_text": "Norway maintains an Arctic presence as a policy matter.",
+                    "claim_type": "policy",
+                    "support_type": "direct",
+                    "authority_requirement": "official_required",
+                    "evidence_ids": ["ea_2"],
+                    "draft_label": "POLICY",
+                    "reasoning_note": "Official policy support.",
+                },
+            ],
+            "support_map": {
+                "bluf_supports": [
+                    {"sentence_index": 0, "assertion_ids": ["ea_0"]},
+                    {"sentence_index": 1, "assertion_ids": ["ea_2"]},
+                ],
+                "finding_supports": [
+                    {"claim_id": "F1", "assertion_ids": ["ea_0"]},
+                    {"claim_id": "F2", "assertion_ids": ["ea_1"]},
+                    {"claim_id": "F3", "assertion_ids": ["ea_2"]},
+                ],
+            },
+            "_composition_mode": "plan_then_render",
+        }
+
+        with patch(
+            "app.scenario_pipeline.retrieve_scenario_evidence",
+            AsyncMock(return_value=(_TEST_OBJECTIVES, ef_pack)),
+        ), patch(
+            "app.llm.evidence_synthesis.synthesize_evidence_bundle",
+            AsyncMock(return_value=ef_bundle),
+        ), patch(
+            "app.scenario_pipeline.compose_report",
+            AsyncMock(return_value=ef_report),
+        ):
+            result = await run_scenario_pipeline(
+                scenario_text="Norway asserts Arctic baseline-related rights under UNCLOS.",
+                scenario_summary="Norway Arctic baseline analysis",
+                actions=[
+                    {
+                        "actor": "Norway",
+                        "action": "asserts Arctic rights",
+                        "domain": "legal",
+                        "location": "Arctic",
+                    }
+                ],
+                countries=["Norway"],
+                use_web=False,
+                include_evidence=True,
+                run_id="test-e2e-support-map",
+            )
+
+        assert result["support_map"] == ef_report["support_map"]
+        assert result["structured_findings"] == ef_report["structured_findings"]
+        assert result["diagnostics"]["composition_mode"] == "plan_then_render"
 
 
 # ═══════════════════════════════════════════════════════════════════════

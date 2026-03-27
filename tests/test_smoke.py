@@ -315,7 +315,9 @@ def test_extract_response_text_empty_raises():
 def test_llm_retry_non_retryable():
     """llm_call_with_retry does NOT retry on non-retryable errors."""
     import asyncio
-    from app.llm.client import llm_call_with_retry
+    from app.llm import client as llm_client
+
+    llm_client._reset_circuit_breakers()
 
     call_count = 0
 
@@ -327,7 +329,7 @@ def test_llm_retry_non_retryable():
     async def run():
         nonlocal call_count
         with pytest.raises(ValueError, match="Bad input"):
-            await llm_call_with_retry(failing_call, max_retries=2)
+            await llm_client.llm_call_with_retry(failing_call, max_retries=2)
         assert call_count == 1  # Should NOT retry on ValueError
 
     asyncio.run(run())
@@ -336,7 +338,9 @@ def test_llm_retry_non_retryable():
 def test_llm_retry_retryable():
     """llm_call_with_retry retries on retryable errors then succeeds."""
     import asyncio
-    from app.llm.client import llm_call_with_retry
+    from app.llm import client as llm_client
+
+    llm_client._reset_circuit_breakers()
 
     call_count = 0
 
@@ -350,11 +354,73 @@ def test_llm_retry_retryable():
         return "success"
 
     async def run():
-        result = await llm_call_with_retry(flaky_call, max_retries=3, base_delay=0.01)
+        result = await llm_client.llm_call_with_retry(
+            flaky_call,
+            max_retries=3,
+            base_delay=0.01,
+        )
         assert result == "success"
 
     asyncio.run(run())
     assert call_count == 3
+
+
+def test_llm_circuit_breaker_is_scoped_by_key():
+    """Retryable failures in one scope must not open the breaker for another."""
+    import asyncio
+    from app.llm import client as llm_client
+
+    llm_client._reset_circuit_breakers()
+
+    async def failing_call():
+        raise ConnectionError("Connection error")
+
+    async def run():
+        for _ in range(5):
+            with pytest.raises(ConnectionError, match="Connection error"):
+                await llm_client.llm_call_with_retry(
+                    failing_call,
+                    max_retries=0,
+                    breaker_key="scope_a",
+                )
+
+        with pytest.raises(RuntimeError, match="OPEN for scope_a"):
+            await llm_client.llm_call_with_retry(
+                failing_call,
+                max_retries=0,
+                breaker_key="scope_a",
+            )
+
+        with pytest.raises(ConnectionError, match="Connection error"):
+            await llm_client.llm_call_with_retry(
+                failing_call,
+                max_retries=0,
+                breaker_key="scope_b",
+            )
+
+    asyncio.run(run())
+
+
+def test_llm_non_retryable_errors_do_not_trip_circuit_breaker():
+    """Validation-style failures should not count toward the LLM outage breaker."""
+    import asyncio
+    from app.llm import client as llm_client
+
+    llm_client._reset_circuit_breakers()
+
+    async def invalid_call():
+        raise ValueError("Bad input")
+
+    async def run():
+        for _ in range(6):
+            with pytest.raises(ValueError, match="Bad input"):
+                await llm_client.llm_call_with_retry(
+                    invalid_call,
+                    max_retries=0,
+                    breaker_key="validation",
+                )
+
+    asyncio.run(run())
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -3338,6 +3404,27 @@ def test_correct_unsupported_findings_no_corrections_needed():
     assert report["key_findings"][0].startswith("[LAW]")
 
 
+def test_correct_unsupported_findings_skips_unreliable_audit():
+    """Malformed/unavailable audits must not downgrade findings to [GAP]."""
+    from app.llm.claim_audit import correct_unsupported_findings
+
+    report = {
+        "bluf": "Single sentence.",
+        "key_findings": ["[LAW] Supported finding."],
+        "legal_caveats": [],
+    }
+    audit_result = {
+        "audit_reliable": False,
+        "claim_verdicts": [
+            {"claim_index": 1, "verdict": "NOT_SUPPORTED", "reason": "bad audit"}
+        ],
+    }
+    result = correct_unsupported_findings(report, audit_result)
+    assert result["findings_corrected"] == 0
+    assert report["key_findings"][0].startswith("[LAW]")
+    assert report["legal_caveats"] == []
+
+
 def test_correct_unsupported_findings_adds_to_caveats():
     """Corrected findings are added to legal_caveats as [EVIDENCE GAP]."""
     import re as _re
@@ -4679,6 +4766,9 @@ def test_collect_cited_sources_normalises_chunk_ids():
     assert "src-001" in cited
     assert "src-002" in cited
     assert len(cited) == 2  # deduplicated
+    detail_by_id = {d["source_id"]: d for d in details}
+    assert detail_by_id["src-001"]["source_perspective"] == "unknown"
+    assert "authority_tier" in detail_by_id["src-001"]
 
 
 def test_collect_cited_sources_drops_hallucinated_ids():

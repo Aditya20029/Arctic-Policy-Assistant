@@ -22,6 +22,8 @@ import re
 import logging
 from dataclasses import dataclass, field
 
+from app.pipeline.helpers import infer_legal_instrument_hint
+
 logger = logging.getLogger(__name__)
 
 # ── Extraction patterns ──
@@ -93,6 +95,7 @@ class ScenarioFactSheet:
     objects_and_actions: list[str] = field(default_factory=list)
     known_facts: list[str] = field(default_factory=list)
     unresolved_facts: list[str] = field(default_factory=list)
+    unresolved_terms: list[str] = field(default_factory=list)
     legal_anchors: list[str] = field(default_factory=list)
 
     def to_prompt_block(self) -> str:
@@ -117,6 +120,10 @@ class ScenarioFactSheet:
             )
             for f in self.unresolved_facts:
                 lines.append(f"    - {f}")
+        if self.unresolved_terms:
+            lines.append(
+                f"  Unresolved keywords: {', '.join(self.unresolved_terms[:5])}"
+            )
 
         if self.legal_anchors:
             lines.append(f"  Legal anchors from plan: {', '.join(self.legal_anchors)}")
@@ -140,6 +147,22 @@ def extract_fact_sheet(
     """
     sheet = ScenarioFactSheet()
     text = scenario_text or ""
+
+    _UNRESOLVED_TERM_PATTERNS = (
+        (re.compile(r"\bshell compan(?:y|ies)\b", re.I), "shell companies"),
+        (re.compile(r"\bownership chain\b", re.I), "ownership chain"),
+        (re.compile(r"\bmission purpose\b", re.I), "mission purpose"),
+        (re.compile(r"\ballowing the work\b", re.I), "allowing the work"),
+        (re.compile(r"\bcable repair ship\b", re.I), "cable repair ship"),
+        (re.compile(r"\bexact position\b", re.I), "exact position"),
+        (re.compile(r"\bexact location\b", re.I), "exact location"),
+        (re.compile(r"\boperator\b", re.I), "operator"),
+        (re.compile(r"\bflag state\b", re.I), "flag state"),
+        (re.compile(r"\bbeneficial owner(?:ship)?\b", re.I), "beneficial ownership"),
+        (re.compile(r"\bdeployment date\b", re.I), "deployment date"),
+        (re.compile(r"\blaunch point\b", re.I), "launch point"),
+        (re.compile(r"\broute\b", re.I), "route"),
+    )
 
     # ── Extract actors ──
     # From parsed actions first (highest quality)
@@ -192,6 +215,9 @@ def extract_fact_sheet(
         if _UNRESOLVED_SIGNALS.search(sent):
             # This is an unresolved fact
             sheet.unresolved_facts.append(sent)
+            for pat, label in _UNRESOLVED_TERM_PATTERNS:
+                if pat.search(sent) and label not in sheet.unresolved_terms:
+                    sheet.unresolved_terms.append(label)
         else:
             # Only keep the most informative known facts (those with actors or locations)
             if _ACTOR_PATTERNS.search(sent) or _LOCATION_PATTERNS.search(sent):
@@ -219,6 +245,12 @@ def extract_fact_sheet(
                     if anchor.lower() not in seen_anchors:
                         seen_anchors.add(anchor.lower())
                         sheet.legal_anchors.append(anchor)
+
+    inferred_anchor = infer_legal_instrument_hint(text)
+    if inferred_anchor and inferred_anchor.lower() not in {
+        anchor.lower() for anchor in sheet.legal_anchors
+    }:
+        sheet.legal_anchors.append(inferred_anchor)
 
     logger.info(
         "fact_sheet: %d actors, %d locations, %d objects, %d known, %d unresolved, %d anchors",
@@ -251,6 +283,7 @@ def validate_summary_coverage(
         "missing_actor": True,
         "missing_location": True,
         "missing_unresolved": False,
+        "missing_unresolved_terms": [],
         "repair_hints": [],
     }
 
@@ -268,17 +301,32 @@ def validate_summary_coverage(
 
     # Check unresolved facts (only for scenarios that have them)
     if fact_sheet.has_unresolved:
-        found_any = False
-        for uf in fact_sheet.unresolved_facts:
-            # Check if key terms from the unresolved fact appear in summary
-            # Extract significant words (>4 chars) from unresolved fact
-            words = [w for w in re.split(r"\W+", uf.lower()) if len(w) > 4]
-            hits = sum(1 for w in words if w in summary_lower)
-            if hits >= 2:
-                found_any = True
-                break
-        if not found_any:
-            result["missing_unresolved"] = True
+        matched_terms = [
+            term
+            for term in fact_sheet.unresolved_terms
+            if term.lower() in summary_lower
+        ]
+        if fact_sheet.unresolved_terms:
+            min_term_hits = 1 if len(fact_sheet.unresolved_terms) <= 2 else 2
+            if len(matched_terms) < min_term_hits:
+                result["missing_unresolved"] = True
+                result["missing_unresolved_terms"] = [
+                    term
+                    for term in fact_sheet.unresolved_terms
+                    if term not in matched_terms
+                ]
+        else:
+            found_any = False
+            for uf in fact_sheet.unresolved_facts:
+                # Check if key terms from the unresolved fact appear in summary
+                # Extract significant words (>4 chars) from unresolved fact
+                words = [w for w in re.split(r"\W+", uf.lower()) if len(w) > 4]
+                hits = sum(1 for w in words if w in summary_lower)
+                if hits >= 2:
+                    found_any = True
+                    break
+            if not found_any:
+                result["missing_unresolved"] = True
 
     # Build repair hints
     if result["missing_actor"] and fact_sheet.actors:
@@ -290,10 +338,17 @@ def validate_summary_coverage(
             f"The relevant area is {fact_sheet.locations[0]}."
         )
     if result["missing_unresolved"] and fact_sheet.unresolved_facts:
-        # Extract the key unknown from the first unresolved fact
-        result["repair_hints"].append(
-            f"Key unresolved facts: {fact_sheet.unresolved_facts[0][:120]}"
-        )
+        missing_terms = result.get("missing_unresolved_terms") or []
+        if missing_terms:
+            joined = ", ".join(missing_terms[:3])
+            result["repair_hints"].append(f"Key unresolved facts include {joined}.")
+        elif fact_sheet.unresolved_terms:
+            joined = ", ".join(fact_sheet.unresolved_terms[:3])
+            result["repair_hints"].append(f"Key unresolved facts include {joined}.")
+        else:
+            result["repair_hints"].append(
+                f"Key unresolved facts: {fact_sheet.unresolved_facts[0][:120]}"
+            )
 
     has_gaps = any(
         result[k] for k in ("missing_actor", "missing_location", "missing_unresolved")

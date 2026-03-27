@@ -254,6 +254,29 @@ def _build_result_pack(
         _pub_year = r.get("published_year")
         _pub_date = f"{_pub_year}-07-01" if _pub_year else None
         _fetched = r.get("fetched_at")
+
+        # ── Runtime classification sanity check ──
+        # Prevent analytical papers from inheriting official_primary /
+        # treaty_text / legal_instrument classifications that inflate authority.
+        _r_perspective = r.get("source_perspective") or "unknown"
+        _r_pet = r.get("policy_expression_type")
+        _r_doc_type = (r.get("doc_type") or "").lower().strip()
+        _r_pub_type = (r.get("publisher_type") or "").lower().strip()
+        _r_title = (r.get("title") or "").lower()
+
+        _ANALYTICAL_SIGNALS = ("analysis", "report", "assessment", "commentary", "review", "study", "paper", "brief")
+        _ANALYTICAL_PUB_TYPES = ("think_tank", "academic", "media", "opinion", "ngo")
+        _is_likely_analytical = (
+            _r_pub_type in _ANALYTICAL_PUB_TYPES
+            or _r_doc_type in ("analysis", "report", "opinion", "commentary", "news")
+            or any(sig in _r_title for sig in _ANALYTICAL_SIGNALS)
+        )
+        if _is_likely_analytical:
+            if _r_perspective == "official_primary":
+                _r_perspective = "analytical_secondary"
+            if _r_pet in ("treaty_text", "legal_instrument", "official_policy_text"):
+                _r_pet = "analysis"
+
         sources_map.setdefault(
             sid,
             Source(
@@ -263,7 +286,7 @@ def _build_result_pack(
                 tier="curated",
                 publish_date=_pub_date,
                 fetched_at=_fetched,
-                source_perspective=r.get("source_perspective") or "unknown",
+                source_perspective=_r_perspective,
                 source_country=r.get("country"),
                 published_year=_pub_year,
                 publisher_country=r.get("publisher_country"),
@@ -271,14 +294,14 @@ def _build_result_pack(
                 publisher_type=r.get("publisher_type"),
                 subject_countries=r.get("subject_countries"),
                 authorship_role=r.get("authorship_role"),
-                policy_expression_type=r.get("policy_expression_type"),
+                policy_expression_type=_r_pet,
                 nation_position_strength=r.get("nation_position_strength"),
                 nation_position_confidence=r.get("nation_position_confidence"),
                 evidence_class=r.get("evidence_class"),
                 is_policy_attributable=bool(r.get("is_policy_attributable")),
                 authority_sub_tier=derive_authority_sub_tier(
                     r.get("authority_tier"),
-                    r.get("policy_expression_type"),
+                    _r_pet,
                 ),
                 effective_date=r.get("effective_date"),
                 supersedes_source_id=r.get("supersedes_source_id"),

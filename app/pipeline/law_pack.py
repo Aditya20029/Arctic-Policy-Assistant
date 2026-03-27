@@ -20,10 +20,14 @@ Design principles:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import sqlite3
 from dataclasses import dataclass, field
+
+from app.evidence import Chunk, Source, derive_authority_sub_tier
+from app.pipeline.helpers import infer_legal_instrument_hint
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +117,147 @@ _INSTRUMENT_ARTICLE_MAP: dict[str, dict[str, list[str]]] = {
         "moratorium": [],
     },
 }
+
+_INSTRUMENT_ALIASES: dict[str, set[str]] = {
+    "UNCLOS": {
+        "unclos",
+        "united nations convention on the law of the sea",
+        "law of the sea",
+    },
+    "UN Charter": {
+        "un charter",
+        "united nations charter",
+        "charter of the united nations",
+    },
+    "Svalbard Treaty": {
+        "svalbard treaty",
+        "spitsbergen treaty",
+        "treaty concerning spitzbergen",
+        "treaty concerning spitsbergen",
+    },
+    "Polar Code": {
+        "polar code",
+        "international code for ships operating in polar waters",
+    },
+    "IMO": {
+        "imo",
+        "international maritime organization",
+        "marpol",
+        "solas",
+    },
+    "CAOFA": {
+        "caofa",
+        "central arctic ocean fisheries agreement",
+    },
+}
+
+
+def _norm(text: str | None) -> str:
+    return re.sub(r"\s+", " ", str(text or "").lower()).strip()
+
+
+def _reference_variants(reference: str) -> set[str]:
+    ref = _norm(reference)
+    variants = {ref}
+    if ref.startswith("article "):
+        suffix = ref[len("article ") :].strip()
+        variants.update({f"art. {suffix}", f"art {suffix}"})
+    elif ref.startswith("regulation "):
+        suffix = ref[len("regulation ") :].strip()
+        variants.update({f"reg. {suffix}", f"reg {suffix}"})
+    return variants
+
+
+def _match_count(text: str, candidates: list[str] | set[str]) -> int:
+    haystack = _norm(text)
+    if not haystack:
+        return 0
+    return sum(1 for candidate in candidates if candidate and _norm(candidate) in haystack)
+
+
+def _instrument_variants(instrument: str) -> set[str]:
+    variants = set(_INSTRUMENT_ALIASES.get(instrument, set()))
+    variants.add(_norm(instrument))
+    return {v for v in variants if v}
+
+
+def _instrument_match_count(text: str, instruments: list[str]) -> int:
+    haystack = _norm(text)
+    if not haystack:
+        return 0
+    hits = 0
+    for instrument in instruments:
+        if any(variant in haystack for variant in _instrument_variants(instrument)):
+            hits += 1
+    return hits
+
+
+def _reference_match_count(text: str, references: list[str]) -> int:
+    haystack = _norm(text)
+    if not haystack:
+        return 0
+    hits = 0
+    for reference in references:
+        if any(variant in haystack for variant in _reference_variants(reference)):
+            hits += 1
+    return hits
+
+
+def _source_relevance(meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan") -> tuple[int, int, int]:
+    """Score whether a legal source is relevant to the legal-anchor plan."""
+    source_blob = " ".join(
+        [
+            str(meta.get("title") or ""),
+            str(meta.get("instrument") or ""),
+            str(meta.get("canonical_url") or ""),
+        ]
+    )
+    if not plan.has_targets():
+        return (0, 0, 0)
+
+    instrument_hits = _instrument_match_count(source_blob, plan.instruments)
+    if not instrument_hits:
+        inferred = infer_legal_instrument_hint(source_blob)
+        if inferred and inferred in plan.instruments:
+            instrument_hits = 1
+
+    reference_hits = _reference_match_count(source_blob, plan.article_hints)
+    query_hits = _match_count(source_blob, plan.law_query_terms)
+
+    for row in chunk_rows:
+        chunk_blob = " ".join(
+            [
+                str(row.get("text") or ""),
+                str(row.get("section_path") or ""),
+                str(row.get("heading") or ""),
+            ]
+        )
+        instrument_hits = max(
+            instrument_hits,
+            _instrument_match_count(chunk_blob, plan.instruments),
+        )
+        reference_hits = max(
+            reference_hits,
+            _reference_match_count(chunk_blob, plan.article_hints),
+        )
+        query_hits = max(query_hits, _match_count(chunk_blob, plan.law_query_terms))
+
+    return instrument_hits, reference_hits, query_hits
+
+
+def _is_relevant_law_source(meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan") -> bool:
+    instrument_hits, reference_hits, query_hits = _source_relevance(
+        meta,
+        chunk_rows,
+        plan,
+    )
+    if not plan.has_targets():
+        return True
+    if instrument_hits > 0:
+        return True
+    if reference_hits > 0:
+        return True
+    return not plan.article_hints and query_hits > 0
 
 
 @dataclass
@@ -232,20 +377,41 @@ def extract_law_pack(
     instruments_found: list[str] = []
     articles_found: list[str] = []
 
-    # Identify law-eligible sources
+    chunks_by_source: dict[str, list[dict]] = {}
+    for c in pack.chunks:
+        chunks_by_source.setdefault(c.source_id, []).append(
+            {
+                "chunk_id": c.chunk_id,
+                "text": c.text,
+                "section_path": getattr(c, "section_path", None),
+                "heading": getattr(c, "heading", None),
+            }
+        )
+
+    # Identify law-eligible, plan-relevant sources
     for s in pack.sources:
         doc_type = None
         instrument = None
+        title = getattr(s, "title", "")
+        canonical_url = getattr(s, "canonical_url", "")
 
         if source_meta and s.source_id in source_meta:
-            meta = source_meta[s.source_id]
+            meta = dict(source_meta[s.source_id])
             doc_type = meta.get("doc_type")
             instrument = meta.get("instrument")
         else:
+            meta = {}
             doc_type = getattr(s, "doc_type", None) or getattr(s, "tier", None)
             instrument = getattr(s, "instrument", None)
+        meta.setdefault("title", title)
+        meta.setdefault("canonical_url", canonical_url)
+        meta.setdefault("instrument", instrument)
 
-        if doc_type in LAW_DOC_TYPES:
+        if doc_type in LAW_DOC_TYPES and _is_relevant_law_source(
+            meta,
+            chunks_by_source.get(s.source_id, []),
+            plan,
+        ):
             law_source_ids.add(s.source_id)
             if instrument and instrument not in instruments_found:
                 instruments_found.append(instrument)
@@ -317,8 +483,9 @@ def retrieve_law_chunks(
     try:
         rows = con.execute(
             """
-            SELECT c.chunk_id, c.source_id, c.text, c.location,
-                   s.title, s.doc_type, s.instrument, s.authority_tier
+            SELECT c.chunk_id, c.source_id, c.text, c.location, c.section_path, c.heading,
+                   s.title, s.canonical_url, s.doc_type, s.instrument, s.authority_tier,
+                   s.source_perspective, s.country, s.policy_expression_type
             FROM chunks c
             JOIN chunks_fts f ON c.rowid = f.rowid
             JOIN sources s ON c.source_id = s.source_id
@@ -337,6 +504,47 @@ def retrieve_law_chunks(
 
     results = [dict(r) for r in rows]
     if results:
+        results = [
+            r
+            for r in results
+            if _is_relevant_law_source(
+                r,
+                [r],
+                plan,
+            )
+        ]
+        results.sort(
+            key=lambda r: (
+                -_instrument_match_count(
+                    " ".join(
+                        [
+                            str(r.get("title") or ""),
+                            str(r.get("instrument") or ""),
+                            str(r.get("text") or ""),
+                            str(r.get("section_path") or ""),
+                            str(r.get("heading") or ""),
+                        ]
+                    ),
+                    plan.instruments,
+                ),
+                -_reference_match_count(
+                    " ".join(
+                        [
+                            str(r.get("title") or ""),
+                            str(r.get("text") or ""),
+                            str(r.get("section_path") or ""),
+                            str(r.get("heading") or ""),
+                        ]
+                    ),
+                    plan.article_hints,
+                ),
+                -(r.get("authority_tier") == 1),
+                r.get("authority_tier") or 3,
+                str(r.get("title") or ""),
+            )
+        )
+        results = results[:max_chunks]
+    if results:
         logger.info(
             "  ├ Law retrieval: %d chunks from %d sources (query: %s)",
             len(results),
@@ -345,6 +553,96 @@ def retrieve_law_chunks(
         )
 
     return results
+
+
+def augment_pack_with_law_retrieval(
+    pack,
+    plan: LegalAnchorPlan,
+    source_meta: dict[str, dict],
+    db_path: str,
+    max_chunks: int = 20,
+) -> dict:
+    """Augment the evidence pack with dedicated law retrieval results."""
+    rows = retrieve_law_chunks(db_path, plan, max_chunks=max_chunks)
+    if not rows:
+        return {"added_sources": 0, "added_chunks": 0}
+
+    existing_source_ids = {s.source_id for s in pack.sources}
+    existing_chunk_ids = {c.chunk_id for c in pack.chunks}
+    added_sources = 0
+    added_chunks = 0
+
+    for row in rows:
+        sid = str(row.get("source_id") or "")
+        cid = str(row.get("chunk_id") or "")
+        if not sid or not cid:
+            continue
+
+        source_meta.setdefault(
+            sid,
+            {
+                "source_id": sid,
+                "title": row.get("title") or "",
+                "canonical_url": row.get("canonical_url") or "",
+                "tier": "curated",
+                "authority_tier": row.get("authority_tier"),
+                "instrument": row.get("instrument"),
+                "source_perspective": row.get("source_perspective") or "official_primary",
+                "country": row.get("country"),
+                "doc_type": row.get("doc_type"),
+                "policy_expression_type": row.get("policy_expression_type"),
+            },
+        )
+
+        if sid not in existing_source_ids:
+            pack.sources.append(
+                Source(
+                    source_id=sid,
+                    title=row.get("title") or "",
+                    canonical_url=row.get("canonical_url") or "",
+                    tier="curated",
+                    source_perspective=row.get("source_perspective") or "official_primary",
+                    source_country=row.get("country"),
+                    policy_expression_type=row.get("policy_expression_type"),
+                    authority_sub_tier=derive_authority_sub_tier(
+                        row.get("authority_tier"),
+                        row.get("policy_expression_type"),
+                    ),
+                )
+            )
+            existing_source_ids.add(sid)
+            added_sources += 1
+
+        if cid in existing_chunk_ids:
+            continue
+
+        location = row.get("location")
+        if isinstance(location, str):
+            try:
+                location = json.loads(location) if location else {"type": "html"}
+            except (TypeError, ValueError, json.JSONDecodeError):
+                location = {"type": "html"}
+        elif not isinstance(location, dict):
+            location = {"type": "html"}
+
+        pack.chunks.append(
+            Chunk(
+                source_id=sid,
+                chunk_id=cid,
+                text=str(row.get("text") or ""),
+                location=location,
+                section_path=row.get("section_path"),
+                heading=row.get("heading"),
+            )
+        )
+        existing_chunk_ids.add(cid)
+        added_chunks += 1
+
+    if added_sources or added_chunks:
+        pack.diagnostics["law_retrieval_added_sources"] = added_sources
+        pack.diagnostics["law_retrieval_added_chunks"] = added_chunks
+
+    return {"added_sources": added_sources, "added_chunks": added_chunks}
 
 
 def validate_law_citations(

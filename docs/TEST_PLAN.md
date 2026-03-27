@@ -123,6 +123,7 @@ Comprehensive endpoint coverage ensuring no 500 errors on valid input across all
 - `eval_labeled_retrieval.py` — Full labeled retrieval eval with diff reporting. **Exits non-zero** if source hit rate < 50%, evidence hit rate < 30%, or authority@K < 40%.
 - `eval_ndcg.py` — nDCG@K computation with parameter sweeps (lane weights, sub-query weights)
 - `eval_chat_quality.py` — Chat response quality eval against `eval/chat_gold.jsonl`. **Exits non-zero** if answer correctness < 50% or citation correctness < 70%.
+- `eval_legal_brief_quality.py` — Scenario legal-brief trust eval against `eval/legal_brief_eval.jsonl`. **Exits non-zero** if average trust score < 75%, grounding score < 85%, or status fit < 85%. With `--release-gate`, it also enforces Tier 2 deterministic blockers on fabricated citations, unsupported BLUFs, missing required `[LAW]` findings, and weak bucket-level results. With `--tier3`, it adds advisory semantic verification on `[LAW]` findings only, backed by a prompt-versioned cache.
 
 ---
 
@@ -169,6 +170,9 @@ python scripts/evaluate_scenarios.py --url http://localhost:8000
 
 # Scenario quality eval (async, with baseline diff support)
 python scripts/eval_scenario_quality.py --gold eval/scenario_eval.jsonl
+
+# Legal brief trust eval (50 scenario briefs, live endpoint)
+python scripts/eval_legal_brief_quality.py --url http://127.0.0.1:8011
 
 # Chat quality eval (exits non-zero on quality failure)
 python scripts/eval_chat_quality.py --gold eval/chat_gold.jsonl

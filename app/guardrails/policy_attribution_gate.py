@@ -70,6 +70,23 @@ ATTRIBUTION_WORDING: dict[PolicyAttributionLevel, dict[str, str]] = {
     },
 }
 
+# User-facing standard labels and strength caps keyed by attribution level
+ATTRIBUTION_STANDARD_LABELS: dict[PolicyAttributionLevel, str] = {
+    PolicyAttributionLevel.DIRECT_POLICY_EVIDENCE: "Direct official policy",
+    PolicyAttributionLevel.MIXED_ATTRIBUTION: "Mixed official + analysis",
+    PolicyAttributionLevel.ONLY_SECONDARY_EVIDENCE: "External analysis only",
+    PolicyAttributionLevel.STALE_PRIMARY_POLICY: "Historical official policy only",
+    PolicyAttributionLevel.NO_POLICY_BASIS: "No policy basis",
+}
+
+ATTRIBUTION_STRENGTH_CAPS: dict[PolicyAttributionLevel, str] = {
+    PolicyAttributionLevel.DIRECT_POLICY_EVIDENCE: "May describe this as current official policy.",
+    PolicyAttributionLevel.MIXED_ATTRIBUTION: "State that government materials indicate the position and keep analytical support explicit.",
+    PolicyAttributionLevel.ONLY_SECONDARY_EVIDENCE: "Do not present this as official policy; attribute it to external analysis.",
+    PolicyAttributionLevel.STALE_PRIMARY_POLICY: "Use historical framing and state that the current position may differ.",
+    PolicyAttributionLevel.NO_POLICY_BASIS: "State that evidence is insufficient to attribute a unified national position.",
+}
+
 
 @dataclass
 class PolicyAttributionResult:
@@ -272,3 +289,57 @@ def get_attribution_wording(
     if qualifier:
         return f"{prefix}{template} ({qualifier})"
     return f"{prefix}{template}"
+
+
+def build_policy_basis_note(result: PolicyAttributionResult) -> str:
+    """Build a concise basis note for deterministic policy attribution summaries."""
+    counts = (
+        f"{result.primary_source_count} primary, "
+        f"{result.nation_authored_count} nation-authored, "
+        f"{result.secondary_source_count} secondary"
+    )
+    if result.has_stale_primary and not result.has_current_primary:
+        suffix = "primary evidence is stale; current policy may differ"
+    elif result.has_current_primary and result.nation_authored_count > 0:
+        suffix = "current nation-authored policy evidence present"
+    elif result.has_current_primary:
+        suffix = "current primary evidence present, but not nation-authored"
+    elif result.secondary_source_count and not result.primary_source_count:
+        suffix = "no direct official policy material retrieved"
+    else:
+        suffix = "no policy-attributable evidence retrieved"
+    return f"{counts}; {suffix}"
+
+
+def build_policy_attribution_summary(
+    policy_attribution_results: dict[str, PolicyAttributionResult] | None,
+    domain: str = "Arctic",
+) -> list[dict[str, Any]]:
+    """Build a deterministic response-standard block for policy attribution."""
+    if not policy_attribution_results:
+        return []
+
+    summary: list[dict[str, Any]] = []
+    for country, result in policy_attribution_results.items():
+        summary.append(
+            {
+                "country": country,
+                "attribution_level": result.level.value,
+                "attribution_label": ATTRIBUTION_STANDARD_LABELS.get(
+                    result.level, "No policy basis"
+                ),
+                "required_wording": get_attribution_wording(
+                    result.level, country, domain
+                ),
+                "strength_cap": ATTRIBUTION_STRENGTH_CAPS.get(
+                    result.level,
+                    "State the evidentiary basis explicitly and avoid over-claiming.",
+                ),
+                "basis_note": build_policy_basis_note(result),
+                "primary_source_count": result.primary_source_count,
+                "nation_authored_source_count": result.nation_authored_count,
+                "secondary_source_count": result.secondary_source_count,
+                "attribution_confidence": round(result.avg_attribution_confidence, 3),
+            }
+        )
+    return summary

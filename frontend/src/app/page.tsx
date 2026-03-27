@@ -27,7 +27,6 @@ const tabComponents: Record<string, React.ComponentType> = {
   health: SystemHealthTab,
 };
 
-// Error boundary to catch rendering crashes in tab components
 class TabErrorBoundary extends Component<
   { children: ReactNode; tabKey: string },
   { hasError: boolean; error: Error | null }

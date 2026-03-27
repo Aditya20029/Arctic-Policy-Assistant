@@ -15,6 +15,34 @@ log = logging.getLogger(__name__)
 
 
 _FTS_STRIP = re.compile(r"[^\w\s]", re.UNICODE)
+_FOCUSED_OBJECTIVE_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
+    (
+        "fisheries protection zone",
+        re.compile(r"\bfisheries protection zone\b|\bfpz\b", re.IGNORECASE),
+    ),
+    ("svalbard treaty", re.compile(r"\bsvalbard treaty\b|\bspitsbergen treaty\b", re.IGNORECASE)),
+    ("svalbard", re.compile(r"\bsvalbard\b|\bspitsbergen\b", re.IGNORECASE)),
+    (
+        "fisheries quota vessel",
+        re.compile(r"\b(fisheries|fishing|quota|quotas|catch|vessel|trawler)\b", re.IGNORECASE),
+    ),
+    (
+        "detention boarding inspection",
+        re.compile(
+            r"\b(detain(?:s|ed)?|detention|arrest|board(?:ing|ed)?|inspect(?:ion|ed)?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "jurisdiction enforcement coast guard",
+        re.compile(r"\b(jurisdiction|authority|enforcement|coast guard)\b", re.IGNORECASE),
+    ),
+    (
+        "consular diplomatic flag state",
+        re.compile(r"\b(consular|diplomatic|flag state)\b", re.IGNORECASE),
+    ),
+    ("spain spanish", re.compile(r"\b(spain|spanish)\b", re.IGNORECASE)),
+)
 
 # ── Objective quality filters ──────────────────────────────────────────
 _URL_RE = re.compile(r"https?://|www\.", re.IGNORECASE)
@@ -590,6 +618,132 @@ def _build_boosted_fts_query(query: str) -> str:
     return " OR ".join(quoted)
 
 
+def _condense_objective_query(query: str) -> str:
+    """Condense long scenario text into the highest-signal objective terms.
+
+    Objective retrieval performs best when the query emphasizes the legal and
+    operational hooks, not every narrative clause from the scenario summary.
+    """
+    focused_terms: list[str] = []
+    for phrase, pattern in _FOCUSED_OBJECTIVE_PATTERNS:
+        if pattern.search(query):
+            focused_terms.append(phrase)
+
+    if not focused_terms:
+        return query
+
+    return " ".join(dict.fromkeys(focused_terms))
+
+
+def _score_objective_against_query(
+    objective_text: str,
+    agency: str,
+    focused_query: str,
+) -> int:
+    """Score whether a retrieved objective matches the scenario's tight focus."""
+    haystack = f"{agency} {objective_text}"
+    haystack_lower = haystack.lower()
+    query_lower = focused_query.lower()
+    score = 0
+
+    for _, pattern in _FOCUSED_OBJECTIVE_PATTERNS:
+        if pattern.search(focused_query) and pattern.search(haystack):
+            score += 3
+
+    if "coast guard" in haystack_lower and "jurisdiction enforcement coast guard" in query_lower:
+        score += 3
+    if "fisher" in haystack_lower and "fisheries quota vessel" in query_lower:
+        score += 3
+    if ("detain" in haystack_lower or "board" in haystack_lower or "inspect" in haystack_lower) and (
+        "detention boarding inspection" in query_lower
+    ):
+        score += 2
+
+    # Down-rank objective families that are often topically adjacent but not
+    # central to a narrow vessel-enforcement scenario unless the query asks for them.
+    if "consular diplomatic flag state" not in query_lower and (
+        "consular" in haystack_lower or "diplomatic" in haystack_lower
+    ):
+        score -= 1
+    if "sami" not in query_lower and "sámi" not in query_lower and (
+        "sámi" in haystack_lower
+        or "sami" in haystack_lower
+        or "sámediggi" in haystack_lower
+        or "samediggi" in haystack_lower
+        or "reindeer" in haystack_lower
+        or "indigenous" in haystack_lower
+    ):
+        score -= 5
+    if "barents" not in query_lower and "barents" in haystack_lower:
+        score -= 2
+
+    return score
+
+
+def _targeted_objective_probe(
+    con,
+    focused_query: str,
+    countries: List[str] | None,
+    limit: int,
+) -> list[Any]:
+    """Supplement hybrid retrieval with a narrow SQL probe for concrete legal scenarios."""
+    query_lower = focused_query.lower()
+
+    geo_terms: list[str] = []
+    op_terms: list[str] = []
+    if "svalbard" in query_lower or "spitsbergen" in query_lower:
+        geo_terms.extend(["svalbard", "spitsbergen"])
+    if "fisheries protection zone" in query_lower or "fpz" in query_lower:
+        geo_terms.extend(["fisheries protection zone", "fpz"])
+
+    if "fisheries quota vessel" in query_lower:
+        op_terms.extend(["fisher", "quota", "vessel", "trawler"])
+    if "detention boarding inspection" in query_lower:
+        op_terms.extend(["detention", "detain", "board", "inspect", "arrest"])
+    if "jurisdiction enforcement coast guard" in query_lower:
+        op_terms.extend(["jurisdiction", "enforce", "coast guard"])
+    if "svalbard treaty" in query_lower:
+        op_terms.append("svalbard treaty")
+
+    if not geo_terms and not op_terms:
+        return []
+
+    params: list[str | int] = []
+    where_parts: list[str] = []
+    if countries:
+        placeholders = ",".join("?" for _ in countries)
+        where_parts.append(f"o.country IN ({placeholders})")
+        params.extend(c.strip() for c in countries)
+
+    if geo_terms:
+        geo_clause = []
+        for term in dict.fromkeys(geo_terms):
+            geo_clause.append("lower(o.objective_text) LIKE ?")
+            params.append(f"%{term}%")
+            geo_clause.append("lower(coalesce(o.location, '')) LIKE ?")
+            params.append(f"%{term}%")
+        where_parts.append("(" + " OR ".join(geo_clause) + ")")
+
+    if op_terms:
+        op_clause = []
+        for term in dict.fromkeys(op_terms):
+            op_clause.append("lower(o.objective_text) LIKE ?")
+            params.append(f"%{term}%")
+            op_clause.append("lower(o.agency) LIKE ?")
+            params.append(f"%{term}%")
+        where_parts.append("(" + " OR ".join(op_clause) + ")")
+
+    sql = """
+        SELECT o.objective_id, o.country, o.agency, o.objective_text,
+               o.source_id, o.chunk_id, o.location
+        FROM objectives o
+        WHERE {where_clause}
+        LIMIT ?
+    """.format(where_clause=" AND ".join(where_parts) if where_parts else "1=1")
+    params.append(limit)
+    return con.execute(sql, params).fetchall()
+
+
 def _objective_vector_search(
     con, query: str, countries: List[str] | None, k: int
 ) -> Dict[str, float]:
@@ -670,10 +824,14 @@ def retrieve_objectives(
     if not os.path.exists(db_path):
         return []
 
-    expanded = _expand_query(query)
+    focused_query = _condense_objective_query(query)
+    expanded = _expand_query(focused_query)
     fts_query = _build_boosted_fts_query(expanded)
     log.debug(
-        "retrieve_objectives: fts_query_len=%d, countries=%s", len(fts_query), countries
+        "retrieve_objectives: fts_query_len=%d, countries=%s, focused=%s",
+        len(fts_query),
+        countries,
+        focused_query != query,
     )
 
     fetch_k = min(k * 3, 60)
@@ -714,7 +872,7 @@ def retrieve_objectives(
             ).fetchall()
 
         # ── Vector retrieval ──
-        vec_scores = _objective_vector_search(con, query, countries, fetch_k)
+        vec_scores = _objective_vector_search(con, focused_query, countries, fetch_k)
 
         # ── Reciprocal Rank Fusion (RRF) ──
         RRF_K = 60  # standard RRF constant
@@ -745,6 +903,12 @@ def retrieve_objectives(
             for r in extra_rows:
                 obj_data[r["objective_id"]] = r
 
+        probe_rows = _targeted_objective_probe(con, focused_query, countries, fetch_k)
+        for rank, r in enumerate(probe_rows):
+            oid = r["objective_id"]
+            obj_data[oid] = r
+            rrf_scores[oid] = rrf_scores.get(oid, 0.0) + 0.20 + 0.01 / (rank + 1)
+
         # Sort by RRF score and take top-k
         ranked = sorted(rrf_scores.items(), key=lambda x: -x[1])[:k]
 
@@ -758,6 +922,8 @@ def retrieve_objectives(
             len(ranked),
             vec_only_count,
         )
+        if probe_rows:
+            log.info("retrieve_objectives: targeted_probe=%d", len(probe_rows))
 
     except Exception as e:
         log.error(
@@ -768,7 +934,7 @@ def retrieve_objectives(
     results = []
     _low_quality = 0
     _contaminated = 0
-    for oid, score in ranked:
+    for original_rank, (oid, score) in enumerate(ranked):
         r = obj_data.get(oid)
         if not r:
             continue
@@ -781,14 +947,18 @@ def retrieve_objectives(
             _contaminated += 1
             continue
         results.append(
-            Objective(
-                objective_id=r["objective_id"],
-                country=country,
-                agency=r["agency"],
-                objective_text=text,
-                source_id=r["source_id"],
-                chunk_id=r["chunk_id"],
-                location=r["location"] or "",
+            (
+                _score_objective_against_query(text, r["agency"], focused_query),
+                original_rank,
+                Objective(
+                    objective_id=r["objective_id"],
+                    country=country,
+                    agency=r["agency"],
+                    objective_text=text,
+                    source_id=r["source_id"],
+                    chunk_id=r["chunk_id"],
+                    location=r["location"] or "",
+                ),
             )
         )
     if _low_quality or _contaminated:
@@ -797,7 +967,8 @@ def retrieve_objectives(
             _low_quality,
             _contaminated,
         )
-    return results
+    results.sort(key=lambda item: (-item[0], item[1]))
+    return [obj for _, _, obj in results]
 
 
 def retrieve_objectives_by_country(

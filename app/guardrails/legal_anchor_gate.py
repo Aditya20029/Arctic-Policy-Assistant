@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 
 # Legal modal language patterns (treaty/statute indicators)
 _LEGAL_MODAL_RE = re.compile(
-    r"\b(shall|must|obligat|party|parties|contracting|ratif|"
+    r"\b(shall|must|may|obligat|party|parties|contracting|ratif|"
     r"enter\s+into\s+force|article\s+\d|section\s+\d|chapter\s+\d|"
     r"pursuant\s+to|in\s+accordance\s+with|binding|enforceable|"
     r"herein|thereof|thereto|whereas|preamble)\b",
@@ -32,6 +32,10 @@ _ANCHOR_DOC_TYPES = frozenset(
         "statute_regulation",
         "official_policy_strategy",
     }
+)
+_ANCHOR_TITLE_RE = re.compile(
+    r"\b(convention|treaty|charter|code|act|law|regulation|rules?)\b",
+    re.IGNORECASE,
 )
 
 
@@ -56,11 +60,23 @@ def check_legal_anchors(
             "corrective_hint": None,
         }
 
+    source_by_id = {getattr(s, "source_id", None): s for s in pack.sources}
     anchor_ids: list[str] = []
 
     for c in pack.chunks:
-        # Check chunk text for legal modal language
-        if _LEGAL_MODAL_RE.search(c.text or ""):
+        src = source_by_id.get(c.source_id)
+        doc_type = (getattr(src, "doc_type", "") or "").strip().lower()
+        authority_sub_tier = (getattr(src, "authority_sub_tier", "") or "").strip()
+        authority_tier = getattr(src, "authority_tier", None)
+        title = (getattr(src, "title", "") or "").strip()
+        has_legal_text = _LEGAL_MODAL_RE.search(c.text or "") is not None
+        has_anchor_source = (
+            doc_type in _ANCHOR_DOC_TYPES
+            or authority_sub_tier in ("1A", "1B")
+            or (authority_tier is not None and authority_tier <= 1)
+            or _ANCHOR_TITLE_RE.search(title or "") is not None
+        )
+        if has_legal_text and has_anchor_source:
             anchor_ids.append(c.chunk_id)
             if len(anchor_ids) >= min_anchors:
                 break

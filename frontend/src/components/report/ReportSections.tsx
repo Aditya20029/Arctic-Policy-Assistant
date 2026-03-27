@@ -6,6 +6,118 @@ import ReportCard from "./ReportCard";
 import AnnotationButton from "./AnnotationButton";
 import AnnotationList from "./AnnotationList";
 
+const AUTHORITATIVE_PERSPECTIVES = new Set([
+  "official_primary",
+  "official_adjacent",
+]);
+
+type DisplayCitation = {
+  citation: Citation;
+  duplicateCount: number;
+};
+
+function isAuthoritativeCitation(citation: Citation): boolean {
+  const perspective = (citation.source_perspective || "").toLowerCase();
+  if (AUTHORITATIVE_PERSPECTIVES.has(perspective)) {
+    return true;
+  }
+
+  return (
+    typeof citation.authority_tier === "number"
+    && citation.authority_tier > 0
+    && citation.authority_tier <= 2
+  );
+}
+
+function citationKindLabel(citation: Citation): string {
+  const perspective = (citation.source_perspective || "").toLowerCase();
+  switch (perspective) {
+    case "official_primary":
+      return "Official";
+    case "official_adjacent":
+      return "Gov Adjacent";
+    case "analytical_secondary":
+      return "Analysis";
+    case "academic_research":
+      return "Academic";
+    case "news_reporting":
+      return "News";
+    case "opinion":
+      return "Opinion";
+    default:
+      if (typeof citation.authority_tier === "number" && citation.authority_tier <= 2) {
+        return `Tier ${citation.authority_tier}`;
+      }
+      return "Open Source";
+  }
+}
+
+function normalizeCitationTitle(title?: string): string {
+  return (title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function normalizeCitationUrl(url?: string): string {
+  return (url || "")
+    .trim()
+    .toLowerCase()
+    .split("#", 1)[0]
+    .split("?", 1)[0]
+    .replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "");
+}
+
+function citationFamilyKey(citation: Citation): string {
+  const titleKey = normalizeCitationTitle(citation.title);
+  if (titleKey.length >= 12) return `title:${titleKey}`;
+  const urlKey = normalizeCitationUrl(citation.url);
+  if (urlKey) return `url:${urlKey}`;
+  return `id:${citation.source_id}`;
+}
+
+function citationDisplayScore(citation: Citation): number {
+  const perspective = (citation.source_perspective || "").toLowerCase();
+  let score = 0;
+  if (perspective === "official_primary") score += 50;
+  else if (perspective === "official_adjacent") score += 40;
+  else if (perspective === "academic_research") score += 30;
+  else if (perspective === "analytical_secondary") score += 25;
+  else if (perspective === "news_reporting") score += 20;
+  else if (perspective === "opinion") score += 10;
+
+  if (citation.tier === "curated") score += 15;
+  else if (citation.tier === "web") score += 10;
+  else if (citation.tier === "local") score += 5;
+
+  if ((citation.url || "").startsWith("https://")) score += 2;
+  if (typeof citation.authority_tier === "number") {
+    score += Math.max(0, 5 - citation.authority_tier);
+  }
+  return score;
+}
+
+function dedupeCitationsForDisplay(citations: Citation[]): DisplayCitation[] {
+  const grouped = new Map<string, DisplayCitation>();
+
+  citations.forEach((citation) => {
+    const key = citationFamilyKey(citation);
+    const existing = grouped.get(key);
+    if (!existing) {
+      grouped.set(key, { citation, duplicateCount: 1 });
+      return;
+    }
+
+    existing.duplicateCount += 1;
+    if (citationDisplayScore(citation) > citationDisplayScore(existing.citation)) {
+      existing.citation = citation;
+    }
+  });
+
+  return Array.from(grouped.values());
+}
+
 export function ViolationsSection({ data, runId, annotationKey, onAnnotationCreated }: { data: ScenarioResult; runId?: string; annotationKey?: number; onAnnotationCreated?: () => void }) {
   const violations = data.violations_by_country || {};
   const total = Object.values(violations).reduce((s, v) => s + v.length, 0);
@@ -148,35 +260,83 @@ export function SourcesSection({ data }: { data: ScenarioResult }) {
   const citations = data.citation_details || [];
   if (citations.length === 0) return null;
 
-  const curated = citations.filter((c) => c.tier === "curated");
-  const web = citations.filter((c) => c.tier !== "curated");
+  const deduped = dedupeCitationsForDisplay(citations);
+  const authoritative = deduped.filter(({ citation }) => citation.tier !== "web" && isAuthoritativeCitation(citation));
+  const osint = deduped.filter(({ citation }) => citation.tier === "web" || !isAuthoritativeCitation(citation));
+  const duplicateCollapsed = citations.length - deduped.length;
+  const webPolicy = data.diagnostics?.web_policy;
+  const webRetrievedSources = webPolicy?.web_source_count ?? 0;
+  const webRetrievedChunks = webPolicy?.web_chunk_count ?? 0;
+  const webUsed = !!webPolicy?.web_used;
+  const webRequested = webPolicy?.web_requested !== false;
+  const webCitedCount = deduped.filter(({ citation }) => citation.tier === "web").length;
 
   return (
     <>
-      <ReportCard title={`AUTHORITATIVE SOURCES (${curated.length})`} idx={14} citeTitleMap={{}}>
-        {curated.length > 0 ? (
+      <ReportCard title={`AUTHORITATIVE SOURCES (${authoritative.length})`} idx={14} citeTitleMap={{}}>
+        {authoritative.length > 0 ? (
           <div className="max-h-56 space-y-1 overflow-y-auto">
-            {curated.map((c, i) => <SourceItem key={`${c.source_id}-${i}`} citation={c} displayNumber={i + 1} />)}
+            {authoritative.map(({ citation, duplicateCount }, i) => <SourceItem key={`${citation.source_id}-${i}`} citation={citation} duplicateCount={duplicateCount} displayNumber={i + 1} />)}
           </div>
         ) : <p className="text-xs text-[var(--dim)]">No curated sources used</p>}
       </ReportCard>
-      <ReportCard title={`OPEN SOURCE INTELLIGENCE (${web.length})`} idx={15} citeTitleMap={{}}>
-        {web.length > 0 ? (
+      <ReportCard title={`WEB / OPEN-SOURCE SOURCES (${osint.length})`} idx={15} citeTitleMap={{}}>
+        <div className="mb-3 flex flex-wrap gap-1.5 text-[9px]">
+          <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+            Web Requested: {webRequested ? "Yes" : "No"}
+          </span>
+          <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+            Web Retrieved: {webRetrievedSources} source{webRetrievedSources === 1 ? "" : "s"}
+          </span>
+          <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+            Web Chunks: {webRetrievedChunks}
+          </span>
+          <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+            Web Cited: {webCitedCount}
+          </span>
+          {duplicateCollapsed > 0 && (
+            <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
+              Mirrors Collapsed: {duplicateCollapsed}
+            </span>
+          )}
+        </div>
+        {osint.length > 0 ? (
           <div className="max-h-56 space-y-1 overflow-y-auto">
-            {web.map((c, i) => <SourceItem key={`${c.source_id}-w${i}`} citation={c} displayNumber={curated.length + i + 1} />)}
+            {osint.map(({ citation, duplicateCount }, i) => <SourceItem key={`${citation.source_id}-w${i}`} citation={citation} duplicateCount={duplicateCount} displayNumber={authoritative.length + i + 1} />)}
           </div>
-        ) : <p className="text-xs text-[var(--dim)]">No web sources used</p>}
+        ) : (
+          <p className="text-xs text-[var(--dim)]">
+            {webUsed
+              ? `Web retrieval ran and found ${webRetrievedSources} source${webRetrievedSources === 1 ? "" : "s"}, but none survived into the final cited source list.`
+              : "No web sources used"}
+          </p>
+        )}
       </ReportCard>
     </>
   );
 }
 
-function SourceItem({ citation, displayNumber }: { citation: Citation; displayNumber?: number }) {
+function SourceItem({ citation, displayNumber, duplicateCount = 1 }: { citation: Citation; displayNumber?: number; duplicateCount?: number }) {
   return (
     <div className="flex items-baseline gap-2 border-b border-[var(--border-color)]/30 py-2">
       <span className="flex-shrink-0 flex items-center justify-center rounded-full bg-[var(--accent-glow)] h-5 w-5 text-[10px] font-bold text-[var(--accent)]">{displayNumber || "."}</span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-[var(--text)]">{citation.title || "Untitled"}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <p className="text-xs font-medium text-[var(--text)]">{citation.title || "Untitled"}</p>
+          <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--dim)]">
+            {citationKindLabel(citation)}
+          </span>
+          {citation.tier === "web" && (
+            <span className="rounded bg-[var(--cyan)]/10 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--cyan)]">
+              Web
+            </span>
+          )}
+          {duplicateCount > 1 && (
+            <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-[var(--dim)]">
+              {duplicateCount} variants
+            </span>
+          )}
+        </div>
         {citation.url && (
           <a href={citation.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 break-all text-[10px] text-[var(--cyan)] opacity-70 hover:opacity-100 transition-opacity">
             <ExternalLink size={8} /> {citation.url}

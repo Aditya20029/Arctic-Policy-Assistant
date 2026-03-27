@@ -141,6 +141,8 @@ export default function EvidenceChainPanel({ data, citeTitleMap, citeUrlMap, cit
 
 export function DiagnosticsGrid({ data }: { data: ScenarioResult }) {
   const diag = data.diagnostics;
+  const lawValidation = data.law_pack_validation || diag?.law_pack_validation;
+  const supportMap = data.support_map;
   const items = [
     { label: "Countries", value: (diag?.countries || []).join(", ") },
     { label: "Objectives", value: String(diag?.objectives_retrieved ?? "--") },
@@ -148,12 +150,26 @@ export function DiagnosticsGrid({ data }: { data: ScenarioResult }) {
     { label: "Assessments", value: `${diag?.assessments_relevant ?? "--"}/${diag?.assessments_total ?? "--"}` },
     { label: "Violations", value: String(diag?.violations_count ?? 0) },
     { label: "Conflicts", value: String(diag?.conflicts_count ?? 0) },
+    { label: "Composition", value: diag?.composition_mode ?? "--" },
+    {
+      label: "LAW Support",
+      value:
+        lawValidation && typeof lawValidation.law_pack_coverage === "number"
+          ? `${Math.round(lawValidation.law_pack_coverage * 100)}%`
+          : "--",
+    },
+    {
+      label: "Support Links",
+      value: String(
+        (supportMap?.bluf_supports?.length || 0) + (supportMap?.finding_supports?.length || 0)
+      ),
+    },
     { label: "Risk", value: `${diag?.risk_level ?? "--"} (${((diag?.risk_score ?? 0) * 100).toFixed(0)}%)` },
     { label: "Total Time", value: `${diag?.total_ms ?? "--"}ms` },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
       {items.map((item) => (
         <div key={item.label} className="relative overflow-hidden rounded-xl">
           <div className="absolute inset-0 rounded-xl opacity-20" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F140, transparent 50%, #6366F120)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />

@@ -122,7 +122,7 @@ _COUNTRY_NAMES = re.compile(
     r"\b(Russia|Russian|China|Chinese|United\s+States|US|USA|American|"
     r"Canada|Canadian|Norway|Norwegian|Denmark|Danish|Greenland|"
     r"Sweden|Swedish|Finland|Finnish|Iceland|Icelandic|"
-    r"Japan|Japanese|South\s+Korea|Korean|"
+    r"Japan|Japanese|South\s+Korea|Korean|Spain|Spanish|"
     r"UK|United\s+Kingdom|British|France|French|Germany|German)\b",
     re.I,
 )
@@ -144,6 +144,8 @@ _COUNTRY_NORMALIZATION = {
     "japanese": "Japan",
     "south korea": "South Korea",
     "korean": "South Korea",
+    "spain": "Spain",
+    "spanish": "Spain",
     "uk": "UK",
     "united kingdom": "UK",
     "british": "UK",
@@ -181,13 +183,15 @@ def classify_query_intent(
         )
     )
 
-    # Also check action actors
+    # Also check action actors/targets/locations so secondary states such as
+    # detained flag states are not lost when the free-text summary is terse.
     for a in actions:
-        actor = a.get("actor", "")
-        for c_match in _COUNTRY_NAMES.findall(actor):
-            normalized = _COUNTRY_NORMALIZATION.get(c_match.lower(), c_match)
-            if normalized not in countries:
-                countries.append(normalized)
+        for field in ("actor", "target", "location"):
+            field_text = a.get(field, "")
+            for c_match in _COUNTRY_NAMES.findall(field_text):
+                normalized = _COUNTRY_NORMALIZATION.get(c_match.lower(), c_match)
+                if normalized not in countries:
+                    countries.append(normalized)
 
     # Score each intent
     scores: dict[QueryIntent, float] = {intent: 0.0 for intent in QueryIntent}

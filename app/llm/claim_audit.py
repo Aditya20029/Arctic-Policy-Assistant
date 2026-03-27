@@ -98,7 +98,7 @@ _NUMERICAL_CLAIM_RE = re.compile(
 
 # Numbers that are too generic to validate (article numbers, years, citations, etc.)
 _SKIP_NUMERICAL_CONTEXTS = re.compile(
-    r"(?:Article|Art\.|Section|UNCLOS|paragraph|Chapter|Resolution)\s+\d",
+    r"(?:Articles?|Arts?\.?|Section|paragraph|Chapter|Resolution|UNCLOS)\s*\d",
     re.IGNORECASE,
 )
 # Citation reference patterns: [1], [src-001], [chk-002], W77ede94db0, etc.
@@ -708,6 +708,7 @@ async def audit_claims(
             "claim_verdicts": [{"claim_index": 0, "verdict": "SUPPORTED", "reason": "..."}],
             "any_unsupported_bluf": bool,
             "audit_summary": "7/8 supported",
+            "audit_reliable": bool,
         }
     """
     claims = _extract_claims(report)
@@ -716,6 +717,9 @@ async def audit_claims(
             "claim_verdicts": [],
             "any_unsupported_bluf": False,
             "audit_summary": "no claims extracted",
+            "audit_reliable": True,
+            "numerical_issues": [],
+            "temporal_issues": [],
         }
 
     evidence = _build_audit_evidence(report, pack)
@@ -731,6 +735,9 @@ async def audit_claims(
             ],
             "any_unsupported_bluf": True,
             "audit_summary": f"0/{len(claims)} supported (no evidence)",
+            "audit_reliable": True,
+            "numerical_issues": [],
+            "temporal_issues": [],
         }
 
     # Build user message
@@ -774,23 +781,28 @@ async def audit_claims(
         log.warning("Claim audit response truncated at token limit")
 
     raw = extract_response_text(resp)
+    report_text = (
+        " ".join(str(report.get(f, "")) for f in ("bluf", "executive_summary"))
+        + " "
+        + " ".join(str(f) for f in (report.get("key_findings") or []))
+    )
+    evidence_texts = [e["text"] for e in evidence if e.get("text")]
+    numerical_issues = validate_numerical_claims(report_text, evidence_texts)
+    temporal_issues = detect_temporal_hallucinations(report_text, evidence_texts)
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
         log.warning(
-            "claim audit: LLM returned malformed JSON, treating all claims as NOT_SUPPORTED"
+            "claim audit: LLM returned malformed JSON, marking audit unavailable"
         )
         return {
-            "claim_verdicts": [
-                {
-                    "claim_index": i,
-                    "verdict": "NOT_SUPPORTED",
-                    "reason": "Audit response was malformed",
-                }
-                for i in range(len(claims))
-            ],
-            "any_unsupported_bluf": True,
-            "audit_summary": f"0/{len(claims)} supported (malformed audit response)",
+            "claim_verdicts": [],
+            "any_unsupported_bluf": False,
+            "audit_summary": "audit unavailable (malformed audit response)",
+            "audit_reliable": False,
+            "audit_error": "malformed_json",
+            "numerical_issues": numerical_issues,
+            "temporal_issues": temporal_issues,
         }
 
     verdicts = parsed.get("claim_verdicts", [])
@@ -807,21 +819,11 @@ async def audit_claims(
         if v.get("claim_index", 999) < bluf_sentence_count
     )
 
-    # ── Deterministic post-audit validators (no LLM calls) ──
-    report_text = (
-        " ".join(str(report.get(f, "")) for f in ("bluf", "executive_summary"))
-        + " "
-        + " ".join(str(f) for f in (report.get("key_findings") or []))
-    )
-    evidence_texts = [e["text"] for e in evidence if e.get("text")]
-
-    numerical_issues = validate_numerical_claims(report_text, evidence_texts)
-    temporal_issues = detect_temporal_hallucinations(report_text, evidence_texts)
-
     return {
         "claim_verdicts": verdicts,
         "any_unsupported_bluf": any_unsupported_bluf,
         "audit_summary": audit_summary,
+        "audit_reliable": True,
         "numerical_issues": numerical_issues,
         "temporal_issues": temporal_issues,
     }
@@ -1052,6 +1054,12 @@ def correct_unsupported_findings(
             "findings_moved_to_gaps": [str],
         }
     """
+    if audit_result.get("audit_reliable") is False:
+        log.info(
+            "Skipping unsupported key_findings correction because claim audit is unavailable"
+        )
+        return {"findings_corrected": 0, "findings_moved_to_gaps": []}
+
     verdicts = audit_result.get("claim_verdicts", [])
     findings = report.get("key_findings", []) or []
 
@@ -1369,7 +1377,15 @@ async def audit_and_ground_claims(
     # Handle exceptions gracefully
     if isinstance(audit_result, Exception):
         log.warning("audit_claims failed in combined call: %s", audit_result)
-        audit_result = {"claim_verdicts": [], "error": str(audit_result)}
+        audit_result = {
+            "claim_verdicts": [],
+            "error": str(audit_result),
+            "any_unsupported_bluf": False,
+            "audit_summary": "audit unavailable (exception)",
+            "audit_reliable": False,
+            "numerical_issues": [],
+            "temporal_issues": [],
+        }
     if isinstance(grounding_list, Exception):
         log.warning("ground_claims failed in combined call: %s", grounding_list)
         grounding_list = []

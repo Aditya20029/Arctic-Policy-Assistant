@@ -68,11 +68,23 @@ def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[di
     for cid in cited_ids:
         s = by_id.get(cid)
         if s:
+            authority_tier = None
+            if getattr(s, "authority_sub_tier", None):
+                first = str(s.authority_sub_tier)[0]
+                if first.isdigit():
+                    authority_tier = int(first)
+            source_perspective = getattr(s, "source_perspective", None)
             detail = {
                 "source_id": s.source_id,
                 "title": s.title,
                 "url": s.canonical_url,
                 "tier": s.tier,
+                "source_perspective": (
+                    source_perspective
+                    if source_perspective and source_perspective != "unknown"
+                    else None
+                ),
+                "authority_tier": authority_tier,
                 "evidence_class": getattr(s, "evidence_class", None),
                 "policy_expression_type": getattr(s, "policy_expression_type", None),
                 "publisher_entity": getattr(s, "publisher_entity", None),

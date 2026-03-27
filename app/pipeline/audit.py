@@ -17,13 +17,10 @@ from app.config import (
     CLAIM_AUDIT_TIMEOUT_S,
 )
 from app.evidence import EvidencePack, ClaimGrounding
-from app.evidence_gap import (
-    EvidenceGap,
-    GAP_SOURCE_BLUF_REWRITE,
-    GAP_TYPE_BLUF_UNSUPPORTED,
-)
 from app.llm.claim_audit import (
     rewrite_bluf_supported_only,
+    deterministic_bluf_rewrite,
+    apply_bluf_rewrite,
     validate_assertion_references,
     build_groundings_from_structured_findings,
     audit_and_ground_claims,
@@ -258,35 +255,22 @@ async def _handle_bluf_rewrite(report: dict, result: AuditResult):
             ),
             timeout=6.0,
         )
-        report["bluf_original"] = report.get("bluf", "")
-        report["bluf"] = rewrite.get("bluf_rewritten", report["bluf_original"])
-        gaps = rewrite.get("evidence_gaps", [])
-        existing_caveats = report.get("legal_caveats", []) or []
-        report["legal_caveats"] = existing_caveats + [
-            f"[EVIDENCE GAP] {g}" for g in gaps
-        ]
-        for g in gaps:
-            result.bluf_structured_gaps.append(
-                EvidenceGap(
-                    gap_statement=f"BLUF claim unsupported: {g[:120]}",
-                    significance="A claim in the executive summary (BLUF) could not be verified against cited evidence and was removed during corrective rewrite.",
-                    resolution_hint=f"Retrieve authoritative sources that directly support this BLUF claim: {g[:80]}",
-                    source=GAP_SOURCE_BLUF_REWRITE,
-                    gap_type=GAP_TYPE_BLUF_UNSUPPORTED,
-                )
-            )
-        logger.info(f"  ├ Claim audit: corrected BLUF, {len(gaps)} evidence gaps added")
+        gap_count = apply_bluf_rewrite(
+            report, result.claim_audit_result, rewrite, result.bluf_structured_gaps
+        )
+        logger.info(f"  ├ Claim audit: corrected BLUF, {gap_count} evidence gaps added")
     except (
         asyncio.TimeoutError,
         OSError,
         ConnectionError,
         RuntimeError,
     ) as rewrite_err:
-        bluf = report.get("bluf", "")
-        if bluf and not bluf.startswith("[CAUTION]"):
-            report["bluf"] = f"[CAUTION] {bluf}"
+        rewrite = deterministic_bluf_rewrite(report, result.claim_audit_result or {})
+        gap_count = apply_bluf_rewrite(
+            report, result.claim_audit_result, rewrite, result.bluf_structured_gaps
+        )
         logger.info(
-            f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), fell back to CAUTION"
+            f"  ├ Claim audit: rewrite failed ({type(rewrite_err).__name__}), used deterministic fallback with {gap_count} evidence gaps"
         )
     except Exception as rewrite_err:
         logger.error(

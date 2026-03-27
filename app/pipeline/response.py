@@ -24,6 +24,9 @@ _POLICY_DOC_TYPES = frozenset(
     {"official_policy_strategy", "treaty_text", "statute_regulation"}
 )
 
+_STATUS_HIGH_GAP_MIN_COUNT = 3
+_STATUS_HIGH_GAP_MIN_RATIO = 0.5
+
 
 # ── Status override ────────────────────────────────────────────────────
 
@@ -80,8 +83,9 @@ def _is_trust_weak(
 def _has_high_gap_count(report: dict) -> bool:
     """True if the report has a high proportion of [GAP] findings.
 
-    A report with ≥2 [GAP] findings making up ≥30% of all findings
-    signals that the brief has significant evidence holes.
+    Status override should only treat gaps as a hard blocker when the
+    report is genuinely gap-heavy. One or two downgraded LAW findings
+    should not automatically suppress an otherwise supportable answer.
     """
     findings = report.get("key_findings", [])
     if not findings:
@@ -91,7 +95,10 @@ def _has_high_gap_count(report: dict) -> bool:
         for f in findings
         if isinstance(f, str) and f.strip().upper().startswith("[GAP]")
     )
-    return gap_count >= 2 and gap_count / len(findings) >= 0.3
+    return (
+        gap_count >= _STATUS_HIGH_GAP_MIN_COUNT
+        and gap_count / len(findings) >= _STATUS_HIGH_GAP_MIN_RATIO
+    )
 
 
 def compute_status_override(

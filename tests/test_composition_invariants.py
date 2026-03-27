@@ -12,6 +12,8 @@ Tests contracts of the composition and claim audit subsystems:
 import pytest
 from app.llm.claim_audit import (
     _extract_claims,
+    apply_bluf_rewrite,
+    deterministic_bluf_rewrite,
     validate_numerical_claims,
     detect_temporal_hallucinations,
 )
@@ -102,6 +104,59 @@ class TestClaimExtraction:
         )
         claims = _extract_claims(report)
         assert len(claims) >= 1
+
+
+class TestDeterministicBlufRewrite:
+    """BLUF fallback repair should remove unsupported sentences deterministically."""
+
+    def test_rewrite_drops_not_supported_bluf_sentences(self):
+        report = {
+            "bluf": (
+                "Russia imposed a bond on LNG carriers. "
+                "The bond is definitively lawful under UNCLOS. "
+                "China says the measure restricts navigation."
+            )
+        }
+        audit_result = {
+            "claim_verdicts": [
+                {"claim_index": 0, "verdict": "SUPPORTED", "reason": ""},
+                {
+                    "claim_index": 1,
+                    "verdict": "NOT_SUPPORTED",
+                    "reason": "No cited authority supports that legal conclusion.",
+                },
+                {"claim_index": 2, "verdict": "PARTIAL", "reason": ""},
+            ]
+        }
+
+        rewrite = deterministic_bluf_rewrite(report, audit_result)
+
+        assert "Russia imposed a bond on LNG carriers." in rewrite["bluf_rewritten"]
+        assert (
+            "China says the measure restricts navigation." in rewrite["bluf_rewritten"]
+        )
+        assert "definitively lawful under UNCLOS" not in rewrite["bluf_rewritten"]
+        assert len(rewrite["evidence_gaps"]) == 1
+        assert "definitively lawful under UNCLOS" in rewrite["evidence_gaps"][0]
+
+    def test_apply_rewrite_clears_unsupported_flag(self):
+        report = {
+            "bluf": "Original BLUF sentence.",
+            "legal_caveats": ["Existing caveat."],
+        }
+        audit_result = {"any_unsupported_bluf": True}
+        rewrite = {
+            "bluf_rewritten": "Rewritten BLUF sentence.",
+            "evidence_gaps": ["Missing support for the original legal claim."],
+        }
+
+        gap_count = apply_bluf_rewrite(report, audit_result, rewrite)
+
+        assert gap_count == 1
+        assert report["bluf_original"] == "Original BLUF sentence."
+        assert report["bluf"] == "Rewritten BLUF sentence."
+        assert report["legal_caveats"][-1].startswith("[EVIDENCE GAP] ")
+        assert audit_result["any_unsupported_bluf"] is False
 
 
 # ── Numerical validation invariants ─────────────────────────────

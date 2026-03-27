@@ -12,10 +12,15 @@ from unittest.mock import patch
 
 # Let retrieval/pipeline fail loudly on programming bugs during tests
 os.environ["TESTING"] = "1"
-# Prevent ambient .env from leaking telemetry into test runs
-os.environ.pop("LANGFUSE_SECRET_KEY", None)
-os.environ.pop("LANGFUSE_PUBLIC_KEY", None)
+# Prevent ambient .env from re-enabling Langfuse/OTel during test imports.
+# load_dotenv() runs in app.config.core, so we must pin these before any app import.
+os.environ["LANGFUSE_ENABLED"] = "false"
+os.environ["LANGFUSE_TRACING_ENABLED"] = "false"
+os.environ["LANGFUSE_SECRET_KEY"] = ""
+os.environ["LANGFUSE_PUBLIC_KEY"] = ""
+os.environ["OTEL_SDK_DISABLED"] = "true"
 os.environ.pop("LANGFUSE_HOST", None)
+os.environ.pop("LANGFUSE_BASE_URL", None)
 
 import pytest
 import pytest_asyncio

@@ -15,9 +15,12 @@ from app.config import (
     SCENARIO_MAX_CHUNKS,
     SCENARIO_TIMEOUT_S,
     MAX_WEB_QUERIES,
+    LEGAL_ANCHOR_GATE_ENABLED,
+    LEGAL_ANCHOR_GATE_MIN,
     load_allowlist_domains,
 )
 from app.evidence import EvidencePack, merge_packs
+from app.guardrails.legal_anchor_gate import check_legal_anchors
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.query_pipeline import build_retrieval_plan
 from app.retrievers.objectives_sqlite import retrieve_objectives
@@ -25,6 +28,7 @@ from app.retrievers.relationships import get_relationship_queries
 from app.retrievers.objective_web_search import objective_aware_web_search
 from app.retrievers.multi_query_web import multi_query_web_search
 from app.retrievers.web_search import get_web_api_key
+from app.pipeline.helpers import infer_legal_instrument_hint
 from app.text_utils import sanitize_chunk
 
 logger = logging.getLogger(__name__)
@@ -32,6 +36,9 @@ logger = logging.getLogger(__name__)
 
 def _infer_instrument(scenario_summary: str) -> str | None:
     """Quick heuristic to detect a dominant legal instrument for domain profiling."""
+    inferred = infer_legal_instrument_hint(scenario_summary)
+    if inferred:
+        return inferred
     lower = scenario_summary.lower()
     _INSTRUMENTS = [
         ("unclos", "UNCLOS"),
@@ -236,12 +243,45 @@ async def retrieve_scenario_evidence(
     _WEB_SKIP_MIN_SOURCES = 4  # minimum unique sources for "strong curated"
 
     _web_gated_out = False
+    _query_type = _infer_query_type(scenario_summary)
+    _instrument = _infer_instrument(scenario_summary)
     if use_web:
         curated_strong = (
             _curated_density >= _WEB_SKIP_DENSITY
             and _curated_chunks >= _WEB_SKIP_MIN_CHUNKS
             and _curated_sources >= _WEB_SKIP_MIN_SOURCES
         )
+
+        # Per-country coverage check: override curated_strong if ANY
+        # country in the scenario has zero curated evidence.  This
+        # prevents a strong Norway corpus from gating out web search for
+        # Spain (or any other actor with no curated coverage).
+        _zero_coverage_countries: list[str] = []
+        if curated_strong and len(countries) > 1:
+            _covered_countries: set[str] = set()
+            for _src in curated_pack.sources:
+                _pc = getattr(_src, "publisher_country", None) or ""
+                if _pc:
+                    _covered_countries.add(_pc)
+            # Also check chunk-level country references via source metadata
+            _source_countries = {
+                getattr(s, "source_id", ""): getattr(s, "publisher_country", "") or ""
+                for s in curated_pack.sources
+            }
+            for _ch in curated_pack.chunks:
+                _sc = _source_countries.get(getattr(_ch, "source_id", ""), "")
+                if _sc:
+                    _covered_countries.add(_sc)
+            for _c in countries:
+                if _c not in _covered_countries:
+                    _zero_coverage_countries.append(_c)
+            if _zero_coverage_countries:
+                curated_strong = False
+                logger.info(
+                    "  ├ Curated-first gate: OVERRIDE — zero curated coverage for %s",
+                    _zero_coverage_countries,
+                )
+
         if curated_strong:
             _web_gated_out = True
             logger.info(
@@ -252,10 +292,11 @@ async def retrieve_scenario_evidence(
             )
         else:
             logger.info(
-                "  ├ Curated-first gate: RUN web (density=%.2f, chunks=%d, sources=%d)",
+                "  ├ Curated-first gate: RUN web (density=%.2f, chunks=%d, sources=%d%s)",
                 _curated_density,
                 _curated_chunks,
                 _curated_sources,
+                f", zero_coverage={_zero_coverage_countries}" if _zero_coverage_countries else "",
             )
 
     pack = curated_pack
@@ -277,8 +318,6 @@ async def retrieve_scenario_evidence(
     # ── Phase 3: Run web search only if curated was insufficient ──
     if use_web and not _web_gated_out:
         allowlist = load_allowlist_domains()
-        _query_type = _infer_query_type(scenario_summary)
-        _instrument = _infer_instrument(scenario_summary)
         try:
             web_pack = await asyncio.wait_for(
                 multi_query_web_search(
@@ -351,6 +390,102 @@ async def retrieve_scenario_evidence(
                 )
         except Exception as e:
             logger.info(f"  ├ Objective-aware web: skipped ({type(e).__name__}: {e})")
+
+    # ── Legal anchor corrective retrieval ──
+    # Chat already checks for anchor-quality legal chunks; scenario retrieval should
+    # do the same so legal-provision cases do not compose from policy commentary alone.
+    if LEGAL_ANCHOR_GATE_ENABLED:
+        _lag = check_legal_anchors(
+            pack,
+            query_type=_query_type,
+            min_anchors=LEGAL_ANCHOR_GATE_MIN,
+        )
+        pack.diagnostics["legal_anchor_gate"] = _lag
+        pack.diagnostics["legal_anchor_anchor_chunk_ids"] = _lag.get(
+            "anchor_chunk_ids", []
+        )
+        if not _lag["sufficient"]:
+            logger.info(
+                "  ├ Legal anchor gate: insufficient anchors (%d) — corrective retrieval",
+                _lag["anchor_count"],
+            )
+            corrective_query = _lag.get("corrective_hint") or (
+                f"{_instrument or 'treaty'} full text article provisions"
+            )
+            try:
+                corrective_curated = await asyncio.wait_for(
+                    get_curated(f"{scenario_summary} {corrective_query}", sub_k),
+                    timeout=SCENARIO_TIMEOUT_S * 0.15,
+                )
+                if corrective_curated.chunks:
+                    pack = merge_packs(pack, corrective_curated)
+                    logger.info(
+                        "  ├ Legal anchor corrective curated: %d chunks",
+                        len(corrective_curated.chunks),
+                    )
+            except Exception as e:
+                logger.info(
+                    "  ├ Legal anchor corrective curated: skipped (%s: %s)",
+                    type(e).__name__,
+                    e,
+                )
+
+            _lag = check_legal_anchors(
+                pack,
+                query_type=_query_type,
+                min_anchors=LEGAL_ANCHOR_GATE_MIN,
+            )
+            pack.diagnostics["legal_anchor_gate"] = _lag
+            pack.diagnostics["legal_anchor_anchor_chunk_ids"] = _lag.get(
+                "anchor_chunk_ids", []
+            )
+
+            if (
+                use_web
+                and not _lag["sufficient"]
+                and not _web_gated_out
+                and get_web_api_key()
+            ):
+                try:
+                    allowlist = load_allowlist_domains()
+                    # Build country-aware corrective query so bilateral
+                    # scenarios pull legal authority for all involved parties
+                    _corrective_summary = f"{scenario_summary} {corrective_query}"
+                    corrective_web = await asyncio.wait_for(
+                        multi_query_web_search(
+                            _corrective_summary,
+                            actions,
+                            countries,
+                            allowlist,
+                            get_web_api_key(),
+                            country_filter=countries,
+                            query_type="legal_provision",
+                            instrument_hint=_instrument,
+                        ),
+                        timeout=SCENARIO_TIMEOUT_S * 0.15,
+                    )
+                    if corrective_web.chunks:
+                        pack = merge_packs(pack, corrective_web)
+                        logger.info(
+                            "  ├ Legal anchor corrective web: %d chunks",
+                            len(corrective_web.chunks),
+                        )
+                except Exception as e:
+                    logger.info(
+                        "  ├ Legal anchor corrective web: skipped (%s: %s)",
+                        type(e).__name__,
+                        e,
+                    )
+
+                _lag = check_legal_anchors(
+                    pack,
+                    query_type=_query_type,
+                    min_anchors=LEGAL_ANCHOR_GATE_MIN,
+                )
+                pack.diagnostics["legal_anchor_gate"] = _lag
+                pack.diagnostics["legal_anchor_anchor_chunk_ids"] = _lag.get(
+                    "anchor_chunk_ids", []
+                )
 
     # ── Attach web policy diagnostics + Exa spend telemetry to pack ──
     if use_web:

@@ -25,6 +25,9 @@
    DARK THEME — Intelligence-Grade Jet Black
    ═══════════════════════════════════════════════════ */
 :root, [data-theme="dark"] {
+  --font-inter: Inter, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sora: Sora, "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-geist-mono: "Geist Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --bg: #08090c;
   --surface: rgba(16,18,24,0.85);
   --surface2: rgba(22,25,34,0.9);

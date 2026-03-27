@@ -3,7 +3,8 @@
 import re as _re
 
 # ── Shared country normalization (single source of truth) ──
-VALID_COUNTRIES = {
+# Arctic Council member states (core set)
+_ARCTIC_COUNTRIES = {
     "US",
     "Russia",
     "Norway",
@@ -12,9 +13,27 @@ VALID_COUNTRIES = {
     "Finland",
     "Iceland",
     "Canada",
+}
+
+# Non-Arctic states that appear as actors in Arctic policy scenarios.
+# These are admitted dynamically when the parser detects them, but we list
+# well-known ones here so normalization never silently drops them.
+_NON_ARCTIC_COUNTRIES = {
     "China",
     "UK",
+    "Spain",
+    "France",
+    "Germany",
+    "Japan",
+    "South Korea",
+    "India",
+    "Italy",
+    "Netherlands",
+    "Poland",
+    "EU",
 }
+
+VALID_COUNTRIES = _ARCTIC_COUNTRIES | _NON_ARCTIC_COUNTRIES
 
 COUNTRY_NORMALIZATION: dict[str, str] = {
     "united states": "US",
@@ -52,6 +71,38 @@ COUNTRY_NORMALIZATION: dict[str, str] = {
     "united kingdom": "UK",
     "britain": "UK",
     "british": "UK",
+    # Non-Arctic actors
+    "spain": "Spain",
+    "spanish": "Spain",
+    "madrid": "Spain",
+    "france": "France",
+    "french": "France",
+    "paris": "France",
+    "germany": "Germany",
+    "german": "Germany",
+    "berlin": "Germany",
+    "japan": "Japan",
+    "japanese": "Japan",
+    "tokyo": "Japan",
+    "south korea": "South Korea",
+    "korea": "South Korea",
+    "korean": "South Korea",
+    "republic of korea": "South Korea",
+    "rok": "South Korea",
+    "india": "India",
+    "indian": "India",
+    "new delhi": "India",
+    "italy": "Italy",
+    "italian": "Italy",
+    "rome": "Italy",
+    "netherlands": "Netherlands",
+    "dutch": "Netherlands",
+    "the hague": "Netherlands",
+    "poland": "Poland",
+    "polish": "Poland",
+    "warsaw": "Poland",
+    "european union": "EU",
+    "eu": "EU",
 }
 
 

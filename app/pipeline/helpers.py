@@ -7,11 +7,14 @@ heavily on pipeline local state.
 
 import logging
 import os
+import re
 from collections import Counter, defaultdict
 
 from app.config import (
+    COUNTRY_NORMALIZATION,
     CURATED_DB_PATH,
     MAX_OBJ_PER_COUNTRY,
+    VALID_COUNTRIES,
 )
 from app.evidence import EvidencePack
 from app.retrievers.source_quality import boost_evidence_by_source_quality
@@ -51,9 +54,571 @@ _ALLOWED_SOURCE_COLUMNS = {
     "instrument",
 }
 
+_BINDING_DOC_TYPES = frozenset({"treaty_text", "statute_regulation"})
+_LEGAL_DOC_TYPES = _BINDING_DOC_TYPES | frozenset({"official_policy_strategy"})
+_UNCLOS_CUE_RE = re.compile(
+    r"\b(?:UNCLOS|law of the sea|article\s+\d+|art\.?\s*\d+|"
+    r"innocent passage|transit passage|territorial sea|"
+    r"exclusive economic zone|EEZ|high seas|freedom of navigation|"
+    r"submarine cables?|undersea cables?|cable repair|Northern Sea Route|NSR|"
+    r"straight baselines?|internal waters?|international strait|pilotage|"
+    r"reporting requirements?|marine scientific research)\b",
+    re.IGNORECASE,
+)
+_POLAR_CODE_CUE_RE = re.compile(
+    r"\b(?:Polar Code|ice[- ]response|pollution cleanup|environmental bond|"
+    r"LNG carriers?|shipping safety|ice-covered|heavy fuel oil|"
+    r"discharge|ice navigation)\b",
+    re.IGNORECASE,
+)
+_IMO_CUE_RE = re.compile(r"\b(?:IMO|MARPOL|SOLAS)\b", re.IGNORECASE)
+_ARTICLE_234_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*234\b", re.IGNORECASE)
+_ARTICLE_87_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*87\b", re.IGNORECASE)
+_ARTICLE_7_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*7\b", re.IGNORECASE)
+_ARTICLE_8_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*8\b", re.IGNORECASE)
+_ARTICLE_17_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*17\b", re.IGNORECASE)
+_ARTICLE_19_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*19\b", re.IGNORECASE)
+_ARTICLE_21_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*21\b", re.IGNORECASE)
+_ARTICLE_26_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*26\b", re.IGNORECASE)
+_ARTICLE_37_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*37\b", re.IGNORECASE)
+_ARTICLE_38_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*38\b", re.IGNORECASE)
+_ARTICLE_44_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*44\b", re.IGNORECASE)
+_ARTICLE_246_CUE_RE = re.compile(r"\b(?:article|art\.?)\s*246\b", re.IGNORECASE)
+_PRIMARY_LEGAL_SEARCH_DOC_TYPES = frozenset(
+    {"treaty_text", "statute_regulation", "doctrine_manual", "guidance_memo"}
+)
+_SCENARIO_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z0-9'/-]{2,}")
+_SCENARIO_STOPWORDS = frozenset(
+    {
+        "about",
+        "after",
+        "against",
+        "along",
+        "also",
+        "authorities",
+        "because",
+        "between",
+        "beyond",
+        "crew",
+        "directly",
+        "during",
+        "flagged",
+        "inside",
+        "into",
+        "legal",
+        "questions",
+        "raises",
+        "raise",
+        "relevant",
+        "regarding",
+        "scenario",
+        "suspicion",
+        "their",
+        "under",
+        "violating",
+        "violation",
+        "otherwise",
+        "official",
+    }
+)
+_COUNTRY_TOKENS = frozenset(
+    {c.lower() for c in VALID_COUNTRIES} | {alias.lower() for alias in COUNTRY_NORMALIZATION}
+)
+_SCENARIO_TERM_EXPANSIONS = {
+    "svalbard": {"svalbard", "spitsbergen", "fpz", "fisheries protection zone"},
+    "spitsbergen": {"svalbard", "spitsbergen", "fpz", "fisheries protection zone"},
+    "fishing": {"fishing", "fisheries", "quota", "catch", "trawler", "vessel"},
+    "fisheries": {"fishing", "fisheries", "quota", "catch", "trawler", "vessel"},
+    "quota": {"quota", "quotas", "catch", "fisheries", "fishing"},
+    "vessel": {"vessel", "trawler", "ship", "boarding", "inspection"},
+    "ship": {"ship", "vessel", "trawler", "boarding", "inspection"},
+    "detain": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
+    "detains": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
+    "detained": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
+    "detention": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
+    "arrest": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
+    "board": {"board", "boarding", "inspection", "detention", "enforcement"},
+    "boarding": {"board", "boarding", "inspection", "detention", "enforcement"},
+    "inspect": {"inspect", "inspection", "boarding", "detention", "enforcement"},
+    "inspection": {"inspect", "inspection", "boarding", "detention", "enforcement"},
+    "jurisdiction": {"jurisdiction", "authority", "enforcement", "fpz"},
+    "consular": {"consular", "diplomatic", "flag state"},
+    "diplomatic": {"diplomatic", "consular", "flag state"},
+    "spanish": {"spanish", "spain", "consular", "diplomatic", "flag state"},
+    "spain": {"spanish", "spain", "consular", "diplomatic", "flag state"},
+}
+_SCENARIO_PHRASE_BONUSES = (
+    (re.compile(r"\bfisheries protection zone\b|\bfpz\b", re.IGNORECASE), 8),
+    (re.compile(r"\bsvalbard\b|\bspitsbergen\b", re.IGNORECASE), 6),
+    (re.compile(r"\b(?:fisheries|fishing|quota|quotas|catch|trawler|vessel)\b", re.IGNORECASE), 4),
+    (
+        re.compile(
+            r"\b(?:detain(?:s|ed)?|detention|arrest|board(?:ing|ed)?|inspect(?:ion|ed)?)\b",
+            re.IGNORECASE,
+        ),
+        4,
+    ),
+    (re.compile(r"\b(?:jurisdiction|enforcement|coast guard)\b", re.IGNORECASE), 3),
+    (re.compile(r"\b(?:consular|diplomatic|flag state)\b", re.IGNORECASE), 2),
+)
+_OFFTOPIC_SCENARIO_CLUSTERS = (
+    (
+        frozenset(
+            {
+                "sami",
+                "sami parliament",
+                "samediggi",
+                "sámi",
+                "sámediggi",
+                "reindeer",
+                "herding",
+                "indigenous",
+                "consultation",
+            }
+        ),
+        6,
+    ),
+    (
+        frozenset(
+            {
+                "barents",
+                "russia",
+                "russian",
+                "commission",
+                "seismic",
+                "delimitation",
+                "environmental protection",
+            }
+        ),
+        3,
+    ),
+    (
+        frozenset(
+            {
+                "sdca",
+                "defense",
+                "defence",
+                "military",
+                "nato",
+                "agreed facilities",
+                "supplementary defense cooperation agreement",
+            }
+        ),
+        3,
+    ),
+)
+
+
+def infer_legal_instrument_hint(text: str) -> str | None:
+    """Infer the dominant legal instrument from scenario/finding text.
+
+    Prefer specific maritime-environment instruments before falling back to
+    general UNCLOS cues. This is used both for retrieval profiling and for
+    choosing the best source to cite on surviving [LAW] findings.
+    """
+    lower = (text or "").lower()
+    if not lower:
+        return None
+
+    if "polar code" in lower:
+        return "Polar Code"
+    if "marpol" in lower:
+        return "IMO"
+    if "solas" in lower:
+        return "IMO"
+    if "sar agreement" in lower:
+        return "SAR Agreement"
+    if "caofa" in lower or "fisheries agreement" in lower:
+        return "CAOFA"
+    if "svalbard treaty" in lower or "spitsbergen" in lower:
+        return "Svalbard Treaty"
+    if "nato" in lower or "north atlantic treaty" in lower:
+        return "NATO"
+    if (
+        "un charter" in lower
+        or "self-defense" in lower
+        or "self-defence" in lower
+        or "armed attack" in lower
+        or "use of force" in lower
+        or "countermeasure" in lower
+        or "counter-measure" in lower
+    ):
+        return "UN Charter"
+
+    # Maritime-environment disputes around NSR/shipping often rely on IMO Polar Code
+    # even when the scenario never names the instrument explicitly.
+    if _POLAR_CODE_CUE_RE.search(lower) and (
+        "northern sea route" in lower or "shipping" in lower or "carrier" in lower
+    ):
+        return "Polar Code"
+
+    if _IMO_CUE_RE.search(lower):
+        return "IMO"
+
+    # UNCLOS is the default legal anchor for passage / EEZ / cable / NSR cases.
+    if _UNCLOS_CUE_RE.search(lower):
+        return "UNCLOS"
+
+    return None
+
+
+def _contains_term(text_lower: str, term: str) -> bool:
+    """Return True when *term* appears as a phrase or whole word in *text_lower*."""
+    if not text_lower or not term:
+        return False
+    term_lower = term.lower()
+    if " " in term_lower or "-" in term_lower:
+        return term_lower in text_lower
+    return re.search(r"\b" + re.escape(term_lower) + r"\b", text_lower) is not None
+
+
+def _build_scenario_profile(
+    scenario_summary: str = "", actions: list[dict] | None = None
+) -> dict[str, object]:
+    """Build scenario-local terms used to favor narrow evidence over generic context."""
+    parts = [scenario_summary or ""]
+    for action in actions or []:
+        if not isinstance(action, dict):
+            continue
+        for field in ("actor", "action", "target", "location", "instrument", "timeframe"):
+            value = (action.get(field) or "").strip()
+            if value:
+                parts.append(value)
+
+    blob = " ".join(parts).strip()
+    blob_lower = blob.lower()
+    if not blob_lower:
+        return {"text": "", "terms": set()}
+
+    terms: set[str] = set()
+    for token in _SCENARIO_TOKEN_RE.findall(blob_lower):
+        if token in _SCENARIO_STOPWORDS or token in _COUNTRY_TOKENS:
+            continue
+        terms.add(token)
+
+    for marker, expansions in _SCENARIO_TERM_EXPANSIONS.items():
+        if marker in terms or marker in blob_lower:
+            terms.update(expansions)
+
+    return {"text": blob_lower, "terms": terms}
+
+
+def _score_text_against_scenario(text: str, scenario_profile: dict[str, object]) -> int:
+    """Score how tightly candidate text aligns with the concrete scenario."""
+    if not text:
+        return 0
+
+    text_lower = text.lower()
+    scenario_text = str(scenario_profile.get("text", ""))
+    scenario_terms = scenario_profile.get("terms", set()) or set()
+    if not scenario_text and not scenario_terms:
+        return 0
+
+    score = 0
+    term_hits = 0
+    for term in scenario_terms:
+        if len(term) < 4 and term not in {"fpz"}:
+            continue
+        if _contains_term(text_lower, term):
+            term_hits += 1
+    score += min(term_hits, 10)
+
+    for pattern, bonus in _SCENARIO_PHRASE_BONUSES:
+        if pattern.search(text):
+            score += bonus
+
+    for cluster_terms, penalty in _OFFTOPIC_SCENARIO_CLUSTERS:
+        if any(_contains_term(scenario_text, term) for term in cluster_terms):
+            continue
+        cluster_hits = sum(1 for term in cluster_terms if _contains_term(text_lower, term))
+        if cluster_hits >= 2:
+            score -= penalty
+
+    return score
+
+
+def infer_legal_reference_hints(text: str) -> list[str]:
+    """Infer likely article-level legal references from scenario/finding text."""
+    lower = (text or "").lower()
+    if not lower:
+        return []
+
+    refs: list[str] = []
+
+    def _add_ref(ref: str) -> None:
+        if ref not in refs:
+            refs.append(ref)
+
+    if _ARTICLE_234_CUE_RE.search(lower) or (
+        ("northern sea route" in lower or "nsr" in lower)
+        and (
+            "ice-response" in lower
+            or "pollution" in lower
+            or "environmental bond" in lower
+            or "ice-covered" in lower
+            or "lng carrier" in lower
+        )
+    ):
+        _add_ref("Article 234")
+    if _ARTICLE_87_CUE_RE.search(lower) or (
+        "unclos" in lower
+        and ("freedom of navigation" in lower or "navigational rights" in lower)
+    ):
+        _add_ref("Article 87")
+    if _ARTICLE_17_CUE_RE.search(lower) or "innocent passage" in lower:
+        _add_ref("Article 17")
+    if _ARTICLE_19_CUE_RE.search(lower) or "innocent passage" in lower:
+        _add_ref("Article 19")
+    if _ARTICLE_21_CUE_RE.search(lower) or (
+        ("coastal state" in lower or "reporting requirement" in lower)
+        and ("territorial sea" in lower or "innocent passage" in lower)
+    ):
+        _add_ref("Article 21")
+    if _ARTICLE_26_CUE_RE.search(lower) or (
+        "pilotage" in lower
+        or "fee" in lower
+        or "charge" in lower
+        or "escort service" in lower
+    ):
+        _add_ref("Article 26")
+    if _ARTICLE_37_CUE_RE.search(lower) or "international strait" in lower:
+        _add_ref("Article 37")
+    if _ARTICLE_38_CUE_RE.search(lower) or (
+        "transit passage" in lower or "international strait" in lower
+    ):
+        _add_ref("Article 38")
+    if _ARTICLE_44_CUE_RE.search(lower) or (
+        "transit passage" in lower or "international strait" in lower
+    ):
+        _add_ref("Article 44")
+    if _ARTICLE_7_CUE_RE.search(lower) or "straight baseline" in lower:
+        _add_ref("Article 7")
+    if _ARTICLE_8_CUE_RE.search(lower) or "internal waters" in lower:
+        _add_ref("Article 8")
+    if _ARTICLE_246_CUE_RE.search(lower) or (
+        "marine scientific research" in lower
+        or (
+            ("survey" in lower or "mapping" in lower or "hydrographic" in lower)
+            and ("eez" in lower or "exclusive economic zone" in lower)
+        )
+    ):
+        _add_ref("Article 246")
+    return refs
+
+
+def _sync_find_primary_legal_source_rows(
+    instrument_hint: str,
+    reference_hints: list[str],
+    limit: int = 5,
+) -> list[dict]:
+    """Find primary legal sources for an instrument/reference pair.
+
+    MUST be called via ``asyncio.to_thread()``.
+    """
+    if not instrument_hint or not os.path.exists(CURATED_DB_PATH):
+        return []
+    try:
+        from app.db_pool import get_connection
+
+        con = get_connection(CURATED_DB_PATH)
+        placeholders = ",".join("?" for _ in _PRIMARY_LEGAL_SEARCH_DOC_TYPES)
+        rows = con.execute(
+            f"""
+            SELECT source_id, title, canonical_url, tier, authority_tier, instrument,
+                   source_perspective, country, doc_type, policy_expression_type
+            FROM sources
+            WHERE lower(instrument) = lower(?)
+              AND doc_type IN ({placeholders})
+            ORDER BY authority_tier ASC, title ASC
+            """,
+            [instrument_hint, *_PRIMARY_LEGAL_SEARCH_DOC_TYPES],
+        ).fetchall()
+        ranked = [dict(r) for r in rows]
+        if not ranked:
+            return []
+
+        ref_terms = [ref.lower() for ref in (reference_hints or []) if ref]
+
+        def _score(row: dict) -> tuple:
+            title = str(row.get("title") or "").lower()
+            url = str(row.get("canonical_url") or "").lower()
+            ref_match = any(term in title or term in url for term in ref_terms)
+            instrument_match = instrument_hint.lower() in (
+                str(row.get("instrument") or "").lower()
+            )
+            return (
+                0 if ref_match else 1,
+                0 if instrument_match else 1,
+                row.get("authority_tier") or 3,
+                title,
+            )
+
+        ranked.sort(key=_score)
+        return ranked[:limit]
+    except Exception as e:
+        logger.warning("_sync_find_primary_legal_source_rows failed (non-fatal): %s", e)
+        return []
+
+
+def _sync_fetch_chunk_rows_for_sources(
+    source_ids: list[str],
+    limit_per_source: int = 1,
+    reference_hints: list[str] | None = None,
+) -> list[dict]:
+    """Fetch a small number of representative chunks for the given sources.
+
+    MUST be called via ``asyncio.to_thread()``.
+    """
+    if not source_ids or not os.path.exists(CURATED_DB_PATH):
+        return []
+    try:
+        from app.db_pool import get_connection
+
+        con = get_connection(CURATED_DB_PATH)
+        placeholders = ",".join("?" for _ in source_ids)
+        rows = con.execute(
+            f"""
+            SELECT source_id, chunk_id, text, section_path, heading
+            FROM chunks
+            WHERE source_id IN ({placeholders})
+            ORDER BY source_id ASC, length(text) DESC, chunk_id ASC
+            """,
+            source_ids,
+        ).fetchall()
+        ref_terms = [str(ref or "").lower() for ref in (reference_hints or []) if ref]
+        by_source: dict[str, list[dict]] = {}
+        for row in rows:
+            item = dict(row)
+            sid = item.get("source_id")
+            if not sid:
+                continue
+            bucket = by_source.setdefault(sid, [])
+            bucket.append(item)
+        out: list[dict] = []
+        for sid in source_ids:
+            source_rows = by_source.get(sid, [])
+            if ref_terms:
+                source_rows = sorted(
+                    source_rows,
+                    key=lambda item: (
+                        -sum(
+                            1
+                            for term in ref_terms
+                            if term in str(item.get("text") or "").lower()
+                            or term in str(item.get("section_path") or "").lower()
+                            or term in str(item.get("heading") or "").lower()
+                        ),
+                        -len(str(item.get("text") or "")),
+                        str(item.get("chunk_id") or ""),
+                    ),
+                )
+            out.extend(source_rows[:limit_per_source])
+        return out
+    except Exception as e:
+        logger.warning("_sync_fetch_chunk_rows_for_sources failed (non-fatal): %s", e)
+        return []
+
+
+def select_best_law_source_id(
+    finding_text: str,
+    candidate_source_ids,
+    source_meta_by_id: dict[str, dict],
+    pack_sources,
+) -> str | None:
+    """Pick the best source_id for a [LAW] finding.
+
+    Prefers sources that match the legal instrument mentioned in the finding,
+    then prefers binding/official legal documents over generic analyses.
+    Falls back to the broader pack when the support-map candidate set is weak.
+    """
+    candidate_ids = {
+        sid for sid in (candidate_source_ids or []) if isinstance(sid, str) and sid
+    }
+    pack_by_id = {getattr(s, "source_id", None): s for s in (pack_sources or [])}
+    all_ids = {sid for sid in pack_by_id if sid} | set(source_meta_by_id.keys())
+    if not all_ids:
+        return None
+
+    instrument_hint = infer_legal_instrument_hint(finding_text) or ""
+    finding_lower = (finding_text or "").lower()
+
+    def _meta_for(sid: str) -> dict:
+        src = pack_by_id.get(sid)
+        meta = dict(source_meta_by_id.get(sid) or {})
+        if src:
+            meta.setdefault("title", getattr(src, "title", "") or "")
+            meta.setdefault("instrument", getattr(src, "instrument", "") or "")
+            meta.setdefault("doc_type", getattr(src, "doc_type", "") or "")
+            meta.setdefault("authority_tier", getattr(src, "authority_tier", None))
+            meta.setdefault(
+                "authority_sub_tier", getattr(src, "authority_sub_tier", "") or ""
+            )
+        return meta
+
+    def _score(sid: str) -> tuple:
+        meta = _meta_for(sid)
+        title = str(meta.get("title") or "").lower()
+        instrument = str(meta.get("instrument") or "").lower()
+        doc_type = str(meta.get("doc_type") or "").lower()
+        authority_tier = meta.get("authority_tier") or 3
+        sub_tier = str(meta.get("authority_sub_tier") or "")
+
+        instrument_match = bool(
+            instrument_hint
+            and (
+                instrument_hint.lower() in instrument
+                or instrument_hint.lower() in title
+                or (
+                    instrument_hint == "UNCLOS"
+                    and ("law of the sea" in title or "law of the sea" in instrument)
+                )
+            )
+        )
+        article_match = bool(
+            ("article" in finding_lower or "art." in finding_lower)
+            and ("article" in title or "article" in instrument or "unclos" in title)
+        )
+        legal_doc = doc_type in _LEGAL_DOC_TYPES
+        binding_doc = doc_type in _BINDING_DOC_TYPES or sub_tier == "1A"
+        official_priority = (
+            0 if authority_tier <= 1 else 1 if authority_tier == 2 else 2
+        )
+        candidate_bonus = 0 if sid in candidate_ids else 1
+
+        if not candidate_ids:
+            # Fallback path: no support-map linkage exists, so prefer the strongest
+            # legal authority in the pack over a better-titled analytical source.
+            return (
+                0 if binding_doc else 1,
+                0 if legal_doc else 1,
+                official_priority,
+                0 if instrument_match else 1,
+                0 if article_match else 1,
+                str(title),
+                sid,
+            )
+
+        return (
+            0 if instrument_match else 1,
+            0 if article_match else 1,
+            0 if binding_doc else 1,
+            0 if legal_doc else 1,
+            official_priority,
+            candidate_bonus,
+            str(title),
+            sid,
+        )
+
+    return min(all_ids, key=_score)
+
 
 def rank_evidence_for_country(
-    country: str, all_evidence: list[dict], max_chunks: int = 30
+    country: str,
+    all_evidence: list[dict],
+    max_chunks: int = 30,
+    *,
+    scenario_summary: str = "",
+    actions: list[dict] | None = None,
 ) -> list[dict]:
     """Reorder evidence to prioritize chunks relevant to this country.
 
@@ -65,47 +630,82 @@ def rank_evidence_for_country(
 
     Within each tier, original ordering (reranking score) is preserved.
     """
-    from app.config import COUNTRY_NORMALIZATION
-
     country_lower = country.lower()
     aliases = {country_lower}
     for alias, canonical in COUNTRY_NORMALIZATION.items():
         if canonical.lower() == country_lower or canonical == country:
             aliases.add(alias)
 
+    scenario_profile = _build_scenario_profile(scenario_summary, actions)
+
     authored = []  # Tier 1: published BY this country
     subject_of = []  # Tier 2: explicitly about this country (subject_countries)
     mentioned = []  # Tier 3: country name appears in text
     other = []  # Tier 4: everything else
 
-    for chunk in all_evidence:
+    for idx, chunk in enumerate(all_evidence):
+        scenario_text = " ".join(
+            [
+                chunk.get("heading", "") or "",
+                chunk.get("section_path", "") or "",
+                chunk.get("text", "") or "",
+            ]
+        )
+        scenario_score = _score_text_against_scenario(scenario_text, scenario_profile)
+        scored_chunk = (scenario_score, idx, chunk)
+
         # Check publisher_country (Phase 1.1 field)
         pub_country = (chunk.get("publisher_country") or "").strip().lower()
         if pub_country and pub_country in aliases:
-            authored.append(chunk)
+            authored.append(scored_chunk)
             continue
 
         # Check subject_countries (Phase 1.1 field)
         subj = chunk.get("subject_countries") or ""
         subjects = {sc.strip().lower() for sc in subj.split(",") if sc.strip()}
         if subjects & aliases:
-            subject_of.append(chunk)
+            subject_of.append(scored_chunk)
             continue
 
         # Check text mention
         text_lower = chunk.get("text", "").lower()
         if any(a in text_lower for a in aliases):
-            mentioned.append(chunk)
+            mentioned.append(scored_chunk)
         else:
-            other.append(chunk)
+            other.append(scored_chunk)
 
-    return (authored + subject_of + mentioned + other)[:max_chunks]
+    def _finalize(scored_chunks: list[tuple[int, int, dict]]) -> list[dict]:
+        scored_chunks.sort(key=lambda item: (-item[0], item[1]))
+        return [chunk for _, _, chunk in scored_chunks]
+
+    return (_finalize(authored) + _finalize(subject_of) + _finalize(mentioned) + _finalize(other))[
+        :max_chunks
+    ]
 
 
 def build_search_query(scenario_summary: str, actions: list[dict]) -> str:
-    """Build a search query from scenario summary + first 3 action terms."""
-    action_terms = " ".join(a.get("action", "") for a in actions[:3])
-    return f"{scenario_summary} {action_terms}"
+    """Build a retrieval query from summary plus the concrete action details."""
+    parts: list[str] = []
+    seen: set[str] = set()
+
+    def _add_part(value: str) -> None:
+        cleaned = " ".join((value or "").split()).strip()
+        if not cleaned:
+            return
+        key = cleaned.lower()
+        if key in seen:
+            return
+        seen.add(key)
+        parts.append(cleaned)
+
+    _add_part(scenario_summary)
+    for action in actions[:3]:
+        if not isinstance(action, dict):
+            continue
+        for field in ("actor", "action", "target", "location", "instrument", "timeframe"):
+            _add_part(action.get(field, ""))
+
+    return " ".join(parts).strip()
 
 
 def build_reasoning_trace(
@@ -162,7 +762,13 @@ def build_reasoning_trace(
     return trace
 
 
-def prepare_objectives_by_country(objectives, pack: EvidencePack):
+def prepare_objectives_by_country(
+    objectives,
+    pack: EvidencePack,
+    *,
+    scenario_summary: str = "",
+    actions: list[dict] | None = None,
+):
     """Prepare objectives grouped by country with evidence.
 
     Applies agency-diverse selection: guarantees at least one objective per
@@ -187,6 +793,7 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
     combined_evidence = boost_evidence_by_source_quality(
         evidence_chunks_dicts, pack.sources
     )
+    scenario_profile = _build_scenario_profile(scenario_summary, actions)
 
     by_country: dict[str, list[dict]] = defaultdict(list)
     for obj in objectives:
@@ -204,7 +811,21 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
     # then fill remaining slots by retrieval rank (preserves quality).
     for c in list(by_country):
         objs = by_country[c]
+        objs = [
+            obj
+            for _, obj in sorted(
+                enumerate(objs),
+                key=lambda pair: (
+                    -_score_text_against_scenario(
+                        f"{pair[1].get('agency', '')} {pair[1].get('objective_text', '')}",
+                        scenario_profile,
+                    ),
+                    pair[0],
+                ),
+            )
+        ]
         if len(objs) <= MAX_OBJ_PER_COUNTRY:
+            by_country[c] = objs
             continue  # Already within budget
 
         seen_agencies: set[str] = set()
@@ -234,7 +855,8 @@ def prepare_objectives_by_country(objectives, pack: EvidencePack):
 
 
 def _build_fallback_report(
-    scenario_summary, assessments, structured_conflicts, stakeholders, actions
+    scenario_summary, assessments, structured_conflicts, stakeholders, actions,
+    law_pack=None, evidence_pack=None,
 ):
     """Build a deterministic report when the LLM composer fails."""
 
@@ -283,8 +905,38 @@ def _build_fallback_report(
             "Continue monitoring for changes in the operational environment."
         )
 
-    # Build key findings from top conflict assessments
+    # Build [LAW] findings from law_pack when available
     key_findings = []
+    if law_pack and not law_pack.is_empty() and evidence_pack:
+        # Generate [LAW] findings from law_pack instruments and source chunks
+        _lp_source_ids = law_pack.source_ids
+        _lp_sources = [
+            s for s in (evidence_pack.sources or [])
+            if getattr(s, "source_id", None) in _lp_source_ids
+        ]
+        _lp_chunks = [
+            c for c in (evidence_pack.chunks or [])
+            if getattr(c, "chunk_id", None) in law_pack.chunk_ids
+        ]
+        for _ls in _lp_sources[:3]:
+            _sid = getattr(_ls, "source_id", "")
+            _title = getattr(_ls, "title", "")
+            # Find the best chunk for this source
+            _best_chunk = next(
+                (c for c in _lp_chunks if getattr(c, "source_id", "") == _sid),
+                None,
+            )
+            _snippet = ""
+            if _best_chunk:
+                _ct = getattr(_best_chunk, "text", "")
+                _snippet = f": {_ct[:150].strip()}" if _ct else ""
+            # Build the [LAW] finding with a citation tag
+            _instruments = ", ".join(law_pack.instruments_found[:3]) if law_pack.instruments_found else _title
+            key_findings.append(
+                f"[LAW] {_instruments} applies to this scenario{_snippet} [{_sid}]"
+            )
+
+    # Build key findings from top conflict assessments
     for a in assessments:
         if a["verdict"] == "CONFLICT" and a.get("reasoning"):
             finding = f"[FACT] {a['country']} — {a['agency']}: {a['reasoning'][:200]}"
@@ -337,16 +989,27 @@ def _build_fallback_report(
 
     return {
         "status": "degraded",
+        "_composition_mode": "fallback_deterministic",
+        "_composition_failed": True,
         "bluf": bluf,
         "executive_summary": executive_summary,
         "authorities_and_constraints": [],
         "recommended_actions": [],
         "cross_country_impacts": cross_country_impacts,
         "key_findings": key_findings,
+        "structured_findings": [
+            {"claim_text": f, "draft_label": f.split("]")[0].lstrip("[") if "]" in f else "FACT"}
+            for f in key_findings
+            if isinstance(f, str)
+        ],
         "decision_matrix": decision_matrix,
         "legal_caveats": [
-            "This report was generated deterministically due to a report composition failure. "
-            "It may lack detailed legal analysis. Re-run the scenario for a full AI-composed report."
+            "CAUTION: This report was generated deterministically because the AI composition "
+            "stage failed (timeout, error, or insufficient evidence synthesis). The analysis below "
+            "is a structured summary of retrieved evidence, NOT a full legal brief. "
+            "Key limitations: (1) legal reasoning may be incomplete, (2) cross-country analysis "
+            "may be absent, (3) findings have not been fully grounded against source evidence. "
+            "Re-run the scenario for a complete AI-composed legal brief."
         ],
     }
 
@@ -449,6 +1112,8 @@ def collect_cited_sources(
                 "url": r.get("canonical_url", ""),
                 "tier": r.get("tier", ""),
                 "source_perspective": r.get("source_perspective") or "unknown",
+                "authority_tier": r.get("authority_tier"),
+                "doc_type": r.get("doc_type"),
             }
             for r in _prefetched_rows
             if r["source_id"] in cited_set
@@ -464,6 +1129,13 @@ def collect_cited_sources(
                     "url": s.canonical_url,
                     "tier": s.tier,
                     "source_perspective": s.source_perspective,
+                    "authority_tier": (
+                        int(s.authority_sub_tier[0])
+                        if getattr(s, "authority_sub_tier", None)
+                        and str(s.authority_sub_tier)[0].isdigit()
+                        else None
+                    ),
+                    "doc_type": getattr(s, "policy_expression_type", None),
                 }
             )
 

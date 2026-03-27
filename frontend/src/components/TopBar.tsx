@@ -3,7 +3,7 @@
 import { useTheme } from "next-themes";
 import { useEffect, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { Sun, Moon, History, Shield, Wifi, WifiOff, Zap } from "lucide-react";
+import { Sun, Moon, History, Shield, Wifi, WifiOff, Zap, AlertTriangle } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { checkHealth } from "@/lib/api";
@@ -23,9 +23,38 @@ export default function TopBar() {
   useEffect(() => {
     loadHistory();
     checkHealth()
-      .then((h) => setHealthStatus({ ok: true, indexed: h.curated_sources, demoMode: h.demo_mode }))
-      .catch(() => setHealthStatus({ ok: false }));
+      .then((h) =>
+        setHealthStatus({
+          ok: h.status === "healthy",
+          status: h.status === "healthy" ? "healthy" : "degraded",
+          indexed: h.curated_sources,
+          demoMode: h.demo_mode,
+        })
+      )
+      .catch(() => setHealthStatus({ ok: false, status: "offline" }));
   }, [loadHistory, setHealthStatus]);
+
+  const healthBadge =
+    healthStatus?.status === "healthy"
+      ? {
+          background: "rgba(34,197,94,0.1)",
+          color: "var(--green)",
+          icon: <Wifi size={11} />,
+          label: `Online${healthStatus.indexed ? ` · ${healthStatus.indexed} sources` : ""}`,
+        }
+      : healthStatus?.status === "degraded"
+        ? {
+            background: "rgba(245,158,11,0.12)",
+            color: "var(--orange)",
+            icon: <AlertTriangle size={11} />,
+            label: `Degraded${healthStatus.indexed ? ` · ${healthStatus.indexed} sources` : ""}`,
+          }
+        : {
+            background: "rgba(239,68,68,0.1)",
+            color: "var(--red)",
+            icon: <WifiOff size={11} />,
+            label: "Offline",
+          };
 
   return (
     <header className="sticky top-0 z-50 bg-[var(--bg)]/60 backdrop-blur-2xl backdrop-saturate-150" style={{ borderBottom: "1px solid transparent", borderImage: "linear-gradient(90deg, transparent, var(--accent), #8B5CF6, transparent) 1" }}>
@@ -87,14 +116,12 @@ export default function TopBar() {
               animate={{ opacity: 1, scale: 1 }}
               className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold sm:flex"
               style={{
-                background: healthStatus.ok ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)",
-                color: healthStatus.ok ? "var(--green)" : "var(--red)",
+                background: healthBadge.background,
+                color: healthBadge.color,
               }}
             >
-              {healthStatus.ok ? <Wifi size={11} /> : <WifiOff size={11} />}
-              {healthStatus.ok
-                ? `Online${healthStatus.indexed ? ` · ${healthStatus.indexed} sources` : ""}`
-                : "Offline"}
+              {healthBadge.icon}
+              {healthBadge.label}
             </motion.div>
           )}
 

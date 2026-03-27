@@ -49,6 +49,7 @@ python scripts/full_ingest.py --skip-embed --skip-obj
 | Script | Purpose |
 |--------|---------|
 | `evaluate_scenarios.py` | Run scenario eval suite from `eval/scenario_eval.jsonl` against the live `/scenario/analyze` endpoint. |
+| `eval_legal_brief_quality.py` | Run the 50-scenario legal-brief trust benchmark from `eval/legal_brief_eval.jsonl` against the live `/scenario/analyze` endpoint. Scores BLUF, summary, authorities, caveats, grounding hygiene, and recommendations. |
 | `eval_phase_e.py` | **Phase E evaluation** — 25-scenario benchmark testing 6 evidence-first pipeline success criteria (EF routing, fallback rate, support coverage, BLUF support, authority violations, LAW findings). |
 | `compare_web_ab.py` | **Web A/B comparison** — controlled 25-scenario comparison of web-on vs web-off, producing quality metrics, retrieval composition, per-scenario verdicts, and latency analysis. |
 | `run_arm_b.py` | Run Arm B (web-enabled) of the A/B evaluation and save raw results to `data/eval/web_ab_arm_b_raw.json`. Takes ~60 min for 25 scenarios. |

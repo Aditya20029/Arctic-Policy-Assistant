@@ -408,6 +408,49 @@ _TREATY_EXCEPTION_CAP = 5
 _TREATY_EXCEPTION_MIN_SCORE = 0.85
 
 
+def _preserve_legal_anchor_chunks(
+    reranked: list[Chunk],
+    original_chunks: list[Chunk],
+    anchor_chunk_ids: set[str],
+    score_map: dict[int, float],
+    *,
+    source_authority_meta: dict[str, dict] | None = None,
+    max_anchors: int = 3,
+) -> tuple[list[Chunk], int]:
+    """Ensure legal-anchor chunks survive reranking for legal_provision queries."""
+    if not anchor_chunk_ids or not original_chunks:
+        return reranked, 0
+
+    source_authority_meta = source_authority_meta or {}
+
+    def _is_authoritative_anchor(chunk: Chunk) -> bool:
+        meta = source_authority_meta.get(chunk.source_id, {})
+        doc_type = str(meta.get("doc_type") or "").lower()
+        authority_tier = meta.get("authority_tier")
+        return doc_type in _TREATY_DOC_TYPES or (
+            authority_tier is not None and authority_tier <= 2
+        )
+
+    kept_anchor_ids = {c.chunk_id for c in reranked if c.chunk_id in anchor_chunk_ids}
+    missing = [
+        (score_map.get(i, 0.0), chunk)
+        for i, chunk in enumerate(original_chunks)
+        if (
+            chunk.chunk_id in anchor_chunk_ids
+            and chunk.chunk_id not in kept_anchor_ids
+            and _is_authoritative_anchor(chunk)
+        )
+    ]
+    if not missing:
+        return reranked, 0
+
+    missing.sort(key=lambda item: (-item[0], item[1].chunk_id))
+    rescued = [chunk for _, chunk in missing[:max_anchors]]
+    seen = {c.chunk_id for c in rescued}
+    merged = rescued + [c for c in reranked if c.chunk_id not in seen]
+    return merged, len(rescued)
+
+
 def _enforce_post_rerank_source_cap(
     chunks: list[Chunk],
     max_per_src: int,
@@ -746,7 +789,9 @@ async def rerank_chunks(
                 )
 
         # ── Semantic deduplication: remove near-duplicate chunks post-rerank ──
-        _SEMANTIC_DEDUP_THRESHOLD = 0.92  # Jaccard similarity threshold (character 6-grams)
+        _SEMANTIC_DEDUP_THRESHOLD = (
+            0.92  # Jaccard similarity threshold (character 6-grams)
+        )
         if len(reranked) > 3:
             _semantic_removed = 0
             _seen_texts = []
@@ -784,6 +829,22 @@ async def rerank_chunks(
                 score_map=score_map,
                 original_chunks=original_chunks,
             )
+
+        rescued_anchor_chunks = 0
+        if query_type == "legal_provision":
+            anchor_cids = set(pack.diagnostics.get("legal_anchor_anchor_chunk_ids", []))
+            reranked, rescued_anchor_chunks = _preserve_legal_anchor_chunks(
+                reranked,
+                original_chunks,
+                anchor_cids,
+                score_map,
+                source_authority_meta=pack.diagnostics.get("source_authority_meta", {}),
+            )
+            if rescued_anchor_chunks:
+                log.info(
+                    "reranker: restored %d legal-anchor chunk(s) after rerank pruning",
+                    rescued_anchor_chunks,
+                )
 
         # Rebuild source list to match remaining chunks
         used_sids = {c.source_id for c in reranked}
@@ -858,6 +919,7 @@ async def rerank_chunks(
                 "must_cite_chunk_ids": must_cite_chunk_ids,
                 "post_rerank_max_per_src": post_rerank_max_per_src,
                 "post_rerank_truncation_events": truncation_events,
+                "rerank_restored_anchor_chunks": rescued_anchor_chunks,
                 "post_rerank_truncated_sources": len(truncation_events),
                 "post_rerank_total_dropped": (
                     _trunc_dropped := sum(e["dropped"] for e in truncation_events)
