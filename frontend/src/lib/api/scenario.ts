@@ -343,6 +343,9 @@ export interface Conflict {
   evidence_explanation?: string;
   country_a_evidence?: CountryEvidenceProfile;
   country_b_evidence?: CountryEvidenceProfile;
+  contradiction_type?: string;
+  legal_instruments_involved?: string[];
+  affected_domains?: string[];
 }
 
 export interface PolicyGap {

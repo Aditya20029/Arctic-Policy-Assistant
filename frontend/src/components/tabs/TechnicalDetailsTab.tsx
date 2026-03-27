@@ -119,6 +119,51 @@ export default function TechnicalDetailsTab() {
       <QualityIndicators data={data} idx={0.5} />
       <ConfidenceDecomposition data={data.confidence_decomposition} idx={0.6} />
 
+      {/* Confidence Distribution */}
+      {(data.assessments || []).length > 0 && (
+        <ReportCard title="CONFIDENCE DISTRIBUTION" idx={0.65} accentBorder="var(--green)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            <p className="text-[10px] text-[var(--dim)]">Assessment confidence spread across all evaluated objectives</p>
+            {(() => {
+              const assessments = data.assessments || [];
+              const bins = [
+                { range: "0-30%", min: 0, max: 0.3, color: "#EF4444", label: "Low" },
+                { range: "30-50%", min: 0.3, max: 0.5, color: "#F59E0B", label: "Moderate" },
+                { range: "50-70%", min: 0.5, max: 0.7, color: "#3B82F6", label: "Medium" },
+                { range: "70-85%", min: 0.7, max: 0.85, color: "#8B5CF6", label: "High" },
+                { range: "85-100%", min: 0.85, max: 1.01, color: "#22C55E", label: "Very High" },
+              ];
+              const counts = bins.map(b => ({
+                ...b,
+                count: assessments.filter(a => a.confidence >= b.min && a.confidence < b.max).length
+              }));
+              const maxCount = Math.max(...counts.map(c => c.count), 1);
+              const verdictCounts = { SATISFIED: 0, CONFLICT: 0, CONSISTENT_WITH: 0, INSUFFICIENT_EVIDENCE: 0 };
+              assessments.forEach(a => { if (a.verdict in verdictCounts) verdictCounts[a.verdict as keyof typeof verdictCounts]++; });
+              return (
+                <>
+                  <div className="flex items-end gap-1 h-16">
+                    {counts.map(b => (
+                      <div key={b.range} className="flex-1 flex flex-col items-center gap-0.5">
+                        <span className="text-[9px] font-bold text-[var(--text)]">{b.count}</span>
+                        <div className="w-full rounded-t" style={{ height: `${Math.max(4, (b.count / maxCount) * 48)}px`, background: b.color, opacity: b.count > 0 ? 1 : 0.2 }} />
+                        <span className="text-[8px] text-[var(--dim)]">{b.range}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-[9px] mt-1 pt-2 border-t border-[var(--border-color)]/30">
+                    <span className="rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[#22C55E] font-semibold">Satisfied: {verdictCounts.SATISFIED}</span>
+                    <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[#EF4444] font-semibold">Conflict: {verdictCounts.CONFLICT}</span>
+                    <span className="rounded bg-[#3B82F6]/15 px-1.5 py-0.5 text-[#3B82F6] font-semibold">Consistent: {verdictCounts.CONSISTENT_WITH}</span>
+                    <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)] font-semibold">Insufficient: {verdictCounts.INSUFFICIENT_EVIDENCE}</span>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </ReportCard>
+      )}
+
       {/* Evidence Authority Breakdown */}
       {data.defensibility_scorecard?.authority_mix && (
         <ReportCard title="EVIDENCE AUTHORITY BREAKDOWN" idx={0.7} accentBorder="var(--accent)" citeTitleMap={citeTitleMap}>
@@ -417,19 +462,63 @@ export default function TechnicalDetailsTab() {
       {/* Country Assessments */}
       <CountryAssessments assessments={filteredAssessments} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} filterActive={filterActive} totalCount={totalCount} />
 
-      {/* Inter-State Tensions */}
+      {/* Escalation Heatmap */}
       {conflictCount > 0 && (
-        <ReportCard title={`INTER-STATE TENSIONS (${conflictCount})`} idx={10} accentBorder="var(--red)" copyKey="conflicts" data={data} citeTitleMap={citeTitleMap}>
-          <div className="space-y-2">
-            {data.structured_conflicts!.map((c, i) => (
-              <div key={i} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-[var(--text)]">{c.country_a} vs {c.country_b}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${c.severity === "high" ? "bg-[var(--red)]/10 text-[var(--red)]" : c.severity === "medium" ? "bg-[var(--yellow)]/10 text-[var(--yellow)]" : "bg-[var(--blue)]/10 text-[var(--blue)]"}`}>{c.severity}</span>
-                </div>
-                <p className="mt-1 text-xs text-[var(--muted)]">{c.description}</p>
-              </div>
-            ))}
+        <ReportCard title={`ESCALATION HEATMAP (${conflictCount} tension${conflictCount > 1 ? "s" : ""})`} idx={10} accentBorder="var(--red)" copyKey="conflicts" data={data} citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            <p className="text-[10px] text-[var(--dim)]">Bilateral tension severity — click to expand details</p>
+            {/* Heatmap grid */}
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(conflictCount, 3)}, 1fr)` }}>
+              {data.structured_conflicts!.map((c, i) => {
+                const sevColor = c.severity === "high" ? "#EF4444" : c.severity === "medium" ? "#F59E0B" : "#3B82F6";
+                const sevBg = c.severity === "high" ? "rgba(239,68,68,0.12)" : c.severity === "medium" ? "rgba(245,158,11,0.12)" : "rgba(59,130,246,0.12)";
+                const confPct = Math.round((c.conflict_confidence || 0) * 100);
+                return (
+                  <details key={i} className="group rounded-xl border border-[var(--border-color)]/60 overflow-hidden" style={{ background: sevBg }}>
+                    <summary className="cursor-pointer p-3 flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-[var(--text)]">{c.country_a} ↔ {c.country_b}</span>
+                        <span className="rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `${sevColor}20`, color: sevColor }}>{c.severity?.toUpperCase()}</span>
+                      </div>
+                      {/* Mini severity bar */}
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 h-2 rounded-full bg-[var(--surface2)] overflow-hidden">
+                          <div className="h-full rounded-full transition-all duration-700" style={{ width: `${confPct}%`, background: sevColor }} />
+                        </div>
+                        <span className="text-[9px] font-mono font-bold" style={{ color: sevColor }}>{confPct}%</span>
+                      </div>
+                      <span className="text-[9px] text-[var(--dim)]">{c.tension_type?.replaceAll("_", " ") || "tension"} · {c.evidence_balance || "unknown"} evidence</span>
+                    </summary>
+                    <div className="px-3 pb-3 pt-1 border-t border-[var(--border-color)]/30 space-y-2">
+                      <p className="text-[10px] text-[var(--muted)] leading-relaxed">{c.description}</p>
+                      {c.country_a_evidence && c.country_b_evidence && (
+                        <div className="grid grid-cols-2 gap-2 text-[9px]">
+                          <div className="rounded-lg bg-[var(--surface)] p-2">
+                            <p className="font-bold text-[var(--text)] mb-1">{c.country_a}</p>
+                            <p className="text-[var(--dim)]">{c.country_a_evidence.conflict_count} conflicts, {c.country_a_evidence.satisfied_count} satisfied</p>
+                            <p className="text-[var(--dim)]">Avg confidence: {Math.round(c.country_a_evidence.avg_confidence * 100)}%</p>
+                            <p className="text-[var(--dim)]">{c.country_a_evidence.unique_sources} source{c.country_a_evidence.unique_sources !== 1 ? "s" : ""}</p>
+                          </div>
+                          <div className="rounded-lg bg-[var(--surface)] p-2">
+                            <p className="font-bold text-[var(--text)] mb-1">{c.country_b}</p>
+                            <p className="text-[var(--dim)]">{c.country_b_evidence.conflict_count} conflicts, {c.country_b_evidence.satisfied_count} satisfied</p>
+                            <p className="text-[var(--dim)]">Avg confidence: {Math.round(c.country_b_evidence.avg_confidence * 100)}%</p>
+                            <p className="text-[var(--dim)]">{c.country_b_evidence.unique_sources} source{c.country_b_evidence.unique_sources !== 1 ? "s" : ""}</p>
+                          </div>
+                        </div>
+                      )}
+                      {c.affected_domains && c.affected_domains.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {c.affected_domains.map(d => (
+                            <span key={d} className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[8px] text-[var(--dim)]">{d}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
           </div>
         </ReportCard>
       )}
