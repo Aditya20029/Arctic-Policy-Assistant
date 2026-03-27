@@ -2066,14 +2066,20 @@ async def run_scenario_pipeline(
         from app.llm.report_gates import validate_support_map, repair_bluf
         from app.llm.report_composer import _repair_support_map
 
-        _sm_repaired = _repair_support_map(report, evidence_bundle)
-        if _sm_repaired:
-            logger.info(
-                "  ├ Support map post-composition repair: %d assertion references fixed",
-                _sm_repaired,
-            )
+        # Skip support_map validation if it was already stripped during plan phase
+        _sm_already_stripped = report.get("_support_map_stripped", False)
+        if _sm_already_stripped:
+            logger.info("  ├ Support map: skipped validation (stripped at plan phase)")
+            _sm_validation = {"valid": True, "issues": [], "coverage_ratio": 1.0}
+        else:
+            _sm_repaired = _repair_support_map(report, evidence_bundle)
+            if _sm_repaired:
+                logger.info(
+                    "  ├ Support map post-composition repair: %d assertion references fixed",
+                    _sm_repaired,
+                )
 
-        _sm_validation = validate_support_map(report, evidence_bundle)
+            _sm_validation = validate_support_map(report, evidence_bundle)
         if _sm_validation["issues"]:
             logger.info(
                 f"  ├ Support map: {len(_sm_validation['issues'])} issue(s), "

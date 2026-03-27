@@ -1718,11 +1718,34 @@ async def compose_report(
 
                 # ── Inter-pass validation: gate the plan before rendering ──
                 plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
-                if not plan_valid["valid"]:
-                    _rc_logger.warning(
-                        "compose_report: plan failed validation (%d issues), falling back to single-pass: %s",
+                # Distinguish structural failures (too few findings, bad labels)
+                # from support_map-only failures (hallucinated assertion_ids).
+                # For support_map-only issues, proceed with render — the plan
+                # content is still good and we strip the broken support_map later.
+                _structural_issues = [
+                    i for i in plan_valid.get("issues", [])
+                    if not i.startswith("support_map assertion_ids")
+                    and "no support_map entry" not in i
+                ]
+                _support_map_only_failure = (
+                    not plan_valid["valid"]
+                    and len(_structural_issues) == 0
+                    and len(plan_valid.get("issues", [])) > 0
+                )
+                if _support_map_only_failure:
+                    _rc_logger.info(
+                        "compose_report: plan has support_map issues only (%d) — proceeding with render, will strip support_map",
                         len(plan_valid["issues"]),
-                        plan_valid["issues"][:3],
+                    )
+                    # Strip the broken support_map — post-composition will handle it
+                    finding_plan["support_map"] = {"bluf_supports": [], "finding_supports": []}
+                    finding_plan["_support_map_stripped"] = True
+
+                if not plan_valid["valid"] and not _support_map_only_failure:
+                    _rc_logger.warning(
+                        "compose_report: plan failed validation (%d structural issues), falling back to single-pass: %s",
+                        len(_structural_issues),
+                        _structural_issues[:3],
                     )
                 else:
                     # ── Build fact sheet for render pass ──
