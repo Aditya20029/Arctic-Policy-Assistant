@@ -207,6 +207,14 @@ COUNTRY_PATTERNS = {
         r"\b(United\s+Kingdom|Britain|British|U\.?K\.?|Royal\s+Navy|Royal\s+Marines|Chatham\s+House|RUSI|HMS\s+\w+|Joint\s+Expeditionary\s+Force|London)\b",
         re.IGNORECASE,
     ),
+    "Spain": re.compile(
+        r"\b(Spain|Spanish|España|Madrid|Iberian|Spanish\s+(?:government|parliament|navy|fleet|fishing|trawler)|Ministerio|Observer\s+(?:status|State).*(?:Arctic|Council))\b",
+        re.IGNORECASE,
+    ),
+    "EU": re.compile(
+        r"\b(European\s+(?:Union|Commission|Parliament|Council)|EU\s+(?:Member|fleet|quota|fishing|vessels|policy|regulation)|Brussels|Svalbard.*EU|EU.*Svalbard)\b",
+        re.IGNORECASE,
+    ),
 }
 
 # Agency detection patterns — TIGHTENED to avoid cross-country bleed.
@@ -432,6 +440,26 @@ AGENCY_PATTERNS = {
         ),
         "British Antarctic Survey": re.compile(
             r"\b(British\s+Antarctic\s+Survey|BAS|UK\s+(?:polar|Antarctic)\s+(?:research|science))\b",
+            re.IGNORECASE,
+        ),
+    },
+    "Spain": {
+        "Ministry of Foreign Affairs": re.compile(
+            r"\b(Spanish\s+(?:government|foreign|minister)|Ministerio.*(?:Asuntos|Exteriores)|Spain.*(?:policy|position|government))\b",
+            re.IGNORECASE,
+        ),
+        "Ministry of Agriculture and Fisheries": re.compile(
+            r"\b(Spanish\s+(?:fishing|fleet|trawler|fisheries)|Spain.*(?:fish|quota|vessel))\b",
+            re.IGNORECASE,
+        ),
+    },
+    "EU": {
+        "European Commission": re.compile(
+            r"\b(European\s+Commission|Commission.*(?:fisheries|quota|agreement)|EC\s+(?:fisheries|regulation))\b",
+            re.IGNORECASE,
+        ),
+        "European Parliament": re.compile(
+            r"\b(European\s+Parliament|MEP|parliamentary\s+question|interpellation)\b",
             re.IGNORECASE,
         ),
     },

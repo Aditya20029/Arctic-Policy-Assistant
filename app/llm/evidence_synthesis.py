@@ -882,7 +882,7 @@ def extract_approved_quotes(
             chunk_id = span.get("chunk_id", "")
 
             # Extract a clean, word-bounded snippet from the span text
-            snippet = _extract_best_snippet(span_text, max_words=28)
+            snippet = _extract_best_snippet(span_text, max_words=45)
             if not snippet or len(snippet) < 15:
                 continue
 

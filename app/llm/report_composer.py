@@ -656,7 +656,7 @@ def _build_evidence_first_input(
             parts.append(
                 f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording}{_article_str} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
             )
-            parts.append(f"    → {safe_truncate(ea.assertion_text, 200)}")
+            parts.append(f"    → {safe_truncate(ea.assertion_text, 350)}")
         parts.append("")
 
     if evidence_bundle.gap_topics:
@@ -695,7 +695,7 @@ def _build_evidence_first_input(
         for ea in bluf_candidates:
             labels = ", ".join(ea.eligible_labels[:3])
             parts.append(
-                f"  [{ea.assertion_id}] ({labels}, conf={ea.confidence:.2f}) {safe_truncate(ea.assertion_text, 200)}"
+                f"  [{ea.assertion_id}] ({labels}, conf={ea.confidence:.2f}) {safe_truncate(ea.assertion_text, 350)}"
             )
         parts.append("")
 
@@ -734,7 +734,7 @@ def _build_evidence_first_input(
             )
             for aq in approved_quotes[:6]:
                 parts.append(
-                    f'  [{aq["source_id"]}]: "{safe_truncate(aq["quote_text"], 150)}"'
+                    f'  [{aq["source_id"]}]: "{safe_truncate(aq["quote_text"], 300)}"'
                 )
             parts.append("")
     except Exception:
@@ -946,6 +946,10 @@ WARRANTED [LAW] USAGE (IMPORTANT — do not avoid LAW out of excessive caution):
 - When a LAW CANDIDATE includes article references (e.g., "articles=Art. 234, Art. 87"),
   include the specific article number in the [LAW] finding text (e.g., "[LAW] Under
   UNCLOS Art. 234, coastal states may adopt laws for ice-covered areas [source_id]").
+- Include the OPERATIVE CLAUSE — the actual legal rule, duty, or right — not just the
+  article heading. BAD: "[LAW] Article 62 Utilization of the living resources [src]".
+  GOOD: "[LAW] Under UNCLOS Art. 62, the coastal State shall determine allowable catch
+  and promote optimum utilization of EEZ living resources [src]".
 - Prefer [LAW] over [FACT] when the claim IS a legal rule or legal constraint directly
   supported by a LAW-eligible assertion. [FACT] is for non-legal verifiable claims.
 - If LAW-ELIGIBLE ASSERTIONS or LAW CANDIDATES are present and directly answer the

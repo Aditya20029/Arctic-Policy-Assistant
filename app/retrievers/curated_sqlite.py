@@ -131,6 +131,39 @@ def _apply_retrieval_policies(
                     entry["hybrid_score"] *= profile["instrument_boost"]
             diag["instrument_boosted"] = True
 
+    # 3b. Instrument injection: when a known instrument is detected but its
+    # treaty-text chunks scored poorly in BM25 (vocabulary mismatch — treaty
+    # text uses archaic language that doesn't co-locate query terms), inject
+    # the top chunks from treaty-text sources directly into the merged set
+    # so they aren't gated out by low hybrid scores.
+    if instrument_source_ids and query_type == "legal_provision":
+        _injected = 0
+        for entry in list(merged.values()):
+            if entry["source_id"] in instrument_source_ids:
+                _injected += 1
+        if _injected < 3:
+            # Fetch top treaty-text chunks that BM25 missed
+            _treaty_src_ids = list(instrument_source_ids)[:10]
+            _placeholders = ",".join("?" * len(_treaty_src_ids))
+            _treaty_rows = con.execute(
+                f"SELECT chunk_id, source_id, text FROM chunks "
+                f"WHERE source_id IN ({_placeholders}) "
+                f"ORDER BY chunk_id LIMIT 6",
+                _treaty_src_ids,
+            ).fetchall()
+            for row in _treaty_rows:
+                cid = row["chunk_id"]
+                if cid not in merged:
+                    merged[cid] = {
+                        "chunk_id": cid,
+                        "source_id": row["source_id"],
+                        "text": row["text"],
+                        "hybrid_score": 0.05 * profile.get("instrument_boost", 1.5),
+                    }
+                    _injected += 1
+            if _injected > 0:
+                diag["instrument_injection"] = _injected
+
     # 4. Instrument hard filter (legal_provision + explicit mention + 3+ hits)
     if not query_constraints.get("instrument"):
         diag["instrument_hard_filter_reason"] = "no_instrument"
