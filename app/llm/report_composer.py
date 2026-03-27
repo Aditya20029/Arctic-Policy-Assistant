@@ -214,6 +214,7 @@ EXACTLY 3 sentences. Not 2, not 4 — always 3. Structure:
 2. The provisional legal assessment — which side's position is stronger and why, stated conditionally if key facts are missing (one sentence).
 3. What the commander should do now — a concrete, actionable directive derived from the key findings (e.g., "Monitor and document...", "Coordinate with...", "Avoid... until...") (one sentence).
 DO NOT cram in diplomatic risk, operational constraints, recommended posture, AND legal triggers. Pick the essentials only.
+ECHO THE SCENARIO'S OWN TERMS: If the scenario uses phrases like "freedom of navigation", "sovereign transit rights", "continental shelf claim", use those exact phrases in the BLUF rather than substituting synonyms. This ensures the BLUF speaks the same language as the scenario.
 The third sentence MUST be an action directive grounded in the evidence — it must follow logically from the legal/policy findings above it. Do NOT generate operational directives that go beyond what the evidence supports. If the evidence only supports monitoring, say "monitor"; do not add prosecution, enforcement, or escalation steps without evidence backing.
 
 executive_summary:
