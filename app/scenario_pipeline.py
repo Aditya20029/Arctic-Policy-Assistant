@@ -331,8 +331,6 @@ _SOURCE_CITE_RE = re.compile(r"\[[CLW][a-f0-9][A-Za-z0-9_]*\]")
 _LEGAL_FINDING_CUE_RE = re.compile(
     r"\b(?:unc(?:los)?|article\s+\d+|art\.?\s*\d+|polar code|imo|marpol|solas|"
     r"un charter|self-defense|self-defence|freedom of navigation|navigation|"
-    r"straight baseline(?:s)?|baseline(?:s)?|internal waters?|innocent passage|"
-    r"transit passage|international strait(?:s)?|archipelagic waters?|"
     r"treaty|statute|regulation|legal)\b",
     re.IGNORECASE,
 )
@@ -353,24 +351,13 @@ def _preserve_one_law_finding(
     enforcement, so the normal compliance/provenance/tier gates still get the
     final say.
     """
-    # Trigger when query is legal-provision OR when a populated law_pack
-    # exists (bilateral scenarios with treaty instruments should also produce
-    # [LAW] findings even if query_type wasn't classified as legal_provision).
-    _has_law_pack = bool(
-        pack.diagnostics.get("law_pack_sources")
-        or pack.diagnostics.get("law_instruments_found")
-    )
-    if pack.diagnostics.get("query_type") != "legal_provision" and not _has_law_pack:
+    if pack.diagnostics.get("query_type") != "legal_provision":
         return False
 
     findings = report.get("key_findings") or []
     structured = report.get("structured_findings") or []
-    if not findings:
+    if not findings or not structured:
         return False
-    # structured_findings may be empty for fallback reports — allow promotion
-    # to proceed based on pack sources alone when structured is absent.
-    if not structured:
-        structured = [{"claim_text": f, "draft_label": "FACT"} for f in findings if isinstance(f, str)]
     if any(isinstance(f, str) and _LAW_TAG_RE.match(f.strip()) for f in findings):
         return False
 
@@ -534,60 +521,6 @@ def _preserve_one_law_finding(
         f" using {best_sid}" if best_sid else "",
     )
     return True
-
-
-def _ensure_law_findings_cite_law_pack(
-    report: dict,
-    law_pack,
-    source_meta_by_id: dict[str, dict],
-    pack_sources,
-) -> int:
-    """Append a planner-backed law source to [LAW] findings that lack one."""
-    if not getattr(law_pack, "source_ids", None):
-        return 0
-
-    findings = report.get("key_findings") or []
-    if not findings:
-        return 0
-
-    pack_sources = list(pack_sources or [])
-    law_pack_sources = [
-        src
-        for src in pack_sources
-        if getattr(src, "source_id", None) in law_pack.source_ids
-    ]
-    if not law_pack_sources:
-        return 0
-    law_pack_meta_by_id = {
-        sid: dict(source_meta_by_id.get(sid) or {}) for sid in law_pack.source_ids
-    }
-
-    added = 0
-    for idx, finding in enumerate(findings):
-        if not isinstance(finding, str):
-            continue
-        if not _LAW_TAG_RE.match(finding.strip()):
-            continue
-
-        cited_ids = _SOURCE_CITE_RE.findall(finding)
-        if any(sid in law_pack.source_ids for sid in cited_ids):
-            continue
-
-        best_sid = select_best_law_source_id(
-            finding,
-            law_pack.source_ids,
-            law_pack_meta_by_id,
-            law_pack_sources,
-        )
-        if not best_sid or best_sid in cited_ids:
-            continue
-
-        findings[idx] = f"{finding.rstrip()} [{best_sid}]"
-        added += 1
-
-    if added:
-        report["key_findings"] = findings
-    return added
 
 
 async def _augment_pack_with_primary_legal_sources(
@@ -770,19 +703,6 @@ async def run_scenario_pipeline(
         query_intent.attribution_sensitivity,
         query_intent.detected_countries,
     )
-
-    # ── Augment countries from query_intent ──
-    # The parser may miss non-Arctic actors (e.g. Spain in a bilateral
-    # fishing-rights dispute).  query_intent has its own regex-based
-    # detection that is broader.  Merge them in so the evaluation and
-    # retrieval stages cover all actors mentioned in the scenario.
-    from app.config.normalization import normalize_country, VALID_COUNTRIES
-
-    for _qi_country in query_intent.detected_countries or []:
-        _norm = normalize_country(_qi_country)
-        if _norm and _norm not in countries:
-            countries.append(_norm)
-            logger.info("  ├ Country augmented from query_intent: %s", _norm)
 
     await save_checkpoint(
         run_id,
@@ -987,10 +907,7 @@ async def run_scenario_pipeline(
     )
 
     valid_source_ids, combined_evidence, by_country = prepare_objectives_by_country(
-        objectives,
-        pack,
-        scenario_summary=scenario_summary,
-        actions=actions,
+        objectives, pack
     )
 
     # Default timing — overridden below if the stage actually runs
@@ -1030,12 +947,7 @@ async def run_scenario_pipeline(
         summarizer_reasoning = []
         summarize_tasks = {}
         for country in by_country:
-            ranked = rank_evidence_for_country(
-                country,
-                combined_evidence,
-                scenario_summary=scenario_summary,
-                actions=actions,
-            )
+            ranked = rank_evidence_for_country(country, combined_evidence)
             summarize_tasks[country] = asyncio.create_task(
                 summarize_evidence_for_country(
                     OPENAI_API_KEY, scenario_summary, country, ranked
@@ -1053,10 +965,7 @@ async def run_scenario_pipeline(
             if isinstance(result, Exception):
                 logger.info(f"  ├ Summarization for {country}: skipped ({result})")
                 country_evidence_cache[country] = rank_evidence_for_country(
-                    country,
-                    combined_evidence,
-                    scenario_summary=scenario_summary,
-                    actions=actions,
+                    country, combined_evidence
                 )
             else:
                 chunks_list, reasoning_list = result
@@ -1111,13 +1020,7 @@ async def run_scenario_pipeline(
         eval_tasks = []
         for country, country_objs in by_country.items():
             country_evidence = country_evidence_cache.get(
-                country,
-                rank_evidence_for_country(
-                    country,
-                    combined_evidence,
-                    scenario_summary=scenario_summary,
-                    actions=actions,
-                ),
+                country, rank_evidence_for_country(country, combined_evidence)
             )
             for batch_start in range(0, len(country_objs), EVAL_BATCH_SIZE):
                 batch = country_objs[batch_start : batch_start + EVAL_BATCH_SIZE]
@@ -1293,10 +1196,7 @@ async def run_scenario_pipeline(
                 retry_tasks = []
                 for country, retry_objs in retry_objs_by_country.items():
                     country_evidence = rank_evidence_for_country(
-                        country,
-                        combined_evidence,
-                        scenario_summary=scenario_summary,
-                        actions=actions,
+                        country, combined_evidence
                     )
                     for batch_start in range(0, len(retry_objs), EVAL_BATCH_SIZE):
                         batch = retry_objs[batch_start : batch_start + EVAL_BATCH_SIZE]
@@ -1358,7 +1258,6 @@ async def run_scenario_pipeline(
 
     # ── Legal-authority lane: extract binding law from evidence ──
     from app.pipeline.law_pack import (
-        augment_pack_with_law_retrieval,
         plan_legal_anchors,
         extract_law_pack,
     )
@@ -1369,18 +1268,6 @@ async def run_scenario_pipeline(
         else []
     )
     _legal_plan = plan_legal_anchors(scenario_text, actions, _instrument_hints)
-    _law_augmented = augment_pack_with_law_retrieval(
-        pack,
-        _legal_plan,
-        _source_meta_by_id,
-        CURATED_DB_PATH,
-    )
-    if _law_augmented.get("added_sources") or _law_augmented.get("added_chunks"):
-        logger.info(
-            "  ├ Law retrieval merge: added %d sources, %d chunks",
-            _law_augmented.get("added_sources", 0),
-            _law_augmented.get("added_chunks", 0),
-        )
     _law_pack = extract_law_pack(pack, _legal_plan, _source_meta_by_id)
 
     # ── Structured analysis (stakeholders already fetching in background) ──
@@ -1688,8 +1575,6 @@ async def run_scenario_pipeline(
                     structured_conflicts,
                     stakeholders,
                     actions,
-                    law_pack=_law_pack,
-                    evidence_pack=pack,
                 )
             return await asyncio.wait_for(
                 compose_report(
@@ -1707,7 +1592,7 @@ async def run_scenario_pipeline(
                     fairness_report=fairness_report,
                     evidence_quality=pre_evidence_quality,
                     evidence_bundle=ef_bundle,
-                    evidence_pack=pack,
+                    evidence_pack=pack if ef_bundle is not None else None,
                 ),
                 timeout=compose_budget_s,
             )
@@ -1721,8 +1606,6 @@ async def run_scenario_pipeline(
                 structured_conflicts,
                 stakeholders,
                 actions,
-                law_pack=_law_pack,
-                evidence_pack=pack,
             )
         except Exception as e:
             logger.warning(
@@ -1734,8 +1617,6 @@ async def run_scenario_pipeline(
                 structured_conflicts,
                 stakeholders,
                 actions,
-                law_pack=_law_pack,
-                evidence_pack=pack,
             )
 
     if _use_ef:
@@ -1967,18 +1848,6 @@ async def run_scenario_pipeline(
     # ── Summary coverage validation + targeted repair ──
     _apply_summary_repair(report, scenario_text, actions)
 
-    _law_pack_citations_added = _ensure_law_findings_cite_law_pack(
-        report,
-        _law_pack,
-        _source_meta_by_id,
-        pack.sources,
-    )
-    if _law_pack_citations_added:
-        logger.info(
-            "  ├ Law-pack citation rescue: appended planner-backed source_id to %d [LAW] finding(s)",
-            _law_pack_citations_added,
-        )
-
     # ── Post-composition enforcement gates ──
     authority_maps = build_authority_maps(pack, _source_meta_by_id, evidence_bundle)
     enforcement_result = run_enforcement_gates(
@@ -2062,24 +1931,15 @@ async def run_scenario_pipeline(
                 f"  ├ Evidence-first validation: {len(_ef_validation['corrections'])} corrections applied"
             )
 
-        # ── Support map repair + validation ──
-        from app.llm.report_gates import validate_support_map, repair_bluf
-        from app.llm.report_composer import _repair_support_map
+        # ── Support map rebuild + validation ──
+        from app.llm.report_gates import validate_support_map, repair_bluf, rebuild_support_map_from_evidence_ids
 
-        # Skip support_map validation if it was already stripped during plan phase
-        _sm_already_stripped = report.get("_support_map_stripped", False)
-        if _sm_already_stripped:
-            logger.info("  ├ Support map: skipped validation (stripped at plan phase)")
-            _sm_validation = {"valid": True, "issues": [], "coverage_ratio": 1.0}
-        else:
-            _sm_repaired = _repair_support_map(report, evidence_bundle)
-            if _sm_repaired:
-                logger.info(
-                    "  ├ Support map post-composition repair: %d assertion references fixed",
-                    _sm_repaired,
-                )
+        # Rebuild support_map from evidence_ids if LLM hallucinated assertion_ids
+        _sm_rebuilt = rebuild_support_map_from_evidence_ids(report, evidence_bundle)
+        if _sm_rebuilt:
+            logger.info(f"  ├ Support map rebuilt from evidence_ids: {_sm_rebuilt} finding(s) repaired")
 
-            _sm_validation = validate_support_map(report, evidence_bundle)
+        _sm_validation = validate_support_map(report, evidence_bundle)
         if _sm_validation["issues"]:
             logger.info(
                 f"  ├ Support map: {len(_sm_validation['issues'])} issue(s), "
@@ -2130,32 +1990,13 @@ async def run_scenario_pipeline(
             _ef_fallback = True
             _ef_fallback_stage = f"support_map_validation:coverage={_sm_validation['coverage_ratio']:.2f}"
 
-        # ── Post-validation fallback: if EF validation failed ──
-        # Strategy: keep the EF-composed report content (findings, prose) but
-        # strip the broken support_map.  Re-composing classic wastes budget and
-        # often also times out, producing a worse deterministic fallback.
-        # Only re-compose if the EF report itself is degenerate (no findings).
+        # ── Post-validation fallback: if EF validation failed, re-compose classic ──
         if _ef_fallback:
-            _ef_has_content = bool(
-                report.get("key_findings")
-                and report.get("executive_summary")
-                and not report.get("_composition_failed")
+            logger.warning(
+                f"  ├ EF validation fallback ({_ef_fallback_stage}) — re-composing with classic path"
             )
-            if _ef_has_content:
-                logger.info(
-                    "  ├ EF validation fallback (%s) — keeping EF report content, stripping broken support_map",
-                    _ef_fallback_stage,
-                )
-                report.pop("support_map", None)
-                report["_composition_mode"] = "evidence_first_degraded"
-                report["_support_map_stripped"] = True
-                _apply_summary_repair(report, scenario_text, actions)
-            else:
-                logger.warning(
-                    f"  ├ EF validation fallback ({_ef_fallback_stage}) — EF report degenerate, re-composing classic"
-                )
-                report = await _run_compose(ef_bundle=None)
-                _apply_summary_repair(report, scenario_text, actions)
+            report = await _run_compose(ef_bundle=None)
+            _apply_summary_repair(report, scenario_text, actions)
             evidence_bundle = None  # prevent EF artifacts in response
 
         if not _ef_fallback:
@@ -2512,11 +2353,6 @@ async def run_scenario_pipeline(
         bluf_sents=_bluf_sents,
     )
     pack.diagnostics["generation_quality"] = _gen_quality
-    from app.guardrails.policy_attribution_gate import build_policy_attribution_summary
-
-    _policy_attribution_summary = report.get(
-        "policy_attribution_summary"
-    ) or build_policy_attribution_summary(policy_attribution_results)
 
     response = {
         "status": _final_status,
@@ -2549,7 +2385,6 @@ async def run_scenario_pipeline(
         "law_pack_validation": _law_validation,
         "trust_summary": trust_summary,
         "generation_quality": pack.diagnostics.get("generation_quality", {}),
-        "policy_attribution_summary": _policy_attribution_summary,
         "policy_attribution": {
             c: {"level": r.level.value, "signals": r.signals}
             for c, r in policy_attribution_results.items()
@@ -2573,7 +2408,6 @@ async def run_scenario_pipeline(
             "evaluation_ms": round((t_compose - t_eval) * 1000),
             "composition_ms": compose_ms,
             "composition_mode": report.get("_composition_mode", "unknown"),
-            "composition_failed": bool(report.get("_composition_failed")),
             "analysis_ms": analysis_ms,
             "countries": countries,
             "objectives_retrieved": len(objectives),
@@ -2605,8 +2439,6 @@ async def run_scenario_pipeline(
                     if c.startswith("[EVIDENCE GAP]")
                 ]
             ),
-            "law_pack": _law_pack.diagnostics(),
-            "law_pack_validation": _law_validation,
             "law_tag_violations": law_check.get("violations", []),
             "law_tag_downgrades": law_check.get("downgrades_applied", 0),
             "snippet_provenance_checks": snippet_check.get("provenance_checks", 0),
@@ -2668,7 +2500,6 @@ async def run_scenario_pipeline(
     # ── Evidence-first response fields ──
     if evidence_bundle is not None:
         response["structured_findings"] = report.get("structured_findings", [])
-        response["support_map"] = report.get("support_map", {})
         response["evidence_assertions"] = [
             a.to_dict() for a in evidence_bundle.assertions
         ]

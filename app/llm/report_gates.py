@@ -892,6 +892,72 @@ def gate_recommendation_evidence(
     }
 
 
+def rebuild_support_map_from_evidence_ids(report: dict, evidence_bundle) -> int:
+    """Rebuild support_map.finding_supports from structured_findings.evidence_ids.
+
+    The LLM consistently generates invalid assertion_ids in the support_map
+    but populates evidence_ids correctly in each structured_finding.
+    This function reconstructs finding_supports from evidence_ids, keeping
+    only valid assertion_ids that exist in the evidence bundle.
+
+    Returns: number of findings repaired.
+    """
+    findings = report.get("structured_findings", [])
+    if not findings or evidence_bundle is None:
+        return 0
+
+    valid_aids = {ea.assertion_id for ea in evidence_bundle.assertions}
+
+    support_map = report.get("support_map")
+    if not support_map:
+        support_map = {"bluf_supports": [], "finding_supports": []}
+        report["support_map"] = support_map
+
+    # Check existing support_map quality first — skip if already good
+    existing_fs = {fs["claim_id"]: fs for fs in support_map.get("finding_supports", [])}
+    existing_valid = 0
+    total_non_gap = 0
+    for sf in findings:
+        if sf.get("draft_label") == "GAP":
+            continue
+        total_non_gap += 1
+        fs = existing_fs.get(sf.get("claim_id"))
+        if fs and fs.get("assertion_ids"):
+            if all(aid in valid_aids for aid in fs["assertion_ids"]):
+                existing_valid += 1
+
+    if total_non_gap > 0 and existing_valid / total_non_gap >= 0.5:
+        return 0  # Existing support_map is already adequate
+
+    # Rebuild finding_supports from evidence_ids
+    new_finding_supports = []
+    repaired = 0
+    for sf in findings:
+        claim_id = sf.get("claim_id", "?")
+        evidence_ids = sf.get("evidence_ids", [])
+        draft_label = sf.get("draft_label", "INFERENCE")
+
+        # Keep only valid assertion_ids from evidence_ids
+        valid_eids = [eid for eid in evidence_ids if eid in valid_aids]
+
+        new_finding_supports.append({
+            "claim_id": claim_id,
+            "assertion_ids": valid_eids,
+        })
+
+        # Count as repaired if we got valid IDs from evidence_ids
+        # where the old support_map had none
+        old_fs = existing_fs.get(claim_id)
+        old_valid = old_fs and old_fs.get("assertion_ids") and all(
+            aid in valid_aids for aid in old_fs["assertion_ids"]
+        )
+        if valid_eids and not old_valid and draft_label != "GAP":
+            repaired += 1
+
+    support_map["finding_supports"] = new_finding_supports
+    return repaired
+
+
 def validate_support_map(report: dict, evidence_bundle) -> dict:
     """Validate support_map traceability for evidence-first reports.
 
@@ -994,15 +1060,18 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
             )
             continue
 
-        # Validate assertion IDs exist
-        all_valid = True
-        for aid in fs_aids:
-            if aid not in assertion_ids_valid:
-                issues.append(f"Finding {claim_id} references invalid assertion {aid}")
-                all_valid = False
+        # Validate assertion IDs exist — strip invalid, keep valid (partial match)
+        valid_in_finding = [aid for aid in fs_aids if aid in assertion_ids_valid]
+        invalid_in_finding = [aid for aid in fs_aids if aid not in assertion_ids_valid]
+        for aid in invalid_in_finding:
+            issues.append(f"Finding {claim_id} references invalid assertion {aid}")
 
-        if not all_valid:
+        if not valid_in_finding:
+            # No valid assertions at all — unsupported
             continue
+
+        # Use only valid assertions for label compatibility check
+        fs_aids = valid_in_finding
 
         # Label compatibility check
         required_labels = _LABEL_COMPAT.get(draft_label, set())

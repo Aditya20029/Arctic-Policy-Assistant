@@ -45,49 +45,6 @@ from app.llm.report_gates import (  # noqa: F401
 )
 
 
-POLICY_ATTRIBUTION_SUMMARY_SCHEMA = {
-    "type": "array",
-    "items": {
-        "type": "object",
-        "properties": {
-            "country": {"type": "string"},
-            "attribution_level": {
-                "type": "string",
-                "enum": [
-                    "DIRECT_POLICY_EVIDENCE_PRESENT",
-                    "ONLY_SECONDARY_EVIDENCE",
-                    "MIXED_ATTRIBUTION",
-                    "STALE_PRIMARY_POLICY_ONLY",
-                    "NO_POLICY_BASIS",
-                ],
-            },
-            "attribution_label": {"type": "string"},
-            "required_wording": {"type": "string"},
-            "strength_cap": {"type": "string"},
-            "basis_note": {"type": "string"},
-            "primary_source_count": {"type": "integer"},
-            "nation_authored_source_count": {"type": "integer"},
-            "secondary_source_count": {"type": "integer"},
-            "attribution_confidence": {"type": "number"},
-        },
-        "required": [
-            "country",
-            "attribution_level",
-            "attribution_label",
-            "required_wording",
-            "strength_cap",
-            "basis_note",
-            "primary_source_count",
-            "nation_authored_source_count",
-            "secondary_source_count",
-            "attribution_confidence",
-        ],
-        "additionalProperties": False,
-    },
-    "description": "Deterministic per-country policy attribution standard describing how strongly the report may attribute national policy and what wording discipline to use.",
-}
-
-
 REPORT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -221,7 +178,6 @@ REPORT_SCHEMA = {
             "items": {"type": "string"},
             "description": "3-5 critical legal caveats. Each must specify: (1) the unresolved question, (2) what data is needed to resolve it, and (3) how the answer would change the analysis.",
         },
-        "policy_attribution_summary": POLICY_ATTRIBUTION_SUMMARY_SCHEMA,
     },
     "required": [
         "status",
@@ -279,8 +235,6 @@ TEMPLATE C — Ambiguous or fact-dependent scenario:
   WHAT CHANGES THE ANSWER (2-3 sentences): The specific factual or legal pivot points.
 
 In ALL templates: name specific treaties, articles, and legal doctrines from the [LAW] findings. Do not restate the BLUF.
-Synthesize the full evidence mix, not just the single strongest citation. If official, analytical, and web sources converge on the same point, say that pattern explicitly. If they diverge, say what differs.
-Do not treat mirrored copies of the same document as separate corroboration.
 
 Replace [SIDE A] and [SIDE B] with actual country names (e.g., "WHY NORWAY HAS A CASE", "WHY RUSSIA HAS A CASE").
 
@@ -340,13 +294,9 @@ CITATION RULES:
 
 SOURCE PROVENANCE:
 - No official primary sources? Note it in legal_caveats.
-- Follow the POLICY ATTRIBUTION GUIDANCE PER COUNTRY block exactly when it is provided.
-- DIRECT_POLICY_EVIDENCE_PRESENT: you may describe this as official policy.
-- MIXED_ATTRIBUTION: say government materials indicate the position and keep analytical support explicit.
-- ONLY_SECONDARY_EVIDENCE: do NOT present this as official policy; attribute it to external analysis.
-- STALE_PRIMARY_POLICY_ONLY: use historical wording and say the current position may differ.
-- NO_POLICY_BASIS: state that evidence is insufficient to attribute a unified national position.
-- Every [POLICY] finding must stay within the country's attribution level and strength cap.
+- Primary evidence: "[Country]'s official policy states..."
+- Secondary only: "External analysis suggests [Country] may..."
+- Weak evidence: "Available evidence is insufficient to determine [Country]'s position."
 
 Return JSON matching the schema.""".strip()
 
@@ -482,138 +432,6 @@ def _build_compact_report_input(
     return "\n".join(parts)
 
 
-def _normalize_source_family_key(title: str | None, url: str | None) -> str:
-    """Normalize a source into a coarse document-family key for mirror detection."""
-    title_norm = re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
-    if len(title_norm) >= 12:
-        return f"title:{title_norm[:160]}"
-
-    url_norm = (url or "").strip().lower()
-    if not url_norm:
-        return ""
-    url_norm = url_norm.split("#", 1)[0].split("?", 1)[0].rstrip("/")
-    url_norm = re.sub(r"^https?://", "", url_norm)
-    return f"url:{url_norm}"
-
-
-def _build_evidence_pattern_section(
-    evidence_pack=None,
-    evidence_chunks: list[dict] | None = None,
-) -> str:
-    """Build a compact evidence-pattern summary for the composer.
-
-    This gives the model a view over the whole evidence mix so it can synthesize
-    recurring patterns instead of overweighting one mirrored document family.
-    """
-    source_rows: list[dict] = []
-
-    if evidence_pack is not None and getattr(evidence_pack, "sources", None):
-        for s in evidence_pack.sources:
-            source_rows.append(
-                {
-                    "source_id": getattr(s, "source_id", ""),
-                    "title": getattr(s, "title", "") or "",
-                    "url": getattr(s, "canonical_url", "") or "",
-                    "tier": getattr(s, "tier", "") or "",
-                    "source_perspective": (
-                        getattr(s, "source_perspective", None) or "unknown"
-                    ),
-                    "country": (
-                        getattr(s, "publisher_country", None)
-                        or getattr(s, "source_country", None)
-                        or "Unknown"
-                    ),
-                }
-            )
-    elif evidence_chunks:
-        seen_source_ids: set[str] = set()
-        for chunk in evidence_chunks:
-            sid = chunk.get("source_id", "")
-            if not sid or sid in seen_source_ids:
-                continue
-            seen_source_ids.add(sid)
-            source_rows.append(
-                {
-                    "source_id": sid,
-                    "title": chunk.get("title", "") or "",
-                    "url": chunk.get("canonical_url", "") or "",
-                    "tier": chunk.get("tier", "") or "",
-                    "source_perspective": (
-                        chunk.get("source_perspective", "unknown") or "unknown"
-                    ),
-                    "country": (
-                        chunk.get("publisher_country")
-                        or chunk.get("source_country")
-                        or "Unknown"
-                    ),
-                }
-            )
-
-    if not source_rows:
-        return ""
-
-    from collections import Counter
-
-    tier_counts = Counter((row.get("tier") or "unknown") for row in source_rows)
-    perspective_counts = Counter(
-        (row.get("source_perspective") or "unknown") for row in source_rows
-    )
-    country_counts = Counter((row.get("country") or "Unknown") for row in source_rows)
-
-    family_counts = Counter()
-    family_labels: dict[str, str] = {}
-    for row in source_rows:
-        family_key = _normalize_source_family_key(row.get("title"), row.get("url"))
-        if not family_key:
-            continue
-        family_counts[family_key] += 1
-        family_labels.setdefault(
-            family_key,
-            safe_truncate(row.get("title") or row.get("url") or row.get("source_id"), 70),
-        )
-
-    repeated_families = [
-        f"{family_labels[key]} x{count}"
-        for key, count in family_counts.most_common()
-        if count > 1
-    ][:4]
-
-    parts = [
-        "EVIDENCE PATTERNS (synthesize across the whole evidence mix; do not overcount mirrored copies):"
-    ]
-    parts.append(f"  Unique sources in evidence pool: {len(source_rows)}")
-    parts.append(
-        "  Tier mix: "
-        + ", ".join(f"{tier}: {count}" for tier, count in tier_counts.most_common())
-    )
-    parts.append(
-        "  Perspective mix: "
-        + ", ".join(
-            f"{perspective}: {count}"
-            for perspective, count in perspective_counts.most_common()
-        )
-    )
-    parts.append(
-        "  Source/publisher countries: "
-        + ", ".join(f"{country}: {count}" for country, count in country_counts.most_common(5))
-    )
-    web_count = tier_counts.get("web", 0)
-    if web_count:
-        parts.append(
-            f"  Web retrieval contributed {web_count} source(s) to the evidence pool."
-        )
-    if repeated_families:
-        parts.append(
-            "  Repeated document families (treat as one corroborating line unless content materially differs): "
-            + "; ".join(repeated_families)
-        )
-    parts.append(
-        "  Executive summary should describe recurring patterns across official, analytical, and web evidence, call out divergence where it exists, and avoid counting the same document family as independent corroboration."
-    )
-    parts.append("")
-    return "\n".join(parts)
-
-
 def _build_policy_attribution_section(policy_attribution_results: dict | None) -> str:
     """Build policy attribution guidance section for the report prompt.
 
@@ -623,19 +441,24 @@ def _build_policy_attribution_section(policy_attribution_results: dict | None) -
     if not policy_attribution_results:
         return ""
 
-    from app.guardrails.policy_attribution_gate import build_policy_attribution_summary
+    from app.guardrails.policy_attribution_gate import get_attribution_wording
 
     parts = ["POLICY ATTRIBUTION GUIDANCE PER COUNTRY:"]
-    for item in build_policy_attribution_summary(policy_attribution_results):
+    for country, result in policy_attribution_results.items():
+        level = result.level
+        wording = get_attribution_wording(level, country)
+        parts.append(f"  {country}: {level.value}")
+        parts.append(f"    Wording: {wording}")
         parts.append(
-            f"  {item['country']}: {item['attribution_level']} ({item['attribution_label']})"
+            f"    Primary sources: {result.primary_source_count}, Nation-authored: {result.nation_authored_count}, Secondary: {result.secondary_source_count}"
         )
-        parts.append(f"    Required wording: {item['required_wording']}")
-        parts.append(f"    Strength cap: {item['strength_cap']}")
-        parts.append(f"    Basis: {item['basis_note']}")
-        if item["attribution_confidence"] > 0:
+        if result.has_stale_primary and not result.has_current_primary:
             parts.append(
-                f"    Attribution confidence: {item['attribution_confidence']:.0%}"
+                "    NOTE: Primary evidence is stale — use temporal qualifiers"
+            )
+        if result.avg_attribution_confidence > 0:
+            parts.append(
+                f"    Attribution confidence: {result.avg_attribution_confidence:.0%}"
             )
     parts.append("")
     return "\n".join(parts)
@@ -1175,10 +998,6 @@ TAG DISCIPLINE:
 IMPORTANT: When treaty/statute text IS in the evidence and LAW-eligible assertions exist,
 you MUST use [LAW] for findings that state legal rules. Do not default to [FACT] or [INFERENCE].
 Aim for at least one [LAW], one [POLICY], and one [FACT] or [GAP].
-- For [POLICY] findings, obey the POLICY ATTRIBUTION GUIDANCE PER COUNTRY block.
-- ONLY_SECONDARY_EVIDENCE: phrase as external analysis, not official policy.
-- STALE_PRIMARY_POLICY_ONLY: use historical wording and note that the current position may differ.
-- NO_POLICY_BASIS: prefer [GAP] over confident policy attribution.
 
 BLUF RULES (CRITICAL):
 - BLUF sentences describe the legal conclusion in plain language for a commander.
@@ -1201,9 +1020,6 @@ RENDER_SCHEMA = {
         "cross_country_impacts": REPORT_SCHEMA["properties"]["cross_country_impacts"],
         "decision_matrix": REPORT_SCHEMA["properties"]["decision_matrix"],
         "legal_caveats": REPORT_SCHEMA["properties"]["legal_caveats"],
-        "policy_attribution_summary": REPORT_SCHEMA["properties"][
-            "policy_attribution_summary"
-        ],
     },
     "required": [
         "status",
@@ -1236,8 +1052,6 @@ and bluf_sentences. Your job is to render the PROSE sections only.
 4. recommended_actions: derive from the plan. Match ambition to evidence coverage.
 5. decision_matrix: derive from the plan's structured_findings.
 6. legal_caveats: derive from [GAP] findings and weak evidence.
-7. Policy references in prose MUST obey the POLICY ATTRIBUTION GUIDANCE PER COUNTRY
-   block. Do not render secondary-only material as official state policy.
 
 You MUST NOT introduce claims absent from the finding plan.
 Return JSON matching the schema.""".strip()
@@ -1273,7 +1087,7 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
         if label not in _ALLOWED_LABELS:
             issues.append(f"finding[{i}]: invalid draft_label '{label}'")
 
-    # Check 4: support_map coverage + assertion_id validity
+    # Check 4: support_map coverage
     support_map = plan.get("support_map")
     if not support_map:
         issues.append("support_map missing")
@@ -1285,30 +1099,6 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             cid = sf.get("claim_id", "")
             if cid and cid not in finding_supports:
                 issues.append(f"finding '{cid}' has no support_map entry")
-
-        # Check 4b: assertion_id validity — catch hallucinated assertion_ids
-        # early so we don't waste budget on the render pass.
-        if evidence_bundle is not None:
-            _valid_aids = {ea.assertion_id for ea in evidence_bundle.assertions}
-            _total_refs = 0
-            _invalid_refs = 0
-            for _fs in support_map.get("finding_supports", []):
-                for _aid in _fs.get("assertion_ids", []):
-                    _total_refs += 1
-                    if _aid not in _valid_aids:
-                        _invalid_refs += 1
-            for _bs in support_map.get("bluf_supports", []):
-                for _aid in _bs.get("assertion_ids", []):
-                    _total_refs += 1
-                    if _aid not in _valid_aids:
-                        _invalid_refs += 1
-            if _total_refs > 0:
-                _invalid_rate = _invalid_refs / _total_refs
-                if _invalid_rate > 0.5:
-                    issues.append(
-                        f"support_map assertion_ids {_invalid_refs}/{_total_refs} "
-                        f"invalid ({_invalid_rate:.0%}) — LLM hallucinated references"
-                    )
 
     # Check 5: LAW label compatibility (if evidence_bundle available)
     if evidence_bundle is not None and support_map:
@@ -1382,94 +1172,6 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
             "plan_validation: FAIL (%d issues): %s", len(hard_issues), hard_issues
         )
     return {"valid": valid, "issues": hard_issues, "warnings": soft_warnings}
-
-
-def _repair_support_map(plan: dict, evidence_bundle) -> int:
-    """Attempt to repair hallucinated assertion_ids in support_map.
-
-    The LLM often generates assertion_ids like "ea_0", "ea_1" that don't match
-    the actual IDs in the evidence_bundle (which may be UUIDs or different format).
-    This repair step re-maps them sequentially to real assertion IDs based on the
-    finding's claim_text similarity to assertion claim_text.
-
-    Returns count of repaired references.
-    """
-    if evidence_bundle is None or not plan.get("support_map"):
-        return 0
-
-    support_map = plan["support_map"]
-    valid_aids = {ea.assertion_id for ea in evidence_bundle.assertions}
-    assertions_list = list(evidence_bundle.assertions)
-
-    # Quick check: if most references are already valid, no repair needed
-    all_aids = []
-    for fs in support_map.get("finding_supports", []):
-        all_aids.extend(fs.get("assertion_ids", []))
-    for bs in support_map.get("bluf_supports", []):
-        all_aids.extend(bs.get("assertion_ids", []))
-    if not all_aids:
-        return 0
-    invalid_count = sum(1 for a in all_aids if a not in valid_aids)
-    if invalid_count == 0:
-        return 0
-    if invalid_count / len(all_aids) < 0.3:
-        # Less than 30% invalid — just strip the bad ones rather than remapping
-        for fs in support_map.get("finding_supports", []):
-            fs["assertion_ids"] = [a for a in fs.get("assertion_ids", []) if a in valid_aids]
-        for bs in support_map.get("bluf_supports", []):
-            bs["assertion_ids"] = [a for a in bs.get("assertion_ids", []) if a in valid_aids]
-        return invalid_count
-
-    # Heavy repair: LLM used sequential IDs (ea_0, ea_1, ...) — remap to real assertion IDs.
-    # Build index map: if the LLM used ea_0, ea_1 etc., map the numeric suffix
-    # to the assertion at that index in the bundle.
-    import re as _re_repair
-    _idx_pattern = _re_repair.compile(r"ea_(\d+)")
-    _index_map: dict[str, str] = {}
-    for invalid_aid in set(all_aids):
-        if invalid_aid in valid_aids:
-            continue
-        m = _idx_pattern.match(invalid_aid)
-        if m:
-            idx = int(m.group(1))
-            if idx < len(assertions_list):
-                _index_map[invalid_aid] = assertions_list[idx].assertion_id
-
-    if not _index_map:
-        # Can't remap — strip invalids
-        for fs in support_map.get("finding_supports", []):
-            fs["assertion_ids"] = [a for a in fs.get("assertion_ids", []) if a in valid_aids]
-        for bs in support_map.get("bluf_supports", []):
-            bs["assertion_ids"] = [a for a in bs.get("assertion_ids", []) if a in valid_aids]
-        return invalid_count
-
-    # Apply remapping
-    repaired = 0
-    for fs in support_map.get("finding_supports", []):
-        new_aids = []
-        for a in fs.get("assertion_ids", []):
-            if a in valid_aids:
-                new_aids.append(a)
-            elif a in _index_map:
-                new_aids.append(_index_map[a])
-                repaired += 1
-            # else: drop the invalid reference
-        fs["assertion_ids"] = new_aids
-    for bs in support_map.get("bluf_supports", []):
-        new_aids = []
-        for a in bs.get("assertion_ids", []):
-            if a in valid_aids:
-                new_aids.append(a)
-            elif a in _index_map:
-                new_aids.append(_index_map[a])
-                repaired += 1
-        bs["assertion_ids"] = new_aids
-
-    _rc_logger.info(
-        "support_map repair: remapped %d assertion_id references (%d invalid, %d index-mapped)",
-        repaired, invalid_count, len(_index_map),
-    )
-    return repaired
 
 
 @observe(name="plan-report")
@@ -1603,18 +1305,6 @@ async def render_report(
         return None
 
 
-def _attach_policy_attribution_summary(
-    parsed: dict,
-    policy_attribution_results: dict | None,
-) -> None:
-    """Attach deterministic policy attribution standards to the report."""
-    from app.guardrails.policy_attribution_gate import build_policy_attribution_summary
-
-    parsed["policy_attribution_summary"] = build_policy_attribution_summary(
-        policy_attribution_results
-    )
-
-
 @observe(name="compose-report")
 async def compose_report(
     openai_key: str,
@@ -1669,10 +1359,6 @@ async def compose_report(
     attribution_section = _build_policy_attribution_section(policy_attribution_results)
     fairness_section = _build_fairness_section(fairness_report)
     eq_section = _build_evidence_quality_section(evidence_quality)
-    pattern_section = _build_evidence_pattern_section(
-        evidence_pack=evidence_pack,
-        evidence_chunks=evidence_chunks,
-    )
     if not use_evidence_first:
         user_text += f"\nVALID SOURCE IDS: {', '.join(valid_source_ids)}"
     if attribution_section:
@@ -1681,8 +1367,6 @@ async def compose_report(
         user_text += "\n" + fairness_section
     if eq_section:
         user_text += "\n" + eq_section
-    if pattern_section:
-        user_text += "\n" + pattern_section
     if conflicts_section:
         user_text += "\n" + conflicts_section
 
@@ -1708,44 +1392,19 @@ async def compose_report(
                 openai_key, model, user_text, reasoning_effort
             )
             if finding_plan and finding_plan.get("structured_findings"):
-                # ── Repair hallucinated assertion_ids before validation ──
-                _repaired = _repair_support_map(finding_plan, evidence_bundle)
-                if _repaired:
-                    _rc_logger.info(
-                        "compose_report: repaired %d support_map assertion references",
-                        _repaired,
-                    )
+                # ── Rebuild support_map from evidence_ids before validation ──
+                from app.llm.report_gates import rebuild_support_map_from_evidence_ids
+                _plan_rebuilt = rebuild_support_map_from_evidence_ids(finding_plan, evidence_bundle)
+                if _plan_rebuilt:
+                    _rc_logger.info("compose_report: rebuilt plan support_map from evidence_ids (%d findings)", _plan_rebuilt)
 
                 # ── Inter-pass validation: gate the plan before rendering ──
                 plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
-                # Distinguish structural failures (too few findings, bad labels)
-                # from support_map-only failures (hallucinated assertion_ids).
-                # For support_map-only issues, proceed with render — the plan
-                # content is still good and we strip the broken support_map later.
-                _structural_issues = [
-                    i for i in plan_valid.get("issues", [])
-                    if not i.startswith("support_map assertion_ids")
-                    and "no support_map entry" not in i
-                ]
-                _support_map_only_failure = (
-                    not plan_valid["valid"]
-                    and len(_structural_issues) == 0
-                    and len(plan_valid.get("issues", [])) > 0
-                )
-                if _support_map_only_failure:
-                    _rc_logger.info(
-                        "compose_report: plan has support_map issues only (%d) — proceeding with render, will strip support_map",
-                        len(plan_valid["issues"]),
-                    )
-                    # Strip the broken support_map — post-composition will handle it
-                    finding_plan["support_map"] = {"bluf_supports": [], "finding_supports": []}
-                    finding_plan["_support_map_stripped"] = True
-
-                if not plan_valid["valid"] and not _support_map_only_failure:
+                if not plan_valid["valid"]:
                     _rc_logger.warning(
-                        "compose_report: plan failed validation (%d structural issues), falling back to single-pass: %s",
-                        len(_structural_issues),
-                        _structural_issues[:3],
+                        "compose_report: plan failed validation (%d issues), falling back to single-pass: %s",
+                        len(plan_valid["issues"]),
+                        plan_valid["issues"][:3],
                     )
                 else:
                     # ── Build fact sheet for render pass ──
@@ -1779,9 +1438,6 @@ async def compose_report(
                         parsed["support_map"] = finding_plan["support_map"]
                         parsed["key_findings"] = finding_plan.get(
                             "key_findings", rendered.get("key_findings", [])
-                        )
-                        _attach_policy_attribution_summary(
-                            parsed, policy_attribution_results
                         )
                         parsed["_composition_mode"] = "plan_then_render"
                         _rc_logger.info(
@@ -1850,7 +1506,6 @@ async def compose_report(
 
     # Attach reasoning chain-of-thought
     parsed["_reasoning"] = reasoning
-    _attach_policy_attribution_summary(parsed, policy_attribution_results)
     # Mark as single-pass for diagnostics (plan-then-render sets "_composition_mode")
     if "_composition_mode" not in parsed:
         parsed["_composition_mode"] = "single_pass"
@@ -1972,17 +1627,15 @@ def _postprocess_report(
     # ── Hygiene: scrub internal tokens from all user-facing text ──
     for field in ("bluf", "executive_summary"):
         if field in parsed and isinstance(parsed[field], str):
-            parsed[field] = sanitize_text(_scrub_internal_tokens(parsed[field]))
+            parsed[field] = _scrub_internal_tokens(parsed[field])
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
             parsed[field] = [
-                sanitize_text(_scrub_internal_tokens(str(item)))
-                for item in parsed[field]
+                _scrub_internal_tokens(str(item)) for item in parsed[field]
             ]
     if parsed.get("bluf_sentences") and isinstance(parsed["bluf_sentences"], list):
         parsed["bluf_sentences"] = [
-            sanitize_text(_scrub_internal_tokens(str(s)))
-            for s in parsed["bluf_sentences"]
+            _scrub_internal_tokens(str(s)) for s in parsed["bluf_sentences"]
         ]
 
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
@@ -2015,18 +1668,14 @@ def _postprocess_report(
         if isinstance(auth, dict):
             for key in ("authority", "applies_because", "constraint"):
                 if key in auth and isinstance(auth[key], str):
-                    auth[key] = sanitize_text(
-                        _strip_urls(_scrub_internal_tokens(auth[key]))
-                    )
+                    auth[key] = _strip_urls(auth[key])
 
     # Strip URLs from recommended_actions
     for action in parsed.get("recommended_actions", []):
         if isinstance(action, dict):
             for key in ("action", "legal_basis", "considerations"):
                 if key in action and isinstance(action[key], str):
-                    action[key] = sanitize_text(
-                        _strip_urls(_scrub_internal_tokens(action[key]))
-                    )
+                    action[key] = _strip_urls(action[key])
 
     # Strip URLs from decision_matrix
     for row in parsed.get("decision_matrix", []):
@@ -2044,22 +1693,6 @@ def _postprocess_report(
     for impact in parsed.get("cross_country_impacts", []):
         if "description" in impact:
             impact["description"] = _strip_urls(impact.get("description", ""))
-
-    # Strip URLs and scrub text from deterministic policy attribution summaries
-    for item in parsed.get("policy_attribution_summary", []):
-        if isinstance(item, dict):
-            for key in (
-                "country",
-                "attribution_level",
-                "attribution_label",
-                "required_wording",
-                "strength_cap",
-                "basis_note",
-            ):
-                if key in item and isinstance(item[key], str):
-                    item[key] = sanitize_text(
-                        _strip_urls(_scrub_internal_tokens(item[key]))
-                    )
 
     # Validate citations
     valid_set = set(valid_source_ids)
