@@ -32,6 +32,60 @@ def weight_for_sub_tier(sub_tier: str) -> float:
     return _SUB_TIER_WEIGHTS.get(sub_tier, 0.3)
 
 
+# ── Binding status classification ──
+# Distinguishes binding international law from soft law, domestic policy, and commentary.
+# Critical for JAG officers who need to know if a source creates legal obligations.
+
+_BINDING_LAW_DOC_TYPES = frozenset({
+    "treaty_text", "statute_regulation", "convention", "protocol",
+    "executive_order", "regulation",
+})
+_SOFT_LAW_DOC_TYPES = frozenset({
+    "declaration", "resolution", "communique", "guidelines",
+    "official_policy_strategy", "doctrine_manual", "guidance_memo",
+})
+_DOMESTIC_POLICY_DOC_TYPES = frozenset({
+    "national_strategy", "white_paper", "presidential_directive",
+    "agency_report", "budget_document",
+})
+
+
+def classify_binding_status(doc_type: str | None, instrument: str | None = None) -> str:
+    """Classify a source's legal binding status.
+
+    Returns one of:
+      - "binding_international" — treaties, conventions, UNCLOS provisions
+      - "binding_domestic" — statutes, executive orders, regulations
+      - "soft_law" — declarations, resolutions, Arctic Council communiques
+      - "policy" — national strategies, white papers, doctrine
+      - "commentary" — academic analysis, news, opinion
+      - "unknown" — insufficient metadata
+    """
+    dt = (doc_type or "").lower().strip()
+    inst = (instrument or "").lower().strip()
+
+    # Check instrument field for treaty indicators
+    if inst and any(kw in inst for kw in ("unclos", "treaty", "convention", "protocol", "agreement")):
+        return "binding_international"
+
+    if dt in _BINDING_LAW_DOC_TYPES:
+        # Distinguish international vs domestic
+        if dt in ("treaty_text", "convention", "protocol"):
+            return "binding_international"
+        return "binding_domestic"
+
+    if dt in _SOFT_LAW_DOC_TYPES:
+        return "soft_law"
+
+    if dt in _DOMESTIC_POLICY_DOC_TYPES:
+        return "policy"
+
+    if dt in ("analytical_paper", "news_article", "opinion", "blog", "report"):
+        return "commentary"
+
+    return "unknown"
+
+
 _allowlist_lock = __import__("threading").Lock()
 
 

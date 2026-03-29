@@ -12,3 +12,5 @@ cohere==5.20.7
 numpy==1.26.4
 faiss-cpu==1.13.1
 prometheus_client==0.14.1
+python-docx
+apscheduler

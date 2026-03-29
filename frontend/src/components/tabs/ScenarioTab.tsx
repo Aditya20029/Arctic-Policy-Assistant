@@ -254,6 +254,7 @@ export default function ScenarioTab() {
             onChange={(e) => setInput(e.target.value)}
             placeholder="e.g. Russia sends military icebreakers through the Northern Sea Route near Norwegian waters..."
             rows={3}
+            aria-label="Scenario description"
             className="w-full resize-none rounded-xl border border-[var(--border-color)] bg-[var(--surface2)]/50 px-4 py-3 text-sm text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 transition-all duration-300 backdrop-blur-sm"
             disabled={scenarioRunning}
           />
@@ -278,6 +279,7 @@ export default function ScenarioTab() {
                 type="checkbox"
                 checked={useWeb}
                 onChange={(e) => setUseWeb(e.target.checked)}
+                aria-label="Enable web search"
                 className="rounded border-[var(--border-color)] accent-[var(--accent)]"
               />
               <Globe size={12} className="text-[var(--accent)]" />
@@ -562,6 +564,7 @@ function ReviewPanel({
             value={editedSummary}
             onChange={(e) => setEditedSummary(e.target.value)}
             rows={2}
+            aria-label="Scenario summary"
             className="w-full resize-none rounded-lg border border-[var(--border-color)] bg-[var(--bg)] px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
           />
         </div>
@@ -678,6 +681,7 @@ function ReviewPanel({
             type="checkbox"
             checked={useWeb}
             onChange={(e) => setUseWeb(e.target.checked)}
+            aria-label="Enable web search"
             className="rounded border-[var(--border-color)] accent-[var(--accent)]"
           />
           <Globe size={12} className="text-[var(--accent)]" /> Web Search

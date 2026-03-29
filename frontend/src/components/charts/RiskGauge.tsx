@@ -41,7 +41,7 @@ export default function RiskGauge({ score, level }: { score: number; level: stri
       transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
       className="flex justify-center"
     >
-      <svg viewBox="0 0 300 190" className="w-full max-w-[280px]">
+      <svg viewBox="0 0 300 190" className="w-full max-w-[280px]" role="img" aria-label="Risk assessment gauge">
         <defs>
           <filter id="needleShadow" x="-50%" y="-50%" width="200%" height="200%">
             <feDropShadow dx="0" dy="1" stdDeviation="3" floodColor={activeColor} floodOpacity="0.5" />

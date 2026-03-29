@@ -78,7 +78,7 @@ export default function PolicyTimeline({ timelines }: { timelines?: Record<strin
       </div>
 
       <div className="overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ minWidth: 500 }}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ minWidth: 500 }} role="img" aria-label="Policy timeline">
           {/* Year axis ticks */}
           {ticks.map((y) => (
             <g key={y}>

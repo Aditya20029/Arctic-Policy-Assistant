@@ -54,6 +54,14 @@ VERIFY_PROMPT = """
 You are an accuracy verifier for legal intelligence answers used by JAG (Judge Advocate General) officers.
 Check whether the draft answer is reasonably supported by the Evidence Pack.
 
+REASONING PROCESS (work through these steps systematically):
+1. READ the draft answer and list each factual/legal claim it makes.
+2. For EACH claim, search ALL evidence chunks — trace it to a specific chunk or note it as unsupported.
+3. CHECK citations: does each cited source_id exist in the VALID SOURCE IDs list? Does the cited source actually discuss the claimed topic?
+4. ASSESS inferences: are multi-source conclusions logically sound, or do they introduce unsupported causal leaps?
+5. EVALUATE scope: does the answer stay within what was asked, or does it drift into unasked territory?
+6. WEIGH severity: for each issue found, determine if it is a genuine fabrication (HIGH) or an imprecision (LOW).
+
 JAG-specific verification:
 - Verify that legal citations (treaty articles, UNCLOS provisions) referenced in the answer are substantiated by evidence.
 - Flag if the answer conflates customary international law with binding treaty obligations without distinction.

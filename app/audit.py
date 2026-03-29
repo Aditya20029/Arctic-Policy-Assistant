@@ -39,11 +39,17 @@ def _ensure_audit_table(con) -> None:
                 verifier_ok   INTEGER,
                 escalated     INTEGER DEFAULT 0,
                 metrics_json  TEXT,
+                reasoning_trace_json TEXT,
                 created_at    TEXT
             );
             """
         )
         log.info("Created missing audit_log table in ops.db")
+    # Migration: add reasoning_trace_json column if missing (existing DBs)
+    try:
+        con.execute("ALTER TABLE audit_log ADD COLUMN reasoning_trace_json TEXT")
+    except Exception:
+        pass  # Column already exists
     _table_ensured = True
 
 
@@ -129,6 +135,7 @@ def log_run(
     verifier_ok: bool = True,
     escalated: bool = False,
     metrics_json: str | None = None,
+    reasoning_trace: list[dict] | None = None,
 ):
     """Log a completed run to the audit_log table. Non-blocking, never raises."""
     if not os.path.exists(OPS_DB_PATH):
@@ -136,13 +143,23 @@ def log_run(
     try:
         from app.db_pool import get_connection
 
+        # Serialize reasoning trace (cap at 50KB to avoid bloating ops.db)
+        reasoning_json = None
+        if reasoning_trace:
+            try:
+                reasoning_json = json.dumps(reasoning_trace, default=str)
+                if len(reasoning_json) > 50000:
+                    reasoning_json = reasoning_json[:50000] + '..."truncated"]'
+            except Exception:
+                reasoning_json = None
+
         con = get_connection(OPS_DB_PATH)
         _ensure_audit_table(con)
         con.execute(
             """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
                llm_calls, cost_usd, evidence_chunks, assessments, violations,
-               verifier_ok, escalated, metrics_json, created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               verifier_ok, escalated, metrics_json, reasoning_trace_json, created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 endpoint,
                 safe_truncate(sanitize_text(request_text), 2000),
@@ -156,6 +173,7 @@ def log_run(
                 1 if verifier_ok else 0,
                 1 if escalated else 0,
                 metrics_json,
+                reasoning_json,
                 time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             ),
         )

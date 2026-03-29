@@ -7,7 +7,6 @@ The /chat route calls run_chat() and translates the result to JSON.
 import asyncio
 import logging
 import os
-import re
 import time
 
 from langfuse import observe
@@ -50,130 +49,9 @@ from app.guardrails.validators import (
 from app.llm.cost_tracker import reset_tracker
 from app.audit import log_run, build_metrics_json
 from app.main_shared import _record_latency, _request_id_var
+from app.citation_utils import render_citation_details, _chunk_text_overlap, lint_grounding, _CITATION_PATTERN
 
 logger = logging.getLogger(__name__)
-
-# ── Deterministic citation linter ──
-_CITATION_PATTERN = re.compile(r"[CW][a-f0-9]{8,}")
-
-
-# ═══════════════════════════════════════════════════════════════════════
-#  Helper functions (moved from main.py)
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[dict]:
-    by_id = {s.source_id: s for s in pack.sources}
-    out = []
-    for cid in cited_ids:
-        s = by_id.get(cid)
-        if s:
-            authority_tier = None
-            if getattr(s, "authority_sub_tier", None):
-                first = str(s.authority_sub_tier)[0]
-                if first.isdigit():
-                    authority_tier = int(first)
-            source_perspective = getattr(s, "source_perspective", None)
-            detail = {
-                "source_id": s.source_id,
-                "title": s.title,
-                "url": s.canonical_url,
-                "tier": s.tier,
-                "source_perspective": (
-                    source_perspective
-                    if source_perspective and source_perspective != "unknown"
-                    else None
-                ),
-                "authority_tier": authority_tier,
-                "evidence_class": getattr(s, "evidence_class", None),
-                "policy_expression_type": getattr(s, "policy_expression_type", None),
-                "publisher_entity": getattr(s, "publisher_entity", None),
-                "publisher_type": getattr(s, "publisher_type", None),
-                "effective_date": getattr(s, "effective_date", None),
-                "nation_position_strength": getattr(
-                    s, "nation_position_strength", None
-                ),
-            }
-            out.append({k: v for k, v in detail.items() if v is not None})
-    return out
-
-
-def _chunk_text_overlap(answer_text: str, chunk_text: str, min_ngram: int = 5) -> float:
-    """Fraction of chunk 5-grams found in answer (quotation match)."""
-    if not answer_text or not chunk_text:
-        return 0.0
-    a_norm = re.sub(r"\s+", " ", answer_text.lower().strip())
-    c_norm = re.sub(r"\s+", " ", chunk_text.lower().strip())
-    c_words = c_norm.split()
-    if len(c_words) < min_ngram:
-        return 0.0
-    chunk_ngrams = set()
-    for i in range(len(c_words) - min_ngram + 1):
-        chunk_ngrams.add(" ".join(c_words[i : i + min_ngram]))
-    if not chunk_ngrams:
-        return 0.0
-    found = sum(1 for ng in chunk_ngrams if ng in a_norm)
-    return found / len(chunk_ngrams)
-
-
-def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
-    """Deterministic pre-verify grounding check."""
-    issues: list[str] = []
-    must_cite = pack.diagnostics.get("must_cite_source_ids", [])
-    must_cite_chunks = pack.diagnostics.get("must_cite_chunk_ids", [])
-    cited = set(draft.get("citations") or [])
-    answer_text = draft.get("answer", "")
-    query_type = pack.diagnostics.get("query_type")
-
-    must_cite_missing = [sid for sid in must_cite if sid not in cited]
-    if must_cite_missing:
-        issues.append(
-            f"MUST_CITE_MISSING: Required sources not cited: {', '.join(must_cite_missing)}"
-        )
-
-    chunk_overlap: dict[str, float] = {}
-    if must_cite_chunks and answer_text:
-        chunk_map = {c.chunk_id: c for c in pack.chunks}
-        for cid in must_cite_chunks:
-            chunk = chunk_map.get(cid)
-            if chunk:
-                overlap = _chunk_text_overlap(answer_text, chunk.text)
-                chunk_overlap[cid] = round(overlap, 3)
-        if chunk_overlap and all(v < 0.02 for v in chunk_overlap.values()):
-            issues.append(
-                f"ANCHOR_NOT_QUOTED: Answer cites the right sources but doesn't reference content "
-                f"from anchor chunks {must_cite_chunks}. Overlap scores: {chunk_overlap}"
-            )
-
-    if query_type == "legal_provision" and answer_text:
-        has_quote = '"' in answer_text or "\u201c" in answer_text
-        if not has_quote:
-            issues.append(
-                "LEGAL_NO_QUOTE: Legal provision answer contains no direct quote from primary text"
-            )
-
-    uncited_info = None
-    if answer_text and cited:
-        sentences = re.split(r"(?<=[.!?])\s+", answer_text)
-        uncited_count = 0
-        for sent in sentences:
-            if len(sent.strip()) < 20:
-                continue
-            if not _CITATION_PATTERN.search(sent) and not any(
-                sid in sent for sid in cited
-            ):
-                uncited_count += 1
-        total_meaningful = sum(1 for s in sentences if len(s.strip()) >= 20)
-        if total_meaningful > 0 and uncited_count == total_meaningful:
-            uncited_info = f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
-
-    return {
-        "passed": len(issues) == 0,
-        "issues": issues,
-        "must_cite_missing": must_cite_missing,
-        "chunk_overlap": chunk_overlap,
-        "info": uncited_info,
-    }
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -335,7 +213,7 @@ async def _validate_and_clean_draft(draft: dict, pack: EvidencePack) -> dict:
         logger.warning("  ├ Stripped fabricated URLs from LLM answer")
     try:
         validate_citations(draft, pack)
-    except Exception as e:
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning(f"  ├ Citation validation failed: {e}")
         draft["citations"] = [
             c
@@ -684,7 +562,7 @@ async def run_chat(
     # ── No evidence gate ──
     try:
         validate_pack_nonempty(pack)
-    except Exception:
+    except (ValueError, RuntimeError):
         logger.info(
             f"  └ No evidence → insufficient_evidence  ({time.time() - t_start:.2f}s)"
         )
@@ -886,6 +764,15 @@ async def run_chat(
     )
 
     cost_info = cost.summary()
+
+    # Build preliminary reasoning trace for audit persistence
+    # (full trace is built in _build_response; this captures what we have now)
+    _audit_reasoning = []
+    if draft.get("_reasoning"):
+        _audit_reasoning.append({"stage": "Answer Generation", "thoughts": list(draft["_reasoning"])})
+    if verdict.get("_reasoning"):
+        _audit_reasoning.append({"stage": "Verification", "thoughts": list(verdict["_reasoning"])})
+
     await asyncio.to_thread(
         log_run,
         endpoint="chat",
@@ -898,7 +785,19 @@ async def run_chat(
         verifier_ok=verdict.get("ok", True),
         escalated=should_escalate,
         metrics_json=build_metrics_json(pack.diagnostics),
+        reasoning_trace=_audit_reasoning if _audit_reasoning else None,
     )
+
+    # ── Calibration feedback (auto-collect for knot refinement) ──
+    try:
+        from app.analysis.calibration_eval import log_calibration_feedback
+        _raw_conf = draft.get("confidence", 0.0) or 0.0
+        if _raw_conf > 0:
+            from app.analysis.calibration_eval import calibrate_confidence
+            _cal_conf = calibrate_confidence(_raw_conf)
+            log_calibration_feedback(_raw_conf, _cal_conf, verdict.get("ok", True))
+    except Exception:
+        pass  # non-fatal
 
     # ── Provenance chain ──
     provenance_result, provenance_status = await _run_provenance(draft, pack, t_start)

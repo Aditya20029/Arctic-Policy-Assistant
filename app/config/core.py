@@ -106,3 +106,10 @@ LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in (
     "1",
     "yes",
 )
+
+# ── Session and cache configuration ──
+SESSION_TTL_S = _safe_int("SESSION_TTL_S", "600")
+MAX_SESSIONS = _safe_int("MAX_SESSIONS", "200")
+CHAT_CACHE_TTL_S = _safe_float("CHAT_CACHE_TTL_S", "900.0")
+CHAT_CACHE_MAX = _safe_int("CHAT_CACHE_MAX", "128")
+MAX_PROVENANCE_CITATIONS = _safe_int("MAX_PROVENANCE_CITATIONS", "8")

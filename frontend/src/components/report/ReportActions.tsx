@@ -173,6 +173,7 @@ export function FeedbackButton({ data }: { data: ScenarioResult }) {
               onChange={(e) => setComment(e.target.value)}
               placeholder="Optional comments..."
               rows={2}
+              aria-label="Feedback comments"
               className="mb-2 w-full rounded border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-xs text-[var(--text)] placeholder-[var(--dim)] outline-none focus:border-[var(--accent)]"
             />
             <div className="flex gap-2">

@@ -34,7 +34,7 @@ export default function RadarChart({ dimensions }: { dimensions: RiskDimension[]
       transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
       className="flex justify-center"
     >
-      <svg viewBox="0 0 340 340" width="320" className="max-w-full">
+      <svg viewBox="0 0 340 340" width="320" className="max-w-full" role="img" aria-label="Risk dimensions radar chart">
         <defs>
           <radialGradient id="radarFill" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.25" />

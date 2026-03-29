@@ -191,9 +191,25 @@ def confidence_drivers(
         f"it is not a linear probability. {'; '.join(parts)}."
     )
 
+    # Confidence type: distinguish legal certainty from analytical inference
+    # Legal: backed by treaty text, statute, or binding instrument (high authority + legal doc type)
+    # Analytical: based on policy analysis, secondary sources, or inference
+    _has_legal_backing = False
+    if source_tiers and citations:
+        for sid in citations:
+            tier = source_tiers.get(sid, 99)
+            doc_type = (source_doc_types or {}).get(sid, "")
+            if tier <= 1 and doc_type in (
+                "treaty_text", "statute_regulation", "convention", "protocol",
+            ):
+                _has_legal_backing = True
+                break
+    confidence_type = "legal" if _has_legal_backing and has_authority else "analytical"
+
     return {
         "label": label,
         "strength": strength,
+        "confidence_type": confidence_type,
         "authority": has_authority,
         "agreement": agreement,
         "freshness": freshness,

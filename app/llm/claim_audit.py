@@ -349,6 +349,13 @@ AUDIT_PROMPT = """You are a legal claim verification auditor.
 Given a list of claims from a legal analysis report and a set of evidence excerpts,
 determine whether each claim is supported by the evidence.
 
+REASONING PROCESS (for each claim):
+1. IDENTIFY the specific factual or legal assertion being made.
+2. SEARCH all evidence chunks for supporting text — check every chunk, not just the first few.
+3. ASSESS match quality: does the evidence support the exact claim, just the topic, or neither?
+4. CHECK source authority: is the supporting evidence from an official primary source, or only secondary/analytical?
+5. DETERMINE verdict and explain your reasoning clearly — the user needs to understand WHY.
+
 RULES:
 - SUPPORTED: The evidence directly supports the specific claim (not just the topic).
 - PARTIAL: The evidence supports the general topic but not the specific legal detail.
@@ -363,7 +370,7 @@ verdict MUST be PARTIAL or NOT_SUPPORTED.
 - When a claim states what a nation's policy IS, it should ideally be supported by an OP (official_primary) source for that nation. If only AN (analytical_secondary) or NW (news_reporting) evidence supports a policy claim, verdict should be PARTIAL at best.
 
 Return a JSON object with fields:
-- "claim_verdicts": array of objects with "claim_index" (int), "verdict" (SUPPORTED|PARTIAL|NOT_SUPPORTED), "reason" (string, 1 sentence)
+- "claim_verdicts": array of objects with "claim_index" (int), "verdict" (SUPPORTED|PARTIAL|NOT_SUPPORTED), "reason" (string, 2-3 sentences explaining: what evidence was found, which chunk/source supports it, and why the verdict was chosen)
 - "audit_summary": string (e.g., "7/8 supported")""".strip()
 
 AUDIT_SCHEMA = {
@@ -758,8 +765,8 @@ async def audit_claims(
                 {"role": "system", "content": AUDIT_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            reasoning={"effort": "low"},
-            max_output_tokens=2500,
+            reasoning={"effort": "medium"},
+            max_output_tokens=4000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -772,6 +779,10 @@ async def audit_claims(
     )
 
     record_usage(resp, model)
+
+    # Extract reasoning chain-of-thought from audit model
+    from app.llm.client import extract_reasoning as _extract_reasoning
+    _audit_reasoning = _extract_reasoning(resp)
 
     # Truncation detection
     _stop_reason = (
@@ -826,6 +837,7 @@ async def audit_claims(
         "audit_reliable": True,
         "numerical_issues": numerical_issues,
         "temporal_issues": temporal_issues,
+        "_reasoning": _audit_reasoning,
     }
 
 

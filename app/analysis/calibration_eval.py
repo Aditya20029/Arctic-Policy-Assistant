@@ -251,3 +251,181 @@ def compute_calibration_from_assessments(
             outcomes.append(verdict in positive_verdicts)
 
     return compute_ece(confidences, outcomes, n_bins=n_bins)
+
+
+# ── Calibration Feedback Collection & Knot Refresh ──────────────────────
+
+_KNOTS_UPDATED_AT = "2026-03-26"  # provenance: when the static knots were derived
+
+
+def log_calibration_feedback(
+    raw_confidence: float,
+    calibrated_confidence: float,
+    verdict_correct: bool,
+) -> None:
+    """Record a single calibration data point to ops.db for future knot refinement.
+
+    Non-blocking, never raises. Called after each verification pass.
+    """
+    import os
+    import time as _time
+
+    from app.config import OPS_DB_PATH
+
+    if not os.path.exists(OPS_DB_PATH):
+        return
+    try:
+        from app.db_pool import get_connection
+
+        con = get_connection(OPS_DB_PATH)
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS calibration_feedback ("
+            "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            "  raw_confidence REAL NOT NULL,"
+            "  calibrated_confidence REAL,"
+            "  verdict_correct INTEGER NOT NULL,"
+            "  created_at TEXT NOT NULL"
+            ")"
+        )
+        con.execute(
+            "INSERT INTO calibration_feedback(raw_confidence, calibrated_confidence, verdict_correct, created_at) "
+            "VALUES(?, ?, ?, ?)",
+            (
+                round(raw_confidence, 4),
+                round(calibrated_confidence, 4),
+                1 if verdict_correct else 0,
+                _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
+            ),
+        )
+        con.commit()
+    except Exception as e:
+        log.debug("calibration feedback log failed (non-fatal): %s", e)
+
+
+def refresh_knots_from_feedback(min_samples: int = 50) -> dict:
+    """Attempt to recompute calibration knots from collected feedback data.
+
+    If sufficient feedback exists (>= min_samples), computes new piecewise-linear
+    knots using binned accuracy and updates the module-level _CALIBRATION_KNOTS.
+
+    Returns a status dict with:
+      - "status": "updated" | "insufficient_data" | "error"
+      - "sample_count": number of feedback rows
+      - "knots_updated_at": ISO timestamp if updated
+      - "ece_before": ECE with old knots
+      - "ece_after": ECE with new knots (only if updated)
+    """
+    import os
+    import time as _time
+
+    global _CALIBRATION_KNOTS, _KNOTS_UPDATED_AT
+    from app.config import OPS_DB_PATH
+
+    if not os.path.exists(OPS_DB_PATH):
+        return {"status": "error", "reason": "ops.db not found"}
+
+    try:
+        from app.db_pool import get_connection
+
+        con = get_connection(OPS_DB_PATH)
+        rows = con.execute(
+            "SELECT raw_confidence, verdict_correct FROM calibration_feedback"
+        ).fetchall()
+    except Exception as e:
+        return {"status": "error", "reason": str(e)}
+
+    if len(rows) < min_samples:
+        return {
+            "status": "insufficient_data",
+            "sample_count": len(rows),
+            "min_required": min_samples,
+        }
+
+    # Compute binned accuracy from feedback (10 bins)
+    n_bins = 10
+    bin_width = 1.0 / n_bins
+    bin_counts = [0] * n_bins
+    bin_correct = [0] * n_bins
+
+    raw_confs = []
+    outcomes = []
+    for raw_conf, correct in rows:
+        raw_confs.append(raw_conf)
+        outcomes.append(bool(correct))
+        idx = min(int(raw_conf / bin_width), n_bins - 1)
+        bin_counts[idx] += 1
+        bin_correct[idx] += correct
+
+    # Compute ECE with current knots (before refresh)
+    ece_before = compute_ece(
+        [calibrate_confidence(c) for c in raw_confs], outcomes
+    ).ece
+
+    # Build new knots from binned accuracy
+    new_knots: list[tuple[float, float]] = [(0.0, 0.0)]
+    for i in range(n_bins):
+        if bin_counts[i] >= 3:  # need at least 3 samples per bin
+            bin_center = (i + 0.5) * bin_width
+            bin_accuracy = bin_correct[i] / bin_counts[i]
+            new_knots.append((round(bin_center, 2), round(bin_accuracy, 3)))
+    new_knots.append((1.0, min(0.99, new_knots[-1][1] + 0.05 if len(new_knots) > 1 else 0.95)))
+
+    # Only update if we have enough resolution (at least 5 knots)
+    if len(new_knots) < 5:
+        return {
+            "status": "insufficient_data",
+            "sample_count": len(rows),
+            "reason": "too few populated bins for reliable knot estimation",
+        }
+
+    # Update global knots
+    _CALIBRATION_KNOTS = new_knots
+    _KNOTS_UPDATED_AT = _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime())
+
+    # Compute ECE with new knots
+    ece_after = compute_ece(
+        [calibrate_confidence(c) for c in raw_confs], outcomes
+    ).ece
+
+    log.info(
+        "Calibration knots refreshed: %d samples, ECE %.4f → %.4f, %d knots",
+        len(rows), ece_before, ece_after, len(new_knots),
+    )
+
+    return {
+        "status": "updated",
+        "sample_count": len(rows),
+        "knots_count": len(new_knots),
+        "knots_updated_at": _KNOTS_UPDATED_AT,
+        "ece_before": round(ece_before, 4),
+        "ece_after": round(ece_after, 4),
+    }
+
+
+def get_calibration_status() -> dict:
+    """Return current calibration system status for the /calibration/report endpoint."""
+    import os
+
+    from app.config import OPS_DB_PATH
+
+    status = {
+        "knots_count": len(_CALIBRATION_KNOTS),
+        "knots_updated_at": _KNOTS_UPDATED_AT,
+        "knots": [(round(x, 2), round(y, 3)) for x, y in _CALIBRATION_KNOTS],
+    }
+
+    if os.path.exists(OPS_DB_PATH):
+        try:
+            from app.db_pool import get_connection
+
+            con = get_connection(OPS_DB_PATH)
+            row = con.execute(
+                "SELECT COUNT(*) FROM calibration_feedback"
+            ).fetchone()
+            status["feedback_count"] = row[0] if row else 0
+        except Exception:
+            status["feedback_count"] = 0
+    else:
+        status["feedback_count"] = 0
+
+    return status

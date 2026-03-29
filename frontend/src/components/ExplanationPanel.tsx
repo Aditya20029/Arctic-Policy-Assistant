@@ -99,6 +99,7 @@ export function AttributionControls({
               type="checkbox"
               checked={filter.showPrimary}
               onChange={(e) => onChange({ ...filter, showPrimary: e.target.checked })}
+              aria-label="Show primary sources"
               className="h-3 w-3"
             />
             <ShieldCheck size={12} className="text-green-600" />
@@ -110,6 +111,7 @@ export function AttributionControls({
               type="checkbox"
               checked={filter.showSecondary}
               onChange={(e) => onChange({ ...filter, showSecondary: e.target.checked })}
+              aria-label="Show secondary sources"
               className="h-3 w-3"
             />
             <Microscope size={12} className="text-yellow-600" />
@@ -121,6 +123,7 @@ export function AttributionControls({
               type="checkbox"
               checked={filter.showHedged}
               onChange={(e) => onChange({ ...filter, showHedged: e.target.checked })}
+              aria-label="Show hedged findings"
               className="h-3 w-3"
             />
             <AlertTriangle size={12} className="text-orange-500" />
@@ -138,6 +141,7 @@ export function AttributionControls({
               onChange={(e) =>
                 onChange({ ...filter, minConfidence: parseInt(e.target.value) / 100 })
               }
+              aria-label="Minimum confidence filter"
               className="h-1 flex-1"
             />
             <span className="w-8 text-right font-mono">{Math.round(filter.minConfidence * 100)}%</span>

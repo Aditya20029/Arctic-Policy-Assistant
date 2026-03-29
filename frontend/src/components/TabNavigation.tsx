@@ -44,7 +44,7 @@ export default function TabNavigation() {
   };
 
   return (
-    <nav className="sticky top-14 z-40 bg-[var(--bg)]/50 backdrop-blur-2xl backdrop-saturate-150 border-b border-[var(--border-color)]/50">
+    <nav aria-label="Main navigation" className="sticky top-14 z-40 bg-[var(--bg)]/50 backdrop-blur-2xl backdrop-saturate-150 border-b border-[var(--border-color)]/50">
       <div ref={tablistRef} role="tablist" onKeyDown={handleKeyDown} className="mx-auto flex max-w-[1440px] gap-0 overflow-x-auto px-4 md:px-6">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;

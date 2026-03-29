@@ -81,6 +81,7 @@ export default function TreatyBrowser() {
           placeholder="Search treaties or countries..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search treaties"
           className="w-full rounded-md border border-[var(--border-color)] bg-[var(--surface2)] py-1.5 pl-8 pr-3 text-[11px] text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none"
         />
       </div>

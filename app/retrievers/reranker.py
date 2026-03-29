@@ -265,7 +265,7 @@ def _jaccard_similarity(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-_DEDUP_SIMILARITY_THRESHOLD = 0.70  # 70% character n-gram overlap → near-duplicate
+from app.config import DEDUP_SIMILARITY_THRESHOLD as _DEDUP_SIMILARITY_THRESHOLD
 
 
 def _deduplicate_chunks(

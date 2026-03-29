@@ -195,6 +195,14 @@ REPORT_SCHEMA = {
 
 REPORT_PROMPT = """You are a sharp legal analyst editing a decision memo for a military commander. Be brief. Be concrete. Cut anything that doesn't help the reader decide.
 
+REASONING PROCESS (work through these before drafting):
+1. IDENTIFY the scenario type: bilateral dispute, enforcement question, or ambiguous/fact-dependent? Pick the matching executive_summary template.
+2. MAP the legal landscape: which treaties, statutes, and customary law apply? Rank by relevance to the specific actions described.
+3. ASSESS each country's position: what is their strongest legal argument? What is their weakest? Trace each to specific evidence.
+4. IDENTIFY gaps: what facts are missing that would change the analysis? What legal questions remain unresolved?
+5. DETERMINE risk: for each recommended action, what is the legal exposure if the analysis is wrong?
+6. DRAFT the BLUF last — it should distill the conclusions from steps 2-5, not introduce new analysis.
+
 WRITING RULES (CRITICAL):
 - Short sentences. Active voice. Plain English.
 - Every sentence must earn its place. If it restates something already said, delete it.
@@ -737,7 +745,7 @@ def _build_evidence_first_input(
                     f'  [{aq["source_id"]}]: "{safe_truncate(aq["quote_text"], 300)}"'
                 )
             parts.append("")
-    except Exception:
+    except (KeyError, TypeError, IndexError):
         pass  # Graceful — no quotes is fine
 
     parts.append(f"VALID SOURCE IDS: {', '.join(valid_source_ids)}")
@@ -1401,7 +1409,10 @@ async def compose_report(
 
     # Safeguard: truncate input if too large (prevent context window overflow)
     MAX_INPUT_CHARS = 40000  # ~10k tokens, leaves room for system prompt + 8k output
+    _input_truncated = False
+    _original_input_chars = len(user_text)
     if len(user_text) > MAX_INPUT_CHARS:
+        _input_truncated = True
         _rc_logger.warning(
             f"Compose input too large ({len(user_text)} chars), truncating to {MAX_INPUT_CHARS}"
         )
@@ -1538,6 +1549,15 @@ async def compose_report(
     # Mark as single-pass for diagnostics (plan-then-render sets "_composition_mode")
     if "_composition_mode" not in parsed:
         parsed["_composition_mode"] = "single_pass"
+
+    # Truncation transparency — expose to frontend so user knows evidence was dropped
+    if _input_truncated:
+        parsed["_truncation"] = {
+            "truncated": True,
+            "original_chars": _original_input_chars,
+            "max_chars": MAX_INPUT_CHARS,
+            "chars_dropped": _original_input_chars - MAX_INPUT_CHARS,
+        }
 
     return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
 

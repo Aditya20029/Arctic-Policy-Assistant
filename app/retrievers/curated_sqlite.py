@@ -349,7 +349,7 @@ def curated_retrieve(
                 _vec_filter_source_ids = frozenset(country_source_ids)
 
         # ── Multi-query retrieval: BM25 + vector per query variant ──
-        RRF_K = 60
+        from app.config import RRF_K
         all_contribs: list[RRFContribution] = []
         rrf_scores: dict[str, float] = {}  # populated by fusion
         contrib_trace: dict[str, list[RRFContribution]] = {}  # populated by fusion

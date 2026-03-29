@@ -1,6 +1,6 @@
 "use client";
 
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import dynamic from "next/dynamic";
 import TopBar from "@/components/TopBar";
@@ -72,6 +72,19 @@ export default function Home() {
   const { activeTab } = useAppStore();
   const ActiveComponent = tabComponents[activeTab];
 
+  useEffect(() => {
+    const tabNames: Record<string, string> = {
+      scenario: "Scenario Analysis",
+      visualizations: "Visualizations",
+      arcticmap: "Arctic Map",
+      report: "Report",
+      technical: "Technical Details",
+      chat: "Chat",
+      health: "System Health",
+    };
+    document.title = `${tabNames[activeTab] || "Home"} — Arctic Policy Intelligence Engine`;
+  }, [activeTab]);
+
   if (!ActiveComponent) {
     return (
       <div className="flex min-h-screen flex-col">
@@ -84,6 +97,10 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      {/* Mobile viewport notice — desktop recommended for full functionality */}
+      <div className="block sm:hidden bg-[var(--accent)]/10 border-b border-[var(--accent)]/30 px-4 py-2 text-center text-xs text-[var(--accent)]" role="alert">
+        Desktop recommended for full analysis capabilities
+      </div>
       <div data-print-hide><TopBar /></div>
       <div data-print-hide><TabNavigation /></div>
 

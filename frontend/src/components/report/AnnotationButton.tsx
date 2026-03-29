@@ -97,6 +97,7 @@ export default function AnnotationButton({
               onChange={(e) => setText(e.target.value)}
               placeholder="Your note or comment..."
               rows={3}
+              aria-label="Annotation text"
               className="w-full rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1.5 text-[11px] text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none"
             />
 
@@ -128,6 +129,7 @@ export default function AnnotationButton({
               value={tags}
               onChange={(e) => setTags(e.target.value)}
               placeholder="Tags (comma-separated)"
+              aria-label="Annotation tags"
               className="mt-2 w-full rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-[10px] text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none"
             />
 

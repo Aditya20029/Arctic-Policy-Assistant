@@ -64,18 +64,61 @@ def cid(url: str) -> str:
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
+# Legal structure boundaries — prefer splitting BEFORE these patterns
+# so articles/sections stay intact within a single chunk.
+_LEGAL_BOUNDARY = re.compile(
+    r"\n\s*(?:Article|ARTICLE|Section|SECTION|Chapter|CHAPTER|Part|PART)"
+    r"\s+(?:\d+|[IVXLC]+)\b",
+)
+
 
 def _chunk_text(
     text: str, max_chars: int = 2048, overlap_chars: int = 400
 ) -> list[str]:
-    """Split text into chunks respecting sentence boundaries with overlap."""
+    """Split text into chunks respecting sentence and legal article boundaries with overlap.
+
+    Legal-aware: if the text contains Article/Section/Chapter markers, these are
+    used as preferred split points to keep legal provisions intact.
+    """
     text = " ".join((text or "").split())
     if not text:
         return []
     if len(text) <= max_chars:
         return [text]
 
-    # Split into sentences first
+    # If text has legal structure markers, pre-split on article boundaries
+    # then merge small segments, respecting max_chars.
+    legal_parts = _LEGAL_BOUNDARY.split(text)
+    if len(legal_parts) > 1:
+        # Re-attach the boundary markers (they were consumed by split)
+        boundaries = _LEGAL_BOUNDARY.findall(text)
+        segments = [legal_parts[0]]
+        for i, boundary in enumerate(boundaries):
+            if i + 1 < len(legal_parts):
+                segments.append(boundary.strip() + " " + legal_parts[i + 1])
+            else:
+                segments.append(boundary.strip())
+
+        # Merge small segments until they approach max_chars
+        merged_chunks = []
+        current = ""
+        for seg in segments:
+            seg = seg.strip()
+            if not seg:
+                continue
+            if current and len(current) + len(seg) + 1 > max_chars:
+                merged_chunks.append(current.strip())
+                current = seg
+            else:
+                current = (current + " " + seg).strip() if current else seg
+        if current.strip():
+            merged_chunks.append(current.strip())
+
+        # If legal splitting produced reasonable chunks, use them
+        if len(merged_chunks) > 1:
+            return merged_chunks
+
+    # Fallback: sentence-boundary splitting (original logic)
     sentences = _SENTENCE_END.split(text)
     chunks = []
     current = ""

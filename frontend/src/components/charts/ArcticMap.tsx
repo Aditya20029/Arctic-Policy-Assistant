@@ -74,6 +74,8 @@ export default function ArcticMap({ countries, actions = [], violations = {}, ri
     <motion.svg
       viewBox="0 0 400 380"
       className="w-full"
+      role="img"
+      aria-label="Arctic region policy map"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.6 }}

@@ -875,7 +875,7 @@ def retrieve_objectives(
         vec_scores = _objective_vector_search(con, focused_query, countries, fetch_k)
 
         # ── Reciprocal Rank Fusion (RRF) ──
-        RRF_K = 60  # standard RRF constant
+        from app.config import RRF_K
         rrf_scores: Dict[str, float] = {}
         obj_data: Dict[str, Any] = {}
 

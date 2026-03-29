@@ -50,6 +50,7 @@ export default function ReportFilter({
           placeholder="Search findings, assessments, authorities..."
           value={filters.searchQuery}
           onChange={(e) => onChange({ ...filters, searchQuery: e.target.value })}
+          aria-label="Search findings"
           className="w-full rounded-md border border-[var(--border-color)] bg-[var(--surface2)] py-1.5 pl-8 pr-8 text-[11px] text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none"
         />
         {filters.searchQuery && (
@@ -68,6 +69,7 @@ export default function ReportFilter({
         <select
           value={filters.countryFilter}
           onChange={(e) => onChange({ ...filters, countryFilter: e.target.value })}
+          aria-label="Filter by country"
           className="rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-[10px] text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
         >
           <option value="">All Countries</option>
@@ -108,6 +110,7 @@ export default function ReportFilter({
             step={5}
             value={filters.confidenceThreshold}
             onChange={(e) => onChange({ ...filters, confidenceThreshold: Number(e.target.value) })}
+            aria-label="Minimum confidence threshold"
             className="h-1 w-16 accent-[var(--accent)]"
           />
           <span className="text-[9px] font-bold text-[var(--text)] w-6">{filters.confidenceThreshold}%</span>

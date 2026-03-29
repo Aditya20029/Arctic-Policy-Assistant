@@ -24,6 +24,8 @@ export default function ProgressRing({ pct, color, size = 100, label }: { pct: n
     <motion.svg
       viewBox="0 0 100 100"
       width={size}
+      role="img"
+      aria-label="Progress indicator"
       initial={{ opacity: 0, scale: 0.85 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}

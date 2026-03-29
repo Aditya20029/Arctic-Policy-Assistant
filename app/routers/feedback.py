@@ -109,3 +109,59 @@ async def feedback_summary():
         },
         "low_ratings": [dict(r) for r in low],
     }
+
+
+@router.get("/feedback/source-quality")
+async def feedback_source_quality():
+    """Analyze which sources appear most frequently in low-rated responses.
+
+    Sources that consistently appear in poorly-rated answers may need review
+    or demotion in retrieval ranking.
+    """
+    if not os.path.exists(OPS_DB_PATH):
+        return {"sources": [], "sample_size": 0}
+
+    import json as _json
+
+    def _analyze_sync():
+        from app.db_pool import get_connection
+
+        con = get_connection(OPS_DB_PATH)
+        rows = con.execute(
+            "SELECT response_json, rating FROM feedback WHERE rating IS NOT NULL"
+        ).fetchall()
+        source_ratings: dict[str, list[int]] = {}
+        for row in rows:
+            try:
+                resp = _json.loads(row["response_json"])
+            except (ValueError, TypeError):
+                continue
+            citations = resp.get("citations", [])
+            rating = row["rating"]
+            for sid in citations:
+                source_ratings.setdefault(sid, []).append(rating)
+        # Build quality report
+        sources = []
+        for sid, ratings in source_ratings.items():
+            avg = sum(ratings) / len(ratings)
+            low_count = sum(1 for r in ratings if r <= 2)
+            sources.append({
+                "source_id": sid,
+                "avg_rating": round(avg, 2),
+                "total_appearances": len(ratings),
+                "low_rated_count": low_count,
+                "low_rated_pct": round(low_count / len(ratings), 2) if ratings else 0,
+            })
+        sources.sort(key=lambda s: s["avg_rating"])
+        return sources, len(rows)
+
+    try:
+        sources, sample_size = await asyncio.to_thread(_analyze_sync)
+    except Exception:
+        return {"sources": [], "sample_size": 0}
+
+    return {
+        "sources": sources[:20],
+        "sample_size": sample_size,
+        "note": "Sources with consistently low ratings may need review or demotion.",
+    }

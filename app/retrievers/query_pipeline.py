@@ -1329,7 +1329,7 @@ _DOC_TYPE_PREFERENCE: dict[str, list[str]] = {
 }
 
 # RRF constant for floor calculations (must match curated_retrieve)
-_RRF_K = 60
+from app.config import RRF_K as _RRF_K
 _OP_BOOST_QUERY_TYPES = frozenset({"legal_provision", "factual"})
 
 # ── Freshness-aware scoring ──

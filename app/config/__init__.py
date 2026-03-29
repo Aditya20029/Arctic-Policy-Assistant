@@ -33,6 +33,11 @@ from app.config.core import (  # noqa: F401
     LANGFUSE_PUBLIC_KEY,
     LANGFUSE_BASE_URL,
     LANGFUSE_ENABLED,
+    SESSION_TTL_S,
+    MAX_SESSIONS,
+    CHAT_CACHE_TTL_S,
+    CHAT_CACHE_MAX,
+    MAX_PROVENANCE_CITATIONS,
 )
 
 # ── llm ──
@@ -67,6 +72,8 @@ from app.config.llm import (  # noqa: F401
     LEGAL_ANCHOR_GATE_ENABLED,
     LEGAL_ANCHOR_GATE_MIN,
     WEB_RETRIEVAL_ENABLED,
+    CB_FAILURE_THRESHOLD,
+    CB_RESET_TIMEOUT_S,
 )
 
 # ── retrieval ──
@@ -88,6 +95,11 @@ from app.config.retrieval import (  # noqa: F401
     COHERE_API_KEY,
     JOB_REUSE_TTL_S,
     JOB_CLEANUP_TTL_S,
+    RRF_K,
+    EMBED_DIM,
+    FAISS_NPROBE,
+    DEDUP_SIMILARITY_THRESHOLD,
+    CHAT_EXA_BUDGET,
 )
 
 # ── authority ──
@@ -98,6 +110,7 @@ from app.config.authority import (  # noqa: F401
     TieredAllowlist,
     load_tiered_allowlist,
     load_allowlist_domains,
+    classify_binding_status,
 )
 
 # ── normalization ──

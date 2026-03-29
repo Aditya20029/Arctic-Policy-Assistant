@@ -441,7 +441,7 @@ class TestScenarioTwoPhaseFlow:
         self, client: httpx.AsyncClient, auth_headers
     ):
         """Full 2-phase flow: parse returns session_id, confirm uses it."""
-        with patch("app.main.parse_scenario", new_callable=AsyncMock) as mock_parse:
+        with patch("app.routers.scenarios.parse_scenario", new_callable=AsyncMock) as mock_parse:
             mock_parse.return_value = self._MOCK_PARSE_RESULT
 
             # Phase 1: Parse
@@ -519,7 +519,7 @@ class TestScenarioTwoPhaseFlow:
         self, client: httpx.AsyncClient, auth_headers
     ):
         """Session can only be used once — second confirm should fail."""
-        with patch("app.main.parse_scenario", new_callable=AsyncMock) as mock_parse:
+        with patch("app.routers.scenarios.parse_scenario", new_callable=AsyncMock) as mock_parse:
             mock_parse.return_value = self._MOCK_PARSE_RESULT
 
             resp = await client.post(

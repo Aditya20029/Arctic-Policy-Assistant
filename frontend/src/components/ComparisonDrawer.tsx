@@ -5,6 +5,7 @@ import { X, GitCompare, ArrowUp, ArrowDown, Minus, AlertTriangle, ShieldCheck } 
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { riskHex, verdictLabel } from "@/lib/utils";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 function DiffBadge({ a, b, label, higher = "worse" }: { a: number; b: number; label: string; higher?: "worse" | "better" }) {
   const diff = b - a;
@@ -42,6 +43,7 @@ export default function ComparisonDrawer() {
   );
 
   const [dataA, dataB] = compareData;
+  const trapRef = useFocusTrap(compareOpen);
 
   return (
     <AnimatePresence>
@@ -55,10 +57,15 @@ export default function ComparisonDrawer() {
             onClick={() => setCompareOpen(false)}
           />
           <motion.div
+            ref={trapRef}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 280, damping: 30 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Scenario comparison"
+            onKeyDown={(e) => { if (e.key === "Escape") setCompareOpen(false); }}
             className="fixed inset-x-0 bottom-0 z-[60] flex max-h-[85vh] flex-col rounded-t-2xl border-t border-[var(--border-color)] bg-[var(--surface)] shadow-2xl"
           >
             {/* Header */}
@@ -67,7 +74,7 @@ export default function ComparisonDrawer() {
                 <GitCompare size={16} className="text-[var(--accent)]" />
                 <h2 className="text-sm font-bold text-[var(--text)]">Scenario Comparison</h2>
               </div>
-              <button onClick={() => setCompareOpen(false)} className="rounded-lg p-1 hover:bg-[var(--surface2)]">
+              <button onClick={() => setCompareOpen(false)} aria-label="Close comparison" className="rounded-lg p-1 hover:bg-[var(--surface2)]">
                 <X size={16} className="text-[var(--muted)]" />
               </button>
             </div>

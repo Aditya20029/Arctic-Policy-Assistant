@@ -15,6 +15,17 @@ EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-nano")
 COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
 SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-5-mini")
 
+# Model fallback chains — if primary model is unavailable, try fallbacks in order.
+# Prevents system-wide outage when a model is deprecated or rate-limited.
+MODEL_FALLBACKS: dict[str, list[str]] = {
+    ANSWER_MODEL: [ESCALATE_MODEL],
+    VERIFY_MODEL: [ANSWER_MODEL, ESCALATE_MODEL],
+    PARSER_MODEL: [ANSWER_MODEL],
+    EVALUATOR_MODEL: [ANSWER_MODEL],
+    COMPOSER_MODEL: [ESCALATE_MODEL],
+    SYNTHESIS_MODEL: [ESCALATE_MODEL],
+}
+
 # Token budgets
 MAX_ANSWER_OUTPUT_TOKENS = _safe_int("MAX_ANSWER_OUTPUT_TOKENS", "1200")
 MAX_VERIFY_OUTPUT_TOKENS = _safe_int("MAX_VERIFY_OUTPUT_TOKENS", "1200")
@@ -22,7 +33,7 @@ INPUT_TOKEN_BUDGET = _safe_int("INPUT_TOKEN_BUDGET", "100000")
 
 # Reasoning effort
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "medium")
-VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "minimal")
+VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "medium")
 EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
 COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
 
@@ -58,6 +69,10 @@ LEGAL_ANCHOR_GATE_ENABLED = os.getenv("LEGAL_ANCHOR_GATE_ENABLED", "true").lower
     "yes",
 )
 LEGAL_ANCHOR_GATE_MIN = _safe_int("LEGAL_ANCHOR_GATE_MIN", "1")
+
+# Circuit breaker
+CB_FAILURE_THRESHOLD = _safe_int("CB_FAILURE_THRESHOLD", "5")
+CB_RESET_TIMEOUT_S = _safe_float("CB_RESET_TIMEOUT_S", "30.0")
 
 # Web retrieval kill switch
 WEB_RETRIEVAL_ENABLED = os.getenv("WEB_RETRIEVAL_ENABLED", "true").lower() in (

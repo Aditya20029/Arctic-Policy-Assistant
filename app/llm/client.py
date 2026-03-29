@@ -24,8 +24,7 @@ _client_lock = threading.Lock()
 # ── Circuit breaker for LLM failures ──
 # After N consecutive failures, short-circuit new calls for a cooldown period
 # to avoid hammering a degraded API and burning timeout budget.
-_CB_THRESHOLD = 5  # consecutive failures to trip the breaker
-_CB_COOLDOWN_S = 30.0  # seconds to wait before retrying after trip
+from app.config import CB_FAILURE_THRESHOLD as _CB_THRESHOLD, CB_RESET_TIMEOUT_S as _CB_COOLDOWN_S
 
 
 @dataclass
@@ -207,6 +206,17 @@ async def llm_call_with_retry(
             await asyncio.sleep(delay)
 
     raise last_exc  # Should not reach here, but safety net
+
+
+def get_model_fallbacks(model: str) -> list[str]:
+    """Return fallback model chain for a given model.
+
+    If the primary model fails with a non-retryable error (404, deprecated),
+    callers can try fallbacks in order.
+    """
+    from app.config.llm import MODEL_FALLBACKS
+
+    return MODEL_FALLBACKS.get(model, [])
 
 
 def extract_response_text(resp) -> str:

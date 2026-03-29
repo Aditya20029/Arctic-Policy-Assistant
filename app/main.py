@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import logging
+import sqlite3
 import threading
 import time
 from collections import OrderedDict
@@ -36,27 +37,21 @@ from app.config import (
     ANSWER_MODEL,
     VERIFY_MODEL,
     ESCALATE_MODEL,
-    PARSER_MODEL,
     ANSWER_REASONING_EFFORT,
     CURATED_TIMEOUT_S,
     CHAT_WEB_TIMEOUT_S,
     ANSWER_TIMEOUT_S,
     VERIFY_TIMEOUT_S,
-    SCENARIO_TIMEOUT_S,
     load_allowlist_domains,
     API_KEY,
     RATE_LIMIT_PER_MINUTE,
     ENVIRONMENT,
-    VALID_COUNTRIES,
-    normalize_country,
     normalize_question,
-    COUNTRY_NORMALIZATION,
     LOG_LEVEL,
     CURATED_MAX_CHUNKS,
     LANGFUSE_SECRET_KEY,
     LANGFUSE_BASE_URL,
     LANGFUSE_ENABLED,
-    DEMO_MODE,
 )
 from app.evidence import (
     EvidencePack,
@@ -74,7 +69,6 @@ from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
 from app.llm.openai_verify import verify_answer
 from app.llm.chat_provenance import run_chat_provenance
-from app.llm.scenario_parser import parse_scenario
 from app.guardrails.validators import (
     validate_pack_nonempty,
     validate_citations,
@@ -82,9 +76,8 @@ from app.guardrails.validators import (
 )
 from app.llm.cost_tracker import reset_tracker
 from app.audit import log_run, build_metrics_json
-from app.text_utils import sanitize_text, safe_truncate
-from app.checkpoint import cleanup_old_checkpoints
 import app.response_cache as response_cache
+from app.citation_utils import render_citation_details, lint_grounding, _CITATION_PATTERN
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -93,36 +86,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ── Chat response cache (lightweight, in-memory, TTL-based) ──
+from app.config import CHAT_CACHE_TTL_S, CHAT_CACHE_MAX, MAX_PROVENANCE_CITATIONS
 _chat_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
-_CHAT_CACHE_TTL_S = 900.0  # 15 minutes
-_CHAT_CACHE_MAX = 128
-
-# ── Job manager singleton — used by scenario endpoints for backpressure/dedupe ──
-from app.job_manager import JobManager
-
-_job_manager = JobManager()
-
-
-async def _wait_for_job_result(job_id: str, poll_interval: float = 0.5) -> dict:
-    """Poll until a job completes or fails, then return its result.
-
-    Raises RuntimeError if the job fails (so the caller can translate to HTTP 500).
-    """
-    while True:
-        snapshot = await _job_manager.get_status(job_id)
-        if snapshot is None:
-            raise RuntimeError(f"Job {job_id} not found")
-        status = snapshot.get("status")
-        if status == "completed":
-            result = await _job_manager.get_result(job_id)
-            if result is not None:
-                return result
-            raise RuntimeError(f"Job {job_id} completed but result is None")
-        if status in ("failed", "cancelled"):
-            error = snapshot.get("error", "Unknown error")
-            raise RuntimeError(f"Job {job_id} {status}: {error}")
-        await asyncio.sleep(poll_interval)
-
+_CHAT_CACHE_TTL_S = CHAT_CACHE_TTL_S
+_CHAT_CACHE_MAX = CHAT_CACHE_MAX
 
 # ── Shared state (extracted to main_shared to avoid circular imports) ──
 from app.main_shared import (
@@ -135,7 +102,7 @@ from app.main_shared import (
 )
 
 # ── Router modules ──
-from app.routers import feedback, history, annotations, webhooks, admin
+from app.routers import feedback, health, history, annotations, webhooks, admin, calibration, scenarios, export, objectives
 
 
 # ── Lifespan (must be defined before FastAPI() constructor) ──
@@ -249,8 +216,14 @@ async def lifespan(app):
 
     threading.Thread(target=_warmup_faiss, daemon=True, name="faiss-warmup").start()
 
+    # ── Background scheduler for RSS feed refresh ──
+    from app.scheduler import start_scheduler, stop_scheduler
+
+    start_scheduler()
+
     yield
     # ── Shutdown cleanup ──
+    stop_scheduler()
     try:
         if _langfuse is not None:
             _langfuse.flush()
@@ -312,11 +285,16 @@ app.add_middleware(
 app.mount("/metrics", _make_metrics_app())
 
 # ── Include extracted routers ──
+app.include_router(health.router)
 app.include_router(feedback.router)
 app.include_router(history.router)
 app.include_router(annotations.router)
 app.include_router(webhooks.router)
 app.include_router(admin.router)
+app.include_router(calibration.router)
+app.include_router(scenarios.router)
+app.include_router(export.router)
+app.include_router(objectives.router)
 
 # ── Per-request context (imported from main_shared) ──
 
@@ -420,159 +398,6 @@ async def auth_and_rate_limit(request: Request, call_next):
     return response
 
 
-# ── Root / favicon ──
-
-
-@app.get("/favicon.ico", include_in_schema=False)
-async def favicon():
-    return Response(status_code=204)
-
-
-@app.get("/", include_in_schema=False)
-async def root():
-    """Health probe / landing. Redirect to docs in dev; JSON response in prod."""
-    if _is_production:
-        return {"status": "ok", "service": "Arctic Legal Intelligence System"}
-    from fastapi.responses import RedirectResponse
-
-    return RedirectResponse(url="/docs")
-
-
-@app.get("/version")
-async def version():
-    """Build metadata for release verification."""
-    import subprocess
-
-    git_sha = "unknown"
-    try:
-        git_sha = (
-            subprocess.check_output(
-                ["git", "rev-parse", "--short", "HEAD"],
-                stderr=subprocess.DEVNULL,
-                timeout=2,
-            )
-            .decode()
-            .strip()
-        )
-    except Exception:
-        pass
-    return {
-        "version": "1.0.0",
-        "git_sha": git_sha,
-        "models": {
-            "answer": ANSWER_MODEL,
-            "verify": VERIFY_MODEL,
-            "escalate": ESCALATE_MODEL,
-        },
-        "environment": ENVIRONMENT,
-        "demo_mode": DEMO_MODE,
-    }
-
-
-@app.get("/health")
-async def health():
-    """Public liveness probe — returns status only, no sensitive diagnostics.
-
-    Use ``/health/detail`` (authenticated) for model IDs, key state, and corpus counts.
-    """
-    info: dict = {"status": "healthy"}
-
-    # Degrade status if critical dependencies are missing
-    if not (OPENAI_API_KEY and OPENAI_API_KEY.startswith("sk-")):
-        info["status"] = "degraded"
-
-    return info
-
-
-@app.get("/health/detail")
-async def health_detail():
-    """Authenticated health endpoint with full diagnostics.
-
-    Returns model IDs, key state, corpus counts, and ingestion metadata.
-    Protected by the same API key as other endpoints.
-    """
-    info = {
-        "status": "healthy",
-        "answer_model": ANSWER_MODEL,
-        "verify_model": VERIFY_MODEL,
-        "demo_mode": DEMO_MODE,
-    }
-
-    if OPENAI_API_KEY and OPENAI_API_KEY.startswith("sk-"):
-        info["openai_key"] = "configured"
-    else:
-        info["openai_key"] = "missing_or_invalid"
-        info["status"] = "degraded"
-
-    info["web_search_provider"] = get_provider_name()
-    info["exa_key"] = (
-        "configured" if EXA_API_KEY and len(EXA_API_KEY) > 10 else "missing_or_invalid"
-    )
-
-    def _health_db_stats() -> dict:
-        """Sync helper — runs in thread pool via asyncio.to_thread()."""
-        from app.db_pool import get_connection
-
-        stats: dict = {}
-        con = get_connection(CURATED_DB_PATH)
-        stats["curated_chunks"] = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[
-            0
-        ]
-        stats["curated_sources"] = con.execute(
-            "SELECT COUNT(*) FROM sources"
-        ).fetchone()[0]
-        try:
-            stats["objectives"] = con.execute(
-                "SELECT COUNT(*) FROM objectives"
-            ).fetchone()[0]
-            stats["relationships"] = con.execute(
-                "SELECT COUNT(*) FROM relationships"
-            ).fetchone()[0]
-        except Exception as e:
-            logger.warning("Health: objectives/relationships table missing: %s", e)
-            stats["objectives"] = 0
-            stats["relationships"] = 0
-        try:
-            stats["embeddings"] = con.execute(
-                "SELECT COUNT(*) FROM chunk_embeddings"
-            ).fetchone()[0]
-        except Exception as e:
-            logger.warning("Health: chunk_embeddings table missing: %s", e)
-            stats["embeddings"] = 0
-        try:
-            meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
-            stats["ingestion_meta"] = {r[0]: r[1] for r in meta}
-        except Exception as e:
-            logger.warning("Health: ingestion_meta table missing: %s", e)
-            stats["ingestion_meta"] = {}
-        return stats
-
-    try:
-        if os.path.exists(CURATED_DB_PATH):
-            db_stats = await asyncio.to_thread(_health_db_stats)
-            info.update(db_stats)
-        else:
-            info["curated_chunks"] = 0
-            info["curated_sources"] = 0
-            info["objectives"] = 0
-            info["relationships"] = 0
-    except Exception as e:
-        info["curated_error"] = str(e)
-
-    # ── Latency percentiles ──
-    with _latency_lock:
-        if _latency_buffer:
-            sorted_buf = sorted(_latency_buffer)
-            n = len(sorted_buf)
-            info["latency"] = {
-                "p50_ms": round(sorted_buf[n // 2]),
-                "p95_ms": round(sorted_buf[int(n * 0.95)]),
-                "sample_size": n,
-            }
-
-    return info
-
-
 class ChatRequest(BaseModel):
     question: str = Field(
         ..., min_length=1, max_length=10000, description="The legal question to answer"
@@ -584,154 +409,9 @@ class ChatRequest(BaseModel):
     )
 
 
-def render_citation_details(pack: EvidencePack, cited_ids: list[str]) -> list[dict]:
-    by_id = {s.source_id: s for s in pack.sources}
-    out = []
-    for cid in cited_ids:
-        s = by_id.get(cid)
-        if s:
-            authority_tier = None
-            if getattr(s, "authority_sub_tier", None):
-                first = str(s.authority_sub_tier)[0]
-                if first.isdigit():
-                    authority_tier = int(first)
-            source_perspective = getattr(s, "source_perspective", None)
-            detail = {
-                "source_id": s.source_id,
-                "title": s.title,
-                "url": s.canonical_url,
-                "tier": s.tier,
-                "source_perspective": (
-                    source_perspective
-                    if source_perspective and source_perspective != "unknown"
-                    else None
-                ),
-                "authority_tier": authority_tier,
-                # ── Provenance fields ──
-                "evidence_class": getattr(s, "evidence_class", None),
-                "policy_expression_type": getattr(s, "policy_expression_type", None),
-                "publisher_entity": getattr(s, "publisher_entity", None),
-                "publisher_type": getattr(s, "publisher_type", None),
-                "effective_date": getattr(s, "effective_date", None),
-                "nation_position_strength": getattr(
-                    s, "nation_position_strength", None
-                ),
-            }
-            out.append({k: v for k, v in detail.items() if v is not None})
-    return out
-
-
-import re as _re_main
-
-# ── Deterministic citation linter (cheap pre-verify check) ──
-_CITATION_PATTERN = _re_main.compile(r"[CW][a-f0-9]{8,}")  # Matches source_id patterns
-
-
-def _chunk_text_overlap(answer_text: str, chunk_text: str, min_ngram: int = 5) -> float:
-    """Check if the answer contains phrases from a specific chunk (quotation match).
-
-    Returns overlap ratio: fraction of chunk 5-grams found in answer.
-    A ratio > 0.05 suggests the answer directly uses content from this chunk.
-    """
-    if not answer_text or not chunk_text:
-        return 0.0
-    # Normalize: lowercase, collapse whitespace
-    a_norm = _re_main.sub(r"\s+", " ", answer_text.lower().strip())
-    c_norm = _re_main.sub(r"\s+", " ", chunk_text.lower().strip())
-    # Extract word n-grams from chunk
-    c_words = c_norm.split()
-    if len(c_words) < min_ngram:
-        return 0.0
-    chunk_ngrams = set()
-    for i in range(len(c_words) - min_ngram + 1):
-        chunk_ngrams.add(" ".join(c_words[i : i + min_ngram]))
-    if not chunk_ngrams:
-        return 0.0
-    # Count how many chunk n-grams appear in answer
-    found = sum(1 for ng in chunk_ngrams if ng in a_norm)
-    return found / len(chunk_ngrams)
-
-
-def lint_grounding(draft: dict, pack: EvidencePack) -> dict:
-    """Deterministic pre-verify grounding check. Returns lint result with issues.
-
-    Checks:
-    1. must_cite_source_ids all cited
-    2. must_cite_chunk_ids: answer actually references content from anchor chunks (quotation match)
-    3. Legal provision queries have at least one quote
-    4. Sentences without any citation pattern flagged (informational)
-
-    Returns: {"passed": bool, "issues": [str], "must_cite_missing": [str], "chunk_overlap": {}}
-    """
-    issues: list[str] = []
-    must_cite = pack.diagnostics.get("must_cite_source_ids", [])
-    must_cite_chunks = pack.diagnostics.get("must_cite_chunk_ids", [])
-    cited = set(draft.get("citations") or [])
-    answer_text = draft.get("answer", "")
-    query_type = pack.diagnostics.get("query_type")
-
-    # Check 1: must_cite_source_ids coverage
-    must_cite_missing = [sid for sid in must_cite if sid not in cited]
-    if must_cite_missing:
-        issues.append(
-            f"MUST_CITE_MISSING: Required sources not cited: {', '.join(must_cite_missing)}"
-        )
-
-    # Check 2: must_cite_chunk_ids quotation match (internal — close presence-vs-quotation loophole)
-    chunk_overlap: dict[str, float] = {}
-    if must_cite_chunks and answer_text:
-        chunk_map = {c.chunk_id: c for c in pack.chunks}
-        for cid in must_cite_chunks:
-            chunk = chunk_map.get(cid)
-            if chunk:
-                overlap = _chunk_text_overlap(answer_text, chunk.text)
-                chunk_overlap[cid] = round(overlap, 3)
-        # Flag if NO must_cite chunks have any overlap with the answer
-        if chunk_overlap and all(v < 0.02 for v in chunk_overlap.values()):
-            issues.append(
-                f"ANCHOR_NOT_QUOTED: Answer cites the right sources but doesn't reference content "
-                f"from anchor chunks {must_cite_chunks}. Overlap scores: {chunk_overlap}"
-            )
-
-    # Check 3: legal_provision needs a quote
-    if query_type == "legal_provision" and answer_text:
-        has_quote = (
-            '"' in answer_text or "\u201c" in answer_text
-        )  # straight or curly quotes
-        if not has_quote:
-            issues.append(
-                "LEGAL_NO_QUOTE: Legal provision answer contains no direct quote from primary text"
-            )
-
-    # Check 4: Count sentences without any inline citation reference (informational only)
-    uncited_info = None
-    if answer_text and cited:
-        sentences = _re_main.split(r"(?<=[.!?])\s+", answer_text)
-        uncited_count = 0
-        for sent in sentences:
-            if len(sent.strip()) < 20:
-                continue
-            if not _CITATION_PATTERN.search(sent) and not any(
-                sid in sent for sid in cited
-            ):
-                uncited_count += 1
-        total_meaningful = sum(1 for s in sentences if len(s.strip()) >= 20)
-        if total_meaningful > 0 and uncited_count == total_meaningful:
-            uncited_info = f"NO_INLINE_CITATIONS: {uncited_count}/{total_meaningful} sentences lack inline citation references"
-
-    return {
-        "passed": len(issues) == 0,
-        "issues": issues,
-        "must_cite_missing": must_cite_missing,
-        "chunk_overlap": chunk_overlap,
-        "info": uncited_info,
-    }
-
-
 @app.post("/chat")
 @observe(name="chat-pipeline")
 async def chat(req: ChatRequest):
-    await _prune_sessions()  # Clean up expired scenario sessions on chat traffic too
     cost = reset_tracker()
     t_start = time.time()
     question = normalize_question(req.question)
@@ -775,7 +455,7 @@ async def chat(req: ChatRequest):
             asyncio.to_thread(build_retrieval_plan, question, CURATED_MAX_CHUNKS),
             timeout=4.0,  # Was 2s — too tight for cold LLM calls, causes duplicate work
         )
-    except Exception as e:
+    except (asyncio.TimeoutError, RuntimeError, OSError) as e:
         logger.warning("  ├ Retrieval plan failed (non-fatal): %s", e)
 
     curated_sub_queries = list(plan.query_variants) if plan else None
@@ -917,7 +597,7 @@ async def chat(req: ChatRequest):
 
     try:
         curated_pack = await curated_task
-    except Exception as e:
+    except (asyncio.TimeoutError, RuntimeError, OSError, sqlite3.Error) as e:
         logger.warning(f"  ├ Curated retrieval failed: {e}")
         curated_pack = EvidencePack(
             sources=[], chunks=[], diagnostics={"curated_error": str(e)}
@@ -953,7 +633,7 @@ async def chat(req: ChatRequest):
                 logger.info(
                     f"  ├ Web: {len(web_pack.chunks)} chunks merged  ({time.time() - t_ret:.2f}s)"
                 )
-        except Exception as e:
+        except (asyncio.TimeoutError, RuntimeError, OSError) as e:
             logger.info(f"  ├ Web: failed ({e})")
     else:
         logger.info("  ├ Web: disabled")
@@ -961,7 +641,7 @@ async def chat(req: ChatRequest):
     # Hard rule: no evidence → no answer
     try:
         validate_pack_nonempty(pack)
-    except Exception:
+    except (ValueError, RuntimeError):
         logger.info(
             f"  └ No evidence → insufficient_evidence  ({time.time() - t_start:.2f}s)"
         )
@@ -1002,7 +682,7 @@ async def chat(req: ChatRequest):
             logger.info(
                 f"  ├ Staleness: {len(staleness_warnings)} stale sources (recency={recency_score})"
             )
-    except Exception as e:
+    except (asyncio.TimeoutError, RuntimeError, OSError) as e:
         logger.warning(f"  ├ Staleness analysis failed: {e}")
 
     # ── Tier overlap / conflict detection ──
@@ -1056,14 +736,14 @@ async def chat(req: ChatRequest):
                         )
                         raw = extract_response_text(resp)
                         return _json.loads(raw)
-                    except Exception as e:
+                    except (asyncio.TimeoutError, RuntimeError, OSError, json.JSONDecodeError) as e:
                         logger.warning(f"  ├ Conflict sniff failed: {e}")
                         return {"conflict_detected": False, "conflicts": []}
 
                 conflict_sniff_task = asyncio.create_task(
                     asyncio.wait_for(_sniff_conflicts(), timeout=8.0)
                 )
-    except Exception as e:
+    except (RuntimeError, KeyError, TypeError) as e:
         logger.warning(f"  ├ Tier overlap detection failed: {e}")
 
     # ── Job 2b: Rerank chunks for better relevance ordering ──
@@ -1094,7 +774,7 @@ async def chat(req: ChatRequest):
             ),
             timeout=10.0,
         )
-    except Exception as e:
+    except (asyncio.TimeoutError, RuntimeError, OSError) as e:
         logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
 
     # ── Collect conflict sniff result (launched in parallel with reranking) ──
@@ -1106,7 +786,7 @@ async def chat(req: ChatRequest):
                 logger.info(
                     f"  ├ Conflict detected: {len(conflict_result.get('conflicts', []))} contradictions"
                 )
-        except Exception as e:
+        except (asyncio.TimeoutError, RuntimeError, OSError) as e:
             logger.warning(f"  ├ Conflict sniff timed out: {e}")
             pack.diagnostics["conflict_sniff"] = {
                 "conflict_detected": False,
@@ -1160,7 +840,7 @@ async def chat(req: ChatRequest):
                 "request_id": _request_id_var.get(""),
             },
         }
-    except Exception as e:
+    except (RuntimeError, OSError, ValueError) as e:
         logger.error(f"  ├ Answer LLM failed: {e}")
         raise HTTPException(500, "Answer generation failed. Please try again.")
     logger.info(
@@ -1174,7 +854,7 @@ async def chat(req: ChatRequest):
         logger.warning("  ├ Stripped fabricated URLs from LLM answer")
     try:
         validate_citations(draft, pack)
-    except Exception as e:
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning(f"  ├ Citation validation failed: {e}")
         draft["citations"] = [
             c
@@ -1215,7 +895,7 @@ async def chat(req: ChatRequest):
                         draft["answer"] = answer_text
                     try:
                         validate_citations(draft, pack)
-                    except Exception:
+                    except (ValueError, KeyError, TypeError, AttributeError):
                         draft["citations"] = [
                             c
                             for c in (draft.get("citations") or [])
@@ -1225,7 +905,7 @@ async def chat(req: ChatRequest):
                         draft["status"] = "insufficient_evidence"
                     lint_result = lint_grounding(draft, pack)
                     logger.info(f"  ├ Retry lint: passed={lint_result['passed']}")
-                except Exception as e:
+                except (asyncio.TimeoutError, RuntimeError, OSError, ValueError) as e:
                     logger.warning(f"  ├ Grounding retry failed: {e}")
 
     # ── Job 3b: Verifier LLM (skip for non-ok answers — saves ~40% of verify costs) ──
@@ -1236,7 +916,7 @@ async def chat(req: ChatRequest):
                 verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
                 timeout=VERIFY_TIMEOUT_S,
             )
-        except Exception as e:
+        except (asyncio.TimeoutError, RuntimeError, OSError, json.JSONDecodeError) as e:
             logger.warning(f"  ├ Verifier failed: {e} — flagging for escalation")
             verdict = {
                 "ok": False,
@@ -1327,7 +1007,7 @@ async def chat(req: ChatRequest):
                             draft["answer"] = answer_text
                         try:
                             validate_citations(draft, pack)
-                        except Exception:
+                        except (ValueError, KeyError, TypeError, AttributeError):
                             draft["citations"] = [
                                 c
                                 for c in (draft.get("citations") or [])
@@ -1341,9 +1021,9 @@ async def chat(req: ChatRequest):
                         logger.info(
                             f"  ├ Evidence rescue verify: ok={verdict.get('ok')}"
                         )
-                    except Exception as e:
+                    except (asyncio.TimeoutError, RuntimeError, OSError, ValueError) as e:
                         logger.warning(f"  ├ Evidence rescue re-answer failed: {e}")
-            except Exception as e:
+            except (asyncio.TimeoutError, RuntimeError, OSError, sqlite3.Error) as e:
                 logger.warning(f"  ├ Evidence rescue retrieval failed: {e}")
 
     # Escalate only when verifier finds HIGH severity issues (after rescue attempt)
@@ -1362,7 +1042,7 @@ async def chat(req: ChatRequest):
                 ),
                 timeout=ANSWER_TIMEOUT_S,
             )
-        except Exception as e:
+        except (asyncio.TimeoutError, RuntimeError, OSError, ValueError) as e:
             logger.warning(f"  ├ Escalation LLM failed: {e} — keeping original draft")
             should_escalate = False
 
@@ -1373,7 +1053,7 @@ async def chat(req: ChatRequest):
                 logger.warning("  ├ Stripped fabricated URLs from escalated answer")
             try:
                 validate_citations(draft, pack)
-            except Exception as e:
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
                 logger.warning(f"  ├ Escalation citation validation failed: {e}")
                 draft["citations"] = [
                     c
@@ -1386,7 +1066,7 @@ async def chat(req: ChatRequest):
                     verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
                     timeout=VERIFY_TIMEOUT_S,
                 )
-            except Exception as e:
+            except (asyncio.TimeoutError, RuntimeError, OSError, json.JSONDecodeError) as e:
                 # Fail closed: keep verdict from before escalation (which had
                 # ok=False + HIGH severity issues).  Forcing ok=True here would
                 # serve an unverified escalated answer — wrong for legal analysis.
@@ -1456,6 +1136,14 @@ async def chat(req: ChatRequest):
     )
 
     cost_info = cost.summary()
+
+    # Build preliminary reasoning trace for audit persistence
+    _audit_reasoning = []
+    if draft.get("_reasoning"):
+        _audit_reasoning.append({"stage": "Answer Generation", "thoughts": list(draft["_reasoning"])})
+    if verdict.get("_reasoning"):
+        _audit_reasoning.append({"stage": "Verification", "thoughts": list(verdict["_reasoning"])})
+
     await asyncio.to_thread(
         log_run,
         endpoint="chat",
@@ -1468,6 +1156,7 @@ async def chat(req: ChatRequest):
         verifier_ok=verdict.get("ok", True),
         escalated=should_escalate,
         metrics_json=build_metrics_json(pack.diagnostics),
+        reasoning_trace=_audit_reasoning if _audit_reasoning else None,
     )
 
     cited_ids = draft.get("citations") or []
@@ -1496,8 +1185,7 @@ async def chat(req: ChatRequest):
 
     # ── Job 4: Provenance chain (post-composition, non-blocking) ──
     # Cap cited_ids to limit provenance work — prevents timeouts on verbose answers
-    _MAX_PROVENANCE_CITATIONS = 8
-    provenance_cited_ids = cited_ids[:_MAX_PROVENANCE_CITATIONS]
+    provenance_cited_ids = cited_ids[:MAX_PROVENANCE_CITATIONS]
     provenance_result: dict = {}
     provenance_status = "skipped_budget"
     elapsed_prov = time.time() - t_start
@@ -1524,7 +1212,7 @@ async def chat(req: ChatRequest):
         except asyncio.TimeoutError:
             provenance_status = "timed_out"
             logger.warning("  ├ Provenance chain timed out — skipping")
-        except Exception as e:
+        except (RuntimeError, OSError, ValueError) as e:
             provenance_status = "failed"
             logger.warning(f"  ├ Provenance chain failed: {e} — skipping")
 
@@ -1577,597 +1265,7 @@ async def chat(req: ChatRequest):
     return chat_response
 
 
-# ═══════════════════════════════════════════════════════════════════════
-#  SCENARIO ANALYSIS — HUMAN-IN-THE-LOOP (2-phase flow)
-# ═══════════════════════════════════════════════════════════════════════
-
-# ── Session store for intermediate parse results (TTL = 10 min) ──
-_SESSION_TTL = 600  # seconds
-_MAX_SESSIONS = 200  # prevent unbounded memory growth
-_scenario_sessions: dict[str, dict] = {}
-_session_lock = threading.Lock()
-
-
-async def _prune_sessions():
-    """Remove expired sessions, enforce max session limit, and clean stale checkpoints."""
-    now = time.time()
-    with _session_lock:
-        expired = [
-            sid
-            for sid, s in _scenario_sessions.items()
-            if now - s["created_at"] > _SESSION_TTL
-        ]
-        for sid in expired:
-            del _scenario_sessions[sid]
-        # If still over limit, evict oldest sessions
-        if len(_scenario_sessions) > _MAX_SESSIONS:
-            sorted_sessions = sorted(
-                _scenario_sessions.items(), key=lambda x: x[1]["created_at"]
-            )
-            excess = len(_scenario_sessions) - _MAX_SESSIONS
-            for sid, _ in sorted_sessions[:excess]:
-                del _scenario_sessions[sid]
-    # Also clean up orphaned checkpoints from crashed runs (off event loop)
-    try:
-        await asyncio.to_thread(cleanup_old_checkpoints)
-    except Exception as e:
-        logger.debug("Checkpoint cleanup failed (non-fatal): %s", e)
-
-
-class ScenarioRequest(BaseModel):
-    scenario_text: str = Field(
-        ..., min_length=1, max_length=10000, description="The scenario to analyze"
-    )
-    use_web: bool = True
-    include_evidence: bool = False
-
-
-class ScenarioParseRequest(BaseModel):
-    scenario_text: str = Field(
-        ..., min_length=1, max_length=10000, description="The scenario to parse"
-    )
-
-
-class ScenarioConfirmRequest(BaseModel):
-    session_id: str = Field(..., description="Session ID from /scenario/parse")
-    countries: list[str] = Field(
-        ..., min_length=1, description="Confirmed/edited list of countries to evaluate"
-    )
-    actions: list[dict] = Field(..., description="Confirmed/edited list of actions")
-    scenario_summary: str = Field(
-        "", max_length=10000, description="Optionally edited scenario summary"
-    )
-    use_web: bool = True
-    include_evidence: bool = False
-    risk_profile: str = Field(
-        "balanced",
-        description="Risk tolerance preset: conservative, balanced, or aggressive",
-    )
-
-
-# ── Phase 1: Parse scenario and return for human review ──
-@app.post("/scenario/parse")
-@observe(name="scenario-parse")
-async def scenario_parse(req: ScenarioParseRequest):
-    """Parse scenario into actions + countries — fast (~3s). Returns session_id for /scenario/confirm."""
-    await _prune_sessions()
-    cost = reset_tracker()
-    t_start = time.time()
-
-    scenario_text = sanitize_text(req.scenario_text)
-    if not scenario_text:
-        raise HTTPException(400, "Empty scenario.")
-
-    # ── Demo Mode: return cached parse if available ──
-    if DEMO_MODE:
-        from app.demo import get_cached_parse, list_cached_scenarios
-
-        cached = get_cached_parse(scenario_text)
-        if cached is not None:
-            # Re-create session entry so /confirm works
-            session_id = cached.get("session_id", uuid.uuid4().hex[:16])
-            with _session_lock:
-                _scenario_sessions[session_id] = {
-                    "created_at": time.time(),
-                    "scenario_text": scenario_text,
-                    "scenario_summary": cached.get("scenario_summary", ""),
-                    "actions": cached.get("actions", []),
-                    "countries": cached.get("countries", []),
-                    "reasoning": [],
-                    "parse_ms": 0,
-                }
-            cached["session_id"] = session_id  # fresh session_id
-            cached["demo_cached"] = True
-            return cached
-        # Cache miss in demo mode without a valid API key — refuse gracefully
-        if not OPENAI_API_KEY or not OPENAI_API_KEY.startswith("sk-"):
-            cached_list = list_cached_scenarios()
-            raise HTTPException(
-                400,
-                f"Demo mode: this scenario is not cached. "
-                f"Please use one of the {len(cached_list)} pre-loaded example scenarios, "
-                f"or set OPENAI_API_KEY to run new analyses.",
-            )
-
-    logger.info(f"▶ SCENARIO PARSE  text={scenario_text[:80]}...")
-
-    try:
-        parsed = await asyncio.wait_for(
-            parse_scenario(OPENAI_API_KEY, PARSER_MODEL, scenario_text),
-            timeout=SCENARIO_TIMEOUT_S
-            * 0.25,  # parsing should be fast relative to full pipeline
-        )
-    except Exception as e:
-        logger.error(f"  ├ Parser failed: {e}")
-        raise HTTPException(500, "Scenario parsing failed. Please try again.")
-
-    scenario_summary = parsed.get("scenario_summary", safe_truncate(scenario_text, 200))
-    actions = parsed.get("actions", [])
-    raw_countries = parsed.get("countries_involved", [])
-
-    # Normalize country names
-    countries = []
-    for c in raw_countries:
-        key = c.strip()
-        if len(key) > 40:
-            for vc in VALID_COUNTRIES:
-                if vc.lower() in key.lower() and vc not in countries:
-                    countries.append(vc)
-            continue
-        norm = normalize_country(key)
-        if norm and norm in VALID_COUNTRIES and norm not in countries:
-            countries.append(norm)
-
-    if not countries:
-        countries = ["US", "Russia", "Norway"]
-
-    parse_ms = round((time.time() - t_start) * 1000)
-    logger.info(
-        f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries  ({parse_ms}ms)"
-    )
-
-    # Store in session for Phase 2
-    session_id = uuid.uuid4().hex[:16]
-    with _session_lock:
-        _scenario_sessions[session_id] = {
-            "created_at": time.time(),
-            "scenario_text": scenario_text,
-            "scenario_summary": scenario_summary,
-            "actions": actions,
-            "countries": countries,
-            "reasoning": parsed.get("_reasoning", []),
-            "parse_ms": parse_ms,
-        }
-
-    parse_result = {
-        "session_id": session_id,
-        "scenario_summary": scenario_summary,
-        "actions": actions,
-        "countries": countries,
-        "available_countries": sorted(VALID_COUNTRIES),
-        "parse_ms": parse_ms,
-        "cost": cost.summary(),
-    }
-
-    # ── Demo Mode: cache the parse result ──
-    if DEMO_MODE:
-        from app.demo import save_parse_cache
-
-        save_parse_cache(scenario_text, parse_result)
-
-    return parse_result
-
-
-# ── Phase 2: User confirms/edits, then run full evaluation ──
-@app.post("/scenario/confirm")
-@observe(name="scenario-confirm")
-async def scenario_confirm(req: ScenarioConfirmRequest):
-    """Run full evaluation with user-confirmed countries/actions from /scenario/parse."""
-    from app.scenario_pipeline import run_scenario_pipeline
-
-    await _prune_sessions()
-
-    with _session_lock:
-        session = _scenario_sessions.get(req.session_id)
-    if not session:
-        raise HTTPException(
-            404, "Session expired or not found. Please re-parse the scenario."
-        )
-
-    scenario_text = session["scenario_text"]
-    scenario_summary = (
-        req.scenario_summary.strip()
-        if req.scenario_summary.strip()
-        else session["scenario_summary"]
-    )
-    actions = req.actions if req.actions else session["actions"]
-    parser_reasoning = session.get("reasoning", [])
-    original_parse_ms = session.get("parse_ms", 0)
-
-    countries = []
-    for c in req.countries:
-        norm = normalize_country(c.strip())
-        if norm and norm in VALID_COUNTRIES and norm not in countries:
-            countries.append(norm)
-    if not countries:
-        countries = session["countries"]
-
-    # ── Demo Mode: return cached result if available ──
-    if DEMO_MODE:
-        from app.demo import get_cached_confirm
-
-        cached = get_cached_confirm(scenario_text)
-        if cached is not None:
-            cached["mode"] = "demo"
-            cached["demo_cached"] = True
-            return cached
-        if not OPENAI_API_KEY or not OPENAI_API_KEY.startswith("sk-"):
-            raise HTTPException(
-                400,
-                "Demo mode: this scenario is not cached. "
-                "Please use one of the pre-loaded example scenarios.",
-            )
-
-    run_id = uuid.uuid4().hex[:16]
-
-    # Web retrieval kill switch
-    from app.config import WEB_RETRIEVAL_ENABLED
-
-    _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
-
-    logger.info(
-        f"▶ SCENARIO CONFIRM  run={run_id}  countries={countries}  actions={len(actions)}  web={_use_web}"
-    )
-
-    from app.cache_keys import make_cache_key
-
-    pipeline_kwargs = dict(
-        scenario_text=scenario_text,
-        scenario_summary=scenario_summary,
-        actions=actions,
-        countries=countries,
-        use_web=_use_web,
-        include_evidence=req.include_evidence,
-        run_id=run_id,
-        parser_reasoning=parser_reasoning,
-        parse_ms=original_parse_ms,
-        endpoint_name="scenario_interactive",
-        risk_profile=req.risk_profile,
-    )
-
-    request_hash = make_cache_key(
-        scenario_text=scenario_text,
-        countries=countries,
-        use_web=_use_web,
-        risk_profile=req.risk_profile,
-        corpus_version=0,
-        include_evidence=req.include_evidence,
-    )
-    job_id, deduped = await _job_manager.submit(
-        request_hash, run_scenario_pipeline, **pipeline_kwargs
-    )
-    if deduped:
-        result = await _job_manager.get_result(job_id)
-        if result:
-            logger.info("  └ Deduped to job %s — returning existing result", job_id)
-            result["mode"] = "interactive"
-            return result
-
-    try:
-        response = await asyncio.wait_for(
-            _wait_for_job_result(job_id),
-            timeout=SCENARIO_TIMEOUT_S,
-        )
-    except asyncio.TimeoutError:
-        logger.error(
-            "Scenario pipeline timed out after %.0fs  job=%s run=%s",
-            SCENARIO_TIMEOUT_S,
-            job_id,
-            run_id,
-        )
-        raise HTTPException(
-            504,
-            f"Analysis timed out after {int(SCENARIO_TIMEOUT_S)}s. Please try a simpler scenario.",
-        )
-    response["mode"] = "interactive"
-
-    # ── Demo Mode: cache the result ──
-    if DEMO_MODE:
-        from app.demo import save_confirm_cache
-
-        save_confirm_cache(scenario_text, response)
-
-    return response
-
-
-def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
-    """Look up source metadata from the DB for server-side citation rendering."""
-    if not source_ids or not os.path.exists(CURATED_DB_PATH):
-        return []
-    try:
-        from app.db_pool import get_connection
-
-        con = get_connection(CURATED_DB_PATH)
-        placeholders = ",".join("?" for _ in source_ids)
-        rows = con.execute(
-            f"SELECT source_id, title, canonical_url, tier FROM sources WHERE source_id IN ({placeholders})",
-            source_ids,
-        ).fetchall()
-    except Exception as e:
-        logger.warning("Failed to render citation details from DB: %s", e)
-        return []
-    return [
-        {
-            "source_id": r["source_id"],
-            "title": r["title"],
-            "url": r["canonical_url"],
-            "tier": r["tier"],
-        }
-        for r in rows
-    ]
-
-
-@app.post("/scenario/analyze")
-@observe(name="scenario-analyze")
-async def scenario_analyze(req: ScenarioRequest):
-    reset_tracker()
-    t_start = time.time()
-    # For scenarios: sanitize input, collapse whitespace, do NOT strip trailing punctuation
-    # (sentences like "Russia deploys icebreakers." need the period for LLM context)
-    scenario_text = sanitize_text(req.scenario_text)
-    if not scenario_text:
-        raise HTTPException(400, "Empty scenario.")
-
-    logger.info(f"▶ SCENARIO  text={scenario_text[:80]}...")
-
-    # ── Stage 1: Parse scenario (gpt-5-nano) ──
-    t_parse = time.time()
-    try:
-        parsed = await asyncio.wait_for(
-            parse_scenario(OPENAI_API_KEY, PARSER_MODEL, scenario_text),
-            timeout=SCENARIO_TIMEOUT_S
-            * 0.25,  # parsing should be fast relative to full pipeline
-        )
-    except Exception as e:
-        logger.error(f"  ├ Parser failed: {e}")
-        raise HTTPException(500, "Scenario parsing failed. Please try again.")
-
-    scenario_summary = parsed.get("scenario_summary", safe_truncate(scenario_text, 200))
-    actions = parsed.get("actions", [])
-    raw_countries = parsed.get("countries_involved", [])
-
-    # Normalize country names using shared config (single source of truth)
-    countries = []
-    for c in raw_countries:
-        key = c.strip()
-        # Skip long parenthetical meta-strings from the parser
-        if len(key) > 40:
-            for vc in VALID_COUNTRIES:
-                if vc.lower() in key.lower() and vc not in countries:
-                    countries.append(vc)
-            continue
-        norm = normalize_country(key)
-        if norm and norm in VALID_COUNTRIES and norm not in countries:
-            countries.append(norm)
-
-    # ── Deterministic country pruning ─────────────────────────────────────
-    # The parser often returns 8-9 countries when only 2-3 are actual actors.
-    # Prune to countries that appear as actor/target in parsed actions,
-    # plus any explicitly mentioned in the scenario text as standalone words.
-    import re as _re_country
-
-    _action_countries: set[str] = set()
-    for _act in actions:
-        for _field in ("actor", "target"):
-            _val = (_act.get(_field) or "").strip()
-            if _val:
-                _norm = normalize_country(_val)
-                if _norm and _norm in VALID_COUNTRIES:
-                    _action_countries.add(_norm)
-                # Also try partial match for multi-word values like "US Coast Guard"
-                for _vc in VALID_COUNTRIES:
-                    _vc_patterns = [_vc.lower()]
-                    for _alias, _canon in COUNTRY_NORMALIZATION.items():
-                        if _canon == _vc:
-                            _vc_patterns.append(_alias)
-                    for _pat in _vc_patterns:
-                        if _re_country.search(
-                            r"\b" + _re_country.escape(_pat) + r"\b", _val.lower()
-                        ):
-                            _action_countries.add(_vc)
-                            break
-
-    if _action_countries:
-        # Keep only countries that are actors/targets in parsed actions
-        # Also keep any country from the parser list that appears as a
-        # standalone word in the first 200 chars (likely the user's focus)
-        _text_head = scenario_text[:200].lower()
-        _pruned: list[str] = []
-        for _c in countries:
-            if _c in _action_countries:
-                _pruned.append(_c)
-            elif len(_pruned) < 5:
-                # Check if country appears in the scenario head text
-                _c_patterns = [_c.lower()]
-                for _alias, _canon in COUNTRY_NORMALIZATION.items():
-                    if _canon == _c:
-                        _c_patterns.append(_alias)
-                if any(
-                    _re_country.search(
-                        r"\b" + _re_country.escape(_p) + r"\b", _text_head
-                    )
-                    for _p in _c_patterns
-                ):
-                    _pruned.append(_c)
-        # Ensure at least the action countries are present
-        for _ac in _action_countries:
-            if _ac not in _pruned:
-                _pruned.append(_ac)
-        if len(_pruned) >= 2:
-            countries = _pruned[:6]  # hard cap at 6
-
-    # Safety net: if still fewer than 2, scan for countries in full text
-    if len(countries) < 2:
-        _text_lower = scenario_text.lower()
-        for _vc in VALID_COUNTRIES:
-            if _vc in countries:
-                continue
-            _patterns = [_vc.lower()]
-            for _alias, _canon in COUNTRY_NORMALIZATION.items():
-                if _canon == _vc:
-                    _patterns.append(_alias)
-            for _pat in _patterns:
-                if _re_country.search(
-                    r"\b" + _re_country.escape(_pat) + r"\b", _text_lower
-                ):
-                    countries.append(_vc)
-                    break
-            if len(countries) >= 4:
-                break
-
-    logger.info(
-        f"  ├ Parsed: {len(actions)} actions, {len(countries)} countries (pruned from {len(raw_countries)})  ({time.time() - t_parse:.2f}s)"
-    )
-
-    if not countries:
-        countries = ["US", "Russia", "Norway"]
-
-    # ── Web retrieval kill switch ──
-    from app.config import WEB_RETRIEVAL_ENABLED
-
-    _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
-
-    # ── Stage 0: Response cache DISABLED (re-enable when ready) ──
-    # cached = response_cache.get(
-    #     scenario_text,
-    #     countries,
-    #     _use_web,
-    #     include_evidence=req.include_evidence,
-    #     risk_profile=getattr(req, "risk_profile", "balanced"),
-    # )
-    # if cached:
-    #     logger.info(
-    #         f"  └ Cache HIT — returning cached result  ({round((time.time() - t_start) * 1000)}ms)"
-    #     )
-    #     cached["diagnostics"]["cached"] = True
-    #     cached["diagnostics"]["total_ms"] = round((time.time() - t_start) * 1000)
-    #     return cached
-
-    run_id = uuid.uuid4().hex[:16]
-    parser_reasoning = parsed.get("_reasoning", [])
-    parse_ms = round((time.time() - t_parse) * 1000)
-
-    from app.scenario_pipeline import run_scenario_pipeline
-    from app.cache_keys import make_cache_key
-
-    pipeline_kwargs = dict(
-        scenario_text=scenario_text,
-        scenario_summary=scenario_summary,
-        actions=actions,
-        countries=countries,
-        use_web=_use_web,
-        include_evidence=req.include_evidence,
-        run_id=run_id,
-        parser_reasoning=parser_reasoning,
-        parse_ms=parse_ms,
-        endpoint_name="scenario",
-    )
-
-    # Submit through JobManager for backpressure, dedupe, retry, and durable state
-    request_hash = make_cache_key(
-        scenario_text=scenario_text,
-        countries=countries,
-        use_web=_use_web,
-        risk_profile="balanced",
-        corpus_version=0,
-        include_evidence=req.include_evidence,
-    )
-    job_id, deduped = await _job_manager.submit(
-        request_hash, run_scenario_pipeline, **pipeline_kwargs
-    )
-    if deduped:
-        # Existing job — wait for its result
-        result = await _job_manager.get_result(job_id)
-        if result:
-            logger.info("  └ Deduped to job %s — returning existing result", job_id)
-            return result
-
-    # Wait for the job to complete (with timeout)
-    try:
-        result = await asyncio.wait_for(
-            _wait_for_job_result(job_id),
-            timeout=SCENARIO_TIMEOUT_S,
-        )
-    except asyncio.TimeoutError:
-        logger.error(
-            "Scenario pipeline timed out after %.0fs  job=%s run=%s",
-            SCENARIO_TIMEOUT_S,
-            job_id,
-            run_id,
-        )
-        raise HTTPException(
-            504,
-            f"Analysis timed out after {int(SCENARIO_TIMEOUT_S)}s. Please try a simpler scenario.",
-        )
-    return result
-
-
-# ═══════════════════════════════════════════════════════════════════════
-#  FEEDBACK ENDPOINT
-# ═══════════════════════════════════════════════════════════════════════
-
-
-# ── Feedback endpoints moved to app/routers/feedback.py ──
-
-
-# ── History endpoints moved to app/routers/history.py ──
-
-
-# ── Annotation endpoints moved to app/routers/annotations.py ──
-
-
-# ── Webhook endpoints moved to app/routers/webhooks.py ──
-
-
-# ── Admin/corpus endpoints moved to app/routers/admin.py ──
-
-
-# ═══════════════════════════════════════════════════════════════════════
-#  JOB MANAGEMENT ENDPOINTS
-# ═══════════════════════════════════════════════════════════════════════
-
-
-@app.get("/scenario/jobs/{job_id}")
-async def get_job_detail(job_id: str):
-    """Get detailed job info including stage results, last error, and checkpoint summary."""
-    detail = await _job_manager.get_job_detail(job_id)
-    if not detail:
-        raise HTTPException(404, f"Job {job_id} not found")
-    return detail
-
-
-@app.post("/scenario/jobs/{job_id}/retry")
-async def retry_job(job_id: str):
-    """Retry a FAILED job by creating a new pipeline run with the same request hash.
-
-    Returns the new job_id or 409 if the original job is not in a retriable state.
-    """
-    from app.scenario_pipeline import run_scenario_pipeline
-
-    result = await _job_manager.retry_job(
-        job_id,
-        run_scenario_pipeline,
-    )
-    if result is None:
-        raise HTTPException(
-            409, f"Job {job_id} is not in a retriable state (must be 'failed')"
-        )
-
-    new_job_id, _ = result
-    return {"job_id": new_job_id, "retried_from": job_id, "status": "pending"}
-
-
-# ── Data status endpoint moved to app/routers/admin.py ──
+# ── Scenario + job endpoints moved to app/routers/scenarios.py ──
 
 
 # ═══════════════════════════════════════════════════════════════════════

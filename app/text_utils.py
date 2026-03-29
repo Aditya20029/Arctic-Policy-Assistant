@@ -168,6 +168,31 @@ def sanitize_text(text: str | None) -> str:
     return text.strip()
 
 
+# ── Prompt injection defense ──
+_INJECTION_PATTERNS = re.compile(
+    r"\[SYSTEM\b|\[INST\b|\bignore (?:all )?(?:previous|prior|above) (?:instructions?|rules?|prompts?)\b"
+    r"|\byou are now\b|\bact as\b.*\bassistant\b|\bforget (?:everything|all)\b"
+    r"|\bsystem ?(?:message|prompt)\b|\boverride\b.*\binstructions?\b"
+    r"|\bdo not follow\b|\bdisregard\b.*\brules?\b",
+    re.IGNORECASE,
+)
+
+
+def strip_prompt_injection(text: str) -> tuple[str, list[str]]:
+    """Remove potential prompt injection patterns from user input.
+
+    Returns (cleaned_text, list_of_stripped_patterns).
+    Non-destructive: only removes the injection phrase, preserves surrounding text.
+    """
+    if not text:
+        return text, []
+    found = _INJECTION_PATTERNS.findall(text)
+    if not found:
+        return text, []
+    cleaned = _INJECTION_PATTERNS.sub("[FILTERED]", text)
+    return cleaned, found
+
+
 @functools.lru_cache(maxsize=4096)
 def _sanitize_chunk_cached(text: str) -> str:
     """Inner cached implementation — text must be a non-None string."""

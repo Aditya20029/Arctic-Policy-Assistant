@@ -2318,11 +2318,35 @@ async def run_scenario_pipeline(
     if claim_audit_result:
         from app.config import VERIFY_MODEL as _audit_model
 
+        # Build rich audit thoughts: summary + per-claim reasoning
+        _audit_thoughts = []
+        _audit_summary = claim_audit_result.get("audit_summary", "")
+        if _audit_summary:
+            _audit_thoughts.append(f"Summary: {_audit_summary}")
+        # Include per-claim verdicts with reasoning
+        for v in claim_audit_result.get("claim_verdicts", []):
+            _verdict = v.get("verdict", "?")
+            _reason = v.get("reason", "")
+            _idx = v.get("claim_index", "?")
+            if _reason:
+                _audit_thoughts.append(f"[Claim {_idx}] {_verdict}: {_reason}")
+        # Include LLM reasoning trace from audit model
+        _audit_thoughts.extend(claim_audit_result.get("_reasoning", []))
+        # Include numerical/temporal issues
+        for ni in claim_audit_result.get("numerical_issues", []):
+            _audit_thoughts.append(
+                f"[Numerical] {ni.get('type', '?')}: \"{ni.get('context', '')}\" — number '{ni.get('number', '?')}' not found in evidence"
+            )
+        for ti in claim_audit_result.get("temporal_issues", []):
+            _audit_thoughts.append(
+                f"[Temporal] {ti.get('type', '?')}: {ti.get('context', ti.get('claimed_year', ''))}"
+            )
+
         reasoning_trace.append(
             {
                 "stage": "Claim Audit",
                 "model": _audit_model,
-                "thoughts": [claim_audit_result.get("audit_summary", "")],
+                "thoughts": _audit_thoughts if _audit_thoughts else [_audit_summary or "audit completed"],
             }
         )
 
@@ -2638,6 +2662,7 @@ async def run_scenario_pipeline(
         assessments=len(all_assessments),
         violations=n_viols,
         metrics_json=build_metrics_json(pack.diagnostics),
+        reasoning_trace=reasoning_trace,
     )
 
     if include_evidence:

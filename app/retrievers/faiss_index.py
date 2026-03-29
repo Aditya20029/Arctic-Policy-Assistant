@@ -17,7 +17,7 @@ import numpy as np
 
 log = logging.getLogger(__name__)
 
-EMBED_DIM = 1536
+from app.config import EMBED_DIM, FAISS_NPROBE
 
 
 def _blob_to_array(blob: bytes) -> np.ndarray:
@@ -140,7 +140,7 @@ def _load_faiss_index(
             )
             index.train(matrix)
             index.add(matrix)
-            index.nprobe = min(10, nlist)
+            index.nprobe = min(FAISS_NPROBE, nlist)
             log.info(
                 "FAISS IVF index built: %d vectors, dim=%d, nlist=%d, nprobe=%d",
                 n_vectors,

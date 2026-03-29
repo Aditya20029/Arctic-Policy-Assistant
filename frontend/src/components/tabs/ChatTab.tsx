@@ -285,12 +285,13 @@ export default function ChatTab() {
                 onKeyDown={handleKeyDown}
                 placeholder="Ask about Arctic law, maritime regulations, treaties..."
                 rows={1}
+                aria-label="Ask a legal question"
                 className="relative w-full resize-none rounded-xl border border-[var(--border-color)] bg-[var(--surface2)]/50 backdrop-blur-sm px-4 py-2.5 pr-20 text-sm text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 transition-all duration-300"
                 disabled={sending}
               />
               <div className="absolute bottom-2 right-2 flex items-center gap-1 z-10">
                 <label className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[9px] text-[var(--muted)] hover:bg-[var(--surface2)] transition-colors">
-                  <input type="checkbox" checked={useWeb} onChange={(e) => setUseWeb(e.target.checked)} className="hidden" />
+                  <input type="checkbox" checked={useWeb} onChange={(e) => setUseWeb(e.target.checked)} className="hidden" aria-label="Enable web search" />
                   <Globe size={10} className={useWeb ? "text-[var(--accent)]" : "text-[var(--dim)]"} />
                   Web
                 </label>

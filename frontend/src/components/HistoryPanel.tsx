@@ -7,6 +7,7 @@ import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { riskHex } from "@/lib/utils";
 import { fetchHistoryDetail } from "@/lib/api";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 export default function HistoryPanel() {
   const {
@@ -20,6 +21,7 @@ export default function HistoryPanel() {
     setCompareIds: s.setCompareIds, setCompareData: s.setCompareData, setCompareOpen: s.setCompareOpen,
   })));
 
+  const trapRef = useFocusTrap(historyOpen);
   const [compareMode, setCompareMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
 
@@ -66,10 +68,15 @@ export default function HistoryPanel() {
 
           {/* Panel */}
           <motion.aside
+            ref={trapRef as unknown as React.Ref<HTMLElement>}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Analysis history"
+            onKeyDown={(e) => { if (e.key === "Escape") setHistoryOpen(false); }}
             className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-[var(--border-color)] bg-[var(--surface)]"
           >
             {/* Header */}

@@ -300,7 +300,7 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
 
     try:
         hooks = await asyncio.to_thread(list_webhooks)
-    except Exception:
+    except (OSError, RuntimeError):
         return []
 
     matching = [h for h in hooks if h["active"] and event_type in h.get("events", [])]

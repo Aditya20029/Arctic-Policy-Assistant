@@ -265,6 +265,8 @@ export default function EvidenceGraph({
               <svg
                 viewBox="0 0 600 400"
                 className="w-full rounded-lg bg-[var(--bg)]"
+                role="img"
+                aria-label="Evidence relationship graph"
                 style={{ maxHeight: 420, transform: `scale(${zoom})`, transformOrigin: "center", transition: "transform 0.2s" }}
               >
                 {/* Edges */}
