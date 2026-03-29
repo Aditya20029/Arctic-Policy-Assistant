@@ -79,11 +79,11 @@ RISK_PRESETS: dict[str, dict] = {
         "t2": 0.45,
         "label": "Conservative",
         "description": "Flags risk early. Use for high-stakes operations or cautious commanders. Assumes risk when evidence is thin.",
-        "conflict_weight": 1.3,  # Amplify conflict signals
-        "evidence_dampening": {   # Dampen LESS — thin evidence still flags risk
-            "FULL": 1.0,
-            "QUALIFIED": 0.92,
-            "DECLINE": 0.80,
+        "conflict_weight": 1.3,  # Amplify conflict signals — 30% louder
+        "evidence_dampening": {   # Dampen LESS — thin evidence still flags risk ("absence of evidence ≠ evidence of absence")
+            "FULL": 1.0,          # Strong evidence: full score
+            "QUALIFIED": 0.92,    # Partial evidence: only 8% reduction (still treat as near-confirmed risk)
+            "DECLINE": 0.80,      # Insufficient evidence: only 20% reduction (flag risk even without strong backing)
         },
     },
     "balanced": {
@@ -91,23 +91,25 @@ RISK_PRESETS: dict[str, dict] = {
         "t2": 0.55,
         "label": "Balanced",
         "description": "Standard thresholds for routine planning. Balances signal strength with evidence quality.",
-        "conflict_weight": 1.0,
-        "evidence_dampening": {
-            "FULL": 1.0,
-            "QUALIFIED": 0.85,
-            "DECLINE": 0.60,
+        "conflict_weight": 1.0,  # Standard — no amplification or suppression
+        "evidence_dampening": {   # Moderate — balances signal strength with evidence quality
+            "FULL": 1.0,          # Strong evidence: full score
+            "QUALIFIED": 0.85,    # Partial evidence: 15% reduction
+            "DECLINE": 0.60,      # Insufficient evidence: 40% reduction (significant but doesn't zero out)
         },
     },
     "aggressive": {
         "t1": 0.45,
         "t2": 0.65,
         "label": "Aggressive",
-        "description": "Only flags severe risk. Use for permissive operations or high risk-appetite. Requires strong evidence to flag.",
-        "conflict_weight": 0.8,  # Reduce conflict amplification
+        "description": "High false-negative tolerance. Only flags severe risk with strong evidence. "
+                        "Use for permissive operations or when filtering noise to focus on genuinely severe threats. "
+                        "WARNING: may understate emerging disputes or diplomatic escalation with thin evidence.",
+        "conflict_weight": 0.9,  # Mild reduction — 0.8 was too forgiving per reviewer feedback
         "evidence_dampening": {   # Dampen MORE — weak evidence → lower scores
-            "FULL": 1.0,
-            "QUALIFIED": 0.75,
-            "DECLINE": 0.45,
+            "FULL": 1.0,          # Strong evidence: full score (no dampening)
+            "QUALIFIED": 0.75,    # Partial evidence: 25% reduction (dimension has some support but gaps)
+            "DECLINE": 0.45,      # Insufficient evidence: 55% reduction (score based on keywords, not real evidence)
         },
     },
 }
@@ -273,6 +275,26 @@ def apply_thresholds(
         "description": p["description"],
         "t1": default_t1,
         "t2": default_t2,
+    }
+
+    # ── Contested issue badge ──
+    # Persists even when overall decision is GO/green (especially important in aggressive mode).
+    # Detects: conflicts exist, diplomatic/treaty/sovereignty dimensions have signal, or cross-impacts present.
+    _has_conflicts = assessments and any(a.get("verdict") == "CONFLICT" for a in assessments)
+    _disputed_dims = [
+        d for d in base["dimensions"]
+        if d["name"] in ("diplomatic", "treaty", "sovereignty") and d.get("raw_score", d["score"]) > 0.15
+    ]
+    base["contested_issues"] = {
+        "has_contested_issues": bool(_has_conflicts or _disputed_dims),
+        "conflict_count": sum(1 for a in (assessments or []) if a.get("verdict") == "CONFLICT"),
+        "disputed_dimensions": [d["name"] for d in _disputed_dims],
+        "note": (
+            "Active legal/diplomatic dispute detected. Even if overall risk is rated low, "
+            "contested issues require attention and should not be dismissed based on risk score alone."
+            if (_has_conflicts or _disputed_dims)
+            else ""
+        ),
     }
 
     # Top 2 risk drivers (highest scoring dimensions)
