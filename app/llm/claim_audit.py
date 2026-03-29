@@ -766,7 +766,7 @@ async def audit_claims(
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": "medium"},
-            max_output_tokens=4000,
+            max_output_tokens=6000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -803,18 +803,31 @@ async def audit_claims(
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        log.warning(
-            "claim audit: LLM returned malformed JSON, marking audit unavailable"
-        )
-        return {
-            "claim_verdicts": [],
-            "any_unsupported_bluf": False,
-            "audit_summary": "audit unavailable (malformed audit response)",
-            "audit_reliable": False,
-            "audit_error": "malformed_json",
-            "numerical_issues": numerical_issues,
-            "temporal_issues": temporal_issues,
-        }
+        # Attempt repair: truncated JSON often just needs closing brackets
+        _repaired = False
+        for _suffix in ("]}", '"]}'  , '"]}', "}]}", '"}]}'):
+            try:
+                parsed = json.loads(raw + _suffix)
+                _repaired = True
+                log.info("claim audit: repaired truncated JSON with suffix %r", _suffix)
+                break
+            except json.JSONDecodeError:
+                continue
+        if not _repaired:
+            log.warning(
+                "claim audit: LLM returned malformed JSON (%d chars), marking audit unavailable",
+                len(raw) if raw else 0,
+            )
+            return {
+                "claim_verdicts": [],
+                "any_unsupported_bluf": False,
+                "audit_summary": "audit unavailable (malformed audit response)",
+                "audit_reliable": False,
+                "audit_error": "malformed_json",
+                "numerical_issues": numerical_issues,
+                "temporal_issues": temporal_issues,
+                "_reasoning": _audit_reasoning,
+            }
 
     verdicts = parsed.get("claim_verdicts", [])
     audit_summary = parsed.get("audit_summary", "")

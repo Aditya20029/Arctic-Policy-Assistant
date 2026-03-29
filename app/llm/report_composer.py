@@ -1598,14 +1598,19 @@ _FIELD_NAME_TOKENS = frozenset(
 )
 
 
+_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
 def _scrub_internal_tokens(text: str) -> str:
-    """Remove internal assertion IDs, field names, and placeholders from user-facing text."""
+    """Remove internal assertion IDs, field names, placeholders, and control characters from user-facing text."""
     if not text:
         return text
     cleaned = _INTERNAL_TOKEN_RE.sub("", text)
     # Also catch bare field-name tokens not caught by the regex
     for token in _FIELD_NAME_TOKENS:
         cleaned = cleaned.replace(token, "")
+    # Strip control characters (STX, ETX, etc.) that LLMs sometimes emit
+    cleaned = _CONTROL_CHAR_RE.sub("", cleaned)
     # Clean up residual double-spaces and leading/trailing whitespace
     cleaned = re.sub(r"  +", " ", cleaned).strip()
     return cleaned
@@ -1686,6 +1691,16 @@ def _postprocess_report(
         parsed["bluf_sentences"] = [
             _scrub_internal_tokens(str(s)) for s in parsed["bluf_sentences"]
         ]
+
+    # ── Scrub structured array fields (authorities, actions, matrix, impacts) ──
+    for array_field in ("authorities_and_constraints", "recommended_actions", "decision_matrix", "cross_country_impacts"):
+        items = parsed.get(array_field)
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict):
+                    for k, v in item.items():
+                        if isinstance(v, str):
+                            item[k] = _scrub_internal_tokens(v)
 
     parsed["executive_summary"] = _strip_urls(parsed.get("executive_summary", ""))
 
