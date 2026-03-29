@@ -1361,6 +1361,8 @@ async def compose_report(
     evidence_quality: dict | None = None,
     evidence_bundle=None,  # EvidenceBundle | None — evidence-first path
     evidence_pack=None,  # EvidencePack | None — for provenance-verified quotes
+    is_generic_scenario: bool = False,
+    country_inference_reasoning: str = "",
 ) -> dict:
     # Build deterministic summary first (always available, never truncates)
     det_summary = build_deterministic_summary(assessments)
@@ -1408,6 +1410,28 @@ async def compose_report(
         user_text += "\n" + eq_section
     if conflicts_section:
         user_text += "\n" + conflicts_section
+
+    # ── Framework-only mode for generic/abstract scenarios ──
+    if is_generic_scenario:
+        _framework_supplement = (
+            "\n\nFRAMEWORK ANALYSIS MODE (generic scenario — no specific countries named):\n"
+            "The scenario uses abstract actors (e.g., 'Coastal State A', 'a NATO country'). "
+        )
+        if country_inference_reasoning:
+            _framework_supplement += (
+                f"The system inferred these countries based on context: {country_inference_reasoning}\n"
+            )
+        _framework_supplement += (
+            "IMPORTANT ADJUSTMENTS:\n"
+            "- Frame findings as LEGAL FRAMEWORK analysis, not country-specific policy analysis.\n"
+            "- Focus on which UNCLOS articles, treaties, and legal principles apply to this TYPE of dispute.\n"
+            "- In the executive summary, use Template C (Ambiguous/fact-dependent) — emphasize what legal framework governs, what facts are needed, and what changes the answer.\n"
+            "- In authorities_and_constraints, prioritize the general legal framework over country-specific policies.\n"
+            "- Where country-specific objectives were evaluated, note that these are INFERRED actors and the analysis may differ if different countries are involved.\n"
+            "- In key_findings, favor [LAW] and [INFERENCE] tags over [POLICY] since policy analysis requires confirmed actors.\n"
+            "- In legal_caveats, include: 'The identity of the specific states involved is unconfirmed — analysis may change significantly with different actors.'\n"
+        )
+        user_text += _framework_supplement
 
     # Safeguard: truncate input if too large (prevent context window overflow)
     MAX_INPUT_CHARS = 40000  # ~10k tokens, leaves room for system prompt + 8k output

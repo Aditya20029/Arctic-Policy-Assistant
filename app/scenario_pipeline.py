@@ -1684,6 +1684,8 @@ async def run_scenario_pipeline(
                     evidence_quality=pre_evidence_quality,
                     evidence_bundle=ef_bundle,
                     evidence_pack=pack if ef_bundle is not None else None,
+                    is_generic_scenario=kwargs.get("is_generic_scenario", False),
+                    country_inference_reasoning=kwargs.get("country_inference_reasoning", ""),
                 ),
                 timeout=compose_budget_s,
             )

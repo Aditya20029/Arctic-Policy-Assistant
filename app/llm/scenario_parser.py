@@ -87,8 +87,16 @@ PARSER_SCHEMA = {
             "items": {"type": "string"},
             "description": "All countries whose objectives should be evaluated.",
         },
+        "is_generic_scenario": {
+            "type": "boolean",
+            "description": "True if the scenario uses generic/abstract actors (e.g. 'Coastal State A') rather than naming specific countries.",
+        },
+        "country_inference_reasoning": {
+            "type": "string",
+            "description": "When is_generic_scenario=true, explains which real countries were inferred and why based on context clues. Empty string if countries are explicitly named.",
+        },
     },
-    "required": ["scenario_summary", "actions", "countries_involved"],
+    "required": ["scenario_summary", "actions", "countries_involved", "is_generic_scenario", "country_inference_reasoning"],
     "additionalProperties": False,
 }
 
@@ -104,10 +112,18 @@ Given a scenario description, extract:
    - instrument: legal instrument, treaty, or mechanism invoked (e.g. "UNCLOS Art. 234", "Arctic Council", "bilateral agreement") — empty string if none
    - timeframe: temporal context if specified (e.g. "2025", "during summer navigation season") — empty string if unspecified
 3. All countries whose government objectives should be evaluated
+4. Whether this is a generic/abstract scenario (no specific countries named)
+5. If generic: your reasoning for which real Arctic countries best fit the scenario
 
-Include ONLY countries that are direct actors, targets, or whose specific policies are at stake in the scenario.
-Do NOT include countries merely because they are Arctic states or have general Arctic interests.
-A country is relevant only if the scenario describes it taking an action, being affected by an action, or if the user explicitly asks about it.
+COUNTRY IDENTIFICATION RULES:
+- Include ONLY countries that are direct actors, targets, or whose specific policies are at stake.
+- Do NOT include countries merely because they are Arctic states or have general interests.
+- If the scenario uses generic terms like "Coastal State A", "a NATO country", "an Arctic nation", or "two coastal states":
+  - Set is_generic_scenario to true
+  - Identify the most likely REAL Arctic countries based on context clues (location, legal instruments, historical disputes, geographic features)
+  - Explain your reasoning in country_inference_reasoning (e.g., "Continental shelf overlap in Arctic seabed most likely refers to Russia and Norway/Denmark/Canada based on known CLCS submission overlaps")
+  - Still list the inferred countries in countries_involved
+- If the scenario names specific countries, set is_generic_scenario to false and leave country_inference_reasoning empty.
 Return JSON matching the schema.""".strip()
 
 # ── Valid domains (must match PARSER_SCHEMA enum) ───────────────────────────

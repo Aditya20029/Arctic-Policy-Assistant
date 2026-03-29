@@ -238,7 +238,13 @@ async def scenario_parse(req: ScenarioParseRequest):
             "countries": countries,
             "reasoning": parsed.get("_reasoning", []),
             "parse_ms": parse_ms,
+            "is_generic_scenario": parsed.get("is_generic_scenario", False),
+            "country_inference_reasoning": parsed.get("country_inference_reasoning", ""),
         }
+
+    # Surface generic scenario detection and country inference reasoning
+    _is_generic = parsed.get("is_generic_scenario", False)
+    _inference_reasoning = parsed.get("country_inference_reasoning", "")
 
     parse_result = {
         "session_id": session_id,
@@ -246,6 +252,8 @@ async def scenario_parse(req: ScenarioParseRequest):
         "actions": actions,
         "countries": countries,
         "available_countries": sorted(VALID_COUNTRIES),
+        "is_generic_scenario": _is_generic,
+        "country_inference_reasoning": _inference_reasoning if _is_generic else "",
         "parse_ms": parse_ms,
         "cost": cost.summary(),
     }
@@ -335,6 +343,8 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         parse_ms=original_parse_ms,
         endpoint_name="scenario_interactive",
         risk_profile=req.risk_profile,
+        is_generic_scenario=session.get("is_generic_scenario", False),
+        country_inference_reasoning=session.get("country_inference_reasoning", ""),
     )
 
     request_hash = make_cache_key(
@@ -546,6 +556,8 @@ async def scenario_analyze(req: ScenarioRequest):
         parser_reasoning=parser_reasoning,
         parse_ms=parse_ms,
         endpoint_name="scenario",
+        is_generic_scenario=parsed.get("is_generic_scenario", False),
+        country_inference_reasoning=parsed.get("country_inference_reasoning", ""),
     )
 
     # Submit through JobManager for backpressure, dedupe, retry, and durable state
