@@ -2132,7 +2132,14 @@ async def run_scenario_pipeline(
                 timeout=_audit_timeout,
             )
             _ef_groundings_backup = list(claim_groundings)  # preserve EF groundings
-            claim_groundings = _combined.pop("groundings", []) or _ef_groundings_backup
+            _llm_groundings = _combined.pop("groundings", [])
+            # Use LLM groundings only if they contain actual support data;
+            # if all are SKIPPED (LLM truncation), prefer the deterministic EF groundings.
+            _has_real_groundings = any(
+                getattr(g, "support_type", "SKIPPED") not in ("SKIPPED", "")
+                for g in (_llm_groundings or [])
+            )
+            claim_groundings = _llm_groundings if _has_real_groundings else (_ef_groundings_backup or _llm_groundings)
             claim_audit_result = _combined
             if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
                 # Corrective rewrite instead of [CAUTION] flag

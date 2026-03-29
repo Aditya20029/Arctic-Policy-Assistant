@@ -90,11 +90,15 @@ def _extract_claims(report: dict) -> list[str]:
 _NUMERICAL_CLAIM_RE = re.compile(
     # Negative lookbehind/lookahead: skip digits embedded in alphanumeric tokens
     # (hex IDs like W2405592c75, hash fragments, etc.)
-    r"(?<![a-zA-Z0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?)(?![a-zA-Z0-9]{2,})\s*"
+    # Also skip numbers that are part of 4-digit years (lookahead for digit)
+    r"(?<![a-zA-Z0-9])(\d{1,3}(?:,\d{3})*(?:\.\d+)?)(?!\d)(?![a-zA-Z0-9]{2,})\s*"
     r"(%|percent|increase|decrease|growth|decline|million|billion|thousand|"
     r"icebreakers?|vessels?|submarines?|km|miles|nautical miles)?",
     re.IGNORECASE,
 )
+
+# Year pattern — skip standalone 4-digit years (1900-2099) as they're dates not statistics
+_YEAR_SKIP_RE = re.compile(r"\b(19|20)\d{2}\b")
 
 # Numbers that are too generic to validate (article numbers, years, citations, etc.)
 _SKIP_NUMERICAL_CONTEXTS = re.compile(
@@ -130,6 +134,10 @@ def validate_numerical_claims(
         # Skip citation IDs (e.g., [1], [src-001], chk-002)
         surround = report_text[max(0, match.start() - 5) : match.end() + 5]
         if _CITATION_ID_RE.search(surround):
+            continue
+        # Skip numbers that are part of a year (e.g., "192" from "1920")
+        wider = report_text[max(0, match.start() - 1) : match.end() + 2]
+        if _YEAR_SKIP_RE.search(wider):
             continue
 
         # Check if this number appears anywhere in evidence
@@ -528,7 +536,7 @@ async def ground_claims(
                     {"role": "user", "content": user_text},
                 ],
                 reasoning={"effort": "low"},
-                max_output_tokens=3000,
+                max_output_tokens=5000,
                 text={
                     "format": {
                         "type": "json_schema",
