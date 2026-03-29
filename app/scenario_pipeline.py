@@ -2258,6 +2258,7 @@ async def run_scenario_pipeline(
         all_cross_impacts,
         scenario_text=scenario_text,
         actions=actions,
+        risk_preset=kwargs.get("risk_profile", "balanced"),
     )
 
     # ── Items 23 + 25: Calibration eval + Policy graph ──

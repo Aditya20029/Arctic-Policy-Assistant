@@ -47,26 +47,68 @@ class RiskBand(str, Enum):
 
 
 # ── Commander's Intent / Risk Tolerance Presets ──────────────────
-# Each preset defines (t1, t2) thresholds:
-#   score < t1 → GREEN,  t1 ≤ score < t2 → AMBER,  score ≥ t2 → RED
+# Each preset controls THREE aspects of risk analysis:
+#
+# 1. BANDING THRESHOLDS (t1, t2):
+#    score < t1 → GREEN,  t1 ≤ score < t2 → AMBER,  score ≥ t2 → RED
+#
+# 2. CONFLICT AMPLIFIER (conflict_weight):
+#    Multiplier on the conflict-ratio dampener. Higher values amplify
+#    conflict signals — conservative analysts see conflicts as more significant.
+#    Range: 0.8 (aggressive) to 1.3 (conservative). Default: 1.0 (balanced).
+#
+# 3. EVIDENCE DAMPENING POLICY (evidence_dampening):
+#    How much to reduce scores when evidence is weak.
+#    Conservative: dampen LESS (assume risk until proven safe — "absence of
+#    evidence is not evidence of absence").
+#    Aggressive: dampen MORE (only flag risk with strong evidence backing).
+#
+# WHEN TO USE EACH PRESET:
+#   Conservative — Use when advising a cautious commander, during crisis
+#     escalation, for high-stakes operations (FONOP, enforcement), or when
+#     consequences of underestimating risk are severe. Flags more amber/red.
+#   Balanced — Standard for routine strategic planning, policy analysis,
+#     and most capstone evaluation scenarios. Default.
+#   Aggressive — Use for permissive operations, when commander has high
+#     risk appetite, or when filtering noise to focus on genuinely severe
+#     threats. Fewer amber/red flags, higher bar for concern.
+#
 RISK_PRESETS: dict[str, dict] = {
     "conservative": {
         "t1": 0.25,
         "t2": 0.45,
         "label": "Conservative",
-        "description": "Lower thresholds — flags risk early.",
+        "description": "Flags risk early. Use for high-stakes operations or cautious commanders. Assumes risk when evidence is thin.",
+        "conflict_weight": 1.3,  # Amplify conflict signals
+        "evidence_dampening": {   # Dampen LESS — thin evidence still flags risk
+            "FULL": 1.0,
+            "QUALIFIED": 0.92,
+            "DECLINE": 0.80,
+        },
     },
     "balanced": {
         "t1": 0.35,
         "t2": 0.55,
         "label": "Balanced",
-        "description": "Standard thresholds for routine planning.",
+        "description": "Standard thresholds for routine planning. Balances signal strength with evidence quality.",
+        "conflict_weight": 1.0,
+        "evidence_dampening": {
+            "FULL": 1.0,
+            "QUALIFIED": 0.85,
+            "DECLINE": 0.60,
+        },
     },
     "aggressive": {
         "t1": 0.45,
         "t2": 0.65,
         "label": "Aggressive",
-        "description": "Higher tolerance — only flags severe risk.",
+        "description": "Only flags severe risk. Use for permissive operations or high risk-appetite. Requires strong evidence to flag.",
+        "conflict_weight": 0.8,  # Reduce conflict amplification
+        "evidence_dampening": {   # Dampen MORE — weak evidence → lower scores
+            "FULL": 1.0,
+            "QUALIFIED": 0.75,
+            "DECLINE": 0.45,
+        },
     },
 }
 
@@ -140,6 +182,9 @@ def apply_thresholds(
     p = RISK_PRESETS.get(preset, RISK_PRESETS["balanced"])
     default_t1, default_t2 = p["t1"], p["t2"]
 
+    # Use preset-specific evidence dampening (not static _EVIDENCE_DAMPENERS)
+    _preset_dampeners = p.get("evidence_dampening", _EVIDENCE_DAMPENERS)
+
     # Compute per-dimension evidence profiles if assessments provided
     dim_evidence: dict[str, dict] | None = None
     if assessments is not None:
@@ -152,11 +197,11 @@ def apply_thresholds(
         name = dim_dict["name"]
         raw_score = dim_dict["score"]
 
-        # ── Evidence-aware dampening ──
+        # ── Evidence-aware dampening (preset-sensitive) ──
         if dim_evidence and name in dim_evidence:
             ev = dim_evidence[name]
             sufficiency = ev["sufficiency_state"]
-            dampener = _EVIDENCE_DAMPENERS.get(sufficiency, 1.0)
+            dampener = _preset_dampeners.get(sufficiency, 1.0)
             dampened_score = round(raw_score * dampener, 3)
 
             dim_dict["evidence_sufficiency"] = sufficiency
@@ -889,6 +934,7 @@ def compute_risk(
     cross_country_impacts: list[dict],
     scenario_text: str = "",
     actions: list[dict] | None = None,
+    risk_preset: str = "balanced",
 ) -> RiskProfile:
     """
     Compute structured risk profile from assessments and cross-country impacts.
@@ -931,17 +977,22 @@ def compute_risk(
     # user-authored descriptions from inflating risk scores via keyword matching.
     risk_text = " ".join([conflict_risk_text, uncertain_risk_text])
 
+    # ── Preset-sensitive conflict amplification ──
+    _preset = RISK_PRESETS.get(risk_preset, RISK_PRESETS["balanced"])
+    _conflict_weight = _preset.get("conflict_weight", 1.0)
+
     # De-escalation signal: high satisfied count relative to conflicts
     # Use a floor of 0.3 so that scenarios with only keyword signal (no assessments)
     # still register risk, while conflicts amplify toward 1.0.
+    # conflict_weight from preset amplifies (conservative=1.3) or reduces (aggressive=0.8) the signal.
     total_assessed = len(conflicts) + len(satisfied)
     if total_assessed == 0:
-        # No assessments — risk should be low (no evidence of conflict)
         conflict_dampener = 0.3
     else:
         conflict_ratio = len(conflicts) / total_assessed
-        # Floor of 0.3 (pure satisfied) up to 1.0 (all conflicts)
-        conflict_dampener = 0.3 + 0.7 * conflict_ratio
+        # Apply preset weight to conflict signal
+        weighted_ratio = min(1.0, conflict_ratio * _conflict_weight)
+        conflict_dampener = 0.3 + 0.7 * weighted_ratio
 
     # Average confidence of conflicts (0 if none) — used to calibrate structural boost
     avg_conflict_conf = (
