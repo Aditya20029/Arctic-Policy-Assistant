@@ -980,9 +980,19 @@ def compute_risk(
             parts.append(f"+{cb:.2f} from contradiction signals")
         return "; ".join(parts)
 
-    # 1. Sovereignty
+    # Enforcement-action detection (reused across sovereignty/treaty/diplomatic)
+    _enforcement_re = re.compile(
+        r"\b(?:detain|detention|seize|seizure|arrest|boarding|intercept|"
+        r"protest|note.verbale|diplomatic protest|expel|sanction|retaliat)",
+        re.IGNORECASE,
+    )
+    _combined_for_enforcement = risk_text + " " + scenario_text
+    _n_enforcement_hits = len(_enforcement_re.findall(_combined_for_enforcement))
+    _base_enforcement_boost = min(0.15, 0.05 * _n_enforcement_hits)
+
+    # 1. Sovereignty — enforcement actions are sovereignty assertions
     sov_struct = _get_structured_boost("sovereignty")
-    sov = _score(_SOVEREIGNTY_KW, risk_text, extra_boost=sov_struct)
+    sov = _score(_SOVEREIGNTY_KW, risk_text, extra_boost=sov_struct + _base_enforcement_boost * 0.5)
     dims.append(
         RiskDimension(
             name="sovereignty",
@@ -997,9 +1007,13 @@ def compute_risk(
         )
     )
 
-    # 2. Treaty
+    # 2. Treaty — boosted when scenario involves treaty disputes + enforcement
     treaty_struct = _get_structured_boost("treaty")
-    treaty = _score(_TREATY_KW, risk_text, extra_boost=treaty_struct)
+    _lower_scenario = scenario_text.lower()
+    _treaty_enforcement_boost = 0.0
+    if any(t in _lower_scenario for t in ("treaty", "convention", "svalbard")) and _n_enforcement_hits > 0:
+        _treaty_enforcement_boost = 0.10
+    treaty = _score(_TREATY_KW, risk_text, extra_boost=treaty_struct + _treaty_enforcement_boost)
     dims.append(
         RiskDimension(
             name="treaty",
@@ -1056,10 +1070,24 @@ def compute_risk(
     # 6. Diplomatic — additionally boosted by cross-country tension count + structured signals
     cross_boost = min(0.30, 0.10 * n_cross)  # cap cross-country boost at +0.30
     dip_struct = _get_structured_boost("diplomatic")
-    dip = _score(_DIPLOMATIC_KW, risk_text, extra_boost=cross_boost + dip_struct)
+
+    # Enforcement escalation for diplomatic dimension (reuses _base_enforcement_boost from above)
+    _treaty_dispute_boost = 0.0
+    _lower_combined = (risk_text + " " + scenario_text).lower()
+    if any(t in _lower_combined for t in ("treaty", "convention", "svalbard", "unclos")) and \
+       any(d in _lower_combined for d in ("dispute", "contested", "violat", "protest", "challenge")):
+        _treaty_dispute_boost = 0.08
+
+    dip = _score(
+        _DIPLOMATIC_KW,
+        risk_text,
+        extra_boost=cross_boost + dip_struct + _base_enforcement_boost + _treaty_dispute_boost,
+    )
     cross_note = f"{n_cross} cross-country tension(s) detected." if n_cross else ""
     dip_extra = _struct_note("diplomatic")
-    dip_note = "; ".join(filter(None, [cross_note, dip_extra]))
+    _enforcement_note = f"+{_base_enforcement_boost:.2f} enforcement escalation" if _base_enforcement_boost > 0 else ""
+    _treaty_note = f"+{_treaty_dispute_boost:.2f} treaty-dispute sensitivity" if _treaty_dispute_boost > 0 else ""
+    dip_note = "; ".join(filter(None, [cross_note, dip_extra, _enforcement_note, _treaty_note]))
     dims.append(
         RiskDimension(
             name="diplomatic",

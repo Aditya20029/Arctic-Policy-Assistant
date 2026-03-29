@@ -37,7 +37,7 @@ _VERBATIM_QUOTE_RE = re.compile(r'"([^"]{2,})"')  # double-quoted snippet
 _SOURCE_CITE_RE = re.compile(
     r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]"
 )  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
-_FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.IGNORECASE)
+_FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
 _LAW_MAX_SNIPPET_WORDS = (
     30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)

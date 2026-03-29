@@ -2501,7 +2501,14 @@ async def run_scenario_pipeline(
         "bluf_sentences": report.get("bluf_sentences", []),
         "executive_summary": report.get("executive_summary", ""),
         "authorities_and_constraints": report.get("authorities_and_constraints", []),
-        "recommended_actions": report.get("recommended_actions", []),
+        "recommended_actions": [
+            r for r in report.get("recommended_actions", [])
+            if r.get("confidence_flag", "supported") == "supported"
+        ],
+        "contingency_actions": [
+            r for r in report.get("recommended_actions", [])
+            if r.get("confidence_flag", "supported") != "supported"
+        ],
         "key_findings": report.get("key_findings", []),
         "decision_matrix": report.get("decision_matrix", []),
         "legal_caveats": report.get("legal_caveats", []),

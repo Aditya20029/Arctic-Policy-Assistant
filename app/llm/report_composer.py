@@ -281,10 +281,12 @@ If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
 Each finding MUST begin with exactly one tag:
 - [LAW] — states a legal rule, permission, prohibition, or jurisdictional conclusion backed by a LAW-eligible assertion. Cite with [source_id]. A verbatim quote (<= 20 words) strengthens the finding but a paraphrase with [source_id] is sufficient.
 - [POLICY] — supported by official strategy or doctrine.
-- [FACT] — verifiable factual claim grounded in evidence.
+- [FACT] — verifiable factual claim grounded in evidence. Must cite a source.
+- [PREMISE] — a factual claim that comes from the scenario description itself, NOT from retrieved evidence. Use this when restating what the scenario says happened (e.g., "Norway detained a vessel"). Do NOT use [FACT] for scenario premises — [FACT] requires independent evidence.
 - [INFERENCE] — analytical conclusion drawn from multiple sources.
 - [GAP] — evidence gap or unresolved question.
 IMPORTANT: When treaty/statute text IS in the evidence, you MUST use [LAW] — do not default to [FACT] or [INFERENCE] for legal propositions that have LAW-eligible backing.
+IMPORTANT: Do NOT use [FACT] for claims that merely restate what the scenario describes. The scenario is the user's hypothesis, not verified evidence. Use [PREMISE] instead.
 
 legal_caveats:
 3-4 unresolved questions. Each is ONE sentence with this structure:
@@ -1107,7 +1109,7 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
     """
     issues: list[str] = []
     findings = plan.get("structured_findings", [])
-    _ALLOWED_LABELS = {"LAW", "POLICY", "FACT", "INFERENCE", "GAP"}
+    _ALLOWED_LABELS = {"LAW", "POLICY", "FACT", "PREMISE", "INFERENCE", "GAP"}
 
     # Check 1: minimum findings
     if len(findings) < 3:
@@ -1616,7 +1618,7 @@ def _scrub_internal_tokens(text: str) -> str:
     return cleaned
 
 
-_TAG_PREFIX_RE = re.compile(r"^\[(?:LAW|POLICY|FACT|INFERENCE|GAP)\]\s*", re.I)
+_TAG_PREFIX_RE = re.compile(r"^\[(?:LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*", re.I)
 
 
 def _sync_finding_tags(parsed: dict) -> int:

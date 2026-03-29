@@ -89,6 +89,30 @@ _ANALYTICAL_PROSE_RE = re.compile(
     r"Against the backdrop of)\b",
     re.IGNORECASE,
 )
+# Commentary/narrative fragments that describe disputes or observations
+# but are NOT actionable policy objectives. These slip past _ANALYTICAL_PROSE_RE
+# because they contain policy verbs ("claim", "argue") but are really
+# descriptive statements about what actors believe, not what they intend to do.
+_COMMENTARY_FRAGMENT_RE = re.compile(
+    r"^(?:"
+    # "X argues/claims/maintains/contends that..." patterns
+    r"(?:Most|Many|Some|Several|Other|All)\s+(?:treaty partners?|countries|states?|parties?|nations?|experts?|scholars?|commentators?)\s+(?:claim|argue|maintain|contend|assert|believe|suggest|note|say|stated|have claimed|have argued)"
+    r"|(?:Norway|Russia|US|China|Denmark|Canada|Sweden|Finland|Iceland)\s+(?:argues?|claims?|maintains?|contends?|asserts?|views?)\s+that"
+    # "A White Paper/report/study says..." patterns
+    r"|A\s+(?:Norwegian|Russian|American|recent|new)\s+(?:White Paper|report|study|analysis|paper|review|assessment)\s+(?:from|of|on|by|says|states|notes|finds)"
+    # "We have read/heard/seen about..." patterns
+    r"|We\s+have\s+(?:read|heard|seen|learned|noted)\s+about"
+    # "Echoing these fears/concerns..." patterns
+    r"|Echoing\s+(?:these|those|such|similar)\s+(?:fears|concerns|worries|views)"
+    # "It is often described as..." patterns
+    r"|It\s+is\s+(?:often|sometimes|frequently|commonly|widely|generally)\s+(?:described|considered|regarded|seen|viewed|characterized)"
+    # Historical observation patterns
+    r"|(?:Historically|Traditionally|In the past|For decades|Since)\s*,?\s+(?:the|this|these|there)"
+    # "X has/have been Y" passive observation patterns
+    r"|There\s+(?:has been|have been|is|are|was|were)\s+(?:a |an |much |considerable |significant |growing )?(?:debate|dispute|disagreement|controversy|discussion|tension|concern)"
+    r")",
+    re.IGNORECASE,
+)
 _ARTICLE_TITLE_RE = re.compile(
     r"^(?:Dire Straits|Options and Challenges|Abstract\s|"
     r".*?\bAbstract\b\s+(?:Against|This|In|The)|"
@@ -186,6 +210,8 @@ def _is_low_quality_objective(text: str) -> bool:
     if _MULTI_CITATION_RE.search(stripped):
         return True
     if _ANALYTICAL_PROSE_RE.match(stripped):
+        return True
+    if _COMMENTARY_FRAGMENT_RE.match(stripped):
         return True
     if _ARTICLE_TITLE_RE.match(stripped):
         return True
