@@ -487,6 +487,35 @@ async def retrieve_scenario_evidence(
                     "anchor_chunk_ids", []
                 )
 
+    # ── Domain-aware content enrichment: fetch known high-value URLs ──
+    # When the scenario involves thin-coverage domains (sanctions, economic)
+    # and Exa budget remains, use get_contents() on curated reference URLs
+    # to pull authoritative full text that search alone might miss.
+    if use_web and not _web_gated_out and get_web_api_key():
+        from app.retrievers.exa_web import exa_call_budget, exa_circuit_open
+        from app.pipeline.content_enrichment import enrich_from_known_urls
+
+        _budget_left = exa_call_budget.get()
+        if _budget_left >= 1 and not exa_circuit_open.get():
+            try:
+                enrichment_pack = await asyncio.wait_for(
+                    enrich_from_known_urls(
+                        scenario_summary,
+                        countries,
+                        get_web_api_key(),
+                        existing_source_ids={s.source_id for s in pack.sources},
+                        max_calls=min(_budget_left, 2),
+                    ),
+                    timeout=15.0,
+                )
+                if enrichment_pack and enrichment_pack.chunks:
+                    pack = merge_packs(pack, enrichment_pack)
+                    logger.info(
+                        f"  ├ Content enrichment: {len(enrichment_pack.chunks)} chunks from {len(enrichment_pack.sources)} known URLs"
+                    )
+            except Exception as e:
+                logger.info(f"  ├ Content enrichment: skipped ({type(e).__name__}: {e})")
+
     # ── Attach web policy diagnostics + Exa spend telemetry to pack ──
     if use_web:
         from app.retrievers.exa_web import exa_call_budget, exa_circuit_open

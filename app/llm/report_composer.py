@@ -217,13 +217,12 @@ BREVITY TARGET: The entire report should read like a sharp human edited it. If a
 STRUCTURE:
 
 bluf (Bottom Line Up Front):
-EXACTLY 3 sentences. Not 2, not 4 — always 3. Structure:
-1. What happened and the core legal question it raises (one sentence).
+EXACTLY 3 sentences. Not 2, not 4 — always 3. Default structure (see QUERY TYPE ADAPTATION below for overrides):
+1. What the scenario describes and the core legal question it raises (one sentence). Frame scenario facts as premises, not confirmed events — use "In this scenario, ..." rather than stating scenario actions as verified facts.
 2. The provisional legal assessment — which side's position is stronger and why, stated conditionally if key facts are missing (one sentence).
-3. What the commander should do now — a concrete, actionable directive derived from the key findings (e.g., "Monitor and document...", "Coordinate with...", "Avoid... until...") (one sentence).
+3. What the commander should do now OR what is unknown/unresolved (see QUERY TYPE ADAPTATION below for which to use).
 DO NOT cram in diplomatic risk, operational constraints, recommended posture, AND legal triggers. Pick the essentials only.
-ECHO THE SCENARIO'S OWN TERMS: If the scenario uses phrases like "freedom of navigation", "sovereign transit rights", "continental shelf claim", use those exact phrases in the BLUF rather than substituting synonyms. This ensures the BLUF speaks the same language as the scenario.
-The third sentence MUST be an action directive grounded in the evidence — it must follow logically from the legal/policy findings above it. Do NOT generate operational directives that go beyond what the evidence supports. If the evidence only supports monitoring, say "monitor"; do not add prosecution, enforcement, or escalation steps without evidence backing.
+ECHO THE SCENARIO'S OWN TERMS: If the scenario uses phrases like "freedom of navigation", "sovereign transit rights", "continental shelf claim", use those exact phrases in the BLUF rather than substituting synonyms.
 
 executive_summary:
 Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
@@ -275,7 +274,7 @@ decision_matrix:
 
 key_findings:
 5-7 findings. Each is ONE sentence. You MUST produce at least 5.
-Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [FACT] or [GAP].
+Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [FACT]. Only include a [GAP] finding if the gap is critical to the legal question and would change the analysis outcome.
 If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
 
 Each finding MUST begin with exactly one tag:
@@ -365,10 +364,10 @@ def _build_compact_report_input(
     # Top-tier (official_primary) chunks get more text to enable verbatim [LAW] snippets
     if evidence_chunks:
         parts.append("KEY EVIDENCE (cite using [source_id/chunk_id] format):")
-        for c in evidence_chunks[:20]:
+        for c in evidence_chunks[:30]:
             persp = c.get("source_perspective", "unknown")
             # Give official_primary chunks more context for verbatim snippet extraction
-            trunc_limit = 1000 if persp == "official_primary" else 600
+            trunc_limit = 1200 if persp == "official_primary" else 900
             text = safe_truncate(sanitize_text(c.get("text", "")), trunc_limit)
             if text:
                 sid = c.get("source_id", "?")
@@ -516,7 +515,9 @@ def _build_fairness_section(fairness_report) -> str:
     return "\n".join(parts)
 
 
-def _build_evidence_quality_section(evidence_quality: dict | None) -> str:
+def _build_evidence_quality_section(
+    evidence_quality: dict | None,
+) -> str:
     """Build a compact evidence quality summary so the composer can hedge appropriately."""
     if not evidence_quality:
         return ""
@@ -533,6 +534,97 @@ def _build_evidence_quality_section(evidence_quality: dict | None) -> str:
         parts.append(
             "  WARNING: No primary legal authority found. Hedge legal claims accordingly."
         )
+    parts.append("")
+    return "\n".join(parts)
+
+
+def _build_query_type_section(
+    query_type: str | None,
+    intent: str | None,
+    use_evidence_first: bool = False,
+    evidence_quality: dict | None = None,
+) -> str:
+    """Build query-type-specific composition guidance.
+
+    Adapts BLUF structure, finding labels, hedging language, and sentence 3
+    strategy based on the detected query type and intent.
+    """
+    qt = (query_type or "").lower().strip()
+    intent_val = (intent or "").upper().strip()
+
+    # Determine evidence strength for sentence 3 decision
+    has_primary = (evidence_quality or {}).get("primary_authority_present", False)
+    mix = (evidence_quality or {}).get("authority_mix", {})
+    tier1a_count = mix.get("tier1a", 0)
+    strong_evidence = has_primary and tier1a_count >= 2
+
+    parts = ["QUERY TYPE ADAPTATION:"]
+
+    if qt == "legal_provision" or intent_val == "LEGAL_INTERPRETATION":
+        parts.append("  Query type: LEGAL INTERPRETATION")
+        parts.append("  BLUF sentence 1: State the legal question raised by the scenario. Use 'In this scenario...' framing for scenario facts. Lead with the treaty/statute at issue.")
+        parts.append("  BLUF sentence 2: State which legal position is stronger and cite the specific article/provision. Use conditional language if key jurisdictional facts are missing.")
+        if strong_evidence and use_evidence_first:
+            parts.append("  BLUF sentence 3: Concrete action directive derived from the legal analysis (e.g., 'Invoke Article X to...'). Only if the legal conclusion is well-grounded.")
+        else:
+            parts.append("  BLUF sentence 3: State the critical unresolved legal question (e.g., 'Whether [treaty] applies depends on [fact], which is unresolved').")
+        parts.append("  Key findings priority: [LAW] > [POLICY] > [FACT] > [INFERENCE]. Legal queries MUST lead with [LAW] findings.")
+        parts.append("  Hedging: Use 'Under [treaty], [country] is likely/potentially obligated to...' — hedge on jurisdiction, not on the law itself.")
+        parts.append("  Assertions: Favor direct treaty text quotes over analytical inferences.")
+
+    elif qt == "comparison" or intent_val == "POLICY_COMPARISON":
+        parts.append("  Query type: POLICY COMPARISON")
+        parts.append("  BLUF sentence 1: Name both countries/sides and the core tension between their positions. Use 'In this scenario...' for hypothetical actions.")
+        parts.append("  BLUF sentence 2: Which side's position is stronger under applicable law and why. Note where positions are genuinely contested.")
+        parts.append("  BLUF sentence 3: The key divergence point that a planner needs to monitor — what makes this dispute tractable or intractable.")
+        parts.append("  Key findings priority: Balance [LAW] and [POLICY] findings across BOTH countries. Do not let one country dominate.")
+        parts.append("  Hedging: Use 'According to [Country A]... According to [Country B]...' — make attribution explicit.")
+        parts.append("  Assertions: Present each country's position with its strongest supporting evidence before comparing.")
+
+    elif intent_val == "POLICY_POSITION":
+        parts.append("  Query type: POLICY POSITION")
+        parts.append("  BLUF sentence 1: State the scenario action and which country's policy it implicates. Frame scenario actions as premises.")
+        parts.append("  BLUF sentence 2: How the country's official policy addresses this type of situation, citing the specific policy document.")
+        if strong_evidence:
+            parts.append("  BLUF sentence 3: Recommended posture based on the policy analysis — what the policy implies for next steps.")
+        else:
+            parts.append("  BLUF sentence 3: What remains unclear about the country's policy position on this specific issue.")
+        parts.append("  Key findings priority: [POLICY] > [LAW] > [FACT]. Policy queries must cite nation-authored sources.")
+        parts.append("  Hedging: Use '[Country]'s official policy emphasizes...' only when citing nation-authored sources. Use 'analysts assess...' for secondary sources.")
+        parts.append("  Assertions: Prefer nation-authored policy documents over third-party analysis.")
+
+    elif qt == "factual":
+        parts.append("  Query type: FACTUAL INQUIRY")
+        parts.append("  BLUF sentence 1: State the scenario and the factual question it raises. Frame scenario specifics as premises.")
+        parts.append("  BLUF sentence 2: The best available factual answer from the evidence, with confidence level.")
+        parts.append("  BLUF sentence 3: What data gaps remain — what would need to be confirmed and how.")
+        parts.append("  Key findings priority: [FACT] > [LAW] > [POLICY] > [INFERENCE]. Minimize inferences for factual queries.")
+        parts.append("  Hedging: Use 'Available evidence indicates...' for confirmed facts. Use 'No authoritative data confirms...' for gaps.")
+        parts.append("  Assertions: Prefer concrete, quantifiable data over discursive analysis.")
+
+    elif intent_val == "OPERATIONAL_ASSESSMENT":
+        parts.append("  Query type: OPERATIONAL ASSESSMENT")
+        parts.append("  BLUF sentence 1: State the scenario and the operational/strategic question. Frame as premise.")
+        parts.append("  BLUF sentence 2: The assessed risk level and primary drivers, grounded in evidence.")
+        if strong_evidence:
+            parts.append("  BLUF sentence 3: Concrete operational recommendation — monitor, escalate, or act — matched to the risk level.")
+        else:
+            parts.append("  BLUF sentence 3: What intelligence gaps must be filled before an operational decision can be made.")
+        parts.append("  Key findings priority: [FACT] > [INFERENCE] > [POLICY] > [LAW]. Operational queries need facts and risk assessments.")
+        parts.append("  Hedging: Use 'Assessment suggests...' and 'Risk indicators point to...' — acknowledge uncertainty in operational context.")
+        parts.append("  Assertions: Favor evidence about capabilities, intentions, and precedents.")
+
+    else:  # analytical / general_analysis / unknown
+        parts.append("  Query type: GENERAL ANALYSIS")
+        parts.append("  BLUF sentence 1: State the scenario and the analytical question. Frame scenario actions as premises.")
+        parts.append("  BLUF sentence 2: The provisional assessment based on available evidence.")
+        if strong_evidence and use_evidence_first:
+            parts.append("  BLUF sentence 3: Recommended next step or action, grounded in the analysis.")
+        else:
+            parts.append("  BLUF sentence 3: The most important uncertainty or gap that limits the analysis.")
+        parts.append("  Key findings priority: Mix all label types as appropriate to the question.")
+        parts.append("  Hedging: Standard hedging based on evidence strength.")
+
     parts.append("")
     return "\n".join(parts)
 
@@ -599,7 +691,7 @@ def _build_evidence_first_input(
         lines = [
             f"[{ea.assertion_id}] ({labels_str}, {ea.best_authority_sub_tier}, {ea.support_type}, conf={ea.confidence:.2f})"
         ]
-        lines.append(f'  "{safe_truncate(ea.assertion_text, 300)}"')
+        lines.append(f'  "{safe_truncate(ea.assertion_text, 400)}"')
         source_ids = sorted({s["source_id"] for s in ea.evidence_spans})
         lines.append(f"  Sources: {', '.join(f'[{sid}]' for sid in source_ids)}")
         lines.append(f"  Mode: {ea.assertion_mode} | Topic: {ea.topic_cluster}")
@@ -670,7 +762,7 @@ def _build_evidence_first_input(
         parts.append("")
 
     if evidence_bundle.gap_topics:
-        parts.append("GAP TOPICS (emit [GAP] findings for these):")
+        parts.append("GAP TOPICS (include a [GAP] finding ONLY if the gap is critical to the legal question — do NOT emit a [GAP] for every topic listed):")
         for gt in evidence_bundle.gap_topics:
             parts.append(f"  - {gt}")
         parts.append("")
@@ -907,8 +999,9 @@ BLUF STRUCTURE (CRITICAL):
 BLUF SENTENCE STRUCTURE:
 1. The core legal situation (what legal instruments/rights are at stake).
 2. The key unresolved legal question or conflict between the parties.
-3. A concrete recommended posture or action for the commander (e.g., "Monitor and document...", "Seek legal clarification on...", "Avoid X until Y is confirmed...").
-The third sentence MUST be actionable — tell the commander what to do or watch for.
+3. Sentence 3 must describe what is UNKNOWN or UNRESOLVED, not what the answer is. Frame as: 'The resolution depends on [specific factual/legal determination not yet made]' or 'Further clarification is needed on [X] before [Y] can be determined.' Do NOT state a presumptive legal posture or recommend treating the situation as resolved in either direction.
+IMPORTANT: Sentence 1 describes the scenario AS GIVEN (premise). Use framing like "In this scenario..." or "As described..." — do NOT state scenario facts as independently verified unless evidence corroborates them.
+Sentence 3 MUST be ONE short sentence (under 40 words). Do NOT list multiple actions separated by commas or semicolons. Pick the single most important unresolved determination.
 
 BLUF GENERATION ORDER:
 1. Generate key_findings and structured_findings FIRST.
@@ -942,8 +1035,12 @@ TAG DISCIPLINE (overrides base rules for evidence-first path):
 - [FACT]: Verifiable claim grounded in evidence. Not a legal conclusion or policy position.
 - [INFERENCE]: Analytical reasoning across sources. Must be framed as analytical
   ("analysis suggests", "evidence indicates"), not as established fact.
-- [GAP]: Insufficient or absent evidence. evidence_ids may be empty.
+- [GAP]: Critical evidence gap that would change the legal analysis if filled.
+  Only use [GAP] when the missing evidence is essential to the core legal question.
+  Do NOT emit [GAP] for every area where evidence is thin — focus on what matters.
+  evidence_ids may be empty.
 - ESCALATION FORBIDDEN: Never tag stronger than evidence supports.
+- TREATY TEXT IS LAW: When a finding quotes or closely paraphrases UNCLOS treaty text (Articles, Sections, Parts) or any other treaty/convention provision, it MUST be tagged [LAW], not [POLICY] or [FACT]. Treaty provisions are law, not policy.
 
 WARRANTED [LAW] USAGE (IMPORTANT — do not avoid LAW out of excessive caution):
 - When a finding states a legal rule, permission, prohibition, constraint, or
@@ -1028,15 +1125,16 @@ TAG DISCIPLINE:
 - [GAP]: insufficient or absent evidence
 IMPORTANT: When treaty/statute text IS in the evidence and LAW-eligible assertions exist,
 you MUST use [LAW] for findings that state legal rules. Do not default to [FACT] or [INFERENCE].
-Aim for at least one [LAW], one [POLICY], and one [FACT] or [GAP].
+TREATY TEXT IS LAW: When a finding quotes or closely paraphrases UNCLOS treaty text (Articles, Sections, Parts) or any other treaty/convention provision, it MUST be tagged [LAW], not [POLICY] or [FACT]. Treaty provisions are law, not policy.
+Aim for at least one [LAW], one [POLICY], and one [FACT]. Only include [GAP] if the gap is critical to answering the legal question.
 
 BLUF RULES (CRITICAL):
 - BLUF sentences describe the legal conclusion in plain language for a commander.
 - EXACTLY 3 sentences required:
   1. The core legal situation (what legal instruments/rights are at stake).
   2. The key unresolved legal question or conflict.
-  3. A concrete recommended posture or action (e.g., "Monitor and document...", "Seek legal clarification on...", "Avoid X until Y is confirmed...").
-- The third sentence MUST be actionable — tell the commander what to do or watch for.
+  3. Sentence 3 must describe what is UNKNOWN or UNRESOLVED, not what the answer is. Frame as: 'The resolution depends on [specific factual/legal determination not yet made]' or 'Further clarification is needed on [X] before [Y] can be determined.' Do NOT state a presumptive legal posture or recommend treating the situation as resolved in either direction. Sentence 3 MUST be ONE short sentence (under 40 words). Do NOT list multiple actions separated by commas or semicolons. Pick the single most important unresolved determination.
+- Sentence 1 describes the scenario AS GIVEN (premise). Frame as "In this scenario..." — do NOT state scenario facts as evidence-confirmed unless evidence independently corroborates them.
 - NEVER include internal assertion IDs (ea_0, ea_1, etc.) in bluf_sentences or key_findings.
 - NEVER include field names (key_findings, cross_country_impacts, etc.) as literal text.
 - Each bluf_sentence must be a self-contained, plain-English statement.
@@ -1363,6 +1461,10 @@ async def compose_report(
     evidence_pack=None,  # EvidencePack | None — for provenance-verified quotes
     is_generic_scenario: bool = False,
     country_inference_reasoning: str = "",
+    staleness_notes: list[dict] | None = None,
+    query_type: str | None = None,
+    query_intent: str | None = None,
+    law_pack_instruments: list[str] | None = None,
 ) -> dict:
     # Build deterministic summary first (always available, never truncates)
     det_summary = build_deterministic_summary(assessments)
@@ -1410,6 +1512,37 @@ async def compose_report(
         user_text += "\n" + eq_section
     if conflicts_section:
         user_text += "\n" + conflicts_section
+
+    # ── Query-type-specific composition guidance ──
+    qt_section = _build_query_type_section(
+        query_type, query_intent, use_evidence_first, evidence_quality
+    )
+    if qt_section:
+        user_text += "\n" + qt_section
+
+    # ── Law pack instruments: tell the composer which legal instruments are available ──
+    if law_pack_instruments:
+        instruments_str = ", ".join(law_pack_instruments)
+        user_text += (
+            f"\nLAW PACK INSTRUMENTS AVAILABLE: {instruments_str}\n"
+            "These legal instruments ARE present in your evidence. At least one key_finding "
+            "MUST be tagged [LAW] citing one of these instruments. Do not use [INFERENCE] or "
+            "[FACT] for findings about treaty obligations when the treaty text is in the evidence.\n"
+        )
+
+    # ── Staleness warnings: alert composer to old sources ──
+    if staleness_notes:
+        stale_parts = [
+            "STALENESS WARNINGS: The following sources are old and may not reflect current policy. "
+            "Hedge any claims based primarily on these sources and note their age:"
+        ]
+        for sn in staleness_notes[:8]:  # Cap to avoid prompt bloat
+            _sid = sn.get("source_id", "?")
+            _title = sn.get("title", "")
+            _years = sn.get("years_old", "?")
+            stale_parts.append(f"  [{_sid}] \"{_title}\" — {_years} years old")
+        stale_parts.append("")
+        user_text += "\n" + "\n".join(stale_parts)
 
     # ── Framework-only mode for generic/abstract scenarios ──
     if is_generic_scenario:
@@ -1710,13 +1843,36 @@ def _postprocess_report(
             parsed[field] = _scrub_internal_tokens(parsed[field])
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
-            parsed[field] = [
-                _scrub_internal_tokens(str(item)) for item in parsed[field]
-            ]
+            cleaned = []
+            for item in parsed[field]:
+                s = _scrub_internal_tokens(str(item))
+                # Drop items that are malformed JSON fragments, internal tokens,
+                # or empty placeholders from LLM confusion
+                if any(marker in s for marker in ('": [', '": {', '_notes_required', '_summary_required', '_briefing_required', 'หNote', '\\\"')):
+                    continue
+                # Drop items over 500 chars (legitimate caveats are 1-2 sentences)
+                if len(s) > 500:
+                    continue
+                if s.strip().startswith('"') and s.strip().endswith('"'):
+                    s = s.strip().strip('"')
+                if s.strip() and len(s.strip()) > 10:
+                    cleaned.append(s)
+            parsed[field] = cleaned
     if parsed.get("bluf_sentences") and isinstance(parsed["bluf_sentences"], list):
         parsed["bluf_sentences"] = [
             _scrub_internal_tokens(str(s)) for s in parsed["bluf_sentences"]
         ]
+
+    # ── Empty citation marker cleanup (e.g. "[; ; ]", "(; )") ──
+    _EMPTY_CITE_RE = re.compile(r'\s*[\[\(]\s*;[\s;]*[\]\)]\s*')
+    for field in ("bluf", "executive_summary"):
+        if field in parsed and isinstance(parsed[field], str):
+            parsed[field] = _EMPTY_CITE_RE.sub('', parsed[field])
+    for field in ("key_findings", "legal_caveats"):
+        if field in parsed and isinstance(parsed[field], list):
+            parsed[field] = [_EMPTY_CITE_RE.sub('', str(item)) for item in parsed[field]]
+    if parsed.get("bluf_sentences") and isinstance(parsed["bluf_sentences"], list):
+        parsed["bluf_sentences"] = [_EMPTY_CITE_RE.sub('', s) for s in parsed["bluf_sentences"]]
 
     # ── Scrub structured array fields (authorities, actions, matrix, impacts) ──
     for array_field in ("authorities_and_constraints", "recommended_actions", "decision_matrix", "cross_country_impacts"):

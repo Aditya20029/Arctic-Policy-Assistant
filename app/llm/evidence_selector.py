@@ -158,7 +158,7 @@ _ROLE_PRIORITY = [
 
 def select_evidence(
     evidence_chunks: list[dict[str, Any]],
-    max_evidence: int = 25,
+    max_evidence: int = 35,
     countries: list[str] | None = None,
     authority_tiers: dict[str, int] | None = None,
     authority_sub_tiers: dict[str, str] | None = None,
@@ -179,6 +179,23 @@ def select_evidence(
     Returns:
         Selected evidence chunks, ordered by role priority then original rank.
     """
+    # ── Score floor: exclude chunks with very weak retrieval scores ──
+    # Tier 1A sources (treaty text) are exempt — they're authoritative regardless of score.
+    _SCORE_FLOOR = 0.20
+    _tiers = authority_sub_tiers or {}
+    pre_floor = len(evidence_chunks)
+    evidence_chunks = [
+        c for c in evidence_chunks
+        if c.get("hybrid_score", 1.0) >= _SCORE_FLOOR
+        or _tiers.get(c.get("source_id", ""), "") in ("1A", "1B")
+    ]
+    if len(evidence_chunks) < pre_floor:
+        logger.info(
+            "evidence_selector: score floor %.2f removed %d weak chunks (tier 1A/1B exempt)",
+            _SCORE_FLOOR,
+            pre_floor - len(evidence_chunks),
+        )
+
     if len(evidence_chunks) <= max_evidence:
         return evidence_chunks
 
@@ -288,10 +305,45 @@ def select_evidence(
     for i, (_, chunk, role) in enumerate(selected[:max_evidence]):
         result[i]["evidence_role"] = role
 
+    # ── Web source reservation ──
+    # Guarantee at least _MIN_WEB_CHUNKS web sources reach the composer.
+    # Web sources provide current policy, recent events, and fresh perspectives
+    # that curated DB (which dominates by rerank score) may lack.
+    _MIN_WEB_CHUNKS = 4
+    _web_in_result = sum(1 for c in result if (c.get("source_id", "").startswith("W")))
+    if _web_in_result < _MIN_WEB_CHUNKS:
+        # Find web chunks not yet selected
+        _web_candidates = [
+            (i, c) for i, c in enumerate(evidence_chunks)
+            if c.get("source_id", "").startswith("W") and i not in selected_indices
+        ]
+        _slots_needed = _MIN_WEB_CHUNKS - _web_in_result
+        if _web_candidates and result:
+            # Replace lowest-priority chunks (last items = overflow fill) with web chunks
+            _replaced = 0
+            for _wi, (_wc_idx, _wc) in enumerate(_web_candidates[:_slots_needed]):
+                # Replace from the end of the list (lowest priority)
+                _replace_pos = len(result) - 1 - _replaced
+                if _replace_pos >= 0:
+                    _wc["evidence_role"] = classify_evidence_role(
+                        _wc, authority_tiers, authority_sub_tiers, conflict_countries,
+                    )
+                    result[_replace_pos] = _wc
+                    _replaced += 1
+            if _replaced:
+                logger.info(
+                    "evidence_selector: reserved %d web source slot(s) (had %d, target %d)",
+                    _replaced, _web_in_result, _MIN_WEB_CHUNKS,
+                )
+
     # Log final selection
     final_roles = {}
-    for _, _, role in selected[:max_evidence]:
-        final_roles[role] = final_roles.get(role, 0) + 1
-    logger.info("evidence_selector: selected=%s (total=%d)", final_roles, len(result))
+    _final_web = 0
+    for c in result:
+        r = c.get("evidence_role", "?")
+        final_roles[r] = final_roles.get(r, 0) + 1
+        if c.get("source_id", "").startswith("W"):
+            _final_web += 1
+    logger.info("evidence_selector: selected=%s web=%d (total=%d)", final_roles, _final_web, len(result))
 
     return result

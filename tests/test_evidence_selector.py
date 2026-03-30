@@ -118,18 +118,18 @@ class TestSelectEvidence:
         assert len(result) == 10
 
     def test_caps_at_max_evidence(self):
-        chunks = self._make_chunks(40)
+        chunks = self._make_chunks(50)
         tiers = {c["source_id"]: 1 if "legal" in c["source_id"] else 3 for c in chunks}
         sub_tiers = {
             c["source_id"]: "1A" if "legal" in c["source_id"] else "3" for c in chunks
         }
         result = select_evidence(
             chunks,
-            max_evidence=25,
+            max_evidence=35,
             authority_tiers=tiers,
             authority_sub_tiers=sub_tiers,
         )
-        assert len(result) == 25
+        assert len(result) == 35
 
     def test_legal_authority_prioritized(self):
         chunks = self._make_chunks(40)

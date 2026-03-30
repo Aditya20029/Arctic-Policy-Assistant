@@ -232,13 +232,15 @@ def _build_cluster_input(
     # but the downstream loop expects assignments for all ~36-50 capped
     # chunks, causing an ID mismatch and clustering_failed fallback.
     # Use min(len, 35) so larger packs get adequate coverage while staying
-    # within token limits (each chunk is truncated to 200 chars).
+    # within token limits.
+    # Chunk text truncated to 150 chars — enough for topic assignment while
+    # keeping the clustering prompt under token limits.
     _cluster_cap = min(len(chunks), 35)
     capped_chunks = chunks[:_cluster_cap]
     parts.append(f"\nCHUNKS ({len(capped_chunks)}):")
     for c in capped_chunks:
         chunk_id = c.get("chunk_id", "?")
-        text = safe_truncate(sanitize_prompt_field(c.get("text", "")), 200)
+        text = safe_truncate(sanitize_prompt_field(c.get("text", "")), 150)
         source_id = c.get("source_id", "?")
         parts.append(f"[{chunk_id}] (src={source_id}) {text}")
 
@@ -264,8 +266,8 @@ async def _cluster_topics(
                 {"role": "system", "content": CLUSTER_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            reasoning={"effort": "low"},
-            max_output_tokens=8000,
+            reasoning={"effort": "low"},  # Clustering is classification, low is fine
+            max_output_tokens=4000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -275,6 +277,7 @@ async def _cluster_topics(
                 }
             },
         ),
+        max_retries=0,  # Single attempt — retries would eat extraction budget
         timeout=timeout_s,
     )
 
@@ -327,7 +330,7 @@ def _build_assertion_input(cluster_chunks: list[dict], topic: str) -> str:
         source_id = c.get("source_id", "?")
         sub_tier = c.get("authority_sub_tier", "?")
         perspective = c.get("source_perspective", "?")
-        text = safe_truncate(sanitize_prompt_field(c.get("text", "")), 500)
+        text = safe_truncate(sanitize_prompt_field(c.get("text", "")), 700)
 
         # Insert tier group header for visual separation
         tier_group = sub_tier if sub_tier in ("1A", "1B") else "lower"
@@ -377,8 +380,8 @@ async def _extract_cluster_assertions(
                 {"role": "system", "content": ASSERTION_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            reasoning={"effort": "low"},
-            max_output_tokens=2000,
+            reasoning={"effort": "medium"},
+            max_output_tokens=3000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -472,12 +475,15 @@ async def synthesize_evidence_bundle(
 
     Returns EvidenceBundle with validated, confidence-normalized assertions.
     """
-    from app.config import SYNTHESIS_MODEL
+    from app.config import SYNTHESIS_MODEL, VERIFY_MODEL
 
     t0 = time.time()
     deadline = (t0 + time_budget_s) if time_budget_s is not None else None
     client = get_openai_client(api_key)
     model = SYNTHESIS_MODEL
+    # Use the lighter model (gpt-5-nano) for clustering — it's a classification
+    # task, not analytical. This cuts clustering latency from 25-40s to 5-15s.
+    cluster_model = VERIFY_MODEL
 
     # Build chunk dicts with metadata for LLM input
     source_map = {s.source_id: s for s in pack.sources}
@@ -513,14 +519,18 @@ async def synthesize_evidence_bundle(
     _MAX_EXTRACTION_CLUSTERS = 8
     _MAX_CLUSTER_CHUNKS = 12
     if time_budget_s is not None:
-        if time_budget_s <= 45:
+        if time_budget_s <= 40:
+            _MAX_SYNTHESIS_CHUNKS = 40
+            _MAX_EXTRACTION_CLUSTERS = 5
+            _MAX_CLUSTER_CHUNKS = 8
+        elif time_budget_s <= 55:
             _MAX_SYNTHESIS_CHUNKS = 45
             _MAX_EXTRACTION_CLUSTERS = 6
             _MAX_CLUSTER_CHUNKS = 10
-        elif time_budget_s <= 60:
-            _MAX_SYNTHESIS_CHUNKS = 42
-            _MAX_EXTRACTION_CLUSTERS = 6
-            _MAX_CLUSTER_CHUNKS = 10
+        elif time_budget_s <= 70:
+            _MAX_SYNTHESIS_CHUNKS = 50
+            _MAX_EXTRACTION_CLUSTERS = 7
+            _MAX_CLUSTER_CHUNKS = 11
     if len(chunk_dicts) > _MAX_SYNTHESIS_CHUNKS:
         original_count = len(chunk_dicts)
         chunk_dicts = _cap_chunks_by_authority(chunk_dicts, _MAX_SYNTHESIS_CHUNKS)
@@ -537,28 +547,64 @@ async def synthesize_evidence_bundle(
         )
 
     # Step 1: Topic clustering
+    # Cap chunks for clustering to reduce prompt size and LLM response time.
+    # Full chunk set is still used for extraction (which needs all evidence).
+    _MAX_CLUSTER_INPUT = 35
+    cluster_input = chunk_dicts[:_MAX_CLUSTER_INPUT] if len(chunk_dicts) > _MAX_CLUSTER_INPUT else chunk_dicts
+    if len(cluster_input) < len(chunk_dicts):
+        log.info("Clustering input capped: %d → %d chunks", len(chunk_dicts), len(cluster_input))
+
     t1 = time.time()
-    try:
-        cluster_timeout_s = 45.0
-        remaining_s = _remaining_budget_s(deadline)
-        if remaining_s is not None:
-            cluster_timeout_s = min(30.0, max(2.0, remaining_s * 0.55))
-        chunk_to_topic, chunk_to_conf, gap_topics = await _cluster_topics(
-            client,
-            model,
-            chunk_dicts,
-            scenario_summary,
-            actions,
-            timeout_s=cluster_timeout_s,
-        )
-    except Exception as e:
-        log.error("Evidence synthesis clustering failed: %s", e)
+    cluster_timeout_s = 45.0
+    remaining_s = _remaining_budget_s(deadline)
+    if remaining_s is not None:
+        # Clustering uses gpt-5-nano (fast) — give it 35% of budget, cap at 40s.
+        # Nano typically completes in 5-15s, but allow headroom for cold starts.
+        cluster_timeout_s = min(40.0, max(10.0, remaining_s * 0.35))
+
+    chunk_to_topic = None
+    chunk_to_conf = {}
+    gap_topics = []
+    _cluster_error = None
+
+    for _attempt in range(2):
+        try:
+            chunk_to_topic, chunk_to_conf, gap_topics = await _cluster_topics(
+                client,
+                cluster_model,
+                cluster_input,
+                scenario_summary,
+                actions,
+                timeout_s=cluster_timeout_s,
+            )
+            break  # Success
+        except asyncio.TimeoutError:
+            elapsed = time.time() - t1
+            if _attempt == 0 and len(cluster_input) > 15:
+                # Retry with halved input — fewer chunks = faster LLM response
+                cluster_input = cluster_input[: len(cluster_input) // 2]
+                remaining_s = _remaining_budget_s(deadline)
+                if remaining_s is not None and remaining_s > 5.0:
+                    cluster_timeout_s = min(20.0, max(5.0, remaining_s * 0.60))
+                    log.warning(
+                        "Clustering timed out after %.1fs, retrying with %d chunks (budget=%.1fs)",
+                        elapsed, len(cluster_input), cluster_timeout_s,
+                    )
+                    continue
+            _cluster_error = f"timeout after {elapsed:.1f}s (budget={cluster_timeout_s:.1f}s, chunks={len(cluster_input)})"
+            log.error("Evidence synthesis clustering timed out: %s", _cluster_error)
+        except Exception as e:
+            _cluster_error = f"{type(e).__name__}: {e}"
+            log.error("Evidence synthesis clustering failed: %s", _cluster_error)
+            break  # Non-timeout errors don't retry
+
+    if chunk_to_topic is None:
         return EvidenceBundle(
             assertions=[],
             gap_topics=[],
             diagnostics={
                 "synthesis_time_s": time.time() - t0,
-                "error": f"clustering_failed: {e}",
+                "error": f"clustering_failed: {_cluster_error}",
             },
         )
     cluster_time = time.time() - t1

@@ -40,19 +40,44 @@ _SOURCE_ID_RE = re.compile(r"\b[CW][A-Za-z0-9_]+\b")
 
 
 def _extract_claims(report: dict) -> list[str]:
-    """Extract atomic claims from BLUF + all key_findings + recommended_actions + authorities.
+    """Extract atomic claims from BLUF + key_findings for grounding audit.
 
-    Covers all report sections for comprehensive audit. Caps at 20.
+    Only includes sections that make evidence-based assertions.
+    Recommendations and authority descriptions are operational guidance,
+    not evidence claims — grounding them produces false UNRELATED results.
+    Caps at 15.
     """
     claims = []
 
-    # BLUF sentences
+    # BLUF sentences — but skip the last sentence if it's a recommendation
+    # (typically starts with "Monitor", "Avoid", "Seek", "Notify", etc.)
+    _RECOMMENDATION_VERBS = ("monitor", "avoid", "seek", "notify", "document",
+        "coordinate", "consult", "engage", "prepare", "ensure", "consider",
+        "refrain", "maintain", "establish", "request", "deploy", "withhold",
+        "escalate", "suspend", "restrict", "initiate")
+    # Adverbs that commonly precede recommendation verbs
+    _RECOMMENDATION_ADVERBS = ("immediately", "promptly", "urgently", "quickly",
+        "first", "initially", "proactively", "carefully")
     bluf = report.get("bluf", "") or ""
     if bluf:
         sentences = _SENTENCE_SPLIT.split(bluf.strip())
-        claims.extend(s.strip() for s in sentences if len(s.strip()) > 20)
+        for s in sentences:
+            s = s.strip()
+            if len(s) <= 20:
+                continue
+            # Skip recommendation sentences (including adverb-prefixed ones)
+            s_lower = s.lower().lstrip()
+            if any(s_lower.startswith(r) for r in _RECOMMENDATION_VERBS):
+                continue
+            # Handle "Immediately document...", "Promptly notify..." etc.
+            first_words = s_lower.split(None, 2)
+            if (len(first_words) >= 2
+                    and first_words[0].rstrip(",") in _RECOMMENDATION_ADVERBS
+                    and any(first_words[1].startswith(r) for r in _RECOMMENDATION_VERBS)):
+                continue
+            claims.append(s)
 
-    # ALL key_findings (not just top 6)
+    # ALL key_findings — these are evidence claims and should be grounded
     findings = report.get("key_findings", []) or []
     for f in findings:
         if isinstance(f, dict):
@@ -65,24 +90,17 @@ def _extract_claims(report: dict) -> list[str]:
         if len(text) > 20:
             claims.append(text)
 
-    # Recommended actions — audit the legal_basis field
+    # Recommended actions legal_basis — only include if it references a
+    # specific legal instrument (short strings like "UNCLOS Art. 62" are
+    # worth grounding; generic advice is not)
     actions = report.get("recommended_actions", []) or []
     for a in actions:
         if isinstance(a, dict):
             basis = (a.get("legal_basis", "") or "").strip()
-            if len(basis) > 20:
+            if len(basis) > 10 and len(basis) < 80:  # Short legal references only
                 claims.append(basis)
 
-    # Authorities & constraints — audit authority claims
-    authorities = report.get("authorities_and_constraints", []) or []
-    for auth in authorities:
-        if isinstance(auth, dict):
-            for key in ("authority", "applies_because"):
-                text = (auth.get(key, "") or "").strip()
-                if len(text) > 20:
-                    claims.append(text)
-
-    return claims[:15]
+    return claims[:10]
 
 
 # ── Numerical claim validation (#12) ──
@@ -305,46 +323,57 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
     """Build evidence set from cited chunks + top reranked chunks.
 
     Ensures the audit evaluates the actual cited evidence, not just
-    the generic top-15. Fills to ~20 total, deduped.
+    the generic top-N.  Dynamically sizes the evidence window:
+    - Cited chunks (all from cited sources) get priority — no cap
+    - Fill with top reranked chunks up to the budget
+    - Budget scales: 25 for small packs, 35 for large (100+ chunk) packs
     """
     cited_source_ids = _extract_cited_source_ids(report)
 
-    # Build perspective lookup from Sources (Chunk dataclass doesn't have source_perspective)
+    # Also extract citation IDs directly from key_findings text
+    # so we capture chunks cited inline like [L5a7a5b78bd]
+    _cite_re = re.compile(r"\[([A-Za-z][0-9a-f]{10,})\]")
+    _inline_cited_ids: set[str] = set()
+    for f in report.get("key_findings", []):
+        if isinstance(f, str):
+            _inline_cited_ids.update(_cite_re.findall(f))
+
+    # Build perspective lookup from Sources
     _persp_map = {
         s.source_id: getattr(s, "source_perspective", "unknown") for s in pack.sources
     }
 
+    # Dynamic budget: more evidence for larger packs
+    total_chunks = len(pack.chunks)
+    evidence_budget = 25 if total_chunks < 100 else 35
+
     evidence = []
     seen_chunk_ids = set()
 
-    # First: all chunks from cited sources
+    def _add_chunk(c):
+        if c.chunk_id in seen_chunk_ids:
+            return
+        evidence.append(
+            {
+                "source_id": c.source_id,
+                "chunk_id": c.chunk_id,
+                "text": safe_truncate(sanitize_chunk(c.text), 500),
+                "source_perspective": _persp_map.get(c.source_id, "unknown"),
+            }
+        )
+        seen_chunk_ids.add(c.chunk_id)
+
+    # Priority 1: chunks from cited sources (these back the report's claims)
     for c in pack.chunks:
-        if c.source_id in cited_source_ids and c.chunk_id not in seen_chunk_ids:
-            evidence.append(
-                {
-                    "source_id": c.source_id,
-                    "chunk_id": c.chunk_id,
-                    "text": safe_truncate(sanitize_chunk(c.text), 500),
-                    "source_perspective": _persp_map.get(c.source_id, "unknown"),
-                }
-            )
-            seen_chunk_ids.add(c.chunk_id)
-        if len(evidence) >= 15:
+        if c.source_id in cited_source_ids or c.source_id in _inline_cited_ids:
+            _add_chunk(c)
+        if len(evidence) >= evidence_budget:
             break
 
-    # Then: fill with top reranked chunks for broader context
-    for c in pack.chunks[:20]:
-        if c.chunk_id not in seen_chunk_ids:
-            evidence.append(
-                {
-                    "source_id": c.source_id,
-                    "chunk_id": c.chunk_id,
-                    "text": safe_truncate(sanitize_chunk(c.text), 500),
-                    "source_perspective": _persp_map.get(c.source_id, "unknown"),
-                }
-            )
-            seen_chunk_ids.add(c.chunk_id)
-        if len(evidence) >= 15:
+    # Priority 2: fill with top reranked chunks for broader context
+    for c in pack.chunks[:evidence_budget]:
+        _add_chunk(c)
+        if len(evidence) >= evidence_budget:
             break
 
     return evidence
@@ -420,7 +449,7 @@ SUPPORT TYPES:
 - SUPPORTS: The evidence directly supports the claim (same fact, same conclusion)
 - PARTIALLY_SUPPORTS: Evidence supports the general topic but not the specific detail
 - CONTRADICTS: Evidence directly contradicts the claim
-- UNRELATED: No relevant evidence found for this claim
+- UNRELATED: No relevant evidence found for this claim. Also use UNRELATED for operational recommendations/advice (e.g., "monitor and document", "notify legal counsel") — these are guidance, not evidence-backed assertions.
 
 RULES:
 - span_text MUST be a verbatim excerpt from the evidence chunk — do NOT paraphrase
@@ -535,8 +564,8 @@ async def ground_claims(
                     {"role": "system", "content": GROUNDING_PROMPT},
                     {"role": "user", "content": user_text},
                 ],
-                reasoning={"effort": "low"},
-                max_output_tokens=5000,
+                reasoning={"effort": "medium"},
+                max_output_tokens=6000,
                 text={
                     "format": {
                         "type": "json_schema",
@@ -774,7 +803,7 @@ async def audit_claims(
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": "medium"},
-            max_output_tokens=6000,
+            max_output_tokens=10000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -811,20 +840,40 @@ async def audit_claims(
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
-        # Attempt repair: truncated JSON often just needs closing brackets
+        # Attempt repair: truncated JSON from token limit
         _repaired = False
-        for _suffix in ("]}", '"]}'  , '"]}', "}]}", '"}]}'):
+        # Strategy 1: Try closing bracket suffixes
+        for _suffix in ("]}", '"]}'  , '"]}', "}]}", '"}]}', '"}],"any_unsupported_bluf":false,"audit_summary":"truncated"}'):
             try:
                 parsed = json.loads(raw + _suffix)
                 _repaired = True
-                log.info("claim audit: repaired truncated JSON with suffix %r", _suffix)
+                log.info("claim audit: repaired truncated JSON with suffix")
                 break
             except json.JSONDecodeError:
                 continue
+        # Strategy 2: Extract partial JSON up to last complete verdict
+        if not _repaired:
+            _last_brace = raw.rfind("}")
+            if _last_brace > 0:
+                for _end in range(_last_brace, max(0, _last_brace - 200), -1):
+                    _candidate = raw[:_end + 1]
+                    if not _candidate.endswith("}"):
+                        continue
+                    for _wrap in ("", "]}", '"]}'  ):
+                        try:
+                            parsed = json.loads(_candidate + _wrap)
+                            _repaired = True
+                            log.info("claim audit: repaired by truncating to last complete object")
+                            break
+                        except json.JSONDecodeError:
+                            continue
+                    if _repaired:
+                        break
         if not _repaired:
             log.warning(
-                "claim audit: LLM returned malformed JSON (%d chars), marking audit unavailable",
+                "claim audit: LLM returned malformed JSON (%d chars), marking audit unavailable. First 200 chars: %s",
                 len(raw) if raw else 0,
+                (raw or "")[:200],
             )
             return {
                 "claim_verdicts": [],
@@ -840,16 +889,27 @@ async def audit_claims(
     verdicts = parsed.get("claim_verdicts", [])
     audit_summary = parsed.get("audit_summary", "")
 
-    # Check if any BLUF claim is NOT_SUPPORTED
+    # Check if any BLUF claim is NOT_SUPPORTED or overall audit support is weak
     bluf = report.get("bluf", "") or ""
     bluf_sentence_count = (
         len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
     )
-    any_unsupported_bluf = any(
-        v["verdict"] == "NOT_SUPPORTED"
-        for v in verdicts
-        if v.get("claim_index", 999) < bluf_sentence_count
-    )
+    bluf_verdicts = [v for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count]
+    any_unsupported_bluf = any(v["verdict"] == "NOT_SUPPORTED" for v in bluf_verdicts)
+
+    # Also trigger rewrite if overall support rate is below 50%
+    # (prevents overconfident BLUF when most claims are only partially supported)
+    total_audited = len(verdicts)
+    supported_count = sum(1 for v in verdicts if v["verdict"] == "SUPPORTED")
+    partial_count = sum(1 for v in verdicts if v["verdict"] == "PARTIAL")
+    not_supported_count = sum(1 for v in verdicts if v["verdict"] == "NOT_SUPPORTED")
+    support_rate = (supported_count + partial_count * 0.5) / max(1, total_audited)
+    if not any_unsupported_bluf and support_rate < 0.50 and not_supported_count >= 3:
+        any_unsupported_bluf = True
+        log.info(
+            "claim audit: triggering BLUF rewrite due to weak support rate %.2f (%d/%d supported, %d not_supported)",
+            support_rate, supported_count, total_audited, not_supported_count,
+        )
 
     return {
         "claim_verdicts": verdicts,

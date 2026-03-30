@@ -159,14 +159,41 @@ _PROFILE_DOMAINS: dict[str, set[str]] = {
         "sametinget.no",
         "samediggi.fi",
     },
+    "economic": {
+        # Sanctions authorities
+        "treasury.gov",  # OFAC
+        "trade.gov",
+        "bis.doc.gov",  # Bureau of Industry and Security
+        "commerce.gov",
+        "ec.europa.eu",  # EU sanctions/trade
+        "sanctionsmap.eu",
+        # Economic / trade policy
+        "imf.org",
+        "worldbank.org",
+        "wto.org",
+        "oecd.org",
+        # Energy trade
+        "iea.org",
+        "energy.gov",
+        # Arctic-specific economic
+        "regjeringen.no",
+        "government.no",
+        "state.gov",
+        # News / analysis with sanctions coverage
+        "reuters.com",
+        "csis.org",
+        "brookings.edu",
+        "chathamhouse.org",
+    },
 }
 
 # Query type → profile mapping
 _QUERY_TYPE_PROFILES: dict[str, list[str]] = {
     "legal_provision": ["legal", "maritime"],
-    "policy_position": ["legal", "military"],
+    "policy_position": ["legal", "military", "economic"],
     "factual": ["maritime", "environment"],
     "news": ["military", "environment"],
+    "analytical": ["legal", "military", "economic"],
 }
 
 # Instrument → profile boosters
@@ -181,6 +208,12 @@ _INSTRUMENT_PROFILES: dict[str, list[str]] = {
     "UN Charter": ["legal", "military"],
     "SAR Agreement": ["maritime", "military"],
     "Arctic Council": ["environment", "indigenous"],
+    # Economic / sanctions instruments
+    "OFAC": ["economic", "legal"],
+    "sanctions": ["economic", "legal"],
+    "export control": ["economic", "legal"],
+    "EAR": ["economic", "legal"],
+    "ITAR": ["economic", "legal"],
 }
 
 

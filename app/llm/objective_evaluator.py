@@ -133,16 +133,17 @@ A link does NOT exist for: thematic overlap, geographic proximity, or indirect s
 Verdicts:
 - SATISFIED: Action meets one of the 3 causal link criteria above AND directly advances this objective. The connection must be specific, concrete, and traceable to a named action or legal mechanism. Requires evidence_quote + citations.
 - CONSISTENT_WITH: Action is aligned with this objective's direction but the causal link is indirect — e.g., the action broadly supports the policy area without explicitly fulfilling the objective. Use this instead of SATISFIED when the connection requires inference. Requires evidence_quote + citations.
-- CONFLICT: Action meets one of the 3 causal link criteria above AND contradicts or undermines this objective under applicable law or treaty obligations, OR demonstrably undermines the policy goal. Requires evidence_quote + citations.
+- CONFLICT: Action meets one of the 3 causal link criteria above AND DIRECTLY contradicts or undermines this specific objective under applicable law or treaty obligations. The undermining must be concrete and specific to this objective — not merely strategic friction or general geopolitical tension. If the action only indirectly pressures a broad policy area (e.g., general sovereignty language, cooperation aspirations, or monitoring mandates), use CONSISTENT_WITH instead. Requires evidence_quote + citations.
 - NOT_RELEVANT: None of the 3 causal link criteria are met, OR the connection is only thematic/tangential. Use this for objectives with no causal link to the scenario — but remember that in bilateral or multilateral scenarios, BOTH the acting country AND the affected country's objectives can be causally linked (e.g., Norway's maritime sovereignty objectives are directly relevant when Russia transits near Norwegian waters).
 - INSUFFICIENT_EVIDENCE: One of the causal link criteria IS met but evidence is ambiguous, conflicting, or insufficient to determine the direction of impact. Use this when you cannot determine whether the action SATISFIES or CONFLICTS. Empty quote.
 
 Decision hierarchy when in doubt:
 1. If the objective has NO connection to the scenario action → NOT_RELEVANT.
 2. If the objective IS relevant but evidence is ambiguous/conflicting → INSUFFICIENT_EVIDENCE.
-3. When in doubt between CONFLICT and NOT_RELEVANT → NOT_RELEVANT.
-4. When in doubt between SATISFIED and CONSISTENT_WITH → CONSISTENT_WITH.
-5. When in doubt between CONSISTENT_WITH and NOT_RELEVANT → NOT_RELEVANT.
+3. When in doubt between CONFLICT and CONSISTENT_WITH → consider the scenario's adversarial dynamics. If the scenario involves opposing states (e.g., Russia acting near Norway's territory, China operating in contested waters), CONFLICT is more likely for the affected state's sovereignty/enforcement objectives. Reserve CONSISTENT_WITH for cases where the action is genuinely neutral or supportive toward the objective.
+4. When in doubt between CONFLICT and NOT_RELEVANT → NOT_RELEVANT.
+5. When in doubt between SATISFIED and CONSISTENT_WITH → SATISFIED if the action clearly advances the objective's stated goal, even if indirectly. CONSISTENT_WITH only when the alignment is thematic rather than causal.
+6. When in doubt between CONSISTENT_WITH and NOT_RELEVANT → NOT_RELEVANT.
 
 Procedural Rights: If an objective requires consultation, notification, or approval under treaty law, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
 
@@ -167,11 +168,13 @@ Format rules:
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.
 - Source perspective tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion
+- Authority tier tags: T1A=binding law (treaties, statutes), T1B=official policy (government doctrine, strategy), T2=trusted secondary (think tanks, research), T3=general analysis/news
+  IMPORTANT: Only use [T1A] evidence to support CONFLICT verdicts on legal obligation questions. [T2]/[T3] evidence (think-tank analysis, academic commentary) should NOT by itself trigger CONFLICT — use CONSISTENT_WITH or INSUFFICIENT_EVIDENCE instead. [T1A] evidence directly establishes legal obligations; [T2]/[T3] evidence interprets or analyzes them.
 - Evidence class tags: [P]=primary (government docs, official statements), [S]=secondary (analysis, news, academic)
 - OP sources (authored BY the nation) carry more weight for that nation's policy positions than AN or NW sources.
 - EVIDENCE-TYPE AWARENESS (Phase 3.3): When evaluating policy objectives, prefer primary [P] evidence from the nation in question. If only secondary [S] evidence supports a verdict, lower confidence by ~0.1 and note the evidence limitation in reasoning.
 
-EXAMPLE OUTPUT (for calibration):
+EXAMPLE OUTPUT (for calibration — study these carefully):
 {"assessments": [
   {"objective_id": "obj_US_DOD_3", "verdict": "CONFLICT", "confidence": 0.85,
    "evidence_quote": "vessels transiting the Northern Sea Route must obtain prior authorization from Russian maritime authorities per Federal Law No. 132-FZ",
@@ -180,8 +183,21 @@ EXAMPLE OUTPUT (for calibration):
    "evidence_quote": "", "citations": [], "reasoning": "Norway's fisheries management objective has no causal link to the scenario's military transit action."},
   {"objective_id": "obj_RU_MOD_1", "verdict": "SATISFIED", "confidence": 0.78,
    "evidence_quote": "the Northern Fleet conducted exercises demonstrating control over Arctic sea lanes",
-   "citations": ["C15", "W3"], "reasoning": "[POLICY] Russia's naval presence objective is advanced by the scenario's icebreaker deployment to the NSR."}
+   "citations": ["C15", "W3"], "reasoning": "[POLICY] Russia's naval presence objective is advanced by the scenario's icebreaker deployment to the NSR."},
+  {"objective_id": "obj_NO_DEF_2", "verdict": "CONSISTENT_WITH", "confidence": 0.55,
+   "evidence_quote": "Norway maintains surveillance and operational presence in its northern maritime zones",
+   "citations": ["C09"], "reasoning": "[POLICY] Russia's icebreaker transit near Norwegian waters is consistent with Norway's general objective to maintain northern maritime awareness, but the action does not directly advance or threaten this specific objective — the link is indirect."},
+  {"objective_id": "obj_NO_ENV_4", "verdict": "CONSISTENT_WITH", "confidence": 0.50,
+   "evidence_quote": "Arctic shipping routes raise environmental protection concerns",
+   "citations": ["C22"], "reasoning": "[POLICY] Icebreaker transit broadly relates to environmental monitoring goals but does not specifically fulfill or threaten this conservation objective — only a secondary connection exists."},
+  {"objective_id": "obj_RU_MFA_5", "verdict": "INSUFFICIENT_EVIDENCE", "confidence": 0.40,
+   "evidence_quote": "", "citations": [], "reasoning": "While Russia's diplomatic posture on Arctic claims is likely relevant, the evidence only contains [T3] analytical commentary — no [T1A] binding law or [T1B] official Russian position was found to confirm the direction of impact."}
 ]}
+
+VERDICT BOUNDARY GUIDE (use these to decide borderline cases):
+- CONFLICT requires: (a) a specific, concrete legal or policy contradiction + (b) at least one [T1A] or [T1B] source directly establishing the obligation being contradicted. Think-tank analysis [T2/T3] ALONE cannot support CONFLICT.
+- CONSISTENT_WITH is for: objectives that are RELATED to the scenario but only indirectly affected — the action doesn't specifically advance or threaten the objective, just operates in the same domain. Use this for broad sovereignty language, general cooperation goals, and monitoring mandates when the scenario only tangentially touches them.
+- INSUFFICIENT_EVIDENCE is for: the objective IS causally relevant, but you cannot determine the DIRECTION (satisfied vs conflict) because evidence is missing, contradictory, or only comes from [T3] analytical sources without official backing.
 
 Return JSON matching the schema.""".strip()
 
@@ -233,8 +249,11 @@ def _build_eval_input(
             # Phase 2.1: Add publisher_country if available
             _pub_country = c.get("publisher_country") or ""
             pub_tag = f"({_pub_country})" if _pub_country else ""
+            # Authority tier tag: T1A=binding law, T1B=official policy, T2=trusted secondary, T3=general
+            _sub_tier = c.get("authority_sub_tier", "3") or "3"
+            tier_tag = f"[T{_sub_tier}]"
             parts.append(
-                f"  [{c['source_id']}{sec_tag}]{persp_tag}{class_tag}{pub_tag} {safe_truncate(clean, 1200)}"
+                f"  [{c['source_id']}{sec_tag}]{persp_tag}{class_tag}{tier_tag}{pub_tag} {safe_truncate(clean, 1200)}"
             )
     parts.append("")
 

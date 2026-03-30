@@ -160,6 +160,12 @@ tiers:
     - www.cisa.gov
     - www.cmts.gov
     - ofac.treasury.gov
+    # ── Sanctions / Trade / Economic ──
+    - www.bis.doc.gov
+    - www.trade.gov
+    - www.commerce.gov
+    - sanctionssearch.ofac.treas.gov
+    - www.sanctionsmap.eu
     - www.sullivan.senate.gov
     - www.murkowski.senate.gov
     - www.dco.uscg.mil
