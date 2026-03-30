@@ -39,14 +39,14 @@ log = logging.getLogger(__name__)
 # Knots: (raw_confidence, calibrated_value)
 _CALIBRATION_KNOTS: list[tuple[float, float]] = [
     (0.00, 0.00),
-    (0.20, 0.05),
-    (0.42, 0.90),  # capped-but-correct assessments: 95% accuracy, map close
-    (0.50, 0.60),  # transition back to mid-range
-    (0.55, 0.58),  # mid-range is roughly correct
+    (0.20, 0.10),
+    (0.35, 0.30),  # low confidence stays low
+    (0.50, 0.50),  # mid-range: identity-ish
+    (0.55, 0.55),  # mid-range is roughly correct
     (0.65, 0.58),  # slight overconfidence zone
-    (0.75, 0.55),  # overconfident zone, pull down
-    (0.85, 0.58),  # still overconfident
-    (0.92, 0.88),  # high-confidence matches well
+    (0.75, 0.60),  # overconfident zone, pull down gently
+    (0.85, 0.65),  # still slightly overconfident
+    (0.92, 0.85),  # high-confidence matches well
     (1.00, 0.95),  # cap near 1.0
 ]
 

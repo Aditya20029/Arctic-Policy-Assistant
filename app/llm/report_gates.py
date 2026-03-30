@@ -40,7 +40,8 @@ _SOURCE_CITE_RE = re.compile(
 _FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*", re.IGNORECASE)
 
 _LAW_MAX_SNIPPET_WORDS = (
-    30  # Phase B3: relaxed from 20 (provenance checker now handles quote safety)
+    50  # Phase B4: relaxed from 30 — treaty article text naturally runs 30-50 words
+    # (e.g., UNCLOS Art. 62, Art. 116). Provenance checker validates quote fidelity.
 )
 
 
@@ -88,7 +89,16 @@ def _downgrade_law_finding(
 # Used by: composer post-processing, validate_support_map(), eval script, BLUF repair.
 # Single source of truth for BLUF sentence segmentation.
 
-_BLUF_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+# Common abbreviations that should NOT trigger sentence splits
+_ABBREVIATIONS = frozenset({
+    "art", "no", "ch", "sec", "vol", "gen", "rev", "doc", "prof",
+    "inc", "corp", "ltd", "jr", "sr", "st", "dept", "div", "pt",
+    "gov", "cdr", "col", "adm", "sgt", "pvt", "lt", "cmdr",
+    "e.g", "i.e", "v", "vs",
+})
+
+# Basic split on period/exclamation/question followed by space + capital
+_BLUF_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
 
 def split_bluf_sentences(bluf_text: str) -> list[str]:
@@ -96,11 +106,36 @@ def split_bluf_sentences(bluf_text: str) -> list[str]:
 
     This is the single authoritative splitter — used by the validator,
     the metrics collection, the eval script, and the BLUF repair path.
+
+    Avoids splitting on common abbreviations (Art., No., etc.)
+    by rejoining fragments that were preceded by an abbreviation.
     """
     text = (bluf_text or "").strip()
     if not text:
         return []
-    return _BLUF_SENTENCE_SPLIT_RE.split(text)
+
+    # Initial split
+    raw_parts = _BLUF_SENTENCE_SPLIT_RE.split(text)
+    if len(raw_parts) <= 1:
+        return raw_parts
+
+    # Rejoin fragments that were split on abbreviations
+    merged = [raw_parts[0]]
+    for part in raw_parts[1:]:
+        prev = merged[-1]
+        # Check if previous fragment ends with an abbreviation + period
+        # e.g., "...UNCLOS Art." or "...Part III/Art."
+        prev_stripped = prev.rstrip(".")
+        last_word = prev_stripped.split()[-1] if prev_stripped.split() else ""
+        # Strip any leading punctuation (e.g., "/" in "III/Art")
+        last_word_clean = last_word.lstrip("/(").lower().rstrip(".")
+        if last_word_clean in _ABBREVIATIONS:
+            # Rejoin: this was a false split on an abbreviation
+            merged[-1] = prev + " " + part
+        else:
+            merged.append(part)
+
+    return merged
 
 
 def check_law_tag_compliance(report: dict) -> dict:
@@ -772,7 +807,6 @@ def gate_recommendation_evidence(
     has_primary = evidence_quality.get("primary_authority_present", False)
     authority_mix = evidence_quality.get("authority_mix", {})
     tier1_count = authority_mix.get(1, 0) + authority_mix.get("1", 0)
-    _tier2_count = authority_mix.get(2, 0) + authority_mix.get("2", 0)  # noqa: F841
     unique_sources = evidence_quality.get("unique_sources", 0)
 
     # Check for weak attribution across any discussed country
@@ -1089,10 +1123,58 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
 
     coverage_ratio = supported_non_gap / total_non_gap if total_non_gap > 0 else 1.0
 
+    # ── Per-finding evidence quality tracking ──
+    # Tag each finding with evidence strength so downstream can flag weak-backed findings
+    finding_quality: list[dict] = []
+    for sf in findings:
+        claim_id = sf.get("claim_id", "?")
+        draft_label = sf.get("draft_label", "INFERENCE")
+        fs_entry = finding_supports_by_id.get(claim_id)
+        if not fs_entry or draft_label == "GAP":
+            finding_quality.append({"claim_id": claim_id, "evidence_strength": "none"})
+            continue
+        fs_aids = [aid for aid in fs_entry.get("assertion_ids", []) if aid in assertion_ids_valid]
+        if not fs_aids:
+            finding_quality.append({"claim_id": claim_id, "evidence_strength": "none"})
+            continue
+        # Compute strength from assertion confidence
+        confidences = [
+            getattr(ea, "confidence", 0.5)
+            for ea in (evidence_bundle.assertions if evidence_bundle else [])
+            if ea.assertion_id in set(fs_aids)
+        ]
+        avg_conf = sum(confidences) / len(confidences) if confidences else 0.0
+        n_sources = len({
+            getattr(ea, "source_id", None) or ""
+            for ea in (evidence_bundle.assertions if evidence_bundle else [])
+            if ea.assertion_id in set(fs_aids)
+        } - {""})
+        if avg_conf >= 0.65 and n_sources >= 2:
+            strength = "strong"
+        elif avg_conf >= 0.45 or n_sources >= 1:
+            strength = "moderate"
+        else:
+            strength = "weak"
+        finding_quality.append({
+            "claim_id": claim_id,
+            "evidence_strength": strength,
+            "avg_confidence": round(avg_conf, 3),
+            "backing_sources": n_sources,
+            "backing_assertions": len(fs_aids),
+        })
+
+    weak_findings = [fq for fq in finding_quality if fq["evidence_strength"] == "weak"]
+    if weak_findings:
+        issues.append(
+            f"{len(weak_findings)} finding(s) have weak evidence backing (avg_confidence < 0.45, < 1 source)"
+        )
+
     return {
         "valid": len(issues) == 0,
         "issues": issues,
         "coverage_ratio": round(coverage_ratio, 3),
+        "finding_quality": finding_quality,
+        "weak_finding_count": len(weak_findings),
     }
 
 

@@ -1330,11 +1330,16 @@ async def run_scenario_pipeline(
         _prefetched_rows=_pre_research_rows,
     )
 
+    # Trigger re-search when score exceeds threshold.
+    # Candidate count gate relaxed: if the score is well above threshold (>0.45),
+    # even 1 candidate is enough — the score already integrates authority gaps,
+    # instrument mismatches, and source diversity signals.
+    _min_candidates = RESEARCH_MIN_CANDIDATES if re_search_score < 0.45 else 1
     if (
         use_web
         and time_budget_ok
         and re_search_score > RESEARCH_THRESHOLD
-        and len(re_search_candidates) >= RESEARCH_MIN_CANDIDATES
+        and len(re_search_candidates) >= _min_candidates
     ):
         logger.info(
             f"  ├ ⟳ Adaptive re-search triggered: score={re_search_score:.2f}, "
@@ -2151,15 +2156,20 @@ async def run_scenario_pipeline(
             )
 
     # Classic audit runs when: (a) EF was never active, or (b) EF validation triggered fallback
+    # Use a tighter reserve (2s vs 5s) to maximize the chance audit runs —
+    # an unaudited report is worse than a slightly late response.
     _audit_timeout = _stage_timeout(
         CLAIM_AUDIT_TIMEOUT_S,
-        reserve_s=5.0,
+        reserve_s=2.0,
     )
     # Run claim audit on ALL composition paths (EF and classic).
     # EF reports have structured_findings with evidence_ids, but the BLUF
     # and key_findings still benefit from independent grounding verification.
-    logger.info(f"  ├ Claim audit budget: {_audit_timeout:.1f}s (min={_MIN_OPTIONAL_STAGE_BUDGET_S}s, ef_active={_evidence_first_active})")
-    if _audit_timeout >= _MIN_OPTIONAL_STAGE_BUDGET_S:
+    # Claim audit minimum is 3s (lower than the general 5s minimum for optional stages)
+    # because an unaudited report with claim_grounding_total=0 is a quality failure.
+    _CLAIM_AUDIT_MIN_BUDGET_S = 3.0
+    logger.info(f"  ├ Claim audit budget: {_audit_timeout:.1f}s (min={_CLAIM_AUDIT_MIN_BUDGET_S}s, ef_active={_evidence_first_active})")
+    if _audit_timeout >= _CLAIM_AUDIT_MIN_BUDGET_S:
         # ── Combined audit + grounding (single LLM call) ──
         # Use ANSWER_MODEL (gpt-5-mini) for claim audit — gpt-5-nano truncates
         # large structured JSON outputs because reasoning tokens consume the budget
