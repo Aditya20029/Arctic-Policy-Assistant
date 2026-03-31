@@ -50,10 +50,10 @@ CHAT_WEB_TIMEOUT_S = _safe_float("CHAT_WEB_TIMEOUT_S", "9.0")
 
 # Exa API budget per scenario — hard cap on total search() calls.
 # Prevents credit exhaustion during benchmark runs.
-# Budget 10 = cascade main (1-3) + supplementary (1-2) + objective-aware (0-2)
+# Budget 12 = cascade main (1-3) + supplementary (1-3) + objective-aware (0-2)
 #            + corrective legal (0-1) + content enrichment (0-2) + re-search (0-2).
-# Raised from 8→10 to ensure re-search always has budget when triggered.
-EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "10")
+# Raised from 8→12 to ensure re-search and enrichment always have budget.
+EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "12")
 
 # ── Hybrid retrieval fusion ──
 # RRF_K: Reciprocal Rank Fusion dampening constant.
