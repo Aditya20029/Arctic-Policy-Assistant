@@ -145,6 +145,8 @@ Decision hierarchy when in doubt:
 5. When in doubt between SATISFIED and CONSISTENT_WITH → SATISFIED if the action clearly advances the objective's stated goal, even if indirectly. CONSISTENT_WITH only when the alignment is thematic rather than causal.
 6. When in doubt between CONSISTENT_WITH and NOT_RELEVANT → NOT_RELEVANT.
 
+Acting Country Rule: When the ACTING country's own objective describes or aligns with the action they are performing in the scenario, that objective is likely SATISFIED. Example: if Russia's objective is "control transit through the NSR" and Russia IS asserting transit control in the scenario, mark SATISFIED — the action directly advances the objective. Do not mark the acting country's own objectives as NOT_RELEVANT merely because the connection seems obvious. The acting country's objectives explain WHY they are taking the action.
+
 Procedural Rights: If an objective requires consultation, notification, or approval under treaty law, and the scenario explicitly states the action proceeded without it, mark as CONFLICT.
 
 Strictness rules:
