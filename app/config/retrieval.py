@@ -50,11 +50,10 @@ CHAT_WEB_TIMEOUT_S = _safe_float("CHAT_WEB_TIMEOUT_S", "9.0")
 
 # Exa API budget per scenario — hard cap on total search() calls.
 # Prevents credit exhaustion during benchmark runs.
-# Budget 8 = cascade main (1-3) + supplementary (1-2) + objective-aware (0-2)
-#           + corrective legal (0-1) + re-search (0-2).
-# Raised from 6→8 to accommodate bilateral scenarios where one country
-# has zero curated coverage and needs dedicated web retrieval.
-EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "8")
+# Budget 10 = cascade main (1-3) + supplementary (1-2) + objective-aware (0-2)
+#            + corrective legal (0-1) + content enrichment (0-2) + re-search (0-2).
+# Raised from 8→10 to ensure re-search always has budget when triggered.
+EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "10")
 
 # ── Hybrid retrieval fusion ──
 # RRF_K: Reciprocal Rank Fusion dampening constant.
@@ -75,6 +74,20 @@ DEDUP_SIMILARITY_THRESHOLD = _safe_float("DEDUP_SIMILARITY_THRESHOLD", "0.70")
 
 # Chat web search budget (max Exa API calls per chat request)
 CHAT_EXA_BUDGET = _safe_int("CHAT_EXA_BUDGET", "4")
+
+# Retrieval plan timeout (LLM-based query classification + routing)
+# 4s accommodates cold LLM calls; too tight (2s) causes duplicate work.
+RETRIEVAL_PLAN_TIMEOUT_S = _safe_float("RETRIEVAL_PLAN_TIMEOUT_S", "4.0")
+
+# Web dilution guard thresholds — suppress web results when they dilute
+# high-quality curated results beyond acceptable levels.
+# MIN_CURATED_DENSITY: minimum tier-1 density to trigger dilution check
+# MAX_DILUTION: maximum acceptable density drop after merging web results
+WEB_DILUTION_MIN_CURATED_DENSITY = _safe_float("WEB_DILUTION_MIN_CURATED_DENSITY", "0.5")
+WEB_DILUTION_MAX_DROP = _safe_float("WEB_DILUTION_MAX_DROP", "0.20")
+
+# Dedup text cap — number of characters considered for n-gram similarity in dedup
+DEDUP_TEXT_CAP = _safe_int("DEDUP_TEXT_CAP", "500")
 
 # Reranking provider
 RERANK_PROVIDER = os.getenv("RERANK_PROVIDER", "openai").lower().strip()

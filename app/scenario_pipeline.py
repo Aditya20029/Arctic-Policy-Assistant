@@ -2018,7 +2018,8 @@ async def run_scenario_pipeline(
     from app.pipeline.law_pack import validate_law_citations
     from app.llm.report_gates import _downgrade_law_finding
 
-    _law_validation = validate_law_citations(report, _law_pack)
+    _source_doc_types = {s.source_id: getattr(s, "doc_type", "") or "" for s in pack.sources}
+    _law_validation = validate_law_citations(report, _law_pack, source_doc_types=_source_doc_types)
     _law_outside = _law_validation.get("law_findings_outside_pack", [])
     if _law_outside and not _law_pack.is_empty():
         # Only enforce when law_pack is non-empty (otherwise there's nothing to cite)

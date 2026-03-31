@@ -648,13 +648,15 @@ def augment_pack_with_law_retrieval(
 def validate_law_citations(
     report: dict,
     law_pack: LawPack,
+    source_doc_types: dict[str, str] | None = None,
 ) -> dict:
-    """Validate that [LAW] findings cite law_pack sources.
+    """Validate that [LAW] findings cite law_pack sources or legal instruments.
 
     Returns diagnostics dict with validation results.
     Does NOT modify the report — that's done by _downgrade_law_finding
     in report_gates.py.
     """
+    _source_doc_types = source_doc_types or {}
     findings = report.get("key_findings", [])
     _law_tag = re.compile(r"^\[LAW\]", re.IGNORECASE)
     _cite_re = re.compile(r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]")
@@ -675,9 +677,18 @@ def validate_law_citations(
             law_findings_outside_pack.append({"index": i, "reason": "no_citation"})
             continue
 
-        # Check if any cited source is in law_pack
+        # Check if any cited source is in law_pack OR is a legal instrument by doc_type
         in_pack = any(sid in law_pack.source_ids for sid in cited_ids)
-        if in_pack:
+        # Secondary check: accept sources classified as legal instruments
+        # even if the law pack didn't detect them by instrument name.
+        # This handles treaty-specific analyses (e.g., Barents delimitation)
+        # that ARE legal authority but aren't named "UNCLOS" etc.
+        _LEGAL_DOC_TYPES = {"treaty_text", "legal_instrument", "statute_regulation"}
+        is_legal_instrument = any(
+            _source_doc_types.get(sid, "") in _LEGAL_DOC_TYPES
+            for sid in cited_ids
+        )
+        if in_pack or is_legal_instrument:
             law_findings_in_pack += 1
         else:
             law_findings_outside_pack.append(
