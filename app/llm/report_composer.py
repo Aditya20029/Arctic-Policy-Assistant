@@ -718,6 +718,25 @@ def _build_evidence_first_input(
         for ea in law_assertions:
             parts.extend(_format_assertion(ea, show_law_detail=True))
 
+    # Approved quotes immediately after LAW section — survives truncation
+    try:
+        from app.llm.evidence_synthesis import extract_approved_quotes
+
+        _aq_all = extract_approved_quotes(evidence_bundle, pack=evidence_pack)
+        _aq_verified = [aq for aq in _aq_all if aq.get("provenance_verified")]
+        if _aq_verified:
+            parts.append("═══ APPROVED VERBATIM QUOTES ═══")
+            parts.append(
+                "CRITICAL: For [LAW] findings, copy verbatim from here — do NOT rephrase.\n"
+            )
+            for aq in _aq_verified:
+                tier = aq.get("authority_sub_tier", "?")
+                parts.append(f'  [{aq["source_id"]}] (tier {tier}): "{aq["quote_text"]}"')
+            parts.append("")
+        _quotes_already_added = True
+    except (KeyError, TypeError, IndexError):
+        _quotes_already_added = False
+
     # POLICY-ELIGIBLE section
     if policy_assertions:
         parts.append(
@@ -802,7 +821,10 @@ def _build_evidence_first_input(
         parts.append("")
 
     # ── Approved quotes pool (provenance-verified verbatim snippets) ──
+    # Skip if already added above (right after LAW-ELIGIBLE section)
     try:
+        if _quotes_already_added:
+            raise KeyError("already added")
         from app.llm.evidence_synthesis import extract_approved_quotes
 
         approved_quotes = extract_approved_quotes(evidence_bundle, pack=evidence_pack)
@@ -1656,7 +1678,17 @@ async def compose_report(
             )
         # Fall through to single-pass below
         _rc_logger.info("compose_report: SINGLE-PASS FALLBACK active")
-        # Mark that we fell back — pipeline will surface this in diagnostics
+        # When EF two-pass fails, rebuild with classic input (raw chunks)
+        # so the single-pass has actual evidence text, not just assertions
+        if use_evidence_first and evidence_chunks:
+            user_text = _build_compact_report_input(
+                scenario_summary, actions, det_summary, stakeholders,
+                valid_source_ids, evidence_chunks=evidence_chunks,
+            )
+            prompt = REPORT_PROMPT
+            schema = REPORT_SCHEMA
+            use_evidence_first = False
+            _rc_logger.info("compose_report: rebuilt classic input for single-pass (%d chunks)", len(evidence_chunks))
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -1768,9 +1800,11 @@ def _scrub_internal_tokens(text: str) -> str:
     if not text:
         return text
     cleaned = _INTERNAL_TOKEN_RE.sub("", text)
-    # Also catch bare field-name tokens not caught by the regex
+    # Strip field-name tokens only when they appear as standalone JSON keys
+    # (e.g., '"key_findings":') not when embedded in prose ("these key findings suggest")
     for token in _FIELD_NAME_TOKENS:
-        cleaned = cleaned.replace(token, "")
+        # Only strip when preceded by " or start of line and followed by " or :
+        cleaned = re.sub(rf'(?<=["\s^]){re.escape(token)}(?=["\s:])', "", cleaned)
     # Strip control characters (STX, ETX, etc.) that LLMs sometimes emit
     cleaned = _CONTROL_CHAR_RE.sub("", cleaned)
     # Clean up residual double-spaces and leading/trailing whitespace
@@ -1949,5 +1983,21 @@ def _postprocess_report(
     valid_set = set(valid_source_ids)
     for impact in parsed.get("cross_country_impacts", []):
         impact["citations"] = [c for c in impact.get("citations", []) if c in valid_set]
+
+    # ── Consolidate duplicate [GAP] findings from multiple validation gates ──
+    # Multiple gates (law_tag_compliance, snippet_provenance, law_authority_tier)
+    # each append their own [GAP] message. Consolidate into at most one.
+    findings = parsed.get("key_findings", [])
+    if findings:
+        gap_findings = [f for f in findings if isinstance(f, str) and f.startswith("[GAP]")]
+        non_gap_findings = [f for f in findings if not (isinstance(f, str) and f.startswith("[GAP]"))]
+        if len(gap_findings) > 1:
+            # Keep the most informative gap (longest) and consolidate count
+            total_downgrades = sum(
+                int(m.group(1)) for g in gap_findings
+                if (m := re.search(r"(\d+) finding", g))
+            )
+            consolidated_gap = f"[GAP] {total_downgrades} finding(s) lacked sufficient binding legal authority and were downgraded from [LAW] to [INFERENCE]."
+            parsed["key_findings"] = non_gap_findings + [consolidated_gap]
 
     return parsed

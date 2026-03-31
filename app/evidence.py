@@ -365,9 +365,14 @@ def compute_eligible_labels(
     ):
         labels.append("LAW")
     # POLICY: 1A/1B/2 + direct or partial
-    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in (
-        "direct",
-        "partial",
+    # Also allow Tier 3 with direct support + quoted_proposition (think-tank
+    # quoting government policy text is reliable for POLICY regardless of publisher)
+    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in ("direct", "partial"):
+        labels.append("POLICY")
+    elif (
+        best_authority_sub_tier == "3"
+        and support_type == "direct"
+        and assertion_mode == "quoted_proposition"
     ):
         labels.append("POLICY")
     # FACT: direct or partial (any tier)
@@ -379,33 +384,39 @@ def compute_eligible_labels(
 
 
 def normalize_assertion_confidence(raw: float, assertion: "EvidenceAssertion") -> float:
-    """Deterministic confidence normalization from raw LLM confidence."""
+    """Deterministic confidence normalization from raw LLM confidence.
+
+    Uses multiplicative scaling to preserve relative ordering and avoid
+    ceiling/floor effects from additive stacking.
+    """
     conf = raw
-    # Authority tier adjustments
+    # Authority tier multiplier
     if assertion.best_authority_sub_tier == "1A":
-        conf += 0.10
+        conf *= 1.12
     elif assertion.best_authority_sub_tier == "1B":
-        conf += 0.05
+        conf *= 1.06
     elif assertion.best_authority_sub_tier == "3":
-        conf -= 0.10
-    # Assertion mode adjustments
+        conf *= 0.88
+    # Assertion mode multiplier
     if assertion.assertion_mode == "quoted_proposition":
-        conf += 0.08
+        conf *= 1.08
     elif assertion.assertion_mode == "inference":
-        conf -= 0.12
-    # Corroboration: each additional span beyond 1
+        conf *= 0.85
+    # Corroboration: diminishing returns per additional span
     span_count = len(assertion.evidence_spans)
-    conf += min(0.10, (span_count - 1) * 0.04)
+    if span_count >= 2:
+        conf *= 1 + min(0.10, (span_count - 1) * 0.03)
     # Source diversity
     distinct_sources = len({s["source_id"] for s in assertion.evidence_spans})
-    conf += min(0.08, (distinct_sources - 1) * 0.04)
-    # Tier 3 dominance penalty
+    if distinct_sources >= 2:
+        conf *= 1 + min(0.08, (distinct_sources - 1) * 0.03)
+    # Tier 3 dominance penalty (only if tier adjustment wasn't already applied)
     tier3_count = sum(
         1 for s in assertion.evidence_spans if s.get("authority_sub_tier") == "3"
     )
-    if span_count > 0 and tier3_count / span_count > 0.5:
-        conf -= 0.08
-    return max(0.05, min(0.99, conf))
+    if span_count > 0 and tier3_count / span_count > 0.7:
+        conf *= 0.92
+    return max(0.05, min(0.95, conf))
 
 
 def _token_overlap_ratio(text_a: str, text_b: str) -> float:
@@ -512,14 +523,18 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # because treaty paraphrases are often condensed but still legally
     # grounded.  Demoting them to "inference" strips LAW eligibility and
     # prevents [LAW] findings from surviving downstream gates.
-    _np_threshold = 0.35 if assertion.best_authority_sub_tier == "1A" else 0.5
+    # Token overlap thresholds — lowered to reduce false LAW-stripping.
+    # Legal paraphrases often use synonyms (shall/must, determine/establish)
+    # that reduce token overlap despite faithful meaning preservation.
+    _np_threshold = 0.25 if assertion.best_authority_sub_tier == "1A" else 0.35
+    _law_strip_threshold = 0.30 if assertion.best_authority_sub_tier == "1A" else 0.50
     if assertion.assertion_mode == "near_paraphrase":
         if best_overlap < _np_threshold:
             corrections.append(
                 f"near_paraphrase demoted to inference (overlap={best_overlap:.2f} < {_np_threshold})"
             )
             assertion.assertion_mode = "inference"
-        elif best_overlap < 0.7:
+        elif best_overlap < _law_strip_threshold:
             # Keep as near_paraphrase but strip LAW eligibility (handled by recompute)
             corrections.append(
                 f"near_paraphrase: weak overlap ({best_overlap:.2f}), LAW stripped at recompute"

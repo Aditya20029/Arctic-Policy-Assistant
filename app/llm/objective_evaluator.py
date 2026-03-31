@@ -412,7 +412,10 @@ async def evaluate_objectives(
                 end_anchor = eq_lower[max(0, eq_len - anchor_len) :]
 
                 for c in evidence_chunks:
-                    chunk_lower = c.get("text", "").lower()
+                    # Apply same cleaning to chunk text (strip URLs, garble)
+                    # so anchors match even when source text contains URLs
+                    _raw_chunk = c.get("text", "")
+                    chunk_lower = re.sub(r'https?://\S+', '', _raw_chunk).lower()
                     anchors_found = sum(
                         [
                             start_anchor in chunk_lower,
@@ -466,7 +469,9 @@ async def evaluate_objectives(
             elif not quote_verified:
                 if quote_partial:
                     # Only 1 anchor matched — reduce confidence, don't downgrade
-                    confidence = min(confidence, 0.45)
+                    # Mark as capped so downstream penalties don't triple-stack
+                    confidence = min(confidence, 0.50)
+                    a["_confidence_capped"] = True
                     a["reasoning"] = (
                         a.get("reasoning", "")
                         + " [Quote partially verified (1/3 anchors)]"
@@ -481,8 +486,9 @@ async def evaluate_objectives(
                     ).strip()
             elif not scope_hook_found:
                 # Quote is real but has no actor/jurisdiction/obligation anchor
-                # — cap confidence, don't fully downgrade (quote may still be relevant)
-                confidence = min(confidence, 0.50)
+                # — cap confidence, don't fully downgrade
+                confidence = min(confidence, 0.55)
+                a["_confidence_capped"] = True
                 a["reasoning"] = (
                     a.get("reasoning", "")
                     + " [Scope hook absent: no actor/jurisdiction/obligation anchor in quote]"
@@ -561,12 +567,10 @@ async def evaluate_objectives(
             ):
                 has_primary_cite = True
                 break
-        if not has_primary_cite:
+        if not has_primary_cite and not v.get("_confidence_capped"):
             # Secondary-only evidence: reduce confidence by 0.04
-            # (was 0.08 — reduced because triple-stacking with LLM
-            # conservatism and attribution caps caused systematic
-            # underconfidence; ECE 0.37-0.43 with 100% accuracy in
-            # the 0.5-0.6 bin)
+            # Skip if confidence was already capped by quote verification
+            # (prevents triple-stacking: cap + secondary + LLM conservatism)
             v["confidence"] = max(0.35, v["confidence"] - 0.04)
             if "[Secondary only]" not in v.get("reasoning", ""):
                 v["reasoning"] = v["reasoning"] + " [Secondary only: -0.04 confidence]"

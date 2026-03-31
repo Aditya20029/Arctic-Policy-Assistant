@@ -168,10 +168,10 @@ class TestValidateAssertion:
     def test_near_paraphrase_demotion_on_low_overlap(self):
         ea = EvidenceAssertion(
             assertion_id="ea_0",
-            assertion_text="completely different text with no overlap",
+            assertion_text="apples bananas cherries dragonfruit elderberry",
             assertion_mode="near_paraphrase",
             evidence_spans=[
-                {"text": "original source text here", "authority_sub_tier": "1A"}
+                {"text": "zebras yaks wolves vultures unicorns", "authority_sub_tier": "1A"}
             ],
             best_authority_sub_tier="1A",
             authority_mix={"1A": 1},
@@ -181,7 +181,7 @@ class TestValidateAssertion:
             topic_cluster="test",
         )
         corrections = validate_assertion(ea)
-        # Should demote due to low token overlap
+        # Should demote due to zero token overlap
         assert ea.assertion_mode == "inference"
         assert len(corrections) > 0
 

@@ -653,34 +653,26 @@ async def synthesize_evidence_bundle(
         )
         non_misc_clusters = clusters
 
-    # Merge small clusters (<=1 chunk) into a combined cluster to reduce LLM calls
+    # Keep all clusters including single-chunk ones — merging unrelated
+    # single-chunk topics into one blob produces incoherent assertions.
+    # Single-chunk clusters are fast to extract (small prompt) so the
+    # overhead of separate LLM calls is minimal.
     _merged_clusters: dict[str, list[dict]] = {}
-    _small_chunks: list[dict] = []
-    _small_topics: list[str] = []
     for topic, topic_chunks in non_misc_clusters.items():
-        if len(topic_chunks) <= 1:
-            _small_chunks.extend(topic_chunks)
-            _small_topics.append(topic)
-        else:
-            _merged_clusters[topic] = topic_chunks
-    if _small_chunks:
-        _merged_label = (
-            "+".join(_small_topics[:5])
-            if len(_small_topics) <= 5
-            else f"combined_{len(_small_topics)}_small"
-        )
-        _merged_clusters[_merged_label] = _small_chunks
-        log.info(
-            "Merged %d small clusters (%d chunks) into '%s'",
-            len(_small_topics),
-            len(_small_chunks),
-            _merged_label,
-        )
+        _merged_clusters[topic] = topic_chunks
 
-    # Cap extraction clusters to limit LLM calls and improve utilization
-    _sorted_clusters = sorted(_merged_clusters.items(), key=lambda x: -len(x[1]))[
-        :_MAX_EXTRACTION_CLUSTERS
-    ]
+    # Sort clusters by authority: clusters with Tier 1A/1B chunks go first.
+    # This ensures high-authority evidence is extracted first and survives
+    # timeout cancellation (which drops the last clusters in the queue).
+    def _cluster_authority_score(topic_chunks):
+        """Higher score = higher authority = extracted first."""
+        _TIER_SCORE = {"1A": 4, "1B": 3, "2": 2, "3": 1}
+        return sum(_TIER_SCORE.get(c.get("authority_sub_tier", "3"), 1) for c in topic_chunks)
+
+    _sorted_clusters = sorted(
+        _merged_clusters.items(),
+        key=lambda x: (-_cluster_authority_score(x[1]), -len(x[1])),
+    )[:_MAX_EXTRACTION_CLUSTERS]
     if len(_merged_clusters) > _MAX_EXTRACTION_CLUSTERS:
         log.info(
             "Capping extraction to %d of %d clusters",
