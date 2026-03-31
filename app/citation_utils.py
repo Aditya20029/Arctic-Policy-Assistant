@@ -1,7 +1,4 @@
-"""Shared citation utility functions.
-
-Extracted from app/main.py and app/chat_service.py to eliminate duplication.
-"""
+"""Shared citation utility functions."""
 
 import re
 

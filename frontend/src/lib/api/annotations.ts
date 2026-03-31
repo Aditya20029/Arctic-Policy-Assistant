@@ -22,14 +22,14 @@ export interface AnnotationCreatePayload {
   severity?: "info" | "warning" | "correction" | "dispute";
 }
 
-export async function createAnnotation(payload: AnnotationCreatePayload): Promise<Annotation | null> {
+export async function createAnnotation(payload: AnnotationCreatePayload): Promise<Annotation> {
   const r = await fetch(`${API_BASE}/annotations`, {
     method: "POST",
     headers: getHeaders(),
     body: JSON.stringify(payload),
   });
   const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) return null;
+  if (!r.ok || !jsonOk) throw new Error(data?.detail ?? `HTTP ${r.status}`);
   return data;
 }
 
@@ -46,7 +46,7 @@ export async function listAnnotations(params: {
   if (params.limit) qs.set("limit", String(params.limit));
   const r = await fetch(`${API_BASE}/annotations?${qs}`, { headers: getHeaders() });
   const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) return [];
+  if (!r.ok || !jsonOk) throw new Error(data?.detail ?? `HTTP ${r.status}`);
   return data.annotations ?? [];
 }
 
@@ -55,5 +55,6 @@ export async function deleteAnnotation(id: string): Promise<boolean> {
     method: "DELETE",
     headers: getHeaders(),
   });
-  return r.ok;
+  if (!r.ok) throw new Error(`Failed to delete annotation: HTTP ${r.status}`);
+  return true;
 }

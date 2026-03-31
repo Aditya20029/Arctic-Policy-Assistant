@@ -20,6 +20,7 @@ Enhancements:
 import asyncio
 import json
 import random
+import threading
 from langfuse import observe
 import logging
 
@@ -57,16 +58,20 @@ def _normalize_rerank_score(raw: float, provider: str) -> float:
 # ---------------------------------------------------------------------------
 
 _cohere_client = None
+_cohere_lock = threading.Lock()
 
 
 def _get_cohere_client():
-    """Lazy-init Cohere async client singleton."""
+    """Lazy-init Cohere async client singleton (thread-safe)."""
     global _cohere_client
-    if _cohere_client is None:
-        import cohere
+    if _cohere_client is not None:
+        return _cohere_client
+    with _cohere_lock:
+        if _cohere_client is None:
+            import cohere
 
-        _cohere_client = cohere.AsyncClientV2(api_key=COHERE_API_KEY)
-    return _cohere_client
+            _cohere_client = cohere.AsyncClientV2(api_key=COHERE_API_KEY)
+        return _cohere_client
 
 
 async def _cohere_rerank(
@@ -265,7 +270,7 @@ def _jaccard_similarity(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-from app.config import DEDUP_SIMILARITY_THRESHOLD as _DEDUP_SIMILARITY_THRESHOLD
+from app.config import DEDUP_SIMILARITY_THRESHOLD as _DEDUP_SIMILARITY_THRESHOLD, DEDUP_TEXT_CAP as _DEDUP_TEXT_CAP
 
 
 def _deduplicate_chunks(
@@ -283,7 +288,7 @@ def _deduplicate_chunks(
         return list(chunks), {}
 
     # Extract n-gram sets (cap at 500 chars for speed)
-    ngram_sets = [_char_ngram_set(c.text[:500]) for c in chunks]
+    ngram_sets = [_char_ngram_set(c.text[:_DEDUP_TEXT_CAP]) for c in chunks]
     merged_into: dict[int, int] = {}  # original_index → representative_index
     merge_groups: dict[int, list[int]] = {}  # representative → [all indices]
 
@@ -583,6 +588,9 @@ async def rerank_chunks(
     - jurisdiction_hint: biases scoring toward chunks about a specific jurisdiction
     - Near-duplicate detection: deduplicates before LLM to save tokens
     """
+    import time as _time
+    _rerank_t0 = _time.time()
+
     if len(pack.chunks) < min_chunks_to_rerank:
         return pack
 
@@ -780,7 +788,8 @@ async def rerank_chunks(
         if top_k:
             reranked = reranked[:top_k]
 
-        # Prune chunks below score_threshold, but keep at least min_chunks_to_rerank
+        # Prune chunks below score_threshold, keeping at least min_chunks_to_rerank
+        # by score (never keep ALL weak chunks just because few pass threshold)
         if score_threshold > 0:
             threshold_kept = [
                 (orig_i, c)
@@ -793,6 +802,17 @@ async def rerank_chunks(
                     "reranker: pruned %d chunks below threshold=%.2f",
                     len(indexed) - len(threshold_kept),
                     score_threshold,
+                )
+            else:
+                # Not enough pass threshold — keep top N by score instead of all
+                top_by_score = sorted(indexed, key=lambda x: score_map.get(x[0], 0.0), reverse=True)
+                reranked = [c for _, c in top_by_score[:min_chunks_to_rerank]]
+                log.info(
+                    "reranker: only %d/%d above threshold=%.2f, keeping top %d by score",
+                    len(threshold_kept),
+                    len(indexed),
+                    score_threshold,
+                    min_chunks_to_rerank,
                 )
 
         # ── Semantic deduplication: remove near-duplicate chunks post-rerank ──
@@ -942,3 +962,12 @@ async def rerank_chunks(
     except Exception as e:
         log.warning("reranker failed: %s — returning original order", e)
         return pack
+    finally:
+        _rerank_ms = round((_time.time() - _rerank_t0) * 1000)
+        _SLOW_RERANK_MS = 5000  # 5 seconds
+        if _rerank_ms > _SLOW_RERANK_MS:
+            log.warning(
+                "SLOW RERANK: %dms (threshold %dms) chunks=%d provider=%s",
+                _rerank_ms, _SLOW_RERANK_MS, len(pack.chunks),
+                query_type or "unknown",
+            )

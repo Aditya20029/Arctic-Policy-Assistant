@@ -8,7 +8,13 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
-import { parseScenario, confirmScenario, type ParseResponse, type Action } from "@/lib/api";
+import { parseScenario, confirmScenario, fetchJobResult, cancelJob, type ParseResponse, type Action, type ScenarioResult, type JobStageSnapshot } from "@/lib/api";
+import { API_BASE } from "@/lib/api/base";
+
+// Abort controller for cancelling in-flight scenario analysis
+let _activeAbort: AbortController | null = null;
+// Active job_id for cancel support
+let _activeJobId: string | null = null;
 import { riskHex, formatMs } from "@/lib/utils";
 
 const SAMPLE_PROMPTS = [
@@ -17,12 +23,15 @@ const SAMPLE_PROMPTS = [
   "China establishes a new polar research station in Svalbard and begins conducting dual-use oceanographic and seabed mapping surveys near Norway's continental shelf claim area.",
 ];
 
+// Maps backend stage names to frontend display — order matches app/job_stages.py
 const EVAL_STEPS = [
-  { icon: <Search size={14} />, label: "Retrieving Legal Authorities", detail: "Searching treaty and legal authority database" },
-  { icon: <Globe size={14} />, label: "Gathering Open Source Intelligence", detail: "Cross-referencing current legal and geopolitical sources" },
-  { icon: <CheckCircle2 size={14} />, label: "Legal Compliance Assessment", detail: "Evaluating treaty obligations and jurisdictional claims" },
-  { icon: <AlertTriangle size={14} />, label: "Computing Risk Dimensions", detail: "Analyzing escalation, legal exposure, and ROE risk" },
-  { icon: <ChevronRight size={14} />, label: "Composing Legal Brief", detail: "Generating JAG decision support brief" },
+  { name: "retrieve", icon: <Search size={14} />, label: "Retrieving Legal Authorities", detail: "Searching treaty and legal authority database" },
+  { name: "rerank", icon: <Search size={14} />, label: "Reranking Evidence", detail: "Scoring and deduplicating retrieved passages" },
+  { name: "evaluate", icon: <CheckCircle2 size={14} />, label: "Legal Compliance Assessment", detail: "Evaluating treaty obligations and jurisdictional claims" },
+  { name: "compose", icon: <ChevronRight size={14} />, label: "Composing Legal Brief", detail: "Generating JAG decision support brief" },
+  { name: "analyze", icon: <AlertTriangle size={14} />, label: "Computing Risk Dimensions", detail: "Analyzing escalation, legal exposure, and ROE risk" },
+  { name: "audit", icon: <CheckCircle2 size={14} />, label: "Verifying Claims", detail: "Cross-checking assertions against evidence" },
+  { name: "finalize", icon: <Globe size={14} />, label: "Building Citation Index", detail: "Assembling source manifest and final report" },
 ];
 
 export default function ScenarioTab() {
@@ -90,7 +99,29 @@ export default function ScenarioTab() {
     }
   };
 
-  // Phase 2: Confirm
+  // Helper: apply a stage snapshot from SSE to the UI step indicators
+  const applyStageSnapshot = useCallback((snapshot: JobStageSnapshot) => {
+    const { stages, current_stage } = snapshot;
+    if (!stages) return;
+
+    const completed = new Set<number>();
+    let activeIdx = 0;
+
+    for (const backendStage of stages) {
+      const frontIdx = EVAL_STEPS.findIndex((s) => s.name === backendStage.name);
+      if (frontIdx === -1) continue;
+      if (backendStage.end_ms != null) {
+        completed.add(frontIdx);
+      }
+      if (backendStage.name === current_stage) {
+        activeIdx = frontIdx;
+      }
+    }
+    setCompletedSteps(completed);
+    setCurrentStep(activeIdx);
+  }, []);
+
+  // Phase 2: Confirm — uses SSE for real-time progress
   const handleConfirm = async (selectedCountries: string[], editedSummary: string, actions: Action[], riskProfile: "conservative" | "balanced" | "aggressive" = "balanced") => {
     if (scenarioRunning || !pendingSession) return;
     if (selectedCountries.length === 0) {
@@ -101,7 +132,7 @@ export default function ScenarioTab() {
     setScenarioRunning(true);
     setError(null);
     setPhase("evaluating");
-    setStatus("Evaluating...");
+    setStatus("Submitting...");
     setCurrentStep(0);
     setCompletedSteps(new Set());
     setSummaryData(null);
@@ -112,29 +143,17 @@ export default function ScenarioTab() {
     // Clear any leftover intervals before creating new ones
     clearTimers();
 
+    // Elapsed-time ticker (100ms resolution)
     timerRef.current = setInterval(() => {
       setElapsed(performance.now() - t0Ref.current);
     }, 100);
 
-    let stepIdx = 0;
-    // Mark step 0 as in-progress immediately, then advance every 25s
-    setCompletedSteps(new Set());
-    setCurrentStep(0);
-    stepTimerRef.current = setInterval(() => {
-      if (stepIdx < EVAL_STEPS.length - 1) {
-        setCompletedSteps((prev) => {
-          const next = new Set(prev);
-          // Mark all steps up to and including current as complete
-          for (let i = 0; i <= stepIdx; i++) next.add(i);
-          return next;
-        });
-        stepIdx++;
-        setCurrentStep(stepIdx);
-      }
-    }, 25000);
+    _activeAbort = new AbortController();
+    _activeJobId = null;
 
     try {
-      const { data } = await confirmScenario({
+      // Step 1: Submit the job (returns immediately with job_id)
+      const { jobResponse, cachedResult } = await confirmScenario({
         session_id: pendingSession.session_id,
         countries: selectedCountries,
         actions,
@@ -142,8 +161,127 @@ export default function ScenarioTab() {
         use_web: useWeb,
         include_evidence: false,
         risk_profile: riskProfile,
+      }, { signal: _activeAbort.signal });
+
+      // Fast path: deduped cache hit returned full result directly
+      if (cachedResult) {
+        clearTimers();
+        const totalMs = Math.round(performance.now() - t0Ref.current);
+        setElapsed(totalMs);
+        const allSteps = new Set<number>();
+        for (let i = 0; i < EVAL_STEPS.length; i++) allSteps.add(i);
+        setCompletedSteps(allSteps);
+        setCurrentStep(EVAL_STEPS.length);
+        _finishWithResult(cachedResult.data, totalMs);
+        return;
+      }
+
+      if (!jobResponse) {
+        throw new Error("Unexpected response from confirm endpoint");
+      }
+
+      const jobId = jobResponse.job_id;
+      _activeJobId = jobId;
+      setStatus("Evaluating...");
+
+      // Step 2: Open SSE stream for real-time progress
+      await new Promise<void>((resolve, reject) => {
+        // Build SSE URL with auth
+        const apiKey = typeof window !== "undefined" ? sessionStorage.getItem("arctic_api_key") || "" : "";
+        const sseUrl = `${API_BASE}/scenario/jobs/${jobId}/stream${apiKey ? `?api_key=${encodeURIComponent(apiKey)}` : ""}`;
+        const eventSource = new EventSource(sseUrl);
+
+        // Abort handler: close SSE + cancel backend job
+        const onAbort = () => {
+          eventSource.close();
+          if (_activeJobId) {
+            cancelJob(_activeJobId).catch(() => {});
+          }
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        };
+        _activeAbort?.signal.addEventListener("abort", onAbort);
+
+        eventSource.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            const snapshot = msg.data as JobStageSnapshot | undefined;
+            const eventType = msg.event as string;
+
+            if (snapshot) {
+              applyStageSnapshot(snapshot);
+
+              // Update status text with current stage label
+              if (snapshot.current_stage) {
+                const step = EVAL_STEPS.find((s) => s.name === snapshot.current_stage);
+                if (step) setStatus(step.label);
+              }
+            }
+
+            // Terminal events
+            if (
+              eventType === "complete" ||
+              eventType === "error" ||
+              snapshot?.status === "completed" ||
+              snapshot?.status === "failed" ||
+              snapshot?.status === "cancelled"
+            ) {
+              eventSource.close();
+              _activeAbort?.signal.removeEventListener("abort", onAbort);
+
+              if (snapshot?.status === "completed") {
+                resolve();
+              } else if (snapshot?.status === "cancelled") {
+                reject(new DOMException("The operation was aborted.", "AbortError"));
+              } else {
+                reject(new Error(snapshot?.error || "Pipeline failed"));
+              }
+            }
+          } catch {
+            // Ignore parse errors on keepalive comments etc.
+          }
+        };
+
+        eventSource.onerror = () => {
+          // SSE connection dropped — fall back to polling
+          eventSource.close();
+          _activeAbort?.signal.removeEventListener("abort", onAbort);
+
+          // Poll for completion
+          const pollInterval = setInterval(async () => {
+            if (_activeAbort?.signal.aborted) {
+              clearInterval(pollInterval);
+              reject(new DOMException("The operation was aborted.", "AbortError"));
+              return;
+            }
+            try {
+              const r = await fetch(`${API_BASE}/scenario/jobs/${jobId}`, {
+                headers: { "Content-Type": "application/json", ...(apiKey ? { "x-api-key": apiKey } : {}) },
+              });
+              if (!r.ok) return;
+              const detail = await r.json();
+              if (detail.stages) {
+                applyStageSnapshot(detail as JobStageSnapshot);
+              }
+              if (detail.status === "completed") {
+                clearInterval(pollInterval);
+                resolve();
+              } else if (detail.status === "failed" || detail.status === "cancelled") {
+                clearInterval(pollInterval);
+                if (detail.status === "cancelled") {
+                  reject(new DOMException("The operation was aborted.", "AbortError"));
+                } else {
+                  reject(new Error(detail.error || "Pipeline failed"));
+                }
+              }
+            } catch {
+              // Polling errors are transient; keep trying
+            }
+          }, 2000);
+        };
       });
 
+      // Step 3: Fetch the actual result
+      const { data } = await fetchJobResult(jobId);
       clearTimers();
       const totalMs = Math.round(performance.now() - t0Ref.current);
       setElapsed(totalMs);
@@ -154,40 +292,52 @@ export default function ScenarioTab() {
       setCompletedSteps(allSteps);
       setCurrentStep(EVAL_STEPS.length);
 
-      const risk = data.risk;
-      const diag = data.diagnostics;
-
-      setSummaryData({
-        riskScore: risk?.overall_score ?? 0,
-        riskLevel: risk?.overall ?? "unknown",
-        assessments: diag?.assessments_total ?? 0,
-        conflicts: diag?.conflicts_count ?? 0,
-        violations: diag?.violations_count ?? 0,
-        totalMs,
-      });
-
-      setScenarioData(data);
-      setVizBadge((data.assessments || []).length);
-      setMapBadge((data.diagnostics?.countries || []).length);
-      setReportBadge((data.key_findings || []).length);
-      saveToHistory(data);
-
-      const secs = totalMs / 1000;
-      const mins = Math.floor(secs / 60);
-      const rem = (secs % 60).toFixed(1);
-      setStatus(`Done — ${mins}m ${rem}s`);
-      setPhase("done");
+      _finishWithResult(data, totalMs);
     } catch (err: unknown) {
       clearTimers();
-      const msg = err instanceof Error ? err.message : "Unknown error";
-      setError(msg);
-      setPhase("idle");
-      setStatus("Evaluation failed");
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setPhase("idle");
+        setStatus("Analysis cancelled");
+      } else {
+        const msg = err instanceof Error ? err.message : "Unknown error";
+        setError(msg);
+        setPhase("idle");
+        setStatus("Evaluation failed");
+      }
     } finally {
+      _activeAbort = null;
+      _activeJobId = null;
       setScenarioRunning(false);
       setPendingSession(null);
     }
   };
+
+  // Shared finish handler for both cached and streamed results
+  const _finishWithResult = useCallback((data: ScenarioResult, totalMs: number) => {
+    const risk = data.risk;
+    const diag = data.diagnostics;
+
+    setSummaryData({
+      riskScore: risk?.overall_score ?? 0,
+      riskLevel: risk?.overall ?? "unknown",
+      assessments: diag?.assessments_total ?? 0,
+      conflicts: diag?.conflicts_count ?? 0,
+      violations: diag?.violations_count ?? 0,
+      totalMs,
+    });
+
+    setScenarioData(data);
+    setVizBadge((data.assessments || []).length);
+    setMapBadge((data.diagnostics?.countries || []).length);
+    setReportBadge((data.key_findings || []).length);
+    saveToHistory(data);
+
+    const secs = totalMs / 1000;
+    const mins = Math.floor(secs / 60);
+    const rem = (secs % 60).toFixed(1);
+    setStatus(`Done — ${mins}m ${rem}s`);
+    setPhase("done");
+  }, [setScenarioData, setVizBadge, setMapBadge, setReportBadge, saveToHistory]);
 
   const handleRetry = () => {
     setPhase("idle");
@@ -390,12 +540,26 @@ export default function ScenarioTab() {
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Evaluation Time</p>
                 <p className="font-mono text-2xl font-extrabold" style={{ background: "linear-gradient(135deg, var(--accent), #8B5CF6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{formatMs(Math.round(elapsed))}</p>
               </div>
-              {elapsed > 15000 && phase === "evaluating" && (
-                <div className="flex items-center gap-2 rounded-lg border border-[var(--yellow)]/20 bg-[var(--yellow)]/5 px-3 py-1.5 text-xs text-[var(--yellow)]">
-                  <Loader2 size={12} className="animate-spin" />
-                  {elapsed > 120000
-                    ? "Almost done — finalizing legal brief..."
-                    : "Deep legal analysis in progress — typically 2–3 minutes"}
+              {phase === "evaluating" && (
+                <div className="flex items-center gap-2">
+                  {elapsed > 15000 && (
+                    <div className="flex items-center gap-2 rounded-lg border border-[var(--yellow)]/20 bg-[var(--yellow)]/5 px-3 py-1.5 text-xs text-[var(--yellow)]">
+                      <Loader2 size={12} className="animate-spin" />
+                      {elapsed > 120000
+                        ? "Almost done — finalizing..."
+                        : "Deep analysis — typically 2–3 min"}
+                    </div>
+                  )}
+                  <button
+                    onClick={() => {
+                      _activeAbort?.abort();
+                      if (_activeJobId) cancelJob(_activeJobId).catch(() => {});
+                    }}
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--red)]/30 bg-[var(--red)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--red)] hover:bg-[var(--red)]/20 transition-colors"
+                  >
+                    <X size={12} />
+                    Cancel
+                  </button>
                 </div>
               )}
             </div>

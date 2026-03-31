@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import type { ScenarioResult, ParseResponse, ChatResponse } from "./api";
 import { fetchHistoryDetail } from "./api";
+import {
+  fetchHistory,
+  deleteHistoryEntry as apiDeleteHistory,
+  clearServerHistory,
+} from "./api/history";
+import type { HistoryListEntry } from "./api/history";
 
 export type TabId = "scenario" | "visualizations" | "arcticmap" | "report" | "technical" | "chat" | "health";
 
@@ -13,7 +19,7 @@ export interface HistoryEntry {
   risk_level: string;
   risk_score: number;
   violations_count: number;
-  /** @deprecated Full data no longer stored in localStorage — kept only in-memory for current session entries. */
+  /** Full data kept in-memory for current session entries only. */
   data?: ScenarioResult;
 }
 
@@ -93,18 +99,6 @@ export interface ChatMessage {
   data?: ChatResponse;
 }
 
-const HISTORY_KEY = "arctic_history";
-
-function getStoredHistory(): HistoryEntry[] {
-  // History/caching DISABLED (re-enable when ready)
-  return [];
-}
-
-function setStoredHistory(_entries: HistoryEntry[]) {
-  // History/caching DISABLED (re-enable when ready)
-  return;
-}
-
 export const useAppStore = create<AppState>((set, get) => ({
   activeTab: "scenario",
   setActiveTab: (tab) => set({ activeTab: tab }),
@@ -131,19 +125,84 @@ export const useAppStore = create<AppState>((set, get) => ({
   setHistoryOpen: (open) => set({ historyOpen: open }),
 
   history: [],
-  loadHistory: () => set({ history: getStoredHistory() }),
-  saveToHistory: (_data) => {
-    // History/caching DISABLED (re-enable when ready)
-    return;
+
+  loadHistory: () => {
+    // Synchronously load from localStorage first (keeps tests + offline working)
+    try {
+      const raw = localStorage.getItem("arctic_history");
+      if (raw) {
+        const parsed: HistoryEntry[] = JSON.parse(raw);
+        set({ history: parsed });
+      }
+    } catch { /* ignore corrupt localStorage */ }
+
+    // Then async-fetch from backend and merge (fire-and-forget)
+    fetchHistory(50, 0)
+      .then((entries: HistoryListEntry[]) => {
+        if (!entries || entries.length === 0) return;
+        const mapped: HistoryEntry[] = entries.map((e) => ({
+          id: e.run_id,
+          timestamp: new Date(e.created_at).getTime(),
+          scenario_summary: e.scenario_summary,
+          countries: e.countries,
+          risk_level: e.risk_level,
+          risk_score: e.risk_score,
+          violations_count: e.violations,
+        }));
+        // Merge: backend is source of truth; keep in-memory `data` for current-session entries
+        const current = get().history;
+        const currentById = new Map(current.map((e) => [e.id, e]));
+        const merged = mapped.map((e) => {
+          const existing = currentById.get(e.id);
+          return existing?.data ? { ...e, data: existing.data } : e;
+        });
+        set({ history: merged });
+        // Sync localStorage
+        try {
+          const stripped = merged.map(({ data: _d, ...rest }) => rest);
+          localStorage.setItem("arctic_history", JSON.stringify(stripped));
+        } catch { /* quota exceeded — non-fatal */ }
+      })
+      .catch(() => { /* backend unavailable — localStorage state is fine */ });
   },
+
+  saveToHistory: (data) => {
+    const MAX_HISTORY = 50;
+    const entry: HistoryEntry = {
+      id: data.run_manifest?.run_id ?? crypto.randomUUID().replace(/-/g, "").slice(0, 16),
+      timestamp: Date.now(),
+      scenario_summary: data.scenario_summary || "",
+      countries: data.diagnostics?.countries || [],
+      risk_level: data.risk?.overall || "unknown",
+      risk_score: data.risk?.overall_score || 0,
+      violations_count: data.diagnostics?.violations_count || 0,
+      data,
+    };
+    const updated = [entry, ...get().history].slice(0, MAX_HISTORY);
+    set({ history: updated });
+    // Persist to localStorage (strip full data to cap size)
+    try {
+      const stripped = updated.map(({ data: _d, ...rest }) => rest);
+      localStorage.setItem("arctic_history", JSON.stringify(stripped));
+    } catch { /* quota exceeded — non-fatal */ }
+  },
+
   deleteHistoryEntry: (id) => {
-    const entries = getStoredHistory().filter((e) => e.id !== id);
-    setStoredHistory(entries);
-    set({ history: entries });
+    set({ history: get().history.filter((e) => e.id !== id) });
+    // Sync localStorage
+    try {
+      const stripped = get().history.map(({ data: _d, ...rest }) => rest);
+      localStorage.setItem("arctic_history", JSON.stringify(stripped));
+    } catch { /* ignore */ }
+    // Fire-and-forget backend delete
+    apiDeleteHistory(id).catch(() => {});
   },
+
   clearHistory: () => {
-    setStoredHistory([]);
     set({ history: [] });
+    try { localStorage.removeItem("arctic_history"); } catch { /* ignore */ }
+    // Fire-and-forget backend clear
+    clearServerHistory().catch(() => {});
   },
   restoreHistoryEntry: async (id) => {
     // First check in-memory history (has full data for current session entries)

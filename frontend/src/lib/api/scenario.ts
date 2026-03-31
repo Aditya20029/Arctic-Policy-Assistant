@@ -1,4 +1,5 @@
 import { API_BASE, safeJson, getHeaders } from "./base";
+import { HealthResponseSchema, ParseResponseSchema, ScenarioResultSchema } from "./schemas";
 
 export interface ParseResponse {
   session_id: string;
@@ -220,6 +221,8 @@ export interface DiagnosticsData {
   recency_score?: number;
   staleness_warnings_count?: number;
   composition_mode?: string;
+  evidence_first_attempted?: boolean;
+  evidence_first_fallback?: boolean;
   law_pack?: LawPackSummary;
   law_pack_validation?: LawPackValidation;
   web_policy?: {
@@ -305,7 +308,7 @@ export interface Assessment {
   country: string;
   agency: string;
   objective_text: string;
-  verdict: "SATISFIED" | "CONFLICT" | "NOT_RELEVANT" | "INSUFFICIENT_EVIDENCE";
+  verdict: "SATISFIED" | "CONFLICT" | "NOT_RELEVANT" | "INSUFFICIENT_EVIDENCE" | "CONSISTENT_WITH";
   confidence: number;
   confidence_label?: "High" | "Medium" | "Low";
   confidence_drivers?: ConfidenceDrivers;
@@ -464,15 +467,14 @@ export async function checkHealth(): Promise<HealthResponse> {
   // Falls back to the public /health liveness probe if auth fails.
   const r = await fetch(`${API_BASE}/health/detail`, { headers: getHeaders() });
   if (r.status === 401 || r.status === 403) {
-    // No API key or wrong key — fall back to public liveness
     const fallback = await fetch(`${API_BASE}/health`);
     const { data, jsonOk } = await safeJson(fallback);
     if (!fallback.ok || !jsonOk) throw new Error(`Health check failed: ${fallback.status}`);
-    return data;
+    return HealthResponseSchema.parse(data);
   }
   const { data, jsonOk } = await safeJson(r);
   if (!r.ok || !jsonOk) throw new Error(`Health check failed: ${r.status}`);
-  return data;
+  return HealthResponseSchema.parse(data);
 }
 
 export async function parseScenario(scenarioText: string): Promise<ParseResponse> {
@@ -490,7 +492,7 @@ export async function parseScenario(scenarioText: string): Promise<ParseResponse
       const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
       throw new Error(msg);
     }
-    return data;
+    return ParseResponseSchema.parse(data);
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new Error("Scenario parsing timed out after 30 seconds. Please try again.");
@@ -501,9 +503,41 @@ export async function parseScenario(scenarioText: string): Promise<ParseResponse
   }
 }
 
-export async function confirmScenario(req: ConfirmRequest): Promise<{ data: ScenarioResult; requestId: string }> {
+/** Job submission response from the non-blocking /scenario/confirm endpoint. */
+export interface ConfirmJobResponse {
+  job_id: string;
+  status: string;
+  deduped: boolean;
+  stream_url: string;
+}
+
+/** SSE stage snapshot pushed by /scenario/jobs/{job_id}/stream. */
+export interface JobStageSnapshot {
+  job_id: string;
+  status: string;
+  current_stage: string | null;
+  progress_pct: number;
+  stage_index: number | null;
+  stage_count: number;
+  elapsed_ms: number;
+  error: string | null;
+  stages: { name: string; label: string; start_ms: number | null; end_ms: number | null; detail: string | null }[];
+}
+
+/**
+ * Submit the scenario for evaluation (non-blocking).
+ * Returns a job_id; use streamJobProgress + fetchJobResult for the actual data.
+ *
+ * If the backend returns a full result (deduped cache hit), this will
+ * return it wrapped as a ConfirmJobResponse with status="completed".
+ */
+export async function confirmScenario(req: ConfirmRequest, options?: { signal?: AbortSignal }): Promise<{ jobResponse?: ConfirmJobResponse; cachedResult?: { data: ScenarioResult; requestId: string } }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 300_000); // 5 min hard limit
+
+  if (options?.signal) {
+    options.signal.addEventListener("abort", () => controller.abort());
+  }
   try {
     const r = await fetch(`${API_BASE}/scenario/confirm`, {
       method: "POST",
@@ -517,7 +551,12 @@ export async function confirmScenario(req: ConfirmRequest): Promise<{ data: Scen
       const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
       throw new Error(msg);
     }
-    return { data, requestId };
+    // If the response has a job_id field, it's the new async pattern
+    if (data.job_id && !data.assessments) {
+      return { jobResponse: data as ConfirmJobResponse };
+    }
+    // Otherwise it's a cached/deduped full result (legacy shape)
+    return { cachedResult: { data: ScenarioResultSchema.parse(data) as ScenarioResult, requestId } };
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new Error("Evaluation timed out after 5 minutes. The backend may be overloaded — please try again.");
@@ -526,4 +565,55 @@ export async function confirmScenario(req: ConfirmRequest): Promise<{ data: Scen
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * Fetch the completed result for a job.
+ */
+/**
+ * Fetch the completed result for a job.
+ * Retries on 202 (still running) up to maxRetries with exponential backoff.
+ */
+export async function fetchJobResult(jobId: string, maxRetries = 10): Promise<{ data: ScenarioResult; requestId: string }> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const r = await fetch(`${API_BASE}/scenario/jobs/${jobId}/result`, {
+      headers: getHeaders(),
+    });
+    if (r.status === 202) {
+      // Still running — wait and retry
+      await new Promise((res) => setTimeout(res, Math.min(1000 * (attempt + 1), 5000)));
+      continue;
+    }
+    const { data } = await safeJson(r);
+    if (!r.ok) {
+      const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+      throw new Error(msg);
+    }
+    const requestId = r.headers.get("x-request-id") || "";
+    return { data: ScenarioResultSchema.parse(data) as ScenarioResult, requestId };
+  }
+  throw new Error("Job result not ready after maximum retries");
+}
+
+export async function downloadDocx(scenarioData: ScenarioResult): Promise<Blob> {
+  const r = await fetch(`${API_BASE}/export/docx`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify(scenarioData),
+  });
+  if (!r.ok) throw new Error(`Export failed: ${r.status}`);
+  return r.blob();
+}
+
+export async function cancelJob(jobId: string): Promise<{ status: string }> {
+  const r = await fetch(`${API_BASE}/scenario/jobs/${jobId}/cancel`, {
+    method: "POST",
+    headers: getHeaders(),
+  });
+  const { data } = await safeJson(r);
+  if (!r.ok) {
+    const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+    throw new Error(msg);
+  }
+  return data;
 }

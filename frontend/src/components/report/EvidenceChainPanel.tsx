@@ -47,7 +47,7 @@ export default function EvidenceChainPanel({ data, citeTitleMap, citeUrlMap, cit
           return (
             <div key={sf.claim_id} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] overflow-hidden">
               {/* Finding header */}
-              <button onClick={() => toggle(sf.claim_id)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--surface)] transition-colors">
+              <button aria-expanded={expanded} onClick={() => toggle(sf.claim_id)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-[var(--surface)] transition-colors">
                 <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: lc.bg }}>{i + 1}</span>
                 <span className="inline-block rounded px-1.5 py-0.5 text-[8px] font-bold" style={{ background: `color-mix(in srgb, ${lc.bg} 15%, transparent)`, color: lc.text }}>{sf.draft_label}</span>
                 <span className="flex-1 text-xs text-[var(--text)] leading-relaxed"><CiteLinked text={sf.claim_text} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></span>

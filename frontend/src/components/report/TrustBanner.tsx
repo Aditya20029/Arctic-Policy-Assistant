@@ -30,6 +30,7 @@ export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx:
 
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
+      role="button" aria-expanded={showDetail}
       className="relative overflow-hidden rounded-2xl cursor-pointer"
       onClick={() => setShowDetail(!showDetail)}
     >

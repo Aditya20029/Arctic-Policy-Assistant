@@ -6,6 +6,7 @@ Extracted from app/main.py to reduce monolith size.
 import asyncio
 import logging
 import os
+import sqlite3
 import subprocess
 
 from fastapi import APIRouter
@@ -60,8 +61,8 @@ async def version():
             .decode()
             .strip()
         )
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError):
+        logger.debug("Could not determine git SHA")
     return {
         "version": "1.0.0",
         "git_sha": git_sha,
@@ -134,22 +135,22 @@ async def health_detail():
             stats["relationships"] = con.execute(
                 "SELECT COUNT(*) FROM relationships"
             ).fetchone()[0]
-        except Exception as e:
-            logger.warning("Health: objectives/relationships table missing: %s", e)
+        except sqlite3.Error as e:
+            logger.exception("Health: objectives/relationships table missing")
             stats["objectives"] = 0
             stats["relationships"] = 0
         try:
             stats["embeddings"] = con.execute(
                 "SELECT COUNT(*) FROM chunk_embeddings"
             ).fetchone()[0]
-        except Exception as e:
-            logger.warning("Health: chunk_embeddings table missing: %s", e)
+        except sqlite3.Error as e:
+            logger.exception("Health: chunk_embeddings table missing")
             stats["embeddings"] = 0
         try:
             meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
             stats["ingestion_meta"] = {r[0]: r[1] for r in meta}
-        except Exception as e:
-            logger.warning("Health: ingestion_meta table missing: %s", e)
+        except sqlite3.Error as e:
+            logger.exception("Health: ingestion_meta table missing")
             stats["ingestion_meta"] = {}
         return stats
 
@@ -162,7 +163,7 @@ async def health_detail():
             info["curated_sources"] = 0
             info["objectives"] = 0
             info["relationships"] = 0
-    except Exception as e:
+    except (sqlite3.Error, OSError) as e:
         info["curated_error"] = str(e)
 
     # ── Latency percentiles ──
@@ -181,7 +182,7 @@ async def health_detail():
         from app.scheduler import get_scheduler_status
 
         info["scheduler"] = get_scheduler_status()
-    except Exception:
-        pass
+    except (ImportError, RuntimeError):
+        logger.debug("Scheduler status unavailable")
 
     return info

@@ -276,17 +276,18 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
             patch.object(app.config, "API_KEY", TEST_API_KEY),
             patch.object(app.config, "RATE_LIMIT_PER_MINUTE", 200),
         ):
-            # Also patch the module-level imports in main.py
+            # Also patch the module-level imports in main.py and middleware.py
             import app.main as main_mod
+            import app.middleware as mw_mod
 
             orig_db = main_mod.CURATED_DB_PATH
             orig_ops = main_mod.OPS_DB_PATH
-            orig_key = main_mod.API_KEY
-            orig_rate = main_mod.RATE_LIMIT_PER_MINUTE
+            orig_key = mw_mod.API_KEY
+            orig_rate = mw_mod.RATE_LIMIT_PER_MINUTE
             main_mod.CURATED_DB_PATH = tmp_curated_db
             main_mod.OPS_DB_PATH = tmp_ops_db
-            main_mod.API_KEY = TEST_API_KEY
-            main_mod.RATE_LIMIT_PER_MINUTE = 200
+            mw_mod.API_KEY = TEST_API_KEY
+            mw_mod.RATE_LIMIT_PER_MINUTE = 200
             # Patch ops modules
             import app.history
             import app.annotations
@@ -302,8 +303,8 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
             finally:
                 main_mod.CURATED_DB_PATH = orig_db
                 main_mod.OPS_DB_PATH = orig_ops
-                main_mod.API_KEY = orig_key
-                main_mod.RATE_LIMIT_PER_MINUTE = orig_rate
+                mw_mod.API_KEY = orig_key
+                mw_mod.RATE_LIMIT_PER_MINUTE = orig_rate
 
 
 @pytest.fixture(autouse=True)

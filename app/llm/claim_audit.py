@@ -45,7 +45,7 @@ def _extract_claims(report: dict) -> list[str]:
     Only includes sections that make evidence-based assertions.
     Recommendations and authority descriptions are operational guidance,
     not evidence claims — grounding them produces false UNRELATED results.
-    Caps at 15.
+    Caps at 10.
     """
     claims = []
 
@@ -77,7 +77,9 @@ def _extract_claims(report: dict) -> list[str]:
                 continue
             claims.append(s)
 
-    # ALL key_findings — these are evidence claims and should be grounded
+    # Key findings — exclude [GAP] and [PREMISE] which assert absence/assumptions
+    # and will always get NOT_SUPPORTED, inflating the unsupported count
+    _SKIP_LABELS = ("[GAP]", "[PREMISE]")
     findings = report.get("key_findings", []) or []
     for f in findings:
         if isinstance(f, dict):
@@ -87,7 +89,7 @@ def _extract_claims(report: dict) -> list[str]:
         else:
             continue
         text = text.strip()
-        if len(text) > 20:
+        if len(text) > 20 and not any(text.startswith(skip) for skip in _SKIP_LABELS):
             claims.append(text)
 
     # Recommended actions legal_basis — only include if it references a
@@ -357,16 +359,22 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
             {
                 "source_id": c.source_id,
                 "chunk_id": c.chunk_id,
-                "text": safe_truncate(sanitize_chunk(c.text), 500),
+                "text": safe_truncate(sanitize_chunk(c.text), 700),
                 "source_perspective": _persp_map.get(c.source_id, "unknown"),
             }
         )
         seen_chunk_ids.add(c.chunk_id)
 
     # Priority 1: chunks from cited sources (these back the report's claims)
+    # Cap per source to ensure diverse representation across cited sources
+    _MAX_PER_SOURCE_P1 = 4
+    _source_counts: dict[str, int] = {}
     for c in pack.chunks:
         if c.source_id in cited_source_ids or c.source_id in _inline_cited_ids:
-            _add_chunk(c)
+            _sc = _source_counts.get(c.source_id, 0)
+            if _sc < _MAX_PER_SOURCE_P1:
+                _add_chunk(c)
+                _source_counts[c.source_id] = _sc + 1
         if len(evidence) >= evidence_budget:
             break
 
@@ -795,25 +803,38 @@ async def audit_claims(
 
     client = get_openai_client(openai_key)
 
-    resp = await llm_call_with_retry(
-        lambda: client.responses.create(
-            model=model,
-            input=[
-                {"role": "system", "content": AUDIT_PROMPT},
-                {"role": "user", "content": user_text},
-            ],
-            reasoning={"effort": "medium"},
-            max_output_tokens=10000,
-            text={
-                "format": {
-                    "type": "json_schema",
-                    "name": "claim_audit",
-                    "strict": True,
-                    "schema": AUDIT_SCHEMA,
-                }
-            },
+    try:
+        resp = await llm_call_with_retry(
+            lambda: client.responses.create(
+                model=model,
+                input=[
+                    {"role": "system", "content": AUDIT_PROMPT},
+                    {"role": "user", "content": user_text},
+                ],
+                reasoning={"effort": "medium"},
+                max_output_tokens=10000,
+                text={
+                    "format": {
+                        "type": "json_schema",
+                        "name": "claim_audit",
+                        "strict": True,
+                        "schema": AUDIT_SCHEMA,
+                    }
+                },
+            )
         )
-    )
+    except Exception as e:
+        log.warning("Claim audit LLM call failed: %s", e)
+        return {
+            "claim_verdicts": [],
+            "any_unsupported_bluf": False,
+            "audit_summary": f"audit unavailable ({type(e).__name__})",
+            "audit_reliable": False,
+            "audit_error": str(e),
+            "numerical_issues": numerical_issues,
+            "temporal_issues": temporal_issues,
+            "_reasoning": [],
+        }
 
     record_usage(resp, model)
 

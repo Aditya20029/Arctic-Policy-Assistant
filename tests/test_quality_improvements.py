@@ -5,7 +5,6 @@ from app.llm.claim_audit import validate_numerical_claims
 from app.guardrails.legal_anchor_gate import check_legal_anchors
 from app.llm.report_gates import verify_snippet_provenance, verify_law_authority_tier
 from app.llm.report_composer import (
-    _build_evidence_pattern_section,
     _postprocess_report,
 )
 from app.evidence import Chunk, EvidencePack, Source
@@ -25,7 +24,6 @@ from app.pipeline.helpers import (
 from app.scenario_pipeline import (
     _apply_summary_repair,
     _augment_pack_with_primary_legal_sources,
-    _ensure_law_findings_cite_law_pack,
     _preserve_one_law_finding,
 )
 from app.retrievers.reranker import _preserve_legal_anchor_chunks
@@ -128,90 +126,6 @@ def test_select_best_law_source_id_prefers_matching_instrument():
         pack_sources,
     )
     assert chosen == "Ctreaty"
-
-
-def test_build_evidence_pattern_section_surfaces_web_and_mirror_families():
-    pack = EvidencePack(
-        sources=[
-            Source(
-                source_id="C1",
-                title="The Norwegian Government's Arctic Policy - regjeringen.no",
-                canonical_url="https://www.regjeringen.no/en/documents/arctic_policy/id2830120",
-                tier="curated",
-                source_perspective="official_primary",
-                publisher_country="Norway",
-            ),
-            Source(
-                source_id="W1",
-                title="The Norwegian Government's Arctic Policy - regjeringen.no",
-                canonical_url="https://www.regjeringen.no/en/documents/arctic_policy/id2830120/?cedit=true",
-                tier="web",
-                source_perspective="official_primary",
-                publisher_country="Norway",
-            ),
-            Source(
-                source_id="W2",
-                title="China's View on Arctic Cooperation",
-                canonical_url="https://www.fmprc.gov.cn/example",
-                tier="web",
-                source_perspective="official_primary",
-                publisher_country="China",
-            ),
-            Source(
-                source_id="L1",
-                title="The Snow Crab Dispute in Svalbard | ASIL",
-                canonical_url="file://local/asil.html",
-                tier="curated",
-                source_perspective="analytical_secondary",
-                publisher_country="International",
-            ),
-        ],
-        chunks=[],
-        diagnostics={},
-    )
-
-    section = _build_evidence_pattern_section(evidence_pack=pack)
-
-    assert "Unique sources in evidence pool: 4" in section
-    assert "Web retrieval contributed 2 source(s)" in section
-    assert "Norway: 2" in section
-    assert "China: 1" in section
-    assert "The Norwegian Government's Arctic Policy - regjeringen.no x2" in section
-
-
-def test_build_evidence_pattern_section_falls_back_to_chunk_metadata():
-    section = _build_evidence_pattern_section(
-        evidence_chunks=[
-            {
-                "source_id": "src-1",
-                "title": "Official Arctic Policy",
-                "canonical_url": "https://example.com/policy",
-                "tier": "web",
-                "source_perspective": "official_primary",
-                "publisher_country": "Norway",
-            },
-            {
-                "source_id": "src-1",
-                "title": "Official Arctic Policy",
-                "canonical_url": "https://example.com/policy?dup=1",
-                "tier": "web",
-                "source_perspective": "official_primary",
-                "publisher_country": "Norway",
-            },
-            {
-                "source_id": "src-2",
-                "title": "Independent analysis",
-                "canonical_url": "https://example.org/analysis",
-                "tier": "curated",
-                "source_perspective": "analytical_secondary",
-                "publisher_country": "International",
-            },
-        ]
-    )
-
-    assert "Unique sources in evidence pool: 2" in section
-    assert "Web retrieval contributed 1 source(s)" in section
-    assert "Perspective mix: official_primary: 1, analytical_secondary: 1" in section
 
 
 def test_select_best_law_source_id_fallback_prefers_official_legal_doc():
@@ -321,61 +235,6 @@ def test_validate_law_citations_rejects_sources_outside_relevant_law_pack():
             "cited": ["Ca123sval"],
         }
     ]
-
-
-def test_ensure_law_findings_cite_law_pack_appends_binding_source():
-    report = {
-        "key_findings": [
-            "[LAW] Coastal-state consent may be required for marine scientific research in the EEZ. [Le45cc9d3fd]"
-        ]
-    }
-    law_pack = LawPack(source_ids={"Lf59b6554e9"}, chunk_ids={"Lf59b6554e9:C1"})
-    pack_sources = [
-        SimpleNamespace(
-            source_id="Le45cc9d3fd",
-            title="Marine scientific research consent analysis",
-            instrument="UNCLOS",
-            doc_type="report",
-            authority_tier=3,
-            authority_sub_tier="3",
-        ),
-        SimpleNamespace(
-            source_id="Lf59b6554e9",
-            title="United Nations Convention on the Law of the Sea - Part XIII",
-            instrument="UNCLOS",
-            doc_type="treaty_text",
-            authority_tier=1,
-            authority_sub_tier="1A",
-        ),
-    ]
-    source_meta_by_id = {
-        "Le45cc9d3fd": {
-            "source_id": "Le45cc9d3fd",
-            "title": "Marine scientific research consent analysis",
-            "instrument": "UNCLOS",
-            "doc_type": "report",
-            "authority_tier": 3,
-            "authority_sub_tier": "3",
-        },
-        "Lf59b6554e9": {
-            "source_id": "Lf59b6554e9",
-            "title": "United Nations Convention on the Law of the Sea - Part XIII",
-            "instrument": "UNCLOS",
-            "doc_type": "treaty_text",
-            "authority_tier": 1,
-            "authority_sub_tier": "1A",
-        },
-    }
-
-    added = _ensure_law_findings_cite_law_pack(
-        report,
-        law_pack,
-        source_meta_by_id,
-        pack_sources,
-    )
-
-    assert added == 1
-    assert "[Lf59b6554e9]" in report["key_findings"][0]
 
 
 def test_augment_pack_with_law_retrieval_merges_retrieved_sources(monkeypatch):

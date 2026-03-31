@@ -496,7 +496,10 @@ async def retrieve_scenario_evidence(
         from app.pipeline.content_enrichment import enrich_from_known_urls
 
         _budget_left = exa_call_budget.get()
-        if _budget_left >= 1 and not exa_circuit_open.get():
+        # Reserve 2 calls for re-search (runs after retrieval returns)
+        _RESEARCH_RESERVE = 2
+        _enrichment_budget = max(0, _budget_left - _RESEARCH_RESERVE)
+        if _enrichment_budget >= 1 and not exa_circuit_open.get():
             try:
                 enrichment_pack = await asyncio.wait_for(
                     enrich_from_known_urls(
@@ -504,7 +507,7 @@ async def retrieve_scenario_evidence(
                         countries,
                         get_web_api_key(),
                         existing_source_ids={s.source_id for s in pack.sources},
-                        max_calls=min(_budget_left, 2),
+                        max_calls=min(_enrichment_budget, 2),
                     ),
                     timeout=15.0,
                 )

@@ -197,14 +197,14 @@ class TestEvidenceBalance:
         a = CountryEvidenceProfile(
             country="A",
             assessment_count=1,
-            avg_confidence=0.50,
+            avg_confidence=0.55,
             tier3_citations=2,
             evidence_quote_coverage=0.3,
         )
         b = CountryEvidenceProfile(
             country="B",
             assessment_count=1,
-            avg_confidence=0.48,
+            avg_confidence=0.52,
             tier3_citations=1,
             evidence_quote_coverage=0.4,
         )

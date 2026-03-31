@@ -1502,6 +1502,26 @@ async def compose_report(
     attribution_section = _build_policy_attribution_section(policy_attribution_results)
     fairness_section = _build_fairness_section(fairness_report)
     eq_section = _build_evidence_quality_section(evidence_quality)
+    # ── Behavioral guidance FIRST (before evidence, so it survives truncation) ──
+    # Query-type-specific composition guidance
+    qt_section = _build_query_type_section(
+        query_type, query_intent, use_evidence_first, evidence_quality
+    )
+    if qt_section:
+        user_text = qt_section + "\n" + user_text
+
+    # Law pack instruments hint (placed early so it's never truncated)
+    if law_pack_instruments:
+        instruments_str = ", ".join(law_pack_instruments)
+        _law_hint = (
+            f"LAW PACK INSTRUMENTS AVAILABLE: {instruments_str}\n"
+            "These legal instruments ARE present in your evidence. At least one key_finding "
+            "MUST be tagged [LAW] citing one of these instruments. Do not use [INFERENCE] or "
+            "[FACT] for findings about treaty obligations when the treaty text is in the evidence.\n"
+        )
+        user_text = _law_hint + "\n" + user_text
+
+    # ── Metadata sections (after evidence — less critical if truncated) ──
     if not use_evidence_first:
         user_text += f"\nVALID SOURCE IDS: {', '.join(valid_source_ids)}"
     if attribution_section:
@@ -1512,23 +1532,6 @@ async def compose_report(
         user_text += "\n" + eq_section
     if conflicts_section:
         user_text += "\n" + conflicts_section
-
-    # ── Query-type-specific composition guidance ──
-    qt_section = _build_query_type_section(
-        query_type, query_intent, use_evidence_first, evidence_quality
-    )
-    if qt_section:
-        user_text += "\n" + qt_section
-
-    # ── Law pack instruments: tell the composer which legal instruments are available ──
-    if law_pack_instruments:
-        instruments_str = ", ".join(law_pack_instruments)
-        user_text += (
-            f"\nLAW PACK INSTRUMENTS AVAILABLE: {instruments_str}\n"
-            "These legal instruments ARE present in your evidence. At least one key_finding "
-            "MUST be tagged [LAW] citing one of these instruments. Do not use [INFERENCE] or "
-            "[FACT] for findings about treaty obligations when the treaty text is in the evidence.\n"
-        )
 
     # ── Staleness warnings: alert composer to old sources ──
     if staleness_notes:
@@ -1843,6 +1846,9 @@ def _postprocess_report(
             parsed[field] = _scrub_internal_tokens(parsed[field])
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
+            # key_findings can be longer (LAW findings with treaty quotes);
+            # legal_caveats should stay concise
+            _max_len = 800 if field == "key_findings" else 500
             cleaned = []
             for item in parsed[field]:
                 s = _scrub_internal_tokens(str(item))
@@ -1850,8 +1856,7 @@ def _postprocess_report(
                 # or empty placeholders from LLM confusion
                 if any(marker in s for marker in ('": [', '": {', '_notes_required', '_summary_required', '_briefing_required', 'หNote', '\\\"')):
                     continue
-                # Drop items over 500 chars (legitimate caveats are 1-2 sentences)
-                if len(s) > 500:
+                if len(s) > _max_len:
                     continue
                 if s.strip().startswith('"') and s.strip().endswith('"'):
                     s = s.strip().strip('"')

@@ -104,7 +104,7 @@ export default function SystemHealthTab() {
         fetchCorpusSummary().catch((e) => { errors.push(String(e)); return null; }),
       ]);
       if (errors.length > 0) {
-        console.warn("SystemHealthTab fetch errors:", errors);
+        // errors are shown in the UI via status indicators
       }
       setHealth(h);
       setDataStatus(d);

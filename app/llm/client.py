@@ -3,12 +3,16 @@ Shared AsyncOpenAI client singleton — avoids creating a new HTTP connection po
 Includes retry helper for transient API failures (429, 5xx, timeouts).
 """
 
+from __future__ import annotations
+
 import asyncio
 import inspect
 import logging
 import random
 import threading
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
 from langfuse.openai import AsyncOpenAI
 
@@ -122,13 +126,13 @@ def get_openai_client(api_key: str | None = None) -> AsyncOpenAI:
 
 
 async def llm_call_with_retry(
-    coro_factory,
+    coro_factory: "Callable[[], Awaitable[Any]]",
     *,
     max_retries: int = 2,
     base_delay: float = 1.0,
     timeout: float = 120.0,
     breaker_key: str | None = None,
-):
+) -> Any:
     """Execute an async LLM call with exponential backoff on transient failures.
 
     Args:
@@ -219,7 +223,7 @@ def get_model_fallbacks(model: str) -> list[str]:
     return MODEL_FALLBACKS.get(model, [])
 
 
-def extract_response_text(resp) -> str:
+def extract_response_text(resp: object) -> str:
     """Safely extract text content from an OpenAI response.
 
     Handles both the `output_text` shorthand and the structured
@@ -245,7 +249,7 @@ def extract_response_text(resp) -> str:
     return text
 
 
-def extract_reasoning(resp) -> list[str]:
+def extract_reasoning(resp: object) -> list[str]:
     """Extract chain-of-thought reasoning summaries from an OpenAI Responses API response.
 
     The Responses API with reasoning enabled returns reasoning items in resp.output
@@ -270,7 +274,7 @@ def extract_reasoning(resp) -> list[str]:
     return reasoning_texts
 
 
-def record_usage(resp, model: str):
+def record_usage(resp: object, model: str) -> None:
     """Extract usage from an OpenAI response and record it in the cost tracker."""
     try:
         from app.llm.cost_tracker import get_tracker
@@ -280,5 +284,5 @@ def record_usage(resp, model: str):
             inp = getattr(usage, "input_tokens", 0) or 0
             out = getattr(usage, "output_tokens", 0) or 0
             get_tracker().record(model, inp, out)
-    except Exception as e:
+    except (ImportError, AttributeError, TypeError, ValueError) as e:
         log.warning("Failed to record usage for model=%s: %s", model, e)

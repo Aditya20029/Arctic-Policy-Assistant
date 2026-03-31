@@ -779,6 +779,7 @@ def prepare_objectives_by_country(
     valid_source_ids = {s.source_id for s in pack.sources} | {
         obj.source_id for obj in objectives
     }
+    source_map = {s.source_id: s for s in pack.sources}
     perspective_map = {s.source_id: s.source_perspective for s in pack.sources}
     evidence_chunks_dicts = [
         {
@@ -787,6 +788,12 @@ def prepare_objectives_by_country(
             "section_path": c.section_path or "",
             "heading": c.heading or "",
             "source_perspective": perspective_map.get(c.source_id, "unknown"),
+            # ── Source authority metadata (enables evaluator to distinguish
+            # binding law from commentary and weight verdicts accordingly) ──
+            "authority_sub_tier": getattr(source_map.get(c.source_id), "authority_sub_tier", "3") or "3",
+            "evidence_class": getattr(source_map.get(c.source_id), "evidence_class", "secondary") or "secondary",
+            "publisher_country": getattr(source_map.get(c.source_id), "publisher_country", "") or "",
+            "doc_type": getattr(source_map.get(c.source_id), "policy_expression_type", "") or getattr(source_map.get(c.source_id), "doc_type", "") or "",
         }
         for c in pack.chunks
     ]
@@ -1259,6 +1266,13 @@ def collect_cited_sources(
         )
         if sid:
             raw_cited.add(sid)
+
+    # ── Include all pack sources as contributing references ──
+    # Sources in the evidence pack contributed to the analysis even if
+    # not explicitly cited inline with [source_id] tags. Including them
+    # gives users the full reference list of sources that informed the report.
+    for s in pack.sources:
+        raw_cited.add(s.source_id)
 
     # Build chunk_id → source_id mapping for normalisation
     chunk_to_source: dict[str, str] = {}

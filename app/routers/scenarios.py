@@ -5,14 +5,17 @@ Extracted from app/main.py — human-in-the-loop 2-phase flow
 """
 
 import asyncio
+import json
 import logging
 import os
 import re as _re_country
+import sqlite3
 import threading
 import time
 import uuid
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse, StreamingResponse
 from langfuse import observe
 from pydantic import BaseModel, Field
 
@@ -122,8 +125,8 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
             f"SELECT source_id, title, canonical_url, tier FROM sources WHERE source_id IN ({placeholders})",
             source_ids,
         ).fetchall()
-    except Exception as e:
-        logger.warning("Failed to render citation details from DB: %s", e)
+    except sqlite3.Error as e:
+        logger.exception("Failed to render citation details from DB")
         return []
     return [
         {
@@ -198,7 +201,7 @@ async def scenario_parse(req: ScenarioParseRequest):
             timeout=SCENARIO_TIMEOUT_S
             * 0.25,  # parsing should be fast relative to full pipeline
         )
-    except Exception as e:
+    except (asyncio.TimeoutError, ValueError, KeyError, OSError) as e:
         logger.error(f"  ├ Parser failed: {e}")
         raise HTTPException(500, "Scenario parsing failed. Please try again.")
 
@@ -365,31 +368,14 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
             result["mode"] = "interactive"
             return result
 
-    try:
-        response = await asyncio.wait_for(
-            _wait_for_job_result(job_id),
-            timeout=SCENARIO_TIMEOUT_S,
-        )
-    except asyncio.TimeoutError:
-        logger.error(
-            "Scenario pipeline timed out after %.0fs  job=%s run=%s",
-            SCENARIO_TIMEOUT_S,
-            job_id,
-            run_id,
-        )
-        raise HTTPException(
-            504,
-            f"Analysis timed out after {int(SCENARIO_TIMEOUT_S)}s. Please try a simpler scenario.",
-        )
-    response["mode"] = "interactive"
-
-    # ── Demo Mode: cache the result ──
-    if DEMO_MODE:
-        from app.demo import save_confirm_cache
-
-        save_confirm_cache(scenario_text, response)
-
-    return response
+    # Return job_id immediately — frontend streams progress via SSE
+    # and fetches the result via /scenario/jobs/{job_id}/result
+    return {
+        "job_id": job_id,
+        "status": "pending",
+        "deduped": deduped,
+        "stream_url": f"/scenario/jobs/{job_id}/stream",
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -418,7 +404,7 @@ async def scenario_analyze(req: ScenarioRequest):
             timeout=SCENARIO_TIMEOUT_S
             * 0.25,  # parsing should be fast relative to full pipeline
         )
-    except Exception as e:
+    except (asyncio.TimeoutError, ValueError, KeyError, OSError) as e:
         logger.error(f"  ├ Parser failed: {e}")
         raise HTTPException(500, "Scenario parsing failed. Please try again.")
 
@@ -634,6 +620,102 @@ async def retry_job(job_id: str):
     return {"job_id": new_job_id, "retried_from": job_id, "status": "pending"}
 
 
+@router.post("/scenario/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str):
+    """Request cancellation of a running or pending job. Idempotent."""
+    result = await _job_manager.request_cancel(job_id)
+    if result is None:
+        raise HTTPException(404, f"Job {job_id} not found or not cancellable")
+    return result
+
+
+@router.get("/scenario/jobs/{job_id}/result")
+async def get_job_result(job_id: str):
+    """Fetch the completed result for a job. Returns 404 if not found, 202 if still running."""
+    snapshot = await _job_manager.get_status(job_id)
+    if not snapshot:
+        raise HTTPException(404, f"Job {job_id} not found")
+
+    status = snapshot.get("status")
+    if status == "completed":
+        result = await _job_manager.get_result(job_id)
+        if result is not None:
+            return result
+        raise HTTPException(500, f"Job {job_id} completed but result is missing")
+    if status in ("failed", "cancelled"):
+        raise HTTPException(500, f"Job {job_id} {status}: {snapshot.get('error', 'Unknown error')}")
+    # Still running/pending — return 202 Accepted with status info
+    return JSONResponse(
+        status_code=202,
+        content={"status": status, "job_id": job_id, "message": f"Job is still {status}"},
+    )
+
+
+@router.get("/scenario/jobs/{job_id}/stream")
+async def stream_job_events(job_id: str):
+    """SSE endpoint that streams real-time stage progress for a running job.
+
+    Events are JSON objects with shape:
+        {"event": "stage"|"complete"|"error", "data": <status_snapshot>}
+
+    The stream ends when the job reaches a terminal state.
+    """
+    snapshot = await _job_manager.get_status(job_id)
+    if not snapshot:
+        raise HTTPException(404, f"Job {job_id} not found")
+
+    queue = await _job_manager.subscribe(job_id)
+
+    async def event_generator():
+        try:
+            # Send the current snapshot immediately so the client has initial state
+            yield f"data: {json.dumps({'event': 'stage', 'data': snapshot})}\n\n"
+
+            # If already terminal, close immediately
+            if snapshot.get("status") in ("completed", "failed", "cancelled"):
+                return
+
+            while True:
+                try:
+                    msg = await asyncio.wait_for(queue.get(), timeout=30.0)
+                except asyncio.TimeoutError:
+                    # Send keepalive comment to prevent connection timeout
+                    yield ": keepalive\n\n"
+                    continue
+
+                if msg is None:
+                    # Sentinel — job finished, queue closed
+                    # Send final snapshot
+                    final = await _job_manager.get_status(job_id)
+                    if final:
+                        yield f"data: {json.dumps({'event': 'complete', 'data': final})}\n\n"
+                    return
+
+                yield f"data: {json.dumps(msg)}\n\n"
+
+                # Stop streaming on terminal events
+                event_type = msg.get("event", "")
+                status = (msg.get("data") or {}).get("status", "")
+                if event_type in ("complete", "error") or status in (
+                    "completed",
+                    "failed",
+                    "cancelled",
+                ):
+                    return
+        finally:
+            await _job_manager.unsubscribe(job_id, queue)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 # ── Scenario comparison ──
 
 
@@ -653,8 +735,8 @@ async def compare_scenarios_endpoint(req: CompareRequest):
 
     try:
         diff = compare_scenarios(req.result_a, req.result_b)
-    except Exception as e:
-        logger.error("Scenario comparison failed: %s", e)
+    except (ValueError, KeyError, TypeError) as e:
+        logger.exception("Scenario comparison failed")
         raise HTTPException(500, "Comparison failed.")
 
     return diff

@@ -33,7 +33,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
 
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible" className="glass-card overflow-hidden">
-      <button onClick={() => setExpanded(!expanded)} className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-[var(--surface2)] transition-colors">
+      <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-[var(--surface2)] transition-colors">
         {expanded ? <ChevronDown size={14} className="text-[var(--dim)]" /> : <ChevronRight size={14} className="text-[var(--dim)]" />}
         <h3 className="flex-1 text-xs font-bold tracking-wider text-[var(--muted)]">
           LEGAL ASSESSMENT: {country}

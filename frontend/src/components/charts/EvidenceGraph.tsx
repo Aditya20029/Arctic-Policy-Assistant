@@ -237,6 +237,7 @@ export default function EvidenceGraph({
     >
       {/* Header */}
       <button
+        aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)}
         className="flex w-full items-center gap-2 px-4 py-3 text-left hover:bg-[var(--surface2)] transition-colors"
       >

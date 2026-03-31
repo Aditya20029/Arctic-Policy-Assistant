@@ -21,7 +21,7 @@ export function ReasoningTrace({ stages }: { stages: { stage: string; model?: st
     <div className="space-y-2">
       {stages.map((stage, i) => (
         <div key={i}>
-          <button onClick={() => toggle(i)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-[var(--surface2)] transition-colors">
+          <button aria-expanded={openIds.has(i)} onClick={() => toggle(i)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-[var(--surface2)] transition-colors">
             <span>{openIds.has(i) ? "\u25BC" : "\u25B6"}</span>
             <span>{stageIcons[stage.stage] || "\uD83E\uDDE0"}</span>
             <span className="font-semibold text-[var(--text)]">{stage.stage}</span>
@@ -146,6 +146,7 @@ export function FeedbackButton({ data }: { data: ScenarioResult }) {
         variants={cardVariant}
         initial="hidden"
         animate="visible"
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
       >

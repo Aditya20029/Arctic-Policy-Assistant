@@ -6,10 +6,13 @@ on dataset size.  Includes source-to-vector mapping for metadata-filtered
 search.
 """
 
+import json
 import logging
+import os
 import sqlite3
 import struct
 import threading
+import time
 from collections import defaultdict
 
 import faiss
@@ -52,6 +55,62 @@ _SELECTOR_CACHE_MAX = 64
 
 
 _IVF_THRESHOLD = 5000  # Use IVF index when vector count exceeds this
+_DISK_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
+
+
+def _disk_cache_paths(db_path: str, emb_count: int) -> tuple[str, str, str]:
+    """Return (index_path, chunk_ids_path, source_map_path) for disk cache."""
+    tag = f"{os.path.basename(db_path)}_{emb_count}"
+    return (
+        os.path.join(_DISK_CACHE_DIR, f".faiss_cache_{tag}.index"),
+        os.path.join(_DISK_CACHE_DIR, f".faiss_cache_{tag}.ids.json"),
+        os.path.join(_DISK_CACHE_DIR, f".faiss_cache_{tag}.srcmap.json"),
+    )
+
+
+def _try_load_from_disk(db_path: str, emb_count: int):
+    """Attempt to load FAISS index + metadata from disk cache. Returns None on miss."""
+    idx_path, ids_path, srcmap_path = _disk_cache_paths(db_path, emb_count)
+    if not (os.path.exists(idx_path) and os.path.exists(ids_path)):
+        return None
+    try:
+        t0 = time.time()
+        index = faiss.read_index(idx_path)
+        with open(ids_path) as f:
+            chunk_ids = json.load(f)
+        src_map: dict[str, np.ndarray] = {}
+        if os.path.exists(srcmap_path):
+            with open(srcmap_path) as f:
+                raw = json.load(f)
+            src_map = {sid: np.array(positions, dtype=np.int64) for sid, positions in raw.items()}
+        elapsed = time.time() - t0
+        log.info("FAISS disk cache HIT: loaded %d vectors in %.1fs (vs 25-30s rebuild)", index.ntotal, elapsed)
+        return index, chunk_ids, src_map
+    except (OSError, RuntimeError, json.JSONDecodeError, ValueError) as e:
+        log.warning("FAISS disk cache corrupted, will rebuild: %s", e)
+        # Clean up corrupted cache files
+        for p in (idx_path, ids_path, srcmap_path):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        return None
+
+
+def _save_to_disk(db_path: str, emb_count: int, index, chunk_ids: list[str], src_map: dict[str, np.ndarray]):
+    """Persist FAISS index + metadata to disk for fast reload."""
+    try:
+        os.makedirs(_DISK_CACHE_DIR, exist_ok=True)
+        idx_path, ids_path, srcmap_path = _disk_cache_paths(db_path, emb_count)
+        faiss.write_index(index, idx_path)
+        with open(ids_path, "w") as f:
+            json.dump(chunk_ids, f)
+        serializable_map = {sid: positions.tolist() for sid, positions in src_map.items()}
+        with open(srcmap_path, "w") as f:
+            json.dump(serializable_map, f)
+        log.info("FAISS disk cache saved: %s (%d vectors)", idx_path, index.ntotal)
+    except (OSError, RuntimeError) as e:
+        log.warning("Failed to save FAISS disk cache (non-fatal): %s", e)
 
 
 def _load_faiss_index(
@@ -62,7 +121,7 @@ def _load_faiss_index(
     Uses IndexIVFFlat for large datasets (>5000 vectors) for ~10x faster search,
     and IndexFlatIP for smaller datasets where brute-force is fast enough.
     """
-    global _faiss_index, _faiss_chunk_ids, _faiss_cache_key
+    global _faiss_index, _faiss_chunk_ids, _faiss_cache_key, _source_to_vector_ids, _selector_cache
 
     # Always acquire lock to prevent TOCTOU race on cache key check
     with _faiss_lock:
@@ -101,6 +160,18 @@ def _load_faiss_index(
 
         # Fast path: return cached if same DB + same embedding count
         if _faiss_index is not None and _faiss_cache_key == cache_key:
+            return _faiss_index, _faiss_chunk_ids
+
+        # Disk cache path: load serialized index (~1-2s vs 25-30s rebuild)
+        # Skip disk cache for test/temp databases (pytest uses tmp_path)
+        _skip_disk = "/tmp" in db_path or "pytest" in db_path or not os.path.isabs(db_path) or db_path.startswith("/private/")
+        disk_result = None if _skip_disk else _try_load_from_disk(db_path, emb_count)
+        if disk_result is not None:
+            _faiss_index, _faiss_chunk_ids, _source_to_vector_ids = disk_result
+            _faiss_cache_key = cache_key
+            _selector_cache = {}
+            if isinstance(_faiss_index, faiss.IndexIVFFlat):
+                _faiss_index.nprobe = min(FAISS_NPROBE, _faiss_index.nlist)
             return _faiss_index, _faiss_chunk_ids
 
         try:
@@ -158,7 +229,6 @@ def _load_faiss_index(
         _faiss_cache_key = cache_key
 
         # Build source_id -> vector position mapping for metadata-filtered search
-        global _source_to_vector_ids, _selector_cache
         _selector_cache = {}  # Invalidate selector cache on index rebuild
         src_map: dict[str, list[int]] = defaultdict(list)
         try:
@@ -187,6 +257,10 @@ def _load_faiss_index(
         except Exception as exc:
             log.warning("Failed to build source-to-vector mapping: %s", exc)
             _source_to_vector_ids = {}
+
+        # Save to disk cache for fast reload on next restart (skip temp/test DBs)
+        if not _skip_disk:
+            _save_to_disk(db_path, emb_count, index, chunk_ids, _source_to_vector_ids)
 
         return index, chunk_ids
 

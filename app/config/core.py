@@ -87,6 +87,9 @@ if not API_KEY:
         "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
     )
 RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "30")
+RATE_WINDOW_S = _safe_float("RATE_WINDOW_S", "60.0")
+RATE_PRUNE_MAX_IPS = _safe_int("RATE_PRUNE_MAX_IPS", "50")
+RATE_PRUNE_IDLE_MULTIPLIER = _safe_float("RATE_PRUNE_IDLE_MULTIPLIER", "5.0")
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
@@ -110,6 +113,4 @@ LANGFUSE_ENABLED = os.getenv("LANGFUSE_ENABLED", "false").lower() in (
 # ── Session and cache configuration ──
 SESSION_TTL_S = _safe_int("SESSION_TTL_S", "600")
 MAX_SESSIONS = _safe_int("MAX_SESSIONS", "200")
-CHAT_CACHE_TTL_S = _safe_float("CHAT_CACHE_TTL_S", "900.0")
-CHAT_CACHE_MAX = _safe_int("CHAT_CACHE_MAX", "128")
 MAX_PROVENANCE_CITATIONS = _safe_int("MAX_PROVENANCE_CITATIONS", "8")

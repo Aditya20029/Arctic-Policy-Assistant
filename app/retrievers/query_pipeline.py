@@ -1202,7 +1202,7 @@ _QUERY_ROUTING_PROFILES: dict[str, dict] = {
         "k_multiplier": 0.75,  # fewer chunks (precise text)
         "fetch_k_multiplier": 2,  # but search deeper for exact match
         "instrument_boost": 1.5,  # 50% boost — instrument match critical
-        "pre_gate_threshold": 0.015,  # lowered from 0.025 — treaty text queries (e.g., "Svalbard Treaty provisions") were returning 0 chunks due to aggressive gating
+        "pre_gate_threshold": 0.025,  # restored from 0.015 — reranker now keeps top-N by score instead of all when few pass
         "max_per_source": 4,  # legacy (unused after MVP #3, kept for compat)
         "pre_rerank_max_per_src": 8,  # was 10→6→8 — legal queries need more chunks from treaty sources; balanced with diversity
         "post_rerank_max_per_src": 4,  # was 4→3→4 — restored for legal_provision; treaty sources legitimately need 4 chunks

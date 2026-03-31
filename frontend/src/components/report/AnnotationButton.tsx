@@ -66,6 +66,7 @@ export default function AnnotationButton({
   return (
     <div className="relative inline-block" data-print-hide>
       <button
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         title="Add annotation"
         className="inline-flex items-center justify-center rounded-md p-1 text-[var(--dim)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--accent)]"

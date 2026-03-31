@@ -1,12 +1,15 @@
 """Admin endpoints — corpus, treaties, freshness, languages, data-status."""
 
 import asyncio
+import logging
 import os
+import sqlite3
 
 from fastapi import APIRouter, HTTPException
 
 from app.config import CURATED_DB_PATH
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -79,7 +82,7 @@ async def admin_corpus(offset: int = 0, limit: int = 50):
                 "has_more": offset + limit < total_sources,
             },
         }
-    except Exception as e:
+    except (sqlite3.Error, OSError) as e:
         raise HTTPException(500, f"Corpus query failed: {e}")
 
 
@@ -131,7 +134,7 @@ async def admin_treaties():
         return {"status": "no_database", "total_entries": 0, "treaties": {}}
     try:
         return await asyncio.to_thread(_get_treaties_sync)
-    except Exception as e:
+    except (sqlite3.Error, OSError) as e:
         raise HTTPException(500, f"Treaty query failed: {e}")
 
 
@@ -142,7 +145,7 @@ async def corpus_freshness():
 
         report = await asyncio.to_thread(scan_corpus_freshness)
         return report.to_dict()
-    except Exception as e:
+    except (sqlite3.Error, OSError, ValueError) as e:
         raise HTTPException(500, f"Freshness scan failed: {e}")
 
 
@@ -162,7 +165,7 @@ def _get_corpus_languages_sync():
 async def corpus_languages():
     try:
         return await asyncio.to_thread(_get_corpus_languages_sync)
-    except Exception as e:
+    except (sqlite3.Error, OSError, ValueError) as e:
         raise HTTPException(500, f"Language analysis failed: {e}")
 
 
@@ -178,19 +181,22 @@ def _get_data_status_sync():
     try:
         _obj_row = con.execute("SELECT COUNT(*) FROM objectives").fetchone()
         objectives = _obj_row[0] if _obj_row else 0
-    except Exception:
+    except sqlite3.Error:
+        logger.debug("objectives table missing or inaccessible")
         objectives = 0
     try:
         _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
         embeddings = _emb_row[0] if _emb_row else 0
-    except Exception:
+    except sqlite3.Error:
+        logger.debug("chunk_embeddings table missing or inaccessible")
         embeddings = 0
     try:
         meta = {
             r[0]: r[1]
             for r in con.execute("SELECT key, value FROM ingestion_meta").fetchall()
         }
-    except Exception:
+    except sqlite3.Error:
+        logger.debug("ingestion_meta table missing or inaccessible")
         meta = {}
     return chunks, sources, objectives, embeddings, meta
 
@@ -204,7 +210,7 @@ async def data_status():
         chunks, sources, objectives, embeddings, meta = await asyncio.to_thread(
             _get_data_status_sync
         )
-    except Exception as e:
+    except (sqlite3.Error, OSError) as e:
         return {"status": "error", "error": str(e)}
 
     needs_objectives = objectives == 0 and chunks > 0

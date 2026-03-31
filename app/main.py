@@ -1,16 +1,12 @@
 import asyncio
-import hashlib
-import hmac
 import json
 import os
 import logging
 import sqlite3
 import threading
 import time
-from collections import OrderedDict
 from contextlib import asynccontextmanager
 
-import uuid
 
 from langfuse import observe
 from fastapi import FastAPI, HTTPException, Request
@@ -20,14 +16,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import make_asgi_app as _make_metrics_app
 
-from app.metrics import (
-    HTTP_REQUESTS_TOTAL,
-    HTTP_REQUEST_DURATION,
-    REQUESTS_IN_FLIGHT,
-    init_build_info,
-    status_class,
-    route_label,
-)
+from app.metrics import init_build_info
 
 from app.config import (
     OPENAI_API_KEY,
@@ -43,12 +32,14 @@ from app.config import (
     ANSWER_TIMEOUT_S,
     VERIFY_TIMEOUT_S,
     load_allowlist_domains,
-    API_KEY,
-    RATE_LIMIT_PER_MINUTE,
     ENVIRONMENT,
     normalize_question,
     LOG_LEVEL,
     CURATED_MAX_CHUNKS,
+    RETRIEVAL_PLAN_TIMEOUT_S,
+    WEB_DILUTION_MIN_CURATED_DENSITY,
+    WEB_DILUTION_MAX_DROP,
+    CHAT_EXA_BUDGET,
     LANGFUSE_SECRET_KEY,
     LANGFUSE_BASE_URL,
     LANGFUSE_ENABLED,
@@ -85,11 +76,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# ── Chat response cache (lightweight, in-memory, TTL-based) ──
-from app.config import CHAT_CACHE_TTL_S, CHAT_CACHE_MAX, MAX_PROVENANCE_CITATIONS
-_chat_response_cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
-_CHAT_CACHE_TTL_S = CHAT_CACHE_TTL_S
-_CHAT_CACHE_MAX = CHAT_CACHE_MAX
+from app.config import MAX_PROVENANCE_CITATIONS
 
 # ── Shared state (extracted to main_shared to avoid circular imports) ──
 from app.main_shared import (
@@ -128,7 +115,7 @@ async def lifespan(app):
             )
         else:
             logger.info("Langfuse disabled (no keys configured)")
-    except Exception as e:
+    except (ImportError, ValueError, OSError, RuntimeError) as e:
         logger.warning("Langfuse init failed (non-fatal): %s", e)
 
     # ── Initialize DB kind registry (curated vs ops boundary) ──
@@ -211,7 +198,7 @@ async def lifespan(app):
             _warmup_fi._load_faiss_index(_wcon, CURATED_DB_PATH)
             _wcon.close()
             logger.info("FAISS index warmup complete")
-        except Exception as e:
+        except (OSError, sqlite3.Error, RuntimeError, ValueError) as e:
             logger.warning("FAISS warmup failed (non-fatal): %s", e)
 
     threading.Thread(target=_warmup_faiss, daemon=True, name="faiss-warmup").start()
@@ -227,7 +214,7 @@ async def lifespan(app):
     try:
         if _langfuse is not None:
             _langfuse.flush()
-    except Exception as e:
+    except (OSError, RuntimeError, ValueError) as e:
         logger.debug("Langfuse shutdown flush failed (non-fatal): %s", e)
     # Import from submodules directly — mutable singleton reassignment
     # doesn't work through re-exports (rebinds local name, not source module global).
@@ -299,103 +286,11 @@ app.include_router(objectives.router)
 # ── Per-request context (imported from main_shared) ──
 
 
-# ── Prometheus metrics middleware ──
-@app.middleware("http")
-async def prometheus_metrics_middleware(request: Request, call_next):
-    """Record request count, duration, and in-flight gauge for Prometheus."""
-    # Skip the /metrics endpoint itself to avoid self-counting
-    if request.url.path.startswith("/metrics"):
-        return await call_next(request)
+# ── Middleware (extracted to app/middleware.py) ──
+from app.middleware import prometheus_metrics_middleware, auth_and_rate_limit
 
-    REQUESTS_IN_FLIGHT.inc()
-    start = time.monotonic()
-    try:
-        response = await call_next(request)
-        elapsed = time.monotonic() - start
-        endpoint = route_label(request)
-        sc = status_class(response.status_code)
-        HTTP_REQUESTS_TOTAL.labels(endpoint=endpoint, status_class=sc).inc()
-        HTTP_REQUEST_DURATION.labels(endpoint=endpoint).observe(elapsed)
-        return response
-    except Exception:
-        elapsed = time.monotonic() - start
-        endpoint = route_label(request)
-        HTTP_REQUESTS_TOTAL.labels(endpoint=endpoint, status_class="5xx").inc()
-        HTTP_REQUEST_DURATION.labels(endpoint=endpoint).observe(elapsed)
-        raise
-    finally:
-        REQUESTS_IN_FLIGHT.dec()
-
-
-# ── Auth + Rate Limiting Middleware ──
-# _rate_counters and _rate_lock imported from main_shared
-
-
-@app.middleware("http")
-async def auth_and_rate_limit(request: Request, call_next):
-    # Assign a unique request ID for correlated logging
-    req_id = uuid.uuid4().hex[:12]
-    _request_id_var.set(req_id)
-
-    path = request.url.path
-
-    # Skip auth/rate-limit for health, static, docs, metrics, and CORS preflight
-    if (
-        path in ("/", "/health", "/docs", "/openapi.json", "/redoc")
-        or path.startswith("/static")
-        or path.startswith("/metrics")
-    ):
-        return await call_next(request)
-    if request.method == "OPTIONS":
-        return await call_next(request)
-
-    # API Key auth (if API_KEY is set)
-    # Security: only accept API key via header, never via query param (URL-leaked in logs/referrers)
-    if API_KEY:
-        provided = request.headers.get("x-api-key", "")
-        if not provided or not hmac.compare_digest(provided, API_KEY):
-            return JSONResponse(
-                status_code=401,
-                content={
-                    "detail": "Invalid or missing API key. Set x-api-key header.",
-                    "request_id": req_id,
-                },
-            )
-
-    # Rate limiting (per IP, sliding window) — thread-safe with lock
-    client_ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    window = 60.0  # 1 minute
-    with _rate_lock:
-        if client_ip not in _rate_counters:
-            _rate_counters[client_ip] = []
-        # Prune old timestamps for this IP only
-        _rate_counters[client_ip] = [
-            t for t in _rate_counters[client_ip] if now - t < window
-        ]
-        if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
-            return JSONResponse(
-                status_code=429,
-                content={
-                    "detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.",
-                    "request_id": req_id,
-                },
-            )
-        _rate_counters[client_ip].append(now)
-        # Prune stale IPs in the same lock to avoid TOCTOU race
-        if len(_rate_counters) > 50:
-            prune_threshold = window * 5  # 5 minutes idle = prune
-            stale = [
-                ip
-                for ip, ts in _rate_counters.items()
-                if not ts or (now - ts[-1]) > prune_threshold
-            ]
-            for ip in stale:
-                del _rate_counters[ip]
-
-    response = await call_next(request)
-    response.headers["X-Request-ID"] = req_id
-    return response
+app.middleware("http")(prometheus_metrics_middleware)
+app.middleware("http")(auth_and_rate_limit)
 
 
 class ChatRequest(BaseModel):
@@ -421,30 +316,6 @@ async def chat(req: ChatRequest):
 
     logger.info(f"▶ CHAT  q={question[:80]}...  web={req.use_web}")
 
-    # ── Chat response cache (lightweight, in-memory) ──
-    # Chat cache DISABLED (re-enable when ready)
-    # _chat_cache_key = hashlib.sha256(
-    #     f"{question.lower()}:{req.use_web}:{','.join(sorted(req.country_filter or []))}".encode()
-    # ).hexdigest()[:24]
-    # _cached_chat = _chat_response_cache.get(_chat_cache_key)
-    # if _cached_chat:
-    #     _age = time.time() - _cached_chat[0]
-    #     if _age < _CHAT_CACHE_TTL_S:
-    #         logger.info(
-    #             "  └ Chat cache HIT  age=%.0fs  (%dms)",
-    #             _age,
-    #             round((time.time() - t_start) * 1000),
-    #         )
-    #         cached_resp = json.loads(_cached_chat[1])
-    #         cached_resp.setdefault("diagnostics", {})["cached"] = True
-    #         cached_resp["diagnostics"]["total_ms"] = round(
-    #             (time.time() - t_start) * 1000
-    #         )
-    #         return cached_resp
-    #     else:
-    #         del _chat_response_cache[_chat_cache_key]
-    _chat_cache_key = None  # cache disabled
-
     allowlist = load_allowlist_domains()
 
     # ── Job 0: build retrieval plan (classification + routing, cached LLM call) ──
@@ -453,7 +324,7 @@ async def chat(req: ChatRequest):
     try:
         plan = await asyncio.wait_for(
             asyncio.to_thread(build_retrieval_plan, question, CURATED_MAX_CHUNKS),
-            timeout=4.0,  # Was 2s — too tight for cold LLM calls, causes duplicate work
+            timeout=RETRIEVAL_PLAN_TIMEOUT_S,
         )
     except (asyncio.TimeoutError, RuntimeError, OSError) as e:
         logger.warning("  ├ Retrieval plan failed (non-fatal): %s", e)
@@ -486,8 +357,7 @@ async def chat(req: ChatRequest):
                 _consecutive_429s,
             )
 
-            _CHAT_EXA_BUDGET = 4  # max Exa calls per chat request
-            exa_call_budget.set(_CHAT_EXA_BUDGET)
+            exa_call_budget.set(CHAT_EXA_BUDGET)
             exa_circuit_open.set(False)
             _consecutive_429s.set(0)
 
@@ -621,7 +491,7 @@ async def chat(req: ChatRequest):
             curated_density = _tier1_density(curated_pack)
             merged_density = _tier1_density(merged)
             dilution = curated_density - merged_density
-            if curated_density >= 0.5 and dilution > 0.20:
+            if curated_density >= WEB_DILUTION_MIN_CURATED_DENSITY and dilution > WEB_DILUTION_MAX_DROP:
                 logger.info(
                     "  ├ Web: suppressed (tier-1 density %.2f→%.2f, dilution %.2f)",
                     curated_density,
@@ -1251,16 +1121,6 @@ async def chat(req: ChatRequest):
             "request_id": _request_id_var.get(""),
         },
     }
-
-    # Cache DISABLED (re-enable when ready)
-    # if draft.get("status") == "ok":
-    #     try:
-    #         _chat_resp_json = json.dumps(chat_response, default=str)
-    #         while len(_chat_response_cache) >= _CHAT_CACHE_MAX:
-    #             _chat_response_cache.popitem(last=False)
-    #         _chat_response_cache[_chat_cache_key] = (time.time(), _chat_resp_json)
-    #     except Exception:
-    #         pass  # cache store is best-effort
 
     return chat_response
 

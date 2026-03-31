@@ -8,6 +8,7 @@ past analyses across browsers/devices. Auto-creates the table if missing.
 import json
 import logging
 import os
+import sqlite3
 import time
 
 from app.config import OPS_DB_PATH
@@ -45,7 +46,7 @@ def _ensure_table(con):
         con.execute(
             "CREATE INDEX IF NOT EXISTS idx_history_created ON analysis_history(created_at)"
         )
-    except Exception as e:
+    except sqlite3.Error as e:
         log.debug("Failed to create history index (non-fatal): %s", e)
 
 
@@ -122,8 +123,8 @@ def save_analysis(
             raise
 
         log.info("history: saved run_id=%s endpoint=%s", run_id, endpoint)
-    except Exception as e:
-        log.warning("history: save failed: %s", e)
+    except (sqlite3.Error, json.JSONDecodeError, KeyError, TypeError) as e:
+        log.exception("history: save failed")
 
 
 def list_analyses(limit: int = 50, offset: int = 0) -> list[dict]:
@@ -164,8 +165,8 @@ def list_analyses(limit: int = 50, offset: int = 0) -> list[dict]:
             }
             for r in rows
         ]
-    except Exception as e:
-        log.warning("history: list failed: %s", e)
+    except (sqlite3.Error, json.JSONDecodeError) as e:
+        log.exception("history: list failed")
         return []
 
 
@@ -190,8 +191,8 @@ def get_analysis(run_id: str) -> dict | None:
         result = json.loads(row["response_json"])
         result["_history"] = {"run_id": run_id, "created_at": row["created_at"]}
         return result
-    except Exception as e:
-        log.warning("history: get failed for %s: %s", run_id, e)
+    except (sqlite3.Error, json.JSONDecodeError) as e:
+        log.exception("history: get failed for %s", run_id)
         return None
 
 
@@ -207,8 +208,8 @@ def delete_analysis(run_id: str) -> bool:
         cur = con.execute("DELETE FROM analysis_history WHERE run_id = ?", (run_id,))
         con.commit()
         return cur.rowcount > 0
-    except Exception as e:
-        log.warning("history: delete failed for %s: %s", run_id, e)
+    except sqlite3.Error as e:
+        log.exception("history: delete failed for %s", run_id)
         return False
 
 
@@ -224,6 +225,6 @@ def clear_all() -> int:
         cur = con.execute("DELETE FROM analysis_history")
         con.commit()
         return cur.rowcount
-    except Exception as e:
-        log.warning("history: clear failed: %s", e)
+    except sqlite3.Error as e:
+        log.exception("history: clear failed")
         return 0

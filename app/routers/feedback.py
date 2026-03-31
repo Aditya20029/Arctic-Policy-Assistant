@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import sqlite3
 import time
 
 from fastapi import APIRouter, HTTPException
@@ -66,8 +67,8 @@ async def submit_feedback(req: FeedbackRequest):
             req.rating,
             req.comment,
         )
-    except Exception as e:
-        logger.error(f"Feedback save failed: {e}")
+    except (sqlite3.Error, OSError) as e:
+        logger.exception("Feedback save failed")
         raise HTTPException(500, "Failed to save feedback. Please try again.")
 
     return {"status": "ok", "message": "Feedback recorded. Thank you."}
@@ -97,7 +98,8 @@ async def feedback_summary():
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
     try:
         total, avg, by_ep, low = await asyncio.to_thread(_get_feedback_summary_sync)
-    except Exception:
+    except (sqlite3.Error, OSError):
+        logger.debug("Feedback summary query failed, returning empty")
         return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
 
     return {
@@ -157,7 +159,8 @@ async def feedback_source_quality():
 
     try:
         sources, sample_size = await asyncio.to_thread(_analyze_sync)
-    except Exception:
+    except (sqlite3.Error, OSError, ValueError):
+        logger.debug("Source quality analysis failed, returning empty")
         return {"sources": [], "sample_size": 0}
 
     return {

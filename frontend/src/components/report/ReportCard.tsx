@@ -53,7 +53,7 @@ function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: Sce
     ].join("\n");
     else text = JSON.stringify(data, null, 2);
 
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { console.warn("Clipboard copy failed"); });
+    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { /* clipboard not available */ });
   };
 
   return (
@@ -68,7 +68,7 @@ export function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = () => {
     const text = JSON.stringify(data, null, 2);
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { console.warn("Clipboard copy failed"); });
+    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { /* clipboard not available */ });
   };
   return (
     <button onClick={handleCopy} className="mt-2 rounded-md bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm hover:bg-white/20 transition-colors">

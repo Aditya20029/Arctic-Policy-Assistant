@@ -24,7 +24,7 @@ def _make_report(actions):
 def _make_evidence_quality(has_primary=True, tier1=0, tier2=1, unique_sources=3):
     return {
         "primary_authority_present": has_primary,
-        "authority_mix": {"1": tier1, "2": tier2},
+        "authority_mix": {"tier1": tier1, "tier2": tier2},
         "unique_sources": unique_sources,
     }
 

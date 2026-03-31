@@ -329,7 +329,7 @@ function ChatReasoningTrace({ stages }: { stages: { stage: string; model?: strin
 
   return (
     <div className="mt-2">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[10px] text-[var(--accent)] hover:underline" aria-label={open ? "Collapse reasoning trace" : "Expand reasoning trace"}>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[10px] text-[var(--accent)] hover:underline" aria-label={open ? "Collapse reasoning trace" : "Expand reasoning trace"}>
         {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         🧠 Chain of Thought ({stages.length} {stages.length === 1 ? "stage" : "stages"})
       </button>

@@ -34,6 +34,7 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
 
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
+      role="button" aria-expanded={expanded}
       className="relative overflow-hidden rounded-2xl cursor-pointer"
       onClick={() => setExpanded(!expanded)}
     >

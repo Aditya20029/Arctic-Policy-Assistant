@@ -7,7 +7,7 @@ The retrieval stack follows a planner/executor split:
   ``RetrievalPlan`` and runs BM25 + vector search, RRF fusion, pre-gate,
   corrective retrieval, and post-fusion scoring policies.
 
-Callers (main.py, chat_service.py, pipeline/retrieval.py) build a plan
+Callers (main.py, pipeline/retrieval.py) build a plan
 first, then pass it to ``curated_retrieve(plan=...)``.
 
 Submodules:
@@ -24,6 +24,7 @@ Import internal symbols from the specific submodule (not this file).
 import logging
 import os
 import re
+import sqlite3
 from collections import defaultdict
 
 from app.evidence import EvidencePack
@@ -236,7 +237,7 @@ def _apply_retrieval_policies(
                     for entry in merged.values():
                         if entry["source_id"] == sid:
                             entry["hybrid_score"] *= weight
-        except Exception as e:
+        except (sqlite3.Error, KeyError, ValueError, TypeError) as e:
             log.warning("freshness_scoring: failed — %s", e)
 
     return {"merged": merged, **diag}
@@ -274,6 +275,9 @@ def curated_retrieve(
     When provided, skips inline planning and consumes the plan directly.
     When omitted, builds a plan internally (backward-compatible).
     """
+    import time as _time
+    _retrieval_t0 = _time.time()
+
     # Import from submodules for mutable singleton access
     import app.retrievers.faiss_index as _fi
     import app.retrievers.embedding as _emb
@@ -337,7 +341,7 @@ def curated_retrieve(
         try:
             _emb_row = con.execute("SELECT COUNT(*) FROM chunk_embeddings").fetchone()
             has_embeddings = (_emb_row[0] if _emb_row else 0) > 0
-        except Exception:
+        except sqlite3.Error:
             pass
 
         # ── Resolve country source IDs early (for pre-filtered vector search) ──
@@ -395,7 +399,7 @@ def curated_retrieve(
             # BM25 retrieval
             try:
                 bm25_rows = _bm25_query(con, fts_q, fetch_k)
-            except Exception as _bm25_err:
+            except (sqlite3.Error, ValueError) as _bm25_err:
                 log.warning("BM25 query failed (variant %d): %s", q_idx, _bm25_err)
                 bm25_rows = []
 
@@ -480,7 +484,7 @@ def curated_retrieve(
                 s_fts_q = _sanitize_fts_query(s_expanded)
                 try:
                     s_bm25_rows = _bm25_query(con, s_fts_q, sec_fetch_k)
-                except Exception as e:
+                except (sqlite3.Error, ValueError) as e:
                     log.warning("Section BM25 query failed (sq_idx=%d): %s", sq_idx, e)
                     s_bm25_rows = []
 
@@ -681,7 +685,7 @@ def curated_retrieve(
                     # Corrective BM25
                     try:
                         c_bm25_rows = _bm25_query(con, c_fts_q, fetch_k)
-                    except Exception as e:
+                    except (sqlite3.Error, ValueError) as e:
                         log.warning(
                             "Chunk BM25 query failed (cq_idx=%d): %s", cq_idx, e
                         )
@@ -803,7 +807,7 @@ def curated_retrieve(
                     )
                     try:
                         anchor_rows = _bm25_query(con, anchor_fts, fetch_k)
-                    except Exception as e:
+                    except (sqlite3.Error, ValueError) as e:
                         log.warning("Anchor BM25 query failed: %s", e)
                         anchor_rows = []
 
@@ -921,7 +925,7 @@ def curated_retrieve(
                 )
                 try:
                     a2_rows = _bm25_query(con, anchor_fts, fetch_k)
-                except Exception as e:
+                except (sqlite3.Error, ValueError) as e:
                     log.warning("Corrective anchor BM25 query failed: %s", e)
                     a2_rows = []
 
@@ -1067,7 +1071,7 @@ def curated_retrieve(
                             entry["text"] = row["text"]
                             entry["chunk_id"] = pid
 
-            except Exception as _pc_err:
+            except (sqlite3.Error, KeyError, ValueError) as _pc_err:
                 log.warning("Parent-child expansion failed (non-fatal): %s", _pc_err)
 
         # Replace merged with parent-level entries
@@ -1077,7 +1081,7 @@ def curated_retrieve(
             entry.pop("parent_chunk_id", None)
             merged[entry["chunk_id"]] = entry
 
-    except Exception as e:
+    except (sqlite3.Error, OSError, ValueError, KeyError, RuntimeError) as e:
         return EvidencePack(
             sources=[], chunks=[], diagnostics={"curated_error": str(e)}
         )
@@ -1222,5 +1226,20 @@ def curated_retrieve(
                 "post_rerank_max_per_src", profile.get("max_per_source", 4)
             ),
             "source_authority_meta": _source_authority_meta,
+            "retrieval_ms": round((_time.time() - _retrieval_t0) * 1000),
         },
     )
+
+    # ── Slow query detection ──
+    _SLOW_QUERY_THRESHOLD_MS = 3000  # 3 seconds
+    _retrieval_ms = round((_time.time() - _retrieval_t0) * 1000)
+    if _retrieval_ms > _SLOW_QUERY_THRESHOLD_MS:
+        log.warning(
+            "SLOW RETRIEVAL: %dms (threshold %dms) query=%s type=%s chunks=%d sources=%d",
+            _retrieval_ms,
+            _SLOW_QUERY_THRESHOLD_MS,
+            query[:80],
+            query_type,
+            len(chunks),
+            len(sources_map),
+        )

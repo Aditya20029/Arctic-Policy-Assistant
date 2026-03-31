@@ -22,16 +22,16 @@ export async function fetchHistory(limit = 50, offset = 0): Promise<HistoryListE
     headers: getHeaders(),
   });
   const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) return [];
+  if (!r.ok || !jsonOk) throw new Error(data?.detail ?? `HTTP ${r.status}`);
   return data.entries || [];
 }
 
-export async function fetchHistoryDetail(runId: string): Promise<ScenarioResult | null> {
+export async function fetchHistoryDetail(runId: string): Promise<ScenarioResult> {
   const r = await fetch(`${API_BASE}/history/${encodeURIComponent(runId)}`, {
     headers: getHeaders(),
   });
   const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) return null;
+  if (!r.ok || !jsonOk) throw new Error(data?.detail ?? `HTTP ${r.status}`);
   return data;
 }
 
@@ -40,7 +40,8 @@ export async function deleteHistoryEntry(runId: string): Promise<boolean> {
     method: "DELETE",
     headers: getHeaders(),
   });
-  return r.ok;
+  if (!r.ok) throw new Error(`Failed to delete history entry: HTTP ${r.status}`);
+  return true;
 }
 
 export async function clearServerHistory(): Promise<boolean> {
@@ -48,5 +49,6 @@ export async function clearServerHistory(): Promise<boolean> {
     method: "DELETE",
     headers: getHeaders(),
   });
-  return r.ok;
+  if (!r.ok) throw new Error(`Failed to clear history: HTTP ${r.status}`);
+  return true;
 }

@@ -1608,16 +1608,15 @@ def test_fallback_penalty_tightened():
 
 def test_verify_failure_triggers_escalation():
     """Step 2: Verify failure bug is fixed — initial verifier errors flag for escalation."""
-    # Chat pipeline logic moved to app/chat_service.py
-    with open("app/chat_service.py", "r") as f:
+    with open("app/main.py", "r") as f:
         source = f.read()
 
     assert "flagging for escalation" in source, (
-        "chat_service.py should flag initial verifier errors for escalation"
+        "main.py should flag initial verifier errors for escalation"
     )
 
     assert '"severity": "HIGH"' in source and "Verifier error" in source, (
-        "chat_service.py should include HIGH severity issue on verifier failure"
+        "main.py should include HIGH severity issue on verifier failure"
     )
 
 
@@ -3284,10 +3283,10 @@ def test_law_tag_checker_downgrades_missing_citation():
 
 
 def test_law_tag_checker_downgrades_long_snippet():
-    """[LAW] finding with snippet > 30 words is downgraded."""
+    """[LAW] finding with snippet > 50 words is downgraded."""
     from app.llm.report_validator import check_law_tag_compliance
 
-    long_quote = " ".join(["word"] * 35)
+    long_quote = " ".join(["word"] * 55)
     report = {
         "key_findings": [
             f'[LAW] The provision states "{long_quote}" which is too long [C1234abc].',
@@ -4030,9 +4029,10 @@ def test_no_primary_authority_policy_prepends_bluf_disclaimer():
     }
     evidence_quality = {"primary_authority_present": False}
     apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
-    assert report["bluf"].startswith("[NOTE:")
-    assert "Insufficient primary legal authority" in report["bluf"]
-    assert original_bluf in report["bluf"]
+    # Disclaimer is now in a separate field (not prepended to BLUF string)
+    assert "bluf_disclaimer" in report
+    assert "Insufficient primary legal authority" in report["bluf_disclaimer"]
+    assert report["bluf"] == original_bluf  # BLUF string untouched
 
 
 # ═══════════════════════════════════════════════════════════════════════

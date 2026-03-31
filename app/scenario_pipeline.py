@@ -1335,11 +1335,15 @@ async def run_scenario_pipeline(
     # even 1 candidate is enough — the score already integrates authority gaps,
     # instrument mismatches, and source diversity signals.
     _min_candidates = RESEARCH_MIN_CANDIDATES if re_search_score < 0.45 else 1
+    # Check Exa budget — re-search is useless without API calls
+    from app.retrievers.exa_web import exa_call_budget as _exa_budget_var
+    _exa_budget_remaining = _exa_budget_var.get()
     if (
         use_web
         and time_budget_ok
         and re_search_score > RESEARCH_THRESHOLD
         and len(re_search_candidates) >= _min_candidates
+        and _exa_budget_remaining >= 1
     ):
         logger.info(
             f"  ├ ⟳ Adaptive re-search triggered: score={re_search_score:.2f}, "

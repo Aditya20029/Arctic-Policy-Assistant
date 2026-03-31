@@ -27,6 +27,9 @@ from app.config.core import (  # noqa: F401
     API_KEY,
     ENVIRONMENT,
     RATE_LIMIT_PER_MINUTE,
+    RATE_WINDOW_S,
+    RATE_PRUNE_MAX_IPS,
+    RATE_PRUNE_IDLE_MULTIPLIER,
     LOG_LEVEL,
     DEMO_MODE,
     LANGFUSE_SECRET_KEY,
@@ -35,8 +38,6 @@ from app.config.core import (  # noqa: F401
     LANGFUSE_ENABLED,
     SESSION_TTL_S,
     MAX_SESSIONS,
-    CHAT_CACHE_TTL_S,
-    CHAT_CACHE_MAX,
     MAX_PROVENANCE_CITATIONS,
 )
 
@@ -51,7 +52,6 @@ from app.config.llm import (  # noqa: F401
     SYNTHESIS_MODEL,
     MAX_ANSWER_OUTPUT_TOKENS,
     MAX_VERIFY_OUTPUT_TOKENS,
-    INPUT_TOKEN_BUDGET,
     ANSWER_REASONING_EFFORT,
     VERIFY_REASONING_EFFORT,
     EVALUATOR_REASONING_EFFORT,
@@ -72,6 +72,10 @@ from app.config.llm import (  # noqa: F401
     LEGAL_ANCHOR_GATE_ENABLED,
     LEGAL_ANCHOR_GATE_MIN,
     WEB_RETRIEVAL_ENABLED,
+    CONFLICT_SNIFF_TIMEOUT_S,
+    RERANKER_TIMEOUT_S,
+    EVIDENCE_SUMMARY_TIMEOUT_S,
+    REPORT_REWRITE_TIMEOUT_S,
     CB_FAILURE_THRESHOLD,
     CB_RESET_TIMEOUT_S,
 )
@@ -100,13 +104,16 @@ from app.config.retrieval import (  # noqa: F401
     FAISS_NPROBE,
     DEDUP_SIMILARITY_THRESHOLD,
     CHAT_EXA_BUDGET,
+    RETRIEVAL_PLAN_TIMEOUT_S,
+    WEB_DILUTION_MIN_CURATED_DENSITY,
+    WEB_DILUTION_MAX_DROP,
+    DEDUP_TEXT_CAP,
 )
 
 # ── authority ──
 from app.config.authority import (  # noqa: F401
     TIER_1A_DOC_TYPES,
     _SUB_TIER_WEIGHTS,
-    weight_for_sub_tier,
     TieredAllowlist,
     load_tiered_allowlist,
     load_allowlist_domains,

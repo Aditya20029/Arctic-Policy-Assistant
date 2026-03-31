@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 # Only these qualify as binding legal authority.
 # official_policy_strategy is intentionally excluded — it represents
 # state positions and interpretive guidance, not binding law.
-LAW_DOC_TYPES = frozenset({"treaty_text", "statute_regulation"})
+LAW_DOC_TYPES = frozenset({"treaty_text", "statute_regulation", "legal_instrument"})
 
 # ── Legal-anchor planner: deterministic instrument → article mapping ──
 # Maps scenario keywords to specific instruments and articles.
@@ -45,7 +45,9 @@ _INSTRUMENT_ARTICLE_MAP: dict[str, dict[str, list[str]]] = {
     "UNCLOS": {
         # Navigation and passage
         "northern sea route": ["Article 234", "Article 87", "Part V"],
+        "nsr": ["Article 234", "Article 87", "Part V"],
         "northwest passage": ["Article 234", "Article 8", "Article 7"],
+        "nwp": ["Article 234", "Article 8", "Article 7"],
         "innocent passage": ["Article 17", "Article 19", "Article 21"],
         "transit passage": ["Article 37", "Article 38", "Article 44"],
         "freedom of navigation": ["Article 87", "Article 58", "Article 90"],
@@ -60,6 +62,8 @@ _INSTRUMENT_ARTICLE_MAP: dict[str, dict[str, list[str]]] = {
         "eez": ["Article 55", "Article 56", "Article 57"],
         "exclusive economic zone": ["Article 55", "Article 56", "Article 57"],
         "continental shelf": ["Article 76", "Article 77", "Article 82"],
+        "delimitation": ["Article 74", "Article 83", "Article 15"],
+        "maritime boundary": ["Article 74", "Article 83", "Article 15"],
         "clcs": ["Article 76", "Annex II"],
         "high seas": ["Article 87", "Article 89"],
         # Resources

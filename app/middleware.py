@@ -1,0 +1,119 @@
+"""HTTP middleware — auth, rate limiting, and Prometheus metrics.
+
+Extracted from app/main.py to reduce module size and improve separation
+of concerns. The FastAPI app registers these via add_middleware or
+@app.middleware("http") in main.py.
+"""
+
+import hmac
+import time
+import uuid
+from collections.abc import Callable
+
+from fastapi import Request
+from fastapi.responses import JSONResponse, Response
+
+from app.config import (
+    API_KEY,
+    RATE_LIMIT_PER_MINUTE,
+    RATE_WINDOW_S,
+    RATE_PRUNE_MAX_IPS,
+    RATE_PRUNE_IDLE_MULTIPLIER,
+)
+from app.main_shared import _request_id_var, _rate_counters, _rate_lock
+from app.metrics import (
+    HTTP_REQUESTS_TOTAL,
+    HTTP_REQUEST_DURATION,
+    REQUESTS_IN_FLIGHT,
+    status_class,
+    route_label,
+)
+
+
+async def prometheus_metrics_middleware(request: Request, call_next: Callable) -> Response:
+    """Record request count, duration, and in-flight gauge for Prometheus."""
+    if request.url.path.startswith("/metrics"):
+        return await call_next(request)
+
+    REQUESTS_IN_FLIGHT.inc()
+    start = time.monotonic()
+    try:
+        response = await call_next(request)
+        elapsed = time.monotonic() - start
+        endpoint = route_label(request)
+        sc = status_class(response.status_code)
+        HTTP_REQUESTS_TOTAL.labels(endpoint=endpoint, status_class=sc).inc()
+        HTTP_REQUEST_DURATION.labels(endpoint=endpoint).observe(elapsed)
+        return response
+    except Exception:
+        elapsed = time.monotonic() - start
+        endpoint = route_label(request)
+        HTTP_REQUESTS_TOTAL.labels(endpoint=endpoint, status_class="5xx").inc()
+        HTTP_REQUEST_DURATION.labels(endpoint=endpoint).observe(elapsed)
+        raise
+    finally:
+        REQUESTS_IN_FLIGHT.dec()
+
+
+async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response:
+    """Authenticate via x-api-key header and enforce per-IP rate limiting."""
+    req_id = uuid.uuid4().hex[:12]
+    _request_id_var.set(req_id)
+
+    path = request.url.path
+
+    # Skip auth/rate-limit for health, static, docs, metrics, and CORS preflight
+    if (
+        path in ("/", "/health", "/docs", "/openapi.json", "/redoc")
+        or path.startswith("/static")
+        or path.startswith("/metrics")
+    ):
+        return await call_next(request)
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
+    # API Key auth (if API_KEY is set)
+    if API_KEY:
+        # Accept key from header (normal requests) or query param (EventSource/SSE)
+        provided = request.headers.get("x-api-key", "") or request.query_params.get("api_key", "")
+        if not provided or not hmac.compare_digest(provided, API_KEY):
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "detail": "Invalid or missing API key. Set x-api-key header.",
+                    "request_id": req_id,
+                },
+            )
+
+    # Rate limiting (per IP, sliding window)
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    with _rate_lock:
+        if client_ip not in _rate_counters:
+            _rate_counters[client_ip] = []
+        _rate_counters[client_ip] = [
+            t for t in _rate_counters[client_ip] if now - t < RATE_WINDOW_S
+        ]
+        if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.",
+                    "request_id": req_id,
+                },
+            )
+        _rate_counters[client_ip].append(now)
+        # Prune stale IPs
+        if len(_rate_counters) > RATE_PRUNE_MAX_IPS:
+            prune_threshold = RATE_WINDOW_S * RATE_PRUNE_IDLE_MULTIPLIER
+            stale = [
+                ip
+                for ip, ts in _rate_counters.items()
+                if not ts or (now - ts[-1]) > prune_threshold
+            ]
+            for ip in stale:
+                del _rate_counters[ip]
+
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = req_id
+    return response

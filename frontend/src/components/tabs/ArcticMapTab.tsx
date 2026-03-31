@@ -802,6 +802,7 @@ function ArcticMapView({ data }: { data: ScenarioResult }) {
                               {isLong && !isExpanded && "… "}
                               {isLong && (
                                 <button
+                                  aria-expanded={isExpanded}
                                   onClick={toggleExpand}
                                   className="ml-0.5 font-semibold hover:underline"
                                   style={{ color: sevColor, cursor: "pointer", background: "none", border: "none", padding: 0, fontSize: "10px" }}

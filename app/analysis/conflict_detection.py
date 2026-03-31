@@ -61,8 +61,8 @@ class CountryEvidenceProfile:
         ):
             return "FULL"
         if (
-            self.avg_confidence >= 0.40
-            or self.tier1_citations + self.tier2_citations >= 1
+            self.avg_confidence >= 0.50
+            or (self.tier1_citations + self.tier2_citations >= 1 and self.avg_confidence >= 0.35)
         ):
             return "QUALIFIED"
         return "DECLINE"

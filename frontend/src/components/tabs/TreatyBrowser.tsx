@@ -93,6 +93,7 @@ export default function TreatyBrowser() {
           return (
             <div key={name} className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] overflow-hidden">
               <button
+                aria-expanded={isExpanded}
                 onClick={() => setExpandedTreaty(isExpanded ? null : name)}
                 className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-[var(--surface)] transition-colors"
               >

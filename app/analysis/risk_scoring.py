@@ -25,7 +25,10 @@ contradiction types from Phase 3.2 conflict detection, and legal instrument cita
 conflicts to produce more nuanced per-dimension risk boosts.
 """
 
+import logging
 import re
+
+log = logging.getLogger(__name__)
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Literal
@@ -82,8 +85,8 @@ RISK_PRESETS: dict[str, dict] = {
         "conflict_weight": 1.3,  # Amplify conflict signals — 30% louder
         "evidence_dampening": {   # Dampen LESS — thin evidence still flags risk ("absence of evidence ≠ evidence of absence")
             "FULL": 1.0,          # Strong evidence: full score
-            "QUALIFIED": 0.92,    # Partial evidence: only 8% reduction (still treat as near-confirmed risk)
-            "DECLINE": 0.80,      # Insufficient evidence: only 20% reduction (flag risk even without strong backing)
+            "QUALIFIED": 0.85,    # Partial evidence: 15% reduction (was 8% — too lenient, allowed noise through)
+            "DECLINE": 0.65,      # Insufficient evidence: 35% reduction (was 20% — strengthened to reduce weak-evidence noise)
         },
     },
     "balanced": {
@@ -242,14 +245,36 @@ def apply_thresholds(
         dim_dict["dime_fil"] = mapping["dime_fil"]
         dim_dict["dime_fil_label"] = mapping["label"]
 
-    # Recompute overall score if dampening was applied
+    # Recompute overall score AND label if dampening was applied
     if dim_evidence:
         weights = _derive_weights(actions)  # Preserve action-adaptive weights
         dampened_overall = sum(
             d["score"] * w for d, w in zip(base["dimensions"], weights)
         )
+
+        # ── Dampening floor ──
+        # Prevent overcorrection: dampened score can't drop below 50% of raw.
+        # Without this, scenarios with 4-5 DECLINE dimensions collapse to green
+        # even when 2-3 dimensions have real signal (e.g., raw=0.60 → dampened=0.15).
+        _raw = risk.overall_score
+        _floor = _raw * 0.50
+        if dampened_overall < _floor and _raw > 0.0:
+            log.info(
+                "Risk dampening floor applied: dampened=%.3f < floor=%.3f (50%% of raw=%.3f)",
+                dampened_overall, _floor, _raw,
+            )
+            dampened_overall = _floor
+
         base["overall_score"] = round(min(1.0, dampened_overall), 3)
         base["raw_overall_score"] = risk.overall_score
+        # Re-derive the overall label from the dampened score so label matches number
+        base["overall"] = _band_for_score(base["overall_score"], default_t1, default_t2).value
+        if base["overall"] != risk.overall.value:
+            base["calibration_note"] = (
+                f"Overall label adjusted from '{risk.overall.value}' to '{base['overall']}' "
+                f"after evidence dampening (raw={round(risk.overall_score, 3)}, "
+                f"dampened={base['overall_score']})"
+            )
 
     # Overall decision — detect evidence gaps from DECLINE sufficiency or high INSUFFICIENT rate
     _has_gaps = False
@@ -622,8 +647,8 @@ def compute_dimension_evidence_profiles(
         ):
             p["sufficiency_state"] = "FULL"
         elif (
-            p["avg_confidence"] >= 0.40
-            or p["tier1_citations"] + p["tier2_citations"] >= 1
+            p["avg_confidence"] >= 0.50
+            or (p["tier1_citations"] + p["tier2_citations"] >= 1 and p["avg_confidence"] >= 0.35)
         ):
             p["sufficiency_state"] = "QUALIFIED"
         else:

@@ -239,19 +239,16 @@ class TestPipelineSourceMetadata:
             AsyncMock(side_effect=_mock_synthesize),
         )
 
-        # audit_and_ground_claims → return (audit_result, groundings) tuple
-        # Pipeline unpacks: claim_audit_result, claim_groundings = await ...
+        # audit_and_ground_claims → returns dict with 'groundings' key
         mock_audit = AsyncMock(
-            return_value=(
-                {
-                    "audit_summary": {"unsupported": 0},
-                    "any_unsupported_bluf": False,
-                    "claim_verdicts": [],
-                    "numerical_issues": [],
-                    "temporal_issues": [],
-                },
-                [],
-            )
+            return_value={
+                "audit_summary": {"unsupported": 0},
+                "any_unsupported_bluf": False,
+                "claim_verdicts": [],
+                "numerical_issues": [],
+                "temporal_issues": [],
+                "groundings": [],
+            }
         )
         patches["audit"] = patch(
             "app.scenario_pipeline.audit_and_ground_claims",
@@ -911,16 +908,14 @@ class TestPipelineNationAuthorship:
         patches["compose"] = patch("app.scenario_pipeline.compose_report", mock_compose)
 
         mock_audit = AsyncMock(
-            return_value=(
-                {
-                    "audit_summary": {"unsupported": 0},
-                    "any_unsupported_bluf": False,
-                    "claim_verdicts": [],
-                    "numerical_issues": [],
-                    "temporal_issues": [],
-                },
-                [],
-            )
+            return_value={
+                "audit_summary": {"unsupported": 0},
+                "any_unsupported_bluf": False,
+                "claim_verdicts": [],
+                "numerical_issues": [],
+                "temporal_issues": [],
+                "groundings": [],
+            }
         )
         patches["audit"] = patch(
             "app.scenario_pipeline.audit_and_ground_claims", mock_audit

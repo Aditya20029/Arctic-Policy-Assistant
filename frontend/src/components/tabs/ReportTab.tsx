@@ -1,14 +1,49 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { motion } from "framer-motion";
-import { FileText } from "lucide-react";
+import { FileText, FileDown } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { downloadDocx } from "@/lib/api";
 import type { ScenarioResult } from "@/lib/api";
 import ReportCard, { cardVariant, CopyFullBriefButton } from "@/components/report/ReportCard";
 import { stripEaIds, FormattedSummary, CiteLinked } from "@/components/report/CitationUtils";
 import { SourcesSection } from "@/components/report/ReportSections";
 import { DownloadReceiptButton, PrintReportButton, FeedbackButton } from "@/components/report/ReportActions";
+
+function DownloadDocxButton({ data }: { data: ScenarioResult }) {
+  const [loading, setLoading] = useState(false);
+
+  const handleDownload = useCallback(async () => {
+    setLoading(true);
+    try {
+      const blob = await downloadDocx(data);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `arctic_legal_brief_${new Date().toISOString().slice(0, 16).replace(/[:-]/g, "")}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("DOCX export failed:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, [data]);
+
+  return (
+    <button
+      onClick={handleDownload}
+      disabled={loading}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--text)] hover:bg-[var(--surface2)] transition-colors disabled:opacity-50"
+    >
+      <FileDown size={14} className={loading ? "animate-pulse" : ""} />
+      {loading ? "Generating..." : "Download DOCX"}
+    </button>
+  );
+}
 
 export default function ReportTab() {
   const { scenarioData } = useAppStore();
@@ -142,6 +177,7 @@ export default function ReportTab() {
       <div className="flex flex-wrap items-center gap-2" data-print-hide>
         {data.run_manifest && <DownloadReceiptButton data={data} />}
         <PrintReportButton />
+        <DownloadDocxButton data={data} />
         <FeedbackButton data={data} />
       </div>
 

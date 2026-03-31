@@ -124,17 +124,24 @@ def _score_legal_quoting(response: dict, gold: dict) -> float:
 
 
 async def _run_single_query(gold: dict, timeout: int) -> dict:
-    """Run a single chat query and score it."""
-    from app.chat_service import run_chat
+    """Run a single chat query and score it via HTTP API."""
+    import httpx
 
     query = gold["query"]
     t_start = time.time()
+    base_url = os.getenv("EVAL_API_BASE", "http://localhost:8000")
+    api_key = os.getenv("API_KEY", "")
+    headers = {"x-api-key": api_key} if api_key else {}
 
     try:
-        response = await asyncio.wait_for(
-            run_chat(query, use_web=False),
-            timeout=timeout,
-        )
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            r = await client.post(
+                f"{base_url}/chat",
+                json={"question": query, "use_web": False},
+                headers=headers,
+            )
+            r.raise_for_status()
+            response = r.json()
     except asyncio.TimeoutError:
         elapsed_ms = round((time.time() - t_start) * 1000)
         return {

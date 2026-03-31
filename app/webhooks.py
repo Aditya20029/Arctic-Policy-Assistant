@@ -189,8 +189,8 @@ def list_webhooks() -> list[dict]:
             }
             for r in rows
         ]
-    except Exception as e:
-        log.warning("webhook: list failed: %s", e)
+    except (sqlite3.Error, json.JSONDecodeError) as e:
+        log.exception("webhook: list failed")
         return []
 
 
@@ -220,8 +220,8 @@ def get_webhook(webhook_id: str, *, include_secret: bool = False) -> dict | None
         if include_secret:
             result["secret"] = row["secret"]
         return result
-    except Exception as e:
-        log.warning("webhook: get failed for %s: %s", webhook_id, e)
+    except (sqlite3.Error, json.JSONDecodeError) as e:
+        log.exception("webhook: get failed for %s", webhook_id)
         return None
 
 
@@ -261,8 +261,8 @@ def update_webhook(
         )
         con.commit()
         return cur.rowcount > 0
-    except Exception as e:
-        log.warning("webhook: update failed for %s: %s", webhook_id, e)
+    except (sqlite3.Error, ValueError) as e:
+        log.exception("webhook: update failed for %s", webhook_id)
         return False
 
 
@@ -275,8 +275,8 @@ def delete_webhook(webhook_id: str) -> bool:
         cur = con.execute("DELETE FROM webhooks WHERE webhook_id = ?", (webhook_id,))
         con.commit()
         return cur.rowcount > 0
-    except Exception as e:
-        log.warning("webhook: delete failed for %s: %s", webhook_id, e)
+    except sqlite3.Error as e:
+        log.exception("webhook: delete failed for %s", webhook_id)
         return False
 
 
@@ -324,8 +324,8 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
                 (datetime.now().isoformat()[:19], status_code, wid),
             )
             con.commit()
-        except Exception:
-            pass
+        except sqlite3.Error:
+            log.debug("webhook: failed to update trigger stats for %s", wid)
 
     async with httpx.AsyncClient(timeout=10.0) as client:
         for hook in matching:
@@ -368,11 +368,11 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
                     resp.status_code,
                 )
 
-            except Exception as e:
+            except (httpx.HTTPError, OSError, asyncio.TimeoutError) as e:
                 results.append(
                     {"webhook_id": webhook_id, "status_code": None, "error": str(e)}
                 )
-                log.warning("webhook: dispatch failed for %s: %s", webhook_id, e)
+                log.exception("webhook: dispatch failed for %s", webhook_id)
 
     return results
 
@@ -416,7 +416,7 @@ async def send_test(webhook_id: str) -> dict:
             "status_code": resp.status_code,
             "error": None,
         }
-    except Exception as e:
+    except (httpx.HTTPError, OSError, asyncio.TimeoutError) as e:
         return {"webhook_id": webhook_id, "status_code": None, "error": str(e)}
 
 

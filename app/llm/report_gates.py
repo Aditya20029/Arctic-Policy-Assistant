@@ -94,7 +94,9 @@ _ABBREVIATIONS = frozenset({
     "art", "no", "ch", "sec", "vol", "gen", "rev", "doc", "prof",
     "inc", "corp", "ltd", "jr", "sr", "st", "dept", "div", "pt",
     "gov", "cdr", "col", "adm", "sgt", "pvt", "lt", "cmdr",
-    "e.g", "i.e", "v", "vs",
+    "e.g", "i.e", "v", "vs", "fig", "para", "reg", "ann",
+    # Country abbreviations
+    "u.s", "u.k", "e.u",
 })
 
 # Basic split on period/exclamation/question followed by space + capital
@@ -735,11 +737,10 @@ def apply_no_primary_authority_policy(
             has_binding,
         )
 
-    # Prepend disclaimer to BLUF
-    bluf = report.get("bluf", "")
-    if bluf and downgrades > 0:
-        if not bluf.startswith("[NOTE:"):
-            report["bluf"] = disclaimer + bluf
+    # Add disclaimer as a separate field (do NOT prepend to BLUF string —
+    # prepending breaks split_bluf_sentences and creates mismatch with bluf_sentences array)
+    if downgrades > 0:
+        report["bluf_disclaimer"] = disclaimer.strip()
 
     structured_gaps: list[EvidenceGap] = []
     if downgrades > 0:
@@ -806,7 +807,7 @@ def gate_recommendation_evidence(
 
     has_primary = evidence_quality.get("primary_authority_present", False)
     authority_mix = evidence_quality.get("authority_mix", {})
-    tier1_count = authority_mix.get(1, 0) + authority_mix.get("1", 0)
+    tier1_count = authority_mix.get("tier1", 0)
     unique_sources = evidence_quality.get("unique_sources", 0)
 
     # Check for weak attribution across any discussed country

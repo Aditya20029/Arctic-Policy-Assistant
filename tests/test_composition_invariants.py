@@ -92,8 +92,8 @@ class TestClaimExtraction:
         claims = _extract_claims(report)
         assert len(claims) >= 2
 
-    def test_authority_claims_extracted(self):
-        """Claims from authorities_and_constraints are extracted."""
+    def test_authority_claims_not_extracted(self):
+        """Authority descriptions are NOT extracted — they're operational guidance, not evidence claims."""
         report = self._make_report(
             authorities=[
                 {
@@ -103,7 +103,8 @@ class TestClaimExtraction:
             ],
         )
         claims = _extract_claims(report)
-        assert len(claims) >= 1
+        # Authorities are excluded from grounding — they describe legal framework, not evidence-backed assertions
+        assert len(claims) == 0
 
 
 class TestDeterministicBlufRewrite:

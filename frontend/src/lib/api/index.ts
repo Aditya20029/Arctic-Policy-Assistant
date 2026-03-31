@@ -6,7 +6,7 @@
  *   import { sendChat } from "@/lib/api/chat";
  */
 
-export { API_BASE, safeJson, getHeaders } from "./base";
+/* API_BASE, safeJson, getHeaders are internal — import from "./base" directly in tests */
 
 export type {
   ParseResponse,
@@ -42,10 +42,12 @@ export type {
   ReasoningStage,
   HealthResponse,
 } from "./scenario";
-export { checkHealth, parseScenario, confirmScenario } from "./scenario";
+export type { ConfirmJobResponse, JobStageSnapshot } from "./scenario";
+export { checkHealth, parseScenario, confirmScenario, fetchJobResult, cancelJob, downloadDocx } from "./scenario";
 
 export type { HistoryListEntry } from "./history";
-export { fetchHistory, fetchHistoryDetail, deleteHistoryEntry, clearServerHistory } from "./history";
+export { fetchHistoryDetail } from "./history";
+/* fetchHistory, deleteHistoryEntry, clearServerHistory — test-only; import from "./history" directly */
 
 export type { FeedbackPayload } from "./feedback";
 export { submitFeedback } from "./feedback";
@@ -54,7 +56,8 @@ export type { DataStatusResponse, FeedbackSummaryResponse, CorpusSummaryResponse
 export { fetchDataStatus, fetchFeedbackSummary, fetchCorpusSummary } from "./admin";
 
 export type { FreshnessReport, TreatyData } from "./corpus";
-export { fetchCorpusFreshness, fetchCorpusLanguages, fetchTreaties } from "./corpus";
+export { fetchCorpusFreshness, fetchTreaties } from "./corpus";
+/* fetchCorpusLanguages — unused; import from "./corpus" directly if needed */
 
 export type { Annotation, AnnotationCreatePayload } from "./annotations";
 export { createAnnotation, listAnnotations, deleteAnnotation } from "./annotations";

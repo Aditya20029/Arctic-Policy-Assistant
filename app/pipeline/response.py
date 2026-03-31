@@ -458,6 +458,19 @@ def compute_gen_quality(
             round(sf_valid / len(sf), 3) if sf else 1.0
         )
 
+    # Claim audit coverage: ratio of SUPPORTED + PARTIAL to total audited claims
+    if claim_audit_result:
+        _verdicts = claim_audit_result.get("claim_verdicts", [])
+        _total_audited = len(_verdicts)
+        _supported_or_partial = sum(
+            1 for v in _verdicts if v.get("verdict") in ("SUPPORTED", "PARTIAL")
+        )
+        gen["claim_audit_coverage"] = (
+            round(_supported_or_partial / max(1, _total_audited), 3)
+        )
+    else:
+        gen["claim_audit_coverage"] = None
+
     # Abstention rate (both paths)
     gen["abstention_rate"] = round(
         sum(

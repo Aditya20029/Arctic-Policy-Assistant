@@ -1,4 +1,5 @@
 import { API_BASE, safeJson, getHeaders } from "./base";
+import { ChatResponseSchema } from "./schemas";
 import type { Citation, ReasoningStage } from "./scenario";
 
 export interface ChatResponse {
@@ -41,7 +42,7 @@ export async function sendChat(question: string, useWeb: boolean): Promise<{ dat
       const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
       throw new Error(msg);
     }
-    return { data, requestId, latency };
+    return { data: ChatResponseSchema.parse(data) as ChatResponse, requestId, latency };
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new Error("Chat request timed out after 60 seconds. Please try again.");
