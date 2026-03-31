@@ -1625,8 +1625,26 @@ async def compose_report(
                 # ── Inter-pass validation: gate the plan before rendering ──
                 plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
                 if not plan_valid["valid"]:
+                    # Retry plan once with validation failure hints
+                    _issues_hint = "; ".join(
+                        f"{i['severity']}: {i['message']}" for i in plan_valid["issues"][:3]
+                    )
+                    _retry_text = (
+                        user_text
+                        + f"\n\nPLAN VALIDATION FAILED — RETRY WITH FIXES:\n{_issues_hint}\n"
+                        "You MUST address these issues in your revised plan."
+                    )
+                    _rc_logger.info("compose_report: retrying plan with %d validation hints", len(plan_valid["issues"]))
+                    finding_plan = await plan_report(
+                        openai_key, model, _retry_text, reasoning_effort
+                    )
+                    if finding_plan and finding_plan.get("structured_findings"):
+                        _plan_rebuilt = rebuild_support_map_from_evidence_ids(finding_plan, evidence_bundle)
+                        plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
+
+                if not plan_valid["valid"]:
                     _rc_logger.warning(
-                        "compose_report: plan failed validation (%d issues), falling back to single-pass: %s",
+                        "compose_report: plan failed validation after retry (%d issues), falling back to single-pass: %s",
                         len(plan_valid["issues"]),
                         plan_valid["issues"][:3],
                     )

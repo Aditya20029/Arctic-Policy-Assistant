@@ -160,9 +160,29 @@ async def retrieve_scenario_evidence(
         _consecutive_429s.set(0)
 
     async def get_objectives():
-        return await asyncio.to_thread(
+        main_objs = await asyncio.to_thread(
             retrieve_objectives, CURATED_DB_PATH, search_query, countries, 40
         )
+        # Supplementary retrieval for acting countries — use the action
+        # description as the query to surface objectives about what the
+        # actor IS DOING (e.g., "Russia controls NSR transit") rather than
+        # what the scenario means for the affected party.
+        if actions:
+            seen_ids = {o.objective_id for o in main_objs}
+            for act in actions[:3]:
+                actor = (act.get("actor") or "").strip()
+                action_text = act.get("action") or ""
+                if not actor or not action_text:
+                    continue
+                actor_query = f"{actor} {action_text} Arctic policy objectives"
+                actor_objs = await asyncio.to_thread(
+                    retrieve_objectives, CURATED_DB_PATH, actor_query, [actor], 8
+                )
+                for o in actor_objs:
+                    if o.objective_id not in seen_ids:
+                        main_objs.append(o)
+                        seen_ids.add(o.objective_id)
+        return main_objs
 
     # Scenario-level query fan-out: actions + bilateral relationships.
     # This is *orchestration* decomposition (scenario-specific), distinct from the
@@ -251,6 +271,20 @@ async def retrieve_scenario_evidence(
             and _curated_chunks >= _WEB_SKIP_MIN_CHUNKS
             and _curated_sources >= _WEB_SKIP_MIN_SOURCES
         )
+        # For legal_provision queries, use a softer gate — legal text is
+        # well-represented in the curated corpus and web search wastes budget
+        # on 3 empty cascade tiers. Skip web if curated has enough tier-1.
+        if not curated_strong and _query_type == "legal_provision":
+            _tier1_chunks = sum(
+                1 for s in curated_pack.sources
+                if getattr(s, "authority_sub_tier", "3") in ("1A", "1B")
+            )
+            if _tier1_chunks >= 3 and _curated_chunks >= 30:
+                curated_strong = True
+                logger.info(
+                    "  ├ Curated-first gate: legal_provision override (tier1=%d, chunks=%d)",
+                    _tier1_chunks, _curated_chunks,
+                )
 
         # Per-country coverage check: override curated_strong if ANY
         # country in the scenario has zero curated evidence.  This

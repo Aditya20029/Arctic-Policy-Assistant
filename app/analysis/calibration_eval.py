@@ -357,9 +357,8 @@ def refresh_knots_from_feedback(min_samples: int = 50) -> dict:
         bin_correct[idx] += correct
 
     # Compute ECE with current knots (before refresh)
-    ece_before = compute_ece(
-        [calibrate_confidence(c) for c in raw_confs], outcomes
-    ).ece
+    # Pass raw confs directly — compute_ece applies calibration internally
+    ece_before = compute_ece(raw_confs, outcomes).ece
 
     # Build new knots from binned accuracy
     new_knots: list[tuple[float, float]] = [(0.0, 0.0)]
@@ -382,10 +381,8 @@ def refresh_knots_from_feedback(min_samples: int = 50) -> dict:
     _CALIBRATION_KNOTS = new_knots
     _KNOTS_UPDATED_AT = _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime())
 
-    # Compute ECE with new knots
-    ece_after = compute_ece(
-        [calibrate_confidence(c) for c in raw_confs], outcomes
-    ).ece
+    # Compute ECE with new knots (raw confs — calibration applied internally)
+    ece_after = compute_ece(raw_confs, outcomes).ece
 
     log.info(
         "Calibration knots refreshed: %d samples, ECE %.4f → %.4f, %d knots",

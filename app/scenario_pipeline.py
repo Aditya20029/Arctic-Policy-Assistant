@@ -2160,6 +2160,21 @@ async def run_scenario_pipeline(
                 f"  ├ Evidence-first grounding: {_grounded_count} groundings built deterministically"
             )
 
+    # ── Self-critique: quick check for overstatement before formal audit ──
+    # Reads BLUF + findings against evidence and hedges any claims that
+    # go beyond what the evidence directly supports.
+    _critique_timeout = _stage_timeout(8.0, reserve_s=15.0)
+    if _critique_timeout >= 3.0 and report.get("key_findings"):
+        try:
+            from app.llm.self_critique import critique_and_hedge
+            report = await asyncio.wait_for(
+                critique_and_hedge(OPENAI_API_KEY, report, pack),
+                timeout=_critique_timeout,
+            )
+            logger.info("  ├ Self-critique: applied hedging to overstatements")
+        except (asyncio.TimeoutError, Exception) as e:
+            logger.info(f"  ├ Self-critique: skipped ({type(e).__name__})")
+
     # Classic audit runs when: (a) EF was never active, or (b) EF validation triggered fallback
     # Use a tighter reserve (2s vs 5s) to maximize the chance audit runs —
     # an unaudited report is worse than a slightly late response.
