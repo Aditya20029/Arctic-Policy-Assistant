@@ -646,17 +646,33 @@ async def synthesize_evidence_bundle(
     topic_order: list[str] = []
 
     non_misc_clusters = {t: cs for t, cs in clusters.items() if t != "misc_relevant"}
+    misc_chunks = clusters.get("misc_relevant", [])
+
     if not non_misc_clusters and clusters:
         # All chunks assigned to misc_relevant — run extraction on misc_relevant
         log.warning(
             "All chunks assigned to misc_relevant — extracting from full cluster"
         )
         non_misc_clusters = clusters
+        misc_chunks = []  # already included
 
-    # Keep all clusters including single-chunk ones — merging unrelated
-    # single-chunk topics into one blob produces incoherent assertions.
-    # Single-chunk clusters are fast to extract (small prompt) so the
-    # overhead of separate LLM calls is minimal.
+    # If clustering produced too few real clusters (< 3) but there are many
+    # misc_relevant chunks, split misc into authority-based groups and add them.
+    # This prevents nano's weak clustering from starving the extraction stage.
+    _MIN_REAL_CLUSTERS = 3
+    if len(non_misc_clusters) < _MIN_REAL_CLUSTERS and len(misc_chunks) >= 5:
+        log.info(
+            "Clustering produced only %d real clusters with %d misc chunks — splitting misc by authority",
+            len(non_misc_clusters), len(misc_chunks),
+        )
+        # Split misc by authority tier: 1A/1B chunks together, tier 2/3 together
+        _high_auth = [c for c in misc_chunks if c.get("authority_sub_tier") in ("1A", "1B")]
+        _low_auth = [c for c in misc_chunks if c.get("authority_sub_tier") not in ("1A", "1B")]
+        if _high_auth:
+            non_misc_clusters["misc_high_authority"] = _high_auth
+        if _low_auth:
+            non_misc_clusters["misc_analytical"] = _low_auth
+
     _merged_clusters: dict[str, list[dict]] = {}
     for topic, topic_chunks in non_misc_clusters.items():
         _merged_clusters[topic] = topic_chunks
