@@ -271,20 +271,11 @@ async def retrieve_scenario_evidence(
             and _curated_chunks >= _WEB_SKIP_MIN_CHUNKS
             and _curated_sources >= _WEB_SKIP_MIN_SOURCES
         )
-        # For legal_provision queries, use a softer gate — legal text is
-        # well-represented in the curated corpus and web search wastes budget
-        # on 3 empty cascade tiers. Skip web if curated has enough tier-1.
-        if not curated_strong and _query_type == "legal_provision":
-            _tier1_chunks = sum(
-                1 for s in curated_pack.sources
-                if getattr(s, "authority_sub_tier", "3") in ("1A", "1B")
-            )
-            if _tier1_chunks >= 3 and _curated_chunks >= 30:
-                curated_strong = True
-                logger.info(
-                    "  ├ Curated-first gate: legal_provision override (tier1=%d, chunks=%d)",
-                    _tier1_chunks, _curated_chunks,
-                )
+        # Note: removed the legal_provision soft gate that skipped web when
+        # tier1>=3 and chunks>=30. It was too aggressive — gated out web even
+        # when curated density was only 0.20, causing loss of primary government
+        # sources that improve claim grounding and risk calibration. The standard
+        # density >= 0.5 gate is sufficient; Exa budget of 12 handles the cost.
 
         # Per-country coverage check: override curated_strong if ANY
         # country in the scenario has zero curated evidence.  This
