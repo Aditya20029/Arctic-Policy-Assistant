@@ -1843,7 +1843,7 @@ async def run_scenario_pipeline(
 
         try:
             synthesis_budget_s = _stage_timeout(
-                min(65.0, max(0.0, remaining_budget) * 0.50),
+                min(90.0, max(0.0, remaining_budget) * 0.50),
                 reserve_s=_FINALIZATION_RESERVE_S + _MIN_COMPOSE_BUDGET_S,
                 minimum_s=6.0,
             )

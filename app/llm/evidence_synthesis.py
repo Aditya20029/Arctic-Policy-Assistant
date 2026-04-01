@@ -705,7 +705,7 @@ async def synthesize_evidence_bundle(
             remaining_s = _remaining_budget_s(deadline)
             extract_timeout_s = 30.0
             if remaining_s is not None:
-                extract_timeout_s = min(18.0, max(0.5, remaining_s))
+                extract_timeout_s = min(30.0, max(1.0, remaining_s))
             return await _extract_cluster_assertions(
                 client,
                 model,
