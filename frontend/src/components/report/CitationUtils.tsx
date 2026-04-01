@@ -88,13 +88,16 @@ export function CiteBadge({ sourceId, title, url, evidenceQuote, displayNumber }
 
   if (url) {
     return (
-      <button
+      <span
+        role="link"
+        tabIndex={0}
         className="inline-flex items-center justify-center rounded-full bg-[var(--accent-glow)] px-1.5 py-0 text-[9px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-colors cursor-pointer align-super leading-none"
         title={tooltip}
-        onClick={handleClick}
+        onClick={(e) => { e.stopPropagation(); handleClick(); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') handleClick(); }}
       >
         {label}
-      </button>
+      </span>
     );
   }
 
