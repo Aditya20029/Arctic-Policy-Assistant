@@ -79,6 +79,8 @@ hs_err_*.log
 *.sqlite
 *.sqlite3
 *.faiss
+*.index
+data/.faiss_cache_*
 *.bak
 eval_runs/
 policy-bot-eval-poc/
