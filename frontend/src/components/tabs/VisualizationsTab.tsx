@@ -460,8 +460,82 @@ export default function VisualizationsTab() {
         </VizCard>
       </div>
 
-      {/* ── ROW 5: Agencies + Evidence + Stakeholders ── */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* ── ROW 5a: Alliance / Opposition Map (full width) + Nations ── */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <VizCard title="Alliance / Opposition Map" icon={<Users size={15} strokeWidth={1.5} />} badge={`${allies.length + opponents.length} links`} idx={10}>
+          {allies.length + opponents.length > 0 ? (
+            <>
+              <StakeholderGraph allies={allies} opponents={opponents} />
+              <Legend items={[
+                { color: "#22C55E", label: "Alliance" },
+                { color: "#EF4444", label: "Opposition" },
+                { color: "#EAB308", label: "Mixed (both)" },
+              ]} />
+            </>
+          ) : <EmptyState text="No stakeholder relationships detected" />}
+        </VizCard>
+
+        <VizCard title="Nations Assessed" icon={<Globe size={15} strokeWidth={1.5} />} badge={`${countries.length} nations`} badgeColor="#6366F1" idx={10.5}>
+          {countries.length > 0 ? (
+            <div className="space-y-4">
+              {/* Nation chips */}
+              <div className="flex flex-wrap gap-2">
+                {countries.map((c, ci) => {
+                  const stats = byCountry[c];
+                  const total = stats?.total || 0;
+                  const satPct = total > 0 ? ((stats?.sat || 0) / total * 100).toFixed(0) : "0";
+                  const conPct = total > 0 ? ((stats?.con || 0) / total * 100).toFixed(0) : "0";
+                  const otherPct = total > 0 ? (((stats?.other || 0) / total) * 100).toFixed(0) : "0";
+                  const mainColor = (stats?.con || 0) > (stats?.sat || 0) ? "#EF4444" : (stats?.sat || 0) > 0 ? "#22C55E" : "#6366F1";
+                  return (
+                    <motion.div
+                      key={c}
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: ci * 0.05, duration: 0.3, ease: EASE }}
+                      className="group relative flex flex-col items-center rounded-2xl p-3.5 transition-all hover:shadow-lg hover:-translate-y-1"
+                      style={{
+                        minWidth: 95,
+                        background: `linear-gradient(145deg, ${mainColor}18, ${mainColor}08, rgba(15,18,30,0.6))`,
+                        border: `1.5px solid ${mainColor}40`,
+                        boxShadow: `0 0 12px ${mainColor}10, inset 0 1px 0 rgba(255,255,255,0.04)`,
+                      }}
+                    >
+                      <span className="text-[13px] font-extrabold" style={{ color: "#E2E8F0" }}>{c}</span>
+                      <span className="mt-1.5 font-mono text-2xl font-extrabold" style={{ color: mainColor, filter: `drop-shadow(0 0 8px ${mainColor}50)` }}>{total}</span>
+                      <span className="text-[9px] font-semibold" style={{ color: "#94A3B8" }}>assessments</span>
+                      <div className="mt-2 flex items-center gap-3 text-[9px] font-bold">
+                        <span style={{ color: "#4ADE80" }}>{satPct}% ✓</span>
+                        <span style={{ color: "#F87171" }}>{conPct}% ✗</span>
+                        {Number(otherPct) > 0 && <span style={{ color: "#94A3B8" }}>{otherPct}%</span>}
+                      </div>
+                      {/* Mini compliance bar */}
+                      <div className="mt-2 flex h-2 w-full overflow-hidden rounded-full" style={{ background: "rgba(100,116,139,0.2)", border: "1px solid rgba(148,163,184,0.15)" }}>
+                        {(stats?.sat || 0) > 0 && <div className="h-full" style={{ width: `${satPct}%`, background: "linear-gradient(90deg, #22C55E, #4ADE80)" }} />}
+                        {(stats?.con || 0) > 0 && <div className="h-full" style={{ width: `${conPct}%`, background: "linear-gradient(90deg, #EF4444, #F87171)" }} />}
+                        {(stats?.other || 0) > 0 && <div className="h-full" style={{ width: `${otherPct}%`, background: "rgba(148,163,184,0.4)" }} />}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+              {/* Summary row */}
+              <div className="flex items-center justify-between rounded-xl px-5 py-3 text-[11px]"
+                style={{ background: "linear-gradient(135deg, rgba(99,102,241,0.1), rgba(99,102,241,0.03))", border: "1px solid rgba(99,102,241,0.2)" }}>
+                <span className="font-bold" style={{ color: "#CBD5E1" }}>Total across all nations</span>
+                <div className="flex items-center gap-5 font-mono font-extrabold">
+                  <span style={{ color: "#4ADE80", filter: "drop-shadow(0 0 4px #22C55E50)" }}>{verdicts.SATISFIED} compliant</span>
+                  <span style={{ color: "#F87171", filter: "drop-shadow(0 0 4px #EF444450)" }}>{verdicts.CONFLICT} violations</span>
+                  <span style={{ color: "#94A3B8" }}>{verdicts.NOT_RELEVANT + verdicts.INSUFFICIENT_EVIDENCE} other</span>
+                </div>
+              </div>
+            </div>
+          ) : <EmptyState text="No nation data available" />}
+        </VizCard>
+      </div>
+
+      {/* ── ROW 5b: Agencies + Evidence ── */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <VizCard title="Top Agencies" icon={<Building2 size={15} strokeWidth={1.5} />} badge={`${Object.keys(agencyStats).length} total`} idx={8}>
           {topAgencies.length > 0 ? (
             <div className="flex flex-col gap-3">
@@ -542,15 +616,6 @@ export default function VisualizationsTab() {
               <p className="text-[10px] text-[var(--dim)]">{highConf}/{totalAssess} above 70%</p>
             </div>
           </div>
-        </VizCard>
-
-        <VizCard title="Alliance / Opposition Map" icon={<Users size={15} strokeWidth={1.5} />} badge={`${allies.length + opponents.length} links`} idx={10}>
-          {allies.length + opponents.length > 0 ? (
-            <>
-              <StakeholderGraph allies={allies} opponents={opponents} />
-              <Legend items={[{ color: "#22C55E", label: "Alliance" }, { color: "#EF4444", label: "Opposition" }]} />
-            </>
-          ) : <EmptyState text="No stakeholder relationships detected" />}
         </VizCard>
       </div>
 
@@ -937,108 +1002,248 @@ function ComplianceMatrix({ assessments, byCountry }: { assessments: { country: 
   );
 }
 
-function StakeholderGraph({ allies, opponents }: { allies: { country_a: string; country_b: string }[]; opponents: { country_a: string; country_b: string }[] }) {
+function StakeholderGraph({ allies, opponents }: {
+  allies: { country_a: string; country_b: string; relationship_type?: string; basis_text?: string }[];
+  opponents: { country_a: string; country_b: string; relationship_type?: string; basis_text?: string }[];
+}) {
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const [showLabels, setShowLabels] = useState(true);
+  const activeNode = selectedNode || hoveredNode;
+
   const countrySet = new Set<string>();
   allies.forEach((a) => { countrySet.add(a.country_a); countrySet.add(a.country_b); });
   opponents.forEach((a) => { countrySet.add(a.country_a); countrySet.add(a.country_b); });
   const countries = [...countrySet];
   if (countries.length === 0) return null;
 
+  // Count connections per country
+  const connCount: Record<string, { ally: number; opp: number }> = {};
+  countries.forEach((c) => { connCount[c] = { ally: 0, opp: 0 }; });
+  allies.forEach((a) => { connCount[a.country_a].ally++; connCount[a.country_b].ally++; });
+  opponents.forEach((a) => { connCount[a.country_a].opp++; connCount[a.country_b].opp++; });
+
   const n = countries.length;
-  const cx = 140, cy = 105, r = 75;
+  const svgW = 560, svgH = 400;
+  const cx = svgW / 2, cy = svgH / 2, r = Math.min(svgW, svgH) * 0.32;
   const pos: Record<string, { x: number; y: number }> = {};
   countries.forEach((c, i) => {
     const angle = (2 * Math.PI * i / n) - Math.PI / 2;
     pos[c] = { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
   });
 
+  // Get connections for active node
+  const activeAllies = activeNode ? allies.filter((a) => a.country_a === activeNode || a.country_b === activeNode) : [];
+  const activeOpps = activeNode ? opponents.filter((a) => a.country_a === activeNode || a.country_b === activeNode) : [];
+  const connectedCountries = new Set<string>();
+  if (activeNode) {
+    connectedCountries.add(activeNode);
+    activeAllies.forEach((a) => { connectedCountries.add(a.country_a); connectedCountries.add(a.country_b); });
+    activeOpps.forEach((a) => { connectedCountries.add(a.country_a); connectedCountries.add(a.country_b); });
+  }
+
   return (
-    <motion.svg
-      viewBox="0 0 280 210"
-      className="mx-auto block w-full max-w-xs"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
-    >
-      <defs>
-        <filter id="nodeGlow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
-      </defs>
+    <div className="flex flex-col gap-3">
+      {/* Controls */}
+      <div className="flex items-center gap-3">
+        <label className="flex items-center gap-1.5 text-[10px] text-[var(--dim)] cursor-pointer">
+          <input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)}
+            className="rounded border-[var(--border-color)] accent-[var(--accent)]" />
+          Show relationship labels
+        </label>
+        {selectedNode && (
+          <button onClick={() => setSelectedNode(null)}
+            className="rounded-md px-2 py-0.5 text-[9px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-glow)] transition-colors">
+            Clear selection
+          </button>
+        )}
+      </div>
 
-      {/* Alliance lines with draw animation */}
-      {allies.map((a, i) => {
-        const p1 = pos[a.country_a], p2 = pos[a.country_b];
-        if (!p1 || !p2) return null;
-        const isHighlighted = hoveredNode === a.country_a || hoveredNode === a.country_b;
-        return (
-          <motion.line
-            key={`a-${i}`}
-            x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
-            stroke="#22C55E"
-            strokeWidth={isHighlighted ? 3 : 2}
-            strokeOpacity={isHighlighted ? 0.9 : 0.45}
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.8, delay: i * 0.08, ease: [0.4, 0, 0.2, 1] }}
-          />
-        );
-      })}
+      <motion.svg
+        viewBox={`0 0 ${svgW} ${svgH}`}
+        className="mx-auto block w-full"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.5, ease: [0.4, 0, 0.2, 1] }}
+      >
+        <defs>
+          <filter id="allianceGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="blur" />
+            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+          </filter>
+          <marker id="arrowGreen" viewBox="0 0 10 7" refX="10" refY="3.5" markerWidth="8" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,3.5 L0,7" fill="#22C55E" opacity="0.6" />
+          </marker>
+          <marker id="arrowRed" viewBox="0 0 10 7" refX="10" refY="3.5" markerWidth="8" markerHeight="6" orient="auto">
+            <path d="M0,0 L10,3.5 L0,7" fill="#EF4444" opacity="0.6" />
+          </marker>
+        </defs>
 
-      {/* Opposition lines with draw animation */}
-      {opponents.map((a, i) => {
-        const p1 = pos[a.country_a], p2 = pos[a.country_b];
-        if (!p1 || !p2) return null;
-        const isHighlighted = hoveredNode === a.country_a || hoveredNode === a.country_b;
-        return (
-          <motion.line
-            key={`o-${i}`}
-            x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
-            stroke="#EF4444"
-            strokeWidth={isHighlighted ? 3 : 2}
-            strokeOpacity={isHighlighted ? 0.9 : 0.45}
-            strokeDasharray="6 4"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.8, delay: allies.length * 0.08 + i * 0.08, ease: [0.4, 0, 0.2, 1] }}
-          />
-        );
-      })}
+        {/* Subtle radial guide */}
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--chart-grid)" strokeWidth="0.5" strokeDasharray="4 6" opacity="0.2" />
+        <circle cx={cx} cy={cy} r={r * 0.5} fill="none" stroke="var(--chart-grid)" strokeWidth="0.3" strokeDasharray="3 5" opacity="0.1" />
 
-      {/* Country nodes */}
-      {countries.map((c, ci) => {
-        const p = pos[c];
-        const isAlly = allies.some((a) => a.country_a === c || a.country_b === c);
-        const isOpp = opponents.some((a) => a.country_a === c || a.country_b === c);
-        const nodeColor = isOpp && !isAlly ? "#EF4444" : isAlly ? "#22C55E" : "#3B82F6";
-        const isHovered = hoveredNode === c;
+        {/* Alliance lines */}
+        {allies.map((a, i) => {
+          const p1 = pos[a.country_a], p2 = pos[a.country_b];
+          if (!p1 || !p2) return null;
+          const isHighlighted = activeNode === a.country_a || activeNode === a.country_b;
+          const dimmed = activeNode && !isHighlighted;
+          const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+          return (
+            <g key={`a-${i}`}>
+              <motion.line
+                x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
+                stroke="#22C55E"
+                strokeWidth={isHighlighted ? 3 : 2}
+                strokeOpacity={dimmed ? 0.12 : isHighlighted ? 0.85 : 0.4}
+                markerEnd={isHighlighted ? "url(#arrowGreen)" : undefined}
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.8, delay: i * 0.06, ease: [0.4, 0, 0.2, 1] }}
+                style={{ transition: "stroke-opacity 0.3s, stroke-width 0.2s" }}
+              />
+              {showLabels && isHighlighted && a.relationship_type && (
+                <text x={mx} y={my - 6} textAnchor="middle" fontSize="8" fontWeight="600" fill="#22C55E" opacity="0.8">
+                  {a.relationship_type}
+                </text>
+              )}
+            </g>
+          );
+        })}
 
-        return (
-          <motion.g
-            key={c}
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.3 + ci * 0.06, duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
-            onMouseEnter={() => setHoveredNode(c)}
-            onMouseLeave={() => setHoveredNode(null)}
-            style={{ cursor: "pointer" }}
-          >
-            {/* Glow ring on hover */}
-            {isHovered && (
-              <circle cx={p.x} cy={p.y} r="24" fill={`${nodeColor}10`} stroke={nodeColor}
-                strokeWidth="1" strokeOpacity="0.3" />
-            )}
-            <circle cx={p.x} cy={p.y} r="18" fill={`${nodeColor}18`} stroke={nodeColor}
-              strokeWidth={isHovered ? 2.5 : 1.5}
-              filter={isHovered ? "url(#nodeGlow)" : undefined} />
-            <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize="8.5" fontWeight="700"
-              fill="var(--text)">{c}</text>
-          </motion.g>
-        );
-      })}
-    </motion.svg>
+        {/* Opposition lines */}
+        {opponents.map((a, i) => {
+          const p1 = pos[a.country_a], p2 = pos[a.country_b];
+          if (!p1 || !p2) return null;
+          const isHighlighted = activeNode === a.country_a || activeNode === a.country_b;
+          const dimmed = activeNode && !isHighlighted;
+          const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+          return (
+            <g key={`o-${i}`}>
+              <motion.line
+                x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y}
+                stroke="#EF4444"
+                strokeWidth={isHighlighted ? 3 : 2}
+                strokeOpacity={dimmed ? 0.12 : isHighlighted ? 0.85 : 0.4}
+                strokeDasharray="8 4"
+                markerEnd={isHighlighted ? "url(#arrowRed)" : undefined}
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.8, delay: allies.length * 0.06 + i * 0.06, ease: [0.4, 0, 0.2, 1] }}
+                style={{ transition: "stroke-opacity 0.3s, stroke-width 0.2s" }}
+              />
+              {showLabels && isHighlighted && a.relationship_type && (
+                <text x={mx} y={my - 6} textAnchor="middle" fontSize="8" fontWeight="600" fill="#EF4444" opacity="0.8">
+                  {a.relationship_type}
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {/* Country nodes */}
+        {countries.map((c, ci) => {
+          const p = pos[c];
+          const conn = connCount[c];
+          const isAlly = conn.ally > 0;
+          const isOpp = conn.opp > 0;
+          const nodeColor = isOpp && isAlly ? "#EAB308" : isOpp && !isAlly ? "#EF4444" : isAlly ? "#22C55E" : "#3B82F6";
+          const isActive = activeNode === c;
+          const dimmed = activeNode && !connectedCountries.has(c);
+          const nodeR = 22 + Math.min((conn.ally + conn.opp) * 2, 8);
+
+          // Label position — outside the node
+          const angle = (2 * Math.PI * ci / n) - Math.PI / 2;
+          const labelDist = nodeR + 16;
+          const lx = p.x + labelDist * Math.cos(angle);
+          const ly = p.y + labelDist * Math.sin(angle);
+          const anchor = Math.abs(Math.cos(angle)) < 0.3 ? "middle" : Math.cos(angle) > 0 ? "start" : "end";
+
+          return (
+            <motion.g
+              key={c}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.3 + ci * 0.06, duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+              onMouseEnter={() => setHoveredNode(c)}
+              onMouseLeave={() => setHoveredNode(null)}
+              onClick={() => setSelectedNode((prev) => prev === c ? null : c)}
+              style={{ cursor: "pointer", opacity: dimmed ? 0.25 : 1, transition: "opacity 0.3s" }}
+            >
+              {/* Selection ring */}
+              {isActive && (
+                <circle cx={p.x} cy={p.y} r={nodeR + 8} fill={`${nodeColor}08`} stroke={nodeColor}
+                  strokeWidth="2" strokeOpacity="0.4" strokeDasharray="4 3" />
+              )}
+              {/* Main circle */}
+              <circle cx={p.x} cy={p.y} r={nodeR} fill={`${nodeColor}15`} stroke={nodeColor}
+                strokeWidth={isActive ? 3 : 1.5}
+                filter={isActive ? "url(#allianceGlow)" : undefined}
+                style={{ transition: "stroke-width 0.2s" }} />
+              {/* Country name inside */}
+              <text x={p.x} y={p.y + 1} textAnchor="middle" fontSize="10" fontWeight="800"
+                fill="var(--text)" dominantBaseline="middle">{c}</text>
+              {/* Connection count badge */}
+              <text x={p.x} y={p.y + 13} textAnchor="middle" fontSize="7" fontWeight="600"
+                fill={nodeColor} opacity="0.7">{conn.ally + conn.opp} links</text>
+              {/* External label with ally/opp split */}
+              {isActive && (
+                <text x={lx} y={ly} textAnchor={anchor} fontSize="9" fontWeight="700" fill={nodeColor}>
+                  {conn.ally > 0 ? `${conn.ally} ally` : ""}{conn.ally > 0 && conn.opp > 0 ? " · " : ""}{conn.opp > 0 ? `${conn.opp} opp` : ""}
+                </text>
+              )}
+            </motion.g>
+          );
+        })}
+      </motion.svg>
+
+      {/* Detail panel when node is selected */}
+      {selectedNode && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-xl border border-[var(--border-color)] bg-[var(--surface2)]/50 p-3 space-y-2"
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-extrabold text-[var(--text)]">{selectedNode}</span>
+            <span className="text-[9px] text-[var(--dim)]">
+              {connCount[selectedNode]?.ally || 0} alliances · {connCount[selectedNode]?.opp || 0} oppositions
+            </span>
+          </div>
+          {activeAllies.length > 0 && (
+            <div>
+              <p className="text-[9px] font-bold text-[#22C55E] uppercase tracking-wider mb-1">Alliances</p>
+              {activeAllies.map((a, i) => {
+                const other = a.country_a === selectedNode ? a.country_b : a.country_a;
+                return (
+                  <div key={i} className="flex items-center gap-2 text-[10px] text-[var(--muted)] py-0.5">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
+                    <span className="font-semibold">{other}</span>
+                    {a.relationship_type && <span className="text-[var(--dim)]">— {a.relationship_type}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {activeOpps.length > 0 && (
+            <div>
+              <p className="text-[9px] font-bold text-[#EF4444] uppercase tracking-wider mb-1">Oppositions</p>
+              {activeOpps.map((a, i) => {
+                const other = a.country_a === selectedNode ? a.country_b : a.country_a;
+                return (
+                  <div key={i} className="flex items-center gap-2 text-[10px] text-[var(--muted)] py-0.5">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
+                    <span className="font-semibold">{other}</span>
+                    {a.relationship_type && <span className="text-[var(--dim)]">— {a.relationship_type}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </motion.div>
+      )}
+    </div>
   );
 }
 
