@@ -78,7 +78,7 @@ export default function TopBar() {
               transition={{ delay: 0.1 }}
               className="text-sm font-bold tracking-tight text-[var(--text)]"
             >
-              Arctic Policy Intelligence
+              Arctic Policy Assistant
             </motion.span>
             <motion.span
               initial={{ opacity: 0, x: -10 }}

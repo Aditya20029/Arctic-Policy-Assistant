@@ -373,7 +373,7 @@ export default function ScenarioTab() {
           className="text-2xl font-extrabold tracking-tight sm:text-3xl"
           style={{ background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
         >
-          Arctic Legal Intelligence
+          Arctic Policy Assistant
         </motion.h1>
         <motion.p
           initial={{ opacity: 0, y: 10 }}
