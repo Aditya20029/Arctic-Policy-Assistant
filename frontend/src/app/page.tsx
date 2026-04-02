@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, type ReactNode, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import dynamic from "next/dynamic";
 import TopBar from "@/components/TopBar";
 import TabNavigation from "@/components/TabNavigation";
@@ -70,7 +70,6 @@ class TabErrorBoundary extends Component<
 
 export default function Home() {
   const { activeTab } = useAppStore();
-  const ActiveComponent = tabComponents[activeTab];
 
   useEffect(() => {
     const tabNames: Record<string, string> = {
@@ -82,18 +81,8 @@ export default function Home() {
       chat: "Chat",
       health: "System Health",
     };
-    document.title = `${tabNames[activeTab] || "Home"} — Arctic Policy Intelligence Engine`;
+    document.title = `${tabNames[activeTab] || "Home"} — Arctic Policy Assistant`;
   }, [activeTab]);
-
-  if (!ActiveComponent) {
-    return (
-      <div className="flex min-h-screen flex-col">
-        <div data-print-hide><TopBar /></div>
-        <div data-print-hide><TabNavigation /></div>
-        <main className="flex-1"><div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">Tab not found</div></main>
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -106,19 +95,28 @@ export default function Home() {
 
       <main className="flex-1">
         <div className="mx-auto max-w-[1440px] px-4 py-6 md:px-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
-              transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-            >
-              <TabErrorBoundary tabKey={activeTab}>
-                <ActiveComponent />
-              </TabErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+          {Object.entries(tabComponents).map(([id, TabComp]) => {
+            const isActive = activeTab === id;
+            return (
+              <div key={id} style={{ display: isActive ? "block" : "none" }}>
+                {isActive ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
+                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                    transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+                  >
+                    <TabErrorBoundary tabKey={id}>
+                      <TabComp />
+                    </TabErrorBoundary>
+                  </motion.div>
+                ) : (
+                  <TabErrorBoundary tabKey={id}>
+                    <TabComp />
+                  </TabErrorBoundary>
+                )}
+              </div>
+            );
+          })}
         </div>
       </main>
 
