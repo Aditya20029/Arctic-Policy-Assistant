@@ -37,7 +37,9 @@ _VERBATIM_QUOTE_RE = re.compile(r'"([^"]{2,})"')  # double-quoted snippet
 _SOURCE_CITE_RE = re.compile(
     r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]"
 )  # source_id refs: [Ca579..], [Ld4cb..], [W940..] — excludes [LAW], [LEGAL] etc.
-_FINDING_TAG_RE = re.compile(r"^\[(LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*", re.IGNORECASE)
+_FINDING_TAG_RE = re.compile(
+    r"^\[(LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*", re.IGNORECASE
+)
 
 _LAW_MAX_SNIPPET_WORDS = (
     50  # Phase B4: relaxed from 30 — treaty article text naturally runs 30-50 words
@@ -90,14 +92,48 @@ def _downgrade_law_finding(
 # Single source of truth for BLUF sentence segmentation.
 
 # Common abbreviations that should NOT trigger sentence splits
-_ABBREVIATIONS = frozenset({
-    "art", "no", "ch", "sec", "vol", "gen", "rev", "doc", "prof",
-    "inc", "corp", "ltd", "jr", "sr", "st", "dept", "div", "pt",
-    "gov", "cdr", "col", "adm", "sgt", "pvt", "lt", "cmdr",
-    "e.g", "i.e", "v", "vs", "fig", "para", "reg", "ann",
-    # Country abbreviations
-    "u.s", "u.k", "e.u",
-})
+_ABBREVIATIONS = frozenset(
+    {
+        "art",
+        "no",
+        "ch",
+        "sec",
+        "vol",
+        "gen",
+        "rev",
+        "doc",
+        "prof",
+        "inc",
+        "corp",
+        "ltd",
+        "jr",
+        "sr",
+        "st",
+        "dept",
+        "div",
+        "pt",
+        "gov",
+        "cdr",
+        "col",
+        "adm",
+        "sgt",
+        "pvt",
+        "lt",
+        "cmdr",
+        "e.g",
+        "i.e",
+        "v",
+        "vs",
+        "fig",
+        "para",
+        "reg",
+        "ann",
+        # Country abbreviations
+        "u.s",
+        "u.k",
+        "e.u",
+    }
+)
 
 # Basic split on period/exclamation/question followed by space + capital
 _BLUF_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
@@ -975,16 +1011,20 @@ def rebuild_support_map_from_evidence_ids(report: dict, evidence_bundle) -> int:
         # Keep only valid assertion_ids from evidence_ids
         valid_eids = [eid for eid in evidence_ids if eid in valid_aids]
 
-        new_finding_supports.append({
-            "claim_id": claim_id,
-            "assertion_ids": valid_eids,
-        })
+        new_finding_supports.append(
+            {
+                "claim_id": claim_id,
+                "assertion_ids": valid_eids,
+            }
+        )
 
         # Count as repaired if we got valid IDs from evidence_ids
         # where the old support_map had none
         old_fs = existing_fs.get(claim_id)
-        old_valid = old_fs and old_fs.get("assertion_ids") and all(
-            aid in valid_aids for aid in old_fs["assertion_ids"]
+        old_valid = (
+            old_fs
+            and old_fs.get("assertion_ids")
+            and all(aid in valid_aids for aid in old_fs["assertion_ids"])
         )
         if valid_eids and not old_valid and draft_label != "GAP":
             repaired += 1
@@ -1134,7 +1174,11 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
         if not fs_entry or draft_label == "GAP":
             finding_quality.append({"claim_id": claim_id, "evidence_strength": "none"})
             continue
-        fs_aids = [aid for aid in fs_entry.get("assertion_ids", []) if aid in assertion_ids_valid]
+        fs_aids = [
+            aid
+            for aid in fs_entry.get("assertion_ids", [])
+            if aid in assertion_ids_valid
+        ]
         if not fs_aids:
             finding_quality.append({"claim_id": claim_id, "evidence_strength": "none"})
             continue
@@ -1145,24 +1189,29 @@ def validate_support_map(report: dict, evidence_bundle) -> dict:
             if ea.assertion_id in set(fs_aids)
         ]
         avg_conf = sum(confidences) / len(confidences) if confidences else 0.0
-        n_sources = len({
-            getattr(ea, "source_id", None) or ""
-            for ea in (evidence_bundle.assertions if evidence_bundle else [])
-            if ea.assertion_id in set(fs_aids)
-        } - {""})
+        n_sources = len(
+            {
+                getattr(ea, "source_id", None) or ""
+                for ea in (evidence_bundle.assertions if evidence_bundle else [])
+                if ea.assertion_id in set(fs_aids)
+            }
+            - {""}
+        )
         if avg_conf >= 0.65 and n_sources >= 2:
             strength = "strong"
         elif avg_conf >= 0.45 or n_sources >= 1:
             strength = "moderate"
         else:
             strength = "weak"
-        finding_quality.append({
-            "claim_id": claim_id,
-            "evidence_strength": strength,
-            "avg_confidence": round(avg_conf, 3),
-            "backing_sources": n_sources,
-            "backing_assertions": len(fs_aids),
-        })
+        finding_quality.append(
+            {
+                "claim_id": claim_id,
+                "evidence_strength": strength,
+                "avg_confidence": round(avg_conf, 3),
+                "backing_sources": n_sources,
+                "backing_assertions": len(fs_aids),
+            }
+        )
 
     weak_findings = [fq for fq in finding_quality if fq["evidence_strength"] == "weak"]
     if weak_findings:

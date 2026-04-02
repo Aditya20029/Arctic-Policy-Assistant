@@ -122,7 +122,8 @@ _SCENARIO_STOPWORDS = frozenset(
     }
 )
 _COUNTRY_TOKENS = frozenset(
-    {c.lower() for c in VALID_COUNTRIES} | {alias.lower() for alias in COUNTRY_NORMALIZATION}
+    {c.lower() for c in VALID_COUNTRIES}
+    | {alias.lower() for alias in COUNTRY_NORMALIZATION}
 )
 _SCENARIO_TERM_EXPANSIONS = {
     "svalbard": {"svalbard", "spitsbergen", "fpz", "fisheries protection zone"},
@@ -132,11 +133,51 @@ _SCENARIO_TERM_EXPANSIONS = {
     "quota": {"quota", "quotas", "catch", "fisheries", "fishing"},
     "vessel": {"vessel", "trawler", "ship", "boarding", "inspection"},
     "ship": {"ship", "vessel", "trawler", "boarding", "inspection"},
-    "detain": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
-    "detains": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
-    "detained": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
-    "detention": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
-    "arrest": {"detain", "detained", "detention", "arrest", "boarding", "inspection", "enforcement"},
+    "detain": {
+        "detain",
+        "detained",
+        "detention",
+        "arrest",
+        "boarding",
+        "inspection",
+        "enforcement",
+    },
+    "detains": {
+        "detain",
+        "detained",
+        "detention",
+        "arrest",
+        "boarding",
+        "inspection",
+        "enforcement",
+    },
+    "detained": {
+        "detain",
+        "detained",
+        "detention",
+        "arrest",
+        "boarding",
+        "inspection",
+        "enforcement",
+    },
+    "detention": {
+        "detain",
+        "detained",
+        "detention",
+        "arrest",
+        "boarding",
+        "inspection",
+        "enforcement",
+    },
+    "arrest": {
+        "detain",
+        "detained",
+        "detention",
+        "arrest",
+        "boarding",
+        "inspection",
+        "enforcement",
+    },
     "board": {"board", "boarding", "inspection", "detention", "enforcement"},
     "boarding": {"board", "boarding", "inspection", "detention", "enforcement"},
     "inspect": {"inspect", "inspection", "boarding", "detention", "enforcement"},
@@ -150,7 +191,13 @@ _SCENARIO_TERM_EXPANSIONS = {
 _SCENARIO_PHRASE_BONUSES = (
     (re.compile(r"\bfisheries protection zone\b|\bfpz\b", re.IGNORECASE), 8),
     (re.compile(r"\bsvalbard\b|\bspitsbergen\b", re.IGNORECASE), 6),
-    (re.compile(r"\b(?:fisheries|fishing|quota|quotas|catch|trawler|vessel)\b", re.IGNORECASE), 4),
+    (
+        re.compile(
+            r"\b(?:fisheries|fishing|quota|quotas|catch|trawler|vessel)\b",
+            re.IGNORECASE,
+        ),
+        4,
+    ),
     (
         re.compile(
             r"\b(?:detain(?:s|ed)?|detention|arrest|board(?:ing|ed)?|inspect(?:ion|ed)?)\b",
@@ -280,7 +327,14 @@ def _build_scenario_profile(
     for action in actions or []:
         if not isinstance(action, dict):
             continue
-        for field in ("actor", "action", "target", "location", "instrument", "timeframe"):
+        for field in (
+            "actor",
+            "action",
+            "target",
+            "location",
+            "instrument",
+            "timeframe",
+        ):
             value = (action.get(field) or "").strip()
             if value:
                 parts.append(value)
@@ -330,7 +384,9 @@ def _score_text_against_scenario(text: str, scenario_profile: dict[str, object])
     for cluster_terms, penalty in _OFFTOPIC_SCENARIO_CLUSTERS:
         if any(_contains_term(scenario_text, term) for term in cluster_terms):
             continue
-        cluster_hits = sum(1 for term in cluster_terms if _contains_term(text_lower, term))
+        cluster_hits = sum(
+            1 for term in cluster_terms if _contains_term(text_lower, term)
+        )
         if cluster_hits >= 2:
             score -= penalty
 
@@ -678,9 +734,12 @@ def rank_evidence_for_country(
         scored_chunks.sort(key=lambda item: (-item[0], item[1]))
         return [chunk for _, _, chunk in scored_chunks]
 
-    return (_finalize(authored) + _finalize(subject_of) + _finalize(mentioned) + _finalize(other))[
-        :max_chunks
-    ]
+    return (
+        _finalize(authored)
+        + _finalize(subject_of)
+        + _finalize(mentioned)
+        + _finalize(other)
+    )[:max_chunks]
 
 
 def build_search_query(scenario_summary: str, actions: list[dict]) -> str:
@@ -702,7 +761,14 @@ def build_search_query(scenario_summary: str, actions: list[dict]) -> str:
     for action in actions[:3]:
         if not isinstance(action, dict):
             continue
-        for field in ("actor", "action", "target", "location", "instrument", "timeframe"):
+        for field in (
+            "actor",
+            "action",
+            "target",
+            "location",
+            "instrument",
+            "timeframe",
+        ):
             _add_part(action.get(field, ""))
 
     return " ".join(parts).strip()
@@ -790,10 +856,23 @@ def prepare_objectives_by_country(
             "source_perspective": perspective_map.get(c.source_id, "unknown"),
             # ── Source authority metadata (enables evaluator to distinguish
             # binding law from commentary and weight verdicts accordingly) ──
-            "authority_sub_tier": getattr(source_map.get(c.source_id), "authority_sub_tier", "3") or "3",
-            "evidence_class": getattr(source_map.get(c.source_id), "evidence_class", "secondary") or "secondary",
-            "publisher_country": getattr(source_map.get(c.source_id), "publisher_country", "") or "",
-            "doc_type": getattr(source_map.get(c.source_id), "policy_expression_type", "") or getattr(source_map.get(c.source_id), "doc_type", "") or "",
+            "authority_sub_tier": getattr(
+                source_map.get(c.source_id), "authority_sub_tier", "3"
+            )
+            or "3",
+            "evidence_class": getattr(
+                source_map.get(c.source_id), "evidence_class", "secondary"
+            )
+            or "secondary",
+            "publisher_country": getattr(
+                source_map.get(c.source_id), "publisher_country", ""
+            )
+            or "",
+            "doc_type": getattr(
+                source_map.get(c.source_id), "policy_expression_type", ""
+            )
+            or getattr(source_map.get(c.source_id), "doc_type", "")
+            or "",
         }
         for c in pack.chunks
     ]
@@ -820,11 +899,14 @@ def prepare_objectives_by_country(
     # lightweight objectives from the parsed actions so the evaluator
     # still covers that actor's role in the scenario.
     _MIN_OBJECTIVES_PER_COUNTRY = 3
-    from app.config.normalization import normalize_country as _norm_country, COUNTRY_NORMALIZATION
+    from app.config.normalization import (
+        normalize_country as _norm_country,
+        COUNTRY_NORMALIZATION,
+    )
 
     # Collect ALL countries mentioned in actions — as actor, target, or location
     _action_countries: set[str] = set()
-    for act in (actions or []):
+    for act in actions or []:
         for _field in ("actor", "target", "location"):
             _val = (act.get(_field) or "").strip()
             if not _val:
@@ -843,7 +925,7 @@ def prepare_objectives_by_country(
 
     # Identify primary actors (countries that are the "actor" field in parsed actions)
     _primary_actors: set[str] = set()
-    for act in (actions or []):
+    for act in actions or []:
         _pa = _norm_country((act.get("actor") or "").strip())
         if _pa:
             _primary_actors.add(_pa)
@@ -858,10 +940,11 @@ def prepare_objectives_by_country(
             continue
         # Build objectives from actions where this country appears (as actor, target, or location)
         _synth_count = 0
-        for act in (actions or []):
+        for act in actions or []:
             # Check if this country appears anywhere in the action
             _act_text_combined = " ".join(
-                str(act.get(f) or "") for f in ("actor", "action", "target", "location", "domain")
+                str(act.get(f) or "")
+                for f in ("actor", "action", "target", "location", "domain")
             ).lower()
             if _ac.lower() not in _act_text_combined:
                 # Also check demonyms (e.g., "Spanish" for Spain)
@@ -898,16 +981,21 @@ def prepare_objectives_by_country(
 
             _obj_id = f"SYNTH-{_ac[:2].upper()}-{hash(_obj_text) & 0xFFFF:04x}"
             # Don't duplicate if similar text already exists
-            if any(_action_text.lower()[:40] in e.get("objective_text", "").lower() for e in existing):
+            if any(
+                _action_text.lower()[:40] in e.get("objective_text", "").lower()
+                for e in existing
+            ):
                 continue
-            existing.append({
-                "objective_id": _obj_id,
-                "country": _ac,
-                "agency": f"({_domain})",
-                "objective_text": _obj_text,
-                "source_id": "",
-                "_synthetic": True,
-            })
+            existing.append(
+                {
+                    "objective_id": _obj_id,
+                    "country": _ac,
+                    "agency": f"({_domain})",
+                    "objective_text": _obj_text,
+                    "source_id": "",
+                    "_synthetic": True,
+                }
+            )
             _synth_count += 1
             # For primary actors, synthesize one objective per action (don't cap early).
             # For non-primary actors, stop once we reach the minimum threshold.
@@ -917,7 +1005,9 @@ def prepare_objectives_by_country(
             by_country[_ac] = existing
             logger.info(
                 "  ├ Synthesized %d ad-hoc objective(s) for %s (corpus had %d)",
-                _synth_count, _ac, len(existing) - _synth_count,
+                _synth_count,
+                _ac,
+                len(existing) - _synth_count,
             )
 
     # Agency-diverse capping: guarantee >=1 objective per unique agency,
@@ -968,8 +1058,13 @@ def prepare_objectives_by_country(
 
 
 def _build_fallback_report(
-    scenario_summary, assessments, structured_conflicts, stakeholders, actions,
-    law_pack=None, evidence_pack=None,
+    scenario_summary,
+    assessments,
+    structured_conflicts,
+    stakeholders,
+    actions,
+    law_pack=None,
+    evidence_pack=None,
 ):
     """Build a deterministic report when the LLM composer fails."""
 
@@ -1023,11 +1118,13 @@ def _build_fallback_report(
     if law_pack and not law_pack.is_empty() and evidence_pack:
         _lp_source_ids = law_pack.source_ids
         _lp_sources = [
-            s for s in (evidence_pack.sources or [])
+            s
+            for s in (evidence_pack.sources or [])
             if getattr(s, "source_id", None) in _lp_source_ids
         ]
         _lp_chunks = [
-            c for c in (evidence_pack.chunks or [])
+            c
+            for c in (evidence_pack.chunks or [])
             if getattr(c, "chunk_id", None) in law_pack.chunk_ids
         ]
 
@@ -1036,9 +1133,12 @@ def _build_fallback_report(
         _articles_str = ", ".join(law_pack.articles_found[:5])
 
         # Find which countries have CONFLICT verdicts (these are the legal issues)
-        _conflict_countries = sorted({a["country"] for a in assessments if a["verdict"] == "CONFLICT"})
+        _conflict_countries = sorted(
+            {a["country"] for a in assessments if a["verdict"] == "CONFLICT"}
+        )
         _conflict_summary = (
-            f"affecting {', '.join(_conflict_countries)}" if _conflict_countries
+            f"affecting {', '.join(_conflict_countries)}"
+            if _conflict_countries
             else "identified in this scenario"
         )
 
@@ -1071,7 +1171,7 @@ def _build_fallback_report(
                     break
             _snippet_text = getattr(_best, "text", "")[:200].strip()
             key_findings.append(
-                f"[LAW] Under {_title or _instruments_str}: \"{_snippet_text}\" [{_sid}]"
+                f'[LAW] Under {_title or _instruments_str}: "{_snippet_text}" [{_sid}]'
             )
 
     # Build key findings from top conflict assessments
@@ -1136,7 +1236,10 @@ def _build_fallback_report(
         "cross_country_impacts": cross_country_impacts,
         "key_findings": key_findings,
         "structured_findings": [
-            {"claim_text": f, "draft_label": f.split("]")[0].lstrip("[") if "]" in f else "FACT"}
+            {
+                "claim_text": f,
+                "draft_label": f.split("]")[0].lstrip("[") if "]" in f else "FACT",
+            }
             for f in key_findings
             if isinstance(f, str)
         ],

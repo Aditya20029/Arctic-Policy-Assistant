@@ -562,67 +562,143 @@ def _build_query_type_section(
 
     if qt == "legal_provision" or intent_val == "LEGAL_INTERPRETATION":
         parts.append("  Query type: LEGAL INTERPRETATION")
-        parts.append("  BLUF sentence 1: State the legal question raised by the scenario. Use 'In this scenario...' framing for scenario facts. Lead with the treaty/statute at issue.")
-        parts.append("  BLUF sentence 2: State which legal position is stronger and cite the specific article/provision. Use conditional language if key jurisdictional facts are missing.")
+        parts.append(
+            "  BLUF sentence 1: State the legal question raised by the scenario. Use 'In this scenario...' framing for scenario facts. Lead with the treaty/statute at issue."
+        )
+        parts.append(
+            "  BLUF sentence 2: State which legal position is stronger and cite the specific article/provision. Use conditional language if key jurisdictional facts are missing."
+        )
         if strong_evidence and use_evidence_first:
-            parts.append("  BLUF sentence 3: Concrete action directive derived from the legal analysis (e.g., 'Invoke Article X to...'). Only if the legal conclusion is well-grounded.")
+            parts.append(
+                "  BLUF sentence 3: Concrete action directive derived from the legal analysis (e.g., 'Invoke Article X to...'). Only if the legal conclusion is well-grounded."
+            )
         else:
-            parts.append("  BLUF sentence 3: State the critical unresolved legal question (e.g., 'Whether [treaty] applies depends on [fact], which is unresolved').")
-        parts.append("  Key findings priority: [LAW] > [POLICY] > [FACT] > [INFERENCE]. Legal queries MUST lead with [LAW] findings.")
-        parts.append("  Hedging: Use 'Under [treaty], [country] is likely/potentially obligated to...' — hedge on jurisdiction, not on the law itself.")
-        parts.append("  Assertions: Favor direct treaty text quotes over analytical inferences.")
+            parts.append(
+                "  BLUF sentence 3: State the critical unresolved legal question (e.g., 'Whether [treaty] applies depends on [fact], which is unresolved')."
+            )
+        parts.append(
+            "  Key findings priority: [LAW] > [POLICY] > [FACT] > [INFERENCE]. Legal queries MUST lead with [LAW] findings."
+        )
+        parts.append(
+            "  Hedging: Use 'Under [treaty], [country] is likely/potentially obligated to...' — hedge on jurisdiction, not on the law itself."
+        )
+        parts.append(
+            "  Assertions: Favor direct treaty text quotes over analytical inferences."
+        )
 
     elif qt == "comparison" or intent_val == "POLICY_COMPARISON":
         parts.append("  Query type: POLICY COMPARISON")
-        parts.append("  BLUF sentence 1: Name both countries/sides and the core tension between their positions. Use 'In this scenario...' for hypothetical actions.")
-        parts.append("  BLUF sentence 2: Which side's position is stronger under applicable law and why. Note where positions are genuinely contested.")
-        parts.append("  BLUF sentence 3: The key divergence point that a planner needs to monitor — what makes this dispute tractable or intractable.")
-        parts.append("  Key findings priority: Balance [LAW] and [POLICY] findings across BOTH countries. Do not let one country dominate.")
-        parts.append("  Hedging: Use 'According to [Country A]... According to [Country B]...' — make attribution explicit.")
-        parts.append("  Assertions: Present each country's position with its strongest supporting evidence before comparing.")
+        parts.append(
+            "  BLUF sentence 1: Name both countries/sides and the core tension between their positions. Use 'In this scenario...' for hypothetical actions."
+        )
+        parts.append(
+            "  BLUF sentence 2: Which side's position is stronger under applicable law and why. Note where positions are genuinely contested."
+        )
+        parts.append(
+            "  BLUF sentence 3: The key divergence point that a planner needs to monitor — what makes this dispute tractable or intractable."
+        )
+        parts.append(
+            "  Key findings priority: Balance [LAW] and [POLICY] findings across BOTH countries. Do not let one country dominate."
+        )
+        parts.append(
+            "  Hedging: Use 'According to [Country A]... According to [Country B]...' — make attribution explicit."
+        )
+        parts.append(
+            "  Assertions: Present each country's position with its strongest supporting evidence before comparing."
+        )
 
     elif intent_val == "POLICY_POSITION":
         parts.append("  Query type: POLICY POSITION")
-        parts.append("  BLUF sentence 1: State the scenario action and which country's policy it implicates. Frame scenario actions as premises.")
-        parts.append("  BLUF sentence 2: How the country's official policy addresses this type of situation, citing the specific policy document.")
+        parts.append(
+            "  BLUF sentence 1: State the scenario action and which country's policy it implicates. Frame scenario actions as premises."
+        )
+        parts.append(
+            "  BLUF sentence 2: How the country's official policy addresses this type of situation, citing the specific policy document."
+        )
         if strong_evidence:
-            parts.append("  BLUF sentence 3: Recommended posture based on the policy analysis — what the policy implies for next steps.")
+            parts.append(
+                "  BLUF sentence 3: Recommended posture based on the policy analysis — what the policy implies for next steps."
+            )
         else:
-            parts.append("  BLUF sentence 3: What remains unclear about the country's policy position on this specific issue.")
-        parts.append("  Key findings priority: [POLICY] > [LAW] > [FACT]. Policy queries must cite nation-authored sources.")
-        parts.append("  Hedging: Use '[Country]'s official policy emphasizes...' only when citing nation-authored sources. Use 'analysts assess...' for secondary sources.")
-        parts.append("  Assertions: Prefer nation-authored policy documents over third-party analysis.")
+            parts.append(
+                "  BLUF sentence 3: What remains unclear about the country's policy position on this specific issue."
+            )
+        parts.append(
+            "  Key findings priority: [POLICY] > [LAW] > [FACT]. Policy queries must cite nation-authored sources."
+        )
+        parts.append(
+            "  Hedging: Use '[Country]'s official policy emphasizes...' only when citing nation-authored sources. Use 'analysts assess...' for secondary sources."
+        )
+        parts.append(
+            "  Assertions: Prefer nation-authored policy documents over third-party analysis."
+        )
 
     elif qt == "factual":
         parts.append("  Query type: FACTUAL INQUIRY")
-        parts.append("  BLUF sentence 1: State the scenario and the factual question it raises. Frame scenario specifics as premises.")
-        parts.append("  BLUF sentence 2: The best available factual answer from the evidence, with confidence level.")
-        parts.append("  BLUF sentence 3: What data gaps remain — what would need to be confirmed and how.")
-        parts.append("  Key findings priority: [FACT] > [LAW] > [POLICY] > [INFERENCE]. Minimize inferences for factual queries.")
-        parts.append("  Hedging: Use 'Available evidence indicates...' for confirmed facts. Use 'No authoritative data confirms...' for gaps.")
-        parts.append("  Assertions: Prefer concrete, quantifiable data over discursive analysis.")
+        parts.append(
+            "  BLUF sentence 1: State the scenario and the factual question it raises. Frame scenario specifics as premises."
+        )
+        parts.append(
+            "  BLUF sentence 2: The best available factual answer from the evidence, with confidence level."
+        )
+        parts.append(
+            "  BLUF sentence 3: What data gaps remain — what would need to be confirmed and how."
+        )
+        parts.append(
+            "  Key findings priority: [FACT] > [LAW] > [POLICY] > [INFERENCE]. Minimize inferences for factual queries."
+        )
+        parts.append(
+            "  Hedging: Use 'Available evidence indicates...' for confirmed facts. Use 'No authoritative data confirms...' for gaps."
+        )
+        parts.append(
+            "  Assertions: Prefer concrete, quantifiable data over discursive analysis."
+        )
 
     elif intent_val == "OPERATIONAL_ASSESSMENT":
         parts.append("  Query type: OPERATIONAL ASSESSMENT")
-        parts.append("  BLUF sentence 1: State the scenario and the operational/strategic question. Frame as premise.")
-        parts.append("  BLUF sentence 2: The assessed risk level and primary drivers, grounded in evidence.")
+        parts.append(
+            "  BLUF sentence 1: State the scenario and the operational/strategic question. Frame as premise."
+        )
+        parts.append(
+            "  BLUF sentence 2: The assessed risk level and primary drivers, grounded in evidence."
+        )
         if strong_evidence:
-            parts.append("  BLUF sentence 3: Concrete operational recommendation — monitor, escalate, or act — matched to the risk level.")
+            parts.append(
+                "  BLUF sentence 3: Concrete operational recommendation — monitor, escalate, or act — matched to the risk level."
+            )
         else:
-            parts.append("  BLUF sentence 3: What intelligence gaps must be filled before an operational decision can be made.")
-        parts.append("  Key findings priority: [FACT] > [INFERENCE] > [POLICY] > [LAW]. Operational queries need facts and risk assessments.")
-        parts.append("  Hedging: Use 'Assessment suggests...' and 'Risk indicators point to...' — acknowledge uncertainty in operational context.")
-        parts.append("  Assertions: Favor evidence about capabilities, intentions, and precedents.")
+            parts.append(
+                "  BLUF sentence 3: What intelligence gaps must be filled before an operational decision can be made."
+            )
+        parts.append(
+            "  Key findings priority: [FACT] > [INFERENCE] > [POLICY] > [LAW]. Operational queries need facts and risk assessments."
+        )
+        parts.append(
+            "  Hedging: Use 'Assessment suggests...' and 'Risk indicators point to...' — acknowledge uncertainty in operational context."
+        )
+        parts.append(
+            "  Assertions: Favor evidence about capabilities, intentions, and precedents."
+        )
 
     else:  # analytical / general_analysis / unknown
         parts.append("  Query type: GENERAL ANALYSIS")
-        parts.append("  BLUF sentence 1: State the scenario and the analytical question. Frame scenario actions as premises.")
-        parts.append("  BLUF sentence 2: The provisional assessment based on available evidence.")
+        parts.append(
+            "  BLUF sentence 1: State the scenario and the analytical question. Frame scenario actions as premises."
+        )
+        parts.append(
+            "  BLUF sentence 2: The provisional assessment based on available evidence."
+        )
         if strong_evidence and use_evidence_first:
-            parts.append("  BLUF sentence 3: Recommended next step or action, grounded in the analysis.")
+            parts.append(
+                "  BLUF sentence 3: Recommended next step or action, grounded in the analysis."
+            )
         else:
-            parts.append("  BLUF sentence 3: The most important uncertainty or gap that limits the analysis.")
-        parts.append("  Key findings priority: Mix all label types as appropriate to the question.")
+            parts.append(
+                "  BLUF sentence 3: The most important uncertainty or gap that limits the analysis."
+            )
+        parts.append(
+            "  Key findings priority: Mix all label types as appropriate to the question."
+        )
         parts.append("  Hedging: Standard hedging based on evidence strength.")
 
     parts.append("")
@@ -731,7 +807,9 @@ def _build_evidence_first_input(
             )
             for aq in _aq_verified:
                 tier = aq.get("authority_sub_tier", "?")
-                parts.append(f'  [{aq["source_id"]}] (tier {tier}): "{aq["quote_text"]}"')
+                parts.append(
+                    f'  [{aq["source_id"]}] (tier {tier}): "{aq["quote_text"]}"'
+                )
             parts.append("")
         _quotes_already_added = True
     except (KeyError, TypeError, IndexError):
@@ -769,11 +847,20 @@ def _build_evidence_first_input(
             )
             # Extract article references from assertion text and spans
             import re as _re_lc
+
             _article_refs = set()
-            for _text in [ea.assertion_text] + [s.get("text", "") for s in ea.evidence_spans]:
-                for m in _re_lc.finditer(r"Art(?:icle)?\.?\s*\d+", _text, _re_lc.IGNORECASE):
+            for _text in [ea.assertion_text] + [
+                s.get("text", "") for s in ea.evidence_spans
+            ]:
+                for m in _re_lc.finditer(
+                    r"Art(?:icle)?\.?\s*\d+", _text, _re_lc.IGNORECASE
+                ):
                     _article_refs.add(m.group().strip())
-            _article_str = f" | articles={', '.join(sorted(_article_refs))}" if _article_refs else ""
+            _article_str = (
+                f" | articles={', '.join(sorted(_article_refs))}"
+                if _article_refs
+                else ""
+            )
             parts.append(
                 f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording}{_article_str} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
             )
@@ -781,7 +868,9 @@ def _build_evidence_first_input(
         parts.append("")
 
     if evidence_bundle.gap_topics:
-        parts.append("GAP TOPICS (include a [GAP] finding ONLY if the gap is critical to the legal question — do NOT emit a [GAP] for every topic listed):")
+        parts.append(
+            "GAP TOPICS (include a [GAP] finding ONLY if the gap is critical to the legal question — do NOT emit a [GAP] for every topic listed):"
+        )
         for gt in evidence_bundle.gap_topics:
             parts.append(f"  - {gt}")
         parts.append("")
@@ -1565,7 +1654,7 @@ async def compose_report(
             _sid = sn.get("source_id", "?")
             _title = sn.get("title", "")
             _years = sn.get("years_old", "?")
-            stale_parts.append(f"  [{_sid}] \"{_title}\" — {_years} years old")
+            stale_parts.append(f'  [{_sid}] "{_title}" — {_years} years old')
         stale_parts.append("")
         user_text += "\n" + "\n".join(stale_parts)
 
@@ -1576,9 +1665,7 @@ async def compose_report(
             "The scenario uses abstract actors (e.g., 'Coastal State A', 'a NATO country'). "
         )
         if country_inference_reasoning:
-            _framework_supplement += (
-                f"The system inferred these countries based on context: {country_inference_reasoning}\n"
-            )
+            _framework_supplement += f"The system inferred these countries based on context: {country_inference_reasoning}\n"
         _framework_supplement += (
             "IMPORTANT ADJUSTMENTS:\n"
             "- Frame findings as LEGAL FRAMEWORK analysis, not country-specific policy analysis.\n"
@@ -1618,29 +1705,43 @@ async def compose_report(
             if finding_plan and finding_plan.get("structured_findings"):
                 # ── Rebuild support_map from evidence_ids before validation ──
                 from app.llm.report_gates import rebuild_support_map_from_evidence_ids
-                _plan_rebuilt = rebuild_support_map_from_evidence_ids(finding_plan, evidence_bundle)
+
+                _plan_rebuilt = rebuild_support_map_from_evidence_ids(
+                    finding_plan, evidence_bundle
+                )
                 if _plan_rebuilt:
-                    _rc_logger.info("compose_report: rebuilt plan support_map from evidence_ids (%d findings)", _plan_rebuilt)
+                    _rc_logger.info(
+                        "compose_report: rebuilt plan support_map from evidence_ids (%d findings)",
+                        _plan_rebuilt,
+                    )
 
                 # ── Inter-pass validation: gate the plan before rendering ──
                 plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
                 if not plan_valid["valid"]:
                     # Retry plan once with validation failure hints
                     _issues_hint = "; ".join(
-                        f"{i['severity']}: {i['message']}" for i in plan_valid["issues"][:3]
+                        f"{i['severity']}: {i['message']}"
+                        for i in plan_valid["issues"][:3]
                     )
                     _retry_text = (
                         user_text
                         + f"\n\nPLAN VALIDATION FAILED — RETRY WITH FIXES:\n{_issues_hint}\n"
                         "You MUST address these issues in your revised plan."
                     )
-                    _rc_logger.info("compose_report: retrying plan with %d validation hints", len(plan_valid["issues"]))
+                    _rc_logger.info(
+                        "compose_report: retrying plan with %d validation hints",
+                        len(plan_valid["issues"]),
+                    )
                     finding_plan = await plan_report(
                         openai_key, model, _retry_text, reasoning_effort
                     )
                     if finding_plan and finding_plan.get("structured_findings"):
-                        _plan_rebuilt = rebuild_support_map_from_evidence_ids(finding_plan, evidence_bundle)
-                        plan_valid = _validate_finding_plan(finding_plan, evidence_bundle)
+                        _plan_rebuilt = rebuild_support_map_from_evidence_ids(
+                            finding_plan, evidence_bundle
+                        )
+                        plan_valid = _validate_finding_plan(
+                            finding_plan, evidence_bundle
+                        )
 
                 if not plan_valid["valid"]:
                     _rc_logger.warning(
@@ -1700,13 +1801,20 @@ async def compose_report(
         # so the single-pass has actual evidence text, not just assertions
         if use_evidence_first and evidence_chunks:
             user_text = _build_compact_report_input(
-                scenario_summary, actions, det_summary, stakeholders,
-                valid_source_ids, evidence_chunks=evidence_chunks,
+                scenario_summary,
+                actions,
+                det_summary,
+                stakeholders,
+                valid_source_ids,
+                evidence_chunks=evidence_chunks,
             )
             prompt = REPORT_PROMPT
             schema = REPORT_SCHEMA
             use_evidence_first = False
-            _rc_logger.info("compose_report: rebuilt classic input for single-pass (%d chunks)", len(evidence_chunks))
+            _rc_logger.info(
+                "compose_report: rebuilt classic input for single-pass (%d chunks)",
+                len(evidence_chunks),
+            )
 
     resp = await llm_call_with_retry(
         lambda: client.responses.create(
@@ -1906,7 +2014,18 @@ def _postprocess_report(
                 s = _scrub_internal_tokens(str(item))
                 # Drop items that are malformed JSON fragments, internal tokens,
                 # or empty placeholders from LLM confusion
-                if any(marker in s for marker in ('": [', '": {', '_notes_required', '_summary_required', '_briefing_required', 'หNote', '\\\"')):
+                if any(
+                    marker in s
+                    for marker in (
+                        '": [',
+                        '": {',
+                        "_notes_required",
+                        "_summary_required",
+                        "_briefing_required",
+                        "หNote",
+                        '\\"',
+                    )
+                ):
                     continue
                 if len(s) > _max_len:
                     continue
@@ -1921,18 +2040,27 @@ def _postprocess_report(
         ]
 
     # ── Empty citation marker cleanup (e.g. "[; ; ]", "(; )") ──
-    _EMPTY_CITE_RE = re.compile(r'\s*[\[\(]\s*;[\s;]*[\]\)]\s*')
+    _EMPTY_CITE_RE = re.compile(r"\s*[\[\(]\s*;[\s;]*[\]\)]\s*")
     for field in ("bluf", "executive_summary"):
         if field in parsed and isinstance(parsed[field], str):
-            parsed[field] = _EMPTY_CITE_RE.sub('', parsed[field])
+            parsed[field] = _EMPTY_CITE_RE.sub("", parsed[field])
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
-            parsed[field] = [_EMPTY_CITE_RE.sub('', str(item)) for item in parsed[field]]
+            parsed[field] = [
+                _EMPTY_CITE_RE.sub("", str(item)) for item in parsed[field]
+            ]
     if parsed.get("bluf_sentences") and isinstance(parsed["bluf_sentences"], list):
-        parsed["bluf_sentences"] = [_EMPTY_CITE_RE.sub('', s) for s in parsed["bluf_sentences"]]
+        parsed["bluf_sentences"] = [
+            _EMPTY_CITE_RE.sub("", s) for s in parsed["bluf_sentences"]
+        ]
 
     # ── Scrub structured array fields (authorities, actions, matrix, impacts) ──
-    for array_field in ("authorities_and_constraints", "recommended_actions", "decision_matrix", "cross_country_impacts"):
+    for array_field in (
+        "authorities_and_constraints",
+        "recommended_actions",
+        "decision_matrix",
+        "cross_country_impacts",
+    ):
         items = parsed.get(array_field)
         if isinstance(items, list):
             for item in items:
@@ -2007,12 +2135,17 @@ def _postprocess_report(
     # each append their own [GAP] message. Consolidate into at most one.
     findings = parsed.get("key_findings", [])
     if findings:
-        gap_findings = [f for f in findings if isinstance(f, str) and f.startswith("[GAP]")]
-        non_gap_findings = [f for f in findings if not (isinstance(f, str) and f.startswith("[GAP]"))]
+        gap_findings = [
+            f for f in findings if isinstance(f, str) and f.startswith("[GAP]")
+        ]
+        non_gap_findings = [
+            f for f in findings if not (isinstance(f, str) and f.startswith("[GAP]"))
+        ]
         if len(gap_findings) > 1:
             # Keep the most informative gap (longest) and consolidate count
             total_downgrades = sum(
-                int(m.group(1)) for g in gap_findings
+                int(m.group(1))
+                for g in gap_findings
                 if (m := re.search(r"(\d+) finding", g))
             )
             consolidated_gap = f"[GAP] {total_downgrades} finding(s) lacked sufficient binding legal authority and were downgraded from [LAW] to [INFERENCE]."

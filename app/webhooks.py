@@ -189,7 +189,7 @@ def list_webhooks() -> list[dict]:
             }
             for r in rows
         ]
-    except (sqlite3.Error, json.JSONDecodeError) as e:
+    except (sqlite3.Error, json.JSONDecodeError):
         log.exception("webhook: list failed")
         return []
 
@@ -220,7 +220,7 @@ def get_webhook(webhook_id: str, *, include_secret: bool = False) -> dict | None
         if include_secret:
             result["secret"] = row["secret"]
         return result
-    except (sqlite3.Error, json.JSONDecodeError) as e:
+    except (sqlite3.Error, json.JSONDecodeError):
         log.exception("webhook: get failed for %s", webhook_id)
         return None
 
@@ -261,7 +261,7 @@ def update_webhook(
         )
         con.commit()
         return cur.rowcount > 0
-    except (sqlite3.Error, ValueError) as e:
+    except (sqlite3.Error, ValueError):
         log.exception("webhook: update failed for %s", webhook_id)
         return False
 
@@ -275,7 +275,7 @@ def delete_webhook(webhook_id: str) -> bool:
         cur = con.execute("DELETE FROM webhooks WHERE webhook_id = ?", (webhook_id,))
         con.commit()
         return cur.rowcount > 0
-    except sqlite3.Error as e:
+    except sqlite3.Error:
         log.exception("webhook: delete failed for %s", webhook_id)
         return False
 

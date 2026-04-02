@@ -10,12 +10,25 @@ _CITATION_PATTERN = re.compile(r"[CW][a-f0-9]{8,}")  # Matches source_id pattern
 # ── Paywall domain detection ──
 # Known academic paywalls and subscription-only domains.
 # Sources from these domains may not be accessible to all users.
-_PAYWALL_DOMAINS = frozenset({
-    "jstor.org", "sciencedirect.com", "springer.com", "wiley.com",
-    "tandfonline.com", "cambridge.org", "oxfordacademic.com",
-    "nature.com", "science.org", "ieee.org", "sagepub.com",
-    "elsevier.com", "heinonline.org", "westlaw.com", "lexisnexis.com",
-})
+_PAYWALL_DOMAINS = frozenset(
+    {
+        "jstor.org",
+        "sciencedirect.com",
+        "springer.com",
+        "wiley.com",
+        "tandfonline.com",
+        "cambridge.org",
+        "oxfordacademic.com",
+        "nature.com",
+        "science.org",
+        "ieee.org",
+        "sagepub.com",
+        "elsevier.com",
+        "heinonline.org",
+        "westlaw.com",
+        "lexisnexis.com",
+    }
+)
 
 
 def _classify_binding(source) -> str | None:

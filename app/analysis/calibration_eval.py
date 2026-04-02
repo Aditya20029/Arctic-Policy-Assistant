@@ -367,7 +367,9 @@ def refresh_knots_from_feedback(min_samples: int = 50) -> dict:
             bin_center = (i + 0.5) * bin_width
             bin_accuracy = bin_correct[i] / bin_counts[i]
             new_knots.append((round(bin_center, 2), round(bin_accuracy, 3)))
-    new_knots.append((1.0, min(0.99, new_knots[-1][1] + 0.05 if len(new_knots) > 1 else 0.95)))
+    new_knots.append(
+        (1.0, min(0.99, new_knots[-1][1] + 0.05 if len(new_knots) > 1 else 0.95))
+    )
 
     # Only update if we have enough resolution (at least 5 knots)
     if len(new_knots) < 5:
@@ -386,7 +388,10 @@ def refresh_knots_from_feedback(min_samples: int = 50) -> dict:
 
     log.info(
         "Calibration knots refreshed: %d samples, ECE %.4f → %.4f, %d knots",
-        len(rows), ece_before, ece_after, len(new_knots),
+        len(rows),
+        ece_before,
+        ece_after,
+        len(new_knots),
     )
 
     return {
@@ -416,9 +421,7 @@ def get_calibration_status() -> dict:
             from app.db_pool import get_connection
 
             con = get_connection(OPS_DB_PATH)
-            row = con.execute(
-                "SELECT COUNT(*) FROM calibration_feedback"
-            ).fetchone()
+            row = con.execute("SELECT COUNT(*) FROM calibration_feedback").fetchone()
             status["feedback_count"] = row[0] if row else 0
         except Exception:
             status["feedback_count"] = 0

@@ -288,7 +288,9 @@ async def _cluster_topics(
     chunk_to_conf: dict[str, float] = {}
 
     for assignment in raw.get("assignments", []):
-        cid = assignment.get("chunk_id", "").strip("[]")  # LLM sometimes wraps IDs in brackets
+        cid = assignment.get("chunk_id", "").strip(
+            "[]"
+        )  # LLM sometimes wraps IDs in brackets
         topic = assignment.get("topic", "misc_relevant")
         conf = assignment.get("confidence", 0.5)
         # Escape hatch: weak assignments go to misc_relevant
@@ -413,7 +415,8 @@ async def _extract_cluster_assertions(
         if len(base) < 6:
             return {}  # Too short to match safely
         candidates = [
-            (full_id, m) for full_id, m in chunk_meta.items()
+            (full_id, m)
+            for full_id, m in chunk_meta.items()
             if full_id.startswith(base)
         ]
         if len(candidates) == 1:
@@ -557,9 +560,17 @@ async def synthesize_evidence_bundle(
     # Cap chunks for clustering to reduce prompt size and LLM response time.
     # Full chunk set is still used for extraction (which needs all evidence).
     _MAX_CLUSTER_INPUT = 50
-    cluster_input = chunk_dicts[:_MAX_CLUSTER_INPUT] if len(chunk_dicts) > _MAX_CLUSTER_INPUT else chunk_dicts
+    cluster_input = (
+        chunk_dicts[:_MAX_CLUSTER_INPUT]
+        if len(chunk_dicts) > _MAX_CLUSTER_INPUT
+        else chunk_dicts
+    )
     if len(cluster_input) < len(chunk_dicts):
-        log.info("Clustering input capped: %d → %d chunks", len(chunk_dicts), len(cluster_input))
+        log.info(
+            "Clustering input capped: %d → %d chunks",
+            len(chunk_dicts),
+            len(cluster_input),
+        )
 
     t1 = time.time()
     cluster_timeout_s = 45.0
@@ -595,7 +606,9 @@ async def synthesize_evidence_bundle(
                     cluster_timeout_s = min(20.0, max(5.0, remaining_s * 0.60))
                     log.warning(
                         "Clustering timed out after %.1fs, retrying with %d chunks (budget=%.1fs)",
-                        elapsed, len(cluster_input), cluster_timeout_s,
+                        elapsed,
+                        len(cluster_input),
+                        cluster_timeout_s,
                     )
                     continue
             _cluster_error = f"timeout after {elapsed:.1f}s (budget={cluster_timeout_s:.1f}s, chunks={len(cluster_input)})"
@@ -670,11 +683,16 @@ async def synthesize_evidence_bundle(
     if len(non_misc_clusters) < _MIN_REAL_CLUSTERS and len(misc_chunks) >= 5:
         log.info(
             "Clustering produced only %d real clusters with %d misc chunks — splitting misc by authority",
-            len(non_misc_clusters), len(misc_chunks),
+            len(non_misc_clusters),
+            len(misc_chunks),
         )
         # Split misc by authority tier: 1A/1B chunks together, tier 2/3 together
-        _high_auth = [c for c in misc_chunks if c.get("authority_sub_tier") in ("1A", "1B")]
-        _low_auth = [c for c in misc_chunks if c.get("authority_sub_tier") not in ("1A", "1B")]
+        _high_auth = [
+            c for c in misc_chunks if c.get("authority_sub_tier") in ("1A", "1B")
+        ]
+        _low_auth = [
+            c for c in misc_chunks if c.get("authority_sub_tier") not in ("1A", "1B")
+        ]
         if _high_auth:
             non_misc_clusters["misc_high_authority"] = _high_auth
         if _low_auth:
@@ -690,7 +708,9 @@ async def synthesize_evidence_bundle(
     def _cluster_authority_score(topic_chunks):
         """Higher score = higher authority = extracted first."""
         _TIER_SCORE = {"1A": 4, "1B": 3, "2": 2, "3": 1}
-        return sum(_TIER_SCORE.get(c.get("authority_sub_tier", "3"), 1) for c in topic_chunks)
+        return sum(
+            _TIER_SCORE.get(c.get("authority_sub_tier", "3"), 1) for c in topic_chunks
+        )
 
     _sorted_clusters = sorted(
         _merged_clusters.items(),

@@ -103,7 +103,9 @@ class CostTracker:
         self._total_cost = 0.0
         self._calls: list[dict] = []
 
-    def record(self, model: str, input_tokens: int, output_tokens: int, stage: str = ""):
+    def record(
+        self, model: str, input_tokens: int, output_tokens: int, stage: str = ""
+    ):
         if model not in _PRICING:
             _cost_log.warning(
                 "Unknown model '%s' for cost tracking, using default pricing", model

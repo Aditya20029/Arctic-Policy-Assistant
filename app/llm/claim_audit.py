@@ -51,13 +51,40 @@ def _extract_claims(report: dict) -> list[str]:
 
     # BLUF sentences — but skip the last sentence if it's a recommendation
     # (typically starts with "Monitor", "Avoid", "Seek", "Notify", etc.)
-    _RECOMMENDATION_VERBS = ("monitor", "avoid", "seek", "notify", "document",
-        "coordinate", "consult", "engage", "prepare", "ensure", "consider",
-        "refrain", "maintain", "establish", "request", "deploy", "withhold",
-        "escalate", "suspend", "restrict", "initiate")
+    _RECOMMENDATION_VERBS = (
+        "monitor",
+        "avoid",
+        "seek",
+        "notify",
+        "document",
+        "coordinate",
+        "consult",
+        "engage",
+        "prepare",
+        "ensure",
+        "consider",
+        "refrain",
+        "maintain",
+        "establish",
+        "request",
+        "deploy",
+        "withhold",
+        "escalate",
+        "suspend",
+        "restrict",
+        "initiate",
+    )
     # Adverbs that commonly precede recommendation verbs
-    _RECOMMENDATION_ADVERBS = ("immediately", "promptly", "urgently", "quickly",
-        "first", "initially", "proactively", "carefully")
+    _RECOMMENDATION_ADVERBS = (
+        "immediately",
+        "promptly",
+        "urgently",
+        "quickly",
+        "first",
+        "initially",
+        "proactively",
+        "carefully",
+    )
     bluf = report.get("bluf", "") or ""
     if bluf:
         sentences = _SENTENCE_SPLIT.split(bluf.strip())
@@ -71,9 +98,11 @@ def _extract_claims(report: dict) -> list[str]:
                 continue
             # Handle "Immediately document...", "Promptly notify..." etc.
             first_words = s_lower.split(None, 2)
-            if (len(first_words) >= 2
-                    and first_words[0].rstrip(",") in _RECOMMENDATION_ADVERBS
-                    and any(first_words[1].startswith(r) for r in _RECOMMENDATION_VERBS)):
+            if (
+                len(first_words) >= 2
+                and first_words[0].rstrip(",") in _RECOMMENDATION_ADVERBS
+                and any(first_words[1].startswith(r) for r in _RECOMMENDATION_VERBS)
+            ):
                 continue
             claims.append(s)
 
@@ -831,8 +860,8 @@ async def audit_claims(
             "audit_summary": f"audit unavailable ({type(e).__name__})",
             "audit_reliable": False,
             "audit_error": str(e),
-            "numerical_issues": numerical_issues,
-            "temporal_issues": temporal_issues,
+            "numerical_issues": [],
+            "temporal_issues": [],
             "_reasoning": [],
         }
 
@@ -840,6 +869,7 @@ async def audit_claims(
 
     # Extract reasoning chain-of-thought from audit model
     from app.llm.client import extract_reasoning as _extract_reasoning
+
     _audit_reasoning = _extract_reasoning(resp)
 
     # Truncation detection
@@ -864,7 +894,14 @@ async def audit_claims(
         # Attempt repair: truncated JSON from token limit
         _repaired = False
         # Strategy 1: Try closing bracket suffixes
-        for _suffix in ("]}", '"]}'  , '"]}', "}]}", '"}]}', '"}],"any_unsupported_bluf":false,"audit_summary":"truncated"}'):
+        for _suffix in (
+            "]}",
+            '"]}',
+            '"]}',
+            "}]}",
+            '"}]}',
+            '"}],"any_unsupported_bluf":false,"audit_summary":"truncated"}',
+        ):
             try:
                 parsed = json.loads(raw + _suffix)
                 _repaired = True
@@ -877,14 +914,16 @@ async def audit_claims(
             _last_brace = raw.rfind("}")
             if _last_brace > 0:
                 for _end in range(_last_brace, max(0, _last_brace - 200), -1):
-                    _candidate = raw[:_end + 1]
+                    _candidate = raw[: _end + 1]
                     if not _candidate.endswith("}"):
                         continue
-                    for _wrap in ("", "]}", '"]}'  ):
+                    for _wrap in ("", "]}", '"]}'):
                         try:
                             parsed = json.loads(_candidate + _wrap)
                             _repaired = True
-                            log.info("claim audit: repaired by truncating to last complete object")
+                            log.info(
+                                "claim audit: repaired by truncating to last complete object"
+                            )
                             break
                         except json.JSONDecodeError:
                             continue
@@ -915,7 +954,9 @@ async def audit_claims(
     bluf_sentence_count = (
         len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
     )
-    bluf_verdicts = [v for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count]
+    bluf_verdicts = [
+        v for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count
+    ]
     any_unsupported_bluf = any(v["verdict"] == "NOT_SUPPORTED" for v in bluf_verdicts)
 
     # Also trigger rewrite if overall support rate is below 50%
@@ -929,7 +970,10 @@ async def audit_claims(
         any_unsupported_bluf = True
         log.info(
             "claim audit: triggering BLUF rewrite due to weak support rate %.2f (%d/%d supported, %d not_supported)",
-            support_rate, supported_count, total_audited, not_supported_count,
+            support_rate,
+            supported_count,
+            total_audited,
+            not_supported_count,
         )
 
     return {

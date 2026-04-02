@@ -9,9 +9,9 @@ vi.mock("framer-motion", async () => await import("./__mocks__/framer-motion"));
 vi.mock("next-themes", () => ({ useTheme: () => ({ theme: "dark", setTheme: vi.fn() }) }));
 
 // Mock each lucide icon — factory must be self-contained (hoisted)
-vi.mock("lucide-react", () => {
-  const { createElement } = require("react");
-  const I = (p: any) => createElement("svg", p);
+vi.mock("lucide-react", async () => {
+  const React = await import("react");
+  const I = (p: Record<string, unknown>) => React.createElement("svg", p);
   return {
     Crosshair: I, BarChart3: I, Globe2: I, FileText: I, MessageSquare: I,
     Activity: I, Settings2: I, ChevronDown: I, ShieldCheck: I, ShieldAlert: I,
@@ -34,15 +34,16 @@ const mockState: Record<string, unknown> = {
 };
 
 vi.mock("@/lib/store", () => ({
-  useAppStore: (sel: any) => (typeof sel === "function" ? sel(mockState) : mockState),
+  useAppStore: (sel: unknown) => (typeof sel === "function" ? (sel as (s: Record<string, unknown>) => unknown)(mockState) : mockState),
   default: { getState: () => mockState },
 }));
-vi.mock("zustand/react/shallow", () => ({ useShallow: (fn: any) => fn }));
+vi.mock("zustand/react/shallow", () => ({ useShallow: (fn: unknown) => fn }));
 
 import TabNavigation from "@/components/TabNavigation";
 import TrustBanner from "@/components/report/TrustBanner";
 import ReportCard from "@/components/report/ReportCard";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import type { TrustSummary } from "@/lib/api";
 
 beforeEach(() => { vi.clearAllMocks(); mockState.activeTab = "scenario"; });
 
@@ -97,12 +98,12 @@ describe("TrustBanner", () => {
   });
 
   it("shows trust level", () => {
-    render(<TrustBanner trust={trust as any} idx={0} />);
+    render(<TrustBanner trust={trust as unknown as TrustSummary} idx={0} />);
     expect(screen.getByText("Trust Level: Strong")).toBeInTheDocument();
   });
 
   it("expands on click", () => {
-    render(<TrustBanner trust={trust as any} idx={0} />);
+    render(<TrustBanner trust={trust as unknown as TrustSummary} idx={0} />);
     expect(screen.queryByText("Authority")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Trust Level: Strong").closest("div")!);
     expect(screen.getByText("Authority")).toBeInTheDocument();
@@ -111,7 +112,7 @@ describe("TrustBanner", () => {
 
 describe("ReportCard", () => {
   it("renders title and children", () => {
-    render(<ReportCard title="SECTION" idx={0} citeTitleMap={new Map()}><p>Content</p></ReportCard>);
+    render(<ReportCard title="SECTION" idx={0} citeTitleMap={{}}><p>Content</p></ReportCard>);
     expect(screen.getByText("SECTION")).toBeInTheDocument();
     expect(screen.getByText("Content")).toBeInTheDocument();
   });
@@ -120,7 +121,7 @@ describe("ReportCard", () => {
 describe("useFocusTrap", () => {
   function Trap({ active }: { active: boolean }) {
     const ref = useFocusTrap(active);
-    return (<div ref={ref as any}><button>First</button><button>Last</button></div>);
+    return (<div ref={ref as React.Ref<HTMLDivElement>}><button>First</button><button>Last</button></div>);
   }
 
   it("focuses first element when active", () => {

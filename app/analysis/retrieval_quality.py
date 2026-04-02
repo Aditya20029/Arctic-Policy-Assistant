@@ -40,9 +40,7 @@ def ndcg_at_k(relevances: list[float], k: int = 10) -> float:
     return min(1.0, dcg / ideal)
 
 
-def recall_at_k(
-    retrieved_ids: list[str], relevant_ids: set[str], k: int = 10
-) -> float:
+def recall_at_k(retrieved_ids: list[str], relevant_ids: set[str], k: int = 10) -> float:
     """Recall at position K.
 
     Args:
@@ -108,7 +106,6 @@ def compute_retrieval_quality(
 
     # Compute proxy relevance per chunk (used when no ground truth)
     _TIER_RELEVANCE = {"1A": 1.0, "1B": 0.9, "2": 0.6, "3": 0.3}
-    chunk_ids = [getattr(c, "chunk_id", "") for c in chunks]
     relevances: list[float] = []
     for c in chunks:
         sid = getattr(c, "source_id", "")
@@ -140,7 +137,8 @@ def compute_retrieval_quality(
 
     # Authority density: fraction of top-K chunks from tier 1A/1B
     tier1_count = sum(
-        1 for c in chunks[:k]
+        1
+        for c in chunks[:k]
         if source_meta.get(getattr(c, "source_id", ""), {}).get("tier", "3")
         in ("1A", "1B")
     )
@@ -153,7 +151,9 @@ def compute_retrieval_quality(
         return {
             "ndcg_10": round(ndcg_at_k(relevances, k), 4),
             "recall_10": round(recall_at_k(retrieved_sids, expected_source_ids, k), 4),
-            "precision_10": round(precision_at_k(retrieved_sids, expected_source_ids, k), 4),
+            "precision_10": round(
+                precision_at_k(retrieved_sids, expected_source_ids, k), 4
+            ),
             "source_diversity": source_diversity,
             "country_coverage": round(country_coverage, 3),
             "authority_density": round(authority_density, 3),

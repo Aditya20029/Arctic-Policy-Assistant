@@ -17,13 +17,13 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
 
+from app.config import RRF_K as WEB_RRF_K  # single source of truth
 from app.evidence import Chunk, Source
 
 log = logging.getLogger(__name__)
 
 # ── Constants ──────────────────────────────────────────────────────────
 
-from app.config import RRF_K as WEB_RRF_K  # single source of truth
 WEB_PRIMARY_WEIGHT = 1.0
 WEB_SUB_WEIGHT = 0.35
 WEB_MAX_LISTS = 3  # max contributions per source (bounded fusion)

@@ -200,7 +200,6 @@ class TestScenariosRouter:
 
     def test_scenario_pydantic_models(self):
         from app.routers.scenarios import (
-            ScenarioRequest,
             ScenarioParseRequest,
             ScenarioConfirmRequest,
         )

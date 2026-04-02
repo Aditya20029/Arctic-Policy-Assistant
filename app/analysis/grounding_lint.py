@@ -46,15 +46,12 @@ def lint_report_grounding(
             # Extract citation references from the finding text
             cited_ids = re.findall(r"\[([CW]\w+(?::\w+)?)\]", text)
             has_tier1 = any(
-                source_tiers.get(cid.split(":")[0], 3) <= 1
-                for cid in cited_ids
+                source_tiers.get(cid.split(":")[0], 3) <= 1 for cid in cited_ids
             )
             if has_tier1:
                 law_findings_grounded += 1
             elif not cited_ids:
-                issues.append(
-                    f"[LAW] finding has no citations: {text[:80]}..."
-                )
+                issues.append(f"[LAW] finding has no citations: {text[:80]}...")
 
     # ── Check 2: CONFLICT verdicts should have evidence_quote ──
     conflict_total = 0
@@ -81,13 +78,9 @@ def lint_report_grounding(
             if a.get("verdict") in ("CONFLICT", "SATISFIED", "CONSISTENT_WITH")
         }
         bluf_text = " ".join(bluf_sentences).lower()
-        countries_in_bluf = {
-            c for c in assessed_countries if c and c in bluf_text
-        }
+        countries_in_bluf = {c for c in assessed_countries if c and c in bluf_text}
         if assessed_countries and not countries_in_bluf:
-            issues.append(
-                "BLUF does not mention any assessed countries"
-            )
+            issues.append("BLUF does not mention any assessed countries")
 
     # ── Check 4: recommended_actions should have supporting evidence ──
     actions = report.get("recommended_actions", [])

@@ -112,11 +112,15 @@ def _build_legal_memo_docx(req: ExportRequest) -> io.BytesIO:
 
             applies = auth.get("applies_because", "")
             if applies:
-                doc.add_paragraph(f"Applies because: {applies}").paragraph_format.left_indent = Inches(0.3)
+                doc.add_paragraph(
+                    f"Applies because: {applies}"
+                ).paragraph_format.left_indent = Inches(0.3)
 
             constraint = auth.get("constraint", "")
             if constraint:
-                doc.add_paragraph(f"Constraint: {constraint}").paragraph_format.left_indent = Inches(0.3)
+                doc.add_paragraph(
+                    f"Constraint: {constraint}"
+                ).paragraph_format.left_indent = Inches(0.3)
 
     # ── Recommended Actions ──
     if req.recommended_actions:
@@ -130,11 +134,15 @@ def _build_legal_memo_docx(req: ExportRequest) -> io.BytesIO:
 
             basis = action.get("legal_basis", "")
             if basis:
-                doc.add_paragraph(f"Legal Basis: {basis}").paragraph_format.left_indent = Inches(0.3)
+                doc.add_paragraph(
+                    f"Legal Basis: {basis}"
+                ).paragraph_format.left_indent = Inches(0.3)
 
             considerations = action.get("considerations", "")
             if considerations:
-                doc.add_paragraph(f"Considerations: {considerations}").paragraph_format.left_indent = Inches(0.3)
+                doc.add_paragraph(
+                    f"Considerations: {considerations}"
+                ).paragraph_format.left_indent = Inches(0.3)
 
     # ── Decision Matrix ──
     if req.decision_matrix:
@@ -245,7 +253,12 @@ def _add_header_block(doc, req: ExportRequest):
     header_lines = [
         ("MEMORANDUM FOR:", "Decision Authority"),
         ("FROM:", "Arctic Policy Intelligence Engine (Automated Analysis)"),
-        ("SUBJECT:", req.scenario_summary[:120] if req.scenario_summary else "Arctic Policy Analysis"),
+        (
+            "SUBJECT:",
+            req.scenario_summary[:120]
+            if req.scenario_summary
+            else "Arctic Policy Analysis",
+        ),
         ("DATE:", datetime.now().strftime("%d %B %Y")),
     ]
     for label, value in header_lines:

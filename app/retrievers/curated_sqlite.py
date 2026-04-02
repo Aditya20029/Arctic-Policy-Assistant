@@ -198,7 +198,13 @@ def _apply_retrieval_policies(
     # For general queries use a gentler curve so newer sources get a soft
     # advantage over very stale ones without dominating the ranking.
     _is_recency_query = bool(_qp._RECENCY_QUERY_SIGNALS.search(query))
-    _GENTLE_FRESHNESS = {"current": 1.0, "aging": 0.95, "stale": 0.80, "outdated": 0.65, "unknown": 0.90}
+    _GENTLE_FRESHNESS = {
+        "current": 1.0,
+        "aging": 0.95,
+        "stale": 0.80,
+        "outdated": 0.65,
+        "unknown": 0.90,
+    }
     if apply_freshness:
         try:
             _src_ids = {e["source_id"] for e in merged.values()}
@@ -230,7 +236,11 @@ def _apply_retrieval_policies(
                             tier = "unknown"
                     else:
                         tier = "unknown"
-                    _fw = _qp._FRESHNESS_WEIGHTS if _is_recency_query else _GENTLE_FRESHNESS
+                    _fw = (
+                        _qp._FRESHNESS_WEIGHTS
+                        if _is_recency_query
+                        else _GENTLE_FRESHNESS
+                    )
                     weight = _fw.get(tier, 0.75)
                     if (doc_type or "") in _qp._FRESHNESS_FOUNDATIONAL_TYPES:
                         weight = max(weight, 0.70)
@@ -278,6 +288,7 @@ def curated_retrieve(
     When omitted, builds a plan internally (backward-compatible).
     """
     import time as _time
+
     _retrieval_t0 = _time.time()
 
     # Import from submodules for mutable singleton access
@@ -356,6 +367,7 @@ def curated_retrieve(
 
         # ── Multi-query retrieval: BM25 + vector per query variant ──
         from app.config import RRF_K
+
         all_contribs: list[RRFContribution] = []
         rrf_scores: dict[str, float] = {}  # populated by fusion
         contrib_trace: dict[str, list[RRFContribution]] = {}  # populated by fusion
@@ -1107,6 +1119,7 @@ def curated_retrieve(
     retrieval_mode = "multi_query_rrf" if has_embeddings else "multi_query_bm25"
 
     top5 = sorted_results[:5]
+
     def _safe_get(row, key, default=""):
         try:
             v = row[key]

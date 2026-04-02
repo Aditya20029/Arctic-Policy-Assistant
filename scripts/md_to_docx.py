@@ -3,15 +3,13 @@ Convert Backend_Architecture_Report.md to a professional Word document.
 """
 
 import re
-import os
 from pathlib import Path
 
 from docx import Document
-from docx.shared import Pt, Inches, Cm, RGBColor, Emu
+from docx.shared import Pt, Inches, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.section import WD_ORIENT
-from docx.oxml.ns import qn, nsdecls
+from docx.oxml.ns import nsdecls
 from docx.oxml import parse_xml
 
 # ── paths ──────────────────────────────────────────────────────
@@ -22,16 +20,23 @@ DOCX_PATH = DOCS_DIR / "Backend_Architecture_Report.docx"
 
 # ── style helpers ──────────────────────────────────────────────
 
+
 def set_cell_shading(cell, color_hex: str):
     """Apply background shading to a table cell."""
-    shading = parse_xml(
-        f'<w:shd {nsdecls("w")} w:fill="{color_hex}" w:val="clear"/>'
-    )
+    shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{color_hex}" w:val="clear"/>')
     cell._tc.get_or_add_tcPr().append(shading)
 
 
-def add_formatted_run(paragraph, text: str, bold=False, italic=False,
-                      font_name="Calibri", font_size=None, color=None, code=False):
+def add_formatted_run(
+    paragraph,
+    text: str,
+    bold=False,
+    italic=False,
+    font_name="Calibri",
+    font_size=None,
+    color=None,
+    code=False,
+):
     """Add a run with formatting to a paragraph."""
     run = paragraph.add_run(text)
     run.font.name = font_name
@@ -53,24 +58,34 @@ def add_formatted_run(paragraph, text: str, bold=False, italic=False,
 def parse_inline(paragraph, text: str, base_size=11, base_font="Calibri"):
     """Parse inline markdown (bold, italic, inline code) into runs."""
     # Pattern: **bold**, *italic*, `code`
-    tokens = re.split(r'(\*\*.*?\*\*|\*.*?\*|`[^`]+`)', text)
+    tokens = re.split(r"(\*\*.*?\*\*|\*.*?\*|`[^`]+`)", text)
     for tok in tokens:
         if not tok:
             continue
         if tok.startswith("**") and tok.endswith("**"):
-            add_formatted_run(paragraph, tok[2:-2], bold=True,
-                              font_name=base_font, font_size=base_size)
+            add_formatted_run(
+                paragraph,
+                tok[2:-2],
+                bold=True,
+                font_name=base_font,
+                font_size=base_size,
+            )
         elif tok.startswith("*") and tok.endswith("*") and not tok.startswith("**"):
-            add_formatted_run(paragraph, tok[1:-1], italic=True,
-                              font_name=base_font, font_size=base_size)
+            add_formatted_run(
+                paragraph,
+                tok[1:-1],
+                italic=True,
+                font_name=base_font,
+                font_size=base_size,
+            )
         elif tok.startswith("`") and tok.endswith("`"):
             add_formatted_run(paragraph, tok[1:-1], code=True)
         else:
-            add_formatted_run(paragraph, tok, font_name=base_font,
-                              font_size=base_size)
+            add_formatted_run(paragraph, tok, font_name=base_font, font_size=base_size)
 
 
 # ── document setup ─────────────────────────────────────────────
+
 
 def setup_document(doc: Document):
     """Configure page layout, default styles, headers/footers."""
@@ -152,8 +167,9 @@ def add_cover_page(doc: Document):
     for label, value in meta_lines:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        add_formatted_run(p, label + " ", bold=True, font_size=11,
-                          color=(0x0F, 0x3D, 0x91))
+        add_formatted_run(
+            p, label + " ", bold=True, font_size=11, color=(0x0F, 0x3D, 0x91)
+        )
         add_formatted_run(p, value, font_size=11, color=(0x33, 0x33, 0x33))
 
     doc.add_page_break()
@@ -186,18 +202,21 @@ def add_table_of_contents(doc: Document, md_path: Path):
         if level == 2:
             # Section heading — bold, navy, no indent
             p.paragraph_format.left_indent = Inches(0)
-            add_formatted_run(p, title, bold=True, font_size=11,
-                              color=(0x0B, 0x22, 0x65))
+            add_formatted_run(
+                p, title, bold=True, font_size=11, color=(0x0B, 0x22, 0x65)
+            )
         elif level == 3:
             # Subsection — regular, indented, grey
             p.paragraph_format.left_indent = Inches(0.35)
-            add_formatted_run(p, title, bold=False, font_size=10,
-                              color=(0x44, 0x44, 0x44))
+            add_formatted_run(
+                p, title, bold=False, font_size=10, color=(0x44, 0x44, 0x44)
+            )
 
     doc.add_page_break()
 
 
 # ── markdown parsing ───────────────────────────────────────────
+
 
 def parse_md_table(lines: list[str], doc: Document):
     """Parse a markdown table into a styled Word table."""
@@ -205,7 +224,7 @@ def parse_md_table(lines: list[str], doc: Document):
     data_lines = []
     for line in lines:
         stripped = line.strip().strip("|").strip()
-        if stripped and not re.match(r'^[\s\-:|]+$', stripped):
+        if stripped and not re.match(r"^[\s\-:|]+$", stripped):
             data_lines.append(line)
 
     if not data_lines:
@@ -241,8 +260,9 @@ def parse_md_table(lines: list[str], doc: Document):
             if i == 0:
                 # Header row
                 set_cell_shading(cell, "0B2265")
-                add_formatted_run(p, cell_text, bold=True, font_size=9.5,
-                                  color=(0xFF, 0xFF, 0xFF))
+                add_formatted_run(
+                    p, cell_text, bold=True, font_size=9.5, color=(0xFF, 0xFF, 0xFF)
+                )
             else:
                 # Alternate row shading
                 if i % 2 == 0:
@@ -261,9 +281,7 @@ def parse_code_block(lines: list[str], doc: Document):
 
     # Add shading to the paragraph
     pPr = p._p.get_or_add_pPr()
-    shading = parse_xml(
-        f'<w:shd {nsdecls("w")} w:fill="F5F5F0" w:val="clear"/>'
-    )
+    shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="F5F5F0" w:val="clear"/>')
     pPr.append(shading)
 
     text = "\n".join(lines)
@@ -333,14 +351,18 @@ def convert_md_to_docx(md_path: Path, docx_path: Path):
         # ── tables ──
         if "|" in stripped and stripped.startswith("|"):
             table_lines = []
-            while i < len(lines) and "|" in lines[i].strip() and lines[i].strip().startswith("|"):
+            while (
+                i < len(lines)
+                and "|" in lines[i].strip()
+                and lines[i].strip().startswith("|")
+            ):
                 table_lines.append(lines[i])
                 i += 1
             parse_md_table(table_lines, doc)
             continue
 
         # ── numbered list items ──
-        num_match = re.match(r'^(\d+)\.\s+(.*)', stripped)
+        num_match = re.match(r"^(\d+)\.\s+(.*)", stripped)
         if num_match:
             p = doc.add_paragraph(style="List Number")
             p.paragraph_format.left_indent = Inches(0.4)
@@ -374,7 +396,9 @@ def convert_md_to_docx(md_path: Path, docx_path: Path):
     footer.is_linked_to_previous = False
     fp = footer.paragraphs[0]
     fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = fp.add_run("Arctic Policy Intelligence Engine — Backend Architecture Report — CONFIDENTIAL")
+    run = fp.add_run(
+        "Arctic Policy Intelligence Engine — Backend Architecture Report — CONFIDENTIAL"
+    )
     run.font.size = Pt(8)
     run.font.color.rgb = RGBColor(0x99, 0x99, 0x99)
     run.font.name = "Calibri"
@@ -405,7 +429,9 @@ def add_page_numbers(doc: Document):
     run2._r.append(instr)
 
     run3 = p.add_run()
-    fld_char_separate = parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="separate"/>')
+    fld_char_separate = parse_xml(
+        f'<w:fldChar {nsdecls("w")} w:fldCharType="separate"/>'
+    )
     run3._r.append(fld_char_separate)
 
     run4 = p.add_run("1")

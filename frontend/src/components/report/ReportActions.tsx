@@ -125,10 +125,11 @@ export function PrintReportButton() {
     const actions = data.recommended_actions || [];
     if (actions.length > 0) {
       let opts = "";
-      actions.forEach((coa: any, i: number) => {
-        const riskColor = coa.risk_level === "low" ? "#16A34A" : coa.risk_level === "high" ? "#DC2626" : "#CA8A04";
+      actions.forEach((coa: string | { action?: string; risk_level?: string; considerations?: string }, i: number) => {
+        const riskLevel = typeof coa === "object" ? coa.risk_level : undefined;
+        const riskColor = riskLevel === "low" ? "#16A34A" : riskLevel === "high" ? "#DC2626" : "#CA8A04";
         const actionText = typeof coa === "string" ? coa : coa.action || "";
-        const riskTag = typeof coa === "object" && coa.risk_level ? `<span style="margin-left:8px;padding:1px 8px;border-radius:12px;font-size:9px;font-weight:700;color:${riskColor};background:${riskColor}15">${esc(coa.risk_level)} risk</span>` : "";
+        const riskTag = typeof coa === "object" && riskLevel ? `<span style="margin-left:8px;padding:1px 8px;border-radius:12px;font-size:9px;font-weight:700;color:${riskColor};background:${riskColor}15">${esc(riskLevel)} risk</span>` : "";
         opts += `<div style="margin-bottom:12px;border-left:3px solid ${riskColor};padding:8px 0 8px 16px"><div style="margin-bottom:6px"><strong style="font-size:13px;color:#111827">Option ${i + 1}</strong>${riskTag}</div><p style="margin:0;font-size:12px;line-height:1.75;color:#111827">${stripCites(actionText)}</p>`;
         if (typeof coa === "object" && coa.considerations) {
           opts += `<p style="margin:6px 0 0;font-size:10px;line-height:1.6;color:#6B7280;font-style:italic">${stripCites(coa.considerations)}</p>`;

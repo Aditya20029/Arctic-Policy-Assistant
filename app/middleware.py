@@ -30,7 +30,9 @@ from app.metrics import (
 )
 
 
-async def prometheus_metrics_middleware(request: Request, call_next: Callable) -> Response:
+async def prometheus_metrics_middleware(
+    request: Request, call_next: Callable
+) -> Response:
     """Record request count, duration, and in-flight gauge for Prometheus."""
     if request.url.path.startswith("/metrics"):
         return await call_next(request)
@@ -75,7 +77,9 @@ async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response
     # API Key auth (if API_KEY is set)
     if API_KEY:
         # Accept key from header (normal requests) or query param (EventSource/SSE)
-        provided = request.headers.get("x-api-key", "") or request.query_params.get("api_key", "")
+        provided = request.headers.get("x-api-key", "") or request.query_params.get(
+            "api_key", ""
+        )
         if not provided or not hmac.compare_digest(provided, API_KEY):
             return JSONResponse(
                 status_code=401,

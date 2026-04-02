@@ -12,7 +12,6 @@ Usage:
 import argparse
 import re
 import sqlite3
-import sys
 
 
 # Article/section boundary patterns for legal documents
@@ -132,7 +131,7 @@ def rechunk_source(
 
     # Insert new chunks
     for idx, chunk_text in enumerate(new_chunks):
-        chunk_id = f"{source_id}:C{idx+1}:S1"
+        chunk_id = f"{source_id}:C{idx + 1}:S1"
         con.execute(
             "INSERT INTO chunks (chunk_id, source_id, text) VALUES (?, ?, ?)",
             (chunk_id, source_id, chunk_text),
@@ -144,7 +143,9 @@ def rechunk_source(
 def main():
     parser = argparse.ArgumentParser(description="Re-chunk treaty sources")
     parser.add_argument("--db", default="data/curated.db", help="Database path")
-    parser.add_argument("--dry-run", action="store_true", help="Preview without modifying")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Preview without modifying"
+    )
     args = parser.parse_args()
 
     con = sqlite3.connect(args.db)
@@ -168,11 +169,15 @@ def main():
             total_before += old_count
             total_after += new_count
         else:
-            print(f"  {src['source_id']}: {old_count} chunks (no improvement)  {src['title'][:60]}")
+            print(
+                f"  {src['source_id']}: {old_count} chunks (no improvement)  {src['title'][:60]}"
+            )
 
     print()
     if args.dry_run:
-        print(f"DRY RUN: Would expand {total_before} → {total_after} chunks across {len(thin)} sources")
+        print(
+            f"DRY RUN: Would expand {total_before} → {total_after} chunks across {len(thin)} sources"
+        )
         print("Run without --dry-run to apply changes.")
     else:
         con.commit()

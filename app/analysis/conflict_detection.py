@@ -60,9 +60,9 @@ class CountryEvidenceProfile:
             and self.evidence_quote_coverage >= 0.5
         ):
             return "FULL"
-        if (
-            self.avg_confidence >= 0.50
-            or (self.tier1_citations + self.tier2_citations >= 1 and self.avg_confidence >= 0.35)
+        if self.avg_confidence >= 0.50 or (
+            self.tier1_citations + self.tier2_citations >= 1
+            and self.avg_confidence >= 0.35
         ):
             return "QUALIFIED"
         return "DECLINE"
@@ -599,12 +599,11 @@ def detect_cross_country_conflicts(
 
             # Severity considers both count AND confidence — two low-confidence
             # conflicts (0.3 each) shouldn't be marked "high" severity.
-            _avg_conf = sum(
-                float(a.get("confidence", 0.5)) for a in a_conflicts
-            ) / len(a_conflicts)
+            _avg_conf = sum(float(a.get("confidence", 0.5)) for a in a_conflicts) / len(
+                a_conflicts
+            )
             severity = (
-                "high" if len(a_conflicts) >= 2 and _avg_conf >= 0.6
-                else "medium"
+                "high" if len(a_conflicts) >= 2 and _avg_conf >= 0.6 else "medium"
             )
             a_obj = safe_truncate(
                 sanitize_text(a_conflicts[0].get("objective_text", "")), 80
@@ -650,8 +649,7 @@ def detect_cross_country_conflicts(
                     float(a.get("confidence", 0.5)) for a in b_conflicts
                 ) / len(b_conflicts)
                 severity = (
-                    "high" if len(b_conflicts) >= 2 and _avg_conf_b >= 0.6
-                    else "medium"
+                    "high" if len(b_conflicts) >= 2 and _avg_conf_b >= 0.6 else "medium"
                 )
                 conflicts.append(
                     CrossCountryConflict(

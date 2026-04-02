@@ -15,8 +15,7 @@ import json
 import re
 import asyncio
 import logging
-from dataclasses import dataclass, field, asdict
-from typing import Optional
+from dataclasses import dataclass, asdict
 
 log = logging.getLogger(__name__)
 
@@ -25,9 +24,11 @@ log = logging.getLogger(__name__)
 # LAYER 1: Deterministic scorer — pure JSON analysis, no LLM
 # ═══════════════════════════════════════════════════════════════════════
 
+
 @dataclass
 class DeterministicScore:
     """Per-dimension scores (0-10) with explanations."""
+
     bluf_discipline: float = 0
     bluf_notes: str = ""
     evidence_grounding: float = 0
@@ -59,7 +60,9 @@ def score_deterministic(data: dict) -> DeterministicScore:
     bluf = data.get("bluf", "") or ""
     bluf_sentences = data.get("bluf_sentences", []) or []
     if not bluf_sentences:
-        bluf_sentences = [x.strip() for x in re.split(r'(?<=[.!?])\s+', bluf) if len(x.strip()) > 20]
+        bluf_sentences = [
+            x.strip() for x in re.split(r"(?<=[.!?])\s+", bluf) if len(x.strip()) > 20
+        ]
 
     bluf_score = 0
     notes = []
@@ -81,7 +84,10 @@ def score_deterministic(data: dict) -> DeterministicScore:
         notes.append("No premise framing")
 
     # No audit metadata leaking
-    if "partially supported" in bluf.lower()[:50] or "government action-item" in bluf.lower()[:100]:
+    if (
+        "partially supported" in bluf.lower()[:50]
+        or "government action-item" in bluf.lower()[:100]
+    ):
         bluf_score -= 3
         notes.append("AUDIT METADATA LEAKED into BLUF")
 
@@ -97,7 +103,7 @@ def score_deterministic(data: dict) -> DeterministicScore:
         bluf_score += 1
 
     # Citations in BLUF
-    if re.search(r'\[[A-Z][0-9a-f]{8,}\]', bluf):
+    if re.search(r"\[[A-Z][0-9a-f]{8,}\]", bluf):
         bluf_score += 2
     else:
         bluf_score += 1
@@ -125,7 +131,9 @@ def score_deterministic(data: dict) -> DeterministicScore:
     findings = data.get("key_findings", []) or []
     law_pack = diag.get("law_pack", {})
     instruments = law_pack.get("law_instruments_found", [])
-    law_findings = sum(1 for f in findings if isinstance(f, str) and f.startswith("[LAW]"))
+    law_findings = sum(
+        1 for f in findings if isinstance(f, str) and f.startswith("[LAW]")
+    )
     law_pack_coverage = diag.get("law_pack_validation", {}).get("law_pack_coverage", 0)
 
     legal_score = 0
@@ -169,16 +177,26 @@ def score_deterministic(data: dict) -> DeterministicScore:
     attr_notes = []
 
     if len(countries) >= 2:
-        direct_count = sum(1 for a in attr if a.get("attribution_level") == "DIRECT_POLICY_EVIDENCE_PRESENT")
+        direct_count = sum(
+            1
+            for a in attr
+            if a.get("attribution_level") == "DIRECT_POLICY_EVIDENCE_PRESENT"
+        )
         if direct_count == len(countries):
             attr_score = 10
         elif direct_count >= len(countries) - 1:
             attr_score = 7
-            missing = [a["country"] for a in attr if a.get("attribution_level") != "DIRECT_POLICY_EVIDENCE_PRESENT"]
+            missing = [
+                a["country"]
+                for a in attr
+                if a.get("attribution_level") != "DIRECT_POLICY_EVIDENCE_PRESENT"
+            ]
             attr_notes.append(f"Weak attribution for: {', '.join(missing)}")
         else:
             attr_score = 4
-            attr_notes.append(f"Only {direct_count}/{len(countries)} countries have direct policy evidence")
+            attr_notes.append(
+                f"Only {direct_count}/{len(countries)} countries have direct policy evidence"
+            )
 
         # Check fairness
         fairness = data.get("comparison_fairness", {})
@@ -278,8 +296,13 @@ def score_deterministic(data: dict) -> DeterministicScore:
 
     # ── 7. Structural Completeness (0-10) ──
     required_fields = [
-        "bluf", "executive_summary", "key_findings", "risk",
-        "recommended_actions", "decision_matrix", "legal_caveats",
+        "bluf",
+        "executive_summary",
+        "key_findings",
+        "risk",
+        "recommended_actions",
+        "decision_matrix",
+        "legal_caveats",
         "authorities_and_constraints",
     ]
     present = sum(1 for f in required_fields if data.get(f))
@@ -292,7 +315,9 @@ def score_deterministic(data: dict) -> DeterministicScore:
 
     # Recommendations have legal basis
     recs = data.get("recommended_actions", []) or []
-    recs_with_basis = sum(1 for r in recs if isinstance(r, dict) and r.get("legal_basis"))
+    recs_with_basis = sum(
+        1 for r in recs if isinstance(r, dict) and r.get("legal_basis")
+    )
     if recs and recs_with_basis == len(recs):
         struct_score += 2
     elif recs and recs_with_basis > 0:
@@ -313,7 +338,7 @@ def score_deterministic(data: dict) -> DeterministicScore:
         audit_notes.append("Audit unavailable")
     elif audit_str:
         # Parse "7/10 supported" pattern
-        m = re.search(r'(\d+)/(\d+)', str(audit_str))
+        m = re.search(r"(\d+)/(\d+)", str(audit_str))
         if m:
             supported = int(m.group(1))
             total = int(m.group(2))
@@ -341,15 +366,18 @@ def score_deterministic(data: dict) -> DeterministicScore:
         "structural_completeness": 0.10,
         "claim_audit_health": 0.10,
     }
-    weighted = sum(
-        getattr(s, dim) * w for dim, w in weights.items()
-    )
+    weighted = sum(getattr(s, dim) * w for dim, w in weights.items())
     s.overall = round(weighted, 1)
     s.grade = (
-        "A" if s.overall >= 8.0 else
-        "B" if s.overall >= 6.5 else
-        "C" if s.overall >= 5.0 else
-        "D" if s.overall >= 3.0 else "F"
+        "A"
+        if s.overall >= 8.0
+        else "B"
+        if s.overall >= 6.5
+        else "C"
+        if s.overall >= 5.0
+        else "D"
+        if s.overall >= 3.0
+        else "F"
     )
 
     return s
@@ -410,9 +438,13 @@ def _build_judge_input(data: dict) -> str:
 
     risk = data.get("risk", {})
     if risk:
-        parts.append(f"\nRISK: {risk.get('overall', '?')} ({risk.get('overall_score', 0):.2f})")
+        parts.append(
+            f"\nRISK: {risk.get('overall', '?')} ({risk.get('overall_score', 0):.2f})"
+        )
         for d in risk.get("top_drivers", [])[:3]:
-            parts.append(f"  {d.get('name', '?')}: {d.get('score', 0):.2f} ({d.get('band', '?')})")
+            parts.append(
+                f"  {d.get('name', '?')}: {d.get('score', 0):.2f} ({d.get('band', '?')})"
+            )
         contested = risk.get("contested_issues", {})
         if contested.get("has_contested_issues"):
             parts.append(f"  Contested: {contested.get('disputed_dimensions', [])}")
@@ -445,14 +477,20 @@ def _build_judge_input(data: dict) -> str:
         parts.append("\nAUTHORITIES:")
         for a in auths[:3]:
             if isinstance(a, dict):
-                parts.append(f"  {a.get('authority', '')[:100]} — {a.get('status', '?')}")
+                parts.append(
+                    f"  {a.get('authority', '')[:100]} — {a.get('status', '?')}"
+                )
 
     # Evidence quality summary
     diag = data.get("diagnostics", {})
     eq = diag.get("evidence_quality", {})
-    parts.append(f"\nEVIDENCE: {eq.get('total_chunks', 0)} chunks, {eq.get('unique_sources', 0)} sources")
+    parts.append(
+        f"\nEVIDENCE: {eq.get('total_chunks', 0)} chunks, {eq.get('unique_sources', 0)} sources"
+    )
     mix = eq.get("authority_mix", {})
-    parts.append(f"  Tier mix: T1A={mix.get('tier1a', 0)} T1B={mix.get('tier1b', 0)} T2={mix.get('tier2', 0)} T3={mix.get('tier3', 0)}")
+    parts.append(
+        f"  Tier mix: T1A={mix.get('tier1a', 0)} T1B={mix.get('tier1b', 0)} T2={mix.get('tier2', 0)} T3={mix.get('tier3', 0)}"
+    )
 
     # Citation count
     citations = data.get("citations", [])
@@ -501,9 +539,17 @@ async def score_with_llm(
     )
 
     # Combined score
-    jag_overall = jag_result.get("overall_usefulness", 0) if "error" not in jag_result else 0
-    dapse_overall = dapse_result.get("overall_usefulness", 0) if "error" not in dapse_result else 0
-    combined = (jag_overall * 0.5 + dapse_overall * 0.5) if (jag_overall and dapse_overall) else 0
+    jag_overall = (
+        jag_result.get("overall_usefulness", 0) if "error" not in jag_result else 0
+    )
+    dapse_overall = (
+        dapse_result.get("overall_usefulness", 0) if "error" not in dapse_result else 0
+    )
+    combined = (
+        (jag_overall * 0.5 + dapse_overall * 0.5)
+        if (jag_overall and dapse_overall)
+        else 0
+    )
 
     return {
         "jag": jag_result,
@@ -515,6 +561,7 @@ async def score_with_llm(
 # ═══════════════════════════════════════════════════════════════════════
 # Combined scorer
 # ═══════════════════════════════════════════════════════════════════════
+
 
 async def full_quality_score(
     data: dict,
@@ -547,10 +594,15 @@ async def full_quality_score(
         result["final_score"] = det.overall
 
     result["final_grade"] = (
-        "A" if result["final_score"] >= 8.0 else
-        "B" if result["final_score"] >= 6.5 else
-        "C" if result["final_score"] >= 5.0 else
-        "D" if result["final_score"] >= 3.0 else "F"
+        "A"
+        if result["final_score"] >= 8.0
+        else "B"
+        if result["final_score"] >= 6.5
+        else "C"
+        if result["final_score"] >= 5.0
+        else "D"
+        if result["final_score"] >= 3.0
+        else "F"
     )
 
     return result

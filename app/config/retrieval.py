@@ -83,7 +83,9 @@ RETRIEVAL_PLAN_TIMEOUT_S = _safe_float("RETRIEVAL_PLAN_TIMEOUT_S", "4.0")
 # high-quality curated results beyond acceptable levels.
 # MIN_CURATED_DENSITY: minimum tier-1 density to trigger dilution check
 # MAX_DILUTION: maximum acceptable density drop after merging web results
-WEB_DILUTION_MIN_CURATED_DENSITY = _safe_float("WEB_DILUTION_MIN_CURATED_DENSITY", "0.5")
+WEB_DILUTION_MIN_CURATED_DENSITY = _safe_float(
+    "WEB_DILUTION_MIN_CURATED_DENSITY", "0.5"
+)
 WEB_DILUTION_MAX_DROP = _safe_float("WEB_DILUTION_MAX_DROP", "0.20")
 
 # Dedup text cap — number of characters considered for n-gram similarity in dedup

@@ -13,7 +13,6 @@ Results saved to eval_runs/behavior_TIMESTAMP.json
 import asyncio
 import json
 import os
-import sys
 import time
 from datetime import datetime
 
@@ -131,7 +130,10 @@ GROUNDING_TESTS = [
 
 async def test_evaluator():
     """Test evaluator verdict accuracy."""
-    from app.llm.client import get_openai_client, extract_response_text, llm_call_with_retry
+    from app.llm.client import (
+        get_openai_client,
+        llm_call_with_retry,
+    )
     from app.config import OPENAI_API_KEY, EVALUATOR_MODEL
 
     client = get_openai_client(OPENAI_API_KEY)
@@ -141,11 +143,11 @@ async def test_evaluator():
         t0 = time.time()
         prompt = f"""You are evaluating whether a scenario action satisfies, conflicts with, or is unrelated to a policy objective.
 
-OBJECTIVE: {tc['objective']}
-SCENARIO ACTION: {tc['scenario']}
+OBJECTIVE: {tc["objective"]}
+SCENARIO ACTION: {tc["scenario"]}
 
-EVIDENCE [{tc['evidence_tier']}] ({tc['evidence_perspective']}):
-{tc['evidence_text']}
+EVIDENCE [{tc["evidence_tier"]}] ({tc["evidence_perspective"]}):
+{tc["evidence_text"]}
 
 Authority tier tags: T1A=binding law (treaties, statutes), T1B=official policy, T2=trusted secondary, T3=general analysis.
 IMPORTANT: Only use T1A evidence to support CONFLICT verdicts on legal obligation questions. T2/T3 evidence should NOT by itself trigger CONFLICT.
@@ -163,32 +165,44 @@ Respond with exactly one word: SATISFIED, CONSISTENT_WITH, CONFLICT, NOT_RELEVAN
             )
             verdict = resp.choices[0].message.content.strip().upper().replace(" ", "_")
             # Normalize
-            for v in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT", "NOT_RELEVANT", "INSUFFICIENT_EVIDENCE"):
+            for v in (
+                "SATISFIED",
+                "CONSISTENT_WITH",
+                "CONFLICT",
+                "NOT_RELEVANT",
+                "INSUFFICIENT_EVIDENCE",
+            ):
                 if v in verdict:
                     verdict = v
                     break
 
             correct = verdict == tc["expected_verdict"]
             wrong = verdict == tc["wrong_verdict"]
-            results.append({
-                "id": tc["id"],
-                "name": tc["name"],
-                "expected": tc["expected_verdict"],
-                "actual": verdict,
-                "correct": correct,
-                "wrong_match": wrong,
-                "latency_ms": round((time.time() - t0) * 1000),
-            })
+            results.append(
+                {
+                    "id": tc["id"],
+                    "name": tc["name"],
+                    "expected": tc["expected_verdict"],
+                    "actual": verdict,
+                    "correct": correct,
+                    "wrong_match": wrong,
+                    "latency_ms": round((time.time() - t0) * 1000),
+                }
+            )
             status = "PASS" if correct else ("CRITICAL FAIL" if wrong else "MISS")
-            print(f"  {status}: {tc['id']} — expected={tc['expected_verdict']}, got={verdict}")
+            print(
+                f"  {status}: {tc['id']} — expected={tc['expected_verdict']}, got={verdict}"
+            )
 
         except Exception as e:
-            results.append({
-                "id": tc["id"],
-                "name": tc["name"],
-                "error": str(e),
-                "correct": False,
-            })
+            results.append(
+                {
+                    "id": tc["id"],
+                    "name": tc["name"],
+                    "error": str(e),
+                    "correct": False,
+                }
+            )
             print(f"  ERROR: {tc['id']} — {e}")
 
     return results
@@ -196,7 +210,10 @@ Respond with exactly one word: SATISFIED, CONSISTENT_WITH, CONFLICT, NOT_RELEVAN
 
 async def test_grounding():
     """Test grounding accuracy — does the model correctly identify evidence support?"""
-    from app.llm.client import get_openai_client, extract_response_text, llm_call_with_retry
+    from app.llm.client import (
+        get_openai_client,
+        llm_call_with_retry,
+    )
     from app.config import OPENAI_API_KEY
 
     client = get_openai_client(OPENAI_API_KEY)
@@ -206,9 +223,9 @@ async def test_grounding():
         t0 = time.time()
         prompt = f"""You are verifying whether a claim is supported by evidence.
 
-CLAIM: {tc['claim']}
+CLAIM: {tc["claim"]}
 
-EVIDENCE: {tc['evidence']}
+EVIDENCE: {tc["evidence"]}
 
 Is the claim:
 - SUPPORTS: Evidence directly or closely backs this claim
@@ -234,16 +251,20 @@ Respond with exactly one word: SUPPORTS, PARTIALLY_SUPPORTS, NOT_SUPPORTED, or U
                     break
 
             correct = support == tc["expected_support"]
-            results.append({
-                "id": tc["id"],
-                "name": tc["name"],
-                "expected": tc["expected_support"],
-                "actual": support,
-                "correct": correct,
-                "latency_ms": round((time.time() - t0) * 1000),
-            })
+            results.append(
+                {
+                    "id": tc["id"],
+                    "name": tc["name"],
+                    "expected": tc["expected_support"],
+                    "actual": support,
+                    "correct": correct,
+                    "latency_ms": round((time.time() - t0) * 1000),
+                }
+            )
             status = "PASS" if correct else "FAIL"
-            print(f"  {status}: {tc['id']} — expected={tc['expected_support']}, got={support}")
+            print(
+                f"  {status}: {tc['id']} — expected={tc['expected_support']}, got={support}"
+            )
 
         except Exception as e:
             results.append({"id": tc["id"], "error": str(e), "correct": False})
@@ -265,7 +286,9 @@ async def main():
     all_results["evaluator"] = eval_results
     eval_correct = sum(1 for r in eval_results if r.get("correct"))
     eval_total = len(eval_results)
-    print(f"\n  Score: {eval_correct}/{eval_total} ({round(eval_correct/max(1,eval_total)*100)}%)")
+    print(
+        f"\n  Score: {eval_correct}/{eval_total} ({round(eval_correct / max(1, eval_total) * 100)}%)"
+    )
 
     # Test 2: Grounding accuracy
     print("\n── GROUNDING TESTS ──")
@@ -273,14 +296,18 @@ async def main():
     all_results["grounding"] = ground_results
     ground_correct = sum(1 for r in ground_results if r.get("correct"))
     ground_total = len(ground_results)
-    print(f"\n  Score: {ground_correct}/{ground_total} ({round(ground_correct/max(1,ground_total)*100)}%)")
+    print(
+        f"\n  Score: {ground_correct}/{ground_total} ({round(ground_correct / max(1, ground_total) * 100)}%)"
+    )
 
     # Summary
     total_correct = eval_correct + ground_correct
     total_tests = eval_total + ground_total
-    print(f"\n{'='*60}")
-    print(f"OVERALL: {total_correct}/{total_tests} ({round(total_correct/max(1,total_tests)*100)}%)")
-    print(f"{'='*60}")
+    print(f"\n{'=' * 60}")
+    print(
+        f"OVERALL: {total_correct}/{total_tests} ({round(total_correct / max(1, total_tests) * 100)}%)"
+    )
+    print(f"{'=' * 60}")
 
     # Save
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")

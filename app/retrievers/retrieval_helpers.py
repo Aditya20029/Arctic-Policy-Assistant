@@ -273,7 +273,16 @@ def _build_result_pack(
         _r_pub_type = (r.get("publisher_type") or "").lower().strip()
         _r_title = (r.get("title") or "").lower()
 
-        _ANALYTICAL_SIGNALS = ("analysis", "report", "assessment", "commentary", "review", "study", "paper", "brief")
+        _ANALYTICAL_SIGNALS = (
+            "analysis",
+            "report",
+            "assessment",
+            "commentary",
+            "review",
+            "study",
+            "paper",
+            "brief",
+        )
         _ANALYTICAL_PUB_TYPES = ("think_tank", "academic", "media", "opinion", "ngo")
         _is_likely_analytical = (
             _r_pub_type in _ANALYTICAL_PUB_TYPES

@@ -4812,9 +4812,7 @@ def test_collect_cited_sources_drops_hallucinated_ids():
     report = {"cross_country_impacts": []}
     stakeholders = {"allies": [], "opponents": []}
 
-    cited, _ = collect_cited_sources(
-        assessments, report, stakeholders, [], pack
-    )
+    cited, _ = collect_cited_sources(assessments, report, stakeholders, [], pack)
     # Real source ID kept, hallucinated ones dropped
     assert "src-001" in cited
     assert "C03cb93ca06" not in cited, "Hallucinated IDs should be dropped"
@@ -4858,7 +4856,11 @@ def test_sync_finding_tags_injects_missing_prefix():
     parsed = {
         "structured_findings": [
             {"claim_id": "c1", "draft_label": "LAW", "claim_text": "UNCLOS Art 87"},
-            {"claim_id": "c2", "draft_label": "POLICY", "claim_text": "Norway strategy"},
+            {
+                "claim_id": "c2",
+                "draft_label": "POLICY",
+                "claim_text": "Norway strategy",
+            },
             {"claim_id": "c3", "draft_label": "FACT", "claim_text": "Ice coverage"},
         ],
         "key_findings": [
@@ -4889,7 +4891,10 @@ def test_sync_finding_tags_no_change_when_correct():
     }
     corrected = _sync_finding_tags(parsed)
     assert corrected == 0
-    assert parsed["key_findings"][0] == "[LAW] Article 234 permits coastal state jurisdiction."
+    assert (
+        parsed["key_findings"][0]
+        == "[LAW] Article 234 permits coastal state jurisdiction."
+    )
 
 
 def test_law_finding_source_id_injection():
@@ -4931,9 +4936,7 @@ def test_status_downgrade_mixed_plus_gaps():
     }
     # Mixed trust + 3/6 GAP findings (50% >= 40% threshold, 3 >= min count of 3)
     trust_summary = {"level": "Mixed", "coverage_pct": 0.5, "authority_pct": 0.4}
-    result = compute_status_override(
-        report, [], [], trust_summary=trust_summary
-    )
+    result = compute_status_override(report, [], [], trust_summary=trust_summary)
     assert result == "needs_clarification", f"Expected downgrade, got {result}"
 
 
@@ -4950,9 +4953,7 @@ def test_status_no_downgrade_strong_trust():
         ],
     }
     trust_summary = {"level": "Strong", "coverage_pct": 0.7, "authority_pct": 0.5}
-    result = compute_status_override(
-        report, [], [], trust_summary=trust_summary
-    )
+    result = compute_status_override(report, [], [], trust_summary=trust_summary)
     assert result == "ok", f"Should not downgrade Strong trust, got {result}"
 
 
@@ -4985,8 +4986,14 @@ def test_fact_sheet_extracts_legal_anchors():
 
     text = "Russia claims UNCLOS Article 234 permits enforcement."
     findings = [
-        {"draft_label": "LAW", "claim_text": "UNCLOS Article 234 permits coastal state jurisdiction."},
-        {"draft_label": "POLICY", "claim_text": "Russia's Northern Sea Route regulations require authorization."},
+        {
+            "draft_label": "LAW",
+            "claim_text": "UNCLOS Article 234 permits coastal state jurisdiction.",
+        },
+        {
+            "draft_label": "POLICY",
+            "claim_text": "Russia's Northern Sea Route regulations require authorization.",
+        },
     ]
     sheet = extract_fact_sheet(text, [], structured_findings=findings)
     assert any("UNCLOS" in a for a in sheet.legal_anchors)
@@ -5002,7 +5009,9 @@ def test_summary_validator_detects_missing_actor():
         locations=["Svalbard"],
     )
     # Summary mentions location but not actors
-    result = validate_summary_coverage("The legal framework around Svalbard is complex.", sheet)
+    result = validate_summary_coverage(
+        "The legal framework around Svalbard is complex.", sheet
+    )
     assert result["missing_actor"] is True
     assert result["missing_location"] is False
 
@@ -5014,7 +5023,9 @@ def test_summary_validator_detects_missing_unresolved():
     sheet = ScenarioFactSheet(
         actors=["Norway"],
         locations=["Svalbard"],
-        unresolved_facts=["The exact position of the vessel and its cargo remain unclear."],
+        unresolved_facts=[
+            "The exact position of the vessel and its cargo remain unclear."
+        ],
     )
     # Summary mentions actor and location but not the unresolved facts
     result = validate_summary_coverage("Norway has jurisdiction near Svalbard.", sheet)
@@ -5027,7 +5038,6 @@ def test_domain_profiles_legal_selects_legal_domains():
     from app.retrievers.domain_profiles import select_domains
 
     domains = select_domains(query_type="legal_provision", instrument_hint="UNCLOS")
-    domain_str = " ".join(domains).lower()
     # Should include legal/maritime domains
     assert any("un.org" in d for d in domains), "Should include UN domains"
     assert len(domains) >= 15, f"Should select at least 15 domains, got {len(domains)}"
@@ -5039,7 +5049,6 @@ def test_domain_profiles_military_selects_defense_domains():
     from app.retrievers.domain_profiles import select_domains
 
     domains = select_domains(query_type="policy_position", instrument_hint="NATO")
-    domain_str = " ".join(domains).lower()
     assert any("nato" in d for d in domains), "Should include NATO domains"
 
 
@@ -5049,5 +5058,6 @@ def test_domain_profiles_always_includes_core():
 
     for qt in ["legal_provision", "policy_position", "factual", "news", None]:
         domains = select_domains(query_type=qt)
-        domain_str = " ".join(domains).lower()
-        assert any("arctic" in d for d in domains), f"Missing Arctic core for query_type={qt}"
+        assert any("arctic" in d for d in domains), (
+            f"Missing Arctic core for query_type={qt}"
+        )

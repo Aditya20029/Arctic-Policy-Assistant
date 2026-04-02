@@ -185,7 +185,8 @@ def select_evidence(
     _tiers = authority_sub_tiers or {}
     pre_floor = len(evidence_chunks)
     evidence_chunks = [
-        c for c in evidence_chunks
+        c
+        for c in evidence_chunks
         if c.get("hybrid_score", 1.0) >= _SCORE_FLOOR
         or _tiers.get(c.get("source_id", ""), "") in ("1A", "1B")
     ]
@@ -314,7 +315,8 @@ def select_evidence(
     if _web_in_result < _MIN_WEB_CHUNKS:
         # Find web chunks not yet selected
         _web_candidates = [
-            (i, c) for i, c in enumerate(evidence_chunks)
+            (i, c)
+            for i, c in enumerate(evidence_chunks)
             if c.get("source_id", "").startswith("W") and i not in selected_indices
         ]
         _slots_needed = _MIN_WEB_CHUNKS - _web_in_result
@@ -326,14 +328,19 @@ def select_evidence(
                 _replace_pos = len(result) - 1 - _replaced
                 if _replace_pos >= 0:
                     _wc["evidence_role"] = classify_evidence_role(
-                        _wc, authority_tiers, authority_sub_tiers, conflict_countries,
+                        _wc,
+                        authority_tiers,
+                        authority_sub_tiers,
+                        conflict_countries,
                     )
                     result[_replace_pos] = _wc
                     _replaced += 1
             if _replaced:
                 logger.info(
                     "evidence_selector: reserved %d web source slot(s) (had %d, target %d)",
-                    _replaced, _web_in_result, _MIN_WEB_CHUNKS,
+                    _replaced,
+                    _web_in_result,
+                    _MIN_WEB_CHUNKS,
                 )
 
     # Log final selection
@@ -344,6 +351,11 @@ def select_evidence(
         final_roles[r] = final_roles.get(r, 0) + 1
         if c.get("source_id", "").startswith("W"):
             _final_web += 1
-    logger.info("evidence_selector: selected=%s web=%d (total=%d)", final_roles, _final_web, len(result))
+    logger.info(
+        "evidence_selector: selected=%s web=%d (total=%d)",
+        final_roles,
+        _final_web,
+        len(result),
+    )
 
     return result

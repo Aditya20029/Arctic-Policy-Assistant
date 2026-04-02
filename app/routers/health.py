@@ -135,7 +135,7 @@ async def health_detail():
             stats["relationships"] = con.execute(
                 "SELECT COUNT(*) FROM relationships"
             ).fetchone()[0]
-        except sqlite3.Error as e:
+        except sqlite3.Error:
             logger.exception("Health: objectives/relationships table missing")
             stats["objectives"] = 0
             stats["relationships"] = 0
@@ -143,13 +143,13 @@ async def health_detail():
             stats["embeddings"] = con.execute(
                 "SELECT COUNT(*) FROM chunk_embeddings"
             ).fetchone()[0]
-        except sqlite3.Error as e:
+        except sqlite3.Error:
             logger.exception("Health: chunk_embeddings table missing")
             stats["embeddings"] = 0
         try:
             meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
             stats["ingestion_meta"] = {r[0]: r[1] for r in meta}
-        except sqlite3.Error as e:
+        except sqlite3.Error:
             logger.exception("Health: ingestion_meta table missing")
             stats["ingestion_meta"] = {}
         return stats

@@ -123,7 +123,7 @@ def save_analysis(
             raise
 
         log.info("history: saved run_id=%s endpoint=%s", run_id, endpoint)
-    except (sqlite3.Error, json.JSONDecodeError, KeyError, TypeError) as e:
+    except (sqlite3.Error, json.JSONDecodeError, KeyError, TypeError):
         log.exception("history: save failed")
 
 
@@ -165,7 +165,7 @@ def list_analyses(limit: int = 50, offset: int = 0) -> list[dict]:
             }
             for r in rows
         ]
-    except (sqlite3.Error, json.JSONDecodeError) as e:
+    except (sqlite3.Error, json.JSONDecodeError):
         log.exception("history: list failed")
         return []
 
@@ -191,7 +191,7 @@ def get_analysis(run_id: str) -> dict | None:
         result = json.loads(row["response_json"])
         result["_history"] = {"run_id": run_id, "created_at": row["created_at"]}
         return result
-    except (sqlite3.Error, json.JSONDecodeError) as e:
+    except (sqlite3.Error, json.JSONDecodeError):
         log.exception("history: get failed for %s", run_id)
         return None
 
@@ -208,7 +208,7 @@ def delete_analysis(run_id: str) -> bool:
         cur = con.execute("DELETE FROM analysis_history WHERE run_id = ?", (run_id,))
         con.commit()
         return cur.rowcount > 0
-    except sqlite3.Error as e:
+    except sqlite3.Error:
         log.exception("history: delete failed for %s", run_id)
         return False
 
@@ -225,6 +225,6 @@ def clear_all() -> int:
         cur = con.execute("DELETE FROM analysis_history")
         con.commit()
         return cur.rowcount
-    except sqlite3.Error as e:
+    except sqlite3.Error:
         log.exception("history: clear failed")
         return 0

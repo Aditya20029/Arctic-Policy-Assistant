@@ -24,9 +24,10 @@ def test_build_policy_attribution_summary_for_secondary_only_evidence():
         summary[0]["strength_cap"]
         == "Do not present this as official policy; attribute it to external analysis."
     )
-    assert "External analysis characterizes China's position as" in summary[0][
-        "required_wording"
-    ]
+    assert (
+        "External analysis characterizes China's position as"
+        in summary[0]["required_wording"]
+    )
     assert summary[0]["secondary_source_count"] == 3
     assert summary[0]["attribution_confidence"] == 0.42
 
@@ -50,7 +51,7 @@ def test_build_policy_attribution_summary_marks_stale_primary_as_historical():
         summary[0]["strength_cap"]
         == "Use historical framing and state that the current position may differ."
     )
-    assert "Historical Norway policy documents indicate" in summary[0][
-        "required_wording"
-    ]
+    assert (
+        "Historical Norway policy documents indicate" in summary[0]["required_wording"]
+    )
     assert "primary evidence is stale" in summary[0]["basis_note"]

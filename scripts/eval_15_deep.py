@@ -11,7 +11,6 @@ Usage:
 
 import asyncio
 import json
-import sys
 import time
 import argparse
 from pathlib import Path
@@ -21,40 +20,120 @@ import httpx
 # 15 high-value queries — mix of legal, factual, comparison, analytical
 QUERIES = [
     # Legal provision (treaty text needed)
-    {"id": "GQ-01", "query": "What are the legal requirements for vessels transiting the Northern Sea Route under Russian federal law?",
-     "type": "legal_provision", "expected": ["Northern Sea Route", "transit", "authorization"], "countries": ["Russia"]},
-    {"id": "GQ-05", "query": "What does UNCLOS Article 234 say about ice-covered areas and coastal state jurisdiction?",
-     "type": "legal_provision", "expected": ["Article 234", "ice-covered", "pollution"], "countries": []},
-    {"id": "GQ-03", "query": "What are the key provisions of the Svalbard Treaty regarding sovereignty and resource access?",
-     "type": "legal_provision", "expected": ["Svalbard", "sovereignty", "equal rights"], "countries": ["Norway"]},
+    {
+        "id": "GQ-01",
+        "query": "What are the legal requirements for vessels transiting the Northern Sea Route under Russian federal law?",
+        "type": "legal_provision",
+        "expected": ["Northern Sea Route", "transit", "authorization"],
+        "countries": ["Russia"],
+    },
+    {
+        "id": "GQ-05",
+        "query": "What does UNCLOS Article 234 say about ice-covered areas and coastal state jurisdiction?",
+        "type": "legal_provision",
+        "expected": ["Article 234", "ice-covered", "pollution"],
+        "countries": [],
+    },
+    {
+        "id": "GQ-03",
+        "query": "What are the key provisions of the Svalbard Treaty regarding sovereignty and resource access?",
+        "type": "legal_provision",
+        "expected": ["Svalbard", "sovereignty", "equal rights"],
+        "countries": ["Norway"],
+    },
     # Factual (concrete data needed)
-    {"id": "GQ-09", "query": "What military bases has Russia established or upgraded in the Arctic since 2014?",
-     "type": "factual", "expected": ["military", "base", "Northern Fleet"], "countries": ["Russia"]},
-    {"id": "GQ-11", "query": "What are the main shipping routes through the Arctic and their current traffic volumes?",
-     "type": "factual", "expected": ["Northern Sea Route", "Northwest Passage", "shipping"], "countries": []},
-    {"id": "GQ-10", "query": "What is Denmark's continental shelf claim in the Arctic and when was it submitted?",
-     "type": "factual", "expected": ["continental shelf", "CLCS", "North Pole"], "countries": ["Denmark"]},
+    {
+        "id": "GQ-09",
+        "query": "What military bases has Russia established or upgraded in the Arctic since 2014?",
+        "type": "factual",
+        "expected": ["military", "base", "Northern Fleet"],
+        "countries": ["Russia"],
+    },
+    {
+        "id": "GQ-11",
+        "query": "What are the main shipping routes through the Arctic and their current traffic volumes?",
+        "type": "factual",
+        "expected": ["Northern Sea Route", "Northwest Passage", "shipping"],
+        "countries": [],
+    },
+    {
+        "id": "GQ-10",
+        "query": "What is Denmark's continental shelf claim in the Arctic and when was it submitted?",
+        "type": "factual",
+        "expected": ["continental shelf", "CLCS", "North Pole"],
+        "countries": ["Denmark"],
+    },
     # Comparison (balance needed)
-    {"id": "GQ-15", "query": "How do Russia and the United States differ in their positions on freedom of navigation in the Arctic?",
-     "type": "comparison", "expected": ["freedom of navigation", "Northern Sea Route", "UNCLOS"], "countries": ["Russia", "US"]},
-    {"id": "GQ-18", "query": "Compare Canada and Russia's positions on Arctic sovereignty and internal waters claims",
-     "type": "comparison", "expected": ["internal waters", "sovereignty", "Northwest Passage", "Northern Sea Route"], "countries": ["Canada", "Russia"]},
-    {"id": "GQ-20", "query": "Compare China and Russia's Arctic cooperation agreements and strategic interests",
-     "type": "comparison", "expected": ["Polar Silk Road", "cooperation", "LNG"], "countries": ["China", "Russia"]},
+    {
+        "id": "GQ-15",
+        "query": "How do Russia and the United States differ in their positions on freedom of navigation in the Arctic?",
+        "type": "comparison",
+        "expected": ["freedom of navigation", "Northern Sea Route", "UNCLOS"],
+        "countries": ["Russia", "US"],
+    },
+    {
+        "id": "GQ-18",
+        "query": "Compare Canada and Russia's positions on Arctic sovereignty and internal waters claims",
+        "type": "comparison",
+        "expected": [
+            "internal waters",
+            "sovereignty",
+            "Northwest Passage",
+            "Northern Sea Route",
+        ],
+        "countries": ["Canada", "Russia"],
+    },
+    {
+        "id": "GQ-20",
+        "query": "Compare China and Russia's Arctic cooperation agreements and strategic interests",
+        "type": "comparison",
+        "expected": ["Polar Silk Road", "cooperation", "LNG"],
+        "countries": ["China", "Russia"],
+    },
     # Analytical (depth needed)
-    {"id": "GQ-23", "query": "How has Russia's invasion of Ukraine in 2022 affected Arctic cooperation and governance?",
-     "type": "analytical", "expected": ["Arctic Council", "cooperation", "suspension", "2022"], "countries": []},
-    {"id": "GQ-25", "query": "What are the security risks of increased Arctic militarization by Russia?",
-     "type": "analytical", "expected": ["military", "security", "escalation", "Northern Fleet"], "countries": ["Russia"]},
-    {"id": "GQ-27", "query": "What are the implications of NATO expansion to Finland and Sweden for Arctic defense?",
-     "type": "analytical", "expected": ["NATO", "Finland", "Sweden", "defense"], "countries": []},
+    {
+        "id": "GQ-23",
+        "query": "How has Russia's invasion of Ukraine in 2022 affected Arctic cooperation and governance?",
+        "type": "analytical",
+        "expected": ["Arctic Council", "cooperation", "suspension", "2022"],
+        "countries": [],
+    },
+    {
+        "id": "GQ-25",
+        "query": "What are the security risks of increased Arctic militarization by Russia?",
+        "type": "analytical",
+        "expected": ["military", "security", "escalation", "Northern Fleet"],
+        "countries": ["Russia"],
+    },
+    {
+        "id": "GQ-27",
+        "query": "What are the implications of NATO expansion to Finland and Sweden for Arctic defense?",
+        "type": "analytical",
+        "expected": ["NATO", "Finland", "Sweden", "defense"],
+        "countries": [],
+    },
     # Edge cases (thin coverage expected)
-    {"id": "GQ-29", "query": "What role do indigenous peoples play in Arctic governance and what are their legal rights?",
-     "type": "analytical", "expected": ["indigenous", "Inuit", "Sami", "rights"], "countries": []},
-    {"id": "GQ-30", "query": "What is the current status of the Agreement to Prevent Unregulated High Seas Fisheries in the Central Arctic Ocean?",
-     "type": "legal_provision", "expected": ["fisheries", "central Arctic", "moratorium"], "countries": []},
-    {"id": "GQ-22", "query": "What are the strategic implications of China's growing Arctic presence for NATO allies?",
-     "type": "analytical", "expected": ["China", "near-Arctic", "strategic"], "countries": []},
+    {
+        "id": "GQ-29",
+        "query": "What role do indigenous peoples play in Arctic governance and what are their legal rights?",
+        "type": "analytical",
+        "expected": ["indigenous", "Inuit", "Sami", "rights"],
+        "countries": [],
+    },
+    {
+        "id": "GQ-30",
+        "query": "What is the current status of the Agreement to Prevent Unregulated High Seas Fisheries in the Central Arctic Ocean?",
+        "type": "legal_provision",
+        "expected": ["fisheries", "central Arctic", "moratorium"],
+        "countries": [],
+    },
+    {
+        "id": "GQ-22",
+        "query": "What are the strategic implications of China's growing Arctic presence for NATO allies?",
+        "type": "analytical",
+        "expected": ["China", "near-Arctic", "strategic"],
+        "countries": [],
+    },
 ]
 
 
@@ -75,7 +154,9 @@ def grade_answer(result: dict, query: dict) -> dict:
 
     # 2. Citation count
     cite_count = len(citations)
-    grades["citations"] = f"PASS ({cite_count})" if cite_count >= 2 else f"WEAK ({cite_count})"
+    grades["citations"] = (
+        f"PASS ({cite_count})" if cite_count >= 2 else f"WEAK ({cite_count})"
+    )
 
     # 3. Answer length
     ans_len = len(answer)
@@ -94,9 +175,13 @@ def grade_answer(result: dict, query: dict) -> dict:
     if coverage >= 0.7:
         grades["coverage"] = f"PASS ({len(found)}/{len(expected)})"
     elif coverage >= 0.4:
-        grades["coverage"] = f"PARTIAL ({len(found)}/{len(expected)} — missing: {[e for e in expected if e not in found]})"
+        grades["coverage"] = (
+            f"PARTIAL ({len(found)}/{len(expected)} — missing: {[e for e in expected if e not in found]})"
+        )
     else:
-        grades["coverage"] = f"FAIL ({len(found)}/{len(expected)} — missing: {[e for e in expected if e not in found]})"
+        grades["coverage"] = (
+            f"FAIL ({len(found)}/{len(expected)} — missing: {[e for e in expected if e not in found]})"
+        )
 
     # 5. Retrieval quality
     rq = diag.get("retrieval_quality", {})
@@ -160,11 +245,19 @@ def grade_answer(result: dict, query: dict) -> dict:
     # 12. Legal anchor gate
     lag = diag.get("legal_anchor_gate", {})
     if lag:
-        grades["legal_anchor"] = f"{'PASS' if lag.get('sufficient') else 'INSUFFICIENT'} (anchors={lag.get('anchor_count', 0)})"
+        grades["legal_anchor"] = (
+            f"{'PASS' if lag.get('sufficient') else 'INSUFFICIENT'} (anchors={lag.get('anchor_count', 0)})"
+        )
 
     # Overall score
-    pass_count = sum(1 for v in grades.values() if isinstance(v, str) and v.startswith("PASS"))
-    total_scored = sum(1 for v in grades.values() if isinstance(v, str) and not v.startswith("NO_DATA") and v != "SKIPPED")
+    pass_count = sum(
+        1 for v in grades.values() if isinstance(v, str) and v.startswith("PASS")
+    )
+    total_scored = sum(
+        1
+        for v in grades.values()
+        if isinstance(v, str) and not v.startswith("NO_DATA") and v != "SKIPPED"
+    )
     overall = round(pass_count / total_scored * 10, 1) if total_scored > 0 else 0
 
     return {
@@ -181,18 +274,31 @@ async def run_query(client: httpx.AsyncClient, query: dict, url: str) -> dict:
     try:
         resp = await client.post(
             f"{url}/chat",
-            json={"question": query["query"], "use_web": False,
-                  "country_filter": query.get("countries") or None},
+            json={
+                "question": query["query"],
+                "use_web": False,
+                "country_filter": query.get("countries") or None,
+            },
             timeout=90.0,
         )
         elapsed = time.time() - t0
         if resp.status_code != 200:
-            return {"query": query, "status": "error", "error": f"HTTP {resp.status_code}", "latency_s": round(elapsed, 1)}
+            return {
+                "query": query,
+                "status": "error",
+                "error": f"HTTP {resp.status_code}",
+                "latency_s": round(elapsed, 1),
+            }
         data = resp.json()
         data["latency_s"] = round(elapsed, 1)
         return {"query": query, **data}
     except Exception as e:
-        return {"query": query, "status": "error", "error": str(e)[:200], "latency_s": round(time.time() - t0, 1)}
+        return {
+            "query": query,
+            "status": "error",
+            "error": str(e)[:200],
+            "latency_s": round(time.time() - t0, 1),
+        }
 
 
 async def main():
@@ -200,22 +306,28 @@ async def main():
     parser.add_argument("--url", default="http://localhost:8000")
     args = parser.parse_args()
 
-    print(f"=== 15-Query Deep Quality Evaluation ===")
+    print("=== 15-Query Deep Quality Evaluation ===")
     print(f"URL: {args.url}")
     print()
 
     results = []
     async with httpx.AsyncClient() as client:
         for i, q in enumerate(QUERIES):
-            print(f"[{i+1}/15] {q['id']} ({q['type']}): {q['query'][:60]}...")
+            print(f"[{i + 1}/15] {q['id']} ({q['type']}): {q['query'][:60]}...")
             r = await run_query(client, q, args.url)
             grading = grade_answer(r, q)
             r["grading"] = grading
 
             status = r.get("status", "?")
             score = grading["overall_score"]
-            icon = "A" if score >= 8 else ("B" if score >= 6 else ("C" if score >= 4 else "D"))
-            print(f"  → {icon} ({score}/10)  status={status}  cite={len(r.get('citations',[]))}  {r.get('latency_s','?')}s")
+            icon = (
+                "A"
+                if score >= 8
+                else ("B" if score >= 6 else ("C" if score >= 4 else "D"))
+            )
+            print(
+                f"  → {icon} ({score}/10)  status={status}  cite={len(r.get('citations', []))}  {r.get('latency_s', '?')}s"
+            )
 
             for k, v in grading["grades"].items():
                 if not v.startswith("PASS") and v not in ("NO_DATA", "SKIPPED"):
@@ -230,14 +342,20 @@ async def main():
 
     grade_dist = {"A": 0, "B": 0, "C": 0, "D": 0}
     for s in scores:
-        if s >= 8: grade_dist["A"] += 1
-        elif s >= 6: grade_dist["B"] += 1
-        elif s >= 4: grade_dist["C"] += 1
-        else: grade_dist["D"] += 1
+        if s >= 8:
+            grade_dist["A"] += 1
+        elif s >= 6:
+            grade_dist["B"] += 1
+        elif s >= 4:
+            grade_dist["C"] += 1
+        else:
+            grade_dist["D"] += 1
 
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(f"SUMMARY: {ok_count}/15 ok  avg score={avg_score:.1f}/10")
-    print(f"Grade distribution: {grade_dist['A']}A {grade_dist['B']}B {grade_dist['C']}C {grade_dist['D']}D")
+    print(
+        f"Grade distribution: {grade_dist['A']}A {grade_dist['B']}B {grade_dist['C']}C {grade_dist['D']}D"
+    )
     print()
 
     # Per-type breakdown
@@ -254,7 +372,14 @@ async def main():
     weak_counts = {}
     for r in results:
         for k, v in r["grading"]["grades"].items():
-            if isinstance(v, str) and (v.startswith("FAIL") or v.startswith("WEAK") or v.startswith("SHORT") or v.startswith("LOW") or v.startswith("STALE") or v.startswith("INSUFFICIENT")):
+            if isinstance(v, str) and (
+                v.startswith("FAIL")
+                or v.startswith("WEAK")
+                or v.startswith("SHORT")
+                or v.startswith("LOW")
+                or v.startswith("STALE")
+                or v.startswith("INSUFFICIENT")
+            ):
                 weak_counts[k] = weak_counts.get(k, 0) + 1
     if weak_counts:
         print()
@@ -263,9 +388,11 @@ async def main():
             print(f"  {k:18s}  {c} failures")
 
     # Save
-    out = Path("eval_runs"); out.mkdir(exist_ok=True)
+    out = Path("eval_runs")
+    out.mkdir(exist_ok=True)
     ts = time.strftime("%Y%m%d_%H%M%S")
-    d = out / f"deep15_{ts}"; d.mkdir(exist_ok=True)
+    d = out / f"deep15_{ts}"
+    d.mkdir(exist_ok=True)
     (d / "results.json").write_text(json.dumps(results, indent=2, default=str))
     print(f"\nSaved: {d}/")
 

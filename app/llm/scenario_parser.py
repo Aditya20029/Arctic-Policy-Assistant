@@ -96,7 +96,13 @@ PARSER_SCHEMA = {
             "description": "When is_generic_scenario=true, explains which real countries were inferred and why based on context clues. Empty string if countries are explicitly named.",
         },
     },
-    "required": ["scenario_summary", "actions", "countries_involved", "is_generic_scenario", "country_inference_reasoning"],
+    "required": [
+        "scenario_summary",
+        "actions",
+        "countries_involved",
+        "is_generic_scenario",
+        "country_inference_reasoning",
+    ],
     "additionalProperties": False,
 }
 
@@ -300,12 +306,21 @@ def validate_parse_output(
         if domain not in VALID_DOMAINS:
             # Try fuzzy match: "naval" → "military", "diplomatic_posture" → "diplomatic"
             _DOMAIN_FUZZY: dict[str, str] = {
-                "naval": "military", "defense": "military", "defence": "military",
-                "political": "diplomatic", "diplomatic_posture": "diplomatic",
-                "trade": "economic", "sanctions": "economic", "financial": "economic",
-                "climate": "environmental", "ecological": "environmental",
-                "judicial": "legal", "regulatory": "legal", "legislative": "legal",
-                "research": "scientific", "academic": "scientific",
+                "naval": "military",
+                "defense": "military",
+                "defence": "military",
+                "political": "diplomatic",
+                "diplomatic_posture": "diplomatic",
+                "trade": "economic",
+                "sanctions": "economic",
+                "financial": "economic",
+                "climate": "environmental",
+                "ecological": "environmental",
+                "judicial": "legal",
+                "regulatory": "legal",
+                "legislative": "legal",
+                "research": "scientific",
+                "academic": "scientific",
             }
             _fuzzy_match = _DOMAIN_FUZZY.get(domain)
             if not _fuzzy_match:

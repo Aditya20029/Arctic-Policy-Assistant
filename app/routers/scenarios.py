@@ -125,7 +125,7 @@ def _render_citation_details_from_db(source_ids: list[str]) -> list[dict]:
             f"SELECT source_id, title, canonical_url, tier FROM sources WHERE source_id IN ({placeholders})",
             source_ids,
         ).fetchall()
-    except sqlite3.Error as e:
+    except sqlite3.Error:
         logger.exception("Failed to render citation details from DB")
         return []
     return [
@@ -158,6 +158,7 @@ async def scenario_parse(req: ScenarioParseRequest):
 
     # ── Prompt injection defense ──
     from app.text_utils import strip_prompt_injection
+
     scenario_text, _injections = strip_prompt_injection(scenario_text)
     if _injections:
         logger.warning("  ├ Prompt injection patterns stripped: %s", _injections)
@@ -242,7 +243,9 @@ async def scenario_parse(req: ScenarioParseRequest):
             "reasoning": parsed.get("_reasoning", []),
             "parse_ms": parse_ms,
             "is_generic_scenario": parsed.get("is_generic_scenario", False),
-            "country_inference_reasoning": parsed.get("country_inference_reasoning", ""),
+            "country_inference_reasoning": parsed.get(
+                "country_inference_reasoning", ""
+            ),
         }
 
     # Surface generic scenario detection and country inference reasoning
@@ -387,7 +390,6 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
 @observe(name="scenario-analyze")
 async def scenario_analyze(req: ScenarioRequest):
     reset_tracker()
-    t_start = time.time()
     # For scenarios: sanitize input, collapse whitespace, do NOT strip trailing punctuation
     # (sentences like "Russia deploys icebreakers." need the period for LLM context)
     scenario_text = sanitize_text(req.scenario_text)
@@ -643,11 +645,17 @@ async def get_job_result(job_id: str):
             return result
         raise HTTPException(500, f"Job {job_id} completed but result is missing")
     if status in ("failed", "cancelled"):
-        raise HTTPException(500, f"Job {job_id} {status}: {snapshot.get('error', 'Unknown error')}")
+        raise HTTPException(
+            500, f"Job {job_id} {status}: {snapshot.get('error', 'Unknown error')}"
+        )
     # Still running/pending — return 202 Accepted with status info
     return JSONResponse(
         status_code=202,
-        content={"status": status, "job_id": job_id, "message": f"Job is still {status}"},
+        content={
+            "status": status,
+            "job_id": job_id,
+            "message": f"Job is still {status}",
+        },
     )
 
 
@@ -735,7 +743,7 @@ async def compare_scenarios_endpoint(req: CompareRequest):
 
     try:
         diff = compare_scenarios(req.result_a, req.result_b)
-    except (ValueError, KeyError, TypeError) as e:
+    except (ValueError, KeyError, TypeError):
         logger.exception("Scenario comparison failed")
         raise HTTPException(500, "Comparison failed.")
 

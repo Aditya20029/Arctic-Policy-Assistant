@@ -13,8 +13,6 @@ EU sanctions regulation summaries).
 
 import asyncio
 import logging
-import re
-from functools import lru_cache
 
 from exa_py import Exa as AsyncExa
 from exa_py.api import TextContentsOptions
@@ -33,34 +31,82 @@ _log = logging.getLogger(__name__)
 
 _DOMAIN_KEYWORDS: dict[str, list[str]] = {
     "sanctions": [
-        "sanctions", "embargo", "sanctioned", "OFAC", "export control",
-        "trade restriction", "reflag", "flag of convenience", "evasion",
-        "dual-use", "restricted entity", "blocked person", "SDN",
-        "economic pressure", "trade war", "tariff",
+        "sanctions",
+        "embargo",
+        "sanctioned",
+        "OFAC",
+        "export control",
+        "trade restriction",
+        "reflag",
+        "flag of convenience",
+        "evasion",
+        "dual-use",
+        "restricted entity",
+        "blocked person",
+        "SDN",
+        "economic pressure",
+        "trade war",
+        "tariff",
     ],
     "environmental": [
-        "oil spill", "pollution", "environmental damage", "cleanup",
-        "MARPOL", "Polar Code", "heavy fuel", "ballast water",
-        "protected area", "marine protected", "ecosystem",
-        "endangered species", "contamination",
+        "oil spill",
+        "pollution",
+        "environmental damage",
+        "cleanup",
+        "MARPOL",
+        "Polar Code",
+        "heavy fuel",
+        "ballast water",
+        "protected area",
+        "marine protected",
+        "ecosystem",
+        "endangered species",
+        "contamination",
     ],
     "treaty_legal": [
-        "UNCLOS", "article 76", "article 234", "article 87", "article 38",
-        "law of the sea", "continental shelf", "treaty text", "convention",
-        "Svalbard Treaty", "Spitsbergen", "ILO 169", "Polar Code",
-        "SAR agreement", "search and rescue agreement",
-        "oil spill agreement", "fisheries agreement", "CAOFA",
-        "transit passage", "innocent passage", "freedom of navigation",
+        "UNCLOS",
+        "article 76",
+        "article 234",
+        "article 87",
+        "article 38",
+        "law of the sea",
+        "continental shelf",
+        "treaty text",
+        "convention",
+        "Svalbard Treaty",
+        "Spitsbergen",
+        "ILO 169",
+        "Polar Code",
+        "SAR agreement",
+        "search and rescue agreement",
+        "oil spill agreement",
+        "fisheries agreement",
+        "CAOFA",
+        "transit passage",
+        "innocent passage",
+        "freedom of navigation",
     ],
     "fisheries": [
-        "fisheries", "fishing", "fish stocks", "CAOFA",
-        "central arctic ocean fisheries", "moratorium",
-        "IUU fishing", "fisheries management",
+        "fisheries",
+        "fishing",
+        "fish stocks",
+        "CAOFA",
+        "central arctic ocean fisheries",
+        "moratorium",
+        "IUU fishing",
+        "fisheries management",
     ],
     "indigenous": [
-        "indigenous", "Inuit", "Sami", "Saami", "ILO 169",
-        "self-determination", "FPIC", "free prior and informed consent",
-        "Arctic peoples", "circumpolar",
+        "indigenous",
+        "Inuit",
+        "Sami",
+        "Saami",
+        "ILO 169",
+        "self-determination",
+        "FPIC",
+        "free prior and informed consent",
+        "Arctic peoples",
+        "circumpolar",
     ],
 }
 
@@ -164,10 +210,7 @@ async def enrich_from_known_urls(
             continue
 
         # Skip URLs we already have
-        urls_to_fetch = [
-            u for u in urls
-            if web_source_id(u) not in existing_sids
-        ]
+        urls_to_fetch = [u for u in urls if web_source_id(u) not in existing_sids]
         if not urls_to_fetch:
             _log.info("  ├ Content enrichment [%s]: all URLs already in pack", domain)
             continue
@@ -224,10 +267,14 @@ async def enrich_from_known_urls(
                         if current and len(current) + len(sentence) > 3500:
                             parts.append(sanitize_chunk(current))
                             current = ""
-                        current = (current + ". " + sentence).strip() if current else sentence
+                        current = (
+                            (current + ". " + sentence).strip() if current else sentence
+                        )
                     if current.strip():
                         parts.append(sanitize_chunk(current))
-                    parts = [p for p in parts if p and len(p) >= 30 and not is_garbled(p)]
+                    parts = [
+                        p for p in parts if p and len(p) >= 30 and not is_garbled(p)
+                    ]
                     # Treaty/legal documents need more chunks to capture operative articles
                     _max_chunks_per_src = 6 if domain == "treaty_legal" else 3
                     for idx, part in enumerate(parts[:_max_chunks_per_src]):
@@ -253,11 +300,18 @@ async def enrich_from_known_urls(
 
             _log.info(
                 "  ├ Content enrichment [%s]: fetched %d URLs → %d chunks",
-                domain, len(urls_to_fetch[:5]), len(all_chunks),
+                domain,
+                len(urls_to_fetch[:5]),
+                len(all_chunks),
             )
 
         except Exception as e:
-            _log.warning("  ├ Content enrichment [%s]: failed (%s: %s)", domain, type(e).__name__, e)
+            _log.warning(
+                "  ├ Content enrichment [%s]: failed (%s: %s)",
+                domain,
+                type(e).__name__,
+                e,
+            )
 
     if not all_chunks:
         return None

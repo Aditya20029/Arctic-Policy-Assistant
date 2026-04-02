@@ -465,8 +465,8 @@ def compute_gen_quality(
         _supported_or_partial = sum(
             1 for v in _verdicts if v.get("verdict") in ("SUPPORTED", "PARTIAL")
         )
-        gen["claim_audit_coverage"] = (
-            round(_supported_or_partial / max(1, _total_audited), 3)
+        gen["claim_audit_coverage"] = round(
+            _supported_or_partial / max(1, _total_audited), 3
         )
     else:
         gen["claim_audit_coverage"] = None

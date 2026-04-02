@@ -415,7 +415,7 @@ async def evaluate_objectives(
                     # Apply same cleaning to chunk text (strip URLs, garble)
                     # so anchors match even when source text contains URLs
                     _raw_chunk = c.get("text", "")
-                    chunk_lower = re.sub(r'https?://\S+', '', _raw_chunk).lower()
+                    chunk_lower = re.sub(r"https?://\S+", "", _raw_chunk).lower()
                     anchors_found = sum(
                         [
                             start_anchor in chunk_lower,
@@ -471,7 +471,8 @@ async def evaluate_objectives(
                     and len(o.get("country", "")) > 2
                 }
                 _other_in_quote = [
-                    oc for oc in _other_countries
+                    oc
+                    for oc in _other_countries
                     if oc and re.search(r"\b" + re.escape(oc) + r"\b", eq_lower_full)
                 ]
                 if _other_in_quote and not any(

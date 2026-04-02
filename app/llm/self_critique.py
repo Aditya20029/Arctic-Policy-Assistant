@@ -8,7 +8,12 @@ Runs BEFORE claim audit — catches overstatement early.
 import json
 import logging
 
-from app.llm.client import get_openai_client, llm_call_with_retry, extract_response_text, record_usage
+from app.llm.client import (
+    get_openai_client,
+    llm_call_with_retry,
+    extract_response_text,
+    record_usage,
+)
 from app.text_utils import sanitize_chunk, safe_truncate
 
 log = logging.getLogger(__name__)
@@ -86,11 +91,23 @@ async def critique_and_hedge(
         idx = crit.get("index")
         status = crit.get("status", "ok")
         rewrite = crit.get("rewrite", "")
-        if status == "hedge" and rewrite and isinstance(idx, int) and 0 <= idx < len(findings):
+        if (
+            status == "hedge"
+            and rewrite
+            and isinstance(idx, int)
+            and 0 <= idx < len(findings)
+        ):
             if isinstance(findings[idx], str) and len(rewrite) > 20:
                 # Preserve the original tag
                 original = findings[idx]
-                for tag in ("[LAW]", "[POLICY]", "[FACT]", "[INFERENCE]", "[GAP]", "[PREMISE]"):
+                for tag in (
+                    "[LAW]",
+                    "[POLICY]",
+                    "[FACT]",
+                    "[INFERENCE]",
+                    "[GAP]",
+                    "[PREMISE]",
+                ):
                     if original.startswith(tag) and not rewrite.startswith(tag):
                         rewrite = f"{tag} {rewrite}"
                         break

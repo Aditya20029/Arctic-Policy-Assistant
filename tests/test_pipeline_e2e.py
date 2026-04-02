@@ -594,7 +594,7 @@ class TestPipelineSourceMetadata:
                 Chunk(
                     source_id="src-ef-001",
                     chunk_id="chk-ef-001",
-                    text='Article 8 provides that waters on the landward side of the baseline form part of the internal waters of the State.',
+                    text="Article 8 provides that waters on the landward side of the baseline form part of the internal waters of the State.",
                     location={"type": "pdf", "page": 1},
                     section_path="Part II, Art 8",
                 ),
@@ -753,15 +753,19 @@ class TestPipelineSourceMetadata:
             "_composition_mode": "plan_then_render",
         }
 
-        with patch(
-            "app.scenario_pipeline.retrieve_scenario_evidence",
-            AsyncMock(return_value=(_TEST_OBJECTIVES, ef_pack)),
-        ), patch(
-            "app.llm.evidence_synthesis.synthesize_evidence_bundle",
-            AsyncMock(return_value=ef_bundle),
-        ), patch(
-            "app.scenario_pipeline.compose_report",
-            AsyncMock(return_value=ef_report),
+        with (
+            patch(
+                "app.scenario_pipeline.retrieve_scenario_evidence",
+                AsyncMock(return_value=(_TEST_OBJECTIVES, ef_pack)),
+            ),
+            patch(
+                "app.llm.evidence_synthesis.synthesize_evidence_bundle",
+                AsyncMock(return_value=ef_bundle),
+            ),
+            patch(
+                "app.scenario_pipeline.compose_report",
+                AsyncMock(return_value=ef_report),
+            ),
         ):
             result = await run_scenario_pipeline(
                 scenario_text="Norway asserts Arctic baseline-related rights under UNCLOS.",

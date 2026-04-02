@@ -31,29 +31,41 @@ def _headers():
     return h
 
 
-async def run_scenario(client: httpx.AsyncClient, scenario_id: str, text: str, timeout: int = 300) -> dict:
+async def run_scenario(
+    client: httpx.AsyncClient, scenario_id: str, text: str, timeout: int = 300
+) -> dict:
     """Run a single scenario through parse+confirm and capture quality metrics."""
     t0 = time.time()
     result = {"id": scenario_id, "scenario": text[:120]}
 
     try:
         # Parse
-        r = await client.post(f"{API_BASE}/scenario/parse", json={"scenario_text": text}, headers=_headers(), timeout=30)
+        r = await client.post(
+            f"{API_BASE}/scenario/parse",
+            json={"scenario_text": text},
+            headers=_headers(),
+            timeout=30,
+        )
         r.raise_for_status()
         parsed = r.json()
         result["parse_ms"] = parsed.get("parse_ms", 0)
         result["countries"] = parsed.get("countries", [])
 
         # Confirm
-        r2 = await client.post(f"{API_BASE}/scenario/confirm", json={
-            "session_id": parsed["session_id"],
-            "countries": parsed["countries"][:3],  # Cap at 3 for speed
-            "actions": parsed.get("actions", []),
-            "scenario_summary": parsed.get("scenario_summary", ""),
-            "use_web": True,
-            "include_evidence": False,
-            "risk_profile": "balanced",
-        }, headers=_headers(), timeout=timeout)
+        r2 = await client.post(
+            f"{API_BASE}/scenario/confirm",
+            json={
+                "session_id": parsed["session_id"],
+                "countries": parsed["countries"][:3],  # Cap at 3 for speed
+                "actions": parsed.get("actions", []),
+                "scenario_summary": parsed.get("scenario_summary", ""),
+                "use_web": True,
+                "include_evidence": False,
+                "risk_profile": "balanced",
+            },
+            headers=_headers(),
+            timeout=timeout,
+        )
 
         # Handle async job pattern (new SSE flow returns job_id)
         confirm_data = r2.json()
@@ -62,7 +74,11 @@ async def run_scenario(client: httpx.AsyncClient, scenario_id: str, text: str, t
             # Poll for result
             for _ in range(180):  # 180 * 2.5s = 7.5 min max
                 await asyncio.sleep(2.5)
-                poll = await client.get(f"{API_BASE}/scenario/jobs/{job_id}/result", headers=_headers(), timeout=10)
+                poll = await client.get(
+                    f"{API_BASE}/scenario/jobs/{job_id}/result",
+                    headers=_headers(),
+                    timeout=10,
+                )
                 if poll.status_code == 200:
                     data = poll.json()
                     break
@@ -198,9 +214,16 @@ def analyze_results(results: list[dict]) -> dict:
     total_assessments = sum(r.get("assessment_count", 0) for r in successful)
 
     # Evidence patterns
-    has_primary = sum(1 for r in successful if r.get("evidence_quality", {}).get("primary_authority"))
-    has_binding = sum(1 for r in successful if r.get("evidence_quality", {}).get("binding_authority"))
-    avg_sources = sum(r.get("evidence_quality", {}).get("unique_sources", 0) for r in successful) / n
+    has_primary = sum(
+        1 for r in successful if r.get("evidence_quality", {}).get("primary_authority")
+    )
+    has_binding = sum(
+        1 for r in successful if r.get("evidence_quality", {}).get("binding_authority")
+    )
+    avg_sources = (
+        sum(r.get("evidence_quality", {}).get("unique_sources", 0) for r in successful)
+        / n
+    )
 
     # Trust
     trust_dist = {}
@@ -243,7 +266,9 @@ def analyze_results(results: list[dict]) -> dict:
         ac = r.get("assessment_count", 1) or 1
         r["_conflict_ratio"] = r.get("conflict_count", 0) / ac
 
-    high_conflict = sorted(successful, key=lambda r: r["_conflict_ratio"], reverse=True)[:5]
+    high_conflict = sorted(
+        successful, key=lambda r: r["_conflict_ratio"], reverse=True
+    )[:5]
     low_trust = [r for r in successful if r.get("trust_level") in ("Weak", "?")]
     audit_failures = [r for r in successful if not r.get("claim_audit_ok")]
 
@@ -256,8 +281,8 @@ def analyze_results(results: list[dict]) -> dict:
             "avg_cost_usd": round(avg_cost, 4),
         },
         "evidence_quality": {
-            "has_primary_authority": f"{has_primary}/{n} ({round(has_primary/n*100)}%)",
-            "has_binding_authority": f"{has_binding}/{n} ({round(has_binding/n*100)}%)",
+            "has_primary_authority": f"{has_primary}/{n} ({round(has_primary / n * 100)}%)",
+            "has_binding_authority": f"{has_binding}/{n} ({round(has_binding / n * 100)}%)",
             "avg_unique_sources": round(avg_sources, 1),
         },
         "verdict_distribution": {
@@ -278,44 +303,71 @@ def analyze_results(results: list[dict]) -> dict:
         "composition": {
             "ef_attempted": f"{ef_attempted}/{n}",
             "ef_fallback": f"{ef_fallback}/{ef_attempted}" if ef_attempted else "0/0",
-            "ef_success_rate": f"{round((ef_attempted - ef_fallback) / max(1, ef_attempted) * 100)}%" if ef_attempted else "N/A",
+            "ef_success_rate": f"{round((ef_attempted - ef_fallback) / max(1, ef_attempted) * 100)}%"
+            if ef_attempted
+            else "N/A",
         },
         "claim_audit": {
-            "audit_ok": f"{audit_ok}/{n} ({round(audit_ok/n*100)}%)",
+            "audit_ok": f"{audit_ok}/{n} ({round(audit_ok / n * 100)}%)",
             "audit_failures": len(audit_failures),
         },
         "attribution_levels": attr_levels,
         "problem_areas": {
-            "high_conflict_scenarios": [{"id": r["id"], "conflict_ratio": round(r["_conflict_ratio"], 2), "conflicts": r.get("conflict_count", 0)} for r in high_conflict],
-            "low_trust_scenarios": [{"id": r["id"], "trust": r.get("trust_level")} for r in low_trust],
-            "audit_failure_scenarios": [{"id": r["id"], "audit": r.get("claim_audit")} for r in audit_failures],
-            "ef_fallback_scenarios": [{"id": r["id"]} for r in successful if r.get("ef_fallback")],
-            "failed_scenarios": [{"id": r["id"], "error": r.get("error")} for r in failed],
+            "high_conflict_scenarios": [
+                {
+                    "id": r["id"],
+                    "conflict_ratio": round(r["_conflict_ratio"], 2),
+                    "conflicts": r.get("conflict_count", 0),
+                }
+                for r in high_conflict
+            ],
+            "low_trust_scenarios": [
+                {"id": r["id"], "trust": r.get("trust_level")} for r in low_trust
+            ],
+            "audit_failure_scenarios": [
+                {"id": r["id"], "audit": r.get("claim_audit")} for r in audit_failures
+            ],
+            "ef_fallback_scenarios": [
+                {"id": r["id"]} for r in successful if r.get("ef_fallback")
+            ],
+            "failed_scenarios": [
+                {"id": r["id"], "error": r.get("error")} for r in failed
+            ],
         },
     }
 
 
 async def main():
     parser = argparse.ArgumentParser(description="50-scenario quality eval")
-    parser.add_argument("--count", type=int, default=50, help="Number of scenarios to run")
+    parser.add_argument(
+        "--count", type=int, default=50, help="Number of scenarios to run"
+    )
     parser.add_argument("--concurrency", type=int, default=2, help="Parallel scenarios")
-    parser.add_argument("--timeout", type=int, default=300, help="Per-scenario timeout (seconds)")
+    parser.add_argument(
+        "--timeout", type=int, default=300, help="Per-scenario timeout (seconds)"
+    )
     parser.add_argument("--output", default=None, help="Output file path")
-    parser.add_argument("--scenarios", default="scripts/eval_100_scenarios.json", help="Scenario file")
+    parser.add_argument(
+        "--scenarios", default="scripts/eval_100_scenarios.json", help="Scenario file"
+    )
     args = parser.parse_args()
 
     # Load scenarios
     with open(args.scenarios) as f:
         scenarios = json.load(f)
-    scenarios = scenarios[:args.count]
-    print(f"Running {len(scenarios)} scenarios (concurrency={args.concurrency}, timeout={args.timeout}s)")
+    scenarios = scenarios[: args.count]
+    print(
+        f"Running {len(scenarios)} scenarios (concurrency={args.concurrency}, timeout={args.timeout}s)"
+    )
 
     # Verify backend is up
     async with httpx.AsyncClient() as check:
         try:
             r = await check.get(f"{API_BASE}/health", timeout=5)
             health = r.json()
-            print(f"Backend: {health.get('status')} | Sources: {health.get('curated_sources', '?')} | Chunks: {health.get('curated_chunks', '?')}")
+            print(
+                f"Backend: {health.get('status')} | Sources: {health.get('curated_sources', '?')} | Chunks: {health.get('curated_chunks', '?')}"
+            )
         except Exception as e:
             print(f"ERROR: Backend not reachable at {API_BASE}: {e}")
             sys.exit(1)
@@ -327,18 +379,19 @@ async def main():
         async with semaphore:
             return await run_scenario(client, sid, text, timeout=args.timeout)
 
-    async with httpx.AsyncClient(timeout=httpx.Timeout(args.timeout + 30, connect=10)) as client:
-        tasks = [
-            run_with_semaphore(client, s["id"], s["scenario"])
-            for s in scenarios
-        ]
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(args.timeout + 30, connect=10)
+    ) as client:
+        tasks = [run_with_semaphore(client, s["id"], s["scenario"]) for s in scenarios]
 
         for i, coro in enumerate(asyncio.as_completed(tasks)):
             result = await coro
             results.append(result)
             status = "OK" if "error" not in result else f"FAIL: {result['error'][:50]}"
             latency = result.get("latency_ms", 0)
-            print(f"  [{i+1}/{len(scenarios)}] {result['id']}: {status} ({latency}ms)")
+            print(
+                f"  [{i + 1}/{len(scenarios)}] {result['id']}: {status} ({latency}ms)"
+            )
 
     # Analyze
     analysis = analyze_results(results)
@@ -364,9 +417,9 @@ async def main():
         json.dump(output, f, indent=2, default=str)
 
     # Print summary
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"QUALITY EVAL REPORT — {len(scenarios)} scenarios")
-    print(f"{'='*60}")
+    print(f"{'=' * 60}")
     print(json.dumps(analysis, indent=2, default=str))
     print(f"\nFull results saved to: {output_path}")
 

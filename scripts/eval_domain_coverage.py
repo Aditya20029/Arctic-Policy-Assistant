@@ -20,10 +20,12 @@ import time
 from datetime import datetime
 
 import httpx
-import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from scripts.quality_scorer import score_deterministic, full_quality_score, score_with_llm
+from scripts.quality_scorer import (
+    score_deterministic,
+    score_with_llm,
+)
 
 API_BASE = os.getenv("EVAL_API_BASE", "http://localhost:8000")
 API_KEY = os.getenv("API_KEY", "")
@@ -218,7 +220,14 @@ async def run_scenario(client: httpx.AsyncClient, entry: dict) -> dict:
         result["assessment_count"] = len(assessments)
 
         # Finding labels
-        label_counts = {"LAW": 0, "POLICY": 0, "FACT": 0, "INFERENCE": 0, "GAP": 0, "PREMISE": 0}
+        label_counts = {
+            "LAW": 0,
+            "POLICY": 0,
+            "FACT": 0,
+            "INFERENCE": 0,
+            "GAP": 0,
+            "PREMISE": 0,
+        }
         for f in findings:
             if isinstance(f, str):
                 for label in label_counts:
@@ -264,9 +273,7 @@ async def run_scenario(client: httpx.AsyncClient, entry: dict) -> dict:
 
         # Policy attribution
         attr = data.get("policy_attribution_summary", [])
-        result["attribution"] = {
-            a["country"]: a["attribution_level"] for a in attr
-        }
+        result["attribution"] = {a["country"]: a["attribution_level"] for a in attr}
 
         # Confidence decomposition
         conf = data.get("confidence_decomposition", {})
@@ -335,11 +342,21 @@ def print_domain_report(results: list[dict]):
         tier1_total = ev.get("tier1a", 0) + ev.get("tier1b", 0)
         tier1_pct = (tier1_total / total_chunks * 100) if total_chunks > 0 else 0
         grounding_total = grounding.get("total", 0)
-        grounding_supported = grounding.get("supported", 0) + grounding.get("partial", 0)
-        grounding_rate = (grounding_supported / grounding_total * 100) if grounding_total > 0 else 0
+        grounding_supported = grounding.get("supported", 0) + grounding.get(
+            "partial", 0
+        )
+        grounding_rate = (
+            (grounding_supported / grounding_total * 100) if grounding_total > 0 else 0
+        )
 
-        ef_status = "EF active" if comp.get("ef_active") else (
-            f"EF failed ({comp.get('ef_error', 'unknown')[:40]})" if comp.get("ef_fallback") else "Classic"
+        ef_status = (
+            "EF active"
+            if comp.get("ef_active")
+            else (
+                f"EF failed ({comp.get('ef_error', 'unknown')[:40]})"
+                if comp.get("ef_fallback")
+                else "Classic"
+            )
         )
 
         # Health grade
@@ -357,22 +374,40 @@ def print_domain_report(results: list[dict]):
         if r.get("assessment_count", 0) < 5:
             issues.append("FEW_ASSESSMENTS")
 
-        grade = "A" if len(issues) == 0 else ("B" if len(issues) <= 1 else ("C" if len(issues) <= 2 else "D"))
+        grade = (
+            "A"
+            if len(issues) == 0
+            else ("B" if len(issues) <= 1 else ("C" if len(issues) <= 2 else "D"))
+        )
 
         print(f"\n{'─' * 90}")
-        print(f"  {r['id']}  |  {r['domain']}  |  Grade: {grade}  |  {r.get('latency_s', '?')}s  |  ${r.get('cost_usd', 0):.3f}")
+        print(
+            f"  {r['id']}  |  {r['domain']}  |  Grade: {grade}  |  {r.get('latency_s', '?')}s  |  ${r.get('cost_usd', 0):.3f}"
+        )
         print(f"  Q{r['query_num']}: {r['scenario']}")
         print(f"  Countries: {r.get('countries_analyzed', [])}")
         print()
-        print(f"  EVIDENCE:      {total_chunks} chunks, {ev.get('unique_sources', 0)} sources | T1A={ev.get('tier1a', 0)} T1B={ev.get('tier1b', 0)} T2={ev.get('tier2', 0)} T3={ev.get('tier3', 0)} | Tier1 density: {tier1_pct:.0f}%")
-        print(f"  RETRIEVAL:     Curated={ret.get('curated_chunks', 0)} ({ret.get('curated_sources', 0)} src) | Web={ret.get('web_chunks', 0)} ({ret.get('web_sources', 0)} src) | Re-search: {ret.get('re_search', False)} (score={ret.get('re_search_score', 0)})")
+        print(
+            f"  EVIDENCE:      {total_chunks} chunks, {ev.get('unique_sources', 0)} sources | T1A={ev.get('tier1a', 0)} T1B={ev.get('tier1b', 0)} T2={ev.get('tier2', 0)} T3={ev.get('tier3', 0)} | Tier1 density: {tier1_pct:.0f}%"
+        )
+        print(
+            f"  RETRIEVAL:     Curated={ret.get('curated_chunks', 0)} ({ret.get('curated_sources', 0)} src) | Web={ret.get('web_chunks', 0)} ({ret.get('web_sources', 0)} src) | Re-search: {ret.get('re_search', False)} (score={ret.get('re_search_score', 0)})"
+        )
         print(f"  COMPOSITION:   {ef_status} | Mode: {comp.get('mode', '?')}")
         print(f"  VERDICTS:      {r.get('assessment_count', 0)} total | {verdicts}")
         print(f"  FINDINGS:      {labels}")
-        print(f"  GROUNDING:     {grounding.get('supported', 0)}S {grounding.get('partial', 0)}P {grounding.get('unrelated', 0)}U / {grounding_total} total ({grounding_rate:.0f}%)")
-        print(f"  LAW PACK:      {law.get('sources', 0)} sources, {law.get('chunks', 0)} chunks | Instruments: {law.get('instruments', [])} | Coverage: {law.get('coverage', 0):.0%}")
-        print(f"  RISK:          {r.get('risk', {}).get('overall', '?')} ({r.get('risk', {}).get('score', 0):.2f}) | Drivers: {r.get('risk', {}).get('top_drivers', [])}")
-        print(f"  TRUST:         {r.get('trust', '?')} | Confidence: {conf.get('composite', 0):.2f} (weakest: {conf.get('weakest', '?')})")
+        print(
+            f"  GROUNDING:     {grounding.get('supported', 0)}S {grounding.get('partial', 0)}P {grounding.get('unrelated', 0)}U / {grounding_total} total ({grounding_rate:.0f}%)"
+        )
+        print(
+            f"  LAW PACK:      {law.get('sources', 0)} sources, {law.get('chunks', 0)} chunks | Instruments: {law.get('instruments', [])} | Coverage: {law.get('coverage', 0):.0%}"
+        )
+        print(
+            f"  RISK:          {r.get('risk', {}).get('overall', '?')} ({r.get('risk', {}).get('score', 0):.2f}) | Drivers: {r.get('risk', {}).get('top_drivers', [])}"
+        )
+        print(
+            f"  TRUST:         {r.get('trust', '?')} | Confidence: {conf.get('composite', 0):.2f} (weakest: {conf.get('weakest', '?')})"
+        )
         print(f"  AUDIT:         {r.get('claim_audit', '?')}")
         print(f"  ATTRIBUTION:   {r.get('attribution', {})}")
         if issues:
@@ -382,24 +417,37 @@ def print_domain_report(results: list[dict]):
         # Quality scores
         q = r.get("quality", {})
         if q:
-            print(f"  QUALITY:       {q.get('overall', 0):.1f}/10 ({q.get('grade', '?')}) | "
-                  f"BLUF={q.get('bluf_discipline', 0):.0f} Grnd={q.get('evidence_grounding', 0):.0f} "
-                  f"Law={q.get('legal_precision', 0):.0f} Attr={q.get('balanced_attribution', 0):.0f} "
-                  f"Labels={q.get('finding_label_mix', 0):.0f} Risk={q.get('risk_coherence', 0):.0f} "
-                  f"Struct={q.get('structural_completeness', 0):.0f} Audit={q.get('claim_audit_health', 0):.0f}")
+            print(
+                f"  QUALITY:       {q.get('overall', 0):.1f}/10 ({q.get('grade', '?')}) | "
+                f"BLUF={q.get('bluf_discipline', 0):.0f} Grnd={q.get('evidence_grounding', 0):.0f} "
+                f"Law={q.get('legal_precision', 0):.0f} Attr={q.get('balanced_attribution', 0):.0f} "
+                f"Labels={q.get('finding_label_mix', 0):.0f} Risk={q.get('risk_coherence', 0):.0f} "
+                f"Struct={q.get('structural_completeness', 0):.0f} Audit={q.get('claim_audit_health', 0):.0f}"
+            )
             # Show problem dimensions
             problem_dims = []
             for dim_name, dim_key in [
-                ("BLUF", "bluf_discipline"), ("Grounding", "evidence_grounding"),
-                ("Legal", "legal_precision"), ("Attribution", "balanced_attribution"),
-                ("Labels", "finding_label_mix"), ("Risk", "risk_coherence"),
-                ("Structure", "structural_completeness"), ("Audit", "claim_audit_health"),
+                ("BLUF", "bluf_discipline"),
+                ("Grounding", "evidence_grounding"),
+                ("Legal", "legal_precision"),
+                ("Attribution", "balanced_attribution"),
+                ("Labels", "finding_label_mix"),
+                ("Risk", "risk_coherence"),
+                ("Structure", "structural_completeness"),
+                ("Audit", "claim_audit_health"),
             ]:
                 val = q.get(dim_key, 10)
-                note = q.get(dim_key.replace("_discipline", "_notes").replace("_precision", "_notes")
-                             .replace("_attribution", "_notes").replace("_mix", "_notes")
-                             .replace("_coherence", "_notes").replace("_completeness", "_notes")
-                             .replace("_health", "_notes").replace("evidence_grounding", "grounding_notes"), "")
+                note = q.get(
+                    dim_key.replace("_discipline", "_notes")
+                    .replace("_precision", "_notes")
+                    .replace("_attribution", "_notes")
+                    .replace("_mix", "_notes")
+                    .replace("_coherence", "_notes")
+                    .replace("_completeness", "_notes")
+                    .replace("_health", "_notes")
+                    .replace("evidence_grounding", "grounding_notes"),
+                    "",
+                )
                 if val < 5 and note and note != "OK":
                     problem_dims.append(f"{dim_name}: {note}")
             if problem_dims:
@@ -409,7 +457,9 @@ def print_domain_report(results: list[dict]):
     print(f"\n{'=' * 90}")
     print("SUMMARY TABLE")
     print(f"{'=' * 90}")
-    print(f"{'Domain':<25} {'Qual':>5} {'Grade':>5} {'Chunks':>6} {'T1':>4} {'EF':>8} {'Ground%':>8} {'Trust':>8} {'Issues'}")
+    print(
+        f"{'Domain':<25} {'Qual':>5} {'Grade':>5} {'Chunks':>6} {'T1':>4} {'EF':>8} {'Ground%':>8} {'Trust':>8} {'Issues'}"
+    )
     print(f"{'─' * 100}")
     for r in successful:
         ev = r.get("evidence", {})
@@ -431,11 +481,17 @@ def print_domain_report(results: list[dict]):
         if gt > 0 and gs / gt < 0.5:
             issues.append("WEAK_GND")
 
-        grade = "A" if len(issues) == 0 else ("B" if len(issues) <= 1 else ("C" if len(issues) <= 2 else "D"))
+        grade = (
+            "A"
+            if len(issues) == 0
+            else ("B" if len(issues) <= 1 else ("C" if len(issues) <= 2 else "D"))
+        )
         q = r.get("quality", {})
         qual = f"{q.get('overall', 0):.1f}" if q else "N/A"
 
-        print(f"{r['domain']:<25} {qual:>5} {grade:>5} {ev.get('total_chunks', 0):>6} {tier1:>4} {ef:>8} {gr:>8} {r.get('trust', '?'):>8}  {', '.join(issues) if issues else 'OK'}")
+        print(
+            f"{r['domain']:<25} {qual:>5} {grade:>5} {ev.get('total_chunks', 0):>6} {tier1:>4} {ef:>8} {gr:>8} {r.get('trust', '?'):>8}  {', '.join(issues) if issues else 'OK'}"
+        )
 
     # Corpus gap analysis
     print(f"\n{'=' * 90}")
@@ -455,13 +511,19 @@ def print_domain_report(results: list[dict]):
 
         domain = r["domain"]
         if total < 20 or tier1 < 2:
-            needs_corpus.append(f"  {domain}: {total} chunks, {tier1} tier-1 → INGEST more sources")
+            needs_corpus.append(
+                f"  {domain}: {total} chunks, {tier1} tier-1 → INGEST more sources"
+            )
         elif comp.get("ef_fallback"):
-            needs_code.append(f"  {domain}: EF failed ({comp.get('ef_error', '')[:50]}) → FIX synthesis")
+            needs_code.append(
+                f"  {domain}: EF failed ({comp.get('ef_error', '')[:50]}) → FIX synthesis"
+            )
         elif gt > 0 and gs / gt < 0.5:
             needs_code.append(f"  {domain}: grounding {gs}/{gt} → IMPROVE composition")
         else:
-            ok_domains.append(f"  {domain}: OK ({total} chunks, {tier1} T1, grounding {gs}/{gt})")
+            ok_domains.append(
+                f"  {domain}: OK ({total} chunks, {tier1} T1, grounding {gs}/{gt})"
+            )
 
     if needs_corpus:
         print("\nNEEDS CORPUS EXPANSION (ingest documents):")
@@ -477,15 +539,23 @@ def print_domain_report(results: list[dict]):
             print(line)
 
     total_cost = sum(r.get("cost_usd", 0) for r in successful)
-    avg_latency = sum(r.get("latency_s", 0) for r in successful) / max(1, len(successful))
+    avg_latency = sum(r.get("latency_s", 0) for r in successful) / max(
+        1, len(successful)
+    )
     print(f"\nTotal cost: ${total_cost:.3f} | Avg latency: {avg_latency:.0f}s")
 
 
 async def main():
     parser = argparse.ArgumentParser(description="Domain coverage evaluation")
     parser.add_argument("--output", default="eval_runs/domain_coverage.json")
-    parser.add_argument("--concurrency", type=int, default=2, help="Max parallel queries")
-    parser.add_argument("--llm-judge", action="store_true", help="Run LLM-as-judge scoring (JAG + DAPSE)")
+    parser.add_argument(
+        "--concurrency", type=int, default=2, help="Max parallel queries"
+    )
+    parser.add_argument(
+        "--llm-judge",
+        action="store_true",
+        help="Run LLM-as-judge scoring (JAG + DAPSE)",
+    )
     args = parser.parse_args()
 
     os.makedirs(os.path.dirname(args.output), exist_ok=True)
@@ -540,7 +610,9 @@ async def main():
         if not openai_key:
             print("\nWARNING: OPENAI_API_KEY not set, skipping LLM judge")
         else:
-            print(f"\nRunning LLM judges (JAG + DAPSE) on {len([r for r in results if 'error' not in r])} results...")
+            print(
+                f"\nRunning LLM judges (JAG + DAPSE) on {len([r for r in results if 'error' not in r])} results..."
+            )
             for r in results:
                 if "error" in r:
                     continue
@@ -558,8 +630,14 @@ async def main():
             # Save updated results with LLM scores
             with open(args.output, "w") as f:
                 json.dump(
-                    {"timestamp": datetime.now().isoformat(), "query_count": len(DOMAIN_QUERIES), "results": results},
-                    f, indent=2, default=str,
+                    {
+                        "timestamp": datetime.now().isoformat(),
+                        "query_count": len(DOMAIN_QUERIES),
+                        "results": results,
+                    },
+                    f,
+                    indent=2,
+                    default=str,
                 )
 
     # Print report

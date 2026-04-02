@@ -34,7 +34,12 @@ from app.llm.client import (
 )
 from app.evidence import EvidencePack, Chunk
 from app.text_utils import sanitize_chunk, safe_truncate, sanitize_evidence_text
-from app.config import RERANK_PROVIDER, COHERE_API_KEY
+from app.config import (
+    DEDUP_SIMILARITY_THRESHOLD as _DEDUP_SIMILARITY_THRESHOLD,
+    DEDUP_TEXT_CAP as _DEDUP_TEXT_CAP,
+    RERANK_PROVIDER,
+    COHERE_API_KEY,
+)
 
 log = logging.getLogger(__name__)
 
@@ -271,9 +276,6 @@ def _jaccard_similarity(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b)
 
 
-from app.config import DEDUP_SIMILARITY_THRESHOLD as _DEDUP_SIMILARITY_THRESHOLD, DEDUP_TEXT_CAP as _DEDUP_TEXT_CAP
-
-
 def _deduplicate_chunks(
     chunks: list[Chunk],
     similarity_threshold: float = _DEDUP_SIMILARITY_THRESHOLD,
@@ -376,7 +378,7 @@ def _enforce_entity_diversity(
                 continue
             if len(a) <= 3:
                 # Short alias: require word boundaries
-                if re.search(r'\b' + re.escape(a) + r'\b', text_lower):
+                if re.search(r"\b" + re.escape(a) + r"\b", text_lower):
                     return True
             else:
                 if a in text_lower:
@@ -602,6 +604,7 @@ async def rerank_chunks(
     - Near-duplicate detection: deduplicates before LLM to save tokens
     """
     import time as _time
+
     _rerank_t0 = _time.time()
 
     if len(pack.chunks) < min_chunks_to_rerank:
@@ -792,7 +795,9 @@ async def rerank_chunks(
                 )
             else:
                 # Not enough pass threshold — keep top N by score instead of all
-                top_by_score = sorted(indexed, key=lambda x: score_map.get(x[0], 0.0), reverse=True)
+                top_by_score = sorted(
+                    indexed, key=lambda x: score_map.get(x[0], 0.0), reverse=True
+                )
                 reranked = [c for _, c in top_by_score[:min_chunks_to_rerank]]
                 log.info(
                     "reranker: only %d/%d above threshold=%.2f, keeping top %d by score",
@@ -955,6 +960,8 @@ async def rerank_chunks(
         if _rerank_ms > _SLOW_RERANK_MS:
             log.warning(
                 "SLOW RERANK: %dms (threshold %dms) chunks=%d provider=%s",
-                _rerank_ms, _SLOW_RERANK_MS, len(pack.chunks),
+                _rerank_ms,
+                _SLOW_RERANK_MS,
+                len(pack.chunks),
                 query_type or "unknown",
             )

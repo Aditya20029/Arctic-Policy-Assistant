@@ -20,11 +20,16 @@ _FOCUSED_OBJECTIVE_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
         "fisheries protection zone",
         re.compile(r"\bfisheries protection zone\b|\bfpz\b", re.IGNORECASE),
     ),
-    ("svalbard treaty", re.compile(r"\bsvalbard treaty\b|\bspitsbergen treaty\b", re.IGNORECASE)),
+    (
+        "svalbard treaty",
+        re.compile(r"\bsvalbard treaty\b|\bspitsbergen treaty\b", re.IGNORECASE),
+    ),
     ("svalbard", re.compile(r"\bsvalbard\b|\bspitsbergen\b", re.IGNORECASE)),
     (
         "fisheries quota vessel",
-        re.compile(r"\b(fisheries|fishing|quota|quotas|catch|vessel|trawler)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(fisheries|fishing|quota|quotas|catch|vessel|trawler)\b", re.IGNORECASE
+        ),
     ),
     (
         "detention boarding inspection",
@@ -35,7 +40,9 @@ _FOCUSED_OBJECTIVE_PATTERNS: tuple[tuple[str, re.Pattern], ...] = (
     ),
     (
         "jurisdiction enforcement coast guard",
-        re.compile(r"\b(jurisdiction|authority|enforcement|coast guard)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(jurisdiction|authority|enforcement|coast guard)\b", re.IGNORECASE
+        ),
     ),
     (
         "consular diplomatic flag state",
@@ -676,13 +683,18 @@ def _score_objective_against_query(
         if pattern.search(focused_query) and pattern.search(haystack):
             score += 3
 
-    if "coast guard" in haystack_lower and "jurisdiction enforcement coast guard" in query_lower:
+    if (
+        "coast guard" in haystack_lower
+        and "jurisdiction enforcement coast guard" in query_lower
+    ):
         score += 3
     if "fisher" in haystack_lower and "fisheries quota vessel" in query_lower:
         score += 3
-    if ("detain" in haystack_lower or "board" in haystack_lower or "inspect" in haystack_lower) and (
-        "detention boarding inspection" in query_lower
-    ):
+    if (
+        "detain" in haystack_lower
+        or "board" in haystack_lower
+        or "inspect" in haystack_lower
+    ) and ("detention boarding inspection" in query_lower):
         score += 2
 
     # Down-rank objective families that are often topically adjacent but not
@@ -691,13 +703,17 @@ def _score_objective_against_query(
         "consular" in haystack_lower or "diplomatic" in haystack_lower
     ):
         score -= 1
-    if "sami" not in query_lower and "sámi" not in query_lower and (
-        "sámi" in haystack_lower
-        or "sami" in haystack_lower
-        or "sámediggi" in haystack_lower
-        or "samediggi" in haystack_lower
-        or "reindeer" in haystack_lower
-        or "indigenous" in haystack_lower
+    if (
+        "sami" not in query_lower
+        and "sámi" not in query_lower
+        and (
+            "sámi" in haystack_lower
+            or "sami" in haystack_lower
+            or "sámediggi" in haystack_lower
+            or "samediggi" in haystack_lower
+            or "reindeer" in haystack_lower
+            or "indigenous" in haystack_lower
+        )
     ):
         score -= 5
     if "barents" not in query_lower and "barents" in haystack_lower:
@@ -902,6 +918,7 @@ def retrieve_objectives(
 
         # ── Reciprocal Rank Fusion (RRF) ──
         from app.config import RRF_K
+
         rrf_scores: Dict[str, float] = {}
         obj_data: Dict[str, Any] = {}
 

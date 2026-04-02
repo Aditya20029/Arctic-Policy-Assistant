@@ -14,8 +14,13 @@ log = logging.getLogger(__name__)
 
 # Patterns indicating non-content chunks
 _METADATA_PATTERNS = [
-    re.compile(r"^(log\s*in|sign\s*in|email\s*address|password|subscribe|cookie)", re.I),
-    re.compile(r"^(table of contents|contents|index|bibliography|references cited)\s*$", re.I | re.M),
+    re.compile(
+        r"^(log\s*in|sign\s*in|email\s*address|password|subscribe|cookie)", re.I
+    ),
+    re.compile(
+        r"^(table of contents|contents|index|bibliography|references cited)\s*$",
+        re.I | re.M,
+    ),
     re.compile(r"^(skip to|jump to|navigate to|menu|breadcrumb)", re.I),
     re.compile(r"(accept\s*cookies|privacy\s*policy|terms\s*of\s*(use|service))", re.I),
     re.compile(r"^\d+\.\s*\.\.\.\s*\d+\s*$", re.M),  # TOC page numbers: "1. ... 3"
@@ -90,6 +95,10 @@ def filter_chunks(chunks: list, min_quality: bool = True) -> tuple[list, int]:
             filtered.append(chunk)
 
     if removed > 0:
-        log.info("Chunk quality filter: removed %d/%d chunks", removed, removed + len(filtered))
+        log.info(
+            "Chunk quality filter: removed %d/%d chunks",
+            removed,
+            removed + len(filtered),
+        )
 
     return filtered, removed

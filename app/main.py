@@ -9,10 +9,9 @@ from contextlib import asynccontextmanager
 
 
 from langfuse import observe
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from prometheus_client import make_asgi_app as _make_metrics_app
 
@@ -20,7 +19,6 @@ from app.metrics import init_build_info
 
 from app.config import (
     OPENAI_API_KEY,
-    EXA_API_KEY,
     CURATED_DB_PATH,
     OPS_DB_PATH,
     ANSWER_MODEL,
@@ -43,6 +41,7 @@ from app.config import (
     LANGFUSE_SECRET_KEY,
     LANGFUSE_BASE_URL,
     LANGFUSE_ENABLED,
+    MAX_PROVENANCE_CITATIONS,
 )
 from app.evidence import (
     EvidencePack,
@@ -54,7 +53,7 @@ from app.evidence import (
 )
 from app.retrievers.curated_sqlite import curated_retrieve
 from app.retrievers.query_pipeline import build_retrieval_plan
-from app.retrievers.web_search import web_evidence, get_web_api_key, get_provider_name
+from app.retrievers.web_search import web_evidence, get_web_api_key
 from app.retrievers.web_rrf import fuse_web_rrf, BranchResult
 from app.retrievers.reranker import rerank_chunks
 from app.llm.openai_answer import generate_answer
@@ -67,29 +66,35 @@ from app.guardrails.validators import (
 )
 from app.llm.cost_tracker import reset_tracker
 from app.audit import log_run, build_metrics_json
-import app.response_cache as response_cache
-from app.citation_utils import render_citation_details, lint_grounding, _CITATION_PATTERN
+from app.citation_utils import (
+    render_citation_details,
+    lint_grounding,
+)
+from app.main_shared import (
+    _record_latency,
+    _request_id_var,
+    _rate_counters,
+    _rate_lock,
+)
+from app.routers import (
+    feedback,
+    health,
+    history,
+    annotations,
+    webhooks,
+    admin,
+    calibration,
+    scenarios,
+    export,
+    objectives,
+)
+from app.middleware import prometheus_metrics_middleware, auth_and_rate_limit
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
     format="%(asctime)s %(levelname)s %(message)s",
 )
 logger = logging.getLogger(__name__)
-
-from app.config import MAX_PROVENANCE_CITATIONS
-
-# ── Shared state (extracted to main_shared to avoid circular imports) ──
-from app.main_shared import (
-    _latency_buffer,
-    _latency_lock,
-    _record_latency,
-    _request_id_var,
-    _rate_counters,
-    _rate_lock,
-)
-
-# ── Router modules ──
-from app.routers import feedback, health, history, annotations, webhooks, admin, calibration, scenarios, export, objectives
 
 
 # ── Lifespan (must be defined before FastAPI() constructor) ──
@@ -186,7 +191,6 @@ async def lifespan(app):
     # ── Background FAISS index warmup (non-blocking) ──
     # Loading 224K embeddings from SQLite takes ~25-30s. Do it in a background
     # thread so the first /chat request doesn't timeout waiting for the index.
-    import threading
 
     def _warmup_faiss():
         try:
@@ -287,8 +291,6 @@ app.include_router(objectives.router)
 
 
 # ── Middleware (extracted to app/middleware.py) ──
-from app.middleware import prometheus_metrics_middleware, auth_and_rate_limit
-
 app.middleware("http")(prometheus_metrics_middleware)
 app.middleware("http")(auth_and_rate_limit)
 
@@ -375,8 +377,16 @@ async def _chat_inner(req: ChatRequest, t_start: float):
             )
 
             # Legal queries need more budget for treaty text retrieval + enrichment
-            _chat_query_type = plan.constraints.get("query_type") if plan and hasattr(plan, "constraints") else None
-            _chat_budget = CHAT_EXA_BUDGET + 2 if _chat_query_type == "legal_provision" else CHAT_EXA_BUDGET
+            _chat_query_type = (
+                plan.constraints.get("query_type")
+                if plan and hasattr(plan, "constraints")
+                else None
+            )
+            _chat_budget = (
+                CHAT_EXA_BUDGET + 2
+                if _chat_query_type == "legal_provision"
+                else CHAT_EXA_BUDGET
+            )
             exa_call_budget.set(_chat_budget)
             exa_circuit_open.set(False)
             _consecutive_429s.set(0)
@@ -511,7 +521,10 @@ async def _chat_inner(req: ChatRequest, t_start: float):
             curated_density = _tier1_density(curated_pack)
             merged_density = _tier1_density(merged)
             dilution = curated_density - merged_density
-            if curated_density >= WEB_DILUTION_MIN_CURATED_DENSITY and dilution > WEB_DILUTION_MAX_DROP:
+            if (
+                curated_density >= WEB_DILUTION_MIN_CURATED_DENSITY
+                and dilution > WEB_DILUTION_MAX_DROP
+            ):
                 logger.info(
                     "  ├ Web: suppressed (tier-1 density %.2f→%.2f, dilution %.2f)",
                     curated_density,
@@ -531,6 +544,7 @@ async def _chat_inner(req: ChatRequest, t_start: float):
     # ── Chunk quality filter — remove metadata, TOCs, garbled text ──
     try:
         from app.analysis.chunk_quality import filter_chunks
+
         pack.chunks, _quality_removed = filter_chunks(pack.chunks)
         if _quality_removed:
             pack.diagnostics["chunk_quality_removed"] = _quality_removed
@@ -544,15 +558,21 @@ async def _chat_inner(req: ChatRequest, t_start: float):
             len(pack.chunks),
         )
         try:
-            from app.retrievers.exa_web import exa_call_budget, exa_circuit_open, _consecutive_429s
+            from app.retrievers.exa_web import (
+                exa_call_budget,
+                exa_circuit_open,
+                _consecutive_429s,
+            )
 
             exa_call_budget.set(CHAT_EXA_BUDGET)
             exa_circuit_open.set(False)
             _consecutive_429s.set(0)
 
             from app.retrievers.chat_query_builder import build_chat_queries
+
             _fb_query_type, _fb_queries, _fb_recency = build_chat_queries(
-                question, country_filter=req.country_filter,
+                question,
+                country_filter=req.country_filter,
             )
             if _fb_queries:
                 _fb_pack = await asyncio.wait_for(
@@ -675,7 +695,12 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                         )
                         raw = extract_response_text(resp)
                         return _json.loads(raw)
-                    except (asyncio.TimeoutError, RuntimeError, OSError, json.JSONDecodeError) as e:
+                    except (
+                        asyncio.TimeoutError,
+                        RuntimeError,
+                        OSError,
+                        json.JSONDecodeError,
+                    ) as e:
                         logger.warning(f"  ├ Conflict sniff failed: {e}")
                         return {"conflict_detected": False, "conflicts": []}
 
@@ -772,7 +797,9 @@ async def _chat_inner(req: ChatRequest, t_start: float):
     # ── Policy attribution gate (evidence quality signal) ──
     _chat_policy_attribution = {}
     try:
-        from app.guardrails.policy_attribution_gate import evaluate_policy_attribution_batch
+        from app.guardrails.policy_attribution_gate import (
+            evaluate_policy_attribution_batch,
+        )
 
         # Extract countries from the question or retrieval plan
         _chat_countries = []
@@ -780,6 +807,7 @@ async def _chat_inner(req: ChatRequest, t_start: float):
             _chat_countries = list(plan.constraints.get("actors") or [])
         if not _chat_countries:
             from app.retrievers.country_normalization import extract_countries
+
             _chat_countries = extract_countries(question)
 
         if _chat_countries:
@@ -823,7 +851,11 @@ async def _chat_inner(req: ChatRequest, t_start: float):
         # Build policy attribution results from our gate
         _pa_for_conf = {}
         if _chat_policy_attribution:
-            from app.guardrails.policy_attribution_gate import PolicyAttributionLevel, PolicyAttributionResult
+            from app.guardrails.policy_attribution_gate import (
+                PolicyAttributionLevel,
+                PolicyAttributionResult,
+            )
+
             for c, info in _chat_policy_attribution.items():
                 try:
                     _pa_for_conf[c] = PolicyAttributionResult(
@@ -924,17 +956,23 @@ async def _chat_inner(req: ChatRequest, t_start: float):
         and draft.get("citations")
         and len(draft.get("citations", [])) >= 2
         and len(draft.get("answer", "")) >= 200
-        and not any(m in draft.get("answer", "").lower()[:100] for m in _REFUSAL_MARKERS)
+        and not any(
+            m in draft.get("answer", "").lower()[:100] for m in _REFUSAL_MARKERS
+        )
     ):
         logger.info(
             "  ├ Partial answer recovery: LLM wrote %d-char answer with %d citations "
             "but said insufficient — upgrading to 'partial'",
-            len(draft["answer"]), len(draft["citations"]),
+            len(draft["answer"]),
+            len(draft["citations"]),
         )
         draft["status"] = "partial"
         # Prepend caveat so user knows this is a partial answer
         _original_answer = draft["answer"]
-        if "does not" in _original_answer[:200].lower() or "not address" in _original_answer[:200].lower():
+        if (
+            "does not" in _original_answer[:200].lower()
+            or "not address" in _original_answer[:200].lower()
+        ):
             # LLM already stated the limitation — don't double-caveat
             pass
         else:
@@ -973,14 +1011,19 @@ async def _chat_inner(req: ChatRequest, t_start: float):
     # ── Comparison balance check ──
     _comparison_balance = None
     _query_type_for_balance = pack.diagnostics.get("query_type")
-    if _query_type_for_balance == "comparison" and draft.get("status") in ("ok", "partial"):
+    if _query_type_for_balance == "comparison" and draft.get("status") in (
+        "ok",
+        "partial",
+    ):
         try:
             from app.analysis.comparison_balance import check_comparison_balance
             from app.retrievers.country_normalization import extract_countries
+
             _entities = extract_countries(question)
             if len(_entities) >= 2:
                 _comparison_balance = check_comparison_balance(
-                    draft.get("answer", ""), _entities,
+                    draft.get("answer", ""),
+                    _entities,
                 )
                 if not _comparison_balance["balanced"]:
                     logger.info(
@@ -1147,7 +1190,12 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                         logger.info(
                             f"  ├ Evidence rescue verify: ok={verdict.get('ok')}"
                         )
-                    except (asyncio.TimeoutError, RuntimeError, OSError, ValueError) as e:
+                    except (
+                        asyncio.TimeoutError,
+                        RuntimeError,
+                        OSError,
+                        ValueError,
+                    ) as e:
                         logger.warning(f"  ├ Evidence rescue re-answer failed: {e}")
             except (asyncio.TimeoutError, RuntimeError, OSError, sqlite3.Error) as e:
                 logger.warning(f"  ├ Evidence rescue retrieval failed: {e}")
@@ -1192,7 +1240,12 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                     verify_answer(OPENAI_API_KEY, VERIFY_MODEL, draft, pack),
                     timeout=VERIFY_TIMEOUT_S,
                 )
-            except (asyncio.TimeoutError, RuntimeError, OSError, json.JSONDecodeError) as e:
+            except (
+                asyncio.TimeoutError,
+                RuntimeError,
+                OSError,
+                json.JSONDecodeError,
+            ) as e:
                 # Fail closed: keep verdict from before escalation (which had
                 # ok=False + HIGH severity issues).  Forcing ok=True here would
                 # serve an unverified escalated answer — wrong for legal analysis.
@@ -1266,9 +1319,13 @@ async def _chat_inner(req: ChatRequest, t_start: float):
     # Build preliminary reasoning trace for audit persistence
     _audit_reasoning = []
     if draft.get("_reasoning"):
-        _audit_reasoning.append({"stage": "Answer Generation", "thoughts": list(draft["_reasoning"])})
+        _audit_reasoning.append(
+            {"stage": "Answer Generation", "thoughts": list(draft["_reasoning"])}
+        )
     if verdict.get("_reasoning"):
-        _audit_reasoning.append({"stage": "Verification", "thoughts": list(verdict["_reasoning"])})
+        _audit_reasoning.append(
+            {"stage": "Verification", "thoughts": list(verdict["_reasoning"])}
+        )
 
     await asyncio.to_thread(
         log_run,

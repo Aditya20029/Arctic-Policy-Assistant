@@ -67,7 +67,7 @@ async def submit_feedback(req: FeedbackRequest):
             req.rating,
             req.comment,
         )
-    except (sqlite3.Error, OSError) as e:
+    except (sqlite3.Error, OSError):
         logger.exception("Feedback save failed")
         raise HTTPException(500, "Failed to save feedback. Please try again.")
 
@@ -147,13 +147,17 @@ async def feedback_source_quality():
         for sid, ratings in source_ratings.items():
             avg = sum(ratings) / len(ratings)
             low_count = sum(1 for r in ratings if r <= 2)
-            sources.append({
-                "source_id": sid,
-                "avg_rating": round(avg, 2),
-                "total_appearances": len(ratings),
-                "low_rated_count": low_count,
-                "low_rated_pct": round(low_count / len(ratings), 2) if ratings else 0,
-            })
+            sources.append(
+                {
+                    "source_id": sid,
+                    "avg_rating": round(avg, 2),
+                    "total_appearances": len(ratings),
+                    "low_rated_count": low_count,
+                    "low_rated_pct": round(low_count / len(ratings), 2)
+                    if ratings
+                    else 0,
+                }
+            )
         sources.sort(key=lambda s: s["avg_rating"])
         return sources, len(rows)
 

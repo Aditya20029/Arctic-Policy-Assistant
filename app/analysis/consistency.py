@@ -37,9 +37,9 @@ def fingerprint_response(response: dict) -> dict:
     risk = response.get("risk", {})
 
     # Countries
-    countries = sorted(set(
-        a.get("country", "") for a in assessments if a.get("country")
-    ))
+    countries = sorted(
+        set(a.get("country", "") for a in assessments if a.get("country"))
+    )
 
     # Verdict distribution
     verdict_counts: dict[str, int] = {}
@@ -64,9 +64,7 @@ def fingerprint_response(response: dict) -> dict:
     decision = risk.get("decision", "unknown")
 
     # Top drivers
-    top_drivers = [
-        d.get("name", "") for d in risk.get("top_drivers", [])
-    ]
+    top_drivers = [d.get("name", "") for d in risk.get("top_drivers", [])]
 
     # Build fingerprint dict (deterministic)
     fp_data = {

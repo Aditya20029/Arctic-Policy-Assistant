@@ -16,10 +16,25 @@ router = APIRouter(tags=["objectives"])
 
 
 class CustomObjective(BaseModel):
-    country: str = Field(..., min_length=1, max_length=100, description="Country this objective belongs to")
-    agency: str = Field("Custom", max_length=200, description="Agency or institution (default: 'Custom')")
-    objective: str = Field(..., min_length=10, max_length=2000, description="The policy objective text")
-    source_note: str = Field("", max_length=500, description="Optional note about where this objective comes from")
+    country: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+        description="Country this objective belongs to",
+    )
+    agency: str = Field(
+        "Custom",
+        max_length=200,
+        description="Agency or institution (default: 'Custom')",
+    )
+    objective: str = Field(
+        ..., min_length=10, max_length=2000, description="The policy objective text"
+    )
+    source_note: str = Field(
+        "",
+        max_length=500,
+        description="Optional note about where this objective comes from",
+    )
 
 
 class CustomObjectiveResponse(BaseModel):
@@ -56,7 +71,12 @@ async def add_custom_objective(req: CustomObjective):
         con = get_connection(CURATED_DB_PATH)
         cur = con.execute(
             "INSERT INTO objectives(country, agency, objective, source_id) VALUES(?, ?, ?, ?)",
-            (country, req.agency or "Custom", req.objective, f"custom_{int(time.time())}"),
+            (
+                country,
+                req.agency or "Custom",
+                req.objective,
+                f"custom_{int(time.time())}",
+            ),
         )
         con.commit()
         return cur.lastrowid
@@ -67,7 +87,12 @@ async def add_custom_objective(req: CustomObjective):
         log.error("Failed to insert custom objective: %s", e)
         raise HTTPException(500, "Failed to save objective.")
 
-    log.info("Custom objective added: country=%s agency=%s id=%d", country, req.agency, row_id)
+    log.info(
+        "Custom objective added: country=%s agency=%s id=%d",
+        country,
+        req.agency,
+        row_id,
+    )
 
     return {
         "status": "ok",

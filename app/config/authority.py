@@ -36,18 +36,36 @@ def weight_for_sub_tier(sub_tier: str) -> float:
 # Distinguishes binding international law from soft law, domestic policy, and commentary.
 # Critical for JAG officers who need to know if a source creates legal obligations.
 
-_BINDING_LAW_DOC_TYPES = frozenset({
-    "treaty_text", "statute_regulation", "convention", "protocol",
-    "executive_order", "regulation",
-})
-_SOFT_LAW_DOC_TYPES = frozenset({
-    "declaration", "resolution", "communique", "guidelines",
-    "official_policy_strategy", "doctrine_manual", "guidance_memo",
-})
-_DOMESTIC_POLICY_DOC_TYPES = frozenset({
-    "national_strategy", "white_paper", "presidential_directive",
-    "agency_report", "budget_document",
-})
+_BINDING_LAW_DOC_TYPES = frozenset(
+    {
+        "treaty_text",
+        "statute_regulation",
+        "convention",
+        "protocol",
+        "executive_order",
+        "regulation",
+    }
+)
+_SOFT_LAW_DOC_TYPES = frozenset(
+    {
+        "declaration",
+        "resolution",
+        "communique",
+        "guidelines",
+        "official_policy_strategy",
+        "doctrine_manual",
+        "guidance_memo",
+    }
+)
+_DOMESTIC_POLICY_DOC_TYPES = frozenset(
+    {
+        "national_strategy",
+        "white_paper",
+        "presidential_directive",
+        "agency_report",
+        "budget_document",
+    }
+)
 
 
 def classify_binding_status(doc_type: str | None, instrument: str | None = None) -> str:
@@ -65,7 +83,9 @@ def classify_binding_status(doc_type: str | None, instrument: str | None = None)
     inst = (instrument or "").lower().strip()
 
     # Check instrument field for treaty indicators
-    if inst and any(kw in inst for kw in ("unclos", "treaty", "convention", "protocol", "agreement")):
+    if inst and any(
+        kw in inst for kw in ("unclos", "treaty", "convention", "protocol", "agreement")
+    ):
         return "binding_international"
 
     if dt in _BINDING_LAW_DOC_TYPES:

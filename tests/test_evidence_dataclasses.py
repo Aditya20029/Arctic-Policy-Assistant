@@ -171,7 +171,10 @@ class TestValidateAssertion:
             assertion_text="apples bananas cherries dragonfruit elderberry",
             assertion_mode="near_paraphrase",
             evidence_spans=[
-                {"text": "zebras yaks wolves vultures unicorns", "authority_sub_tier": "1A"}
+                {
+                    "text": "zebras yaks wolves vultures unicorns",
+                    "authority_sub_tier": "1A",
+                }
             ],
             best_authority_sub_tier="1A",
             authority_mix={"1A": 1},

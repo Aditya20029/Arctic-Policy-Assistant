@@ -106,7 +106,13 @@ class ConfidenceDecomposition:
         }
         dims = [
             {"dimension": d, "score": round(getattr(self, d), 3), "label": _LABELS[d]}
-            for d in ("retrieval", "attribution", "temporal", "diversity", "legal_anchor")
+            for d in (
+                "retrieval",
+                "attribution",
+                "temporal",
+                "diversity",
+                "legal_anchor",
+            )
         ]
         dims.sort(key=lambda x: x["score"])
         return dims

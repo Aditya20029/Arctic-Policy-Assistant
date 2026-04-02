@@ -442,7 +442,9 @@ class TestScenarioTwoPhaseFlow:
         self, client: httpx.AsyncClient, auth_headers
     ):
         """Full 2-phase flow: parse returns session_id, confirm uses it."""
-        with patch("app.routers.scenarios.parse_scenario", new_callable=AsyncMock) as mock_parse:
+        with patch(
+            "app.routers.scenarios.parse_scenario", new_callable=AsyncMock
+        ) as mock_parse:
             mock_parse.return_value = self._MOCK_PARSE_RESULT
 
             # Phase 1: Parse
@@ -488,9 +490,12 @@ class TestScenarioTwoPhaseFlow:
                 assert result.get("status") in ("pending", "running")
                 # Poll for result (mock pipeline returns immediately)
                 import asyncio
+
                 for _ in range(20):
                     await asyncio.sleep(0.2)
-                    poll = await client.get(f"/scenario/jobs/{job_id}/result", headers=auth_headers)
+                    poll = await client.get(
+                        f"/scenario/jobs/{job_id}/result", headers=auth_headers
+                    )
                     if poll.status_code == 200:
                         result = poll.json()
                         break
@@ -535,7 +540,9 @@ class TestScenarioTwoPhaseFlow:
         self, client: httpx.AsyncClient, auth_headers
     ):
         """Session can only be used once — second confirm should fail."""
-        with patch("app.routers.scenarios.parse_scenario", new_callable=AsyncMock) as mock_parse:
+        with patch(
+            "app.routers.scenarios.parse_scenario", new_callable=AsyncMock
+        ) as mock_parse:
             mock_parse.return_value = self._MOCK_PARSE_RESULT
 
             resp = await client.post(

@@ -87,21 +87,26 @@ _LEGAL_ANCHORS: list[tuple[re.Pattern, list[str]]] = [
         ["MARPOL", "Arctic Council", "environmental protection", "Paris Agreement"],
     ),
     (
-        re.compile(
-            r"\b(svalbard|spitsbergen|spitzbergen)\b", re.I
-        ),
-        ["Svalbard Treaty", "Spitsbergen Treaty", "1920 Treaty", "equal enjoyment", "fisheries protection zone"],
+        re.compile(r"\b(svalbard|spitsbergen|spitzbergen)\b", re.I),
+        [
+            "Svalbard Treaty",
+            "Spitsbergen Treaty",
+            "1920 Treaty",
+            "equal enjoyment",
+            "fisheries protection zone",
+        ],
     ),
     (
-        re.compile(
-            r"\b(northwest passage|NWP)\b", re.I
-        ),
-        ["Northwest Passage", "Canada internal waters", "Arctic strait", "transit passage"],
+        re.compile(r"\b(northwest passage|NWP)\b", re.I),
+        [
+            "Northwest Passage",
+            "Canada internal waters",
+            "Arctic strait",
+            "transit passage",
+        ],
     ),
     (
-        re.compile(
-            r"\b(treaty|convention|agreement|protocol)\b", re.I
-        ),
+        re.compile(r"\b(treaty|convention|agreement|protocol)\b", re.I),
         ["treaty text", "article", "provision", "obligation"],
     ),
 ]
@@ -1144,9 +1149,19 @@ def _extract_constraints_fallback(query: str) -> dict:
 
 
 _ORGANIZATIONS = {
-    "nato", "arctic council", "imo", "un", "united nations", "eu", "european union",
-    "clcs", "commission on the limits", "isa", "international seabed authority",
+    "nato",
+    "arctic council",
+    "imo",
+    "un",
+    "united nations",
+    "eu",
+    "european union",
+    "clcs",
+    "commission on the limits",
+    "isa",
+    "international seabed authority",
 }
+
 
 # ── HyDE drift detection ──
 def _check_hyde_drift(
@@ -1193,7 +1208,9 @@ def _check_hyde_drift(
     # Extract organizations from query and HyDE
     query_orgs = {org for org in _ORGANIZATIONS if org in query.lower()}
     hyde_orgs = {org for org in _ORGANIZATIONS if org in hyde_doc.lower()}
-    new_orgs = hyde_orgs - query_orgs - query_instruments  # Don't double-count instruments
+    new_orgs = (
+        hyde_orgs - query_orgs - query_instruments
+    )  # Don't double-count instruments
 
     # Check for NEW entities/instruments in HyDE not in query
     new_actors = hyde_actors - all_query_actors
@@ -1343,7 +1360,7 @@ _DOC_TYPE_PREFERENCE: dict[str, list[str]] = {
 }
 
 # RRF constant for floor calculations (must match curated_retrieve)
-from app.config import RRF_K as _RRF_K
+
 _OP_BOOST_QUERY_TYPES = frozenset({"legal_provision", "factual"})
 
 # ── Freshness-aware scoring ──
@@ -1650,6 +1667,7 @@ def _row_to_chunk_data(r, cid: str) -> dict:
     Handles both sqlite3.Row objects (no .get()) and plain dicts.
     Uses _safe_get to gracefully handle missing columns in older DBs.
     """
+
     def _safe(key, default=None):
         try:
             v = r[key]
@@ -1761,7 +1779,8 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
     if _llm_inst and _regex_inst and _llm_inst != _regex_inst:
         log.info(
             "constraint_merge: LLM instrument=%s vs regex=%s — preferring regex",
-            _llm_inst, _regex_inst,
+            _llm_inst,
+            _regex_inst,
         )
         _merged_instrument = _regex_inst
     else:

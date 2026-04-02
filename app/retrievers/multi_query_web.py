@@ -79,9 +79,19 @@ _DOMAIN_QUERY_RULES: list[dict] = [
         ],
     },
     {
-        "keywords": ["sanctions", "transshipment", "cargo", "port", "embargo",
-                     "reflag", "flag of convenience", "export control", "dual-use",
-                     "trade restriction", "economic pressure"],
+        "keywords": [
+            "sanctions",
+            "transshipment",
+            "cargo",
+            "port",
+            "embargo",
+            "reflag",
+            "flag of convenience",
+            "export control",
+            "dual-use",
+            "trade restriction",
+            "economic pressure",
+        ],
         "queries": [
             "Russia sanctions enforcement Arctic shipping transshipment",
             "port state control sanctions compliance Norway",

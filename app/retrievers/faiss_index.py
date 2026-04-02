@@ -18,9 +18,9 @@ from collections import defaultdict
 import faiss
 import numpy as np
 
-log = logging.getLogger(__name__)
-
 from app.config import EMBED_DIM, FAISS_NPROBE
+
+log = logging.getLogger(__name__)
 
 
 def _blob_to_array(blob: bytes) -> np.ndarray:
@@ -55,7 +55,9 @@ _SELECTOR_CACHE_MAX = 64
 
 
 _IVF_THRESHOLD = 5000  # Use IVF index when vector count exceeds this
-_DISK_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data")
+_DISK_CACHE_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "data"
+)
 
 
 def _disk_cache_paths(db_path: str, emb_count: int) -> tuple[str, str, str]:
@@ -82,9 +84,16 @@ def _try_load_from_disk(db_path: str, emb_count: int):
         if os.path.exists(srcmap_path):
             with open(srcmap_path) as f:
                 raw = json.load(f)
-            src_map = {sid: np.array(positions, dtype=np.int64) for sid, positions in raw.items()}
+            src_map = {
+                sid: np.array(positions, dtype=np.int64)
+                for sid, positions in raw.items()
+            }
         elapsed = time.time() - t0
-        log.info("FAISS disk cache HIT: loaded %d vectors in %.1fs (vs 25-30s rebuild)", index.ntotal, elapsed)
+        log.info(
+            "FAISS disk cache HIT: loaded %d vectors in %.1fs (vs 25-30s rebuild)",
+            index.ntotal,
+            elapsed,
+        )
         return index, chunk_ids, src_map
     except (OSError, RuntimeError, json.JSONDecodeError, ValueError) as e:
         log.warning("FAISS disk cache corrupted, will rebuild: %s", e)
@@ -97,7 +106,13 @@ def _try_load_from_disk(db_path: str, emb_count: int):
         return None
 
 
-def _save_to_disk(db_path: str, emb_count: int, index, chunk_ids: list[str], src_map: dict[str, np.ndarray]):
+def _save_to_disk(
+    db_path: str,
+    emb_count: int,
+    index,
+    chunk_ids: list[str],
+    src_map: dict[str, np.ndarray],
+):
     """Persist FAISS index + metadata to disk for fast reload."""
     try:
         os.makedirs(_DISK_CACHE_DIR, exist_ok=True)
@@ -105,7 +120,9 @@ def _save_to_disk(db_path: str, emb_count: int, index, chunk_ids: list[str], src
         faiss.write_index(index, idx_path)
         with open(ids_path, "w") as f:
             json.dump(chunk_ids, f)
-        serializable_map = {sid: positions.tolist() for sid, positions in src_map.items()}
+        serializable_map = {
+            sid: positions.tolist() for sid, positions in src_map.items()
+        }
         with open(srcmap_path, "w") as f:
             json.dump(serializable_map, f)
         log.info("FAISS disk cache saved: %s (%d vectors)", idx_path, index.ntotal)
@@ -121,7 +138,12 @@ def _load_faiss_index(
     Uses IndexIVFFlat for large datasets (>5000 vectors) for ~10x faster search,
     and IndexFlatIP for smaller datasets where brute-force is fast enough.
     """
-    global _faiss_index, _faiss_chunk_ids, _faiss_cache_key, _source_to_vector_ids, _selector_cache
+    global \
+        _faiss_index, \
+        _faiss_chunk_ids, \
+        _faiss_cache_key, \
+        _source_to_vector_ids, \
+        _selector_cache
 
     # Always acquire lock to prevent TOCTOU race on cache key check
     with _faiss_lock:
@@ -164,7 +186,12 @@ def _load_faiss_index(
 
         # Disk cache path: load serialized index (~1-2s vs 25-30s rebuild)
         # Skip disk cache for test/temp databases (pytest uses tmp_path)
-        _skip_disk = "/tmp" in db_path or "pytest" in db_path or not os.path.isabs(db_path) or db_path.startswith("/private/")
+        _skip_disk = (
+            "/tmp" in db_path
+            or "pytest" in db_path
+            or not os.path.isabs(db_path)
+            or db_path.startswith("/private/")
+        )
         disk_result = None if _skip_disk else _try_load_from_disk(db_path, emb_count)
         if disk_result is not None:
             _faiss_index, _faiss_chunk_ids, _source_to_vector_ids = disk_result

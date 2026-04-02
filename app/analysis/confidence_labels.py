@@ -82,9 +82,18 @@ def _compute_freshness(
         return "Aging"  # no temporal data → conservative default
 
     _LEGAL_DOC_TYPES = {
-        "treaty_text", "statute_regulation", "treaty", "convention",
-        "regulation", "statute", "executive_order", "declaration",
-        "agreement", "protocol", "resolution", "law",
+        "treaty_text",
+        "statute_regulation",
+        "treaty",
+        "convention",
+        "regulation",
+        "statute",
+        "executive_order",
+        "declaration",
+        "agreement",
+        "protocol",
+        "resolution",
+        "law",
         "official_policy_strategy",
     }
 
@@ -164,7 +173,9 @@ def confidence_drivers(
 
     # Freshness: real signal from cited source dates
     # Legal instruments are always fresh — their authority doesn't expire
-    freshness = _compute_freshness(citations, source_dates, source_doc_types=source_doc_types)
+    freshness = _compute_freshness(
+        citations, source_dates, source_doc_types=source_doc_types
+    )
 
     # Build tooltip
     parts = []
@@ -200,7 +211,10 @@ def confidence_drivers(
             tier = source_tiers.get(sid, 99)
             doc_type = (source_doc_types or {}).get(sid, "")
             if tier <= 1 and doc_type in (
-                "treaty_text", "statute_regulation", "convention", "protocol",
+                "treaty_text",
+                "statute_regulation",
+                "convention",
+                "protocol",
             ):
                 _has_legal_backing = True
                 break

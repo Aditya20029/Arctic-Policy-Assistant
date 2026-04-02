@@ -16,7 +16,11 @@ from typing import Any
 
 from langfuse.openai import AsyncOpenAI
 
-from app.config import OPENAI_API_KEY
+from app.config import (
+    OPENAI_API_KEY,
+    CB_FAILURE_THRESHOLD as _CB_THRESHOLD,
+    CB_RESET_TIMEOUT_S as _CB_COOLDOWN_S,
+)
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +32,6 @@ _client_lock = threading.Lock()
 # ── Circuit breaker for LLM failures ──
 # After N consecutive failures, short-circuit new calls for a cooldown period
 # to avoid hammering a degraded API and burning timeout budget.
-from app.config import CB_FAILURE_THRESHOLD as _CB_THRESHOLD, CB_RESET_TIMEOUT_S as _CB_COOLDOWN_S
 
 
 @dataclass

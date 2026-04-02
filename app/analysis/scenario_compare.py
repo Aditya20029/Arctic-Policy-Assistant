@@ -37,14 +37,22 @@ def compare_scenarios(result_a: dict, result_b: dict) -> dict:
         "score_a": risk_a.get("overall_score", 0),
         "score_b": risk_b.get("overall_score", 0),
         "score_delta": round(
-            (risk_b.get("overall_score", 0) or 0) - (risk_a.get("overall_score", 0) or 0), 3
+            (risk_b.get("overall_score", 0) or 0)
+            - (risk_a.get("overall_score", 0) or 0),
+            3,
         ),
         "risk_changed": risk_a.get("overall") != risk_b.get("overall"),
     }
 
     # Per-dimension risk deltas
-    dims_a = {d.get("name", d.get("dimension", "")): d.get("score", 0) for d in risk_a.get("dimensions", [])}
-    dims_b = {d.get("name", d.get("dimension", "")): d.get("score", 0) for d in risk_b.get("dimensions", [])}
+    dims_a = {
+        d.get("name", d.get("dimension", "")): d.get("score", 0)
+        for d in risk_a.get("dimensions", [])
+    }
+    dims_b = {
+        d.get("name", d.get("dimension", "")): d.get("score", 0)
+        for d in risk_b.get("dimensions", [])
+    }
     all_dims = sorted(set(dims_a.keys()) | set(dims_b.keys()))
 
     diff["risk"]["dimensions"] = [
@@ -104,8 +112,14 @@ def compare_scenarios(result_a: dict, result_b: dict) -> dict:
     }
 
     # ── Legal authorities comparison ──
-    auths_a = {a.get("authority", ""): a for a in result_a.get("authorities_and_constraints", []) or []}
-    auths_b = {a.get("authority", ""): a for a in result_b.get("authorities_and_constraints", []) or []}
+    auths_a = {
+        a.get("authority", ""): a
+        for a in result_a.get("authorities_and_constraints", []) or []
+    }
+    auths_b = {
+        a.get("authority", ""): a
+        for a in result_b.get("authorities_and_constraints", []) or []
+    }
 
     diff["authorities"] = {
         "only_in_a": sorted(set(auths_a.keys()) - set(auths_b.keys())),
@@ -121,14 +135,24 @@ def compare_scenarios(result_a: dict, result_b: dict) -> dict:
             f"(delta: {diff['risk']['score_delta']:+.1%})"
         )
     if diff["findings"]["only_in_b"]:
-        divergences.append(f"{len(diff['findings']['only_in_b'])} new finding(s) in scenario B")
+        divergences.append(
+            f"{len(diff['findings']['only_in_b'])} new finding(s) in scenario B"
+        )
     if diff["findings"]["only_in_a"]:
-        divergences.append(f"{len(diff['findings']['only_in_a'])} finding(s) removed in scenario B")
+        divergences.append(
+            f"{len(diff['findings']['only_in_a'])} finding(s) removed in scenario B"
+        )
     if diff["countries"]["only_in_b"]:
-        divergences.append(f"New countries in B: {', '.join(diff['countries']['only_in_b'])}")
+        divergences.append(
+            f"New countries in B: {', '.join(diff['countries']['only_in_b'])}"
+        )
     if diff["authorities"]["only_in_b"]:
-        divergences.append(f"New legal authorities in B: {len(diff['authorities']['only_in_b'])}")
+        divergences.append(
+            f"New legal authorities in B: {len(diff['authorities']['only_in_b'])}"
+        )
 
-    diff["key_divergences"] = divergences if divergences else ["No significant divergences detected."]
+    diff["key_divergences"] = (
+        divergences if divergences else ["No significant divergences detected."]
+    )
 
     return diff

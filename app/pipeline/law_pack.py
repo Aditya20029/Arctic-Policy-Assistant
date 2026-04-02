@@ -176,7 +176,9 @@ def _match_count(text: str, candidates: list[str] | set[str]) -> int:
     haystack = _norm(text)
     if not haystack:
         return 0
-    return sum(1 for candidate in candidates if candidate and _norm(candidate) in haystack)
+    return sum(
+        1 for candidate in candidates if candidate and _norm(candidate) in haystack
+    )
 
 
 def _instrument_variants(instrument: str) -> set[str]:
@@ -207,7 +209,9 @@ def _reference_match_count(text: str, references: list[str]) -> int:
     return hits
 
 
-def _source_relevance(meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan") -> tuple[int, int, int]:
+def _source_relevance(
+    meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan"
+) -> tuple[int, int, int]:
     """Score whether a legal source is relevant to the legal-anchor plan."""
     source_blob = " ".join(
         [
@@ -249,7 +253,9 @@ def _source_relevance(meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan
     return instrument_hits, reference_hits, query_hits
 
 
-def _is_relevant_law_source(meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan") -> bool:
+def _is_relevant_law_source(
+    meta: dict, chunk_rows: list[dict], plan: "LegalAnchorPlan"
+) -> bool:
     instrument_hits, reference_hits, query_hits = _source_relevance(
         meta,
         chunk_rows,
@@ -591,7 +597,8 @@ def augment_pack_with_law_retrieval(
                 "tier": "curated",
                 "authority_tier": row.get("authority_tier"),
                 "instrument": row.get("instrument"),
-                "source_perspective": row.get("source_perspective") or "official_primary",
+                "source_perspective": row.get("source_perspective")
+                or "official_primary",
                 "country": row.get("country"),
                 "doc_type": row.get("doc_type"),
                 "policy_expression_type": row.get("policy_expression_type"),
@@ -605,7 +612,8 @@ def augment_pack_with_law_retrieval(
                     title=row.get("title") or "",
                     canonical_url=row.get("canonical_url") or "",
                     tier="curated",
-                    source_perspective=row.get("source_perspective") or "official_primary",
+                    source_perspective=row.get("source_perspective")
+                    or "official_primary",
                     source_country=row.get("country"),
                     policy_expression_type=row.get("policy_expression_type"),
                     authority_sub_tier=derive_authority_sub_tier(
@@ -689,8 +697,7 @@ def validate_law_citations(
         # that ARE legal authority but aren't named "UNCLOS" etc.
         _LEGAL_DOC_TYPES = {"treaty_text", "legal_instrument", "statute_regulation"}
         is_legal_instrument = any(
-            _source_doc_types.get(sid, "") in _LEGAL_DOC_TYPES
-            for sid in cited_ids
+            _source_doc_types.get(sid, "") in _LEGAL_DOC_TYPES for sid in cited_ids
         )
         if in_pack or is_legal_instrument:
             law_findings_in_pack += 1

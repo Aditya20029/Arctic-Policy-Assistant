@@ -68,9 +68,7 @@ def compute_coverage_map(db_path: str) -> dict:
             by_tier[tier] = row["cnt"]
 
         # Thin countries (< 10 sources)
-        thin_countries = [
-            c for c, stats in by_country.items() if stats["sources"] < 10
-        ]
+        thin_countries = [c for c, stats in by_country.items() if stats["sources"] < 10]
 
         # Freshness
         sources_last_year = con.execute(

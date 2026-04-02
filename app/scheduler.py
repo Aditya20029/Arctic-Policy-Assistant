@@ -55,7 +55,11 @@ def _run_rss_ingest():
                 lines = result.stdout.strip().split("\n")
                 log.info("  └ %s", lines[-1] if lines else "done")
         else:
-            log.warning("RSS ingestion failed (exit %d): %s", result.returncode, result.stderr[:500])
+            log.warning(
+                "RSS ingestion failed (exit %d): %s",
+                result.returncode,
+                result.stderr[:500],
+            )
     except subprocess.TimeoutExpired:
         log.warning("RSS ingestion timed out after 300s")
     except Exception as e:
@@ -134,11 +138,13 @@ def get_scheduler_status() -> dict:
 
     jobs = []
     for job in _scheduler.get_jobs():
-        jobs.append({
-            "id": job.id,
-            "name": job.name,
-            "next_run": str(job.next_run_time) if job.next_run_time else None,
-        })
+        jobs.append(
+            {
+                "id": job.id,
+                "name": job.name,
+                "next_run": str(job.next_run_time) if job.next_run_time else None,
+            }
+        )
 
     return {
         "enabled": True,

@@ -86,7 +86,6 @@ from app.checkpoint import (
 )
 from app.audit import log_run, build_metrics_json
 from app.job_manager import PipelineCancelled
-import app.response_cache as response_cache
 from app.pipeline.enforcement import (
     build_authority_maps,
     run_enforcement_gates,
@@ -273,10 +272,16 @@ def _inject_source_ids_into_findings(
     if not kf:
         return 0
 
-    ranked_sources = sorted(
-        pack_sources,
-        key=lambda s: source_meta_by_id.get(s.source_id, {}).get("authority_tier", 3),
-    ) if pack_sources else []
+    ranked_sources = (
+        sorted(
+            pack_sources,
+            key=lambda s: source_meta_by_id.get(s.source_id, {}).get(
+                "authority_tier", 3
+            ),
+        )
+        if pack_sources
+        else []
+    )
 
     injected = 0
     for i, finding in enumerate(kf):
@@ -298,7 +303,10 @@ def _inject_source_ids_into_findings(
             continue
 
         best_sid = select_best_law_source_id(
-            finding, sids, source_meta_by_id, pack_sources,
+            finding,
+            sids,
+            source_meta_by_id,
+            pack_sources,
         )
         if best_sid:
             cleaned = _EMPTY_BRACKET_RE.sub("", finding).rstrip()
@@ -306,7 +314,9 @@ def _inject_source_ids_into_findings(
             injected += 1
 
     if injected:
-        logger.info("  ├ Source-ID injection (%s): added %d citation(s)", label, injected)
+        logger.info(
+            "  ├ Source-ID injection (%s): added %d citation(s)", label, injected
+        )
     return injected
 
 
@@ -351,19 +361,31 @@ def inject_law_source_ids(
             finding_sources[idx] = sids
 
         total += _inject_source_ids_into_findings(
-            report, finding_sources, pack.sources, source_meta_by_id, "ef-bundle",
+            report,
+            finding_sources,
+            pack.sources,
+            source_meta_by_id,
+            "ef-bundle",
         )
 
     # Pass 2: Classic/fallback — no bundle, use pack sources
     if not evidence_bundle and pack.sources:
         total += _inject_source_ids_into_findings(
-            report, None, pack.sources, source_meta_by_id, "fallback",
+            report,
+            None,
+            pack.sources,
+            source_meta_by_id,
+            "fallback",
         )
 
     # Pass 3: Safety net — catch anything still uncited
     if pack.sources:
         total += _inject_source_ids_into_findings(
-            report, None, pack.sources, source_meta_by_id, "safety-net",
+            report,
+            None,
+            pack.sources,
+            source_meta_by_id,
+            "safety-net",
         )
 
     return total
@@ -467,7 +489,7 @@ def _apply_summary_repair(
                 "  ├ Summary repair: appended %d hint(s) for missing facts",
                 len(repair_hints),
             )
-    except (ValueError, KeyError, TypeError) as e:
+    except (ValueError, KeyError, TypeError):
         logger.exception("  ├ Summary validation failed (non-fatal)")
 
 
@@ -844,6 +866,7 @@ async def run_scenario_pipeline(
     # ── Request tracing ──
     try:
         from app.main_shared import _request_id_var
+
         _trace_id = _request_id_var.get("")
     except (ImportError, LookupError):
         _trace_id = run_id  # Fallback to run_id
@@ -889,6 +912,7 @@ async def run_scenario_pipeline(
     # ── Scenario coverage check (thin-country warning) ──
     try:
         from app.analysis.coverage_map import check_scenario_coverage
+
         _coverage = check_scenario_coverage(str(CURATED_DB_PATH), countries)
         pack.diagnostics["scenario_coverage"] = _coverage
         if _coverage.get("thin_countries"):
@@ -902,10 +926,13 @@ async def run_scenario_pipeline(
     # ── Chunk quality filter — remove metadata, TOCs, garbled text ──
     try:
         from app.analysis.chunk_quality import filter_chunks
+
         pack.chunks, _quality_removed = filter_chunks(pack.chunks)
         if _quality_removed:
             pack.diagnostics["chunk_quality_removed"] = _quality_removed
-            logger.info("  ├ Chunk quality: removed %d low-quality chunks", _quality_removed)
+            logger.info(
+                "  ├ Chunk quality: removed %d low-quality chunks", _quality_removed
+            )
     except Exception as e:
         logger.debug("Chunk quality filter failed (non-fatal): %s", e)
 
@@ -960,7 +987,6 @@ async def run_scenario_pipeline(
 
                     async def _sniff_conflicts():
                         try:
-
                             client = get_openai_client(OPENAI_API_KEY)
                             user_msg = (
                                 f"CURATED EVIDENCE (authoritative baseline):\n{sniff_input['curated_text']}\n\n"
@@ -991,17 +1017,26 @@ async def run_scenario_pipeline(
                                 )
                             )
                             return json.loads(extract_response_text(resp))
-                        except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError, json.JSONDecodeError, ValueError) as e:
+                        except (
+                            asyncio.TimeoutError,
+                            RuntimeError,
+                            OSError,
+                            ConnectionError,
+                            json.JSONDecodeError,
+                            ValueError,
+                        ):
                             logger.exception("  ├ Conflict sniff failed")
                             return {"conflict_detected": False, "conflicts": []}
 
                     conflict_sniff_task = asyncio.create_task(
-                        asyncio.wait_for(_sniff_conflicts(), timeout=CONFLICT_SNIFF_TIMEOUT_S)
+                        asyncio.wait_for(
+                            _sniff_conflicts(), timeout=CONFLICT_SNIFF_TIMEOUT_S
+                        )
                     )
                     logger.info(
                         f"  ├ Tier overlap detected: {tier_overlap.get('overlap_topics', [])[:3]} — sniffing conflicts"
                     )
-        except (ValueError, KeyError, TypeError) as e:
+        except (ValueError, KeyError, TypeError):
             logger.exception("  ├ Tier overlap detection failed")
 
     # ── Stage 1: Rerank ──
@@ -1045,7 +1080,7 @@ async def run_scenario_pipeline(
             timeout=RERANKER_TIMEOUT_S,
         )
         reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
-    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as e:
+    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError):
         logger.exception("  ├ Reranker failed/timed out — using original order")
 
     # Collect conflict sniff result (launched in parallel with reranker)
@@ -1057,7 +1092,7 @@ async def run_scenario_pipeline(
                 logger.info(
                     f"  ├ Conflict detected: {len(conflict_result.get('conflicts', []))} curated-vs-web contradictions"
                 )
-        except (asyncio.TimeoutError, asyncio.CancelledError, RuntimeError) as e:
+        except (asyncio.TimeoutError, asyncio.CancelledError, RuntimeError):
             logger.exception("  ├ Conflict sniff timed out")
             pack.diagnostics["conflict_sniff"] = {
                 "conflict_detected": False,
@@ -1168,7 +1203,12 @@ async def run_scenario_pipeline(
                         ),
                         timeout=EVAL_TIMEOUT_S,
                     )
-                except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as e:
+                except (
+                    asyncio.TimeoutError,
+                    RuntimeError,
+                    OSError,
+                    ConnectionError,
+                ) as e:
                     logger.info(
                         f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}"
                     )
@@ -1243,7 +1283,9 @@ async def run_scenario_pipeline(
         _country_eval_counts: dict[str, dict] = {}
         for a in all_assessments:
             c = a.get("country", "?")
-            _country_eval_counts.setdefault(c, {"total": 0, "relevant": 0, "not_relevant": 0, "filtered": 0})
+            _country_eval_counts.setdefault(
+                c, {"total": 0, "relevant": 0, "not_relevant": 0, "filtered": 0}
+            )
             _country_eval_counts[c]["total"] += 1
             if a["verdict"] == "NOT_RELEVANT":
                 _country_eval_counts[c]["not_relevant"] += 1
@@ -1290,7 +1332,10 @@ async def run_scenario_pipeline(
             logger.info(
                 "  ├ Assessment floor: %s has %d relevant assessments (min %d) — "
                 "adding %d INSUFFICIENT_EVIDENCE placeholder(s)",
-                c, _assessed_countries.get(c, 0), _MIN_ASSESSMENTS_PER_COUNTRY, _deficit,
+                c,
+                _assessed_countries.get(c, 0),
+                _MIN_ASSESSMENTS_PER_COUNTRY,
+                _deficit,
             )
             for _i in range(_deficit):
                 _placeholder = {
@@ -1307,9 +1352,13 @@ async def run_scenario_pipeline(
                     "_floor_placeholder": True,
                     "confidence_label": "Low",
                     "confidence_drivers": {
-                        "label": "Low", "strength": "Weak", "authority": False,
-                        "agreement": "Low", "freshness": "Aging", "coverage": False,
-                        "tooltip": f"No specific {c} objectives evaluated — placeholder for bilateral coverage."
+                        "label": "Low",
+                        "strength": "Weak",
+                        "authority": False,
+                        "agreement": "Low",
+                        "freshness": "Aging",
+                        "coverage": False,
+                        "tooltip": f"No specific {c} objectives evaluated — placeholder for bilateral coverage.",
                     },
                 }
                 relevant_assessments.append(_placeholder)
@@ -1371,6 +1420,7 @@ async def run_scenario_pipeline(
     _min_candidates = RESEARCH_MIN_CANDIDATES if re_search_score < 0.45 else 1
     # Check Exa budget — re-search is useless without API calls
     from app.retrievers.exa_web import exa_call_budget as _exa_budget_var
+
     _exa_budget_remaining = _exa_budget_var.get()
     if (
         use_web
@@ -1515,9 +1565,21 @@ async def run_scenario_pipeline(
     # ── Runtime source classification guard ──
     # Analytical papers (think tanks, academic) cannot inherit official_primary
     # or legal_instrument doc_type from ingestion errors.
-    _ANALYTICAL_DOMAINS = {"belfercenter.org", "csis.org", "rand.org", "carnegie",
-        "chathamhouse.org", "cfr.org", "iiss.org", "sipri.org", "rusi.org",
-        "asil.org", "thearcticinstitute.org", "brookings.edu", "wilsoncenter.org"}
+    _ANALYTICAL_DOMAINS = {
+        "belfercenter.org",
+        "csis.org",
+        "rand.org",
+        "carnegie",
+        "chathamhouse.org",
+        "cfr.org",
+        "iiss.org",
+        "sipri.org",
+        "rusi.org",
+        "asil.org",
+        "thearcticinstitute.org",
+        "brookings.edu",
+        "wilsoncenter.org",
+    }
     _guard_fixes = 0
     for _sid, _meta in _source_meta_by_id.items():
         _url = _meta.get("canonical_url", "")
@@ -1526,11 +1588,18 @@ async def run_scenario_pipeline(
                 _meta["source_perspective"] = "analytical_secondary"
                 _meta["authority_tier"] = 3
                 _guard_fixes += 1
-            if _meta.get("doc_type") in ("statute_regulation", "treaty_text", "legal_instrument"):
+            if _meta.get("doc_type") in (
+                "statute_regulation",
+                "treaty_text",
+                "legal_instrument",
+            ):
                 _meta["doc_type"] = "analysis_report"
                 _guard_fixes += 1
     if _guard_fixes:
-        logger.info("  ├ Source classification guard: corrected %d analytical sources", _guard_fixes)
+        logger.info(
+            "  ├ Source classification guard: corrected %d analytical sources",
+            _guard_fixes,
+        )
 
     # ── Legal-authority lane: extract binding law from evidence ──
     from app.pipeline.law_pack import (
@@ -1629,21 +1698,36 @@ async def run_scenario_pipeline(
         for _country, _viols in violations_by_country.items():
             # Determine the other country for country_b
             _other_countries = [c for c in countries if c != _country]
-            _country_b = _other_countries[0] if _other_countries else "International Community"
+            _country_b = (
+                _other_countries[0] if _other_countries else "International Community"
+            )
             for _v in _viols[:3]:
-                _obj_text = sanitize_chunk(
-                    _v.get("objective_text", "policy objective")
-                )
+                _obj_text = sanitize_chunk(_v.get("objective_text", "policy objective"))
                 # Determine contradiction type from objective text
                 _obj_lower = _obj_text.lower()
                 _contradiction = (
                     "jurisdictional_dispute"
-                    if any(kw in _obj_lower for kw in ("jurisdiction", "zone", "eez", "continental shelf", "territorial", "waters", "boundary"))
+                    if any(
+                        kw in _obj_lower
+                        for kw in (
+                            "jurisdiction",
+                            "zone",
+                            "eez",
+                            "continental shelf",
+                            "territorial",
+                            "waters",
+                            "boundary",
+                        )
+                    )
                     else "sovereignty_dispute"
                 )
                 # Build a readable description truncated to 150 chars
                 _desc_raw = f"{_country} policy conflicts with {_country_b} regarding {_obj_text}"
-                _description = _desc_raw[:150].rsplit(" ", 1)[0] if len(_desc_raw) > 150 else _desc_raw
+                _description = (
+                    _desc_raw[:150].rsplit(" ", 1)[0]
+                    if len(_desc_raw) > 150
+                    else _desc_raw
+                )
                 structured_conflicts.append(
                     CrossCountryConflict(
                         country_a=_country,
@@ -1653,9 +1737,7 @@ async def run_scenario_pipeline(
                         severity="medium",
                         citations=_v.get("citations", [])[:3],
                         evidence_balance="asymmetric",
-                        conflict_confidence=max(
-                            _v.get("confidence", 0.5) * 0.8, 0.3
-                        ),
+                        conflict_confidence=max(_v.get("confidence", 0.5) * 0.8, 0.3),
                         conflict_confidence_label="Tentative",
                         evidence_explanation=(
                             f"Synthesized from verdict-level CONFLICT ({_contradiction}); "
@@ -1690,12 +1772,15 @@ async def run_scenario_pipeline(
 
     try:
         stakeholders = await stakeholders_task
-    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as e:
+    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError):
         logger.exception("Stakeholders retrieval failed")
         stakeholders = {"allies": [], "opponents": []}
 
     # ── Phase 1.3: Policy Attribution Gate ──
-    from app.guardrails.policy_attribution_gate import evaluate_policy_attribution_batch, build_policy_attribution_summary
+    from app.guardrails.policy_attribution_gate import (
+        evaluate_policy_attribution_batch,
+        build_policy_attribution_summary,
+    )
 
     policy_attribution_results = evaluate_policy_attribution_batch(
         countries, pack.sources
@@ -1899,8 +1984,10 @@ async def run_scenario_pipeline(
                 f"{len(bundle.gap_topics)} gaps in {bundle.diagnostics.get('synthesis_time_s', 0):.1f}s"
             )
             return bundle
-        except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as e:
-            logger.exception("  ├ Evidence synthesis failed — falling back to classic path")
+        except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError):
+            logger.exception(
+                "  ├ Evidence synthesis failed — falling back to classic path"
+            )
             return None
 
     def _check_bundle_sufficiency(bundle) -> tuple[bool, str | None]:
@@ -1959,10 +2046,18 @@ async def run_scenario_pipeline(
                     evidence_pack=pack if ef_bundle is not None else None,
                     is_generic_scenario=is_generic_scenario,
                     country_inference_reasoning=country_inference_reasoning,
-                    staleness_notes=_pre_staleness_warnings if _pre_staleness_warnings else None,
+                    staleness_notes=_pre_staleness_warnings
+                    if _pre_staleness_warnings
+                    else None,
                     query_type=pack.diagnostics.get("query_type"),
-                    query_intent=getattr(getattr(query_intent, "intent", None), "value", None),
-                    law_pack_instruments=_law_pack.diagnostics().get("law_instruments_found") if _law_pack else None,
+                    query_intent=getattr(
+                        getattr(query_intent, "intent", None), "value", None
+                    ),
+                    law_pack_instruments=_law_pack.diagnostics().get(
+                        "law_instruments_found"
+                    )
+                    if _law_pack
+                    else None,
                 ),
                 timeout=compose_budget_s,
             )
@@ -1977,7 +2072,7 @@ async def run_scenario_pipeline(
                 stakeholders,
                 actions,
             )
-        except (RuntimeError, OSError, ConnectionError, ValueError) as e:
+        except (RuntimeError, OSError, ConnectionError, ValueError):
             logger.exception("  ├ Report composer failed")
             return _build_fallback_report(
                 scenario_summary,
@@ -2056,8 +2151,12 @@ async def run_scenario_pipeline(
     from app.pipeline.law_pack import validate_law_citations
     from app.llm.report_gates import _downgrade_law_finding
 
-    _source_doc_types = {s.source_id: getattr(s, "doc_type", "") or "" for s in pack.sources}
-    _law_validation = validate_law_citations(report, _law_pack, source_doc_types=_source_doc_types)
+    _source_doc_types = {
+        s.source_id: getattr(s, "doc_type", "") or "" for s in pack.sources
+    }
+    _law_validation = validate_law_citations(
+        report, _law_pack, source_doc_types=_source_doc_types
+    )
     _law_outside = _law_validation.get("law_findings_outside_pack", [])
     if _law_outside and not _law_pack.is_empty():
         # Only enforce when law_pack is non-empty (otherwise there's nothing to cite)
@@ -2106,12 +2205,18 @@ async def run_scenario_pipeline(
             )
 
         # ── Support map rebuild + validation ──
-        from app.llm.report_gates import validate_support_map, repair_bluf, rebuild_support_map_from_evidence_ids
+        from app.llm.report_gates import (
+            validate_support_map,
+            repair_bluf,
+            rebuild_support_map_from_evidence_ids,
+        )
 
         # Rebuild support_map from evidence_ids if LLM hallucinated assertion_ids
         _sm_rebuilt = rebuild_support_map_from_evidence_ids(report, evidence_bundle)
         if _sm_rebuilt:
-            logger.info(f"  ├ Support map rebuilt from evidence_ids: {_sm_rebuilt} finding(s) repaired")
+            logger.info(
+                f"  ├ Support map rebuilt from evidence_ids: {_sm_rebuilt} finding(s) repaired"
+            )
 
         _sm_validation = validate_support_map(report, evidence_bundle)
         if _sm_validation["issues"]:
@@ -2201,6 +2306,7 @@ async def run_scenario_pipeline(
     if _critique_timeout >= 3.0 and report.get("key_findings"):
         try:
             from app.llm.self_critique import critique_and_hedge
+
             report = await asyncio.wait_for(
                 critique_and_hedge(OPENAI_API_KEY, report, pack),
                 timeout=_critique_timeout,
@@ -2222,7 +2328,9 @@ async def run_scenario_pipeline(
     # Claim audit minimum is 3s (lower than the general 5s minimum for optional stages)
     # because an unaudited report with claim_grounding_total=0 is a quality failure.
     _CLAIM_AUDIT_MIN_BUDGET_S = 3.0
-    logger.info(f"  ├ Claim audit budget: {_audit_timeout:.1f}s (min={_CLAIM_AUDIT_MIN_BUDGET_S}s, ef_active={_evidence_first_active})")
+    logger.info(
+        f"  ├ Claim audit budget: {_audit_timeout:.1f}s (min={_CLAIM_AUDIT_MIN_BUDGET_S}s, ef_active={_evidence_first_active})"
+    )
     if _audit_timeout >= _CLAIM_AUDIT_MIN_BUDGET_S:
         # ── Combined audit + grounding (single LLM call) ──
         # Use ANSWER_MODEL (gpt-5-mini) for claim audit — gpt-5-nano truncates
@@ -2244,7 +2352,11 @@ async def run_scenario_pipeline(
                 getattr(g, "support_type", "SKIPPED") not in ("SKIPPED", "")
                 for g in (_llm_groundings or [])
             )
-            claim_groundings = _llm_groundings if _has_real_groundings else (_ef_groundings_backup or _llm_groundings)
+            claim_groundings = (
+                _llm_groundings
+                if _has_real_groundings
+                else (_ef_groundings_backup or _llm_groundings)
+            )
             claim_audit_result = _combined
             if claim_audit_result and claim_audit_result.get("any_unsupported_bluf"):
                 # Corrective rewrite instead of [CAUTION] flag
@@ -2261,7 +2373,12 @@ async def run_scenario_pipeline(
                     logger.info(
                         f"  ├ Claim audit: corrected BLUF, {gap_count} evidence gaps added"
                     )
-                except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as rewrite_err:
+                except (
+                    asyncio.TimeoutError,
+                    RuntimeError,
+                    OSError,
+                    ConnectionError,
+                ) as rewrite_err:
                     rewrite = deterministic_bluf_rewrite(report, claim_audit_result)
                     gap_count = apply_bluf_rewrite(
                         report, claim_audit_result, rewrite, bluf_structured_gaps
@@ -2297,7 +2414,8 @@ async def run_scenario_pipeline(
                 and claim_groundings
             ):
                 _bluf_groundings = [
-                    g for g in claim_groundings
+                    g
+                    for g in claim_groundings
                     if getattr(g, "report_section", "") == "bluf"
                     and getattr(g, "support_type", "") == "UNRELATED"
                 ]
@@ -2319,7 +2437,12 @@ async def run_scenario_pipeline(
                         logger.info(
                             f"  ├ Post-grounding BLUF rewrite: corrected, {gap_count} evidence gaps added"
                         )
-                    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as rewrite_err:
+                    except (
+                        asyncio.TimeoutError,
+                        RuntimeError,
+                        OSError,
+                        ConnectionError,
+                    ) as rewrite_err:
                         rewrite = deterministic_bluf_rewrite(report, claim_audit_result)
                         gap_count = apply_bluf_rewrite(
                             report, claim_audit_result, rewrite, bluf_structured_gaps
@@ -2328,7 +2451,13 @@ async def run_scenario_pipeline(
                             f"  ├ Post-grounding BLUF rewrite: fallback ({type(rewrite_err).__name__}), {gap_count} evidence gaps"
                         )
 
-        except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError, ValueError) as e:
+        except (
+            asyncio.TimeoutError,
+            RuntimeError,
+            OSError,
+            ConnectionError,
+            ValueError,
+        ) as e:
             logger.info(
                 f"  ├ Combined audit+grounding: skipped ({type(e).__name__}: {e})"
             )
@@ -2422,7 +2551,9 @@ async def run_scenario_pipeline(
 
     # ── Enrich assessments with qualitative confidence labels ──
     # _source_tiers already built above (before conflict detection)
-    enrich_assessments_with_labels(relevant_assessments, _source_tiers, _source_dates, _source_doc_types)
+    enrich_assessments_with_labels(
+        relevant_assessments, _source_tiers, _source_dates, _source_doc_types
+    )
 
     # ── Attribution confidence caps for missing nation-authored sources ──
     _attr_caps = _apply_attribution_confidence_caps(
@@ -2555,7 +2686,9 @@ async def run_scenario_pipeline(
             {
                 "stage": "Claim Audit",
                 "model": _audit_model,
-                "thoughts": _audit_thoughts if _audit_thoughts else [_audit_summary or "audit completed"],
+                "thoughts": _audit_thoughts
+                if _audit_thoughts
+                else [_audit_summary or "audit completed"],
             }
         )
 
@@ -2628,7 +2761,7 @@ async def run_scenario_pipeline(
             "timeline": temporal_context.timeline[:15],
             "temporal_range": temporal_context.temporal_range,
         }
-    except (ValueError, KeyError, TypeError, AttributeError) as e:
+    except (ValueError, KeyError, TypeError, AttributeError):
         logger.exception("  ├ Temporal analysis failed (non-fatal)")
         temporal_data = {}
 
@@ -2686,24 +2819,32 @@ async def run_scenario_pipeline(
     # ── Ensure structural fields exist even on classic fallback path ──
     if not report.get("bluf_sentences") and report.get("bluf"):
         from app.llm.report_gates import split_bluf_sentences as _split_fn
+
         report["bluf_sentences"] = _split_fn(report["bluf"])
     if not report.get("structured_findings") and report.get("key_findings"):
         import re as _sf_re
+
         _TAG_RE = _sf_re.compile(r"^\[([A-Z]+)\]\s*")
         report["structured_findings"] = []
         for i, f in enumerate(report.get("key_findings", [])):
             if isinstance(f, str):
                 m = _TAG_RE.match(f)
                 label = m.group(1) if m else "INFERENCE"
-                report["structured_findings"].append({
-                    "claim_id": f"f_{i}",
-                    "claim_text": f,
-                    "draft_label": label,
-                    "claim_type": label.lower(),
-                    "support_type": "direct" if label in ("LAW", "FACT") else "inferred",
-                    "authority_requirement": "binding_required" if label == "LAW" else "any_supported",
-                    "evidence_ids": [],
-                })
+                report["structured_findings"].append(
+                    {
+                        "claim_id": f"f_{i}",
+                        "claim_text": f,
+                        "draft_label": label,
+                        "claim_type": label.lower(),
+                        "support_type": "direct"
+                        if label in ("LAW", "FACT")
+                        else "inferred",
+                        "authority_requirement": "binding_required"
+                        if label == "LAW"
+                        else "any_supported",
+                        "evidence_ids": [],
+                    }
+                )
 
     response = {
         "status": _final_status,
@@ -2726,11 +2867,13 @@ async def run_scenario_pipeline(
         "executive_summary": report.get("executive_summary", ""),
         "authorities_and_constraints": report.get("authorities_and_constraints", []),
         "recommended_actions": [
-            r for r in report.get("recommended_actions", [])
+            r
+            for r in report.get("recommended_actions", [])
             if r.get("confidence_flag", "supported") == "supported"
         ],
         "contingency_actions": [
-            r for r in report.get("recommended_actions", [])
+            r
+            for r in report.get("recommended_actions", [])
             if r.get("confidence_flag", "supported") != "supported"
         ],
         "key_findings": report.get("key_findings", []),
@@ -2750,7 +2893,9 @@ async def run_scenario_pipeline(
         "support_map": report.get("support_map", {}),
         "claim_groundings": [grounding_to_dict(g) for g in claim_groundings],
         "policy_timelines": {c: tl.to_dict() for c, tl in policy_timelines.items()},
-        "policy_attribution_summary": build_policy_attribution_summary(policy_attribution_results),
+        "policy_attribution_summary": build_policy_attribution_summary(
+            policy_attribution_results
+        ),
         "query_intent": query_intent.to_dict(),
         "confidence_decomposition": confidence_decomp.to_dict(),
         "abstention_decisions": [d.to_dict() for d in abstention_decisions],
@@ -2885,6 +3030,7 @@ async def run_scenario_pipeline(
     # ── Response fingerprint for consistency tracking ──
     try:
         from app.analysis.consistency import fingerprint_response
+
         response["fingerprint"] = fingerprint_response(response)
     except Exception as e:
         logger.debug("Fingerprint failed (non-fatal): %s", e)
@@ -2892,6 +3038,7 @@ async def run_scenario_pipeline(
     # ── Failure mode classification ──
     try:
         from app.analysis.failure_modes import classify_failure_modes
+
         _failure_modes = classify_failure_modes(response)
         if _failure_modes:
             response["failure_modes"] = _failure_modes
@@ -2932,9 +3079,7 @@ async def run_scenario_pipeline(
         if _sorted_contingencies:
             response["recommended_actions"] = [_sorted_contingencies[0]]
             response["contingency_actions"] = _sorted_contingencies[1:]
-            logger.info(
-                "  ├ Promoted 1 contingency action to recommended_actions"
-            )
+            logger.info("  ├ Promoted 1 contingency action to recommended_actions")
 
     cost_info = cost.summary()
     await asyncio.to_thread(

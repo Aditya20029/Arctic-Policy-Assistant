@@ -265,7 +265,8 @@ async def retrieve_scenario_evidence(
                     curated_pack = merge_packs(curated_pack, _broad_pack)
                     logger.info(
                         "  ├ Thin-result reformulation: %d → %d chunks",
-                        _before, len(curated_pack.chunks),
+                        _before,
+                        len(curated_pack.chunks),
                     )
         except Exception as e:
             logger.debug("Thin-result reformulation failed (non-fatal): %s", e)
@@ -327,6 +328,7 @@ async def retrieve_scenario_evidence(
             _uncovered = [_c for _c in countries if _c not in _covered_countries]
             if _uncovered:
                 from app.retrievers.country_normalization import CANONICAL_COUNTRIES
+
                 # Build reverse map: canonical → set of aliases for uncovered countries
                 _alias_map: dict[str, list[str]] = {}
                 for alias, canonical in CANONICAL_COUNTRIES.items():
@@ -369,7 +371,9 @@ async def retrieve_scenario_evidence(
                 _curated_density,
                 _curated_chunks,
                 _curated_sources,
-                f", zero_coverage={_zero_coverage_countries}" if _zero_coverage_countries else "",
+                f", zero_coverage={_zero_coverage_countries}"
+                if _zero_coverage_countries
+                else "",
             )
 
     pack = curated_pack
@@ -590,7 +594,9 @@ async def retrieve_scenario_evidence(
                         f"  ├ Content enrichment: {len(enrichment_pack.chunks)} chunks from {len(enrichment_pack.sources)} known URLs"
                     )
             except Exception as e:
-                logger.info(f"  ├ Content enrichment: skipped ({type(e).__name__}: {e})")
+                logger.info(
+                    f"  ├ Content enrichment: skipped ({type(e).__name__}: {e})"
+                )
 
     # ── Attach web policy diagnostics + Exa spend telemetry to pack ──
     if use_web:
@@ -609,7 +615,9 @@ async def retrieve_scenario_evidence(
         from app.analysis.retrieval_quality import compute_retrieval_quality
 
         pack.diagnostics["retrieval_quality"] = compute_retrieval_quality(
-            pack.chunks, pack.sources, countries,
+            pack.chunks,
+            pack.sources,
+            countries,
         )
     except Exception as e:
         logger.debug("Retrieval quality metrics failed (non-fatal): %s", e)

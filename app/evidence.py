@@ -367,7 +367,10 @@ def compute_eligible_labels(
     # POLICY: 1A/1B/2 + direct or partial
     # Also allow Tier 3 with direct support + quoted_proposition (think-tank
     # quoting government policy text is reliable for POLICY regardless of publisher)
-    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in ("direct", "partial"):
+    if best_authority_sub_tier in ("1A", "1B", "2") and support_type in (
+        "direct",
+        "partial",
+    ):
         labels.append("POLICY")
     elif (
         best_authority_sub_tier == "3"
@@ -553,7 +556,10 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # for Tier 1A sources (treaty/statute text) where overlap ≥ 0.35,
     # since condensed paraphrases of binding authority are still legally sound.
     _law_strip_threshold = 0.35 if assertion.best_authority_sub_tier == "1A" else 0.7
-    if assertion.assertion_mode == "near_paraphrase" and best_overlap < _law_strip_threshold:
+    if (
+        assertion.assertion_mode == "near_paraphrase"
+        and best_overlap < _law_strip_threshold
+    ):
         if "LAW" in assertion.eligible_labels:
             assertion.eligible_labels = [
                 lab for lab in assertion.eligible_labels if lab != "LAW"
@@ -637,8 +643,14 @@ class EvidencePack:
 def _source_metadata_richness(s: "Source") -> int:
     """Score how many metadata fields are populated on a Source."""
     score = 0
-    for attr in ("publisher_country", "authority_sub_tier", "policy_state",
-                 "policy_expression_type", "source_perspective", "doc_type"):
+    for attr in (
+        "publisher_country",
+        "authority_sub_tier",
+        "policy_state",
+        "policy_expression_type",
+        "source_perspective",
+        "doc_type",
+    ):
         val = getattr(s, attr, None)
         if val and str(val).strip() and str(val).lower() not in ("unknown", "none", ""):
             score += 1
