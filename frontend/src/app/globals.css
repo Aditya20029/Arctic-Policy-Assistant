@@ -123,6 +123,12 @@ html {
   background-color: #08090c !important;
 }
 
+/* Ensure arctic background takes precedence over any other rules */
+html:not(:has(body[data-printing])) {
+  background: url('/arctic-bg.jpg') center center / cover no-repeat fixed !important;
+  background-color: #08090c !important;
+}
+
 body {
   background: transparent !important;
   background-color: transparent !important;
@@ -132,6 +138,12 @@ body {
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Force transparent background for all main containers */
+#__next, main, .relative {
+  background: transparent !important;
+  background-color: transparent !important;
 }
 
 /* ═══════════════════════════════════════════════════
@@ -837,7 +849,7 @@ body {
 }
 
 @media print {
-  /* Force light background for printing */
+  /* ── Force light theme across everything ── */
   :root {
     --bg: #ffffff !important;
     --surface: #ffffff !important;
@@ -845,55 +857,79 @@ body {
     --surface3: #e5e7eb !important;
     --text: #111827 !important;
     --muted: #4b5563 !important;
-    --dim: #9ca3af !important;
-    --border-color: #e5e7eb !important;
-    --accent: #3b82f6 !important;
-    --accent-glow: rgba(59,130,246,0.08) !important;
+    --dim: #6b7280 !important;
+    --border-color: #d1d5db !important;
+    --accent: #2563eb !important;
+    --accent-glow: rgba(37,99,235,0.08) !important;
     --green: #16a34a !important;
     --red: #dc2626 !important;
     --yellow: #ca8a04 !important;
   }
 
+  /* ── Kill ALL dark backgrounds including the arctic-bg image ── */
+  html, html:not(:has(body[data-printing])) {
+    background: #ffffff !important;
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
+
   body {
-    background: white !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    background-color: #ffffff !important;
     color: #111827 !important;
-    font-size: 11px !important;
+    font-size: 11pt !important;
+    line-height: 1.6 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Show print header */
+  body::before, body::after {
+    display: none !important;
+  }
+
+  /* ── Force every element to have printable colors ── */
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+  }
+
+  /* ── Show print header ── */
   .print-header {
     display: block !important;
     text-align: center;
-    border-bottom: 2px solid #3b82f6;
-    padding-bottom: 8px;
-    margin-bottom: 16px;
+    border-bottom: 2.5px solid #2563eb;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
   }
 
   .print-header h1 {
-    font-size: 16px;
+    font-size: 18pt;
     font-weight: 800;
-    letter-spacing: 2px;
+    letter-spacing: 3px;
     color: #1e3a5f;
     margin: 0;
   }
 
   .print-header p {
-    font-size: 10px;
-    color: #6b7280;
-    margin: 2px 0 0;
+    font-size: 10pt;
+    color: #4b5563;
+    margin: 3px 0 0;
   }
 
   .print-header .print-classification {
-    font-size: 11px;
+    font-size: 11pt;
     font-weight: 700;
     color: #dc2626;
     letter-spacing: 1px;
     margin-top: 4px;
   }
 
-  /* Hide navigation, sidebar, tabs, all interactive elements */
+  /* ── Hide navigation, sidebar, tabs, buttons, interactive elements ── */
   nav, header, aside, footer,
   [data-print-hide],
   button, .leaflet-container,
@@ -901,65 +937,108 @@ body {
     display: none !important;
   }
 
-  /* Show the report content area fully */
+  /* ── Glass cards → clean white cards ── */
   .glass-card {
     box-shadow: none !important;
-    border: 1px solid #d1d5db !important;
+    border: 1.5px solid #d1d5db !important;
     break-inside: avoid;
-    background: white !important;
+    background: #ffffff !important;
     background-image: none !important;
-    border-radius: 4px !important;
-    margin-bottom: 8px !important;
+    background-color: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-radius: 6px !important;
+    margin-bottom: 12px !important;
+    padding: 16px !important;
+  }
+
+  .glass-card::before, .glass-card::after {
+    display: none !important;
   }
 
   .glass-card:hover {
     transform: none !important;
   }
 
-  /* Make gradient banner print-friendly */
-  .bg-gradient-to-r {
-    background: #4338ca !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-    border-radius: 4px !important;
+  /* ── All divs with potential dark inline backgrounds ── */
+  div, section, article, main, aside {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
   }
 
-  /* Clean up badges for print */
+  /* ── Banner → solid printable blue ── */
+  [class*="bg-gradient-to-r"],
+  [class*="bg-gradient-to-br"] {
+    background: #2563eb !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    border-radius: 6px !important;
+    color: #ffffff !important;
+  }
+
+  [class*="bg-gradient-to-r"] *, 
+  [class*="bg-gradient-to-br"] * {
+    color: #ffffff !important;
+  }
+
+  /* ── Force readable text colors ── */
+  p, span, li, td, th, label, h1, h2, h3, h4, h5, h6, div {
+    color: #111827 !important;
+  }
+
+  /* Preserve colored elements inside gradient banners */
+  [class*="bg-gradient-to-r"] p,
+  [class*="bg-gradient-to-r"] span,
+  [class*="bg-gradient-to-r"] h2,
+  [class*="bg-gradient-to-r"] div {
+    color: #ffffff !important;
+  }
+
+  /* Accent-colored items like section titles */
+  .glass-card h2, .glass-card h3 {
+    color: #1e3a5f !important;
+    font-weight: 700 !important;
+  }
+
+  /* Risk badges and verdict tags stay colored */
   .verdict-tag, .risk-badge, .cite-tag {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    border: 1px solid currentColor !important;
   }
 
-  /* Collapse expandable panels for clean print */
+  /* Border-left accent lines (options, caveats) */
+  [style*="border-color"] {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* ── Collapse expandable panels ── */
   [data-print-expand] {
     max-height: none !important;
     overflow: visible !important;
   }
 
-  /* Remove hover effects and transitions */
-  * {
-    transition: none !important;
-    animation: none !important;
-  }
-
-  /* Tab content: show all, remove scroll */
+  /* ── Tab content: show all, remove scroll ── */
   [role="tabpanel"] {
     display: block !important;
     overflow: visible !important;
     max-height: none !important;
   }
 
-  /* Page setup */
+  /* ── Page setup ── */
   @page {
-    margin: 1.5cm 1.5cm;
+    margin: 2cm 1.8cm;
     size: letter;
   }
 
   @page :first {
-    margin-top: 1cm;
+    margin-top: 1.5cm;
   }
 
-  /* Avoid breaking inside sections */
+  /* ── Avoid breaking inside sections ── */
   section, article, .glass-card, table, tr {
     break-inside: avoid;
   }
@@ -968,48 +1047,51 @@ body {
     break-after: avoid;
   }
 
-  /* Print footer with page numbers (WebKit) */
+  /* ── Page numbers ── */
   @page {
     @bottom-center {
       content: "Page " counter(page) " of " counter(pages);
-      font-size: 9px;
+      font-size: 9pt;
       color: #9ca3af;
     }
   }
 
-  /* Table print styles */
+  /* ── Table print styles ── */
   table {
     border-collapse: collapse !important;
+    width: 100% !important;
   }
 
   th, td {
-    border: 1px solid #e5e7eb !important;
-    padding: 4px 8px !important;
+    border: 1px solid #d1d5db !important;
+    padding: 6px 10px !important;
+    color: #111827 !important;
   }
 
   th {
     background: #f3f4f6 !important;
+    font-weight: 700 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Links: show URL */
+  /* ── Links: show URL ── */
   a[href^="http"]::after {
     content: " (" attr(href) ")";
-    font-size: 8px;
+    font-size: 7pt;
     color: #6b7280;
     word-break: break-all;
   }
 
-  /* Limit link URL display for cite tags */
   .cite-tag a::after,
   .cite-tag-link::after {
     content: none !important;
   }
 
-  /* Hide aurora background in print */
-  body::before, body::after {
-    display: none !important;
+  /* ── Muted/dim text should still be readable in print ── */
+  [class*="text-[var(--dim)]"],
+  [class*="text-[var(--muted)]"] {
+    color: #4b5563 !important;
   }
 }
 
@@ -1060,6 +1142,29 @@ a {
 
 a:hover {
   text-shadow: 0 0 8px rgba(99,102,241,0.3);
+}
+
+/* ═══════════════════════════════════════════════════
+   HIDE IDE BROWSER PREVIEW TOOLBAR
+   ═══════════════════════════════════════════════════ */
+body > iframe[style*="bottom"],
+body > div[style*="position: fixed"][style*="bottom: 0"],
+body > div[style*="position:fixed"][style*="bottom:0"],
+#cascade-toolbar,
+[data-cascade-toolbar],
+[class*="cascade-toolbar"],
+[class*="browser-toolbar"],
+[id*="windsurf"],
+[class*="windsurf"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  height: 0 !important;
+  width: 0 !important;
+  overflow: hidden !important;
+  position: absolute !important;
+  z-index: -9999 !important;
 }
 
 /* ═══════════════════════════════════════════════════
