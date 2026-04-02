@@ -168,6 +168,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   saveToHistory: (data) => {
     const MAX_HISTORY = 50;
+    const MAX_CACHED_FULL = 15; // keep last N full results in localStorage
     const entry: HistoryEntry = {
       id: data.run_manifest?.run_id ?? crypto.randomUUID().replace(/-/g, "").slice(0, 16),
       timestamp: Date.now(),
@@ -180,11 +181,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     };
     const updated = [entry, ...get().history].slice(0, MAX_HISTORY);
     set({ history: updated });
-    // Persist to localStorage (strip full data to cap size)
+    // Persist index to localStorage (strip full data to cap size)
     try {
       const stripped = updated.map(({ data: _d, ...rest }) => rest);
       localStorage.setItem("arctic_history", JSON.stringify(stripped));
     } catch { /* quota exceeded — non-fatal */ }
+    // Persist full result under per-entry key
+    try {
+      localStorage.setItem(`arctic_run_${entry.id}`, JSON.stringify(data));
+    } catch { /* quota exceeded — non-fatal */ }
+    // Prune old per-entry keys beyond MAX_CACHED_FULL
+    try {
+      const idsToKeep = new Set(updated.slice(0, MAX_CACHED_FULL).map((e) => e.id));
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("arctic_run_")) {
+          const rid = key.slice(11);
+          if (!idsToKeep.has(rid)) localStorage.removeItem(key);
+        }
+      }
+    } catch { /* non-fatal */ }
   },
 
   deleteHistoryEntry: (id) => {
@@ -194,65 +210,76 @@ export const useAppStore = create<AppState>((set, get) => ({
       const stripped = get().history.map(({ data: _d, ...rest }) => rest);
       localStorage.setItem("arctic_history", JSON.stringify(stripped));
     } catch { /* ignore */ }
+    // Remove per-entry cache
+    try { localStorage.removeItem(`arctic_run_${id}`); } catch { /* ignore */ }
     // Fire-and-forget backend delete
     apiDeleteHistory(id).catch(() => {});
   },
 
   clearHistory: () => {
     set({ history: [] });
-    try { localStorage.removeItem("arctic_history"); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem("arctic_history");
+      // Remove all per-entry caches
+      const toRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("arctic_run_")) toRemove.push(key);
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+    } catch { /* ignore */ }
     // Fire-and-forget backend clear
     clearServerHistory().catch(() => {});
   },
   restoreHistoryEntry: async (id) => {
-    // First check in-memory history (has full data for current session entries)
-    const inMemEntry = get().history.find((e) => e.id === id);
-    if (inMemEntry?.data) {
-      const data = inMemEntry.data;
+    const applyData = (data: ScenarioResult) => {
+      // Rehydrate in-memory history with loaded data
+      const history = get().history.map((e) =>
+        e.id === id ? { ...e, data } : e,
+      );
       set({
         scenarioData: data,
         vizBadge: (data.assessments || []).length,
         reportBadge: (data.key_findings || []).length,
-        activeTab: "report",
+        activeTab: "visualizations",
         historyOpen: false,
+        scenarioRunning: false,
+        history,
       });
+    };
+
+    // 1) Check in-memory history (has full data for current session entries)
+    const inMemEntry = get().history.find((e) => e.id === id);
+    if (inMemEntry?.data) {
+      applyData(inMemEntry.data);
       return;
     }
-    // Fallback: fetch full data from server using run_id.
-    // This only works if the backend history endpoint is reachable and stores
-    // this run.  localStorage is the primary history source; the server fetch
-    // is a best-effort recovery for cross-tab / post-reload restores.
+
+    // 2) Check per-entry localStorage cache
+    try {
+      const cached = localStorage.getItem(`arctic_run_${id}`);
+      if (cached) {
+        const data = JSON.parse(cached) as ScenarioResult;
+        applyData(data);
+        return;
+      }
+    } catch { /* corrupt cache — fall through */ }
+
+    // 3) Fallback: fetch full data from server using run_id
     set({ historyOpen: false, scenarioRunning: true });
     try {
       const data = await fetchHistoryDetail(id);
       if (data) {
-        // Rehydrate in-memory history with fetched data
-        const history = get().history.map((e) =>
-          e.id === id ? { ...e, data } : e,
-        );
-        set({
-          scenarioData: data,
-          vizBadge: (data.assessments || []).length,
-          reportBadge: (data.key_findings || []).length,
-          activeTab: "report",
-          history,
-          scenarioRunning: false,
-        });
+        // Cache for next time
+        try { localStorage.setItem(`arctic_run_${id}`, JSON.stringify(data)); } catch { /* ignore */ }
+        applyData(data);
       } else {
-        // Server doesn't have this entry — show stale metadata only
-        const entry = get().history.find((e) => e.id === id);
-        if (entry) {
-          set({
-            activeTab: "report",
-            scenarioRunning: false,
-            historyOpen: false,
-          });
-        } else {
-          set({ scenarioRunning: false });
-        }
+        set({ scenarioRunning: false });
+        alert("Could not load this analysis. The data may no longer be available on the server.");
       }
     } catch {
       set({ scenarioRunning: false });
+      alert("Failed to load analysis from server. Please ensure the backend is running.");
     }
   },
 
