@@ -762,14 +762,16 @@ def sanitize_fts_query_idf(
     clean_tokens = [t for t in tokens if _is_clean_token(t)]
     hygiene_dropped = tokens_in - len(clean_tokens)
     if not clean_tokens:
-        # All tokens failed hygiene — fall back to original OR query
-        fts = " OR ".join(f'"{t}"' for t in tokens)
+        # All tokens failed hygiene — use generic Arctic fallback instead
+        # of re-submitting junk tokens that would pollute BM25 rankings.
+        fts = '"arctic"'
         return fts, {
             "bm25_tokens_in": tokens_in,
-            "bm25_tokens_used": tokens_in,
-            "idf_selected_terms": [t.lower() for t in tokens],
+            "bm25_tokens_used": 1,
+            "idf_selected_terms": ["arctic"],
             "idf_fallback": True,
             "hygiene_dropped": hygiene_dropped,
+            "hygiene_all_dropped": True,
         }
 
     idf_scores = get_idf_scores(db_path, clean_tokens)

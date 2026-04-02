@@ -1231,9 +1231,9 @@ def _validate_finding_plan(plan: dict, evidence_bundle=None) -> dict:
     findings = plan.get("structured_findings", [])
     _ALLOWED_LABELS = {"LAW", "POLICY", "FACT", "PREMISE", "INFERENCE", "GAP"}
 
-    # Check 1: minimum findings
-    if len(findings) < 3:
-        issues.append(f"too_few_findings ({len(findings)}, need ≥3)")
+    # Check 1: minimum findings (schema requires minItems: 5)
+    if len(findings) < 5:
+        issues.append(f"too_few_findings ({len(findings)}, need ≥5)")
 
     # Check 2-3: finding structure
     for i, sf in enumerate(findings):

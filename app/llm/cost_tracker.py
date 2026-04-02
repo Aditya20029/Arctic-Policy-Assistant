@@ -103,7 +103,7 @@ class CostTracker:
         self._total_cost = 0.0
         self._calls: list[dict] = []
 
-    def record(self, model: str, input_tokens: int, output_tokens: int):
+    def record(self, model: str, input_tokens: int, output_tokens: int, stage: str = ""):
         if model not in _PRICING:
             _cost_log.warning(
                 "Unknown model '%s' for cost tracking, using default pricing", model
@@ -119,6 +119,7 @@ class CostTracker:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "cost_usd": round(cost, 6),
+                "stage": stage,
             }
         )
         # Record to Prometheus
@@ -137,7 +138,27 @@ class CostTracker:
             "total_cost_usd": round(self._total_cost, 6),
             "llm_calls": len(self._calls),
             "breakdown": list(self._calls),
+            "by_stage": self._stage_summary(),
         }
+
+    def _stage_summary(self) -> dict:
+        """Aggregate token usage and cost by pipeline stage."""
+        stages: dict[str, dict] = {}
+        for call in self._calls:
+            stage = call.get("stage") or "unknown"
+            if stage not in stages:
+                stages[stage] = {
+                    "calls": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "cost_usd": 0.0,
+                }
+            s = stages[stage]
+            s["calls"] += 1
+            s["input_tokens"] += call["input_tokens"]
+            s["output_tokens"] += call["output_tokens"]
+            s["cost_usd"] = round(s["cost_usd"] + call["cost_usd"], 6)
+        return stages
 
 
 # Per-request tracker using contextvars (async-safe, unlike threading.local)

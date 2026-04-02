@@ -20,6 +20,7 @@ Enhancements:
 import asyncio
 import json
 import random
+import re
 import threading
 from langfuse import observe
 import logging
@@ -368,7 +369,19 @@ def _enforce_entity_diversity(
 
     def _chunk_covers(chunk_text: str, aliases: set[str]) -> bool:
         text_lower = chunk_text[:2000].lower()
-        return any(a in text_lower for a in aliases if len(a) > 1)
+        # Use word-boundary check for short aliases (≤3 chars) to prevent
+        # "us" matching "pursue", "abuse", "versus" etc.
+        for a in aliases:
+            if len(a) <= 1:
+                continue
+            if len(a) <= 3:
+                # Short alias: require word boundaries
+                if re.search(r'\b' + re.escape(a) + r'\b', text_lower):
+                    return True
+            else:
+                if a in text_lower:
+                    return True
+        return False
 
     # Count coverage in current ranked list
     ranked_set = set(id(c) for c in ranked_chunks)
@@ -697,65 +710,39 @@ async def rerank_chunks(
 
     try:
         # ── Propagate scores back to original chunk indices ──
-        # Build a mapping from original index to score
-        # First, create reverse map: original_index → deduped_index
-        original_to_dedup: dict[int, int] = {}
-        for orig_i in range(len(original_chunks)):
-            # Check if this chunk was merged into another
-            merged_into_rep = None
-            for rep, group in merge_groups.items():
-                if orig_i in group and orig_i != rep:
-                    merged_into_rep = rep
-                    break
+        # Build chunk_id → score map from deduped results (avoids fragile
+        # index-based mapping that can misalign when dedup reorders chunks).
+        _dedup_cid_score: dict[str, float] = {}
+        for di, score in dedup_score_map.items():
+            if 0 <= di < len(deduped_chunks):
+                _dedup_cid_score[deduped_chunks[di].chunk_id] = score
 
-            if merged_into_rep is not None:
-                # Find which dedup index the representative maps to
-                for di in range(len(deduped_chunks)):
-                    if deduped_chunks[di] is original_chunks[merged_into_rep] or (
-                        deduped_chunks[di].chunk_id
-                        == original_chunks[merged_into_rep].chunk_id
-                    ):
-                        original_to_dedup[orig_i] = di
-                        break
-                    # Also check if the best (longest) was picked
-                    if merged_into_rep in merge_groups:
-                        best = max(
-                            merge_groups[merged_into_rep],
-                            key=lambda idx: len(original_chunks[idx].text),
-                        )
-                        if (
-                            deduped_chunks[di].chunk_id
-                            == original_chunks[best].chunk_id
-                        ):
-                            original_to_dedup[orig_i] = di
-                            break
-
-        # Build score_map for original indices
+        # Build score_map for original indices using chunk_id lookup
         score_map: dict[int, float] = {}
         if not merge_groups:
             # No dedup happened — direct mapping
             score_map = dedup_score_map
         else:
-            # Map dedup scores to original indices
-            for orig_i in range(len(original_chunks)):
-                if orig_i in original_to_dedup:
-                    # Merged chunk — inherit representative's score
-                    score_map[orig_i] = dedup_score_map.get(
-                        original_to_dedup[orig_i], 0.0
-                    )
+            # Map dedup scores to original indices via chunk_id
+            for orig_i, chunk in enumerate(original_chunks):
+                cid = chunk.chunk_id
+                if cid in _dedup_cid_score:
+                    # This chunk was sent to reranker directly
+                    score_map[orig_i] = _dedup_cid_score[cid]
                 else:
-                    # Not merged — find its dedup index
-                    for di in range(len(deduped_chunks)):
-                        if (
-                            deduped_chunks[di].chunk_id
-                            == original_chunks[orig_i].chunk_id
-                        ):
-                            score_map[orig_i] = dedup_score_map.get(di, 0.0)
+                    # Check if this chunk was merged into a representative
+                    _found = False
+                    for rep, group in merge_groups.items():
+                        if orig_i in group and orig_i != rep:
+                            # Inherit the representative's score
+                            rep_cid = original_chunks[rep].chunk_id
+                            score_map[orig_i] = _dedup_cid_score.get(rep_cid, 0.0)
+                            _found = True
                             break
-                    else:
+                    if not _found:
                         log.debug(
                             "Reranker: no dedup match for chunk %s, assigning score 0.0",
-                            original_chunks[orig_i].chunk_id,
+                            cid,
                         )
                         score_map[orig_i] = 0.0
 

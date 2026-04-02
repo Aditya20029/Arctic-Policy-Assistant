@@ -307,8 +307,25 @@ class ChatRequest(BaseModel):
 @app.post("/chat")
 @observe(name="chat-pipeline")
 async def chat(req: ChatRequest):
-    cost = reset_tracker()
     t_start = time.time()
+    try:
+        return await _chat_inner(req, t_start)
+    except HTTPException:
+        raise  # Let FastAPI handle validation errors
+    except Exception as e:
+        logger.exception("Chat pipeline crashed: %s", e)
+        total_ms = round((time.time() - t_start) * 1000)
+        return {
+            "status": "error",
+            "answer": "An internal error occurred while processing your question. Please try again.",
+            "citations": [],
+            "citation_details": [],
+            "diagnostics": {"total_ms": total_ms, "error": str(e)[:200]},
+        }
+
+
+async def _chat_inner(req: ChatRequest, t_start: float):
+    cost = reset_tracker()
     question = normalize_question(req.question)
     # Pydantic Field handles min_length/max_length, but normalization may empty it
     if not question:
@@ -357,7 +374,10 @@ async def chat(req: ChatRequest):
                 _consecutive_429s,
             )
 
-            exa_call_budget.set(CHAT_EXA_BUDGET)
+            # Legal queries need more budget for treaty text retrieval + enrichment
+            _chat_query_type = plan.constraints.get("query_type") if plan and hasattr(plan, "constraints") else None
+            _chat_budget = CHAT_EXA_BUDGET + 2 if _chat_query_type == "legal_provision" else CHAT_EXA_BUDGET
+            exa_call_budget.set(_chat_budget)
             exa_circuit_open.set(False)
             _consecutive_429s.set(0)
 
@@ -507,6 +527,55 @@ async def chat(req: ChatRequest):
             logger.info(f"  ├ Web: failed ({e})")
     else:
         logger.info("  ├ Web: disabled")
+
+    # ── Chunk quality filter — remove metadata, TOCs, garbled text ──
+    try:
+        from app.analysis.chunk_quality import filter_chunks
+        pack.chunks, _quality_removed = filter_chunks(pack.chunks)
+        if _quality_removed:
+            pack.diagnostics["chunk_quality_removed"] = _quality_removed
+    except Exception as e:
+        logger.debug("Chunk quality filter failed (non-fatal): %s", e)
+
+    # ── Auto web fallback — if curated too thin, enable web search ──
+    if not req.use_web and len(pack.chunks) < 6 and get_web_api_key():
+        logger.info(
+            "  ├ Auto web fallback: curated only %d chunks, triggering web search",
+            len(pack.chunks),
+        )
+        try:
+            from app.retrievers.exa_web import exa_call_budget, exa_circuit_open, _consecutive_429s
+
+            exa_call_budget.set(CHAT_EXA_BUDGET)
+            exa_circuit_open.set(False)
+            _consecutive_429s.set(0)
+
+            from app.retrievers.chat_query_builder import build_chat_queries
+            _fb_query_type, _fb_queries, _fb_recency = build_chat_queries(
+                question, country_filter=req.country_filter,
+            )
+            if _fb_queries:
+                _fb_pack = await asyncio.wait_for(
+                    web_evidence(
+                        _fb_queries[0],
+                        load_allowlist_domains(),
+                        get_web_api_key(),
+                        max_results=8,
+                        keep_top_n=5,
+                        enable_highlights=True,
+                        query_type=_fb_query_type,
+                    ),
+                    timeout=CHAT_WEB_TIMEOUT_S,
+                )
+                if _fb_pack and _fb_pack.chunks:
+                    pack = merge_packs(pack, _fb_pack)
+                    pack.diagnostics["auto_web_fallback"] = True
+                    pack.diagnostics["auto_web_chunks"] = len(_fb_pack.chunks)
+                    logger.info(
+                        f"  ├ Auto web fallback: +{len(_fb_pack.chunks)} chunks"
+                    )
+        except Exception as e:
+            logger.info(f"  ├ Auto web fallback: failed ({e})")
 
     # Hard rule: no evidence → no answer
     try:
@@ -679,6 +748,104 @@ async def chat(req: ChatRequest):
             logger.info(
                 f"  ├ Legal anchor gate: insufficient anchors ({_lag['anchor_count']})"
             )
+            # Corrective retrieval for legal queries with insufficient anchors
+            _corrective_hint = _lag.get("corrective_hint", "treaty article provisions")
+            try:
+                _corrective_pack = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        curated_retrieve,
+                        CURATED_DB_PATH,
+                        f"{question} {_corrective_hint}",
+                        6,
+                        req.country_filter or None,
+                    ),
+                    timeout=CURATED_TIMEOUT_S,
+                )
+                if _corrective_pack.chunks:
+                    pack = merge_packs(pack, _corrective_pack)
+                    logger.info(
+                        f"  ├ Legal anchor corrective: {len(_corrective_pack.chunks)} chunks"
+                    )
+            except (asyncio.TimeoutError, RuntimeError, OSError) as e:
+                logger.info(f"  ├ Legal anchor corrective: skipped ({e})")
+
+    # ── Policy attribution gate (evidence quality signal) ──
+    _chat_policy_attribution = {}
+    try:
+        from app.guardrails.policy_attribution_gate import evaluate_policy_attribution_batch
+
+        # Extract countries from the question or retrieval plan
+        _chat_countries = []
+        if plan and hasattr(plan, "constraints"):
+            _chat_countries = list(plan.constraints.get("actors") or [])
+        if not _chat_countries:
+            from app.retrievers.country_normalization import extract_countries
+            _chat_countries = extract_countries(question)
+
+        if _chat_countries:
+            _chat_policy_attribution = {
+                c: {"level": r.level.value, "signals": r.signals}
+                for c, r in evaluate_policy_attribution_batch(
+                    _chat_countries, pack.sources
+                ).items()
+            }
+            pack.diagnostics["policy_attribution"] = _chat_policy_attribution
+    except Exception as e:
+        logger.debug("Policy attribution failed (non-fatal): %s", e)
+
+    # ── Confidence decomposition (evidence quality signal) ──
+    _chat_confidence = None
+    try:
+        from app.analysis.abstention import compute_confidence_decomposition
+
+        # Build evidence quality from retrieval diagnostics
+        _rq = pack.diagnostics.get("retrieval_quality", {})
+        _ev_quality = {}
+        if _rq:
+            _ev_quality = {
+                "authority_density": _rq.get("authority_density", 0),
+                "source_diversity": _rq.get("source_diversity", 0),
+                "ndcg_proxy": _rq.get("ndcg_10", 0),
+            }
+        # Map chat diagnostics to fields expected by confidence decomposition
+        # so the retrieval dimension isn't always 0.1
+        pack.diagnostics.setdefault(
+            "total_chunks_after_rrf",
+            pack.diagnostics.get("curated_final", len(pack.chunks)),
+        )
+        if not pack.diagnostics.get("evidence_pre_gate"):
+            # Synthesize a gate-like signal from retrieval quality metrics
+            _gate_proxy = min(1.0, len(pack.chunks) / 12.0) * 0.5  # chunk sufficiency
+            pack.diagnostics["evidence_pre_gate"] = {
+                "score": _gate_proxy,
+                "agreement_blended": _rq.get("authority_density", 0.3) if _rq else 0.3,
+            }
+        # Build policy attribution results from our gate
+        _pa_for_conf = {}
+        if _chat_policy_attribution:
+            from app.guardrails.policy_attribution_gate import PolicyAttributionLevel, PolicyAttributionResult
+            for c, info in _chat_policy_attribution.items():
+                try:
+                    _pa_for_conf[c] = PolicyAttributionResult(
+                        country=c,
+                        level=PolicyAttributionLevel(info["level"]),
+                        signals=info.get("signals", {}),
+                    )
+                except (ValueError, KeyError):
+                    pass
+
+        _chat_confidence = compute_confidence_decomposition(
+            pack_diagnostics=pack.diagnostics,
+            policy_attribution_results=_pa_for_conf,
+            evidence_quality=_ev_quality,
+            temporal_data={
+                "staleness_warnings": pack.diagnostics.get("staleness_warnings", []),
+                "recency_score": pack.diagnostics.get("recency_score"),
+            },
+        )
+        pack.diagnostics["confidence_decomposition"] = _chat_confidence.to_dict()
+    except Exception as e:
+        logger.debug("Confidence decomposition failed (non-fatal): %s", e)
 
     # ── Job 3a: Answer LLM ──
     t_llm = time.time()
@@ -738,6 +905,89 @@ async def chat(req: ChatRequest):
         logger.warning(
             "  ├ Downgraded status to insufficient_evidence (no valid citations)"
         )
+
+    # ── Partial answer recovery ──
+    # When the LLM says insufficient_evidence but wrote a substantive answer
+    # with citations, upgrade to "partial" so the user sees the content
+    # instead of a generic refusal. The LLM is saying "I can't fully answer
+    # this but here's what I found" — that's useful, not insufficient.
+    _REFUSAL_MARKERS = [
+        "i don't have enough",
+        "no evidence",
+        "cannot answer",
+        "unable to answer",
+        "no relevant information",
+        "no source support",
+    ]
+    if (
+        draft.get("status") == "insufficient_evidence"
+        and draft.get("citations")
+        and len(draft.get("citations", [])) >= 2
+        and len(draft.get("answer", "")) >= 200
+        and not any(m in draft.get("answer", "").lower()[:100] for m in _REFUSAL_MARKERS)
+    ):
+        logger.info(
+            "  ├ Partial answer recovery: LLM wrote %d-char answer with %d citations "
+            "but said insufficient — upgrading to 'partial'",
+            len(draft["answer"]), len(draft["citations"]),
+        )
+        draft["status"] = "partial"
+        # Prepend caveat so user knows this is a partial answer
+        _original_answer = draft["answer"]
+        if "does not" in _original_answer[:200].lower() or "not address" in _original_answer[:200].lower():
+            # LLM already stated the limitation — don't double-caveat
+            pass
+        else:
+            draft["answer"] = (
+                "Note: The available evidence partially addresses this question. "
+                + _original_answer
+            )
+
+    # ── Answer length guardrail — status=ok answers must be substantive ──
+    if draft.get("status") == "ok" and len(draft.get("answer", "")) < 200:
+        logger.warning(
+            "  ├ Answer too short (%d chars) for status=ok — downgrading",
+            len(draft.get("answer", "")),
+        )
+        draft["status"] = "insufficient_evidence"
+
+    # ── Source freshness signal ──
+    _freshness_signal = None
+    try:
+        _staleness = pack.diagnostics.get("staleness_warnings", [])
+        _total_src = len(pack.sources)
+        _recent = _total_src - len(_staleness)
+        if _total_src > 0:
+            _freshness_signal = {
+                "recent_sources": _recent,
+                "total_sources": _total_src,
+                "freshness_pct": round(_recent / _total_src * 100),
+                "note": (
+                    f"{_recent}/{_total_src} sources from recent years"
+                    + (f" ({len(_staleness)} may be outdated)" if _staleness else "")
+                ),
+            }
+    except Exception:
+        pass
+
+    # ── Comparison balance check ──
+    _comparison_balance = None
+    _query_type_for_balance = pack.diagnostics.get("query_type")
+    if _query_type_for_balance == "comparison" and draft.get("status") in ("ok", "partial"):
+        try:
+            from app.analysis.comparison_balance import check_comparison_balance
+            from app.retrievers.country_normalization import extract_countries
+            _entities = extract_countries(question)
+            if len(_entities) >= 2:
+                _comparison_balance = check_comparison_balance(
+                    draft.get("answer", ""), _entities,
+                )
+                if not _comparison_balance["balanced"]:
+                    logger.info(
+                        "  ├ Comparison imbalance: %s", _comparison_balance["issues"]
+                    )
+        except Exception as e:
+            logger.debug("Comparison balance check failed: %s", e)
 
     # ── Citation linter (deterministic pre-verify check) ──
     lint_result = {"passed": True, "issues": [], "must_cite_missing": []}
@@ -860,7 +1110,12 @@ async def chat(req: ChatRequest):
                     logger.info(
                         f"  ├ Evidence rescue: added {len(rescue_pack.chunks)} chunks"
                     )
-                    # Re-answer with enriched evidence
+                    # Re-answer with enriched evidence + verifier feedback
+                    _verifier_issues = "\n".join(
+                        f"- {i.get('description', str(i))}"
+                        for i in verdict.get("issues", [])
+                        if isinstance(i, dict) and i.get("severity") == "HIGH"
+                    )
                     try:
                         draft = await asyncio.wait_for(
                             generate_answer(
@@ -869,6 +1124,7 @@ async def chat(req: ChatRequest):
                                 question,
                                 pack,
                                 reasoning_effort=ANSWER_REASONING_EFFORT,
+                                verifier_feedback=_verifier_issues or None,
                             ),
                             timeout=ANSWER_TIMEOUT_S,
                         )
@@ -1103,6 +1359,12 @@ async def chat(req: ChatRequest):
         "citation_details": render_citation_details(pack, cited_ids),
         "claim_groundings": provenance_result.get("claim_groundings", []),
         "grounding_summary": provenance_result.get("grounding_summary"),
+        "policy_attribution": _chat_policy_attribution or None,
+        "confidence_decomposition": (
+            _chat_confidence.to_dict() if _chat_confidence else None
+        ),
+        "source_freshness": _freshness_signal,
+        "comparison_balance": _comparison_balance,
         "reasoning_trace": reasoning_trace,
         "diagnostics": {
             **pack.diagnostics,

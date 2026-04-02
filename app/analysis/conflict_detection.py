@@ -597,7 +597,15 @@ def detect_cross_country_conflicts(
             for a in b_satisfied[:2]:
                 cites.extend(a.get("citations", []))
 
-            severity = "high" if len(a_conflicts) >= 2 else "medium"
+            # Severity considers both count AND confidence — two low-confidence
+            # conflicts (0.3 each) shouldn't be marked "high" severity.
+            _avg_conf = sum(
+                float(a.get("confidence", 0.5)) for a in a_conflicts
+            ) / len(a_conflicts)
+            severity = (
+                "high" if len(a_conflicts) >= 2 and _avg_conf >= 0.6
+                else "medium"
+            )
             a_obj = safe_truncate(
                 sanitize_text(a_conflicts[0].get("objective_text", "")), 80
             )
@@ -638,7 +646,13 @@ def detect_cross_country_conflicts(
                 for cf in conflicts
             )
             if not pair_exists:
-                severity = "high" if len(b_conflicts) >= 2 else "medium"
+                _avg_conf_b = sum(
+                    float(a.get("confidence", 0.5)) for a in b_conflicts
+                ) / len(b_conflicts)
+                severity = (
+                    "high" if len(b_conflicts) >= 2 and _avg_conf_b >= 0.6
+                    else "medium"
+                )
                 conflicts.append(
                     CrossCountryConflict(
                         country_a=c_b,

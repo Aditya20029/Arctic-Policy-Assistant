@@ -143,11 +143,14 @@ def _apply_authority_multipliers(
     examples: list[dict] = []
     floor_dropped = 0
 
+    # Collect below-floor chunk IDs for removal after iteration
+    _below_floor_ids: list[str] = []
     for cid, entry in merged.items():
         base_score = entry["hybrid_score"]
         if base_score < floor:
             counts["below_floor"] += 1
             floor_dropped += 1
+            _below_floor_ids.append(cid)
             continue
 
         sid = entry["source_id"]
@@ -208,6 +211,10 @@ def _apply_authority_multipliers(
                 }
             )
 
+    # Hard gate: remove below-floor chunks so they can't occupy top-k slots
+    for cid in _below_floor_ids:
+        del merged[cid]
+
     examples.sort(key=lambda x: x["base"], reverse=True)
     examples = examples[:3]
     return counts, examples, floor_dropped
@@ -238,14 +245,16 @@ def _build_result_pack(
     for r in sorted_results:
         if len(chunks) >= effective_k:
             break
-        sid = r["source_id"]
-        cid = r["chunk_id"]
+        sid = r.get("source_id", "")
+        cid = r.get("chunk_id", "")
+        if not sid or not cid:
+            continue
         if cid in seen_chunks:
             continue
         if source_counts[sid] >= MAX_PER_SOURCE:
             continue
 
-        clean_text = sanitize_chunk(r["text"])
+        clean_text = sanitize_chunk(r.get("text", ""))
         if not clean_text or len(clean_text) < 20 or is_garbled(clean_text):
             continue
 
@@ -281,8 +290,8 @@ def _build_result_pack(
             sid,
             Source(
                 source_id=sid,
-                title=r["title"],
-                canonical_url=r["canonical_url"],
+                title=r.get("title") or sid,
+                canonical_url=r.get("canonical_url") or "",
                 tier="curated",
                 publish_date=_pub_date,
                 fetched_at=_fetched,
@@ -309,8 +318,9 @@ def _build_result_pack(
             ),
         )
         try:
-            loc = json.loads(r["location"]) if r["location"] else {"type": "html"}
-        except (ValueError, json.JSONDecodeError):
+            _loc_raw = r.get("location")
+            loc = json.loads(_loc_raw) if _loc_raw else {"type": "html"}
+        except (ValueError, json.JSONDecodeError, TypeError):
             loc = {"type": "html"}
         chunks.append(
             Chunk(

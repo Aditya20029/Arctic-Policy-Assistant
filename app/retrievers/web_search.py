@@ -74,6 +74,7 @@ async def web_evidence(
             enable_highlights=enable_highlights,
             country_filter=country_filter,
             recency_weight=recency_weight,
+            query_type=kwargs.get("query_type"),
         )
 
         return pack

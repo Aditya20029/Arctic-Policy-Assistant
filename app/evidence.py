@@ -634,23 +634,43 @@ class EvidencePack:
     diagnostics: Dict[str, Any]
 
 
+def _source_metadata_richness(s: "Source") -> int:
+    """Score how many metadata fields are populated on a Source."""
+    score = 0
+    for attr in ("publisher_country", "authority_sub_tier", "policy_state",
+                 "policy_expression_type", "source_perspective", "doc_type"):
+        val = getattr(s, attr, None)
+        if val and str(val).strip() and str(val).lower() not in ("unknown", "none", ""):
+            score += 1
+    return score
+
+
 def merge_packs(a: EvidencePack, b: EvidencePack) -> EvidencePack:
-    # Deduplicate sources by source_id only (URL dedup can silently drop
-    # valid source_ids when curated and web sources share the same URL,
-    # causing missing citations downstream)
+    # Deduplicate sources by source_id — when duplicate exists, keep the
+    # source with richer metadata (more non-null fields). Curated sources
+    # typically have enriched metadata vs web sources with minimal metadata.
     by_id: Dict[str, Source] = {}
     for s in a.sources + b.sources:
         if s.source_id not in by_id:
             by_id[s.source_id] = s
+        else:
+            # Keep the source with more populated metadata fields
+            existing = by_id[s.source_id]
+            if _source_metadata_richness(s) > _source_metadata_richness(existing):
+                by_id[s.source_id] = s
 
     merged_diag: Dict[str, Any] = {}
     for k, v in (a.diagnostics or {}).items():
         merged_diag[k] = v
     for k, v in (b.diagnostics or {}).items():
-        if k in merged_diag:
-            merged_diag[f"{k}_web"] = v
-        else:
+        if k not in merged_diag:
             merged_diag[k] = v
+        else:
+            # Collision — preserve both values with numbered suffixes
+            suffix = 2
+            while f"{k}_{suffix}" in merged_diag:
+                suffix += 1
+            merged_diag[f"{k}_{suffix}"] = v
 
     # Deduplicate chunks by chunk_id (multi-query can return same URL/chunks)
     seen_chunks: Dict[str, Chunk] = {}

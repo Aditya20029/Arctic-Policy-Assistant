@@ -44,6 +44,24 @@ _DOMAIN_KEYWORDS: dict[str, list[str]] = {
         "protected area", "marine protected", "ecosystem",
         "endangered species", "contamination",
     ],
+    "treaty_legal": [
+        "UNCLOS", "article 76", "article 234", "article 87", "article 38",
+        "law of the sea", "continental shelf", "treaty text", "convention",
+        "Svalbard Treaty", "Spitsbergen", "ILO 169", "Polar Code",
+        "SAR agreement", "search and rescue agreement",
+        "oil spill agreement", "fisheries agreement", "CAOFA",
+        "transit passage", "innocent passage", "freedom of navigation",
+    ],
+    "fisheries": [
+        "fisheries", "fishing", "fish stocks", "CAOFA",
+        "central arctic ocean fisheries", "moratorium",
+        "IUU fishing", "fisheries management",
+    ],
+    "indigenous": [
+        "indigenous", "Inuit", "Sami", "Saami", "ILO 169",
+        "self-determination", "FPIC", "free prior and informed consent",
+        "Arctic peoples", "circumpolar",
+    ],
 }
 
 # ── Reference URLs per domain ──
@@ -72,6 +90,34 @@ _DOMAIN_URLS: dict[str, list[str]] = {
         "https://pame.is/arctic-shipping",
         # NOAA — Arctic environmental response
         "https://response.restoration.noaa.gov/arctic",
+    ],
+    "treaty_legal": [
+        # UN — UNCLOS full text
+        "https://www.un.org/depts/los/convention_agreements/texts/unclos/unclos_e.pdf",
+        # UN Treaty Collection — UNCLOS status
+        "https://treaties.un.org/Pages/ViewDetailsIII.aspx?src=TREATY&mtdsg_no=XXI-6&chapter=21&Temp=mtdsg3&clang=_en",
+        # Arctic Council — key agreements and documents
+        "https://www.arctic-council.org/about/documents/",
+        # Arctic Council — SAR Agreement
+        "https://oaarchive.arctic-council.org/items/ee4c9907-7270-41f6-b681-f797fc81659f",
+        # Svalbard Treaty text
+        "https://lovdata.no/dokument/NL/lov/1920-02-09",
+    ],
+    "fisheries": [
+        # Central Arctic Ocean Fisheries Agreement
+        "https://www.mofa.go.jp/files/000449233.pdf",
+        # FAO — Arctic fisheries
+        "https://www.fao.org/fishery/en/facp/search",
+        # NEAFC
+        "https://www.neafc.org/basictexts",
+    ],
+    "indigenous": [
+        # ILO Convention 169
+        "https://www.ilo.org/dyn/normlex/en/f?p=NORMLEXPUB:12100:0::NO::P12100_ILO_CODE:C169",
+        # Inuit Circumpolar Council
+        "https://www.inuitcircumpolar.com/icc-declarations/",
+        # UN Declaration on Indigenous Peoples
+        "https://www.un.org/development/desa/indigenouspeoples/declaration-on-the-rights-of-indigenous-peoples.html",
     ],
 }
 
@@ -132,15 +178,18 @@ async def enrich_from_known_urls(
             break
 
         # Fetch via get_contents — 1 API call for the batch
+        # Treaty/legal documents need more text than policy summaries
+        _max_chars = 16000 if domain == "treaty_legal" else 8000
         try:
             exa_call_budget.set(remaining - 1)
             calls_made += 1
 
+            _urls_batch = urls_to_fetch[:5]
             result = await loop.run_in_executor(
                 None,
                 lambda: AsyncExa(api_key=api_key).get_contents(
-                    urls_to_fetch[:5],  # Cap at 5 URLs per call
-                    text=TextContentsOptions(max_characters=8000),
+                    _urls_batch,
+                    text=TextContentsOptions(max_characters=_max_chars),
                 ),
             )
 
@@ -179,7 +228,9 @@ async def enrich_from_known_urls(
                     if current.strip():
                         parts.append(sanitize_chunk(current))
                     parts = [p for p in parts if p and len(p) >= 30 and not is_garbled(p)]
-                    for idx, part in enumerate(parts[:3]):  # Max 3 chunks per source
+                    # Treaty/legal documents need more chunks to capture operative articles
+                    _max_chunks_per_src = 6 if domain == "treaty_legal" else 3
+                    for idx, part in enumerate(parts[:_max_chunks_per_src]):
                         all_chunks.append(
                             Chunk(
                                 source_id=sid,

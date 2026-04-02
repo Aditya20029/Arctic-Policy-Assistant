@@ -33,7 +33,7 @@ _DATE_PATTERNS = [
     ),  # March 15, 2024
     re.compile(rf"\b({_MONTH_NAMES})\s+(\d{{4}})\b", re.I),  # March 2024
     re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"),  # 2024-03-15
-    re.compile(r"\b(\d{4})\b"),  # bare year (only 1900-2099)
+    re.compile(r"(?<![$€£¥#§])(?<!\d)\b(\d{4})\b(?![.]\d)"),  # bare year; exclude currency ($2024M), section refs
 ]
 
 # Relative time references

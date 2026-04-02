@@ -841,6 +841,13 @@ async def run_scenario_pipeline(
             minimum_s=minimum_s,
         )
 
+    # ── Request tracing ──
+    try:
+        from app.main_shared import _request_id_var
+        _trace_id = _request_id_var.get("")
+    except (ImportError, LookupError):
+        _trace_id = run_id  # Fallback to run_id
+
     # ── Phase 2.2: Query Intent Classification (runs immediately, no LLM) ──
     from app.analysis.query_intent import classify_query_intent
 
@@ -878,6 +885,29 @@ async def run_scenario_pipeline(
     logger.info(
         f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time() - t_ret:.2f}s)"
     )
+
+    # ── Scenario coverage check (thin-country warning) ──
+    try:
+        from app.analysis.coverage_map import check_scenario_coverage
+        _coverage = check_scenario_coverage(str(CURATED_DB_PATH), countries)
+        pack.diagnostics["scenario_coverage"] = _coverage
+        if _coverage.get("thin_countries"):
+            logger.info(
+                "  ├ Coverage warning: thin evidence for %s",
+                _coverage["thin_countries"],
+            )
+    except Exception as e:
+        logger.debug("Coverage check failed (non-fatal): %s", e)
+
+    # ── Chunk quality filter — remove metadata, TOCs, garbled text ──
+    try:
+        from app.analysis.chunk_quality import filter_chunks
+        pack.chunks, _quality_removed = filter_chunks(pack.chunks)
+        if _quality_removed:
+            pack.diagnostics["chunk_quality_removed"] = _quality_removed
+            logger.info("  ├ Chunk quality: removed %d low-quality chunks", _quality_removed)
+    except Exception as e:
+        logger.debug("Chunk quality filter failed (non-fatal): %s", e)
 
     await save_checkpoint(
         run_id,
@@ -1142,7 +1172,9 @@ async def run_scenario_pipeline(
                     logger.info(
                         f"  ├ Eval batch [{batch_label}] {type(e).__name__}: {e}"
                     )
-                    # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch
+                    # Return INSUFFICIENT_EVIDENCE for all objectives in the timed-out batch.
+                    # Mark with _timeout so risk scoring can distinguish timeout artifacts
+                    # from genuine evidence insufficiency.
                     fallback = [
                         {
                             "objective_id": obj["objective_id"],
@@ -1154,6 +1186,7 @@ async def run_scenario_pipeline(
                             "evidence_quote": "",
                             "citations": [],
                             "reasoning": f"Evaluation timed out ({type(e).__name__}).",
+                            "_timeout": True,
                         }
                         for obj in batch
                     ]
@@ -1271,6 +1304,7 @@ async def run_scenario_pipeline(
                     "citations": [],
                     "reasoning": f"[GAP] {c} is an affected party but no specific policy objectives "
                     f"were evaluated as relevant. Further evidence on {c}'s position is needed.",
+                    "_floor_placeholder": True,
                     "confidence_label": "Low",
                     "confidence_drivers": {
                         "label": "Low", "strength": "Weak", "authority": False,
@@ -2403,6 +2437,23 @@ async def run_scenario_pipeline(
     trust_summary = compute_trust_summary(relevant_assessments)
     normalize_agencies_batch(relevant_assessments)
 
+    # ── Grounding lint (both EF and classic paths) ──
+    _grounding_lint = {"passed": True, "issues": [], "stats": {}}
+    try:
+        from app.analysis.grounding_lint import lint_report_grounding
+
+        _grounding_lint = lint_report_grounding(
+            report, relevant_assessments, _source_tiers
+        )
+        if not _grounding_lint["passed"]:
+            logger.info(
+                "  ├ Grounding lint: %d issues — %s",
+                len(_grounding_lint["issues"]),
+                _grounding_lint["issues"][:3],
+            )
+    except Exception as e:
+        logger.debug("Grounding lint failed (non-fatal): %s", e)
+
     # ── Post-audit recommendation gating (cross-reference claim audit verdicts) ──
     if claim_audit_result:
         _unsupported_reasons = set()
@@ -2711,6 +2762,7 @@ async def run_scenario_pipeline(
         "citation_details": citation_details,
         "reasoning_trace": reasoning_trace,
         "diagnostics": {
+            "trace_id": _trace_id,
             "total_ms": total_ms,
             "parse_ms": parse_ms,
             "retrieval_ms": round((t_eval - t_ret) * 1000),
@@ -2785,6 +2837,7 @@ async def run_scenario_pipeline(
             "evidence_gaps_by_source": _evidence_gaps_by_source,
             "evidence_gaps_by_type": _evidence_gaps_by_type,
             "evidence_gaps_summary": _evidence_gaps_summary,
+            "grounding_lint": _grounding_lint,
             "recency_score": temporal_data.get("recency_score", None),
             "staleness_warnings_count": len(
                 temporal_data.get("staleness_warnings", [])
@@ -2828,6 +2881,26 @@ async def run_scenario_pipeline(
             response["diagnostics"]["shadow_audit_comparison"] = pack.diagnostics[
                 "shadow_audit_comparison"
             ]
+
+    # ── Response fingerprint for consistency tracking ──
+    try:
+        from app.analysis.consistency import fingerprint_response
+        response["fingerprint"] = fingerprint_response(response)
+    except Exception as e:
+        logger.debug("Fingerprint failed (non-fatal): %s", e)
+
+    # ── Failure mode classification ──
+    try:
+        from app.analysis.failure_modes import classify_failure_modes
+        _failure_modes = classify_failure_modes(response)
+        if _failure_modes:
+            response["failure_modes"] = _failure_modes
+            logger.info(
+                "  ├ Failure modes: %s",
+                [fm["mode"] for fm in _failure_modes],
+            )
+    except Exception as e:
+        logger.debug("Failure mode classification failed (non-fatal): %s", e)
 
     response["source_manifest"] = build_source_manifest(pack)
     response["run_manifest"] = build_run_manifest(

@@ -94,6 +94,38 @@ class ConfidenceDecomposition:
         }
         return min(dims, key=dims.get)
 
+    @property
+    def top_drivers(self) -> list[dict]:
+        """Return dimensions sorted by impact (weakest first), with labels."""
+        _LABELS = {
+            "retrieval": "Evidence retrieval depth",
+            "attribution": "Source authority & attribution",
+            "temporal": "Evidence recency",
+            "diversity": "Source independence & diversity",
+            "legal_anchor": "Primary legal authority",
+        }
+        dims = [
+            {"dimension": d, "score": round(getattr(self, d), 3), "label": _LABELS[d]}
+            for d in ("retrieval", "attribution", "temporal", "diversity", "legal_anchor")
+        ]
+        dims.sort(key=lambda x: x["score"])
+        return dims
+
+    @property
+    def confidence_summary(self) -> str:
+        """Human-readable summary of confidence drivers."""
+        drivers = self.top_drivers
+        weakest = drivers[0]
+        strongest = drivers[-1]
+        comp = self.composite
+        level = "HIGH" if comp >= 0.70 else ("MODERATE" if comp >= 0.45 else "LOW")
+        parts = [f"Overall confidence: {level} ({comp:.0%})."]
+        if weakest["score"] < 0.40:
+            parts.append(f"Weakest: {weakest['label']} ({weakest['score']:.0%}).")
+        if strongest["score"] >= 0.70:
+            parts.append(f"Strongest: {strongest['label']} ({strongest['score']:.0%}).")
+        return " ".join(parts)
+
     def to_dict(self) -> dict:
         return {
             "retrieval": self.retrieval,
@@ -103,6 +135,8 @@ class ConfidenceDecomposition:
             "legal_anchor": self.legal_anchor,
             "composite": self.composite,
             "weakest_dimension": self.weakest_dimension,
+            "top_drivers": self.top_drivers,
+            "summary": self.confidence_summary,
         }
 
 

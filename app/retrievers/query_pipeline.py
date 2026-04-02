@@ -713,9 +713,11 @@ def _evidence_pre_gate(
     # ── Gate calibration metrics: score distribution stats ──
     all_scores = sorted(rrf_scores.values(), reverse=True)
     n = len(all_scores)
-    p25 = all_scores[n // 4] if n >= 4 else (all_scores[-1] if all_scores else 0)
+    # Descending sort: index 0 = max, index n-1 = min
+    # p75 = 75th percentile (top quarter), p25 = 25th percentile (bottom quarter)
+    p75 = all_scores[n // 4] if n >= 4 else (all_scores[0] if all_scores else 0)
     p50 = all_scores[n // 2] if n >= 2 else (all_scores[0] if all_scores else 0)
-    p75 = all_scores[n * 3 // 4] if n >= 4 else (all_scores[0] if all_scores else 0)
+    p25 = all_scores[n * 3 // 4] if n >= 4 else (all_scores[-1] if all_scores else 0)
     score_distribution = {
         "count": n,
         "max": round(all_scores[0], 4) if all_scores else 0,
@@ -905,12 +907,14 @@ def _apply_country_filter(
     if len(pass1) >= pass1_min_k:
         return pass1, "pass1"
 
-    # Pass 2: penalise non-country chunks
+    # Pass 2: penalise non-country chunks with multiplicative penalty
+    # (subtractive penalty collapses all low scores to 0.0, losing ranking)
     result: dict[str, dict] = {}
+    _mult_penalty = max(0.1, 1.0 - fallback_penalty)  # 0.35 → 0.65 multiplier
     for cid, e in merged.items():
         entry = {**e}
         if e["source_id"] not in country_source_ids:
-            entry["hybrid_score"] = max(0.0, entry["hybrid_score"] - fallback_penalty)
+            entry["hybrid_score"] = entry["hybrid_score"] * _mult_penalty
         result[cid] = entry
     return result, "pass2"
 
@@ -1139,6 +1143,11 @@ def _extract_constraints_fallback(query: str) -> dict:
     }
 
 
+_ORGANIZATIONS = {
+    "nato", "arctic council", "imo", "un", "united nations", "eu", "european union",
+    "clcs", "commission on the limits", "isa", "international seabed authority",
+}
+
 # ── HyDE drift detection ──
 def _check_hyde_drift(
     hyde_doc: str, query: str, query_constraints: dict
@@ -1181,6 +1190,11 @@ def _check_hyde_drift(
         if pat.search(hyde_doc):
             hyde_instruments.add(inst_name.lower())
 
+    # Extract organizations from query and HyDE
+    query_orgs = {org for org in _ORGANIZATIONS if org in query.lower()}
+    hyde_orgs = {org for org in _ORGANIZATIONS if org in hyde_doc.lower()}
+    new_orgs = hyde_orgs - query_orgs - query_instruments  # Don't double-count instruments
+
     # Check for NEW entities/instruments in HyDE not in query
     new_actors = hyde_actors - all_query_actors
     new_instruments = hyde_instruments - query_instruments
@@ -1188,7 +1202,7 @@ def _check_hyde_drift(
     # Filter out "Arctic Council" as it's a domain-generic term that often appears
     new_actors.discard("arctic council")
 
-    new_entities = sorted(new_actors | new_instruments)
+    new_entities = sorted(new_actors | new_instruments | new_orgs)
 
     if new_entities:
         return True, new_entities
@@ -1631,19 +1645,30 @@ def _corrective_reformulate(query: str, gate: dict) -> str | None:
 
 
 def _row_to_chunk_data(r, cid: str) -> dict:
-    """Convert a DB row to the chunk_data dict, including Phase 1.1 fields."""
+    """Convert a DB row to the chunk_data dict, including Phase 1.1 fields.
+
+    Handles both sqlite3.Row objects (no .get()) and plain dicts.
+    Uses _safe_get to gracefully handle missing columns in older DBs.
+    """
+    def _safe(key, default=None):
+        try:
+            v = r[key]
+            return v if v is not None else default
+        except (KeyError, IndexError):
+            return default
+
     d = {
-        "source_id": r["source_id"],
-        "title": r["title"],
-        "canonical_url": r["canonical_url"],
+        "source_id": _safe("source_id", ""),
+        "title": _safe("title", ""),
+        "canonical_url": _safe("canonical_url", ""),
         "chunk_id": cid,
-        "text": r["text"],
-        "location": r["location"],
-        "parent_chunk_id": r["parent_chunk_id"],
-        "published_year": r["published_year"],
-        "fetched_at": r["fetched_at"],
-        "source_perspective": r["source_perspective"],
-        "country": r["country"],
+        "text": _safe("text", ""),
+        "location": _safe("location"),
+        "parent_chunk_id": _safe("parent_chunk_id"),
+        "published_year": _safe("published_year"),
+        "fetched_at": _safe("fetched_at"),
+        "source_perspective": _safe("source_perspective", "unknown"),
+        "country": _safe("country"),
     }
     # Phase 1.1 fields (gracefully handle missing columns in older DBs)
     for col in (
@@ -1728,9 +1753,21 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
 
     # ── Constraint extraction: union LLM + rule-based ──
     regex_constraints = _extract_constraints_fallback(query)
+    # Instrument: prefer regex match (curated pattern list) over LLM when both
+    # return a value but disagree. The LLM can misidentify instruments (e.g.,
+    # calling a Svalbard query "UNCLOS"), while the regex matches known names.
+    _llm_inst = qu_constraints.get("instrument")
+    _regex_inst = regex_constraints.get("instrument")
+    if _llm_inst and _regex_inst and _llm_inst != _regex_inst:
+        log.info(
+            "constraint_merge: LLM instrument=%s vs regex=%s — preferring regex",
+            _llm_inst, _regex_inst,
+        )
+        _merged_instrument = _regex_inst
+    else:
+        _merged_instrument = _llm_inst or _regex_inst
     full_constraints = {
-        "instrument": qu_constraints.get("instrument")
-        or regex_constraints.get("instrument"),
+        "instrument": _merged_instrument,
         "timeframe": qu_constraints.get("timeframe")
         or regex_constraints.get("timeframe"),
         "jurisdiction": qu_constraints.get("jurisdiction")
@@ -1755,6 +1792,15 @@ def build_retrieval_plan(query: str, k: int = 20):  # -> RetrievalPlan (imported
             )
             query_type = "legal_provision"
             type_confidence = "high"
+            # Re-extract instrument constraint if missing — legal_provision
+            # queries need an instrument for authority-first filtering and
+            # instrument boost/injection in curated_retrieve.
+            if not full_constraints.get("instrument") and _regex_inst:
+                full_constraints["instrument"] = _regex_inst
+                log.info(
+                    "legal_override: backfilled instrument=%s from regex",
+                    _regex_inst,
+                )
 
     if type_confidence == "low":
         log.info(

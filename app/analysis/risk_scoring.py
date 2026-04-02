@@ -91,7 +91,7 @@ RISK_PRESETS: dict[str, dict] = {
     },
     "balanced": {
         "t1": 0.35,
-        "t2": 0.55,
+        "t2": 0.60,
         "label": "Balanced",
         "description": "Standard thresholds for routine planning. Balances signal strength with evidence quality.",
         "conflict_weight": 1.0,  # Standard — no amplification or suppression
@@ -197,10 +197,22 @@ def apply_thresholds(
 
     base = risk.to_dict()
     bands: list[RiskBand] = []
+    # Raw-score bands used for decision logic so bands and overall_score
+    # are consistent (both from raw scores) in _overall_decision().
+    raw_bands: list[RiskBand] = []
 
     for dim_dict in base["dimensions"]:
         name = dim_dict["name"]
         raw_score = dim_dict["score"]
+
+        # Per-dimension custom thresholds or preset defaults
+        if custom_thresholds and name in custom_thresholds:
+            t1, t2 = custom_thresholds[name]
+        else:
+            t1, t2 = default_t1, default_t2
+
+        # Always compute the raw-score band for decision consistency
+        raw_bands.append(_band_for_score(raw_score, t1, t2))
 
         # ── Evidence-aware dampening (preset-sensitive) ──
         if dim_evidence and name in dim_evidence:
@@ -227,12 +239,6 @@ def apply_thresholds(
             dim_dict["evidence_sufficiency"] = None
             dim_dict["evidence_dampener"] = 1.0
             dim_dict["raw_score"] = raw_score
-
-        # Per-dimension custom thresholds or preset defaults
-        if custom_thresholds and name in custom_thresholds:
-            t1, t2 = custom_thresholds[name]
-        else:
-            t1, t2 = default_t1, default_t2
 
         band = _band_for_score(score, t1, t2)
         bands.append(band)
@@ -267,31 +273,73 @@ def apply_thresholds(
 
         base["overall_score"] = round(min(1.0, dampened_overall), 3)
         base["raw_overall_score"] = risk.overall_score
-        # Re-derive the overall label from the dampened score so label matches number
-        base["overall"] = _band_for_score(base["overall_score"], default_t1, default_t2).value
-        if base["overall"] != risk.overall.value:
+
+        # ── Honest risk presentation ──
+        # The OVERALL LABEL comes from the RAW score — this is what the evidence
+        # actually says about the scenario's risk. Dampening is shown separately
+        # as evidence confidence so decision-makers see both signals.
+        # Old approach: label from dampened score → "green 0.28" when raw is 0.56 = misleading.
+        # New approach: label from raw score → "amber 0.56" with confidence qualifier.
+        base["overall"] = _band_for_score(risk.overall_score, default_t1, default_t2).value
+
+        # Evidence confidence: how much of the raw score is backed by strong evidence
+        _full_count = sum(
+            1 for d in base["dimensions"]
+            if d.get("evidence_sufficiency") == "FULL"
+        )
+        _total_dims = len(base["dimensions"])
+        _confidence_ratio = _full_count / _total_dims if _total_dims > 0 else 0
+
+        base["evidence_confidence"] = {
+            "level": "HIGH" if _confidence_ratio >= 0.75 else ("MODERATE" if _confidence_ratio >= 0.5 else "LOW"),
+            "full_evidence_dimensions": _full_count,
+            "total_dimensions": _total_dims,
+            "dampened_score": base["overall_score"],
+            "note": (
+                f"Risk assessment based on raw evidence signal. "
+                f"{_full_count}/{_total_dims} dimensions have full evidence support. "
+                f"Dampened score ({base['overall_score']}) reflects evidence-weighted adjustment."
+            ),
+        }
+
+        if base["overall"] != _band_for_score(base["overall_score"], default_t1, default_t2).value:
             base["calibration_note"] = (
-                f"Overall label adjusted from '{risk.overall.value}' to '{base['overall']}' "
-                f"after evidence dampening (raw={round(risk.overall_score, 3)}, "
-                f"dampened={base['overall_score']})"
+                f"Overall label reflects raw risk signal ({round(risk.overall_score, 3)}). "
+                f"Evidence-dampened score is {base['overall_score']} "
+                f"({_full_count}/{_total_dims} dimensions fully evidenced)."
             )
 
-    # Overall decision — detect evidence gaps from DECLINE sufficiency or high INSUFFICIENT rate
+    # Overall decision — detect evidence gaps from DECLINE sufficiency or high INSUFFICIENT rate.
+    # Detect genuine evidence gaps (not timeout/placeholder artifacts).
+    # A gap exists when a dimension that SCORED above green has DECLINE
+    # evidence — i.e., the system is claiming risk it can't back up.
+    # Dimensions with zero raw score are uninvolved, not gapped.
     _has_gaps = False
     if dim_evidence:
-        decline_count = sum(
-            1 for ev in dim_evidence.values() if ev["sufficiency_state"] == "DECLINE"
+        # Only flag gaps for dimensions that actually have risk signal
+        # (raw_score > 0) but lack evidence backing (DECLINE).
+        _active_decline_count = sum(
+            1
+            for dim_dict in base["dimensions"]
+            if dim_dict.get("raw_score", 0) > 0.05
+            and dim_evidence.get(dim_dict["name"], {}).get("sufficiency_state") == "DECLINE"
         )
-        _has_gaps = decline_count >= 1
+        _has_gaps = _active_decline_count >= 1
     if assessments:
         insuf_count = sum(
-            1 for a in assessments if a.get("verdict") == "INSUFFICIENT_EVIDENCE"
+            1 for a in assessments
+            if a.get("verdict") == "INSUFFICIENT_EVIDENCE"
+            and not a.get("_timeout")
+            and not a.get("_floor_placeholder")
         )
         _has_gaps = _has_gaps or (insuf_count >= 3)
 
-    overall_for_decision = base["overall_score"] if dim_evidence else risk.overall_score
+    # Decision uses RAW score — don't let dampening mask genuine risk signals.
+    # Use raw_bands (from raw dimension scores) so bands and overall_score
+    # are consistent — both reflect raw evidence signal, not dampened.
+    overall_for_decision = risk.overall_score
     decision = _overall_decision(
-        bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps
+        raw_bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps
     )
     base["decision"] = decision
     base["risk_preset"] = {
@@ -547,8 +595,14 @@ def _match_assessment_to_dimensions(
 
     matches = []
     for dim_name, kw_list in dim_keywords.items():
-        hits = sum(1 for kw, _ in kw_list if kw in text)
-        if hits >= 2:  # Need at least 2 keyword hits to be considered relevant
+        # Use weighted hit count: domain-specific keywords (weight ≥ 1.2)
+        # count as a full hit on their own; generic keywords (weight < 1.0)
+        # need a second hit to confirm relevance. Threshold of 1.2
+        # accommodates the evaluator's 1-sentence reasoning constraint while
+        # preventing false matches from low-signal keywords like "agreement"
+        # (0.8) or "base" (0.8) appearing incidentally.
+        weighted_hits = sum(w for kw, w in kw_list if kw in text)
+        if weighted_hits >= 1.2:
             matches.append(dim_name)
     return matches
 
@@ -649,6 +703,10 @@ def compute_dimension_evidence_profiles(
         elif (
             p["avg_confidence"] >= 0.50
             or (p["tier1_citations"] + p["tier2_citations"] >= 1 and p["avg_confidence"] >= 0.35)
+            # Multiple sources with moderate confidence = QUALIFIED even without
+            # tier1/tier2 — policy-based conflicts often lack binding treaty text
+            # but have corroborating analytical sources.
+            or (p["unique_sources"] >= 2 and p["avg_confidence"] >= 0.40)
         ):
             p["sufficiency_state"] = "QUALIFIED"
         else:
@@ -1012,6 +1070,10 @@ def compute_risk(
         a
         for a in assessments
         if a.get("verdict") in ("UNCERTAIN", "INSUFFICIENT_EVIDENCE")
+        # Exclude timeout artifacts and floor placeholders — their reasoning
+        # text contains zero risk keywords and only dilutes the signal.
+        and not a.get("_timeout")
+        and not a.get("_floor_placeholder")
     ]
 
     # Confidence-weighted text corpus for conflict + uncertain assessments
@@ -1028,13 +1090,15 @@ def compute_risk(
     _preset = RISK_PRESETS.get(risk_preset, RISK_PRESETS["balanced"])
     _conflict_weight = _preset.get("conflict_weight", 1.0)
 
-    # De-escalation signal: high satisfied count relative to conflicts
-    # Use a floor of 0.3 so that scenarios with only keyword signal (no assessments)
-    # still register risk, while conflicts amplify toward 1.0.
-    # conflict_weight from preset amplifies (conservative=1.3) or reduces (aggressive=0.8) the signal.
+    # De-escalation signal: high satisfied count relative to conflicts.
+    # Floor depends on whether we have real assessments or only keyword signal.
+    # With assessments: floor=0.3 + conflict amplification up to 1.0.
+    # Without assessments: floor=0.15 — keyword-only signal should register
+    # but not drive amber/NO-GO decisions on its own (since the "honest risk"
+    # approach uses raw scores for decisions).
     total_assessed = len(conflicts) + len(satisfied)
     if total_assessed == 0:
-        conflict_dampener = 0.3
+        conflict_dampener = 0.15
     else:
         conflict_ratio = len(conflicts) / total_assessed
         # Apply preset weight to conflict signal

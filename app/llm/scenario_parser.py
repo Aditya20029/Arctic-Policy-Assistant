@@ -281,6 +281,12 @@ def validate_parse_output(
             )
             continue
 
+        # Normalize actor name to canonical country form so downstream
+        # stages (conflict detection, risk scoring) can match consistently.
+        _normalized_actor = normalize_country(actor)
+        if _normalized_actor:
+            action["actor"] = _normalized_actor
+
         # Hard fail: empty action field → drop action
         action_text = (action.get("action") or "").strip()
         if not action_text:
@@ -289,22 +295,46 @@ def validate_parse_output(
             )
             continue
 
-        # Soft: domain validation
+        # Soft: domain validation with fuzzy matching for near-misses
         domain = (action.get("domain") or "").strip().lower()
         if domain not in VALID_DOMAINS:
+            # Try fuzzy match: "naval" → "military", "diplomatic_posture" → "diplomatic"
+            _DOMAIN_FUZZY: dict[str, str] = {
+                "naval": "military", "defense": "military", "defence": "military",
+                "political": "diplomatic", "diplomatic_posture": "diplomatic",
+                "trade": "economic", "sanctions": "economic", "financial": "economic",
+                "climate": "environmental", "ecological": "environmental",
+                "judicial": "legal", "regulatory": "legal", "legislative": "legal",
+                "research": "scientific", "academic": "scientific",
+            }
+            _fuzzy_match = _DOMAIN_FUZZY.get(domain)
+            if not _fuzzy_match:
+                # Substring fallback: check if any valid domain is contained
+                for vd in VALID_DOMAINS:
+                    if vd in domain:
+                        _fuzzy_match = vd
+                        break
+            _resolved = _fuzzy_match or "military"
             if domain:
                 warnings.append(
                     ParseWarning(
                         "action_unknown_domain_defaulted",
-                        f"action index {i}: '{domain}' → 'military'",
+                        f"action index {i}: '{domain}' → '{_resolved}'",
                     )
                 )
-            action["domain"] = "military"
+            action["domain"] = _resolved
 
         # Ensure all optional string fields are strings (not None)
         for field in ("target", "location", "instrument", "timeframe"):
             if action.get(field) is None:
                 action[field] = ""
+
+        # Normalize target country name for consistent matching downstream
+        _target = action.get("target", "").strip()
+        if _target:
+            _normalized_target = normalize_country(_target)
+            if _normalized_target:
+                action["target"] = _normalized_target
 
         validated_actions.append(action)
 

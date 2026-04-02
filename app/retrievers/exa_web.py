@@ -190,6 +190,7 @@ async def exa_web_evidence(
     enable_highlights: bool = False,
     country_filter: list[str] | None = None,
     recency_weight: float = 0.15,
+    query_type: str | None = None,
 ) -> EvidencePack:
     """
     Search the web for evidence using Exa.ai.
@@ -205,10 +206,15 @@ async def exa_web_evidence(
     }
 
     if enable_highlights:
+        # Legal queries need more text and more highlight sentences
+        # to capture treaty provisions and operative clauses
+        _is_legal = query_type in ("legal_provision",) if query_type else False
+        _max_chars = 16000 if _is_legal else 10000
+        _num_sentences = 6 if _is_legal else 3
         search_kwargs["contents"] = {
-            "text": TextContentsOptions(max_characters=10000),
+            "text": TextContentsOptions(max_characters=_max_chars),
             "highlights": HighlightsContentsOptions(
-                num_sentences=3,
+                num_sentences=_num_sentences,
                 query=question,
             ),
         }

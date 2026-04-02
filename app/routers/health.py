@@ -186,3 +186,19 @@ async def health_detail():
         logger.debug("Scheduler status unavailable")
 
     return info
+
+
+@router.get("/health/coverage")
+async def coverage_map():
+    """Evidence coverage map — per-country and per-domain source statistics.
+
+    Shows where evidence is strong or thin. Thin countries (< 10 sources)
+    are flagged explicitly.
+    """
+    from app.analysis.coverage_map import compute_coverage_map
+
+    try:
+        result = await asyncio.to_thread(compute_coverage_map, str(CURATED_DB_PATH))
+        return result
+    except Exception as e:
+        return {"error": str(e)}

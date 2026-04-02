@@ -435,6 +435,7 @@ async def evaluate_objectives(
         # "scope hooks" inside the quote so we know it is actually scoped to the
         # objective's actor or jurisdiction, not just topically related.
         scope_hook_found = False
+        _hook_is_country_specific = False
         if eq.strip() and quote_verified:
             eq_lower_full = eq.lower()
             # Hook 1: country or agency name from the objective appears in the quote
@@ -450,12 +451,42 @@ async def evaluate_objectives(
                 for w in actor_words
             ):
                 scope_hook_found = True
+                _hook_is_country_specific = True
             # Hook 2: explicit jurisdiction marker
             if not scope_hook_found and _JURISDICTION_HOOKS.search(eq):
                 scope_hook_found = True
             # Hook 3: obligation language (shall/must/is required)
             if not scope_hook_found and _OBLIGATION_HOOKS.search(eq):
                 scope_hook_found = True
+
+            # Multi-country guard: if Hook 2/3 passed but Hook 1 didn't,
+            # check if a DIFFERENT country's name appears in the quote.
+            # If so, the quote may describe the wrong country's position.
+            if scope_hook_found and not _hook_is_country_specific:
+                _obj_country = (obj.get("country") or "").lower()
+                _other_countries = {
+                    o.get("country", "").lower()
+                    for o in objectives
+                    if o.get("country", "").lower() != _obj_country
+                    and len(o.get("country", "")) > 2
+                }
+                _other_in_quote = [
+                    oc for oc in _other_countries
+                    if oc and re.search(r"\b" + re.escape(oc) + r"\b", eq_lower_full)
+                ]
+                if _other_in_quote and not any(
+                    re.search(r"\b" + re.escape(w) + r"\b", eq_lower_full)
+                    for w in actor_words
+                ):
+                    # Quote mentions another country but NOT this objective's country
+                    # — likely wrong-country evidence. Cap confidence.
+                    scope_hook_found = True  # Keep hook (jurisdiction is real)
+                    confidence = min(confidence, 0.50)
+                    a["_confidence_capped"] = True
+                    a["reasoning"] = (
+                        a.get("reasoning", "")
+                        + f" [Scope: quote references {_other_in_quote[0]}, not {_obj_country}]"
+                    ).strip()
 
         # Downgrade to INSUFFICIENT_EVIDENCE if SATISFIED/CONSISTENT_WITH/CONFLICT lacks evidence
         if verdict in ("SATISFIED", "CONSISTENT_WITH", "CONFLICT"):

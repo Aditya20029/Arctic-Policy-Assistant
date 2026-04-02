@@ -143,13 +143,15 @@ def _apply_retrieval_policies(
             if entry["source_id"] in instrument_source_ids:
                 _injected += 1
         if _injected < 3:
-            # Fetch top treaty-text chunks that BM25 missed
+            # Fetch top treaty-text chunks that BM25 missed.
+            # Order by rowid (insertion order, correlates with document structure)
+            # instead of chunk_id (alphabetical, meaningless for relevance).
             _treaty_src_ids = list(instrument_source_ids)[:10]
             _placeholders = ",".join("?" * len(_treaty_src_ids))
             _treaty_rows = con.execute(
                 f"SELECT chunk_id, source_id, text FROM chunks "
                 f"WHERE source_id IN ({_placeholders}) "
-                f"ORDER BY chunk_id LIMIT 6",
+                f"ORDER BY rowid LIMIT 6",
                 _treaty_src_ids,
             ).fetchall()
             for row in _treaty_rows:
@@ -1105,12 +1107,19 @@ def curated_retrieve(
     retrieval_mode = "multi_query_rrf" if has_embeddings else "multi_query_bm25"
 
     top5 = sorted_results[:5]
+    def _safe_get(row, key, default=""):
+        try:
+            v = row[key]
+            return v if v is not None else default
+        except (KeyError, IndexError):
+            return default
+
     top5_info = [
         {
-            "chunk_id": r["chunk_id"],
-            "source_id": r["source_id"],
-            "score": round(r["hybrid_score"], 4),
-            "title": r["title"][:50],
+            "chunk_id": _safe_get(r, "chunk_id"),
+            "source_id": _safe_get(r, "source_id"),
+            "score": round(_safe_get(r, "hybrid_score", 0), 4),
+            "title": str(_safe_get(r, "title"))[:50],
         }
         for r in top5
     ]

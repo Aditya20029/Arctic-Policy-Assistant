@@ -246,6 +246,7 @@ async def _cascading_main_search(
                     include_domains=tiered.official_primary,
                     enable_highlights=True,
                     country_filter=country_filter,
+                    query_type=query_type,
                 ),
                 timeout=25.0,
             )
@@ -289,6 +290,7 @@ async def _cascading_main_search(
                     include_domains=tiered.trusted_secondary,
                     enable_highlights=True,
                     country_filter=country_filter,
+                    query_type=query_type,
                 ),
                 timeout=25.0,
             )
@@ -336,6 +338,7 @@ async def _cascading_main_search(
                     chunks_per_source=2,
                     enable_highlights=True,
                     country_filter=country_filter,
+                    query_type=query_type,
                 ),
                 timeout=20.0,
             )
@@ -434,6 +437,7 @@ async def multi_query_web_search(
                     search_depth="basic",
                     chunks_per_source=2,
                     country_filter=country_filter,
+                    query_type=query_type,
                 ),
                 timeout=15.0,
             )

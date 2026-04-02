@@ -251,6 +251,25 @@ async def retrieve_scenario_evidence(
             f"  ├ Multi-query: {len(sub_queries)} sub-queries → {len(curated_pack.chunks)} merged chunks"
         )
 
+    # ── Thin-result reformulation: if curated < 6 chunks, try broader query ──
+    if len(curated_pack.chunks) < 6 and len(curated_pack.chunks) > 0:
+        try:
+            # Drop constraints and retry with a broader query
+            _broad_query = scenario_summary[:200]
+            if _broad_query != sub_queries[0]:
+                _broad_pack = await asyncio.to_thread(
+                    curated_retrieve, CURATED_DB_PATH, _broad_query, sub_k, countries
+                )
+                if _broad_pack.chunks:
+                    _before = len(curated_pack.chunks)
+                    curated_pack = merge_packs(curated_pack, _broad_pack)
+                    logger.info(
+                        "  ├ Thin-result reformulation: %d → %d chunks",
+                        _before, len(curated_pack.chunks),
+                    )
+        except Exception as e:
+            logger.debug("Thin-result reformulation failed (non-fatal): %s", e)
+
     # ── Phase 2: Decide web budget based on curated sufficiency ──
     # Strong curated = skip web entirely (0 Exa calls).
     # Moderate = 1-2 calls.  Weak = full budget.
@@ -281,6 +300,10 @@ async def retrieve_scenario_evidence(
         # country in the scenario has zero curated evidence.  This
         # prevents a strong Norway corpus from gating out web search for
         # Spain (or any other actor with no curated coverage).
+        #
+        # Coverage is checked via publisher_country metadata AND chunk text
+        # content — a RAND report (publisher=US) analyzing Russia's strategy
+        # should count as Russia coverage.
         _zero_coverage_countries: list[str] = []
         if curated_strong and len(countries) > 1:
             _covered_countries: set[str] = set()
@@ -297,6 +320,31 @@ async def retrieve_scenario_evidence(
                 _sc = _source_countries.get(getattr(_ch, "source_id", ""), "")
                 if _sc:
                     _covered_countries.add(_sc)
+
+            # Content-based coverage: scan chunk text for country name mentions.
+            # This catches cases where a US think-tank report discusses Russia's
+            # Arctic policy — publisher_country is US but content covers Russia.
+            _uncovered = [_c for _c in countries if _c not in _covered_countries]
+            if _uncovered:
+                from app.retrievers.country_normalization import CANONICAL_COUNTRIES
+                # Build reverse map: canonical → set of aliases for uncovered countries
+                _alias_map: dict[str, list[str]] = {}
+                for alias, canonical in CANONICAL_COUNTRIES.items():
+                    if canonical in _uncovered:
+                        _alias_map.setdefault(canonical, []).append(alias)
+                # Also add canonical name itself (lowercased)
+                for _uc in _uncovered:
+                    _alias_map.setdefault(_uc, []).append(_uc.lower())
+                # Sample up to 30 chunks to avoid excessive scanning
+                _sample_chunks = curated_pack.chunks[:30]
+                _combined_text = " ".join(
+                    getattr(_ch, "text", "").lower() for _ch in _sample_chunks
+                )
+                for _uc in list(_uncovered):
+                    aliases = _alias_map.get(_uc, [_uc.lower()])
+                    if any(a in _combined_text for a in aliases):
+                        _covered_countries.add(_uc)
+
             for _c in countries:
                 if _c not in _covered_countries:
                     _zero_coverage_countries.append(_c)
@@ -555,5 +603,15 @@ async def retrieve_scenario_evidence(
         _web_diag["exa_calls_used"] = _budget_start - _budget_remaining
         _web_diag["exa_circuit_open"] = exa_circuit_open.get()
     pack.diagnostics["web_policy"] = _web_diag
+
+    # ── Retrieval quality metrics ──
+    try:
+        from app.analysis.retrieval_quality import compute_retrieval_quality
+
+        pack.diagnostics["retrieval_quality"] = compute_retrieval_quality(
+            pack.chunks, pack.sources, countries,
+        )
+    except Exception as e:
+        logger.debug("Retrieval quality metrics failed (non-fatal): %s", e)
 
     return objectives, pack

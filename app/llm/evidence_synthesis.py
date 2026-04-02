@@ -231,11 +231,11 @@ def _build_cluster_input(
     # for larger packs (50+ chunks): the LLM would assign only 20 chunk IDs
     # but the downstream loop expects assignments for all ~36-50 capped
     # chunks, causing an ID mismatch and clustering_failed fallback.
-    # Use min(len, 35) so larger packs get adequate coverage while staying
+    # Use min(len, 50) so larger packs get adequate coverage while staying
     # within token limits.
     # Chunk text truncated to 150 chars — enough for topic assignment while
     # keeping the clustering prompt under token limits.
-    _cluster_cap = min(len(chunks), 35)
+    _cluster_cap = min(len(chunks), 50)
     capped_chunks = chunks[:_cluster_cap]
     parts.append(f"\nCHUNKS ({len(capped_chunks)}):")
     for c in capped_chunks:
@@ -407,11 +407,18 @@ async def _extract_cluster_assertions(
         meta = chunk_meta.get(cid)
         if meta:
             return meta
-        # Prefix match: LLM may truncate or append sub-chunk refs (e.g. "Lf029abc90d:C29")
+        # Prefix match: LLM may truncate chunk IDs (e.g., "Lf029abc90d:C29" → "Lf029abc90d")
+        # Only match forward (our ID starts with LLM's prefix) to avoid ambiguity.
         base = cid.split(":")[0] if ":" in cid else cid
-        for full_id, m in chunk_meta.items():
-            if full_id.startswith(base) or base.startswith(full_id.split(":")[0]):
-                return m
+        if len(base) < 6:
+            return {}  # Too short to match safely
+        candidates = [
+            (full_id, m) for full_id, m in chunk_meta.items()
+            if full_id.startswith(base)
+        ]
+        if len(candidates) == 1:
+            return candidates[0][1]
+        # Multiple matches or zero — don't guess, return empty
         return {}
 
     assertions: list[EvidenceAssertion] = []
@@ -549,7 +556,7 @@ async def synthesize_evidence_bundle(
     # Step 1: Topic clustering
     # Cap chunks for clustering to reduce prompt size and LLM response time.
     # Full chunk set is still used for extraction (which needs all evidence).
-    _MAX_CLUSTER_INPUT = 35
+    _MAX_CLUSTER_INPUT = 50
     cluster_input = chunk_dicts[:_MAX_CLUSTER_INPUT] if len(chunk_dicts) > _MAX_CLUSTER_INPUT else chunk_dicts
     if len(cluster_input) < len(chunk_dicts):
         log.info("Clustering input capped: %d → %d chunks", len(chunk_dicts), len(cluster_input))

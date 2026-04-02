@@ -212,6 +212,9 @@ def evaluate_policy_attribution(
 
     if has_nation_authored and has_current:
         level = PolicyAttributionLevel.DIRECT_POLICY_EVIDENCE
+    elif has_nation_authored and has_stale:
+        # Nation-authored but stale — still more authoritative than generic primary
+        level = PolicyAttributionLevel.STALE_PRIMARY_POLICY
     elif has_primary and has_current and not has_nation_authored:
         # Primary but not nation-authored (e.g. IO docs about the country)
         level = PolicyAttributionLevel.MIXED_ATTRIBUTION
@@ -237,6 +240,9 @@ def evaluate_policy_attribution(
         "has_nation_authored": has_nation_authored,
         "has_current_primary": has_current,
     }
+
+    if has_nation_authored and has_stale:
+        signals["stale_nation_authored"] = True
 
     result = PolicyAttributionResult(
         country=country,
