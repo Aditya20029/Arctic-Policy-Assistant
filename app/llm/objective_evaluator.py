@@ -167,6 +167,14 @@ Format rules:
   Below 0.3: Use INSUFFICIENT_EVIDENCE instead of SATISFIED/CONFLICT.
   NOTE: If the evidence clearly supports the verdict but comes from secondary sources only, do NOT lower confidence below 0.6 — secondary source quality is handled separately by the system.
 - reasoning: ONE sentence explaining the specific causal link between the action and the objective.
+  ANTI-TEMPLATE RULE: Each reasoning sentence must be individually argued — do NOT use the same sentence structure for every assessment. Vary your reasoning:
+    BAD pattern (repeated for every assessment): "The scenario's [action] [satisfies/conflicts with] [country]'s objective of [objective] because [generic link]."
+    GOOD: Each reasoning sentence should read like a unique judgment. Use different sentence structures. Lead with the specific legal mechanism, factual trigger, or evidence that makes THIS assessment different from the others.
+    Example variety:
+      - "[LAW] Art. 246 gives Norway discretionary consent authority — China's failure to apply triggers this directly."
+      - "[POLICY] Russia's NSR control doctrine is the stated rationale for mandatory transit permits, which this vessel did not obtain."
+      - "No causal link — this fisheries management objective addresses quota enforcement, not passage rights."
+  If you find yourself writing the same sentence shape more than twice, stop and rephrase.
 - Do NOT output URLs. Only source_id references.
 - Do NOT guess. Use INSUFFICIENT_EVIDENCE if unsure.
 - Source perspective tags: OP=official_primary, OA=official_adjacent, AN=analytical_secondary, NW=news_reporting, AC=academic_research, OPN=opinion

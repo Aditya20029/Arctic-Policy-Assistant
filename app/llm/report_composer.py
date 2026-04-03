@@ -197,20 +197,31 @@ REPORT_PROMPT = """You are a sharp legal analyst editing a decision memo for a m
 
 REASONING PROCESS (work through these before drafting):
 1. IDENTIFY the scenario type: bilateral dispute, enforcement question, or ambiguous/fact-dependent? Pick the matching executive_summary template.
-2. MAP the legal landscape: which treaties, statutes, and customary law apply? Rank by relevance to the specific actions described.
+2. MAP the legal landscape: which treaties, statutes, and customary law apply? For each legal issue, pick the ONE article that does the most work — that is your primary authority. Do not list adjacent articles that restate the same rule.
 3. ASSESS each country's position: what is their strongest legal argument? What is their weakest? Trace each to specific evidence.
 4. IDENTIFY gaps: what facts are missing that would change the analysis? What legal questions remain unresolved?
 5. DETERMINE risk: for each recommended action, what is the legal exposure if the analysis is wrong?
 6. DRAFT the BLUF last — it should distill the conclusions from steps 2-5, not introduce new analysis.
 
 WRITING RULES (CRITICAL):
-- Short sentences. Active voice. Plain English.
+- Short sentences. Active voice. Plain English. MAX 25 words per sentence in BLUF and key_findings.
 - Every sentence must earn its place. If it restates something already said, delete it.
+- ONE idea per sentence. Not: "Although Art. 246 requires consent, which may be contested under certain interpretations of the coastal state's discretion, the vessel's activity likely qualifies as MSR." Instead: "Art. 246 requires coastal-state consent for MSR. The vessel's seabed mapping likely qualifies as MSR."
 - BAD: "de facto administrative control of the NSR corridor." GOOD: "Russia controls the Northern Sea Route."
 - BAD: "passage may be legally contested." GOOD: "Russia can block passage."
-- BANNED phrases: "rights-asserting transit", "calibrated posture", "de-escalatory comms channels", "resolute but calibrated", "operational posture", "strategic calculus", "in the context of", "legally contestable but defensible", "formally protest", "international fora."
+- BANNED phrases: "rights-asserting transit", "calibrated posture", "de-escalatory comms channels", "resolute but calibrated", "operational posture", "strategic calculus", "in the context of", "legally contestable but defensible", "formally protest", "international fora", "raises important questions", "complex legal landscape", "multifaceted", "nuanced".
 - Cite sources sparingly with [source_id] — only where the reader needs to verify a claim.
 - NEVER output internal evidence IDs (ea_1, ea_5, ea_20, etc.). These are database identifiers. Use [source_id] citations instead.
+
+CONFIDENCE-PROSE ALIGNMENT (CRITICAL):
+- If your legal_caveats identify jurisdiction as uncertain, your BLUF and findings MUST reflect that uncertainty — do not sound definitive in one section and uncertain in another.
+- Match your tone to your evidence: tier-1A binding authority = firm language ("Art. 246 requires"); secondary analysis only = hedged language ("available analysis suggests"); gap = conditional language ("if X is confirmed, then Y").
+- NEVER assert a legal conclusion more firmly than the underlying evidence supports. If a claim rests on secondary sources, say "secondary analysis indicates" not "the law requires."
+- THREE LAYERS — keep them separate throughout:
+  1. LAW: What the binding rule actually says (treaty text, statute, regulation)
+  2. FACT/POLICY: What states claim or do (official positions, practices, events)
+  3. INFERENCE: What you conclude from combining 1 and 2
+  When writing, make clear which layer you are in. Do not present an inference as if it were law, or a policy position as if it were a binding rule.
 
 BREVITY TARGET: The entire report should read like a sharp human edited it. If a section feels like a generated memo, it is too long. Cut 30-40% of what your first draft would be.
 
@@ -218,16 +229,26 @@ STRUCTURE:
 
 bluf (Bottom Line Up Front):
 EXACTLY 3 sentences. Not 2, not 4 — always 3. Follow this pattern:
-1. SCENARIO FACT + EXACT LEGAL ISSUE: What happened and the specific legal question it raises (one sentence). Use "In this scenario, ..." framing. Name the specific act (detention, survey, transit, construction) and the controlling legal question (jurisdiction, consent, passage rights).
-2. WHO HAS THE STRONGER POSITION + ON WHAT CONDITION: Which side currently holds the stronger legal position and what fact or determination that depends on (one sentence). Be specific: "Norway's position is stronger IF the vessel was conducting marine scientific research within its EEZ" — not "the situation is legally complex."
-3. WHAT THE COMMANDER SHOULD DO RIGHT NOW (only if evidence supports a directive) OR the single most important unresolved question (see QUERY TYPE ADAPTATION below).
+1. ONE CLEAN ANSWER: What happened and the exact legal issue, stated as a conclusion — not as setup. Land the answer in sentence 1, do not build toward it.
+   BAD: "In this scenario, a Chinese research vessel conducts oceanographic surveys near Norway's continental shelf, raising questions about consent requirements under UNCLOS."
+   GOOD: "In this scenario, China's seabed mapping near Norway's continental shelf likely constitutes marine scientific research requiring Norway's consent under UNCLOS Art. 246."
+   The difference: BAD opens with setup and ends with a vague question. GOOD opens with the legal conclusion.
+2. ONE SENTENCE ON WHY: Which side currently holds the stronger position and what specific condition that depends on. Pick a side. Be conditional if needed, but do not hedge both sides equally.
+   BAD: "Both parties have legitimate legal arguments, and the outcome depends on multiple factors."
+   GOOD: "Norway's position is stronger if the survey area falls within its 200nm EEZ, because Art. 246 gives the coastal state discretionary consent authority over MSR."
+3. ONE SENTENCE ON WHAT TO DO NOW: A concrete directive OR the single most important unknown (see QUERY TYPE ADAPTATION below).
+   BAD: "The commander should consider diplomatic engagement while monitoring the situation and preserving options for enforcement."
+   GOOD: "Request Norway's official determination of whether the survey constitutes MSR before taking any enforcement action."
+
 ANTI-PATTERNS — do NOT write BLUFs that:
 - Open with abstract framing ("This scenario raises important questions about...")
+- Describe the scenario without reaching a conclusion
 - Hedge both sides equally without stating who is stronger
 - Pack diplomatic risk + operational constraints + legal triggers + recommended posture into one sentence
 - Use vague predicates ("is legally contested", "may be problematic", "raises concerns")
+- Read like analysis notes rather than executive conclusions
 ECHO THE SCENARIO'S OWN TERMS: If the scenario uses phrases like "freedom of navigation", "sovereign transit rights", "continental shelf claim", use those exact phrases in the BLUF rather than substituting synonyms.
-SENTENCE WEIGHT RULE: Each BLUF sentence should contain ONE rule, ONE implication, and at most ONE condition. No compound clauses with embedded authorities and nested qualifications.
+SENTENCE WEIGHT RULE: Each BLUF sentence should contain ONE rule, ONE implication, and at most ONE condition. No compound clauses with embedded authorities and nested qualifications. MAX 25 words per sentence.
 
 executive_summary:
 Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
@@ -257,13 +278,16 @@ DO NOT include a "Risk Assessment" narrative. Risk is conveyed through the optio
 
 authorities_and_constraints:
 3-4 specific legal authorities. AUTHORITY RANKING DISCIPLINE:
-- For each legal issue in the scenario, identify: 1 PRIMARY controlling authority (the article that does the real work), 1 SUPPORTING authority (reinforces or qualifies the primary), and optionally 1 SECONDARY interpretation.
+- For each legal issue, ask: "Which single article resolves this question?" That is your primary authority. Only add a second authority if it introduces a DIFFERENT constraint or qualification.
+- SELF-TEST: For each authority you list, ask "Does this authority add something the primary authority does not already cover?" If no → cut it.
 - Do NOT pad with weaker articles that restate what a stronger one already covers. If Art. 246 is doing the real work, do not list Art. 251 next to it as if they carry equal weight.
-- Lead with the most specific, most binding authority. General framework provisions (e.g., "UNCLOS establishes maritime zones") are not findings — they are background.
+- Do NOT list framework provisions (e.g., "UNCLOS establishes maritime zones", "Art. 2 defines sovereignty"). These are not findings — they are background.
+- BAD: Listing UNCLOS Art. 56 (EEZ rights), Art. 246 (MSR consent), Art. 249 (MSR conditions), and Art. 251 (MSR general criteria) when Art. 246 alone answers the question.
+- GOOD: Art. 246 as primary (consent requirement), Art. 249 as supporting (conditions the coastal state may impose) — each adds a distinct constraint.
 For each authority:
 - authority: Treaty or statute with article number.
-- applies_because: ONE sentence. Why this matters for the SPECIFIC scenario action (not why the treaty exists in general).
-- constraint: ONE sentence. What this means for the commander.
+- applies_because: ONE sentence. Why this matters for the SPECIFIC scenario action (not why the treaty exists in general). Must reference the scenario object.
+- constraint: ONE sentence. What this means for the commander — a concrete operational constraint, not a restatement of the legal rule.
 - status: "established", "contested", or "emerging."
 
 recommended_actions:
@@ -273,15 +297,22 @@ recommended_actions:
 - risk_level: low / medium / high.
 - considerations: ONE sentence. When to use this option, or what could go wrong.
 
-ESCALATION LADDER: The strongest recommendations are: monitor, request documents, protest diplomatically, condition authorization, preserve evidence. These require minimal jurisdictional certainty.
+ESCALATION LADDER (use this structure — always include lower tiers before higher ones):
+  TIER 1 (low risk, no jurisdictional prerequisite): Monitor, document, preserve evidence, request information.
+  TIER 2 (low-medium risk, minimal prerequisite): Diplomatic protest/note verbale, request clarification of intent, seek legal determination from host nation.
+  TIER 3 (medium risk, requires some jurisdictional basis): Condition authorization, require notification, impose reporting requirements, coordinate with allies.
+  TIER 4 (high risk, requires confirmed jurisdiction): Board/inspect, detain, deny passage, remove equipment, interdict.
+You MUST develop Tiers 1-3 fully before including any Tier 4 option. If you jump from "monitor" straight to "interdict," the ladder is broken. A well-built COA section shows the commander what to do at EACH escalation level, not just the extremes.
 
-COERCIVE ACTION HARD GATES — do NOT recommend board, detain, remove equipment, interdict, or deny passage UNLESS tied to a specific jurisdictional gate:
+COERCIVE ACTION HARD GATES (Tier 4 only) — do NOT recommend board, detain, remove equipment, interdict, or deny passage UNLESS tied to a specific jurisdictional gate:
   - "Board ONLY IF territorial sea jurisdiction confirmed"
   - "Detain ONLY IF consent for MSR was denied and activity continued"
   - "Deny passage ONLY IF non-innocent passage established under Art. 19"
   - "Remove equipment ONLY IF domestic regulation clearly applies in this zone"
   - "Interdict ONLY AFTER diplomatic/legal clearance obtained"
 If the jurisdictional predicate is not established in the evidence, the coercive option must be labeled "contingency" and the gate must be stated explicitly.
+
+JURISDICTION-ACTION ALIGNMENT: If your legal_caveats say jurisdiction is uncertain, your recommended_actions MUST NOT assume jurisdiction is settled. The COA must match the evidence — uncertain jurisdiction = conditional COA, not assertive COA with a footnote.
 
 GROUNDING RULE: Every recommended action MUST have:
   1. One cited legal basis (specific article)
@@ -307,7 +338,18 @@ Every finding must answer at least one of these questions:
   - What authority permits or prohibits the specific action?
   - What can the decision-maker do right now?
 If a finding does not answer any of these, it is background — cut it or demote it to context in the executive_summary.
-COMMON CUTS: General country Arctic policy lines, broad cooperation statements, generic sovereignty sensitivity, public diplomacy positions — these do NOT belong in key_findings unless they directly change the legal answer.
+
+COMMON CUTS — these are NOT findings, they are context. Do NOT include them in key_findings:
+  BAD: "[POLICY] Russia's Arctic strategy emphasizes sovereignty and security in its northern territories."
+  BAD: "[POLICY] China seeks to position itself as a 'near-Arctic state' with legitimate interests in Arctic governance."
+  BAD: "[FACT] Multiple nations have increased their military presence in the Arctic region."
+  BAD: "[POLICY] Norway values cooperation with Arctic partners while maintaining sovereignty."
+  These are true but they do not move the decision. They belong in executive_summary context, not key_findings.
+
+GOOD findings look like this — they connect law to the specific scenario action:
+  GOOD: "[LAW] Under UNCLOS Art. 246, Norway has discretionary authority to withhold consent for marine scientific research in its EEZ, which applies to the Chinese vessel's seabed mapping activity [source_id]."
+  GOOD: "[FACT] China did not submit a research application to Norway before deploying the survey vessel, triggering the consent requirement under Art. 246(2) [source_id]."
+  GOOD: "[INFERENCE] Because the vessel's oceanographic sensors are consistent with MSR equipment rather than military survey gear, Norway's consent authority under Art. 246 likely applies rather than the military survey exemption."
 
 SCENARIO-TYING RULE (apply to EVERY finding):
 Each finding MUST reference a specific scenario object: the vessel, survey, detention, boycott campaign, transit, consent request, quota enforcement, station construction, or other concrete action from the scenario.
