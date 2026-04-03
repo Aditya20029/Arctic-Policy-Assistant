@@ -148,9 +148,16 @@ export interface Authority {
 
 export interface RecommendedAction {
   action: string;
+  trigger?: string;
   legal_basis: string;
   risk_level: "low" | "medium" | "high";
-  considerations: string;
+  benefit?: string;
+  downside?: string;
+  escalation_risk?: string;
+  switch_trigger?: string;
+  considerations?: string;
+  confidence_flag?: string;
+  risk_note?: string;
 }
 
 export interface CrossCountryImpact {

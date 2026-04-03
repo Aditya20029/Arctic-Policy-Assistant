@@ -25,6 +25,7 @@ from app.llm.report_gates import (
     compute_evidence_quality,
     apply_no_primary_authority_policy,
     gate_recommendation_evidence,
+    check_bluf_decisiveness,
 )
 from app.analysis.abstention import (
     compute_confidence_decomposition,
@@ -124,6 +125,7 @@ class EnforcementResult:
     abstention_decisions: list = field(default_factory=list)
     no_primary_policy: dict = field(default_factory=dict)
     rec_gate: dict = field(default_factory=dict)
+    bluf_quality: dict = field(default_factory=dict)
     law_findings_before: int = 0
 
 
@@ -245,6 +247,15 @@ def run_enforcement_gates(
         logger.info(
             "  ├ Recommendation gate: %d recommendation(s) flagged for weak evidence",
             result.rec_gate["recommendations_gated"],
+        )
+
+    # ── BLUF decisiveness check ──
+    result.bluf_quality = check_bluf_decisiveness(report)
+    if not result.bluf_quality.get("decisive", True):
+        logger.info(
+            "  ├ BLUF quality: score=%d/10, issues=%s",
+            result.bluf_quality.get("score", 0),
+            result.bluf_quality.get("issues", []),
         )
 
     return result

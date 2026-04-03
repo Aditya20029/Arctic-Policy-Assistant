@@ -138,11 +138,24 @@ def _build_legal_memo_docx(req: ExportRequest) -> io.BytesIO:
                     f"Legal Basis: {basis}"
                 ).paragraph_format.left_indent = Inches(0.3)
 
-            considerations = action.get("considerations", "")
-            if considerations:
+            trigger = action.get("trigger", "")
+            if trigger:
                 doc.add_paragraph(
-                    f"Considerations: {considerations}"
+                    f"Trigger: {trigger}"
                 ).paragraph_format.left_indent = Inches(0.3)
+
+            for field_label, field_key in [
+                ("Benefit", "benefit"),
+                ("Downside", "downside"),
+                ("Escalation Risk", "escalation_risk"),
+                ("Switch Trigger", "switch_trigger"),
+                ("Considerations", "considerations"),
+            ]:
+                val = action.get(field_key, "")
+                if val:
+                    doc.add_paragraph(
+                        f"{field_label}: {val}"
+                    ).paragraph_format.left_indent = Inches(0.3)
 
     # ── Decision Matrix ──
     if req.decision_matrix:

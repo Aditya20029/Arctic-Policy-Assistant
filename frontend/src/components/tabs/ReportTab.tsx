@@ -150,7 +150,18 @@ export default function ReportTab() {
                 <p className="text-[13px] leading-[1.75] text-[var(--text)]">
                   <CiteLinked text={stripEaIds(typeof coa === "string" ? coa : coa.action || "")} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} />
                 </p>
-                {typeof coa === "object" && coa.considerations && (
+                {typeof coa === "object" && coa.trigger && (
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-amber-400/80 font-medium">⟶ {stripEaIds(coa.trigger)}</p>
+                )}
+                {typeof coa === "object" && (coa.benefit || coa.downside || coa.escalation_risk) && (
+                  <div className="mt-2 grid gap-1">
+                    {coa.benefit && <p className="text-[11px] leading-relaxed text-emerald-400/70"><span className="font-semibold text-emerald-400/90">Benefit:</span> {stripEaIds(coa.benefit)}</p>}
+                    {coa.downside && <p className="text-[11px] leading-relaxed text-red-400/70"><span className="font-semibold text-red-400/90">Downside:</span> {stripEaIds(coa.downside)}</p>}
+                    {coa.escalation_risk && <p className="text-[11px] leading-relaxed text-amber-400/70"><span className="font-semibold text-amber-400/90">Escalation:</span> {stripEaIds(coa.escalation_risk)}</p>}
+                    {coa.switch_trigger && <p className="text-[11px] leading-relaxed text-[var(--dim)] italic">Switch to another COA if: {stripEaIds(coa.switch_trigger)}</p>}
+                  </div>
+                )}
+                {typeof coa === "object" && coa.considerations && !coa.trigger && (
                   <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--dim)] italic">{stripEaIds(coa.considerations)}</p>
                 )}
               </div>

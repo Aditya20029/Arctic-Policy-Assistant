@@ -287,8 +287,8 @@ export default function VisualizationsTab() {
 
       {/* ── ROW 1: Risk Gauge + Donut + Confidence ── */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <VizCard title="Overall Risk Score" icon={<Target size={15} strokeWidth={1.5} />} badge={`${(risk?.overall || "N/A").toUpperCase()}`} badgeColor={riskHex(risk?.overall_score || 0)} idx={0}>
-          <RiskGauge score={risk?.overall_score || 0} level={risk?.overall || "low"} />
+        <VizCard title="Overall Risk Score" icon={<Target size={15} strokeWidth={1.5} />} badge={`${(risk?.overall || "N/A").toUpperCase()}`} badgeColor={riskHex(risk?.raw_overall_score ?? risk?.overall_score ?? 0)} idx={0}>
+          <RiskGauge score={risk?.raw_overall_score ?? risk?.overall_score ?? 0} level={risk?.overall || "low"} />
         </VizCard>
 
         <VizCard title="Legal Compliance" icon={<Shield size={15} strokeWidth={1.5} />} badge={`${totalAssess} assessed`} idx={1}>

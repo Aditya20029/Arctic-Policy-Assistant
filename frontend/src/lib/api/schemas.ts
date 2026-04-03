@@ -55,6 +55,7 @@ export const ScenarioResultSchema = z
       .object({
         overall: z.string(),
         overall_score: z.number(),
+        raw_overall_score: z.number().optional(),
         dimensions: z.array(z.object({ name: z.string(), score: z.number() }).passthrough()),
       })
       .passthrough()

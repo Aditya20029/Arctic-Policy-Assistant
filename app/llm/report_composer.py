@@ -95,7 +95,11 @@ REPORT_SCHEMA = {
                 "properties": {
                     "action": {
                         "type": "string",
-                        "description": "Recommended course of action framed as a directive with a decision trigger (1-2 sentences: what to do + 'Trigger: use only if [condition]')",
+                        "description": "Recommended course of action framed as a directive (1-2 sentences: what to do)",
+                    },
+                    "trigger": {
+                        "type": "string",
+                        "description": "Decision trigger: 'Use only if [specific condition]' or 'Do not use unless [jurisdictional gate]'",
                     },
                     "legal_basis": {
                         "type": "string",
@@ -106,15 +110,35 @@ REPORT_SCHEMA = {
                         "enum": ["low", "medium", "high"],
                         "description": "Legal risk level of this COA",
                     },
-                    "considerations": {
+                    "benefit": {
                         "type": "string",
-                        "description": "Key factors, triggers, or conditions to monitor when executing this COA. What could change the risk calculus.",
+                        "description": "ONE sentence: what this COA achieves if executed successfully",
+                    },
+                    "downside": {
+                        "type": "string",
+                        "description": "ONE sentence: what could go wrong or what this COA sacrifices",
+                    },
+                    "escalation_risk": {
+                        "type": "string",
+                        "description": "ONE sentence: what escalation this could provoke and from whom",
+                    },
+                    "switch_trigger": {
+                        "type": "string",
+                        "description": "What fact or event would cause switching to a different COA",
                     },
                 },
-                "required": ["action", "legal_basis", "risk_level", "considerations"],
+                "required": [
+                    "action",
+                    "trigger",
+                    "legal_basis",
+                    "risk_level",
+                    "benefit",
+                    "downside",
+                    "escalation_risk",
+                ],
                 "additionalProperties": False,
             },
-            "description": "2-3 courses of action ranked by risk. Plain language directives.",
+            "description": "2-3 genuine decision alternatives that differ by posture, not just escalation level.",
         },
         "cross_country_impacts": {
             "type": "array",
@@ -244,9 +268,13 @@ EXACTLY 3 sentences. Not 2, not 4 — always 3. This is the most important secti
    BAD: "Both parties have legitimate legal arguments, and the outcome depends on multiple factors."
    GOOD: "Norway has the stronger immediate position unless Russia can show the route falls within lawfully enclosed internal waters or an Article 234-qualified EEZ corridor."
 
-3. SAY WHAT TO DO: A concrete action directive with a trigger condition.
-   BAD: "The commander should consider diplomatic engagement while monitoring the situation and preserving options for enforcement."
-   GOOD: "Until Russia's internal-waters claim is resolved, monitor and document but avoid coercive interference outside clearly Norwegian territorial waters."
+3. SAY WHAT TO DO: End the BLUF with a DIRECT INSTRUCTION. This sentence must contain a verb in the imperative or a clear "should [verb]" directive. It must NOT be another layer of analysis or framework explanation.
+   BAD: "The legal outcome depends on whether the transit route falls within Russia's territorial sea or its EEZ under UNCLOS Part V."  ← This is analysis, not an instruction.
+   BAD: "The commander should consider diplomatic engagement while monitoring the situation and preserving options for enforcement."  ← Too vague, too many options crammed together.
+   GOOD: "Until coordinates confirm territorial-sea transit, Norway should monitor, protest via note verbale, and avoid coercive action."  ← Direct, specific, conditional.
+   GOOD: "Request Russia's baseline coordinates before escalating — enforcement is lawful only if the route is confirmed within Norwegian territorial waters."  ← Concrete next step with a gate.
+
+   SENTENCE 3 SELF-TEST: Does this sentence tell the reader what to DO? Does it name a specific action (monitor, protest, request, invoke, avoid, condition)? If it reads like "the situation depends on..." or "the legal framework suggests..." — it is still analysis. Rewrite it as an instruction.
 
 The BLUF should feel like an answer, not a briefing. If a senior reader finishes the BLUF and thinks "okay, but what do I do?" — rewrite it.
 
@@ -287,6 +315,8 @@ SELECTION RULE: For each legal issue, ask "Which single article resolves this qu
 - Do NOT list framework provisions ("UNCLOS establishes maritime zones"). Not a finding.
 - Do NOT pad. If Art. 246 answers the question, do not also list Art. 249, 251, and 56.
 
+PRIMARY TEXT FIRST: When treaty/statute text IS in the evidence, the authority entry MUST cite the treaty directly — not an analyst's description or secondary commentary about the treaty. If your applies_because or constraint relies on how a think tank or academic interprets the article rather than what the article itself says, you are using the wrong source. Use the primary text; reserve secondary sources for contested interpretations only.
+
 For each authority:
 - authority: Treaty or statute with article number.
 - applies_because: ONE sentence. Why this matters for THIS scenario action — must name the specific act (the vessel, the transit, the survey). Not "this treaty is generally relevant."
@@ -308,12 +338,24 @@ Example of good COA differentiation:
   COA 3: Deterrent enforcement — enforce with allied coordination, only under confirmed jurisdiction
 
 For each COA:
-- action: 1-2 sentences. A direct instruction with a DECISION TRIGGER.
-  Format: "[What to do]. Trigger: [use only if / do not use unless condition]."
-  Example: "Shadow with Coast Guard assets and issue warnings. Trigger: Use only if track data confirms entry into Norwegian territorial sea or clear non-innocent conduct."
+- action: 1-2 sentences. A direct instruction — what to do.
+- trigger: When to use this COA. Format: "Use only if [condition]" or "Do not use unless [gate]."
 - legal_basis: Article number.
 - risk_level: low / medium / high.
-- considerations: ONE sentence. What could go wrong, what fact would cause switching to a different COA.
+- benefit: ONE sentence — what this achieves.
+- downside: ONE sentence — what could go wrong or what you give up.
+- escalation_risk: ONE sentence — what escalation this could provoke.
+- switch_trigger: (optional) What fact would cause moving to a different COA.
+
+Example of an A-level COA:
+  action: "Shadow with Coast Guard assets and issue warnings via radio on Channel 16."
+  trigger: "Use only if track data confirms vessel entry into Norwegian territorial sea."
+  legal_basis: "UNCLOS Art. 25 (coastal state protection in territorial sea)"
+  risk_level: "medium"
+  benefit: "Establishes Norwegian awareness and creates a documented record without physical confrontation."
+  downside: "May be perceived as provocation if vessel is exercising innocent passage."
+  escalation_risk: "Russia may respond with naval escort or diplomatic protest citing Art. 17 passage rights."
+  switch_trigger: "If vessel alters course to exit territorial sea, de-escalate to monitoring only (COA 1)."
 
 COERCIVE ACTION HARD GATES — do NOT recommend board, detain, remove equipment, interdict, or deny passage UNLESS tied to a specific jurisdictional gate:
   - "Board ONLY IF territorial sea jurisdiction confirmed"
@@ -331,20 +373,28 @@ GROUNDING RULE: Every recommended action MUST have:
   3. One explicit risk note if jurisdiction is contested
 
 decision_matrix:
-3-4 rows. Keep each cell under 15 words.
-- condition: The factual variable
-- legal_regime: Applicable law
-- action_required: What to do
-- risk_if_violated: What happens if wrong
+3-4 rows. Each row is a commander-facing IF/THEN trigger — not a legal summary. Keep each cell under 15 words.
+- condition: A specific factual variable the commander can OBSERVE or VERIFY (e.g., "Vessel track enters territorial sea" not "Transit passage applies")
+- legal_regime: The specific article that activates (e.g., "UNCLOS Art. 19 — innocent passage" not "law of the sea")
+- action_required: A direct verb instruction (e.g., "Issue warning via Ch. 16" not "Passage rights must be respected")
+- risk_if_violated: A concrete consequence (e.g., "Russia may invoke Art. 25 enforcement" not "Legal exposure increases")
+
+BAD row: condition="Transit passage applies" → This is a legal conclusion, not an observable fact.
+GOOD row: condition="Route passes through international strait" → This is a verifiable geographic fact.
 
 key_findings:
 5-7 findings. Each is ONE sentence. You MUST produce at least 5.
 Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [FACT]. Only include a [GAP] finding if the gap is critical to the legal question and would change the analysis outcome.
 If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
 
-DISTRIBUTION RULE: 70-80% of findings (4-5 of 5-7) must be directly tied to the scenario's HINGE ISSUE — the central legal question that controls the answer. Only 1-2 findings may be contextual (background policy, general framework). If you find yourself writing more context than hinge-issue findings, you are writing a research summary, not a decision note.
+DISTRIBUTION RULE: 70-80% of findings (4-5 of 5-7) must be directly tied to the scenario's HINGE ISSUE — the central legal question that controls the answer. Only 1-2 findings may be contextual. If you find yourself writing more context than hinge-issue findings, you are writing a research summary, not a decision note.
 
-REMOVAL TEST: For EVERY finding, ask: "If I remove this line, does the decision-maker lose something important for THIS scenario?" If the answer is no → cut it.
+REMOVAL TEST: For EVERY finding, apply THREE checks:
+1. "If I remove this line, does the decision-maker lose something important for THIS scenario?" If no → cut.
+2. "Does this finding say something the BLUF or another finding hasn't already covered?" If no → cut (it's derivative).
+3. "Does this finding change which COA the commander should choose?" If no → it is probably context, not a finding.
+
+DERIVATIVE FINDING DETECTION: A finding is derivative if it restates what another finding already establishes in different words, or if it provides background context for a legal rule that is already cited in another finding. Each finding must ADD a new piece of decision-relevant information.
 
 COMMON CUTS — these are NOT findings, they are context. Do NOT include them in key_findings:
   BAD: "[POLICY] Russia's Arctic strategy emphasizes sovereignty and security in its northern territories."
@@ -396,7 +446,13 @@ The answer almost always turns on one of these:
 Do NOT use generic caution language ("jurisdiction is unclear", "more facts are needed"). Name the EXACT fact and EXACTLY how it changes the answer. Specific uncertainty is stronger than general caution.
 
 cross_country_impacts:
-If multiple countries are involved, briefly note where interests collide or align. 1-2 sentences each.
+If multiple countries are involved, state where interests collide or align ON THIS SCENARIO. 1-2 sentences each.
+Each impact must:
+- Name the specific scenario action that creates the collision/alignment
+- Name the legal mechanism (treaty article, jurisdictional claim, enforcement right) at stake
+- NOT be a generic statement about geopolitical tension
+BAD: "This scenario could affect broader Arctic governance dynamics between NATO allies."
+GOOD: "Norway's enforcement action against the Russian vessel in disputed waters could trigger Russia's retaliatory restrictions on Norwegian fishing access in the Barents Sea, governed by the 1975 bilateral fisheries agreement."
 
 LEGAL PRECISION (apply internally, express simply):
 - ADIZ declarations don't create sovereignty.
@@ -2217,7 +2273,7 @@ def _postprocess_report(
     # Strip URLs from recommended_actions
     for action in parsed.get("recommended_actions", []):
         if isinstance(action, dict):
-            for key in ("action", "legal_basis", "considerations"):
+            for key in ("action", "trigger", "legal_basis", "considerations", "benefit", "downside", "escalation_risk", "switch_trigger"):
                 if key in action and isinstance(action[key], str):
                     action[key] = _strip_urls(action[key])
 

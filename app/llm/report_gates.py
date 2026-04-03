@@ -1346,6 +1346,134 @@ def repair_bluf(report: dict, evidence_bundle) -> dict:
     }
 
 
+_BLUF_WEAK_OPENERS = frozenset(
+    {
+        "this scenario raises",
+        "this scenario presents",
+        "this scenario involves",
+        "raises important questions",
+        "raises questions about",
+        "raises legal questions",
+        "presents a complex",
+        "involves a complex",
+        "the situation is",
+        "the legal landscape",
+    }
+)
+
+_BLUF_WEAK_PHRASES = frozenset(
+    {
+        "multiple factors",
+        "various considerations",
+        "complex legal landscape",
+        "remains to be seen",
+        "further analysis is needed",
+        "both parties have legitimate",
+        "depends on multiple",
+        "raises concerns",
+        "may be problematic",
+        "is legally contested",
+        "multifaceted",
+        "nuanced",
+    }
+)
+
+
+def check_bluf_decisiveness(report: dict) -> dict:
+    """Deterministic BLUF quality gate: detect weak/non-decisive BLUFs.
+
+    Checks for:
+    - Weak openers (setup language instead of conclusions)
+    - Missing position-taking (doesn't say who is stronger)
+    - Missing action directive (doesn't say what to do)
+    - Excessive hedging phrases
+    - Overly long sentences
+
+    Returns: {"decisive": bool, "issues": [str], "score": int (0-10)}
+    """
+    bluf = report.get("bluf", "")
+    sentences = report.get("bluf_sentences") or split_bluf_sentences(bluf)
+    if not sentences:
+        return {"decisive": False, "issues": ["empty_bluf"], "score": 0}
+
+    issues: list[str] = []
+    score = 10  # Start at 10, deduct for issues
+
+    bluf_lower = bluf.lower()
+
+    # Check 1: Weak opener
+    for opener in _BLUF_WEAK_OPENERS:
+        if bluf_lower.startswith(opener) or (
+            sentences and sentences[0].lower().lstrip("in this scenario, ").startswith(opener)
+        ):
+            issues.append(f"weak_opener: '{opener}' — BLUF should lead with a conclusion, not setup")
+            score -= 2
+            break
+
+    # Check 2: Weak hedging phrases
+    hedge_count = 0
+    for phrase in _BLUF_WEAK_PHRASES:
+        if phrase in bluf_lower:
+            hedge_count += 1
+            if hedge_count <= 2:  # Only report first 2
+                issues.append(f"weak_hedge: '{phrase}'")
+    if hedge_count > 0:
+        score -= min(hedge_count * 1, 3)
+
+    # Check 3: Missing position-taking (sentence 2 should pick a side)
+    position_indicators = [
+        "stronger", "weaker", "has the", "favors", "supports",
+        "unless", "if ", "only if", "depends on whether",
+        "position is", "argument is", "can ", "cannot",
+    ]
+    if len(sentences) >= 2:
+        s2_lower = sentences[1].lower()
+        has_position = any(ind in s2_lower for ind in position_indicators)
+        if not has_position:
+            issues.append("no_position: sentence 2 does not clearly state who has the stronger position")
+            score -= 2
+
+    # Check 4: Missing action directive (sentence 3 should say what to do)
+    action_indicators = [
+        "should", "must", "monitor", "document", "request",
+        "avoid", "until", "before", "do not", "seek",
+        "coordinate", "prepare", "condition", "protest",
+        "invoke", "assert", "notify", "verify", "confirm",
+        "refrain", "preserve", "collect", "shadow", "issue",
+    ]
+    # Anti-patterns: sentence 3 is still doing analysis instead of giving a directive
+    _s3_analysis_patterns = [
+        "depends on", "the legal outcome", "the legal framework",
+        "this suggests", "this indicates", "the outcome will",
+        "it remains", "the question is", "the analysis shows",
+        "the governing regime", "the applicable law",
+    ]
+    if len(sentences) >= 3:
+        s3_lower = sentences[2].lower()
+        has_action = any(ind in s3_lower for ind in action_indicators)
+        is_still_analysis = any(pat in s3_lower for pat in _s3_analysis_patterns)
+        if not has_action:
+            issues.append("no_action: sentence 3 does not contain an action directive or key unknown")
+            score -= 2
+        if is_still_analysis:
+            issues.append("s3_is_analysis: sentence 3 reads like analysis, not an instruction — rewrite as a directive")
+            score -= 2
+
+    # Check 5: Sentence length
+    for i, sent in enumerate(sentences[:3]):
+        word_count = len(sent.split())
+        if word_count > 40:
+            issues.append(f"sentence_{i+1}_too_long: {word_count} words (target: <30)")
+            score -= 1
+
+    score = max(0, score)
+    return {
+        "decisive": score >= 7 and not any("weak_opener" in i for i in issues),
+        "issues": issues,
+        "score": score,
+    }
+
+
 def validate_authorities_source_discipline(report: dict, evidence_bundle=None) -> dict:
     """Check that authorities_and_constraints only cite LAW/POLICY-eligible sources.
 

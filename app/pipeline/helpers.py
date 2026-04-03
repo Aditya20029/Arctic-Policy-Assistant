@@ -1339,7 +1339,7 @@ def collect_cited_sources(
             _extract_inline(caveat)
     for action in report.get("recommended_actions", []):
         if isinstance(action, dict):
-            for k in ("action", "legal_basis", "considerations"):
+            for k in ("action", "trigger", "legal_basis", "considerations", "benefit", "downside", "escalation_risk", "switch_trigger"):
                 v = action.get(k)
                 if isinstance(v, str):
                     _extract_inline(v)
