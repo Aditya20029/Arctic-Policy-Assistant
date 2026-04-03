@@ -407,7 +407,7 @@ class TestAuthorityMultiplierConstants:
     """Verify authority multiplier constants match the design spec."""
 
     def test_tier_multipliers(self):
-        assert _AUTHORITY_MULTIPLIER_TIER1 == 1.10
+        assert _AUTHORITY_MULTIPLIER_TIER1 == 1.25
         assert _AUTHORITY_MULTIPLIER_TIER2 == 1.05
         assert _AUTHORITY_MULTIPLIER_TIER3 == 1.00  # baseline, no boost
 
@@ -431,8 +431,8 @@ class TestAuthorityMultiplierConstants:
         assert _AUTHORITY_MULTIPLIER_TIER1 > _AUTHORITY_MULTIPLIER_TIER2
         assert _AUTHORITY_MULTIPLIER_TIER2 >= _AUTHORITY_MULTIPLIER_TIER3
 
-    def test_multipliers_are_mild(self):
-        """All individual multipliers should be < 1.15 (no massive authority jumps)."""
+    def test_multipliers_are_bounded(self):
+        """All individual multipliers should be < 1.50 (strong but bounded authority boost)."""
         for m in [
             _AUTHORITY_MULTIPLIER_TIER1,
             _AUTHORITY_MULTIPLIER_TIER2,
@@ -440,17 +440,17 @@ class TestAuthorityMultiplierConstants:
             _DOC_TYPE_MULTIPLIER,
             _OFFICIAL_PRIMARY_MULTIPLIER,
         ]:
-            assert 1.0 <= m < 1.15, f"Multiplier {m} is too aggressive"
+            assert 1.0 <= m < 1.50, f"Multiplier {m} is too aggressive"
 
     def test_max_compound_multiplier(self):
-        """Worst-case compound: tier1 × doc_type × perspective should stay < 1.25."""
+        """Worst-case compound: tier1 × doc_type × perspective should stay < 1.50."""
         compound = (
             _AUTHORITY_MULTIPLIER_TIER1
             * _DOC_TYPE_MULTIPLIER
             * _OFFICIAL_PRIMARY_MULTIPLIER
         )
-        assert compound < 1.25, (
-            f"Max compound multiplier {compound:.4f} exceeds 1.25 — "
+        assert compound < 1.50, (
+            f"Max compound multiplier {compound:.4f} exceeds 1.50 — "
             f"authority could overpower relevance"
         )
 

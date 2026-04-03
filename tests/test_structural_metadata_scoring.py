@@ -81,9 +81,9 @@ class TestCuratedMultiplier:
         assert _AUTHORITY_MULTIPLIER_CURATED == 1.03
 
     def test_curated_tier1_stacks(self):
-        """Curated + tier1 source gets stacked 1.10 * 1.03 boost."""
+        """Curated + tier1 source gets stacked 1.25 * 1.03 boost."""
         combined = _AUTHORITY_MULTIPLIER_TIER1 * _AUTHORITY_MULTIPLIER_CURATED
-        assert abs(combined - 1.133) < 0.001
+        assert abs(combined - 1.2875) < 0.001
 
     def test_non_curated_unaffected(self):
         """Web-sourced (non-curated) sources don't appear in curated set."""
@@ -171,20 +171,20 @@ class TestExpressionTypeScoring:
 class TestTier1Override:
     """Tests for query-type-specific tier-1 multiplier override."""
 
-    def test_legal_provision_applies_1_15x(self):
-        """legal_provision query applies 1.15x to tier1 sources."""
+    def test_legal_provision_applies_override(self):
+        """legal_provision query applies stronger boost to tier1 sources."""
         override = _AUTHORITY_TIER1_OVERRIDE.get(
             "legal_provision", _AUTHORITY_MULTIPLIER_TIER1
         )
-        assert override == 1.15
+        assert override == 1.40
 
-    def test_analytical_uses_default_1_10x(self):
-        """analytical query still applies default 1.10x."""
+    def test_analytical_uses_default(self):
+        """analytical query still applies default tier1 multiplier."""
         override = _AUTHORITY_TIER1_OVERRIDE.get(
             "analytical", _AUTHORITY_MULTIPLIER_TIER1
         )
         assert override == _AUTHORITY_MULTIPLIER_TIER1
-        assert override == 1.10
+        assert override == 1.25
 
 
 # ═══════════════════════════════════════════════════════════════════════

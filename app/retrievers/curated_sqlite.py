@@ -137,12 +137,12 @@ def _apply_retrieval_policies(
     # text uses archaic language that doesn't co-locate query terms), inject
     # the top chunks from treaty-text sources directly into the merged set
     # so they aren't gated out by low hybrid scores.
-    if instrument_source_ids and query_type == "legal_provision":
+    if instrument_source_ids:
         _injected = 0
         for entry in list(merged.values()):
             if entry["source_id"] in instrument_source_ids:
                 _injected += 1
-        if _injected < 3:
+        if _injected < 6:
             # Fetch top treaty-text chunks that BM25 missed.
             # Order by rowid (insertion order, correlates with document structure)
             # instead of chunk_id (alphabetical, meaningless for relevance).
@@ -151,7 +151,7 @@ def _apply_retrieval_policies(
             _treaty_rows = con.execute(
                 f"SELECT chunk_id, source_id, text FROM chunks "
                 f"WHERE source_id IN ({_placeholders}) "
-                f"ORDER BY rowid LIMIT 6",
+                f"ORDER BY rowid LIMIT 8",
                 _treaty_src_ids,
             ).fetchall()
             for row in _treaty_rows:
@@ -161,7 +161,7 @@ def _apply_retrieval_policies(
                         "chunk_id": cid,
                         "source_id": row["source_id"],
                         "text": row["text"],
-                        "hybrid_score": 0.05 * profile.get("instrument_boost", 1.5),
+                        "hybrid_score": 0.15 * profile.get("instrument_boost", 1.5),
                     }
                     _injected += 1
             if _injected > 0:
@@ -243,7 +243,7 @@ def _apply_retrieval_policies(
                     )
                     weight = _fw.get(tier, 0.75)
                     if (doc_type or "") in _qp._FRESHNESS_FOUNDATIONAL_TYPES:
-                        weight = max(weight, 0.70)
+                        weight = 1.0  # Treaty text and statutes never downweighted for age
                     weight = max(weight, _qp._FRESHNESS_FLOOR)
                     # Apply to all chunks from this source
                     for entry in merged.values():

@@ -969,9 +969,9 @@ _INSTRUMENT_BOOST = 1.3  # 30% RRF score boost for chunks from matching instrume
 # Authority only amplifies chunks that are already minimally relevant
 # (above the RRF floor).  This prevents weakly-related treaty paragraphs
 # from floating above the best topical match.
-_AUTHORITY_MULTIPLIER_TIER1 = 1.10  # top-tier official sources
+_AUTHORITY_MULTIPLIER_TIER1 = 1.25  # top-tier official sources — strong enough to overcome BM25 vocabulary gap
 _AUTHORITY_TIER1_OVERRIDE: dict[str, float] = {
-    "legal_provision": 1.15,  # extra boost for legal/treaty queries
+    "legal_provision": 1.40,  # strong boost for legal/treaty queries
 }
 _AUTHORITY_MULTIPLIER_TIER2 = 1.05  # secondary official sources
 _AUTHORITY_MULTIPLIER_TIER3 = 1.00  # no boost (baseline)

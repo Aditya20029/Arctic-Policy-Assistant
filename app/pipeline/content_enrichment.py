@@ -171,8 +171,11 @@ _DOMAIN_URLS: dict[str, list[str]] = {
 def _detect_domains(scenario_text: str) -> list[str]:
     """Return list of thin-coverage domains detected in the scenario text."""
     text_lower = scenario_text.lower()
-    matched = []
+    # treaty_legal always included — legal authority is needed for every scenario
+    matched = ["treaty_legal"]
     for domain, keywords in _DOMAIN_KEYWORDS.items():
+        if domain == "treaty_legal":
+            continue  # already included
         if any(kw.lower() in text_lower for kw in keywords):
             matched.append(domain)
     return matched
