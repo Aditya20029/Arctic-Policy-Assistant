@@ -136,6 +136,7 @@ REPORT_SCHEMA = {
                     "benefit",
                     "downside",
                     "escalation_risk",
+                    "switch_trigger",
                 ],
                 "additionalProperties": False,
             },
