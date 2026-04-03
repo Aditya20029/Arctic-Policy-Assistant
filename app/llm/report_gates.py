@@ -816,6 +816,17 @@ _MILITARY_ESCALATION_KEYWORDS = frozenset(
         "allied security",
         "forward deploy",
         "use of force",
+        # Coercive enforcement actions requiring jurisdictional hard gates
+        "board",
+        "boarding",
+        "deny passage",
+        "block passage",
+        "remove equipment",
+        "confiscate",
+        "expel",
+        "arrest",
+        "impound",
+        "interdict",
     }
 )
 

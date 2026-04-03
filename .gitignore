@@ -91,6 +91,7 @@ data/gdrive_docs/
 # ── Secrets ───────────────────────────────────────────────────────────
 *.pem
 *.key
+key /
 .env.local
 .env.production
 .env.*.local

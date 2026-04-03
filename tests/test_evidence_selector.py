@@ -224,6 +224,16 @@ class TestValidateFindingPlan:
                     "claim_text": "No consensus on transit",
                     "draft_label": "GAP",
                 },
+                {
+                    "claim_id": "f4",
+                    "claim_text": "Russia's Arctic strategy prioritizes sovereignty",
+                    "draft_label": "POLICY",
+                },
+                {
+                    "claim_id": "f5",
+                    "claim_text": "Transit rights depend on maritime zone classification",
+                    "draft_label": "INFERENCE",
+                },
             ],
             "support_map": {
                 "bluf_supports": [
@@ -234,12 +244,16 @@ class TestValidateFindingPlan:
                     {"claim_id": "f1", "assertion_ids": ["ea_1"]},
                     {"claim_id": "f2", "assertion_ids": ["ea_2"]},
                     {"claim_id": "f3", "assertion_ids": []},
+                    {"claim_id": "f4", "assertion_ids": ["ea_1"]},
+                    {"claim_id": "f5", "assertion_ids": ["ea_1", "ea_2"]},
                 ],
             },
             "key_findings": [
                 "[LAW] UNCLOS Art 87 applies [C1234]",
                 "[FACT] Russia controls NSR",
                 "[GAP] No consensus on transit rights",
+                "[POLICY] Russia's Arctic strategy prioritizes sovereignty",
+                "[INFERENCE] Transit rights depend on maritime zone classification",
             ],
         }
 

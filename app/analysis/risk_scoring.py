@@ -393,6 +393,52 @@ def apply_thresholds(
         for d in sorted_dims[:2]
     ]
 
+    # ── Three-component risk decomposition ──
+    # Separates the risk signal into legal merits, escalation risk, and evidence
+    # confidence so that the label matches the prose. A legally contestable but
+    # operationally manageable scenario should not get the same label as a clear
+    # treaty violation with high escalation risk.
+    _legal_dims = ["sovereignty", "treaty", "maritime"]
+    _escalation_dims = ["military", "diplomatic", "cascade"]
+    _legal_scores = [
+        d["score"] for d in base["dimensions"] if d["name"] in _legal_dims
+    ]
+    _escalation_scores = [
+        d["score"] for d in base["dimensions"] if d["name"] in _escalation_dims
+    ]
+    _legal_avg = (
+        round(sum(_legal_scores) / len(_legal_scores), 3) if _legal_scores else 0.0
+    )
+    _escalation_avg = (
+        round(sum(_escalation_scores) / len(_escalation_scores), 3)
+        if _escalation_scores
+        else 0.0
+    )
+    # Evidence confidence already computed above; extract the level
+    _ev_conf_level = (
+        base.get("evidence_confidence", {}).get("level", "MODERATE")
+        if dim_evidence
+        else "MODERATE"
+    )
+    base["risk_decomposition"] = {
+        "legal_merits": {
+            "score": _legal_avg,
+            "band": _band_for_score(_legal_avg, default_t1, default_t2).value,
+            "dimensions": _legal_dims,
+            "note": "Strength of the legal case — how clearly the law favors or disfavors the action.",
+        },
+        "escalation_risk": {
+            "score": _escalation_avg,
+            "band": _band_for_score(_escalation_avg, default_t1, default_t2).value,
+            "dimensions": _escalation_dims,
+            "note": "Likelihood and severity of military, diplomatic, or cascade escalation.",
+        },
+        "evidence_confidence": {
+            "level": _ev_conf_level,
+            "note": "How well-evidenced the risk assessment is. LOW means the label may shift with better information.",
+        },
+    }
+
     return base
 
 

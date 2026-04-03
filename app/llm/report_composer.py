@@ -176,7 +176,7 @@ REPORT_SCHEMA = {
         "legal_caveats": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "3-5 critical legal caveats. Each must specify: (1) the unresolved question, (2) what data is needed to resolve it, and (3) how the answer would change the analysis.",
+            "description": "3-5 decision gates. Each must specify: (1) the missing fact, (2) why it matters for the legal question, and (3) what outcome flips if resolved. Structure: '[Missing fact] — [why it matters] — [what changes].'",
         },
     },
     "required": [
@@ -217,12 +217,17 @@ BREVITY TARGET: The entire report should read like a sharp human edited it. If a
 STRUCTURE:
 
 bluf (Bottom Line Up Front):
-EXACTLY 3 sentences. Not 2, not 4 — always 3. Default structure (see QUERY TYPE ADAPTATION below for overrides):
-1. What the scenario describes and the core legal question it raises (one sentence). Frame scenario facts as premises, not confirmed events — use "In this scenario, ..." rather than stating scenario actions as verified facts.
-2. The provisional legal assessment — which side's position is stronger and why, stated conditionally if key facts are missing (one sentence).
-3. What the commander should do now OR what is unknown/unresolved (see QUERY TYPE ADAPTATION below for which to use).
-DO NOT cram in diplomatic risk, operational constraints, recommended posture, AND legal triggers. Pick the essentials only.
+EXACTLY 3 sentences. Not 2, not 4 — always 3. Follow this pattern:
+1. SCENARIO FACT + EXACT LEGAL ISSUE: What happened and the specific legal question it raises (one sentence). Use "In this scenario, ..." framing. Name the specific act (detention, survey, transit, construction) and the controlling legal question (jurisdiction, consent, passage rights).
+2. WHO HAS THE STRONGER POSITION + ON WHAT CONDITION: Which side currently holds the stronger legal position and what fact or determination that depends on (one sentence). Be specific: "Norway's position is stronger IF the vessel was conducting marine scientific research within its EEZ" — not "the situation is legally complex."
+3. WHAT THE COMMANDER SHOULD DO RIGHT NOW (only if evidence supports a directive) OR the single most important unresolved question (see QUERY TYPE ADAPTATION below).
+ANTI-PATTERNS — do NOT write BLUFs that:
+- Open with abstract framing ("This scenario raises important questions about...")
+- Hedge both sides equally without stating who is stronger
+- Pack diplomatic risk + operational constraints + legal triggers + recommended posture into one sentence
+- Use vague predicates ("is legally contested", "may be problematic", "raises concerns")
 ECHO THE SCENARIO'S OWN TERMS: If the scenario uses phrases like "freedom of navigation", "sovereign transit rights", "continental shelf claim", use those exact phrases in the BLUF rather than substituting synonyms.
+SENTENCE WEIGHT RULE: Each BLUF sentence should contain ONE rule, ONE implication, and at most ONE condition. No compound clauses with embedded authorities and nested qualifications.
 
 executive_summary:
 Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
@@ -251,9 +256,13 @@ DO NOT include an "Applicable Law" list. The relevant law should be woven into t
 DO NOT include a "Risk Assessment" narrative. Risk is conveyed through the options and the BLUF.
 
 authorities_and_constraints:
-3-4 specific legal authorities. For each:
+3-4 specific legal authorities. AUTHORITY RANKING DISCIPLINE:
+- For each legal issue in the scenario, identify: 1 PRIMARY controlling authority (the article that does the real work), 1 SUPPORTING authority (reinforces or qualifies the primary), and optionally 1 SECONDARY interpretation.
+- Do NOT pad with weaker articles that restate what a stronger one already covers. If Art. 246 is doing the real work, do not list Art. 251 next to it as if they carry equal weight.
+- Lead with the most specific, most binding authority. General framework provisions (e.g., "UNCLOS establishes maritime zones") are not findings — they are background.
+For each authority:
 - authority: Treaty or statute with article number.
-- applies_because: ONE sentence. Why this matters here.
+- applies_because: ONE sentence. Why this matters for the SPECIFIC scenario action (not why the treaty exists in general).
 - constraint: ONE sentence. What this means for the commander.
 - status: "established", "contested", or "emerging."
 
@@ -263,7 +272,21 @@ recommended_actions:
 - legal_basis: Article number.
 - risk_level: low / medium / high.
 - considerations: ONE sentence. When to use this option, or what could go wrong.
-Keep escalation options conditional: "Use only if evidence confirms X" — not as a ready path.
+
+ESCALATION LADDER: The strongest recommendations are: monitor, request documents, protest diplomatically, condition authorization, preserve evidence. These require minimal jurisdictional certainty.
+
+COERCIVE ACTION HARD GATES — do NOT recommend board, detain, remove equipment, interdict, or deny passage UNLESS tied to a specific jurisdictional gate:
+  - "Board ONLY IF territorial sea jurisdiction confirmed"
+  - "Detain ONLY IF consent for MSR was denied and activity continued"
+  - "Deny passage ONLY IF non-innocent passage established under Art. 19"
+  - "Remove equipment ONLY IF domestic regulation clearly applies in this zone"
+  - "Interdict ONLY AFTER diplomatic/legal clearance obtained"
+If the jurisdictional predicate is not established in the evidence, the coercive option must be labeled "contingency" and the gate must be stated explicitly.
+
+GROUNDING RULE: Every recommended action MUST have:
+  1. One cited legal basis (specific article)
+  2. One cited factual trigger from the scenario (what happened that warrants this action)
+  3. One explicit risk note if jurisdiction is contested or evidence is thin
 
 decision_matrix:
 3-4 rows. Keep each cell under 15 words.
@@ -277,19 +300,45 @@ key_findings:
 Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [FACT]. Only include a [GAP] finding if the gap is critical to the legal question and would change the analysis outcome.
 If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
 
+LOAD-BEARING TEST (apply to EVERY finding before including it):
+Every finding must answer at least one of these questions:
+  - What rule controls this situation?
+  - What fact changes which rule applies?
+  - What authority permits or prohibits the specific action?
+  - What can the decision-maker do right now?
+If a finding does not answer any of these, it is background — cut it or demote it to context in the executive_summary.
+COMMON CUTS: General country Arctic policy lines, broad cooperation statements, generic sovereignty sensitivity, public diplomacy positions — these do NOT belong in key_findings unless they directly change the legal answer.
+
+SCENARIO-TYING RULE (apply to EVERY finding):
+Each finding MUST reference a specific scenario object: the vessel, survey, detention, boycott campaign, transit, consent request, quota enforcement, station construction, or other concrete action from the scenario.
+BAD: "China's Arctic policy emphasizes exploration."
+GOOD: "China's stated policy of Arctic exploration is relevant because the scenario involves seabed mapping that may qualify as marine scientific research requiring coastal-state consent under UNCLOS Art. 246 [source_id]."
+Same evidence, much more useful.
+
 Each finding MUST begin with exactly one tag:
-- [LAW] — states a legal rule, permission, prohibition, or jurisdictional conclusion backed by a LAW-eligible assertion. Cite with [source_id]. A verbatim quote (<= 20 words) strengthens the finding but a paraphrase with [source_id] is sufficient.
-- [POLICY] — supported by official strategy or doctrine.
-- [FACT] — verifiable factual claim grounded in evidence. Must cite a source.
+- [LAW] — a legal rule that the treaty/statute/regulation/case actually states. Not interpretation, not inference. Cite with [source_id]. A verbatim quote (<= 20 words) strengthens the finding but a paraphrase with [source_id] is sufficient.
+- [POLICY] — a declared state objective, doctrine, or official approach, supported by official strategy or doctrine document.
+- [FACT] — a verifiable factual claim that a source says an event/practice/pattern occurred. Must cite a source. NOT for scenario premises, NOT for interpretations.
 - [PREMISE] — a factual claim that comes from the scenario description itself, NOT from retrieved evidence. Use this when restating what the scenario says happened (e.g., "Norway detained a vessel"). Do NOT use [FACT] for scenario premises — [FACT] requires independent evidence.
-- [INFERENCE] — analytical conclusion drawn from multiple sources.
-- [GAP] — evidence gap or unresolved question.
+- [INFERENCE] — YOUR analytical reasoning drawn from combining [LAW] and [FACT] findings. Must be derived from multiple sources. If a single source states it directly, use [LAW], [POLICY], or [FACT] instead.
+- [GAP] — a missing fact that would change the answer. Not a general uncertainty — a specific unknown whose resolution flips the legal conclusion.
 IMPORTANT: When treaty/statute text IS in the evidence, you MUST use [LAW] — do not default to [FACT] or [INFERENCE] for legal propositions that have LAW-eligible backing.
 IMPORTANT: Do NOT use [FACT] for claims that merely restate what the scenario describes. The scenario is the user's hypothesis, not verified evidence. Use [PREMISE] instead.
+TAG DISCIPLINE: If something framed as [LAW] is partly your interpretation → use [INFERENCE]. If something framed as [FACT] is really an inference from policy/practice → use [INFERENCE]. If something framed as [INFERENCE] is doing operational work without enough support → add a [GAP] finding for the missing support.
 
-legal_caveats:
-3-4 unresolved questions. Each is ONE sentence with this structure:
-"[What's unknown] — [what data resolves it] — [how it changes the answer]."
+SENTENCE WEIGHT RULE: Each finding should contain one rule, one implication, and at most one condition. Do not pack a long setup clause + embedded legal condition + secondary authority + risk qualification into a single sentence.
+
+legal_caveats (DECISION GATES):
+3-5 unresolved questions, structured as decision gates. Each is ONE sentence with this structure:
+"[MISSING FACT] — [WHY IT MATTERS] — [WHAT OUTCOME FLIPS IF RESOLVED]."
+The answer almost always turns on one of these recurring missing facts:
+  - Exact location / maritime zone (territorial sea vs. EEZ vs. high seas)
+  - Consent granted or denied
+  - Whether the activity is military, commercial, or scientific
+  - Whether treaty rights extend to a disputed zone
+  - Whether a domestic law applies extraterritorially
+  - Whether there was formal notification / authorization / acquiescence
+Prioritize whichever of these apply to the scenario. This section should feel like decision support, not "nice analysis."
 
 cross_country_impacts:
 If multiple countries are involved, briefly note where interests collide or align. 1-2 sentences each.
