@@ -437,10 +437,10 @@ class JobManager:
           - Same hash + COMPLETED within TTL → return existing (deduped=True)
           - Otherwise → create new job (deduped=False)
         """
-        # Check for existing job (dedupe)
-        existing = await asyncio.to_thread(_fetch_job_by_request_hash, request_hash)
-        if existing:
-            return existing["job_id"], True
+        # Dedupe DISABLED — every run must be fresh
+        # existing = await asyncio.to_thread(_fetch_job_by_request_hash, request_hash)
+        # if existing:
+        #     return existing["job_id"], True
 
         # Create new job — persist kwargs for retry support
         job_id = uuid.uuid4().hex[:16]
