@@ -86,7 +86,7 @@ if not API_KEY:
     _cfg_log.getLogger(__name__).warning(
         "API_KEY not set — authentication is disabled. Set API_KEY env var for production."
     )
-RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "30")
+RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "300")
 RATE_WINDOW_S = _safe_float("RATE_WINDOW_S", "60.0")
 RATE_PRUNE_MAX_IPS = _safe_int("RATE_PRUNE_MAX_IPS", "50")
 RATE_PRUNE_IDLE_MULTIPLIER = _safe_float("RATE_PRUNE_IDLE_MULTIPLIER", "5.0")
