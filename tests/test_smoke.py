@@ -3196,20 +3196,19 @@ def test_compose_prompt_tag_authority_rule():
 
 
 def test_report_prompt_downgrade_rule_for_missing_verbatim():
-    """Prompt requires downgrade to [INFERENCE] or [GAP] if verbatim not available."""
+    """Prompt defines [INFERENCE] and [GAP] tags for non-law findings."""
     from app.llm.report_validator import REPORT_PROMPT
 
-    # New prompt says "use [INFERENCE] or [GAP] instead" when can't quote
+    # Prompt defines all three finding tags including downgrade targets
     assert "[INFERENCE]" in REPORT_PROMPT and "[GAP]" in REPORT_PROMPT
-    assert "instead" in REPORT_PROMPT.lower()
 
 
 def test_report_prompt_no_paraphrase_in_verbatim():
-    """Prompt requires verbatim quotes from source text."""
+    """Prompt requires citing source text directly, not paraphrasing."""
     from app.llm.report_validator import REPORT_PROMPT
 
-    assert "verbatim" in REPORT_PROMPT.lower()
-    assert "quote" in REPORT_PROMPT.lower()
+    assert "cite" in REPORT_PROMPT.lower()
+    assert "[source_id]" in REPORT_PROMPT.lower() or "source_id" in REPORT_PROMPT.lower()
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -3315,7 +3314,7 @@ def test_law_tag_checker_ignores_non_law_tags():
 
 
 def test_law_tag_checker_appends_gap_on_violation():
-    """Violations cause a [GAP] finding to be appended."""
+    """Violations cause [LAW] → [INFERENCE] downgrade (no diagnostic text injected)."""
     from app.llm.report_validator import check_law_tag_compliance
 
     report = {
@@ -3326,9 +3325,10 @@ def test_law_tag_checker_appends_gap_on_violation():
     }
     result = check_law_tag_compliance(report)
     assert result["downgrades_applied"] == 1
-    # Should have 3 findings now: downgraded, policy, and new gap
-    assert len(report["key_findings"]) == 3
-    assert report["key_findings"][-1].startswith("[GAP]")
+    # Finding count unchanged — gates no longer inject diagnostic text
+    assert len(report["key_findings"]) == 2
+    assert report["key_findings"][0].startswith("[INFERENCE]")
+    assert report["key_findings"][1].startswith("[POLICY]")
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -3530,14 +3530,12 @@ def test_correct_unsupported_findings_uses_original_bluf_count():
 
 
 def test_report_prompt_double_quote_convention():
-    """REPORT_PROMPT specifies quote convention for verbatim snippets."""
+    """REPORT_PROMPT specifies citation conventions for source references."""
     from app.llm.report_validator import REPORT_PROMPT
 
-    assert (
-        "double quote" in REPORT_PROMPT.lower()
-        or "verbatim quote" in REPORT_PROMPT.lower()
-    )
-    assert "quote" in REPORT_PROMPT.lower()
+    # Prompt requires citing sources with [source_id]
+    assert "cite" in REPORT_PROMPT.lower()
+    assert "[source_id]" in REPORT_PROMPT.lower() or "source_id" in REPORT_PROMPT.lower()
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -3944,11 +3942,6 @@ def test_no_primary_authority_policy_disallows_law_findings():
     assert report["key_findings"][0].startswith("[GAP]")
     assert report["key_findings"][1].startswith("[POLICY]")  # untouched
     assert report["key_findings"][2].startswith("[GAP]")
-    # A gap explanation should be appended
-    assert any(
-        "[GAP]" in f and "lacked" in f and "primary" in f.lower()
-        for f in report["key_findings"]
-    )
 
 
 def test_no_primary_authority_policy_only_triggers_for_legal_provision():
@@ -3971,7 +3964,7 @@ def test_no_primary_authority_policy_only_triggers_for_legal_provision():
 
 
 def test_no_primary_authority_policy_adds_gap_explanation():
-    """Policy appends a [GAP] explanation about missing primary authority."""
+    """Policy downgrades [LAW] → [GAP] when no primary authority (no diagnostic text injected)."""
     from app.llm.report_validator import apply_no_primary_authority_policy
 
     report = {
@@ -3982,14 +3975,12 @@ def test_no_primary_authority_policy_adds_gap_explanation():
         "legal_caveats": [],
     }
     evidence_quality = {"primary_authority_present": False}
-    apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
-    # Last finding should be the gap explanation
-    assert report["key_findings"][-1].startswith("[GAP]")
-    assert "primary" in report["key_findings"][-1].lower()
-    assert (
-        "lacked" in report["key_findings"][-1]
-        or "downgraded" in report["key_findings"][-1].lower()
-    )
+    result = apply_no_primary_authority_policy(report, evidence_quality, "legal_provision")
+    # [LAW] finding downgraded to [GAP]; no diagnostic text appended
+    assert result["no_primary_authority_policy_applied"] is True
+    assert result["no_primary_authority_law_downgrades"] == 1
+    assert len(report["key_findings"]) == 1
+    assert report["key_findings"][0].startswith("[GAP]")
 
 
 def test_no_primary_authority_policy_does_not_trigger_when_primary_present():

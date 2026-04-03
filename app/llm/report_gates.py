@@ -75,8 +75,8 @@ def _downgrade_law_finding(
         return False
 
     downgraded = _LAW_TAG_RE.sub(f"[{target_label}] ", finding)
-    if suffix:
-        downgraded += f" {suffix}"
+    # NOTE: suffix parameter is accepted for backward compat but no longer
+    # appended to user-facing text. Diagnostic info belongs in structured_gaps only.
     findings[finding_index] = downgraded
 
     # Keep structured_findings in sync
@@ -240,11 +240,7 @@ def check_law_tag_compliance(report: dict) -> dict:
                 reasons,
             )
 
-    # If we had violations, append a [GAP] finding
-    if violations:
-        gap_summary = f"[GAP] {downgrades} finding(s) lacked required verbatim authority snippets and were downgraded from [LAW] to [INFERENCE]. Evidence may be insufficient to support specific legal conclusions."
-        findings.append(gap_summary)
-        report["key_findings"] = findings
+    # Diagnostic info goes to structured_gaps only — no text injected into key_findings.
 
     law_count = sum(1 for f in findings if isinstance(f, str) and _LAW_TAG_RE.match(f))
 
@@ -381,10 +377,7 @@ def verify_snippet_provenance(report: dict, chunks: list) -> dict:
                 i,
             )
 
-    if downgrades > 0:
-        gap_msg = f"[GAP] {downgrades} finding(s) contained verbatim snippets not traceable to cited evidence and were downgraded from [LAW] to [INFERENCE]."
-        findings.append(gap_msg)
-        report["key_findings"] = findings
+    # Diagnostic info goes to structured_gaps only — no text injected into key_findings.
 
     # Structured gap (1 per gate invocation)
     structured_gaps: list[EvidenceGap] = []
@@ -509,10 +502,7 @@ def verify_law_authority_tier(
                 cited_tiers,
             )
 
-    if downgrades > 0:
-        gap_msg = f"[GAP] {downgrades} finding(s) lacked sufficient binding legal authority and were downgraded from [LAW] to [INFERENCE]."
-        findings.append(gap_msg)
-        report["key_findings"] = findings
+    # Diagnostic info goes to structured_gaps only — no text injected into key_findings.
 
     structured_gaps: list[EvidenceGap] = []
     if downgrades > 0:
@@ -758,13 +748,8 @@ def apply_no_primary_authority_policy(
         if _downgrade_law_finding(report, i, target_label=downgrade_target):
             downgrades += 1
 
+    # Diagnostic info goes to structured_gaps only — no text injected into key_findings.
     if downgrades > 0:
-        gap_msg = (
-            f"[GAP] {downgrades} finding(s) lacked {'any primary' if not has_primary else 'binding'} "
-            f"legal authority and were downgraded from [LAW] to [{downgrade_target}]."
-        )
-        findings.append(gap_msg)
-        report["key_findings"] = findings
         _rc_logger.warning(
             "no_primary_authority_policy: %d [LAW] → [%s] (has_primary=%s, has_binding=%s)",
             downgrades,
@@ -1508,17 +1493,8 @@ def validate_authorities_source_discipline(report: dict, evidence_bundle=None) -
                     f"which only has {sorted(labels)} eligible labels (no LAW/POLICY)"
                 )
 
+    # Diagnostic info logged but not injected into user-facing legal_caveats.
     caveat_added = False
-    if violations:
-        caveats = report.get("legal_caveats") or []
-        caveat = (
-            "One or more authorities cite sources that provide factual background "
-            "but lack binding legal or official policy authority in the evidence base."
-        )
-        if caveat not in caveats:
-            caveats.append(caveat)
-            report["legal_caveats"] = caveats
-            caveat_added = True
 
     return {"violations": violations, "caveat_added": caveat_added}
 

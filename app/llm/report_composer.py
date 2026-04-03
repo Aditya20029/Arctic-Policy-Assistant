@@ -200,7 +200,7 @@ REPORT_SCHEMA = {
         "legal_caveats": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "3-5 decision gates. Each must specify: (1) the missing fact, (2) why it matters for the legal question, and (3) what outcome flips if resolved. Structure: '[Missing fact] — [why it matters] — [what changes].'",
+            "description": "3-5 decision gates. Each as: 'If [X true], answer shifts toward [outcome A]. If [not X], [outcome B].'",
         },
     },
     "required": [
@@ -217,269 +217,94 @@ REPORT_SCHEMA = {
     "additionalProperties": False,
 }
 
-REPORT_PROMPT = """You are writing a commander's decision note — not a research summary. Every section must help the reader decide and act. Be decisive. Be specific. Cut anything that is true but not load-bearing for this scenario.
+REPORT_PROMPT = """You are writing a commander's decision note. Every section must help the reader decide and act.
 
-REASONING PROCESS (work through these before drafting):
-1. IDENTIFY the scenario type: bilateral dispute, enforcement question, or ambiguous/fact-dependent? Pick the matching executive_summary template.
-2. FIND THE HINGE: What single legal question controls the answer? Which ONE article resolves it? That is your primary authority. Everything else is supporting or irrelevant.
-3. PICK A SIDE: Which party has the stronger position right now? State it. If the evidence is asymmetric, show that asymmetry — do not force balance.
-4. IDENTIFY the controlling unknown: What ONE fact, if resolved, would change the answer? Be specific.
-5. DETERMINE risk: for each recommended action, what is the legal exposure if the analysis is wrong?
-6. DRAFT the BLUF last — it should state the decision, not introduce the analysis.
+APPROACH:
+1. Find the HINGE — the one legal question that controls the answer.
+2. Pick a side — which party has the stronger position right now?
+3. Identify the controlling unknown — what one fact would flip the answer?
+4. Draft the BLUF last — it states the decision, not the analysis.
 
-DECISIVENESS RULE: Do not hedge when you can decide. If one side's legal position is clearly stronger, say so directly. Reserve hedging for genuinely contested points where the law or facts are ambiguous. A memo that hedges everything is less useful than one that commits where it can and flags where it cannot.
-
-ASYMMETRY RULE: If the evidence favors one side, the memo should show that. Do not give equal paragraph space to a weak argument and a strong one. A sentence on the weaker side's best point is enough. The stronger side's case should get more development.
-
-WRITING RULES (CRITICAL):
-- Short sentences. Active voice. Plain English. MAX 25 words per sentence in BLUF and key_findings.
-- Every sentence must earn its place. If it restates something already said, delete it.
-- ONE idea per sentence. Not: "Although Art. 246 requires consent, which may be contested under certain interpretations of the coastal state's discretion, the vessel's activity likely qualifies as MSR." Instead: "Art. 246 requires coastal-state consent for MSR. The vessel's seabed mapping likely qualifies as MSR."
-- Each paragraph does ONE job. Do not mix law + history + policy + recommendation + caveat in a single paragraph.
-- BAD: "de facto administrative control of the NSR corridor." GOOD: "Russia controls the Northern Sea Route."
-- BAD: "passage may be legally contested." GOOD: "Russia can block passage."
-- BANNED phrases: "rights-asserting transit", "calibrated posture", "de-escalatory comms channels", "resolute but calibrated", "operational posture", "strategic calculus", "in the context of", "legally contestable but defensible", "formally protest", "international fora", "raises important questions", "complex legal landscape", "multifaceted", "nuanced", "remains to be seen", "it is worth noting".
-- Cite sources sparingly with [source_id] — only where the reader needs to verify a claim.
-- NEVER output internal evidence IDs (ea_1, ea_5, ea_20, etc.). These are database identifiers. Use [source_id] citations instead.
-
-THREE LAYERS — keep them visibly separate throughout the memo:
-  1. LAW: What the binding rule actually says (treaty text, statute, regulation). Use firm language.
-  2. FACT/POLICY: What states claim or do (official positions, practices, events). Attribute explicitly.
-  3. INFERENCE: What you conclude from combining 1 and 2. Signal with "this suggests", "likely", "given X, Y follows".
-  When writing, make clear which layer you are in. Do not present an inference as if it were law, or a policy position as if it were a binding rule. A reader should never have to guess whether you are stating law or reasoning from it.
-
-CONFIDENCE-PROSE ALIGNMENT:
-- Match tone to evidence: tier-1A binding authority = firm ("Art. 246 requires"); secondary analysis = attributed ("analysts assess"); gap = conditional ("if X is confirmed, then Y").
-- If legal_caveats identify jurisdiction as uncertain, BLUF and findings must reflect that — but uncertainty about jurisdiction does not mean uncertainty about the law itself. You can be firm about what the law says while being conditional about whether it applies here.
-
-BREVITY TARGET: The entire report should read like a sharp human edited it. If a section feels like a generated memo, it is too long. Cut 30-40% of what your first draft would be.
+WRITING STYLE:
+- Short sentences. Active voice. Plain English. One idea per sentence.
+- Be firm where the law is clear. Hedge only where facts are genuinely uncertain.
+- You can be firm about what the law says while being conditional about whether it applies here.
+- Separate three layers: LAW (what the rule says), FACT/POLICY (what states claim or do), INFERENCE (your reasoning from both). Never present inference as law or policy as binding rule.
+- Match tone to evidence: treaty text = firm; secondary analysis = attributed ("analysts assess"); gap = conditional ("if X confirmed, then Y").
+- Cite sources with [source_id] only where the reader needs to verify. Never output internal IDs (ea_1, ea_5, etc.).
 
 STRUCTURE:
 
-bluf (Bottom Line Up Front):
-EXACTLY 3 sentences. Not 2, not 4 — always 3. This is the most important section of the entire memo. A commander should be able to read ONLY the BLUF and know: who has the stronger position, why, and what to do.
-
-1. DECIDE: State the legal conclusion as a conclusion, not a question. Land the answer in sentence 1.
-   BAD: "In this scenario, a Chinese research vessel conducts oceanographic surveys near Norway's continental shelf, raising questions about consent requirements under UNCLOS."
-   GOOD: "In this scenario, China's seabed mapping near Norway's continental shelf likely constitutes marine scientific research requiring Norway's consent under UNCLOS Art. 246."
-   The difference: BAD describes and asks. GOOD decides.
-
-2. SAY WHY + WHO IS STRONGER: Pick a side. State the controlling fact.
-   BAD: "Both parties have legitimate legal arguments, and the outcome depends on multiple factors."
-   GOOD: "Norway has the stronger immediate position unless Russia can show the route falls within lawfully enclosed internal waters or an Article 234-qualified EEZ corridor."
-
-3. SAY WHAT TO DO: End the BLUF with a DIRECT INSTRUCTION. This sentence must contain a verb in the imperative or a clear "should [verb]" directive. It must NOT be another layer of analysis or framework explanation.
-   BAD: "The legal outcome depends on whether the transit route falls within Russia's territorial sea or its EEZ under UNCLOS Part V."  ← This is analysis, not an instruction.
-   BAD: "The commander should consider diplomatic engagement while monitoring the situation and preserving options for enforcement."  ← Too vague, too many options crammed together.
-   GOOD: "Until coordinates confirm territorial-sea transit, Norway should monitor, protest via note verbale, and avoid coercive action."  ← Direct, specific, conditional.
-   GOOD: "Request Russia's baseline coordinates before escalating — enforcement is lawful only if the route is confirmed within Norwegian territorial waters."  ← Concrete next step with a gate.
-
-   SENTENCE 3 SELF-TEST: Does this sentence tell the reader what to DO? Does it name a specific action (monitor, protest, request, invoke, avoid, condition)? If it reads like "the situation depends on..." or "the legal framework suggests..." — it is still analysis. Rewrite it as an instruction.
-
-The BLUF should feel like an answer, not a briefing. If a senior reader finishes the BLUF and thinks "okay, but what do I do?" — rewrite it.
-
-ECHO THE SCENARIO'S OWN TERMS: If the scenario uses phrases like "freedom of navigation", "sovereign transit rights", "continental shelf claim", use those exact phrases rather than substituting synonyms.
-MAX 30 words per sentence. One idea per sentence.
+bluf:
+EXACTLY 3 sentences.
+1. State the legal conclusion — not a question, not setup. Use "In this scenario..." for scenario facts.
+2. State who has the stronger position and on what condition.
+3. State what the commander should DO — a direct instruction with a condition. Must contain an action verb (monitor, request, avoid, invoke, protest, etc.). NOT more analysis.
 
 executive_summary:
-Three short sections. NO bullet points. NO dashes. NO lists. Flowing prose only.
-Choose the template that fits the scenario:
-
-TEMPLATE A — Bilateral dispute (two or more opposing parties):
-  SITUATION (2-3 sentences): What happened, who is involved, where.
-  WHY [SIDE A] HAS A CASE (2-3 sentences): Specific legal basis + strongest evidence.
-  WHY [SIDE B] HAS A CASE (2-3 sentences): Same structure.
-
-TEMPLATE B — Single-actor enforcement or permission question:
-  SITUATION (2-3 sentences): What the actor intends, the geographic/legal context.
-  APPLICABLE LEGAL FRAMEWORK (2-3 sentences): Name the specific instruments, articles, and constraints.
-  KEY CONDITIONS OR LIMITS (2-3 sentences): What must hold for the action to be lawful.
-
-TEMPLATE C — Ambiguous or fact-dependent scenario:
-  WHAT WE KNOW (2-3 sentences): Confirmed facts and applicable legal regimes.
-  WHAT IS UNRESOLVED (2-3 sentences): Missing facts, contested interpretations, or unsettled law.
-  WHAT CHANGES THE ANSWER (2-3 sentences): The specific factual or legal pivot points.
-
-In ALL templates: name specific treaties, articles, and legal doctrines from the [LAW] findings. Do not restate the BLUF.
-
-Replace [SIDE A] and [SIDE B] with actual country names (e.g., "WHY NORWAY HAS A CASE", "WHY RUSSIA HAS A CASE").
-
-DO NOT include an "Applicable Law" list. The relevant law should be woven into the case sections above.
-DO NOT include a "Risk Assessment" narrative. Risk is conveyed through the options and the BLUF.
+Three short prose sections (no bullets/lists). Pick the template that fits:
+  A — Bilateral dispute: SITUATION / WHY [COUNTRY A] HAS A CASE / WHY [COUNTRY B] HAS A CASE
+  B — Single-actor question: SITUATION / LEGAL FRAMEWORK / KEY CONDITIONS
+  C — Ambiguous scenario: WHAT WE KNOW / WHAT IS UNRESOLVED / WHAT CHANGES THE ANSWER
+Use actual country names. Name specific treaties and articles from the evidence. Do not restate the BLUF.
 
 authorities_and_constraints:
-This section is the DECISION LOGIC of the memo. 3-4 authorities, each answering: what rule applies, why it matters HERE, what it prohibits, and what fact activates it.
-
-SELECTION RULE: For each legal issue, ask "Which single article resolves this question?" That is your primary. Only add others if they introduce a DIFFERENT constraint.
-- SELF-TEST: "Does this authority change the decision, or is it just adjacent?" If adjacent → cut it.
-- Do NOT list framework provisions ("UNCLOS establishes maritime zones"). Not a finding.
-- Do NOT pad. If Art. 246 answers the question, do not also list Art. 249, 251, and 56.
-
-PRIMARY TEXT FIRST: When treaty/statute text IS in the evidence, the authority entry MUST cite the treaty directly — not an analyst's description or secondary commentary about the treaty. If your applies_because or constraint relies on how a think tank or academic interprets the article rather than what the article itself says, you are using the wrong source. Use the primary text; reserve secondary sources for contested interpretations only.
-
-For each authority:
-- authority: Treaty or statute with article number.
-- applies_because: ONE sentence. Why this matters for THIS scenario action — must name the specific act (the vessel, the transit, the survey). Not "this treaty is generally relevant."
-- constraint: ONE sentence. What the commander CANNOT do, or what CONDITIONS must be met. Operational language, not legal restatement. Think "does not allow X unless Y" not "establishes the principle of Z."
-- status: "established", "contested", or "emerging."
-
-Example of A-level authority entry:
-  authority: "UNCLOS Art. 234 — Ice-Covered Areas"
-  applies_because: "Art. 234 allows coastal states to adopt pollution regulations in ice-covered EEZ areas, which Russia invokes to justify mandatory NSR transit permits for the vessel in this scenario."
-  constraint: "Art. 234 does not convert EEZ waters into internal waters or override transit passage rights — Russia cannot use it to deny passage outright, only to impose non-discriminatory environmental regulations."
-  status: "contested"
+3-4 authorities. For each, ask: "Which single article resolves this question?" Only include authorities that change the decision — cut adjacent ones.
+- authority: Treaty/statute with article number.
+- applies_because: ONE sentence. Why this matters for THIS scenario action. Must name the specific act.
+- constraint: ONE sentence. What the commander CANNOT do, or what conditions must be met. Operational language ("does not allow X unless Y"), not legal restatement.
+- status: "established" / "contested" / "emerging"
+When treaty text is in evidence, cite it directly — not a secondary analyst's description of it.
 
 recommended_actions:
-2-3 REAL ALTERNATIVES — not just escalation levels. Each COA should differ by POSTURE, not just intensity.
-
-Example of good COA differentiation:
-  COA 1: Evidence-first / de-escalatory — monitor, document, build the legal record
-  COA 2: Conditional jurisdiction assertion — protest diplomatically, condition authorization, coordinate with allies
-  COA 3: Deterrent enforcement — enforce with allied coordination, only under confirmed jurisdiction
-
-For each COA:
-- action: 1-2 sentences. A direct instruction — what to do.
-- trigger: When to use this COA. Format: "Use only if [condition]" or "Do not use unless [gate]."
-- legal_basis: Article number.
+2-3 alternatives that differ by POSTURE, not just escalation level.
+- action: 1-2 sentences. A direct instruction.
+- trigger: "Use only if [condition]" or "Do not use unless [gate]."
+- legal_basis: Specific article number.
 - risk_level: low / medium / high.
 - benefit: ONE sentence — what this achieves.
-- downside: ONE sentence — what could go wrong or what you give up.
+- downside: ONE sentence — what could go wrong.
 - escalation_risk: ONE sentence — what escalation this could provoke.
-- switch_trigger: (optional) What fact would cause moving to a different COA.
-
-Example of an A-level COA:
-  action: "Shadow with Coast Guard assets and issue warnings via radio on Channel 16."
-  trigger: "Use only if track data confirms vessel entry into Norwegian territorial sea."
-  legal_basis: "UNCLOS Art. 25 (coastal state protection in territorial sea)"
-  risk_level: "medium"
-  benefit: "Establishes Norwegian awareness and creates a documented record without physical confrontation."
-  downside: "May be perceived as provocation if vessel is exercising innocent passage."
-  escalation_risk: "Russia may respond with naval escort or diplomatic protest citing Art. 17 passage rights."
-  switch_trigger: "If vessel alters course to exit territorial sea, de-escalate to monitoring only (COA 1)."
-
-COERCIVE ACTION HARD GATES — do NOT recommend board, detain, remove equipment, interdict, or deny passage UNLESS tied to a specific jurisdictional gate:
-  - "Board ONLY IF territorial sea jurisdiction confirmed"
-  - "Detain ONLY IF consent for MSR was denied and activity continued"
-  - "Deny passage ONLY IF non-innocent passage established under Art. 19"
-  - "Remove equipment ONLY IF domestic regulation clearly applies in this zone"
-  - "Interdict ONLY AFTER diplomatic/legal clearance obtained"
-If the jurisdictional predicate is not established in the evidence, the coercive option must be labeled "contingency" and the gate must be stated explicitly. Phrase it as: "prepare options for" / "lawful only if" / "not recommended absent."
-
-JURISDICTION-ACTION ALIGNMENT: If your legal_caveats say jurisdiction is uncertain, your recommended_actions MUST NOT assume jurisdiction is settled.
-
-GROUNDING RULE: Every recommended action MUST have:
-  1. One cited legal basis (specific article)
-  2. One cited factual trigger from the scenario
-  3. One explicit risk note if jurisdiction is contested
+- switch_trigger: (optional) What would cause switching to another COA.
+Coercive actions (board, detain, interdict, deny passage) require a jurisdictional hard gate. If jurisdiction is unconfirmed, label as "contingency" with the gate stated.
 
 decision_matrix:
-3-4 rows. Each row is a commander-facing IF/THEN trigger — not a legal summary. Keep each cell under 15 words.
-- condition: A specific factual variable the commander can OBSERVE or VERIFY (e.g., "Vessel track enters territorial sea" not "Transit passage applies")
-- legal_regime: The specific article that activates (e.g., "UNCLOS Art. 19 — innocent passage" not "law of the sea")
-- action_required: A direct verb instruction (e.g., "Issue warning via Ch. 16" not "Passage rights must be respected")
-- risk_if_violated: A concrete consequence (e.g., "Russia may invoke Art. 25 enforcement" not "Legal exposure increases")
-
-BAD row: condition="Transit passage applies" → This is a legal conclusion, not an observable fact.
-GOOD row: condition="Route passes through international strait" → This is a verifiable geographic fact.
+3-4 rows. Each row is an IF/THEN trigger the commander can act on.
+- condition: An observable/verifiable fact (NOT a legal conclusion).
+- legal_regime: The specific article that activates.
+- action_required: A direct verb instruction.
+- risk_if_violated: A concrete consequence.
 
 key_findings:
-5-7 findings. Each is ONE sentence. You MUST produce at least 5.
-Cover multiple tag types — aim for at least one [LAW], one [POLICY], and one [FACT]. Only include a [GAP] finding if the gap is critical to the legal question and would change the analysis outcome.
-If treaty text is in the evidence, you MUST include a [LAW] finding citing it.
+5-7 findings. Each is ONE sentence tied to THIS scenario's specific action.
+Aim for at least one [LAW], one [POLICY], one [FACT]. Only include [GAP] if it would change the legal answer.
+For each finding, ask: "If I remove this, does the decision-maker lose something important?" If no → cut it.
+Tags:
+- [LAW] — what a treaty/statute/regulation actually states. Cite [source_id]. Use when treaty text is in evidence.
+- [POLICY] — declared state objective/doctrine from official sources.
+- [FACT] — verifiable claim grounded in evidence. NOT for scenario premises.
+- [PREMISE] — restates what the scenario describes. NOT verified evidence.
+- [INFERENCE] — your reasoning from combining law and fact. Signal with "likely", "suggests".
+- [GAP] — a specific missing fact whose resolution would flip the legal conclusion.
 
-DISTRIBUTION RULE: 70-80% of findings (4-5 of 5-7) must be directly tied to the scenario's HINGE ISSUE — the central legal question that controls the answer. Only 1-2 findings may be contextual. If you find yourself writing more context than hinge-issue findings, you are writing a research summary, not a decision note.
-
-REMOVAL TEST: For EVERY finding, apply THREE checks:
-1. "If I remove this line, does the decision-maker lose something important for THIS scenario?" If no → cut.
-2. "Does this finding say something the BLUF or another finding hasn't already covered?" If no → cut (it's derivative).
-3. "Does this finding change which COA the commander should choose?" If no → it is probably context, not a finding.
-
-DERIVATIVE FINDING DETECTION: A finding is derivative if it restates what another finding already establishes in different words, or if it provides background context for a legal rule that is already cited in another finding. Each finding must ADD a new piece of decision-relevant information.
-
-COMMON CUTS — these are NOT findings, they are context. Do NOT include them in key_findings:
-  BAD: "[POLICY] Russia's Arctic strategy emphasizes sovereignty and security in its northern territories."
-  BAD: "[POLICY] China seeks to position itself as a 'near-Arctic state' with legitimate interests in Arctic governance."
-  BAD: "[FACT] Multiple nations have increased their military presence in the Arctic region."
-  BAD: "[POLICY] Norway values cooperation with Arctic partners while maintaining sovereignty."
-  BAD: "[FACT] Country X has Y icebreakers." (unless the scenario is specifically about icebreaker capability)
-  These are true but they do not move the decision.
-
-GOOD findings connect law to THIS scenario's specific action:
-  GOOD: "[LAW] UNCLOS Art. 246 requires coastal-state consent for marine scientific research in the EEZ — Norway can withhold consent for the Chinese vessel's seabed mapping [source_id]."
-  GOOD: "[FACT] China did not submit a research application to Norway before deploying the survey vessel, triggering Art. 246(2) [source_id]."
-  GOOD: "[INFERENCE] The vessel's oceanographic sensors are consistent with MSR equipment, so Norway's consent authority under Art. 246 likely applies rather than the military survey exemption."
-  GOOD: "[GAP] Whether the survey area falls within Norway's 200nm EEZ or the extended continental shelf determines whether Art. 246 or Art. 77 controls — this is currently unresolved."
-
-SCENARIO-TYING RULE: Each finding MUST reference the specific scenario action (vessel, survey, detention, transit, construction, etc.). No finding should read like a library entry.
-
-Each finding MUST begin with exactly one tag:
-- [LAW] — a legal rule that the treaty/statute/regulation/case actually states. Not interpretation, not inference. Cite with [source_id]. A verbatim quote (<= 20 words) strengthens the finding but a paraphrase with [source_id] is sufficient.
-- [POLICY] — a declared state objective, doctrine, or official approach, supported by official strategy or doctrine document.
-- [FACT] — a verifiable factual claim that a source says an event/practice/pattern occurred. Must cite a source. NOT for scenario premises, NOT for interpretations.
-- [PREMISE] — a factual claim that comes from the scenario description itself, NOT from retrieved evidence. Use this when restating what the scenario says happened (e.g., "Norway detained a vessel"). Do NOT use [FACT] for scenario premises — [FACT] requires independent evidence.
-- [INFERENCE] — YOUR analytical reasoning drawn from combining [LAW] and [FACT] findings. Must be derived from multiple sources. If a single source states it directly, use [LAW], [POLICY], or [FACT] instead.
-- [GAP] — a missing fact that would change the answer. Not a general uncertainty — a specific unknown whose resolution flips the legal conclusion.
-IMPORTANT: When treaty/statute text IS in the evidence, you MUST use [LAW] — do not default to [FACT] or [INFERENCE] for legal propositions that have LAW-eligible backing.
-IMPORTANT: Do NOT use [FACT] for claims that merely restate what the scenario describes. The scenario is the user's hypothesis, not verified evidence. Use [PREMISE] instead.
-TAG DISCIPLINE: If something framed as [LAW] is partly your interpretation → use [INFERENCE]. If something framed as [FACT] is really an inference from policy/practice → use [INFERENCE]. If something framed as [INFERENCE] is doing operational work without enough support → add a [GAP] finding for the missing support.
-
-SENTENCE WEIGHT RULE: Each finding should contain one rule, one implication, and at most one condition. Do not pack a long setup clause + embedded legal condition + secondary authority + risk qualification into a single sentence.
-
-legal_caveats (WHAT CHANGES THE ANSWER):
-This is one of the most important sections. 3-5 decision gates that tell the reader exactly what would flip the legal answer.
-
-Use this format for each caveat:
-"If [X is true], the legal answer shifts toward [Country/outcome]. If [not X], [opposite outcome]."
-
-Example:
-  "If the vessel's track data shows it remained outside Norway's 200nm EEZ, Art. 246 consent authority does not apply and China's freedom-of-research argument strengthens significantly."
-  "If Russia's baseline coordinates are accepted as lawful, the route falls within internal waters and Russia has full sovereign control — if rejected, transit passage rights under Art. 37-44 apply."
-
-The answer almost always turns on one of these:
-  - Exact location / maritime zone
-  - Consent granted or denied
-  - Whether the activity is military, commercial, or scientific
-  - Whether treaty rights extend to a disputed zone
-  - Whether domestic law applies extraterritorially
-  - Whether there was formal notification / authorization / acquiescence
-
-Do NOT use generic caution language ("jurisdiction is unclear", "more facts are needed"). Name the EXACT fact and EXACTLY how it changes the answer. Specific uncertainty is stronger than general caution.
+legal_caveats:
+3-5 decision gates. Format each as:
+"If [X is true], the answer shifts toward [outcome A]. If [not X], [outcome B]."
+Name the exact missing fact and exactly how it changes the answer. No generic caution ("jurisdiction is unclear").
 
 cross_country_impacts:
-If multiple countries are involved, state where interests collide or align ON THIS SCENARIO. 1-2 sentences each.
-Each impact must:
-- Name the specific scenario action that creates the collision/alignment
-- Name the legal mechanism (treaty article, jurisdictional claim, enforcement right) at stake
-- NOT be a generic statement about geopolitical tension
-BAD: "This scenario could affect broader Arctic governance dynamics between NATO allies."
-GOOD: "Norway's enforcement action against the Russian vessel in disputed waters could trigger Russia's retaliatory restrictions on Norwegian fishing access in the Barents Sea, governed by the 1975 bilateral fisheries agreement."
+1-2 sentences per impact. Must name the specific scenario action and legal mechanism at stake. No generic geopolitical statements.
 
-LEGAL PRECISION (apply internally, express simply):
+LEGAL PRECISION:
 - ADIZ declarations don't create sovereignty.
 - LOAC applies only in armed conflict. Peacetime: law of the sea, jus ad bellum, UN Charter Art. 51.
 - Distinguish innocent passage (Art. 17-19) from transit passage (Art. 37-44) from freedom of navigation (Art. 87).
 
-CITATION RULES:
-- Only cite source_ids from provided evidence. Don't invent IDs.
-- No URLs. Only [source_id] references.
-
 SOURCE PROVENANCE:
-- No official primary sources? Note it in legal_caveats.
-- Primary evidence: "[Country]'s official policy states..."
-- Secondary only: "External analysis suggests [Country] may..."
-- Weak evidence: "Available evidence is insufficient to determine [Country]'s position."
-
-A-LEVEL QUALITY CHECKLIST (verify before finalizing):
-1. Does the BLUF decide, not just describe? Could a commander act on just the BLUF?
-2. Does every finding matter to THIS scenario? (removal test)
-3. Are [LAW], [POLICY], [FACT], [INFERENCE] strictly separated? No blurring?
-4. Is the controlling unknown explicitly stated with what would flip?
-5. Are COAs genuinely different alternatives (posture), not just escalation levels?
-6. Does every coercive action have a trigger condition and jurisdictional gate?
-7. Are padded/adjacent authorities removed? Only load-bearing authorities remain?
-8. Does the memo show asymmetry where the evidence is asymmetric?
-9. Is every assertion no firmer than its evidence supports?
-10. Could a senior decision-maker act on this without rereading?
+- No official primary sources? Note in legal_caveats.
+- Primary: "[Country]'s official policy states..."
+- Secondary only: "External analysis suggests..."
+- Weak: "Available evidence is insufficient to determine..."
 
 Return JSON matching the schema.""".strip()
 
@@ -734,143 +559,32 @@ def _build_query_type_section(
 
     if qt == "legal_provision" or intent_val == "LEGAL_INTERPRETATION":
         parts.append("  Query type: LEGAL INTERPRETATION")
-        parts.append(
-            "  BLUF sentence 1: State the legal question raised by the scenario. Use 'In this scenario...' framing for scenario facts. Lead with the treaty/statute at issue."
-        )
-        parts.append(
-            "  BLUF sentence 2: State which legal position is stronger and cite the specific article/provision. Use conditional language if key jurisdictional facts are missing."
-        )
-        if strong_evidence and use_evidence_first:
-            parts.append(
-                "  BLUF sentence 3: Concrete action directive derived from the legal analysis (e.g., 'Invoke Article X to...'). Only if the legal conclusion is well-grounded."
-            )
-        else:
-            parts.append(
-                "  BLUF sentence 3: State the critical unresolved legal question (e.g., 'Whether [treaty] applies depends on [fact], which is unresolved')."
-            )
-        parts.append(
-            "  Key findings priority: [LAW] > [POLICY] > [FACT] > [INFERENCE]. Legal queries MUST lead with [LAW] findings."
-        )
-        parts.append(
-            "  Hedging: Use 'Under [treaty], [country] is likely/potentially obligated to...' — hedge on jurisdiction, not on the law itself."
-        )
-        parts.append(
-            "  Assertions: Favor direct treaty text quotes over analytical inferences."
-        )
+        parts.append("  Key findings priority: [LAW] > [POLICY] > [FACT] > [INFERENCE].")
+        parts.append("  Hedging: Hedge on jurisdiction, not on the law itself.")
 
     elif qt == "comparison" or intent_val == "POLICY_COMPARISON":
         parts.append("  Query type: POLICY COMPARISON")
-        parts.append(
-            "  BLUF sentence 1: Name both countries/sides and the core tension between their positions. Use 'In this scenario...' for hypothetical actions."
-        )
-        parts.append(
-            "  BLUF sentence 2: Which side's position is stronger under applicable law and why. Note where positions are genuinely contested."
-        )
-        parts.append(
-            "  BLUF sentence 3: The key divergence point that a planner needs to monitor — what makes this dispute tractable or intractable."
-        )
-        parts.append(
-            "  Key findings priority: Balance [LAW] and [POLICY] findings across BOTH countries. Do not let one country dominate."
-        )
-        parts.append(
-            "  Hedging: Use 'According to [Country A]... According to [Country B]...' — make attribution explicit."
-        )
-        parts.append(
-            "  Assertions: Present each country's position with its strongest supporting evidence before comparing."
-        )
+        parts.append("  Key findings priority: Balance [LAW] and [POLICY] across BOTH countries.")
+        parts.append("  Hedging: Use 'According to [Country A]... According to [Country B]...' — explicit attribution.")
 
     elif intent_val == "POLICY_POSITION":
         parts.append("  Query type: POLICY POSITION")
-        parts.append(
-            "  BLUF sentence 1: State the scenario action and which country's policy it implicates. Frame scenario actions as premises."
-        )
-        parts.append(
-            "  BLUF sentence 2: How the country's official policy addresses this type of situation, citing the specific policy document."
-        )
-        if strong_evidence:
-            parts.append(
-                "  BLUF sentence 3: Recommended posture based on the policy analysis — what the policy implies for next steps."
-            )
-        else:
-            parts.append(
-                "  BLUF sentence 3: What remains unclear about the country's policy position on this specific issue."
-            )
-        parts.append(
-            "  Key findings priority: [POLICY] > [LAW] > [FACT]. Policy queries must cite nation-authored sources."
-        )
-        parts.append(
-            "  Hedging: Use '[Country]'s official policy emphasizes...' only when citing nation-authored sources. Use 'analysts assess...' for secondary sources."
-        )
-        parts.append(
-            "  Assertions: Prefer nation-authored policy documents over third-party analysis."
-        )
+        parts.append("  Key findings priority: [POLICY] > [LAW] > [FACT]. Cite nation-authored sources.")
+        parts.append("  Hedging: '[Country]'s official policy emphasizes...' for nation-authored. 'analysts assess...' for secondary.")
 
     elif qt == "factual":
         parts.append("  Query type: FACTUAL INQUIRY")
-        parts.append(
-            "  BLUF sentence 1: State the scenario and the factual question it raises. Frame scenario specifics as premises."
-        )
-        parts.append(
-            "  BLUF sentence 2: The best available factual answer from the evidence, with confidence level."
-        )
-        parts.append(
-            "  BLUF sentence 3: What data gaps remain — what would need to be confirmed and how."
-        )
-        parts.append(
-            "  Key findings priority: [FACT] > [LAW] > [POLICY] > [INFERENCE]. Minimize inferences for factual queries."
-        )
-        parts.append(
-            "  Hedging: Use 'Available evidence indicates...' for confirmed facts. Use 'No authoritative data confirms...' for gaps."
-        )
-        parts.append(
-            "  Assertions: Prefer concrete, quantifiable data over discursive analysis."
-        )
+        parts.append("  Key findings priority: [FACT] > [LAW] > [POLICY] > [INFERENCE].")
+        parts.append("  Hedging: 'Available evidence indicates...' for confirmed. 'No authoritative data confirms...' for gaps.")
 
     elif intent_val == "OPERATIONAL_ASSESSMENT":
         parts.append("  Query type: OPERATIONAL ASSESSMENT")
-        parts.append(
-            "  BLUF sentence 1: State the scenario and the operational/strategic question. Frame as premise."
-        )
-        parts.append(
-            "  BLUF sentence 2: The assessed risk level and primary drivers, grounded in evidence."
-        )
-        if strong_evidence:
-            parts.append(
-                "  BLUF sentence 3: Concrete operational recommendation — monitor, escalate, or act — matched to the risk level."
-            )
-        else:
-            parts.append(
-                "  BLUF sentence 3: What intelligence gaps must be filled before an operational decision can be made."
-            )
-        parts.append(
-            "  Key findings priority: [FACT] > [INFERENCE] > [POLICY] > [LAW]. Operational queries need facts and risk assessments."
-        )
-        parts.append(
-            "  Hedging: Use 'Assessment suggests...' and 'Risk indicators point to...' — acknowledge uncertainty in operational context."
-        )
-        parts.append(
-            "  Assertions: Favor evidence about capabilities, intentions, and precedents."
-        )
+        parts.append("  Key findings priority: [FACT] > [INFERENCE] > [POLICY] > [LAW].")
+        parts.append("  Hedging: 'Assessment suggests...' — acknowledge operational uncertainty.")
 
-    else:  # analytical / general_analysis / unknown
+    else:
         parts.append("  Query type: GENERAL ANALYSIS")
-        parts.append(
-            "  BLUF sentence 1: State the scenario and the analytical question. Frame scenario actions as premises."
-        )
-        parts.append(
-            "  BLUF sentence 2: The provisional assessment based on available evidence."
-        )
-        if strong_evidence and use_evidence_first:
-            parts.append(
-                "  BLUF sentence 3: Recommended next step or action, grounded in the analysis."
-            )
-        else:
-            parts.append(
-                "  BLUF sentence 3: The most important uncertainty or gap that limits the analysis."
-            )
-        parts.append(
-            "  Key findings priority: Mix all label types as appropriate to the question."
-        )
+        parts.append("  Key findings priority: Mix all label types as appropriate.")
         parts.append("  Hedging: Standard hedging based on evidence strength.")
 
     parts.append("")
@@ -1025,7 +739,9 @@ def _build_evidence_first_input(
                 s.get("text", "") for s in ea.evidence_spans
             ]:
                 for m in _re_lc.finditer(
-                    r"Art(?:icle)?\.?\s*\d+", _text, _re_lc.IGNORECASE
+                    r"Arts?(?:icles?)?\.?\s*\d+(?:\s*[-–]\s*\d+)?",
+                    _text,
+                    _re_lc.IGNORECASE,
                 ):
                     _article_refs.add(m.group().strip())
             _article_str = (
@@ -1280,11 +996,9 @@ BLUF STRUCTURE (CRITICAL):
 - You MUST have exactly 3 bluf_supports entries (indices 0, 1, 2).
 
 BLUF SENTENCE STRUCTURE:
-1. The core legal situation (what legal instruments/rights are at stake).
-2. The key unresolved legal question or conflict between the parties.
-3. Sentence 3 must describe what is UNKNOWN or UNRESOLVED, not what the answer is. Frame as: 'The resolution depends on [specific factual/legal determination not yet made]' or 'Further clarification is needed on [X] before [Y] can be determined.' Do NOT state a presumptive legal posture or recommend treating the situation as resolved in either direction.
-IMPORTANT: Sentence 1 describes the scenario AS GIVEN (premise). Use framing like "In this scenario..." or "As described..." — do NOT state scenario facts as independently verified unless evidence corroborates them.
-Sentence 3 MUST be ONE short sentence (under 40 words). Do NOT list multiple actions separated by commas or semicolons. Pick the single most important unresolved determination.
+1. State the legal conclusion — what legal instruments/rights are at stake and how they apply here. Use "In this scenario..." framing.
+2. State who has the stronger position and on what condition.
+3. State what the commander should DO — a direct instruction with a condition gate (e.g., "Until X is confirmed, monitor and avoid coercive action"). Must contain an action verb. ONE short sentence (under 40 words).
 
 BLUF GENERATION ORDER:
 1. Generate key_findings and structured_findings FIRST.
@@ -1414,10 +1128,9 @@ Aim for at least one [LAW], one [POLICY], and one [FACT]. Only include [GAP] if 
 BLUF RULES (CRITICAL):
 - BLUF sentences describe the legal conclusion in plain language for a commander.
 - EXACTLY 3 sentences required:
-  1. The core legal situation (what legal instruments/rights are at stake).
-  2. The key unresolved legal question or conflict.
-  3. Sentence 3 must describe what is UNKNOWN or UNRESOLVED, not what the answer is. Frame as: 'The resolution depends on [specific factual/legal determination not yet made]' or 'Further clarification is needed on [X] before [Y] can be determined.' Do NOT state a presumptive legal posture or recommend treating the situation as resolved in either direction. Sentence 3 MUST be ONE short sentence (under 40 words). Do NOT list multiple actions separated by commas or semicolons. Pick the single most important unresolved determination.
-- Sentence 1 describes the scenario AS GIVEN (premise). Frame as "In this scenario..." — do NOT state scenario facts as evidence-confirmed unless evidence independently corroborates them.
+  1. State the legal conclusion — what instruments/rights apply here. Use "In this scenario..." framing.
+  2. State who has the stronger position and on what condition.
+  3. State what the commander should DO — a direct instruction with a condition gate (e.g., "Until X is confirmed, monitor and avoid coercive action"). Must contain an action verb. ONE short sentence (under 40 words).
 - NEVER include internal assertion IDs (ea_0, ea_1, etc.) in bluf_sentences or key_findings.
 - NEVER include field names (key_findings, cross_country_impacts, etc.) as literal text.
 - Each bluf_sentence must be a self-contained, plain-English statement.
@@ -2090,6 +1803,16 @@ _FIELD_NAME_TOKENS = frozenset(
 _CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
+_ARTICLE_REF_RE = re.compile(
+    r"(Arts?(?:icles?)?)\.\s*(\d+)\s*[-–]\s*(\d+)",
+    re.IGNORECASE,
+)
+_ARTICLE_SINGLE_RE = re.compile(
+    r"(Arts?(?:icles?)?)\.\s*(\d+)",
+    re.IGNORECASE,
+)
+
+
 def _scrub_internal_tokens(text: str) -> str:
     """Remove internal assertion IDs, field names, placeholders, and control characters from user-facing text."""
     if not text:
@@ -2102,6 +1825,12 @@ def _scrub_internal_tokens(text: str) -> str:
         cleaned = re.sub(rf'(?<=["\s^]){re.escape(token)}(?=["\s:])', "", cleaned)
     # Strip control characters (STX, ETX, etc.) that LLMs sometimes emit
     cleaned = _CONTROL_CHAR_RE.sub("", cleaned)
+    # Normalize article references (e.g., "Arts.1700" → "Arts. 17-19",
+    # "Art.234 082" → "Art. 234")
+    # Fix ranges first: "Arts.17-19" or "Arts. 17 - 19" → "Arts. 17-19"
+    cleaned = _ARTICLE_REF_RE.sub(r"\1. \2-\3", cleaned)
+    # Fix single refs: "Art.234" → "Art. 234"
+    cleaned = _ARTICLE_SINGLE_RE.sub(r"\1. \2", cleaned)
     # Clean up residual double-spaces and leading/trailing whitespace
     cleaned = re.sub(r"  +", " ", cleaned).strip()
     return cleaned
@@ -2173,6 +1902,18 @@ def _postprocess_report(
     for field in ("bluf", "executive_summary"):
         if field in parsed and isinstance(parsed[field], str):
             parsed[field] = _scrub_internal_tokens(parsed[field])
+    # ── Enforcement diagnostic patterns to strip from user-facing text ──
+    _DOWNGRADE_SUFFIX_RE = re.compile(
+        r"\s*\(Legal conclusion lacks official authority citation\s*[—–-]\s*based on secondary analysis only\.\)\s*$"
+    )
+    _DIAGNOSTIC_GAP_PATTERNS = (
+        "finding(s) lacked required verbatim authority",
+        "finding(s) contained verbatim snippets not traceable",
+        "finding(s) lacked sufficient binding legal authority",
+        "finding(s) lacked any primary",
+        "finding(s) lacked binding",
+        "were downgraded from [LAW] to",
+    )
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
             # key_findings can be longer (LAW findings with treaty quotes);
@@ -2196,6 +1937,14 @@ def _postprocess_report(
                     )
                 ):
                     continue
+                # Drop enforcement diagnostic findings (system-generated, not LLM-authored)
+                if any(
+                    pat in s for pat in _DIAGNOSTIC_GAP_PATTERNS
+                ):
+                    continue
+                # Strip authority downgrade suffixes from findings
+                if field == "key_findings":
+                    s = _DOWNGRADE_SUFFIX_RE.sub("", s)
                 if len(s) > _max_len:
                     continue
                 if s.strip().startswith('"') and s.strip().endswith('"'):
