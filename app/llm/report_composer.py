@@ -90,6 +90,7 @@ REPORT_SCHEMA = {
         },
         "recommended_actions": {
             "type": "array",
+            "minItems": 2,
             "items": {
                 "type": "object",
                 "properties": {

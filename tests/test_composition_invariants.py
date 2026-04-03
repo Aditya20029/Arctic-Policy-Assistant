@@ -156,7 +156,9 @@ class TestDeterministicBlufRewrite:
         assert gap_count == 1
         assert report["bluf_original"] == "Original BLUF sentence."
         assert report["bluf"] == "Rewritten BLUF sentence."
-        assert report["legal_caveats"][-1].startswith("[EVIDENCE GAP] ")
+        # Gaps now route to structured_gaps only, not legal_caveats
+        assert len(report["legal_caveats"]) == 1
+        assert report["legal_caveats"][0] == "Existing caveat."
         assert audit_result["any_unsupported_bluf"] is False
 
 

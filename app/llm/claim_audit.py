@@ -1068,7 +1068,6 @@ async def rewrite_bluf_supported_only(
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": "low"},
-            max_output_tokens=1000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -1088,8 +1087,19 @@ async def rewrite_bluf_supported_only(
         log.warning("BLUF rewrite: LLM returned malformed JSON, keeping original BLUF")
         return {"bluf_rewritten": bluf, "evidence_gaps": []}
 
+    rewritten = parsed.get("bluf_rewritten", bluf)
+
+    # Safety: if rewritten BLUF looks truncated (starts lowercase or mid-word),
+    # keep the original instead of using a broken rewrite.
+    if rewritten and rewritten[0].islower() and not rewritten.startswith("de "):
+        log.warning(
+            "BLUF rewrite: result appears truncated (starts '%s...'), keeping original BLUF",
+            rewritten[:40],
+        )
+        rewritten = bluf
+
     return {
-        "bluf_rewritten": parsed.get("bluf_rewritten", bluf),
+        "bluf_rewritten": rewritten,
         "evidence_gaps": parsed.get("evidence_gaps", []),
     }
 
@@ -1162,9 +1172,7 @@ def apply_bluf_rewrite(
         for g in (rewrite.get("evidence_gaps") or [])
         if isinstance(g, str) and g.strip()
     ]
-    existing_caveats = report.get("legal_caveats", []) or []
-    report["legal_caveats"] = existing_caveats + [f"[EVIDENCE GAP] {g}" for g in gaps]
-
+    # Route gap info to structured_gaps only — do not inject into user-facing legal_caveats.
     if structured_gaps is not None:
         for g in gaps:
             structured_gaps.append(
@@ -1264,9 +1272,8 @@ def correct_unsupported_findings(
         findings[fidx] = gap_text
         corrected += 1
 
-        # Also add to legal_caveats as evidence gap
-        caveat = f"[EVIDENCE GAP] {re_tagged}"
-        moved_gaps.append(caveat)
+        # Route to structured_gaps only — do not inject into user-facing legal_caveats.
+        moved_gaps.append(re_tagged)  # Track for logging
 
         # Structured gap per corrected finding
         structured_gaps.append(
@@ -1281,7 +1288,7 @@ def correct_unsupported_findings(
         )
 
     if moved_gaps:
-        report["legal_caveats"] = existing_caveats + moved_gaps
+        # Update findings with re-tagged [GAP] labels, but do NOT inject into legal_caveats.
         report["key_findings"] = findings
 
     log.info("Corrected %d unsupported key_findings to [GAP]", corrected)

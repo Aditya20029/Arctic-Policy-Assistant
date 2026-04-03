@@ -3454,10 +3454,11 @@ def test_correct_unsupported_findings_adds_to_caveats():
     }
     result = correct_unsupported_findings(report, audit_result)
     assert result["findings_corrected"] == 1
-    # Legal caveats should have original + new gap
-    assert len(report["legal_caveats"]) == 2
+    # Diagnostics no longer injected into legal_caveats — only structured_gaps
+    assert len(report["legal_caveats"]) == 1
     assert report["legal_caveats"][0] == "Existing caveat."
-    assert report["legal_caveats"][1].startswith("[EVIDENCE GAP]")
+    # Finding should be re-tagged to [GAP]
+    assert report["key_findings"][0].startswith("[GAP]")
 
 
 def test_correct_unsupported_findings_function_signature():
