@@ -372,8 +372,9 @@ def apply_thresholds(
         if d["name"] in ("diplomatic", "treaty", "sovereignty")
         and d.get("raw_score", d["score"]) > 0.15
     ]
+    _is_contested = bool(_has_conflicts or _disputed_dims)
     base["contested_issues"] = {
-        "has_contested_issues": bool(_has_conflicts or _disputed_dims),
+        "has_contested_issues": _is_contested,
         "conflict_count": sum(
             1 for a in (assessments or []) if a.get("verdict") == "CONFLICT"
         ),
@@ -381,10 +382,27 @@ def apply_thresholds(
         "note": (
             "Active legal/diplomatic dispute detected. Even if overall risk is rated low, "
             "contested issues require attention and should not be dismissed based on risk score alone."
-            if (_has_conflicts or _disputed_dims)
+            if _is_contested
             else ""
         ),
     }
+
+    # ── Contested-issue risk floor ──
+    # When the assessment identifies active disputes (CONFLICT verdicts or
+    # elevated sovereignty/diplomatic/treaty dimensions), the overall score
+    # should not be so low that it reads as dismissive. A GREEN 8% label
+    # alongside prose describing real sovereignty tension is not credible.
+    if _is_contested:
+        _contested_floor = 0.15
+        if base["overall_score"] < _contested_floor:
+            log.info(
+                "Contested-issue floor: overall_score %.3f → %.3f (contested issues present)",
+                base["overall_score"],
+                _contested_floor,
+            )
+            base["overall_score"] = _contested_floor
+        if "raw_overall_score" in base and base.get("raw_overall_score", 0) < _contested_floor:
+            base["raw_overall_score"] = _contested_floor
 
     # Top 2 risk drivers (highest scoring dimensions)
     sorted_dims = sorted(base["dimensions"], key=lambda d: d["score"], reverse=True)

@@ -1067,7 +1067,7 @@ async def rewrite_bluf_supported_only(
                 {"role": "system", "content": REWRITE_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            reasoning={"effort": "low"},
+            reasoning={"effort": "medium"},
             text={
                 "format": {
                     "type": "json_schema",

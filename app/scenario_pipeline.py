@@ -836,7 +836,7 @@ async def run_scenario_pipeline(
     t_start = time.time()
     parser_reasoning = parser_reasoning or []
     _FINALIZATION_RESERVE_S = 20.0
-    _MIN_COMPOSE_BUDGET_S = 8.0
+    _MIN_COMPOSE_BUDGET_S = 30.0
     _MIN_OPTIONAL_STAGE_BUDGET_S = 5.0
 
     def _elapsed_s() -> float:

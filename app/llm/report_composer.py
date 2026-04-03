@@ -278,11 +278,19 @@ decision_matrix:
 - risk_if_violated: A concrete consequence.
 
 key_findings:
-5-7 findings. Each is ONE sentence tied to THIS scenario's specific action.
-Aim for at least one [LAW], one [POLICY], one [FACT]. Only include [GAP] if it would change the legal answer.
+5-7 findings. Each is ONE polished analytical sentence tied to THIS scenario's specific action.
+When treaty text is in the evidence, produce at least 2-3 [LAW] findings. Do not drift into policy commentary when hard-law grounding is available.
 For each finding, ask: "If I remove this, does the decision-maker lose something important?" If no → cut it.
+
+SYNTHESIS RULE: Each finding must be a complete analytical proposition — not a raw quote fragment, not a verbatim copy from a source, not a meta-comment about evidence quality. Convert source material into your own analytical sentence that states the rule, its application, and why it matters here.
+BAD: "[LAW] areas within the four mile limits from the point nearest to the coast…" ← raw quote dropped in
+BAD: "[INFERENCE] This claim should be framed as a contention rather than proven." ← meta-comment
+GOOD: "[LAW] Under UNCLOS Art. 234, coastal states may adopt pollution regulations in ice-covered EEZ areas, which governs Russia's authority over the vessel's transit route [source_id]."
+
+DO NOT include evaluator commentary, evidence-quality notes, rewrite instructions, or framing suggestions in findings. Findings are analytical conclusions, not editorial notes.
+
 Tags:
-- [LAW] — what a treaty/statute/regulation actually states. Cite [source_id]. Use when treaty text is in evidence.
+- [LAW] — what a treaty/statute/regulation actually states. Cite [source_id]. Use when treaty text is in evidence. Prefer hard-law findings over policy findings when both are available.
 - [POLICY] — declared state objective/doctrine from official sources.
 - [FACT] — verifiable claim grounded in evidence. NOT for scenario premises.
 - [PREMISE] — restates what the scenario describes. NOT verified evidence.
@@ -1915,6 +1923,12 @@ def _postprocess_report(
         "finding(s) lacked any primary",
         "finding(s) lacked binding",
         "were downgraded from [LAW] to",
+        "finding(s) lacked",
+        "should be framed as",
+        "contention rather than",
+        "this claim should",
+        "evidence is insufficient to support",
+        "based on secondary analysis only",
     )
     for field in ("key_findings", "legal_caveats"):
         if field in parsed and isinstance(parsed[field], list):
@@ -1959,8 +1973,8 @@ def _postprocess_report(
             _scrub_internal_tokens(str(s)) for s in parsed["bluf_sentences"]
         ]
 
-    # ── Empty citation marker cleanup (e.g. "[; ; ]", "(; )") ──
-    _EMPTY_CITE_RE = re.compile(r"\s*[\[\(]\s*;[\s;]*[\]\)]\s*")
+    # ── Empty citation marker cleanup (e.g. "[; ; ]", "(; )", "[]", "[ ]") ──
+    _EMPTY_CITE_RE = re.compile(r"\s*(?:\[\s*\]|\(\s*\)|\[\s*;[\s;]*\]|\(\s*;[\s;]*\))")
     for field in ("bluf", "executive_summary"):
         if field in parsed and isinstance(parsed[field], str):
             parsed[field] = _EMPTY_CITE_RE.sub("", parsed[field])
@@ -2050,25 +2064,7 @@ def _postprocess_report(
     for impact in parsed.get("cross_country_impacts", []):
         impact["citations"] = [c for c in impact.get("citations", []) if c in valid_set]
 
-    # ── Consolidate duplicate [GAP] findings from multiple validation gates ──
-    # Multiple gates (law_tag_compliance, snippet_provenance, law_authority_tier)
-    # each append their own [GAP] message. Consolidate into at most one.
-    findings = parsed.get("key_findings", [])
-    if findings:
-        gap_findings = [
-            f for f in findings if isinstance(f, str) and f.startswith("[GAP]")
-        ]
-        non_gap_findings = [
-            f for f in findings if not (isinstance(f, str) and f.startswith("[GAP]"))
-        ]
-        if len(gap_findings) > 1:
-            # Keep the most informative gap (longest) and consolidate count
-            total_downgrades = sum(
-                int(m.group(1))
-                for g in gap_findings
-                if (m := re.search(r"(\d+) finding", g))
-            )
-            consolidated_gap = f"[GAP] {total_downgrades} finding(s) lacked sufficient binding legal authority and were downgraded from [LAW] to [INFERENCE]."
-            parsed["key_findings"] = non_gap_findings + [consolidated_gap]
+    # Gate-injected diagnostic [GAP] findings were removed at the source (report_gates.py).
+    # No consolidation needed — gates now route diagnostics to structured_gaps only.
 
     return parsed
