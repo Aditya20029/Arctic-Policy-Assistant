@@ -1444,7 +1444,6 @@ async def plan_report(
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": reasoning_effort},
-            max_output_tokens=4000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -1528,7 +1527,6 @@ async def render_report(
                 {"role": "user", "content": full_input},
             ],
             reasoning={"effort": reasoning_effort},
-            max_output_tokens=6000,
             text={
                 "format": {
                     "type": "json_schema",
@@ -1824,7 +1822,6 @@ async def compose_report(
                 {"role": "user", "content": user_text},
             ],
             reasoning={"effort": reasoning_effort},
-            max_output_tokens=8000,
             text={
                 "format": {
                     "type": "json_schema",
