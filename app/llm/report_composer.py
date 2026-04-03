@@ -280,6 +280,7 @@ decision_matrix:
 key_findings:
 5-7 findings. Each is ONE polished analytical sentence tied to THIS scenario's specific action.
 When treaty text is in the evidence, produce at least 2-3 [LAW] findings. Do not drift into policy commentary when hard-law grounding is available.
+When NO binding legal authority (treaty, statute, regulation) is available in the evidence, you MUST include at least one [GAP] finding that explicitly states what binding law is missing and why this limits the analysis. Do not silently fill with [POLICY] findings when law should be present but isn't — acknowledge the gap.
 For each finding, ask: "If I remove this, does the decision-maker lose something important?" If no → cut it.
 
 SYNTHESIS RULE: Each finding must be a complete analytical proposition — not a raw quote fragment, not a verbatim copy from a source, not a meta-comment about evidence quality. Convert source material into your own analytical sentence that states the rule, its application, and why it matters here.
@@ -732,7 +733,10 @@ def _build_evidence_first_input(
     if law_assertions:
         law_candidates = sorted(law_assertions, key=lambda a: -a.confidence)[:8]
         parts.append(
-            "LAW CANDIDATES (top LAW-eligible assertions — use [LAW] when these directly answer the legal issue):"
+            "LAW CANDIDATES (top LAW-eligible assertions — use [LAW] when these directly answer the legal issue)."
+        )
+        parts.append(
+            "RELEVANCE CHECK: Only cite authorities whose topic matches this scenario's jurisdiction and subject matter. Do not cite authorities from unrelated jurisdictions just because they have high confidence."
         )
         for ea in law_candidates:
             source_ids = sorted({s["source_id"] for s in ea.evidence_spans})
@@ -759,8 +763,9 @@ def _build_evidence_first_input(
                 if _article_refs
                 else ""
             )
+            _topic = ea.topic_cluster or "general"
             parts.append(
-                f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording}{_article_str} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
+                f"  [{ea.assertion_id}] conf={ea.confidence:.2f} | {wording}{_article_str} | topic={_topic} | sources={', '.join(f'[{sid}]' for sid in source_ids)}"
             )
             parts.append(f"    → {safe_truncate(ea.assertion_text, 350)}")
         parts.append("")
@@ -1134,6 +1139,7 @@ IMPORTANT: When treaty/statute text IS in the evidence and LAW-eligible assertio
 you MUST use [LAW] for findings that state legal rules. Do not default to [FACT] or [INFERENCE].
 TREATY TEXT IS LAW: When a finding quotes or closely paraphrases UNCLOS treaty text (Articles, Sections, Parts) or any other treaty/convention provision, it MUST be tagged [LAW], not [POLICY] or [FACT]. Treaty provisions are law, not policy.
 Aim for at least one [LAW], one [POLICY], and one [FACT]. Only include [GAP] if the gap is critical to answering the legal question.
+If NO LAW-eligible assertions are available, you MUST include at least one [GAP] finding stating what binding legal authority is missing and why this limits the analysis.
 
 BLUF RULES (CRITICAL):
 - BLUF sentences describe the legal conclusion in plain language for a commander.

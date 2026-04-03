@@ -162,15 +162,18 @@ RERANK_SCHEMA = {
     "additionalProperties": False,
 }
 
-_RERANK_PROMPT_BASE = """You are a relevance scorer for Arctic policy retrieval.
+_RERANK_PROMPT_BASE = """You are a relevance scorer for Arctic legal and policy retrieval.
 Given a query and a list of text chunks, score each chunk's relevance to the query.
 
 Score 0.0-1.0:
-- 1.0: Directly answers the query with specific policy details
-- 0.7-0.9: Highly relevant, contains key information about the specific actors or jurisdictions in the query
+- 1.0: Directly answers the query with binding legal authority (treaty text, statute, regulation) or specific policy details
+- 0.8-0.9: Contains the exact legal instrument, article, or official policy that governs the question
+- 0.7-0.8: Highly relevant, contains key information about the specific actors or jurisdictions in the query
 - 0.4-0.6: Somewhat relevant, related topic but generic or not actor-specific
 - 0.1-0.3: Tangentially related
 - 0.0: Completely irrelevant
+
+AUTHORITY PREFERENCE: Treaty text, statutes, and official government instruments should score HIGHER than secondary analysis, news commentary, or think-tank papers when both address the same topic. A chunk containing actual UNCLOS article text should outscore an analyst's description of that article.
 
 Return scores for ALL chunks. Be precise.""".strip()
 
@@ -245,8 +248,9 @@ def _build_rerank_prompt(
     if authority_hint:
         prompt += (
             f"\n\nAUTHORITY CONTEXT: {authority_hint} "
-            "Chunks from official government or treaty sources should receive a slight "
-            "scoring preference over media commentary or opinion pieces when relevance is similar."
+            "Chunks from official government or treaty sources should score HIGHER "
+            "than media commentary or opinion pieces. Primary legal text (treaty articles, statutes) "
+            "should outscore secondary analysis that describes the same provision."
         )
     # Always add a mild recency tiebreaker (does not override relevance)
     prompt += (

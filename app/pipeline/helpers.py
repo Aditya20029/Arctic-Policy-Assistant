@@ -1174,10 +1174,17 @@ def _build_fallback_report(
                 f'[LAW] Under {_title or _instruments_str}: "{_snippet_text}" [{_sid}]'
             )
 
-    # Build key findings from top conflict assessments
+    # Build key findings from top conflict assessments — clean synthetic propositions only.
+    # Do NOT copy raw assessment.reasoning (contains evaluator meta-commentary).
     for a in assessments:
-        if a["verdict"] == "CONFLICT" and a.get("reasoning"):
-            finding = f"[FACT] {a['country']} — {a['agency']}: {a['reasoning'][:200]}"
+        if a["verdict"] == "CONFLICT":
+            country = a.get("country", "Unknown")
+            agency = a.get("agency", "")
+            obj_text = a.get("objective_text", "")[:120]
+            citations = a.get("citations", [])
+            cite_str = f" [{citations[0]}]" if citations else ""
+            # Build clean finding from structured fields, not raw reasoning
+            finding = f"[INFERENCE] The scenario action conflicts with {country}'s {agency} objective regarding {obj_text}{cite_str}."
             key_findings.append(finding)
             if len(key_findings) >= 6:
                 break

@@ -1059,11 +1059,17 @@ async def run_scenario_pipeline(
         _timeframe_hint = _qc.get("timeframe")
         _jurisdiction_hint = _qc.get("jurisdiction")
         _post_max = pack.diagnostics.get("post_rerank_max_per_src")
+        _DEFAULT_AUTHORITY_HINT = (
+            "Treaty text, statutes, and official government instruments are more authoritative "
+            "than secondary analysis or commentary. Prefer primary legal sources."
+        )
         _AUTHORITY_HINTS = {
             "legal_provision": "This query targets primary legal text. Treaties and official provisions are more authoritative than secondary analysis.",
             "factual": "Official government sources and primary documents are preferred over commentary.",
+            "comparison": "When comparing positions, prefer official policy documents and treaty text over third-party analysis.",
+            "analytical": "Ground analysis in primary legal and policy sources where available.",
         }
-        _authority_hint = _AUTHORITY_HINTS.get(_query_type)
+        _authority_hint = _AUTHORITY_HINTS.get(_query_type, _DEFAULT_AUTHORITY_HINT)
         pack = await asyncio.wait_for(
             rerank_chunks(
                 OPENAI_API_KEY,
