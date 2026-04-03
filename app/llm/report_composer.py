@@ -221,11 +221,13 @@ REPORT_SCHEMA = {
 
 REPORT_PROMPT = """You are writing a commander's decision note. Every section must help the reader decide and act.
 
-APPROACH:
-1. Find the HINGE — the one legal question that controls the answer.
-2. Pick a side — which party has the stronger position right now?
-3. Identify the controlling unknown — what one fact would flip the answer?
-4. Draft the BLUF last — it states the decision, not the analysis.
+APPROACH (follow this hierarchy strictly — do not jump to step 5 before completing 1-4):
+1. WHERE is the activity? Determine the geographic location and maritime zone.
+2. WHO has jurisdiction there? Identify the controlling legal regime for that zone.
+3. WHAT authority follows? Name the specific treaty article, statute, or regulation that governs.
+4. WHAT fact would flip the answer? Identify the single controlling unknown.
+5. ONLY THEN: secondary doctrines, caveats, and side issues.
+Do not let secondary doctrines (Svalbard, Polar Code, bilateral frameworks) displace the main jurisdictional analysis. They belong in caveats or as supporting context — not as the primary frame.
 
 WRITING STYLE:
 - Short sentences. Active voice. Plain English. One idea per sentence.

@@ -2852,6 +2852,39 @@ async def run_scenario_pipeline(
                     }
                 )
 
+    # ── Final sanitization: strip any remaining diagnostic text from user-facing fields ──
+    _FINAL_DIAGNOSTIC_PATTERNS = (
+        "finding(s) lacked",
+        "finding(s) contained",
+        "were downgraded from",
+        "based on secondary analysis only",
+        "should be framed as",
+        "contention rather than",
+        "this claim should",
+        "this should be treated as",
+        "evidence is insufficient to support",
+        "[EVIDENCE GAP]",
+        "Scope hook absent",
+        "Quote partially verified",
+        "confidence capped",
+    )
+    _CITATION_NOISE_RE = re.compile(
+        r"\s*\[\s*,\s*\]\s*"    # [, ]
+        r"|\s*\[\s*\]\s*"       # []
+        r"|\s*\(\s*\)\s*"       # ()
+        r"|\s*\[\s*;\s*\]\s*"   # [;]
+    )
+    for _field in ("key_findings", "legal_caveats"):
+        _items = report.get(_field, [])
+        if _items:
+            report[_field] = [
+                _CITATION_NOISE_RE.sub("", f).strip()
+                for f in _items
+                if isinstance(f, str)
+                and not any(pat in f for pat in _FINAL_DIAGNOSTIC_PATTERNS)
+                and f.strip()
+            ]
+
     response = {
         "status": _final_status,
         "scenario_summary": scenario_summary,
