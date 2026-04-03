@@ -117,15 +117,31 @@ def _find_under_evidenced_objectives(
 
 
 def _build_objective_query(obj_info: dict) -> str:
-    """Build a targeted web search query from an under-evidenced objective."""
+    """Build a targeted web search query from an under-evidenced objective.
+
+    Uses pre-extracted key_terms (content words) rather than raw objective_text,
+    which may contain document fragments that produce nonsense search queries.
+    """
     obj = obj_info["objective"]
     country = sanitize_text(obj.get("country", ""))
     agency = sanitize_text(obj.get("agency", ""))
-    obj_text = sanitize_text(obj.get("objective_text", ""))
 
-    # Build a focused query: country + agency + key objective terms
-    # Truncate to 390 chars for search API limit
-    query = f"{country} {agency} {safe_truncate(obj_text, 200)} Arctic policy"
+    # Use pre-extracted key terms (already filtered for stop words and short tokens)
+    # rather than raw objective_text which may be a document fragment
+    key_terms = obj_info.get("key_terms", [])
+    if key_terms:
+        terms_str = " ".join(key_terms[:5])
+    else:
+        # Fallback: extract key terms from objective_text directly
+        obj_text = sanitize_text(obj.get("objective_text", "")).lower()
+        words = [
+            w for w in obj_text.split()
+            if len(w) > 4 and w not in _OBJECTIVE_STOP_WORDS
+        ]
+        terms_str = " ".join(words[:5])
+
+    # Build a focused query: country + agency + key terms + domain qualifier
+    query = f"{country} {agency} {terms_str} Arctic policy"
     return safe_truncate(query, 390)
 
 
