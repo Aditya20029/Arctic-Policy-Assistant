@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { verdictLabel } from "@/lib/utils";
 import type { Assessment } from "@/lib/api";
 import { cardVariant } from "./ReportCard";
-import { CiteBadge } from "./CitationUtils";
+import { CiteBadge, safeTruncate } from "./CitationUtils";
 
 export default function CountryAssessments({ assessments, citeTitleMap, citeUrlMap, citeNumberMap = {}, filterActive, totalCount }: { assessments: Assessment[]; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string>; citeNumberMap?: Record<string, number>; filterActive?: boolean; totalCount?: number }) {
   const byCountry: Record<string, Assessment[]> = {};
@@ -60,14 +60,14 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                   {items.map((a, i) => (
                     <tr key={i} className="border-b border-[var(--border-color)]/30">
                       <td className="p-2 font-semibold text-[var(--text)]">{a.agency}</td>
-                      <td className="max-w-[250px] p-2 text-[var(--muted)]">{(a.objective_text || "").substring(0, 180)}{(a.objective_text || "").length > 180 ? "..." : ""}</td>
+                      <td className="max-w-[250px] p-2 text-[var(--muted)]">{safeTruncate(a.objective_text || "", 180)}</td>
                       <td className="p-2"><span className={`verdict-tag ${a.verdict}`}>{verdictLabel(a.verdict)}</span></td>
                       <td className="p-2"><ConfidenceBar value={a.confidence} assessment={a} /></td>
                       <td className="max-w-[240px] p-2"><ReasoningCell reasoning={a.reasoning} /></td>
                       <td className="max-w-[200px] p-2">
                         {a.evidence_quote ? (
                           <div className="rounded bg-[var(--surface2)] px-2 py-1 text-[10px] italic text-[var(--dim)]">
-                            &quot;{a.evidence_quote.substring(0, 200)}&quot;
+                            &quot;{safeTruncate(a.evidence_quote, 200)}&quot;
                           </div>
                         ) : <span className="text-[var(--dim)]">--</span>}
                         {a.citations && a.citations.length > 0 && (

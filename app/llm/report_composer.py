@@ -1849,9 +1849,46 @@ def _scrub_internal_tokens(text: str) -> str:
     cleaned = _ARTICLE_REF_RE.sub(r"\1. \2-\3", cleaned)
     # Fix single refs: "Art.234" → "Art. 234"
     cleaned = _ARTICLE_SINGLE_RE.sub(r"\1. \2", cleaned)
+    # Fix duplicate/malformed tag sequences: "[FACT] [2] [FACT]" → "[FACT]"
+    cleaned = re.sub(
+        r"(\[(?:LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\])\s*(?:\[\d+\]\s*)*\1",
+        r"\1",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    # Remove stray numeric brackets that aren't source IDs: "[2]", "[3]" etc.
+    # Source IDs start with C, L, or W followed by alphanumeric chars.
+    cleaned = re.sub(r"\s*\[(\d{1,2})\]\s*", " ", cleaned)
     # Clean up residual double-spaces and leading/trailing whitespace
     cleaned = re.sub(r"  +", " ", cleaned).strip()
     return cleaned
+
+
+# Common short words that should NOT be rejoined with a preceding fragment.
+# Excludes "on", "al", "ed", "ly", "er", "or", "es", "en" — these are
+# common word SUFFIXES that get split by PDF extraction.
+_COMMON_SHORT_WORDS = frozenset({
+    "a", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is",
+    "it", "me", "my", "no", "of", "so", "to", "up", "us", "we",
+    "am", "are", "and", "but", "can", "did", "for", "got", "had", "has",
+    "her", "him", "his", "its", "let", "may", "new", "nor", "not", "now",
+    "old", "one", "our", "out", "own", "per", "put", "ran", "say", "she",
+    "the", "too", "two", "use", "was", "way", "who", "why", "yet", "you",
+    "all", "any", "few", "how", "man", "set", "try", "via", "sea", "law",
+})
+
+
+def _rejoin_broken_word(m: re.Match) -> str:
+    """Rejoin words broken by PDF extraction spaces if the combined form is plausible."""
+    part1, part2 = m.group(1), m.group(2)
+    # Don't rejoin if part2 is a common short word (likely intentional word boundary)
+    if part2 in _COMMON_SHORT_WORDS:
+        return m.group(0)
+    combined = part1 + part2
+    # Only rejoin if both parts are lowercase alpha
+    if combined.isalpha() and part1.islower() and part2.islower():
+        return combined
+    return m.group(0)
 
 
 _TAG_PREFIX_RE = re.compile(r"^\[(?:LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*", re.I)

@@ -1406,37 +1406,38 @@ def check_bluf_decisiveness(report: dict) -> dict:
         score -= min(hedge_count * 1, 3)
 
     # Check 3: Missing position-taking (sentence 2 should pick a side)
-    position_indicators = [
-        "stronger", "weaker", "has the", "favors", "supports",
-        "unless", "if ", "only if", "depends on whether",
-        "position is", "argument is", "can ", "cannot",
-    ]
+    _position_re = re.compile(
+        r"\b(?:stronger|weaker|has the|favors|supports|unless|only if|"
+        r"depends on whether|position is|argument is|cannot|"
+        r"prevails|controls|governs)\b",
+        re.IGNORECASE,
+    )
     if len(sentences) >= 2:
         s2_lower = sentences[1].lower()
-        has_position = any(ind in s2_lower for ind in position_indicators)
+        has_position = bool(_position_re.search(s2_lower))
         if not has_position:
             issues.append("no_position: sentence 2 does not clearly state who has the stronger position")
             score -= 2
 
     # Check 4: Missing action directive (sentence 3 should say what to do)
-    action_indicators = [
-        "should", "must", "monitor", "document", "request",
-        "avoid", "until", "before", "do not", "seek",
-        "coordinate", "prepare", "condition", "protest",
-        "invoke", "assert", "notify", "verify", "confirm",
-        "refrain", "preserve", "collect", "shadow", "issue",
-    ]
-    # Anti-patterns: sentence 3 is still doing analysis instead of giving a directive
-    _s3_analysis_patterns = [
-        "depends on", "the legal outcome", "the legal framework",
-        "this suggests", "this indicates", "the outcome will",
-        "it remains", "the question is", "the analysis shows",
-        "the governing regime", "the applicable law",
-    ]
+    # Use word-boundary regex to avoid false positives ("if" matching "life", etc.)
+    _action_re = re.compile(
+        r"\b(?:should|must|monitor|document|request|avoid|until|before|"
+        r"do not|seek|coordinate|prepare|condition|protest|invoke|assert|"
+        r"notify|verify|confirm|refrain|preserve|collect|shadow|issue)\b",
+        re.IGNORECASE,
+    )
+    _analysis_re = re.compile(
+        r"\b(?:depends on|the legal outcome|the legal framework|"
+        r"this suggests|this indicates|the outcome will|"
+        r"it remains|the question is|the analysis shows|"
+        r"the governing regime|the applicable law)\b",
+        re.IGNORECASE,
+    )
     if len(sentences) >= 3:
         s3_lower = sentences[2].lower()
-        has_action = any(ind in s3_lower for ind in action_indicators)
-        is_still_analysis = any(pat in s3_lower for pat in _s3_analysis_patterns)
+        has_action = bool(_action_re.search(s3_lower))
+        is_still_analysis = bool(_analysis_re.search(s3_lower))
         if not has_action:
             issues.append("no_action: sentence 3 does not contain an action directive or key unknown")
             score -= 2

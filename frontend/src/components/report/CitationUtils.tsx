@@ -1,5 +1,16 @@
 "use client";
 
+/** Truncate text at a word boundary, adding ellipsis if truncated */
+export function safeTruncate(text: string, maxLen: number): string {
+  if (!text || text.length <= maxLen) return text;
+  const truncated = text.slice(0, maxLen);
+  const lastSpace = truncated.lastIndexOf(" ");
+  if (lastSpace > maxLen * 0.5) {
+    return truncated.slice(0, lastSpace) + "…";
+  }
+  return truncated + "…";
+}
+
 /** Strip internal evidence assertion IDs (ea_1, ea_5, etc.) from display text */
 export function stripEaIds(text: string): string {
   return text

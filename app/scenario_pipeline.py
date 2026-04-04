@@ -2853,6 +2853,7 @@ async def run_scenario_pipeline(
                 )
 
     # ── Final sanitization: strip any remaining diagnostic text from user-facing fields ──
+    # All patterns lowercase — compared against f.lower() for case-insensitive matching
     _FINAL_DIAGNOSTIC_PATTERNS = (
         "finding(s) lacked",
         "finding(s) contained",
@@ -2863,9 +2864,9 @@ async def run_scenario_pipeline(
         "this claim should",
         "this should be treated as",
         "evidence is insufficient to support",
-        "[EVIDENCE GAP]",
-        "Scope hook absent",
-        "Quote partially verified",
+        "[evidence gap]",
+        "scope hook absent",
+        "quote partially verified",
         "confidence capped",
     )
     _CITATION_NOISE_RE = re.compile(
@@ -2881,9 +2882,27 @@ async def run_scenario_pipeline(
                 _CITATION_NOISE_RE.sub("", f).strip()
                 for f in _items
                 if isinstance(f, str)
-                and not any(pat in f for pat in _FINAL_DIAGNOSTIC_PATTERNS)
+                and not any(pat in f.lower() for pat in _FINAL_DIAGNOSTIC_PATTERNS)
                 and f.strip()
             ]
+    # Also clean citation noise from bluf, executive_summary, and bluf_sentences
+    for _field in ("bluf", "executive_summary"):
+        _val = report.get(_field)
+        if isinstance(_val, str):
+            report[_field] = _CITATION_NOISE_RE.sub("", _val).strip()
+    if isinstance(report.get("bluf_sentences"), list):
+        report["bluf_sentences"] = [
+            _CITATION_NOISE_RE.sub("", s).strip()
+            for s in report["bluf_sentences"]
+            if isinstance(s, str)
+        ]
+    # Clean citation noise from nested string fields in structured arrays
+    for _arr_field in ("authorities_and_constraints", "decision_matrix"):
+        for _item in report.get(_arr_field, []):
+            if isinstance(_item, dict):
+                for _k, _v in _item.items():
+                    if isinstance(_v, str):
+                        _item[_k] = _CITATION_NOISE_RE.sub("", _v).strip()
 
     response = {
         "status": _final_status,

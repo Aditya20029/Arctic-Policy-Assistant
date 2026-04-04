@@ -2,6 +2,7 @@
 
 import { ExternalLink } from "lucide-react";
 import type { ScenarioResult, Citation } from "@/lib/api";
+import { safeTruncate } from "./CitationUtils";
 import ReportCard from "./ReportCard";
 import AnnotationButton from "./AnnotationButton";
 import AnnotationList from "./AnnotationList";
@@ -131,10 +132,10 @@ export function ViolationsSection({ data, runId, annotationKey, onAnnotationCrea
           {viols.map((v, i) => (
             <div key={i} className="mb-1 flex items-start gap-1 border-l-2 border-[var(--red)] py-1 pl-3 text-[11px]">
               <div className="flex-1">
-                <strong>{v.agency}</strong>: {(v.objective_text || "").substring(0, 100)}...
+                <strong>{v.agency}</strong>: {safeTruncate(v.objective_text || "", 100)}
                 {v.evidence_quote && (
                   <div className="mt-0.5 rounded bg-[var(--surface2)] px-2 py-1 text-[10px] italic text-[var(--dim)]">
-                    &quot;{v.evidence_quote.substring(0, 200)}&quot;
+                    &quot;{safeTruncate(v.evidence_quote, 200)}&quot;
                   </div>
                 )}
               </div>

@@ -36,6 +36,9 @@ log = logging.getLogger(__name__)
 # ── Claim extraction ──
 
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+
+# Use the canonical abbreviation-aware splitter for accurate sentence counting
+from app.llm.report_gates import split_bluf_sentences as _split_bluf
 _SOURCE_ID_RE = re.compile(r"\b[CW][A-Za-z0-9_]+\b")
 
 
@@ -87,7 +90,7 @@ def _extract_claims(report: dict) -> list[str]:
     )
     bluf = report.get("bluf", "") or ""
     if bluf:
-        sentences = _SENTENCE_SPLIT.split(bluf.strip())
+        sentences = _split_bluf(bluf.strip())
         for s in sentences:
             s = s.strip()
             if len(s) <= 20:
@@ -712,7 +715,7 @@ async def ground_claims(
 def _claim_section(claim_index: int, report: dict) -> str:
     """Determine which report section a claim belongs to based on its index."""
     bluf = report.get("bluf", "") or ""
-    bluf_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+    bluf_count = len(_split_bluf(bluf.strip())) if bluf.strip() else 0
 
     if claim_index < bluf_count:
         return "bluf"
@@ -744,7 +747,7 @@ def _claim_section(claim_index: int, report: dict) -> str:
 def _claim_section_index(claim_index: int, report: dict) -> int:
     """Compute the index within the claim's report section."""
     bluf = report.get("bluf", "") or ""
-    bluf_count = len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+    bluf_count = len(_split_bluf(bluf.strip())) if bluf.strip() else 0
 
     if claim_index < bluf_count:
         return claim_index
@@ -952,7 +955,7 @@ async def audit_claims(
     # Check if any BLUF claim is NOT_SUPPORTED or overall audit support is weak
     bluf = report.get("bluf", "") or ""
     bluf_sentence_count = (
-        len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+        len(_split_bluf(bluf.strip())) if bluf.strip() else 0
     )
     bluf_verdicts = [
         v for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count
@@ -1115,7 +1118,7 @@ def deterministic_bluf_rewrite(report: dict, audit_result: dict) -> dict:
     if not bluf:
         return {"bluf_rewritten": "", "evidence_gaps": []}
 
-    sentences = [s.strip() for s in _SENTENCE_SPLIT.split(bluf) if s.strip()]
+    sentences = [s.strip() for s in _split_bluf(bluf) if s.strip()]
     if not sentences:
         return {"bluf_rewritten": bluf, "evidence_gaps": []}
 
@@ -1239,7 +1242,7 @@ def correct_unsupported_findings(
     else:
         bluf = report.get("bluf", "") or ""
         bluf_sentence_count = (
-            len(_SENTENCE_SPLIT.split(bluf.strip())) if bluf.strip() else 0
+            len(_split_bluf(bluf.strip())) if bluf.strip() else 0
         )
 
     # Find NOT_SUPPORTED verdicts that map to key_findings (not BLUF)

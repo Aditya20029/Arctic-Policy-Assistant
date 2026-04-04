@@ -193,12 +193,49 @@ def strip_prompt_injection(text: str) -> tuple[str, list[str]]:
     return cleaned, found
 
 
+# Common word suffixes that get split by PDF line-break extraction.
+# When a lowercase word fragment is followed by one of these after a space,
+# rejoin them (e.g., "jurisdicti on" → "jurisdiction", "appe ars" → "appears").
+_COMMON_SUFFIXES = frozenset({
+    "al", "an", "ar", "as", "at", "ed", "en", "er", "es", "ic", "id",
+    "il", "in", "ir", "is", "it", "le", "ly", "nd", "ng", "ns", "nt",
+    "ny", "on", "or", "ry", "se", "ss", "st", "te", "th", "ts", "ty",
+    "ul", "ve",
+    "ade", "age", "ain", "ait", "ake", "ale", "ame", "ane", "ant", "aps",
+    "are", "ars", "art", "ate", "ble", "cal", "ced", "ces", "cts", "dom",
+    "ect", "ely", "end", "ent", "ers", "ery", "ess", "est", "ful", "ial",
+    "ian", "ies", "ify", "ile", "ily", "ine", "ing", "ion", "ise", "ism",
+    "ist", "ite", "ity", "ive", "ize", "lar", "led", "les", "lly", "nal",
+    "nce", "ned", "ner", "nes", "ngs", "nic", "nly", "nse", "nte", "nts",
+    "ory", "ose", "ous", "red", "ren", "res", "ric", "rin", "rly", "rns",
+    "sed", "ses", "tal", "ted", "ter", "tes", "tic", "tle", "tor", "ual",
+    "ude", "ued", "ues", "ure", "urn",
+})
+_BROKEN_WORD_RE = re.compile(r"\b([a-z]{2,})\s([a-z]{2,3})\b")
+
+
+def _rejoin_pdf_breaks(text: str) -> str:
+    """Rejoin words broken by PDF line-break extraction.
+
+    Detects patterns like 'jurisdicti on' or 'appe ars' where a lowercase
+    word fragment is followed by a space and a common word suffix.
+    """
+    def _replace(m: re.Match) -> str:
+        part1, part2 = m.group(1), m.group(2)
+        if part2 in _COMMON_SUFFIXES:
+            return part1 + part2
+        return m.group(0)
+    return _BROKEN_WORD_RE.sub(_replace, text)
+
+
 @functools.lru_cache(maxsize=4096)
 def _sanitize_chunk_cached(text: str) -> str:
     """Inner cached implementation — text must be a non-None string."""
     result = sanitize_text(text)
     result = re.sub(r"\s*\n\s*", " ", result)
     result = _MULTI_SPACE.sub(" ", result)
+    # Rejoin words broken by PDF line-break extraction
+    result = _rejoin_pdf_breaks(result)
     return result.strip()
 
 
@@ -335,24 +372,26 @@ def sanitize_evidence_text(text: str) -> str:
 def safe_truncate(text: str | None, max_chars: int) -> str:
     """
     Truncate text at a safe boundary (word or sentence boundary).
-    Avoids cutting multi-byte characters or mid-word.
+    Never cuts mid-word — always finds a space or sentence break.
     """
     if not text:
         return ""
     if len(text) <= max_chars:
         return text
 
-    # Try to find a sentence boundary near the limit
     truncated = text[:max_chars]
+
+    # Best: find a sentence boundary (". ") in the last 40% of the allowed length
     last_period = truncated.rfind(". ")
-    if last_period > max_chars * 0.6:
+    if last_period > max_chars * 0.5:
         return truncated[: last_period + 1].strip()
 
-    # Fall back to word boundary
+    # Good: find any word boundary (space) — accept even if it's early
     last_space = truncated.rfind(" ")
-    if last_space > max_chars * 0.7:
+    if last_space > 0:
         return truncated[:last_space].strip()
 
+    # Fallback: no spaces at all (very rare — long URL or compound token)
     return truncated.strip()
 
 

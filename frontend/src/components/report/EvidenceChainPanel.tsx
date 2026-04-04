@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { ScenarioResult, EvidenceAssertionSummary, ClaimGroundingSummary } from "@/lib/api";
 import ReportCard from "./ReportCard";
-import { CiteLinked, CiteBadge } from "./CitationUtils";
+import { CiteLinked, CiteBadge, safeTruncate } from "./CitationUtils";
 
 export default function EvidenceChainPanel({ data, citeTitleMap, citeUrlMap, citeNumberMap = {} }: { data: ScenarioResult; citeTitleMap: Record<string, string>; citeUrlMap: Record<string, string>; citeNumberMap?: Record<string, number> }) {
   const findings = data.structured_findings || [];
@@ -109,7 +109,7 @@ export default function EvidenceChainPanel({ data, citeTitleMap, citeUrlMap, cit
                                 <CiteBadge sourceId={g.source_id} title={citeTitleMap[g.source_id]} url={citeUrlMap[g.source_id]} />
                                 <div className="min-w-0 flex-1">
                                   {g.span_text && (
-                                    <p className="text-[10px] italic leading-relaxed text-[var(--dim)]">&quot;{g.span_text.substring(0, 200)}{g.span_text.length > 200 ? "..." : ""}&quot;</p>
+                                    <p className="text-[10px] italic leading-relaxed text-[var(--dim)]">&quot;{safeTruncate(g.span_text, 200)}&quot;</p>
                                   )}
                                   <div className="mt-0.5 flex gap-2 text-[8px] text-[var(--dim)]">
                                     <span>{g.support_type}</span>
