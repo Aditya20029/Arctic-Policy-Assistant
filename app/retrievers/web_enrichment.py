@@ -381,6 +381,26 @@ _GOVERNMENT_DOMAIN_MAP: dict[str, dict[str, str | None]] = {
         "country": "Russia",
         "entity": "Rosatom",
     },
+    "government.ru": {
+        "publisher_type": "government_ministry",
+        "country": "Russia",
+        "entity": "Russian Government",
+    },
+    "duma.gov.ru": {
+        "publisher_type": "parliament",
+        "country": "Russia",
+        "entity": "State Duma",
+    },
+    "morflot.ru": {
+        "publisher_type": "government_ministry",
+        "country": "Russia",
+        "entity": "Federal Maritime Agency (Rosmorrechflot)",
+    },
+    "nsra.ru": {
+        "publisher_type": "government_ministry",
+        "country": "Russia",
+        "entity": "Northern Sea Route Administration",
+    },
     # International Organizations
     "un.org": {"publisher_type": "io", "country": None, "entity": "United Nations"},
     "nato.int": {"publisher_type": "io", "country": None, "entity": "NATO"},
