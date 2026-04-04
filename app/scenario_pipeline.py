@@ -1105,6 +1105,62 @@ async def run_scenario_pipeline(
                 "conflicts": [],
             }
 
+    # ── Post-rerank source hygiene ──
+    # Option A: Drop sources whose title is clearly irrelevant to the scenario
+    # (e.g., TASS articles about Armenia/Iran in an Arctic military scenario)
+    _scenario_lower = scenario_summary.lower()
+    _scenario_countries = {c.lower() for c in countries} if countries else set()
+    # Add common Arctic/scenario terms for relevance matching
+    _scenario_terms = set()
+    for _w in _scenario_lower.split():
+        if len(_w) > 4:
+            _scenario_terms.add(_w)
+    _irrelevant_sources: set[str] = set()
+    _OFF_TOPIC_COUNTRIES = {
+        "armenia", "iran", "iraq", "syria", "yemen", "libya", "sudan",
+        "venezuela", "colombia", "brazil", "argentina", "chile", "peru",
+        "thailand", "vietnam", "philippines", "indonesia", "malaysia",
+        "nigeria", "kenya", "ethiopia", "somalia", "congo",
+        "pakistan", "afghanistan", "bangladesh", "myanmar",
+    }
+    for s in pack.sources:
+        title_lower = (s.title or "").lower()
+        if not title_lower or len(title_lower) < 10:
+            continue
+        # Check if title mentions a clearly off-topic country
+        _title_mentions_offtopic = any(
+            c in title_lower for c in _OFF_TOPIC_COUNTRIES
+            if c not in _scenario_lower
+        )
+        # Check if title has ANY overlap with scenario terms
+        _title_words = {w for w in title_lower.split() if len(w) > 4}
+        _has_scenario_overlap = bool(_title_words & _scenario_terms) or bool(
+            {w for w in title_lower.split() if len(w) > 3} & _scenario_countries
+        )
+        if _title_mentions_offtopic and not _has_scenario_overlap:
+            _irrelevant_sources.add(s.source_id)
+
+    # Option B: Drop sources where ALL chunks scored below 0.2 after reranking
+    _source_max_scores: dict[str, float] = {}
+    for c in pack.chunks:
+        sid = c.source_id
+        score = getattr(c, "hybrid_score", 0) or getattr(c, "rerank_score", 0) or 0
+        _source_max_scores[sid] = max(_source_max_scores.get(sid, 0), score)
+    for sid, max_score in _source_max_scores.items():
+        if max_score < 0.2 and sid not in {s.source_id for s in pack.sources if (s.authority_sub_tier or "") in ("1A", "1B")}:
+            _irrelevant_sources.add(sid)
+
+    if _irrelevant_sources:
+        _before = len(pack.sources)
+        pack.sources = [s for s in pack.sources if s.source_id not in _irrelevant_sources]
+        pack.chunks = [c for c in pack.chunks if c.source_id not in _irrelevant_sources]
+        logger.info(
+            "  ├ Source hygiene: dropped %d/%d irrelevant sources (%s)",
+            _before - len(pack.sources),
+            _before,
+            ", ".join(sorted(_irrelevant_sources)[:5]),
+        )
+
     # ── Stage 2: Evaluate ──
     # Resume fast-path: if checkpoint has cached assessments, skip the expensive
     # evaluate stage entirely (saves 30-60s of LLM calls on retry).

@@ -1865,6 +1865,14 @@ def _scrub_internal_tokens(text: str) -> str:
         cleaned,
         flags=re.IGNORECASE,
     )
+    # Fix mixed double-tags: "[POLICY] [INFERENCE] NATO..." → "[POLICY] NATO..."
+    # Keeps the first tag, removes the second
+    cleaned = re.sub(
+        r"(\[(?:LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\])\s*\[(?:LAW|POLICY|FACT|PREMISE|INFERENCE|GAP)\]\s*",
+        r"\1 ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
     # Remove stray numeric brackets that aren't source IDs: "[2]", "[3]" etc.
     # Source IDs start with C, L, or W followed by alphanumeric chars.
     cleaned = re.sub(r"\s*\[(\d{1,2})\]\s*", " ", cleaned)
