@@ -2925,6 +2925,16 @@ async def run_scenario_pipeline(
         "quote partially verified",
         "confidence capped",
     )
+    # Evaluator meta-commentary that should not appear in [LAW]/[FACT]/[INFERENCE] findings.
+    # If detected, re-tag the finding as [GAP] since it's really about missing evidence.
+    _EVALUATOR_META_RE = re.compile(
+        r"the finding states|the evidence cited does not|the evidence does not directly|"
+        r"does not directly demonstrate|does not directly support|"
+        r"the assertion is not|this finding should be|the claim is not supported|"
+        r"no primary binding legal text was provided|no authoritative treaty text",
+        re.IGNORECASE,
+    )
+    _TAG_RE = re.compile(r"^\[(?:LAW|POLICY|FACT|INFERENCE)\]\s*", re.IGNORECASE)
     _CITATION_NOISE_RE = re.compile(
         r"\s*\[\s*,\s*\]\s*"    # [, ]
         r"|\s*\[\s*\]\s*"       # []
@@ -2934,13 +2944,21 @@ async def run_scenario_pipeline(
     for _field in ("key_findings", "legal_caveats"):
         _items = report.get(_field, [])
         if _items:
-            report[_field] = [
-                _CITATION_NOISE_RE.sub("", f).strip()
-                for f in _items
-                if isinstance(f, str)
-                and not any(pat in f.lower() for pat in _FINAL_DIAGNOSTIC_PATTERNS)
-                and f.strip()
-            ]
+            _cleaned = []
+            for f in _items:
+                if not isinstance(f, str) or not f.strip():
+                    continue
+                if any(pat in f.lower() for pat in _FINAL_DIAGNOSTIC_PATTERNS):
+                    continue
+                f = _CITATION_NOISE_RE.sub("", f).strip()
+                # Re-tag evaluator meta-commentary as [GAP] — these are about
+                # missing evidence, not analytical conclusions
+                if _field == "key_findings" and _TAG_RE.match(f) and _EVALUATOR_META_RE.search(f):
+                    f = _TAG_RE.sub("[GAP] ", f)
+                    logger.debug("  ├ Re-tagged evaluator meta-finding to [GAP]: %s", f[:80])
+                if f.strip():
+                    _cleaned.append(f)
+            report[_field] = _cleaned
     # Also clean citation noise from bluf, executive_summary, and bluf_sentences
     for _field in ("bluf", "executive_summary"):
         _val = report.get(_field)
