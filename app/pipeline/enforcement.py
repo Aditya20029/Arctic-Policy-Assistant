@@ -26,6 +26,7 @@ from app.llm.report_gates import (
     apply_no_primary_authority_policy,
     gate_recommendation_evidence,
     check_bluf_decisiveness,
+    check_findings_quality,
 )
 from app.analysis.abstention import (
     compute_confidence_decomposition,
@@ -126,6 +127,7 @@ class EnforcementResult:
     no_primary_policy: dict = field(default_factory=dict)
     rec_gate: dict = field(default_factory=dict)
     bluf_quality: dict = field(default_factory=dict)
+    findings_quality: dict = field(default_factory=dict)
     law_findings_before: int = 0
 
 
@@ -256,6 +258,16 @@ def run_enforcement_gates(
             "  ├ BLUF quality: score=%d/10, issues=%s",
             result.bluf_quality.get("score", 0),
             result.bluf_quality.get("issues", []),
+        )
+
+    # ── Findings quality check ──
+    result.findings_quality = check_findings_quality(report)
+    _fq_score = result.findings_quality.get("score", 0)
+    if _fq_score < 8.0:
+        logger.info(
+            "  ├ Findings quality: avg=%.1f/10, issues=%s",
+            _fq_score,
+            result.findings_quality.get("issues", []),
         )
 
     return result

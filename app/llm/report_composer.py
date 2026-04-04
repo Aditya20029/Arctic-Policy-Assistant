@@ -1131,6 +1131,15 @@ RULES:
 6. Do NOT write executive_summary, authorities, recommendations, or decision_matrix.
    Those come in the render pass.
 
+FINDING SYNTHESIS (CRITICAL — each finding must be YOUR analytical sentence):
+- Do NOT copy source text verbatim as a finding. Convert it into a proposition about what the law permits, prohibits, or requires in THIS scenario.
+- Do NOT include hedge phrases like "evidence suggests", "it appears", "analysis indicates" in [LAW] or [FACT] findings. Those phrases belong ONLY in [INFERENCE] findings.
+- Do NOT include evaluator commentary like "this should be framed as", "the claim is contested", or quality notes about the evidence. Those are not findings.
+- Each finding must be a COMPLETE sentence with a subject, verb, and object. Not a fragment. Not a quote.
+- BAD: "areas within the four mile limits from the point nearest to the coast" ← raw source fragment
+- BAD: "It appears that UNCLOS may apply to this situation" ← hedge mush
+- GOOD: "UNCLOS Art. 234 authorizes Norway to impose pollution regulations on vessels transiting ice-covered areas within its EEZ [source_id]." ← clear proposition
+
 TAG DISCIPLINE:
 - [LAW]: states a legal rule, permission, prohibition, or jurisdictional conclusion backed by a LAW-eligible assertion. Cite with [source_id]. A verbatim quote strengthens the finding but a paraphrase with [source_id] is sufficient.
 - [POLICY]: official strategy/doctrine + POLICY-eligible assertion

@@ -1460,6 +1460,114 @@ def check_bluf_decisiveness(report: dict) -> dict:
     }
 
 
+_FINDING_QUALITY_PATTERNS = re.compile(
+    r"\b(?:it appears|evidence suggests|analysis indicates|appears to|"
+    r"seems to|it is possible|may potentially|could potentially|"
+    r"it is worth noting|it should be noted)\b",
+    re.IGNORECASE,
+)
+_FINDING_DIAGNOSTIC_RE = re.compile(
+    r"(?:should be framed as|should be treated as|this claim should|"
+    r"contention rather than|finding\(s\) lacked|were downgraded|"
+    r"confidence capped|scope hook|quote partially)",
+    re.IGNORECASE,
+)
+_FINDING_FRAGMENT_RE = re.compile(
+    r"^[a-z]|"            # starts with lowercase (likely fragment)
+    r"\.\.\.\s*$|"        # ends with ellipsis (truncated)
+    r'^\s*"[^"]+"\s*$',   # entire finding is just a quote
+    re.IGNORECASE,
+)
+_FINDING_CITATION_RE = re.compile(r"\[[CLW][A-Za-z0-9_]+\]")
+
+
+def check_findings_quality(report: dict) -> dict:
+    """Deterministic findings quality gate: score each finding for polish.
+
+    Checks for:
+    - Valid tag prefix
+    - Complete sentence (ends with punctuation)
+    - No hedge phrases in [LAW]/[FACT] findings
+    - No diagnostic/evaluator language
+    - Not a raw quote fragment
+    - Has source citation for [LAW]/[FACT]
+    - Minimum length (>30 chars)
+
+    Returns: {"score": float (0-10), "issues": [str], "per_finding": [dict]}
+    """
+    findings = report.get("key_findings", [])
+    if not findings:
+        return {"score": 0, "issues": ["no_findings"], "per_finding": []}
+
+    total_score = 0
+    issues: list[str] = []
+    per_finding: list[dict] = []
+
+    for i, f in enumerate(findings):
+        if not isinstance(f, str):
+            continue
+        f_score = 10
+        f_issues: list[str] = []
+
+        # Check 1: Valid tag
+        has_tag = bool(_FINDING_TAG_RE.match(f))
+        if not has_tag:
+            f_issues.append("no_tag")
+            f_score -= 2
+
+        # Check 2: Complete sentence (ends with . ! ? or ])
+        stripped = f.strip()
+        if stripped and not stripped[-1] in ".!?]":
+            f_issues.append("no_ending_punctuation")
+            f_score -= 1
+
+        # Check 3: Hedge phrases in [LAW]/[FACT]
+        if (f.startswith("[LAW]") or f.startswith("[FACT]")) and _FINDING_QUALITY_PATTERNS.search(f):
+            f_issues.append("hedge_in_law_or_fact")
+            f_score -= 2
+
+        # Check 4: Diagnostic/evaluator language
+        if _FINDING_DIAGNOSTIC_RE.search(f):
+            f_issues.append("diagnostic_language")
+            f_score -= 3
+
+        # Check 5: Raw fragment
+        # Strip the tag before checking
+        content = _FINDING_TAG_RE.sub("", f).strip()
+        if _FINDING_FRAGMENT_RE.search(content):
+            f_issues.append("raw_fragment")
+            f_score -= 2
+
+        # Check 6: Citation for [LAW]/[FACT]
+        if (f.startswith("[LAW]") or f.startswith("[FACT]")) and not _FINDING_CITATION_RE.search(f):
+            f_issues.append("missing_citation")
+            f_score -= 1
+
+        # Check 7: Minimum length
+        if len(content) < 30:
+            f_issues.append("too_short")
+            f_score -= 1
+
+        f_score = max(0, f_score)
+        total_score += f_score
+        per_finding.append({"index": i, "score": f_score, "issues": f_issues})
+
+    avg_score = round(total_score / len(per_finding), 1) if per_finding else 0
+
+    # Aggregate issues
+    all_issue_types = [iss for pf in per_finding for iss in pf["issues"]]
+    if all_issue_types:
+        from collections import Counter
+        issue_counts = Counter(all_issue_types)
+        issues = [f"{issue}: {count}" for issue, count in issue_counts.most_common()]
+
+    return {
+        "score": avg_score,
+        "issues": issues,
+        "per_finding": per_finding,
+    }
+
+
 def validate_authorities_source_discipline(report: dict, evidence_bundle=None) -> dict:
     """Check that authorities_and_constraints only cite LAW/POLICY-eligible sources.
 

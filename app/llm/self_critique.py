@@ -85,8 +85,13 @@ async def critique_and_hedge(
         log.info("self_critique: LLM call failed (%s), skipping", e)
         return report
 
+    # Source citation pattern: [C...], [L...], or [W...] in the finding text
+    import re as _re
+    _has_citation = _re.compile(r"\[[CLW][A-Za-z0-9_]+\]")
+
     critiques = parsed.get("critiques", [])
     hedged_count = 0
+    skipped_count = 0
     for crit in critiques:
         idx = crit.get("index")
         status = crit.get("status", "ok")
@@ -98,8 +103,19 @@ async def critique_and_hedge(
             and 0 <= idx < len(findings)
         ):
             if isinstance(findings[idx], str) and len(rewrite) > 20:
-                # Preserve the original tag
                 original = findings[idx]
+
+                # PROTECT [LAW] and [FACT] findings that have source citations.
+                # These are grounded in evidence and should stay firm — hedging
+                # them turns a correct legal statement into mush.
+                if (
+                    (original.startswith("[LAW]") or original.startswith("[FACT]"))
+                    and _has_citation.search(original)
+                ):
+                    skipped_count += 1
+                    continue
+
+                # Preserve the original tag
                 for tag in (
                     "[LAW]",
                     "[POLICY]",
@@ -113,6 +129,12 @@ async def critique_and_hedge(
                         break
                 findings[idx] = rewrite
                 hedged_count += 1
+
+    if skipped_count > 0:
+        log.info(
+            "self_critique: protected %d [LAW]/[FACT] findings from hedging",
+            skipped_count,
+        )
 
     if hedged_count > 0:
         report["key_findings"] = findings
