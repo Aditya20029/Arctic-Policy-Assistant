@@ -815,7 +815,7 @@ async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
 
         resp = await llm_call_with_retry(
             lambda: client.responses.create(
-                model="gpt-5-nano",
+                model="gpt-5-mini",
                 input=[
                     {"role": "system", "content": prompt},
                     {"role": "user", "content": user_text},
@@ -826,7 +826,7 @@ async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
             ),
             timeout=10.0,
         )
-        record_usage(resp, "gpt-5-nano")
+        record_usage(resp, "gpt-5-mini")
         raw = extract_response_text(resp)
         llm_scores = json.loads(raw).get("scores", {})
 

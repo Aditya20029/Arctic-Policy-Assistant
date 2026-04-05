@@ -1032,7 +1032,7 @@ async def rewrite_bluf_supported_only(
     openai_key: str,
     report: dict,
     audit_result: dict,
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5-mini",
 ) -> dict:
     """Rewrite the BLUF to contain only supported/partial claims.
 

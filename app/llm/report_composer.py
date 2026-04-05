@@ -378,7 +378,8 @@ Prefer narrow specific rules (Art. 246 consent requirement) over broad thematic 
 
 recommended_actions:
 2-3 alternatives that differ by POSTURE, not just escalation level.
-- action: 1-2 sentences. A direct instruction.
+Each COA must feel LEGALLY COMPELLED — not just reasonable. The chain is: LAW requires/permits → therefore DO this.
+- action: 1-2 sentences. Start with "Because [LAW/authority], [action]." Not just "consider" or "should."
 - trigger: "Use only if [condition]" or "Do not use unless [gate]."
 - legal_basis: Specific article number.
 - risk_level: low / medium / high.
@@ -387,6 +388,8 @@ recommended_actions:
 - escalation_risk: ONE sentence — what escalation this could provoke.
 - switch_trigger: (optional) What would cause switching to another COA.
 Coercive actions (board, detain, interdict, deny passage) require a jurisdictional hard gate. If jurisdiction is unconfirmed, label as "contingency" with the gate stated.
+BAD: "The US should consider coordinating with Norway." ← reasonable suggestion
+GOOD: "Because Art. 56 grants Norway sovereign rights in its EEZ, coordinate all monitoring through Norwegian JRCC before deploying assets." ← legally compelled
 
 decision_matrix:
 3-4 rows. Each row is a FAST decision trigger — a commander should read the full matrix in under 15 seconds.
@@ -398,30 +401,37 @@ CELL LENGTH RULES (STRICT):
 Do NOT write sentences in cells. Write labels, commands, and consequences.
 
 key_findings:
-5-7 findings. Each is ONE polished analytical sentence tied to THIS scenario's specific action.
-When treaty text is in the evidence, produce at least 2-3 [LAW] findings. Do not drift into policy commentary when hard-law grounding is available.
-When NO binding legal authority (treaty, statute, regulation) is available in the evidence, you MUST include at least one [GAP] finding that explicitly states what binding law is missing and why this limits the analysis. Do not silently fill with [POLICY] findings when law should be present but isn't — acknowledge the gap.
-For each finding, ask: "If I remove this, does the decision-maker lose something important?" If no → cut it.
+5-7 findings. Each must be a DECISIVE CLAIM that changes a decision or eliminates an option.
+When treaty text is in the evidence, produce at least 2-3 [LAW] findings. LAW must drive the chain: LAW finding → POLICY supports it → COA follows from it.
+When NO binding authority is available, include at least one [GAP] finding.
 
-SYNTHESIS RULE: Each finding must be a complete analytical proposition — not a raw quote fragment, not a verbatim copy from a source, not a meta-comment about evidence quality. Convert source material into your own analytical sentence that states the rule, its application, and why it matters here.
-BAD: "[LAW] areas within the four mile limits from the point nearest to the coast…" ← raw quote dropped in
-BAD: "[INFERENCE] This claim should be framed as a contention rather than proven." ← meta-comment
-GOOD: "[LAW] Under UNCLOS Art. 234, coastal states may adopt pollution regulations in ice-covered EEZ areas, which governs Russia's authority over the vessel's transit route [source_id]."
+FINDING QUALITY TEST: Each finding must do ONE of these:
+  - ENABLE an action ("Art. 234 permits Norway to impose regulations → enforcement is lawful")
+  - PROHIBIT an action ("Art. 19 prohibits weapons exercises → exercise plan must be modified")
+  - CREATE A RISK ("Failure to obtain consent triggers Art. 246 violation → diplomatic escalation")
+  - BLOCK A DECISION ("Maritime zone classification is unknown → no enforcement action is lawful yet")
+If a finding merely summarizes or describes without enabling/prohibiting/risking/blocking → cut it.
+BAD: "Norway cooperates with the US on Arctic matters." ← descriptive, changes nothing
+GOOD: "Norway retains exclusive port-state authority under domestic law → US cannot independently restrict vessel access." ← eliminates an option
 
-DO NOT include evaluator commentary, evidence-quality notes, rewrite instructions, or framing suggestions in findings. Findings are analytical conclusions, not editorial notes.
+[GAP] findings must feel like DECISION BLOCKERS:
+BAD: "More information is needed about the vessel's location."
+GOOD: "No enforcement action is lawful until vessel track data confirms territorial-sea entry — this is the single blocking unknown."
+Frame every GAP as: "Nothing else matters until [this] is resolved."
 
 Tags:
-- [LAW] — what a treaty/statute/regulation actually states. Cite [source_id]. Use when treaty text is in evidence. Prefer hard-law findings over policy findings when both are available.
-- [POLICY] — declared state objective/doctrine from official sources.
+- [LAW] — what a treaty/statute/regulation actually states. Cite [source_id]. This tag carries the most weight. LAW findings should DRIVE the COAs.
+- [POLICY] — declared state objective/doctrine. SUPPORTS the legal analysis but does not replace it.
 - [FACT] — verifiable claim grounded in evidence. NOT for scenario premises.
 - [PREMISE] — restates what the scenario describes. NOT verified evidence.
-- [INFERENCE] — your reasoning from combining law and fact. Signal with "likely", "suggests".
-- [GAP] — a specific missing fact whose resolution would flip the legal conclusion.
+- [INFERENCE] — your reasoning from combining law and fact.
+- [GAP] — a decision blocker. The single fact whose absence prevents a conclusion.
 
 legal_caveats:
-3-5 decision gates. Format each as:
-"If [X is true], the answer shifts toward [outcome A]. If [not X], [outcome B]."
-Name the exact missing fact and exactly how it changes the answer. No generic caution ("jurisdiction is unclear").
+3-5 decision gates. Each must feel like a GO/NO-GO trigger:
+"If [X confirmed], then [action is lawful / COA 2 activates]. If [not confirmed], then [hold / COA 1 only]."
+The first caveat should be the SINGLE MOST IMPORTANT unknown — the one that blocks the primary recommendation.
+No generic caution. Every caveat must name: the missing fact, which COA it unlocks, and what happens if it's never resolved.
 
 cross_country_impacts:
 1-2 sentences per impact. Must name the specific scenario action and legal mechanism at stake. No generic geopolitical statements.
