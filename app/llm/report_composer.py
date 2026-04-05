@@ -174,19 +174,19 @@ REPORT_SCHEMA = {
                 "properties": {
                     "condition": {
                         "type": "string",
-                        "description": "If-condition describing a factual/legal scenario (e.g. 'Route transits territorial sea')",
+                        "description": "MAX 12 words. Observable fact as trigger. Example: 'Transit enters Norwegian territorial sea'",
                     },
                     "legal_regime": {
                         "type": "string",
-                        "description": "Applicable legal regime with specific article (e.g. 'Innocent passage under UNCLOS Art. 17-19')",
+                        "description": "MAX 8 words. Treaty + article only. Example: 'UNCLOS Art. 19'",
                     },
                     "action_required": {
                         "type": "string",
-                        "description": "Required action or constraint (e.g. 'Must be continuous and expeditious; no weapons exercises')",
+                        "description": "MAX 10 words. Command-style verb phrase. Example: 'Monitor, document, issue warning via Ch. 16'",
                     },
                     "risk_if_violated": {
                         "type": "string",
-                        "description": "Consequence or risk if violated (e.g. 'Coastal state may take enforcement action under UNCLOS Art. 25')",
+                        "description": "MAX 12 words. Consequence label. Example: 'Enforcement action, diplomatic protest, escalation risk'",
                     },
                 },
                 "required": [
@@ -389,11 +389,13 @@ recommended_actions:
 Coercive actions (board, detain, interdict, deny passage) require a jurisdictional hard gate. If jurisdiction is unconfirmed, label as "contingency" with the gate stated.
 
 decision_matrix:
-3-4 rows. Each row is an IF/THEN trigger the commander can act on.
-- condition: An observable/verifiable fact (NOT a legal conclusion).
-- legal_regime: The specific article that activates.
-- action_required: A direct verb instruction.
-- risk_if_violated: A concrete consequence.
+3-4 rows. Each row is a FAST decision trigger — a commander should read the full matrix in under 15 seconds.
+CELL LENGTH RULES (STRICT):
+- condition: MAX 12 words. An observable fact, not a legal conclusion. Start with a verb or "If".
+- legal_regime: MAX 8 words. Treaty + article number ONLY. Example: "UNCLOS Art. 234" — not a sentence.
+- action_required: MAX 10 words. A command-style verb phrase. Example: "Monitor, document, request clarification" — not a paragraph.
+- risk_if_violated: MAX 12 words. Consequence + escalation in one punch. Example: "Legal dispute, diplomatic protest, allied credibility loss."
+Do NOT write sentences in cells. Write labels, commands, and consequences.
 
 key_findings:
 5-7 findings. Each is ONE polished analytical sentence tied to THIS scenario's specific action.

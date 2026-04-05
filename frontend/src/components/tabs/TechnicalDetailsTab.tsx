@@ -390,22 +390,22 @@ export default function TechnicalDetailsTab() {
         {(data.decision_matrix || []).length > 0 && (
           <ReportCard title="DECISION MATRIX" idx={5} citeTitleMap={citeTitleMap}>
             <div className="overflow-x-auto">
-              <table className="w-full text-[11px]">
+              <table className="w-full text-[12px] border-separate" style={{ borderSpacing: "0 6px" }}>
                 <thead>
-                  <tr className="border-b border-[var(--border-color)]">
-                    <th className="p-2 text-left font-bold text-[var(--muted)]">If...</th>
-                    <th className="p-2 text-left font-bold text-[var(--muted)]">Law</th>
-                    <th className="p-2 text-left font-bold text-[var(--muted)]">Do</th>
-                    <th className="p-2 text-left font-bold text-[var(--red)]">Risk</th>
+                  <tr>
+                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-amber-400/80" style={{ width: "28%" }}>If…</th>
+                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-blue-400/80" style={{ width: "20%" }}>Law</th>
+                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-emerald-400/80" style={{ width: "28%" }}>Action</th>
+                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-red-400/80" style={{ width: "24%" }}>Risk</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(data.decision_matrix || []).map((row, i) => (
-                    <tr key={`dm-${i}`} className="border-b border-[var(--border-color)]/50">
-                      <td className="p-2 font-semibold text-[var(--text)]">{row.condition}</td>
-                      <td className="p-2 text-[var(--muted)]">{row.legal_regime}</td>
-                      <td className="p-2 text-[var(--muted)]">{row.action_required}</td>
-                      <td className="p-2 text-[var(--red)]">{row.risk_if_violated}</td>
+                    <tr key={`dm-${i}`} className="rounded-lg bg-[var(--surface2)]/50">
+                      <td className="px-3 py-3 rounded-l-lg font-semibold text-[var(--text)] leading-snug">{row.condition}</td>
+                      <td className="px-3 py-3 text-blue-300/90 font-mono text-[11px] leading-snug">{row.legal_regime}</td>
+                      <td className="px-3 py-3 text-emerald-300/90 font-medium leading-snug">{row.action_required}</td>
+                      <td className="px-3 py-3 rounded-r-lg text-red-400/90 font-medium leading-snug">{row.risk_if_violated}</td>
                     </tr>
                   ))}
                 </tbody>
