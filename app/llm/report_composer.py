@@ -290,6 +290,11 @@ REPORT_SCHEMA = {
         "key_findings",
         "decision_matrix",
         "legal_caveats",
+        "strategic_implications",
+        "decision_urgency",
+        "second_order_effects",
+        "historical_precedent",
+        "talking_points",
     ],
     "additionalProperties": False,
 }
@@ -1347,6 +1352,11 @@ RENDER_SCHEMA = {
         "cross_country_impacts",
         "decision_matrix",
         "legal_caveats",
+        "strategic_implications",
+        "decision_urgency",
+        "second_order_effects",
+        "historical_precedent",
+        "talking_points",
     ],
     "additionalProperties": False,
 }
@@ -2021,7 +2031,7 @@ STRATEGIC_SCHEMA = {
         "historical_precedent": REPORT_SCHEMA["properties"]["historical_precedent"],
         "talking_points": REPORT_SCHEMA["properties"]["talking_points"],
     },
-    "required": ["strategic_implications", "decision_urgency", "second_order_effects", "talking_points"],
+    "required": ["strategic_implications", "decision_urgency", "second_order_effects", "historical_precedent", "talking_points"],
     "additionalProperties": False,
 }
 
