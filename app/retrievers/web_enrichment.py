@@ -401,6 +401,46 @@ _GOVERNMENT_DOMAIN_MAP: dict[str, dict[str, str | None]] = {
         "country": "Russia",
         "entity": "Northern Sea Route Administration",
     },
+    # Canada
+    "dfo-mpo.gc.ca": {
+        "publisher_type": "government_ministry",
+        "country": "Canada",
+        "entity": "Fisheries and Oceans Canada",
+    },
+    "international.gc.ca": {
+        "publisher_type": "government_ministry",
+        "country": "Canada",
+        "entity": "Global Affairs Canada",
+    },
+    "tc.canada.ca": {
+        "publisher_type": "government_ministry",
+        "country": "Canada",
+        "entity": "Transport Canada",
+    },
+    "rcaanc-cirnac.gc.ca": {
+        "publisher_type": "government_ministry",
+        "country": "Canada",
+        "entity": "Crown-Indigenous Relations",
+    },
+    "laws-lois.justice.gc.ca": {
+        "publisher_type": "parliament",
+        "country": "Canada",
+        "entity": "Justice Laws Canada",
+    },
+    # Legal databases
+    "lovdata.no": {
+        "publisher_type": "government_ministry",
+        "country": "Norway",
+        "entity": "Lovdata (Norwegian Law Database)",
+    },
+    "ecfr.gov": {
+        "publisher_type": "government_ministry",
+        "country": "US",
+        "entity": "eCFR (US Federal Regulations)",
+    },
+    # International courts and tribunals
+    "icj-cij.org": {"publisher_type": "io", "country": None, "entity": "International Court of Justice"},
+    "itlos.org": {"publisher_type": "io", "country": None, "entity": "ITLOS (Law of the Sea Tribunal)"},
     # International Organizations
     "un.org": {"publisher_type": "io", "country": None, "entity": "United Nations"},
     "nato.int": {"publisher_type": "io", "country": None, "entity": "NATO"},

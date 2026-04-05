@@ -31,120 +31,132 @@ _log = logging.getLogger(__name__)
 
 _DOMAIN_KEYWORDS: dict[str, list[str]] = {
     "sanctions": [
-        "sanctions",
-        "embargo",
-        "sanctioned",
-        "OFAC",
-        "export control",
-        "trade restriction",
-        "reflag",
-        "flag of convenience",
-        "evasion",
-        "dual-use",
-        "restricted entity",
-        "blocked person",
-        "SDN",
-        "economic pressure",
-        "trade war",
-        "tariff",
+        "sanctions", "embargo", "sanctioned", "OFAC", "trade restriction",
+        "reflag", "flag of convenience", "evasion", "restricted entity",
+        "blocked person", "SDN", "economic pressure", "trade war", "tariff",
+        "asset freeze", "financial sanctions", "sectoral sanctions",
+        "sanctions violation", "circumvention", "blacklist", "watchlist",
+        "designation", "sanctions compliance", "economic coercion",
     ],
     "environmental": [
-        "oil spill",
-        "pollution",
-        "environmental damage",
-        "cleanup",
-        "MARPOL",
-        "Polar Code",
-        "heavy fuel",
-        "ballast water",
-        "protected area",
-        "marine protected",
-        "ecosystem",
-        "endangered species",
-        "contamination",
+        "oil spill", "pollution", "environmental damage", "cleanup",
+        "MARPOL", "Polar Code", "heavy fuel", "ballast water",
+        "protected area", "marine protected", "ecosystem", "endangered species",
+        "contamination", "black carbon", "soot", "greenhouse gas", "GHG",
+        "emissions", "carbon", "climate change", "Arctic warming",
+        "environmental assessment", "EIA", "vessel discharge", "sewage",
+        "noise pollution", "underwater noise", "ice melt", "permafrost",
     ],
     "treaty_legal": [
-        "UNCLOS",
-        "article 76",
-        "article 234",
-        "article 87",
-        "article 38",
-        "law of the sea",
-        "continental shelf",
-        "treaty text",
-        "convention",
-        "Svalbard Treaty",
-        "Spitsbergen",
-        "ILO 169",
-        "Polar Code",
-        "SAR agreement",
-        "search and rescue agreement",
-        "oil spill agreement",
-        "fisheries agreement",
-        "CAOFA",
-        "transit passage",
-        "innocent passage",
-        "freedom of navigation",
-        # Military / airspace / exercises
-        "SOFA",
-        "status of forces",
-        "military exercise",
-        "joint exercise",
-        "overflight",
-        "airspace",
-        "ICAO",
-        "Chicago Convention",
-        "ADIZ",
-        "air defense identification",
-        "intercept",
-        "NATO",
-        # Port state / domestic enforcement
-        "port state",
-        "harbour act",
-        "port access",
-        "port restriction",
-        "flag state",
-        # Data sharing / export controls
-        "export control",
-        "EAR",
-        "ITAR",
-        "dual-use",
-        "data sharing",
-        "scientific cooperation",
+        # Core UNCLOS
+        "UNCLOS", "law of the sea", "continental shelf", "treaty",
+        "convention", "exclusive economic zone", "EEZ", "territorial sea",
+        "high seas", "transit passage", "innocent passage", "freedom of navigation",
+        "marine scientific research", "baseline", "maritime boundary",
+        "submarine cable", "undersea cable", "coastal state", "flag state",
+        # Specific treaties
+        "Svalbard Treaty", "Spitsbergen", "ILO 169", "Polar Code",
+        "SAR agreement", "search and rescue agreement", "CAOFA",
+        "fisheries agreement", "oil spill agreement",
+        # Military / airspace
+        "SOFA", "status of forces", "military exercise", "joint exercise",
+        "overflight", "airspace", "ICAO", "Chicago Convention", "ADIZ",
+        "air defense identification", "intercept", "NATO", "article 5",
+        # Port / domestic
+        "port state", "harbour act", "port access", "port restriction",
+        # Export / data
+        "export control", "EAR", "ITAR", "dual-use", "data sharing",
         # Emissions / IMO
-        "IMO",
-        "MEPC",
-        "emissions control",
-        "emission control area",
-        "MARPOL",
-        # Diplomatic / influence
-        "Vienna Convention",
-        "diplomatic immunity",
-        "non-interference",
-        "sovereignty",
-        "UN Charter",
+        "IMO", "MEPC", "emissions control", "emission control area", "MARPOL",
+        # Diplomatic
+        "Vienna Convention", "diplomatic immunity", "non-interference",
+        "sovereignty", "UN Charter",
+        # General legal
+        "jurisdiction", "customary international law", "international law",
+        "maritime law", "admiralty",
+    ],
+    "port_state": [
+        "port access", "port restriction", "port control", "harbour", "harbor",
+        "berth", "dock", "vessel inspection", "flag state", "port state",
+        "port ban", "deny entry", "Norwegian port", "port detention",
+        "pilotage", "piloting", "harbor master", "maritime authority",
+        "port security", "port facility", "bunkering", "icebreaker",
+        "ice-breaking", "coastal state enforcement",
+    ],
+    "export_control": [
+        "export control", "EAR", "ITAR", "dual-use", "technology transfer",
+        "classified", "data sharing", "arms export", "Wassenaar",
+        "munitions list", "commerce control list", "strategic goods", "end-use",
+        "reexport", "deemed export", "technical data", "technical assistance",
+        "license requirement", "commodity jurisdiction", "critical technology",
+        "satellite data", "bathymetric data", "geospatial data", "mapping data",
+        "encryption", "autonomous systems", "AI technology",
+        "end-use certificate", "strategic technology",
     ],
     "fisheries": [
-        "fisheries",
-        "fishing",
-        "fish stocks",
-        "CAOFA",
-        "central arctic ocean fisheries",
-        "moratorium",
-        "IUU fishing",
-        "fisheries management",
+        "fisheries", "fishing", "fish stocks", "CAOFA", "NEAFC",
+        "central arctic ocean fisheries", "moratorium", "IUU fishing",
+        "fisheries management", "overfishing", "quota", "catch limits",
+        "fishing vessel", "fishing fleet", "marine resources", "living resources",
+        "illegal fishing", "unreported fishing", "subsistence fishing",
+        "fisheries enforcement", "fisheries patrol",
     ],
     "indigenous": [
-        "indigenous",
-        "Inuit",
-        "Sami",
-        "Saami",
-        "ILO 169",
-        "self-determination",
-        "FPIC",
-        "free prior and informed consent",
-        "Arctic peoples",
-        "circumpolar",
+        "indigenous", "Inuit", "Sami", "Saami", "Sámi", "ILO 169",
+        "self-determination", "FPIC", "free prior and informed consent",
+        "Arctic peoples", "circumpolar", "Yupik", "Aleut", "First Nations",
+        "traditional knowledge", "traditional practices", "land rights",
+        "indigenous consultation", "community consultation", "tribal",
+        "cultural heritage", "sacred site", "harvesting", "subsistence",
+        "reindeer", "Sámediggi", "Permanent Participants",
+    ],
+    "military": [
+        "military exercise", "joint exercise", "naval exercise",
+        "military cooperation", "defense cooperation", "defense agreement",
+        "Arctic deployment", "military presence", "NATO exercise",
+        "bilateral military", "bilateral defense", "interoperability",
+        "military basing", "base agreement", "forward deployment",
+        "Arctic defense", "military readiness", "force posture",
+        "Cold Response", "Trident Juncture", "Northern Fleet",
+        "submarine", "ballistic missile", "SSBN", "early warning",
+        "military aviation", "air patrol", "SOFA", "status of forces",
+        "SDCA", "supplementary defense",
+    ],
+    "shipping": [
+        "shipping", "vessel", "ship", "cargo", "maritime commerce",
+        "Northern Sea Route", "NSR", "Northwest Passage", "NWP",
+        "Arctic shipping", "polar shipping", "merchant vessel",
+        "vessel traffic", "shipping route", "sea lane",
+        "icebreaker", "ice-class", "ice-strengthened",
+        "shipping season", "navigation season", "LNG", "tanker",
+        "commercial shipping", "maritime traffic", "shipping insurance",
+    ],
+    "sovereignty": [
+        "sovereignty", "sovereign", "territorial claim", "territorial dispute",
+        "maritime boundary", "boundary delimitation", "continental shelf claim",
+        "extended continental shelf", "CLCS", "overlapping claims",
+        "sovereignty dispute", "border dispute", "jurisdiction",
+        "freedom of navigation operation", "FONOP",
+        "diplomatic protest", "formal complaint", "diplomatic note",
+        "vessel boarding", "ship seizure", "detention at sea",
+        "confrontation", "standoff", "airspace violation",
+    ],
+    "cyber": [
+        "cyber", "cyberattack", "cyber warfare", "information warfare",
+        "info ops", "information operations", "disinformation", "propaganda",
+        "election interference", "electoral manipulation", "hacking",
+        "malware", "ransomware", "espionage", "SIGINT", "ELINT",
+        "cable cutting", "subsea cable", "fiber optic",
+        "GPS jamming", "GPS spoofing", "GNSS interference",
+        "communications infrastructure", "critical infrastructure",
+    ],
+    "energy": [
+        "oil exploration", "oil drilling", "petroleum", "natural gas", "LNG",
+        "mineral extraction", "mining", "rare earth", "critical minerals",
+        "hydrocarbon", "Arctic resource", "Arctic energy",
+        "renewable energy", "wind power", "resource development",
+        "extraction license", "resource concession", "deepwater drilling",
+        "pipeline", "energy corridor", "LNG terminal",
     ],
 }
 
@@ -199,6 +211,30 @@ _DOMAIN_URLS: dict[str, list[str]] = {
         # US-Norway bilateral defense cooperation agreement (SDCA)
         "https://www.regjeringen.no/en/topics/defence/supplementary-defense-cooperation-agreement-sdca/id2811527/",
     ],
+    "port_state": [
+        # Norwegian Harbour and Fairway Act (Havne- og farvannsloven)
+        "https://lovdata.no/dokument/NL/lov/2019-06-21-70",
+        # Norwegian Maritime Code (Sjøloven)
+        "https://lovdata.no/dokument/NL/lov/1994-06-24-39",
+        # Norwegian Svalbard Act
+        "https://lovdata.no/dokument/NL/lov/1925-07-17-11",
+        # IMO — Port State Control
+        "https://www.imo.org/en/OurWork/MSAS/Pages/PortStateControl.aspx",
+        # Paris MoU on Port State Control
+        "https://www.parismou.org/about-us/organisation",
+    ],
+    "export_control": [
+        # US EAR — Export Administration Regulations (BIS)
+        "https://www.bis.gov/regulations/export-administration-regulations-ear",
+        # US ITAR — DDTC overview
+        "https://www.pmddtc.state.gov/ddtc_public/ddtc_public?id=ddtc_public_portal_itar_landing",
+        # US Arms Export Control Act
+        "https://uscode.house.gov/view.xhtml?path=/prelim@title22/chapter39&edition=prelim",
+        # Wassenaar Arrangement — dual-use export controls
+        "https://www.wassenaar.org/control-lists/",
+        # Norway — Strategic Goods Control (eksportkontroll)
+        "https://www.regjeringen.no/en/topics/foreign-affairs/export-control/id2008482/",
+    ],
     "fisheries": [
         # Central Arctic Ocean Fisheries Agreement
         "https://www.mofa.go.jp/files/000449233.pdf",
@@ -214,6 +250,44 @@ _DOMAIN_URLS: dict[str, list[str]] = {
         "https://www.inuitcircumpolar.com/icc-declarations/",
         # UN Declaration on Indigenous Peoples
         "https://www.un.org/development/desa/indigenouspeoples/declaration-on-the-rights-of-indigenous-peoples.html",
+    ],
+    "military": [
+        # NATO — SOFA and key agreements
+        "https://www.nato.int/cps/en/natohq/official_texts_17265.htm",
+        # US DoD — Arctic Strategy
+        "https://media.defense.gov/2024/Jul/22/2003507411/-1/-1/0/DOD-ARCTIC-STRATEGY.PDF",
+        # Norwegian Defence — international cooperation
+        "https://www.regjeringen.no/en/topics/defence/id215/",
+    ],
+    "shipping": [
+        # IMO — SOLAS (Safety of Life at Sea)
+        "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx",
+        # IMO — Polar Code
+        "https://www.imo.org/en/MediaCentre/HotTopics/Pages/Polar-default.aspx",
+        # Arctic Council PAME — shipping
+        "https://pame.is/arctic-shipping",
+    ],
+    "sovereignty": [
+        # UN CLCS — Continental Shelf submissions
+        "https://www.un.org/Depts/los/clcs_new/commission_documents.htm",
+        # UNCLOS dispute settlement
+        "https://legal.un.org/avl/ha/unclos/unclos.html",
+        # ITLOS — Law of the Sea Tribunal
+        "https://www.itlos.org/en/main/cases/",
+    ],
+    "cyber": [
+        # NATO — Cyber Defence
+        "https://www.nato.int/cps/en/natohq/topics_78170.htm",
+        # CISA — Cybersecurity guidance
+        "https://www.cisa.gov/topics/cyber-threats-and-advisories",
+    ],
+    "energy": [
+        # US DOE — Arctic energy
+        "https://www.energy.gov/arctic",
+        # Norwegian Petroleum Directorate
+        "https://www.npd.no/en/",
+        # Arctic Council SDWG — Sustainable Development
+        "https://www.arctic-council.org/about/working-groups/sdwg/",
     ],
 }
 

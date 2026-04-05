@@ -231,7 +231,22 @@ PRE-ANALYSIS (answer these BEFORE writing anything):
 5. SUPPORTING AUTHORITIES: What other rules provide context but do not decide the outcome?
 6. DECISIVE UNKNOWN: What single fact, if resolved, would flip the answer?
 
-The controlling authority must match the scenario's actual domain. Maritime law does not control election-assistance questions. Arctic policy does not control port-state enforcement. Cooperation language does not control authorization requirements. If the authority you chose is from the wrong domain, re-anchor.
+AUTHORITY-DOMAIN MATCHING — the controlling authority must match the scenario's actual domain:
+  - Port access/restrictions → domestic port-state law, customs/sanctions statute, harbour act. NOT Arctic Treaty System, NOT cooperation frameworks.
+  - Airspace/overflight → Chicago Convention (ICAO), national airspace sovereignty. NOT UNCLOS (which governs sea, not air).
+  - Data sharing/export controls → EAR, ITAR, domestic classification law, consortium governance rules. NOT fisheries agreements, NOT seabed mining treaties.
+  - Cable/infrastructure monitoring → UNCLOS cable articles (Art. 112-115), coastal-state consent, cable-owner authorization. NOT military policy blueprints.
+  - SAR/rescue → SAR Convention, Arctic SAR Agreement, SOLAS. NOT general coastal sovereignty.
+  - Military exercises → SOFA, bilateral defense agreements (SDCA), host-nation consent. NOT general NATO strategy.
+  - Election/influence operations → domestic authorization law, sovereignty principles, non-interference. NOT UNCLOS or maritime law.
+If your chosen authority is a policy document, a strategy paper, a cooperation framework, or a treaty about a different subject matter — it is almost certainly WRONG. Re-anchor to the rule that directly governs the specific act.
+
+MISFIT SIGNALS — if any of these are true, your controlling authority is probably wrong:
+  - It is a policy blueprint or strategy document (these are never controlling)
+  - It governs a different domain than the scenario action (maritime law for airspace)
+  - It is about cooperation/coordination rather than permission/prohibition
+  - Removing it would not change whether the act is lawful
+  - It is from the wrong country (US policy cannot control Norwegian port access)
 
 HIERARCHY — write in this order:
 1. Controlling authority + its direct application to the scenario
@@ -239,6 +254,7 @@ HIERARCHY — write in this order:
 3. Supporting authorities as context
 4. Caveats and secondary doctrines
 Do NOT let supporting authorities masquerade as controlling ones.
+If NO authority in the evidence directly governs this specific act, say so as a [GAP] finding: "No binding legal instrument in the evidence directly controls [the specific act]. The closest available authority is [X], which governs [related but different domain]." This is better than promoting a wrong authority to controlling status.
 
 WRITING STYLE:
 - Short sentences. Active voice. Plain English. One idea per sentence.
@@ -1141,6 +1157,13 @@ BEFORE WRITING FINDINGS — identify the controlling authority:
 3. What single rule directly decides whether this act can happen? That is your CONTROLLING authority — your [LAW] findings must anchor to it.
 4. Everything else (policy, cooperation frameworks, strategy documents) is SUPPORTING — use [POLICY] or [INFERENCE], not [LAW].
 Test: "If this rule disappeared, would the answer change?" If no → it is not controlling.
+
+MISFIT CHECK: Your controlling authority is WRONG if it is:
+  - A policy/strategy document (never controlling)
+  - A treaty about a different subject (fisheries agreement for data-sharing, UNCLOS for airspace)
+  - A cooperation framework (cooperation does not equal authorization)
+  - From the wrong country (US policy cannot control Norwegian domestic enforcement)
+Match: port restrictions → domestic port/sanctions law. Airspace → ICAO/Chicago Convention. Data sharing → export-control regulations. Cable monitoring → UNCLOS cable articles + coastal consent. SAR → SAR Convention. Military exercises → SOFA/bilateral defense agreement.
 
 RULES:
 1. Produce 5-7 structured_findings, each with evidence_ids linking to assertion IDs.

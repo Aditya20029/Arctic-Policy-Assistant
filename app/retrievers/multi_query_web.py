@@ -142,10 +142,82 @@ _DOMAIN_QUERY_RULES: list[dict] = [
     },
     # Port state / domestic enforcement
     {
-        "keywords": ["port access", "port restriction", "harbour", "harbor", "dock", "berth"],
+        "keywords": ["port access", "port restriction", "harbour", "harbor", "dock", "berth",
+                      "port ban", "deny entry", "port detention", "vessel inspection"],
         "queries": [
             "port state control authority domestic law restriction {country}",
             "Norway harbour act port access restrictions sanctions vessels",
+            "Paris MOU port state control inspection Arctic vessels",
+        ],
+    },
+    # Influence campaigns / election interference
+    {
+        "keywords": ["influence", "election", "interference", "disinformation", "propaganda",
+                      "information warfare", "info ops", "electoral", "foreign assistance"],
+        "queries": [
+            "UN Charter Article 2(7) sovereignty non-interference prohibition",
+            "{country} election law foreign interference criminal statutes",
+            "influence operations disinformation international law response",
+        ],
+    },
+    # Energy / resource extraction
+    {
+        "keywords": ["oil", "gas", "petroleum", "mining", "mineral", "extraction",
+                      "drilling", "LNG", "hydrocarbon", "rare earth", "critical minerals"],
+        "queries": [
+            "UNCLOS continental shelf resource extraction rights EEZ {country}",
+            "Arctic oil gas development environmental impact assessment law",
+            "{country} mining permits Arctic resource extraction regulation",
+        ],
+    },
+    # Sovereignty / boundary disputes
+    {
+        "keywords": ["sovereignty", "territorial claim", "maritime boundary", "boundary dispute",
+                      "continental shelf claim", "CLCS", "overlapping claims", "FONOP"],
+        "queries": [
+            "UNCLOS maritime boundary delimitation Arctic {countries}",
+            "continental shelf submission CLCS Arctic {country}",
+            "Arctic territorial sovereignty dispute international law",
+        ],
+    },
+    # Cyber operations
+    {
+        "keywords": ["cyber", "cyberattack", "hacking", "malware", "ransomware",
+                      "GPS jamming", "GPS spoofing", "GNSS", "cable cutting"],
+        "queries": [
+            "Tallinn Manual international law cyber operations state responsibility",
+            "critical infrastructure protection cyber attack Arctic law",
+            "Arctic undersea cable protection international law jurisdiction",
+        ],
+    },
+    # Scientific data sharing / NOAA
+    {
+        "keywords": ["NOAA", "scientific data", "research data", "data sharing agreement",
+                      "multinational science", "research cooperation", "scientific program"],
+        "queries": [
+            "NOAA Arctic data sharing policy scientific cooperation restrictions",
+            "EAR export control scientific research data Arctic",
+            "international scientific research data governance consortium Arctic",
+        ],
+    },
+    # Oil spill / environmental incident response
+    {
+        "keywords": ["oil spill", "spill response", "pollution incident", "environmental emergency",
+                      "marine casualty", "grounding", "maritime accident"],
+        "queries": [
+            "OPRC Convention oil spill response Arctic procedure",
+            "Arctic environmental emergency response notification {countries}",
+            "marine pollution liability oil spill Arctic international law",
+        ],
+    },
+    # Cable / infrastructure monitoring (distinct from sabotage)
+    {
+        "keywords": ["cable monitoring", "undersea monitoring", "seabed sensor",
+                      "fiber optic monitoring", "infrastructure monitoring", "subsea surveillance"],
+        "queries": [
+            "UNCLOS Articles 112 113 submarine cable protection jurisdiction",
+            "coastal state maritime zone monitoring authority EEZ continental shelf",
+            "submarine cable surveillance international law coastal state consent",
         ],
     },
 ]
@@ -206,7 +278,7 @@ def _generate_scenario_queries(
             seen.add(q_lower)
             unique_queries.append(q_truncated)
 
-    return unique_queries[:5]  # Cap at 5 — diminishing returns beyond this
+    return unique_queries[:7]  # Cap at 7 — budget raised to 18 calls
 
 
 def _is_pass_sufficient(

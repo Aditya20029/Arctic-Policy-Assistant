@@ -41,58 +41,111 @@ def _infer_instrument(scenario_summary: str) -> str | None:
         return inferred
     lower = scenario_summary.lower()
     _INSTRUMENTS = [
+        # UNCLOS — maritime law
         ("unclos", "UNCLOS"),
         ("law of the sea", "UNCLOS"),
+        ("continental shelf", "UNCLOS"),
+        ("exclusive economic zone", "UNCLOS"),
+        ("eez", "UNCLOS"),
+        ("territorial sea", "UNCLOS"),
+        ("territorial waters", "UNCLOS"),
+        ("high seas", "UNCLOS"),
+        ("transit passage", "UNCLOS"),
+        ("innocent passage", "UNCLOS"),
+        ("freedom of navigation", "UNCLOS"),
+        ("marine scientific research", "UNCLOS"),
+        ("submarine cable", "UNCLOS"),
+        ("undersea cable", "UNCLOS"),
+        ("maritime boundary", "UNCLOS"),
+        ("baseline", "UNCLOS"),
+        # Svalbard
         ("svalbard treaty", "Svalbard Treaty"),
         ("spitsbergen", "Svalbard Treaty"),
+        ("svalbard", "Svalbard Treaty"),
+        # NATO
         ("nato", "NATO"),
         ("north atlantic treaty", "NATO"),
+        ("article 5", "NATO"),
+        ("allied", "NATO"),
+        # IMO / Polar Code / MARPOL
         ("polar code", "Polar Code"),
         ("imo", "IMO"),
         ("marpol", "IMO"),
         ("mepc", "IMO"),
-        ("emissions", "IMO"),
+        ("shipping emissions", "IMO"),
+        # ILO 169 / Indigenous
         ("ilo 169", "ILO 169"),
         ("indigenous", "ILO 169"),
+        ("sami", "ILO 169"),
+        ("sámi", "ILO 169"),
+        ("fpic", "ILO 169"),
+        ("consultation rights", "ILO 169"),
+        # Arctic Council
         ("arctic council", "Arctic Council"),
+        # UN Charter
         ("un charter", "UN Charter"),
         ("self-defense", "UN Charter"),
         ("self-defence", "UN Charter"),
-        ("continental shelf", "UNCLOS"),
+        # Fisheries
         ("fisheries agreement", "CAOFA"),
-        ("sar agreement", "SAR Agreement"),
-        # Airspace / overflight
+        ("caofa", "CAOFA"),
+        ("neafc", "CAOFA"),
+        # ICAO / Airspace — MUST come after UNCLOS so airspace scenarios
+        # match ICAO first (more specific) when both could apply
+        ("chicago convention", "ICAO"),
+        ("icao", "ICAO"),
         ("airspace", "ICAO"),
         ("overflight", "ICAO"),
         ("aircraft", "ICAO"),
         ("intercept", "ICAO"),
         ("adiz", "ICAO"),
-        ("flight", "ICAO"),
-        ("chicago convention", "ICAO"),
+        ("airspace violation", "ICAO"),
+        ("airspace sovereignty", "ICAO"),
         # SAR
         ("search and rescue", "SAR Agreement"),
-        ("rescue", "SAR Agreement"),
-        ("sar ", "SAR Agreement"),
+        ("sar agreement", "SAR Agreement"),
+        ("rescue coordination", "SAR Agreement"),
         ("vessel fire", "SAR Agreement"),
         ("distress", "SAR Agreement"),
-        # Military cooperation / exercises
+        ("emergency at sea", "SAR Agreement"),
+        ("coast guard rescue", "SAR Agreement"),
+        # Military / SOFA
         ("sofa", "NATO SOFA"),
         ("status of forces", "NATO SOFA"),
         ("military exercise", "NATO SOFA"),
         ("joint exercise", "NATO SOFA"),
+        ("naval exercise", "NATO SOFA"),
         ("defense cooperation", "SDCA"),
         ("sdca", "SDCA"),
-        # Export controls / data sharing
+        ("bilateral defense", "SDCA"),
+        ("supplementary defense", "SDCA"),
+        # Export controls
         ("export control", "EAR"),
         ("itar", "ITAR"),
         ("arms export", "AECA"),
         ("dual-use", "EAR"),
-        ("data sharing", "EAR"),
-        ("classified", "EAR"),
+        ("technology transfer", "EAR"),
+        ("export license", "EAR"),
+        ("classified data", "EAR"),
+        ("wassenaar", "EAR"),
+        # Sanctions
+        ("sanctions", "OFAC"),
+        ("ofac", "OFAC"),
+        ("sanctioned vessel", "OFAC"),
+        ("asset freeze", "OFAC"),
         # Port state
         ("port access", "UNCLOS"),
         ("port restriction", "UNCLOS"),
         ("harbour", "UNCLOS"),
+        ("port ban", "UNCLOS"),
+        ("port state control", "UNCLOS"),
+        # Diplomatic
+        ("vienna convention", "Vienna Convention"),
+        ("diplomatic immunity", "Vienna Convention"),
+        # Sovereignty / boundaries
+        ("sovereignty dispute", "UNCLOS"),
+        ("extended continental shelf", "UNCLOS"),
+        ("clcs", "UNCLOS"),
     ]
     for kw, inst in _INSTRUMENTS:
         if kw in lower:
@@ -509,7 +562,7 @@ async def retrieve_scenario_evidence(
                     ev_dicts,
                     load_allowlist_domains(),
                     get_web_api_key(),
-                    max_queries=min(MAX_WEB_QUERIES, 2),
+                    max_queries=min(MAX_WEB_QUERIES, 3),
                 ),
                 timeout=SCENARIO_TIMEOUT_S * 0.25,
             )
