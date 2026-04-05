@@ -1813,12 +1813,22 @@ async def compose_report(
     return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
 
 
+_FILE_PATH_RE = re.compile(
+    r'\b\S+/\S+\.(?:htm|html|pdf|asp|aspx|php|jsp|xml)\b',
+    re.IGNORECASE,
+)
+
+
 def _strip_urls(text: str) -> str:
-    """Strip full URLs from text fields (security/provenance measure)."""
-    if not text or not URL_RE.search(text):
+    """Strip full URLs and file-path fragments from text fields."""
+    if not text:
         return text
-    text = re.sub(r'https?://[^\s)\]>"\']+', "[source removed]", text)
-    text = re.sub(r'www\.[^\s)\]>"\']+', "[source removed]", text)
+    text = re.sub(r'https?://[^\s)\]>"\']+', "", text)
+    text = re.sub(r'www\.[^\s)\]>"\']+', "", text)
+    # Strip bare file-path fragments like "unclos/part7.htm"
+    text = _FILE_PATH_RE.sub("", text)
+    # Clean up residual double spaces
+    text = re.sub(r"  +", " ", text).strip()
     return text
 
 

@@ -1140,15 +1140,11 @@ async def run_scenario_pipeline(
         if _title_mentions_offtopic and not _has_scenario_overlap:
             _irrelevant_sources.add(s.source_id)
 
-    # Option B: Drop sources where ALL chunks scored below 0.2 after reranking
-    _source_max_scores: dict[str, float] = {}
-    for c in pack.chunks:
-        sid = c.source_id
-        score = getattr(c, "hybrid_score", 0) or getattr(c, "rerank_score", 0) or 0
-        _source_max_scores[sid] = max(_source_max_scores.get(sid, 0), score)
-    for sid, max_score in _source_max_scores.items():
-        if max_score < 0.2 and sid not in {s.source_id for s in pack.sources if (s.authority_sub_tier or "") in ("1A", "1B")}:
-            _irrelevant_sources.add(sid)
+    # NOTE: Option B (score-based source pruning) was removed because Chunk
+    # objects don't carry hybrid_score/rerank_score attributes — the scores
+    # live in retrieval dicts that are discarded when Chunk dataclasses are
+    # created. The score check was returning 0 for all sources and dropping
+    # everything non-1A/1B. Title-based filtering (Option A) is sufficient.
 
     if _irrelevant_sources:
         _before = len(pack.sources)

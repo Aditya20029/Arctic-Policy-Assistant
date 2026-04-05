@@ -50,6 +50,8 @@ def _infer_instrument(scenario_summary: str) -> str | None:
         ("polar code", "Polar Code"),
         ("imo", "IMO"),
         ("marpol", "IMO"),
+        ("mepc", "IMO"),
+        ("emissions", "IMO"),
         ("ilo 169", "ILO 169"),
         ("indigenous", "ILO 169"),
         ("arctic council", "Arctic Council"),
@@ -59,6 +61,38 @@ def _infer_instrument(scenario_summary: str) -> str | None:
         ("continental shelf", "UNCLOS"),
         ("fisheries agreement", "CAOFA"),
         ("sar agreement", "SAR Agreement"),
+        # Airspace / overflight
+        ("airspace", "ICAO"),
+        ("overflight", "ICAO"),
+        ("aircraft", "ICAO"),
+        ("intercept", "ICAO"),
+        ("adiz", "ICAO"),
+        ("flight", "ICAO"),
+        ("chicago convention", "ICAO"),
+        # SAR
+        ("search and rescue", "SAR Agreement"),
+        ("rescue", "SAR Agreement"),
+        ("sar ", "SAR Agreement"),
+        ("vessel fire", "SAR Agreement"),
+        ("distress", "SAR Agreement"),
+        # Military cooperation / exercises
+        ("sofa", "NATO SOFA"),
+        ("status of forces", "NATO SOFA"),
+        ("military exercise", "NATO SOFA"),
+        ("joint exercise", "NATO SOFA"),
+        ("defense cooperation", "SDCA"),
+        ("sdca", "SDCA"),
+        # Export controls / data sharing
+        ("export control", "EAR"),
+        ("itar", "ITAR"),
+        ("arms export", "AECA"),
+        ("dual-use", "EAR"),
+        ("data sharing", "EAR"),
+        ("classified", "EAR"),
+        # Port state
+        ("port access", "UNCLOS"),
+        ("port restriction", "UNCLOS"),
+        ("harbour", "UNCLOS"),
     ]
     for kw, inst in _INSTRUMENTS:
         if kw in lower:
@@ -505,8 +539,20 @@ async def retrieve_scenario_evidence(
                 "  ├ Legal anchor gate: insufficient anchors (%d) — corrective retrieval",
                 _lag["anchor_count"],
             )
-            corrective_query = _lag.get("corrective_hint") or (
-                f"{_instrument or 'treaty'} full text article provisions"
+            # Domain-specific corrective queries — search for the RIGHT legal text
+            _DOMAIN_CORRECTIVE_QUERIES = {
+                "ICAO": "Chicago Convention ICAO airspace overflight rights Annex 2 rules of the air",
+                "SAR Agreement": "Arctic SAR Agreement search rescue coordination area responsibility",
+                "NATO SOFA": "NATO Status of Forces Agreement SOFA jurisdiction personnel exercises",
+                "SDCA": "Supplementary Defense Cooperation Agreement Norway United States SDCA",
+                "EAR": "Export Administration Regulations EAR dual-use technology controls",
+                "ITAR": "International Traffic in Arms Regulations ITAR defense articles",
+                "AECA": "Arms Export Control Act AECA 22 USC authorization",
+                "IMO": "IMO MEPC MARPOL emissions regulation Arctic shipping",
+            }
+            corrective_query = _lag.get("corrective_hint") or _DOMAIN_CORRECTIVE_QUERIES.get(
+                _instrument or "",
+                f"{_instrument or 'treaty'} full text article provisions",
             )
             try:
                 corrective_curated = await asyncio.wait_for(

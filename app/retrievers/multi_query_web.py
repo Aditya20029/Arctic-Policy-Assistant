@@ -105,12 +105,48 @@ _DOMAIN_QUERY_RULES: list[dict] = [
         "queries": ["Arctic research security espionage scientific cooperation"],
     },
     {
-        "keywords": ["search", "rescue", "sar", "emergency"],
-        "queries": ["Arctic search and rescue SAR agreement cooperation"],
+        "keywords": ["search", "rescue", "sar", "emergency", "distress", "vessel fire"],
+        "queries": [
+            "Arctic SAR Agreement search rescue coordination area responsibility",
+            "IAMSAR manual search rescue region coordination {countries}",
+        ],
     },
     {
         "keywords": ["working group", "excludes", "exclude", "council"],
         "queries": ["Arctic Council working group Russia exclusion cooperation"],
+    },
+    # Airspace / overflight / intercept — ICAO is controlling, not UNCLOS
+    {
+        "keywords": ["aircraft", "overflight", "airspace", "intercept", "adiz", "flight"],
+        "queries": [
+            "Chicago Convention ICAO overflight rights sovereign airspace Article 1 2",
+            "ICAO Annex 2 rules of the air intercept procedures",
+            "{country} airspace sovereignty overflight authorization military aircraft",
+        ],
+    },
+    # Military exercises / SOFA
+    {
+        "keywords": ["exercise", "sofa", "status of forces", "joint exercise", "bilateral"],
+        "queries": [
+            "NATO SOFA status of forces agreement jurisdiction military exercises",
+            "Norway United States defense cooperation agreement SDCA military",
+        ],
+    },
+    # Data sharing / export controls
+    {
+        "keywords": ["data sharing", "export control", "itar", "ear", "dual-use", "classified", "technology transfer"],
+        "queries": [
+            "Export Administration Regulations EAR dual-use technology sharing Arctic",
+            "ITAR defense articles technology transfer international cooperation",
+        ],
+    },
+    # Port state / domestic enforcement
+    {
+        "keywords": ["port access", "port restriction", "harbour", "harbor", "dock", "berth"],
+        "queries": [
+            "port state control authority domestic law restriction {country}",
+            "Norway harbour act port access restrictions sanctions vessels",
+        ],
     },
 ]
 
