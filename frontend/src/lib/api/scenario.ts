@@ -413,6 +413,24 @@ export interface ScenarioResult {
   legal_caveats?: string[];
   evidence_gaps?: EvidenceGap[];
   cross_country_impacts?: CrossCountryImpact[];
+  strategic_implications?: {
+    posture_impact?: string;
+    escalation_pathway?: string;
+    precedent_effect?: string;
+    alliance_impact?: string;
+  };
+  decision_urgency?: {
+    timeline?: string;
+    reason?: string;
+    agencies?: string[];
+  };
+  second_order_effects?: string[];
+  historical_precedent?: {
+    precedent?: string;
+    outcome?: string;
+    relevance?: string;
+  };
+  talking_points?: string[];
   risk?: RiskData;
   diagnostics?: DiagnosticsData;
   assessments?: Assessment[];

@@ -44,7 +44,7 @@ CURATED_TIMEOUT_S = _safe_float("CURATED_TIMEOUT_S", "4.0")
 WEB_TIMEOUT_S = _safe_float("WEB_TIMEOUT_S", "6.0")
 
 # Web search tuning
-MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "7")
+MAX_WEB_QUERIES = _safe_int("MAX_WEB_QUERIES", "10")
 EXA_MAX_RESULTS = _safe_int("EXA_MAX_RESULTS", "12")
 CHAT_WEB_TIMEOUT_S = _safe_float("CHAT_WEB_TIMEOUT_S", "9.0")
 
@@ -52,9 +52,9 @@ CHAT_WEB_TIMEOUT_S = _safe_float("CHAT_WEB_TIMEOUT_S", "9.0")
 # Prevents credit exhaustion during benchmark runs.
 # Budget 12 = cascade main (1-3) + supplementary (1-3) + objective-aware (0-2)
 #            + corrective legal (0-1) + content enrichment (0-2) + re-search (0-2).
-# Raised from 12→18 to accommodate expanded content enrichment domains
-# (treaty_legal always-on + military, shipping, sovereignty, cyber, energy, port_state, export_control).
-EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "18")
+# Raised from 18→24 to accommodate strategic context, precedent search,
+# and expanded content enrichment domains.
+EXA_MAX_CALLS_PER_SCENARIO = _safe_int("EXA_MAX_CALLS_PER_SCENARIO", "24")
 
 # ── Hybrid retrieval fusion ──
 # RRF_K: Reciprocal Rank Fusion dampening constant.

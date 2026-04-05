@@ -349,7 +349,9 @@ async def enrich_from_known_urls(
 
         # Fetch via get_contents — 1 API call for the batch
         # Treaty/legal documents need more text than policy summaries
-        _max_chars = 16000 if domain == "treaty_legal" else 8000
+        # Legal domains get more text to capture full statute/treaty provisions
+        _LEGAL_DOMAINS = {"treaty_legal", "port_state", "export_control", "sovereignty", "military"}
+        _max_chars = 32000 if domain in _LEGAL_DOMAINS else 10000
         try:
             exa_call_budget.set(remaining - 1)
             calls_made += 1

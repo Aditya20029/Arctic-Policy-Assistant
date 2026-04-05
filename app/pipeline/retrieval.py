@@ -127,6 +127,9 @@ def _infer_instrument(scenario_summary: str) -> str | None:
         ("technology transfer", "EAR"),
         ("export license", "EAR"),
         ("classified data", "EAR"),
+        ("data sharing", "EAR"),
+        ("scientific data", "EAR"),
+        ("noaa", "EAR"),
         ("wassenaar", "EAR"),
         # Sanctions
         ("sanctions", "OFAC"),
@@ -562,7 +565,7 @@ async def retrieve_scenario_evidence(
                     ev_dicts,
                     load_allowlist_domains(),
                     get_web_api_key(),
-                    max_queries=min(MAX_WEB_QUERIES, 3),
+                    max_queries=min(MAX_WEB_QUERIES, 6),
                 ),
                 timeout=SCENARIO_TIMEOUT_S * 0.25,
             )

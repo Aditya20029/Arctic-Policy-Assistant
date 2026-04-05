@@ -785,6 +785,76 @@ async def _augment_pack_with_primary_legal_sources(
 # ── Main Pipeline ──
 
 
+async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
+    """Apply LLM-based risk correction to keyword-scored risk results.
+
+    Reads the BLUF + findings and asks a nano model to rate each risk dimension.
+    Uses the LLM assessment as a correction factor (blend 60% keyword + 40% LLM)
+    to produce more contextually accurate risk scores.
+    """
+    bluf = report.get("bluf", "")
+    findings = report.get("key_findings", [])
+    if not bluf or not findings:
+        return risk_result
+
+    try:
+        from app.llm.client import get_openai_client, llm_call_with_retry, extract_response_text, record_usage
+        from app.config import OPENAI_API_KEY
+
+        client = get_openai_client(OPENAI_API_KEY)
+        dims = [d["name"] for d in risk_result.get("dimensions", [])]
+        findings_text = "\n".join(findings[:7])
+
+        user_text = f"BLUF: {bluf}\n\nFINDINGS:\n{findings_text}\n\nRate each dimension 0.0-1.0:"
+        prompt = (
+            "Given a legal analysis BLUF and findings, rate the risk level for each dimension.\n"
+            f"Dimensions: {', '.join(dims)}\n"
+            "Return JSON: {{\"scores\": {{\"sovereignty\": 0.X, \"treaty\": 0.X, ...}}}}\n"
+            "Score meaning: 0.0=no risk, 0.3=low, 0.5=moderate, 0.7=high, 1.0=critical."
+        )
+
+        resp = await llm_call_with_retry(
+            lambda: client.responses.create(
+                model="gpt-5-nano",
+                input=[
+                    {"role": "system", "content": prompt},
+                    {"role": "user", "content": user_text},
+                ],
+                reasoning={"effort": "low"},
+                max_output_tokens=500,
+                text={"format": {"type": "json_object"}},
+            ),
+            timeout=10.0,
+        )
+        record_usage(resp, "gpt-5-nano")
+        raw = extract_response_text(resp)
+        llm_scores = json.loads(raw).get("scores", {})
+
+        # Blend: 60% keyword + 40% LLM
+        _corrected = 0
+        for dim_dict in risk_result.get("dimensions", []):
+            name = dim_dict["name"]
+            if name in llm_scores:
+                llm_score = min(1.0, max(0.0, float(llm_scores[name])))
+                keyword_score = dim_dict["score"]
+                blended = round(0.6 * keyword_score + 0.4 * llm_score, 3)
+                if abs(blended - keyword_score) > 0.05:
+                    dim_dict["score"] = blended
+                    dim_dict["llm_correction"] = round(llm_score - keyword_score, 3)
+                    _corrected += 1
+
+        # Recalculate overall score
+        if _corrected > 0:
+            total = sum(d["score"] for d in risk_result["dimensions"])
+            risk_result["overall_score"] = round(total / len(risk_result["dimensions"]), 3)
+            logger.info("risk_llm_correction: corrected %d/%d dimensions", _corrected, len(dims))
+
+    except Exception as e:
+        logger.info("risk_llm_correction: skipped (%s)", e)
+
+    return risk_result
+
+
 @observe(name="scenario-pipeline")
 async def run_scenario_pipeline(
     scenario_text: str,
@@ -1924,7 +1994,7 @@ async def run_scenario_pipeline(
 
     _evidence_chunks_for_composer = select_evidence(
         _all_evidence_dicts,
-        max_evidence=35,
+        max_evidence=40,
         countries=countries,
         authority_tiers=_pre_authority_tiers,
         authority_sub_tiers=_pre_authority_sub_tiers,
@@ -2983,12 +3053,15 @@ async def run_scenario_pipeline(
         "cross_country_impacts": report.get("cross_country_impacts", []),
         "structured_conflicts": [c.to_dict() for c in structured_conflicts],
         "policy_gaps": [g.to_dict() for g in policy_gaps],
-        "risk": apply_thresholds(
-            risk,
-            preset=risk_profile,
-            assessments=relevant_assessments,
-            source_tiers=_source_tiers,
-            actions=actions,
+        "risk": await _apply_llm_risk_correction(
+            apply_thresholds(
+                risk,
+                preset=risk_profile,
+                assessments=relevant_assessments,
+                source_tiers=_source_tiers,
+                actions=actions,
+            ),
+            report,
         ),
         "bluf": report.get("bluf", ""),
         "bluf_sentences": report.get("bluf_sentences", []),
@@ -3007,6 +3080,11 @@ async def run_scenario_pipeline(
         "key_findings": report.get("key_findings", []),
         "decision_matrix": report.get("decision_matrix", []),
         "legal_caveats": report.get("legal_caveats", []),
+        "strategic_implications": report.get("strategic_implications", {}),
+        "decision_urgency": report.get("decision_urgency", {}),
+        "second_order_effects": report.get("second_order_effects", []),
+        "historical_precedent": report.get("historical_precedent", {}),
+        "talking_points": report.get("talking_points", []),
         "evidence_gaps": [g.to_dict() for g in all_structured_gaps],
         "temporal_context": temporal_data,
         "defensibility_scorecard": defensibility_scorecard,

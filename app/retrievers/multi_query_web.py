@@ -268,6 +268,35 @@ def _generate_scenario_queries(
             else:
                 queries.append(template.format(countries=countries_joined))
 
+    # 5. Strategic context queries (for strategic implications, escalation, alliance impact)
+    queries.append(
+        f"Arctic strategic implications escalation risk {countries_joined}"
+    )
+    queries.append(
+        f"NATO Arctic alliance coordination {countries_joined} response"
+    )
+
+    # 6. Historical precedent queries (search for past similar incidents)
+    # Extract the core action type for precedent search
+    _action_types = []
+    for _act in actions[:2]:
+        _desc = (_act.get("action", "") or _act.get("description", ""))[:60]
+        if _desc:
+            _action_types.append(_desc)
+    if _action_types:
+        queries.append(
+            f"Arctic {_action_types[0]} historical incident precedent case"
+        )
+    else:
+        queries.append(
+            f"Arctic {safe_truncate(scenario_summary, 60)} historical precedent"
+        )
+
+    # 7. US policy position / diplomatic framing (for talking points)
+    queries.append(
+        f"US Arctic policy position {safe_truncate(scenario_summary, 80)}"
+    )
+
     # Remove duplicates while preserving order, truncate to search API limit
     seen: set[str] = set()
     unique_queries: list[str] = []
@@ -278,7 +307,7 @@ def _generate_scenario_queries(
             seen.add(q_lower)
             unique_queries.append(q_truncated)
 
-    return unique_queries[:7]  # Cap at 7 — budget raised to 18 calls
+    return unique_queries[:10]  # Cap at 10 — budget raised to 24 calls
 
 
 def _is_pass_sufficient(

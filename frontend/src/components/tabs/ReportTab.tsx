@@ -181,7 +181,115 @@ export default function ReportTab() {
         </ReportCard>
       )}
 
-      {/* 5. SOURCES */}
+      {/* 5. STRATEGIC IMPLICATIONS */}
+      {data.strategic_implications && (data.strategic_implications.posture_impact || data.strategic_implications.escalation_pathway) && (
+        <ReportCard title="STRATEGIC IMPLICATIONS" idx={4} accentBorder="var(--purple)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            {data.strategic_implications.posture_impact && (
+              <div className="border-l-2 border-purple-500/50 py-2 pl-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-purple-400/70 mb-1">US Posture Impact</p>
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">{data.strategic_implications.posture_impact}</p>
+              </div>
+            )}
+            {data.strategic_implications.escalation_pathway && (
+              <div className="border-l-2 border-red-500/50 py-2 pl-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-red-400/70 mb-1">Escalation Pathway</p>
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">{data.strategic_implications.escalation_pathway}</p>
+              </div>
+            )}
+            {data.strategic_implications.precedent_effect && (
+              <div className="border-l-2 border-amber-500/50 py-2 pl-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400/70 mb-1">Precedent Effect</p>
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">{data.strategic_implications.precedent_effect}</p>
+              </div>
+            )}
+            {data.strategic_implications.alliance_impact && (
+              <div className="border-l-2 border-blue-500/50 py-2 pl-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-400/70 mb-1">Alliance Impact</p>
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">{data.strategic_implications.alliance_impact}</p>
+              </div>
+            )}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* 6. DECISION URGENCY & SECOND-ORDER EFFECTS */}
+      {(data.decision_urgency?.timeline || (data.second_order_effects || []).length > 0) && (
+        <ReportCard title="DECISION CONTEXT" idx={5} citeTitleMap={citeTitleMap}>
+          <div className="space-y-4">
+            {data.decision_urgency && (
+              <div className="rounded-lg border border-[var(--border-color)] p-4">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                    data.decision_urgency.timeline === "immediate" ? "bg-red-500/20 text-red-400" :
+                    data.decision_urgency.timeline === "24-48 hours" ? "bg-amber-500/20 text-amber-400" :
+                    "bg-emerald-500/20 text-emerald-400"
+                  }`}>{data.decision_urgency.timeline?.toUpperCase()}</span>
+                  <span className="text-[12px] text-[var(--dim)]">{data.decision_urgency.reason}</span>
+                </div>
+                {data.decision_urgency.agencies && data.decision_urgency.agencies.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    <span className="text-[10px] text-[var(--dim)] mr-1">Agencies:</span>
+                    {data.decision_urgency.agencies.map((a, i) => (
+                      <span key={i} className="rounded bg-[var(--surface2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text)]">{a}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {(data.second_order_effects || []).length > 0 && (
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Second-Order Effects</p>
+                <div className="space-y-2">
+                  {(data.second_order_effects || []).map((e, i) => (
+                    <div key={i} className="flex items-start gap-2 text-[12px] leading-relaxed text-[var(--text)]">
+                      <span className="text-[var(--dim)] mt-0.5">→</span>
+                      <span>{e}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* 7. HISTORICAL PRECEDENT */}
+      {data.historical_precedent && data.historical_precedent.precedent && (
+        <ReportCard title="HISTORICAL PRECEDENT" idx={6} citeTitleMap={citeTitleMap}>
+          <div className="space-y-3">
+            <div className="border-l-2 border-[var(--text)]/20 py-2 pl-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)] mb-1">What Happened</p>
+              <p className="text-[13px] leading-[1.75] text-[var(--text)]">{data.historical_precedent.precedent}</p>
+            </div>
+            {data.historical_precedent.outcome && (
+              <div className="border-l-2 border-emerald-500/40 py-2 pl-4">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/70 mb-1">How It Was Resolved</p>
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">{data.historical_precedent.outcome}</p>
+              </div>
+            )}
+            {data.historical_precedent.relevance && (
+              <p className="text-[12px] italic leading-relaxed text-[var(--dim)] pl-4">{data.historical_precedent.relevance}</p>
+            )}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* 8. TALKING POINTS */}
+      {(data.talking_points || []).length > 0 && (
+        <ReportCard title="KEY MESSAGES" idx={7} accentBorder="var(--blue)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-2">
+            {(data.talking_points || []).map((tp, i) => (
+              <div key={i} className="flex items-start gap-3 py-1.5">
+                <span className="flex-shrink-0 flex items-center justify-center w-5 h-5 rounded-full bg-blue-500/15 text-[10px] font-bold text-blue-400">{i + 1}</span>
+                <p className="text-[13px] leading-[1.75] text-[var(--text)]">{tp}</p>
+              </div>
+            ))}
+          </div>
+        </ReportCard>
+      )}
+
+      {/* 9. SOURCES */}
       <SourcesSection data={data} />
 
       {/* Buttons */}

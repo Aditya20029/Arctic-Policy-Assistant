@@ -310,7 +310,7 @@ def select_evidence(
     # Guarantee at least _MIN_WEB_CHUNKS web sources reach the composer.
     # Web sources provide current policy, recent events, and fresh perspectives
     # that curated DB (which dominates by rerank score) may lack.
-    _MIN_WEB_CHUNKS = 4
+    _MIN_WEB_CHUNKS = 8
     _web_in_result = sum(1 for c in result if (c.get("source_id", "").startswith("W")))
     if _web_in_result < _MIN_WEB_CHUNKS:
         # Find web chunks not yet selected
@@ -342,6 +342,37 @@ def select_evidence(
                     _web_in_result,
                     _MIN_WEB_CHUNKS,
                 )
+
+    # ── Hard legal authority floor ──
+    # Guarantee at least 30% of selected chunks are legal_authority when available.
+    # Prevents policy volume from drowning out treaty text.
+    _MIN_LEGAL_RATIO = 0.30
+    _legal_in_result = sum(1 for c in result if c.get("evidence_role") == "legal_authority")
+    _min_legal = int(len(result) * _MIN_LEGAL_RATIO)
+    if _legal_in_result < _min_legal:
+        _legal_candidates = [
+            (i, c)
+            for i, c in enumerate(evidence_chunks)
+            if i not in selected_indices
+            and classify_evidence_role(c, authority_tiers, authority_sub_tiers, conflict_countries) == "legal_authority"
+        ]
+        _slots_needed = _min_legal - _legal_in_result
+        _replaced = 0
+        for _li, (_lc_idx, _lc) in enumerate(_legal_candidates[:_slots_needed]):
+            # Replace lowest-priority non-legal chunks from the end
+            for _rp in range(len(result) - 1, -1, -1):
+                if result[_rp].get("evidence_role") not in ("legal_authority", "contradiction"):
+                    _lc["evidence_role"] = "legal_authority"
+                    result[_rp] = _lc
+                    _replaced += 1
+                    break
+        if _replaced:
+            logger.info(
+                "evidence_selector: legal floor — replaced %d chunks to reach %d/%d legal authority minimum",
+                _replaced,
+                _legal_in_result + _replaced,
+                len(result),
+            )
 
     # Log final selection
     final_roles = {}

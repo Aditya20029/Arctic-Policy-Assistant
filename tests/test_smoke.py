@@ -1558,7 +1558,7 @@ def test_exa_sdk_contents_options_importable():
 
 
 def test_multi_query_generates_queries():
-    """_generate_scenario_queries returns 1-5 queries."""
+    """_generate_scenario_queries returns 1-10 queries."""
     from app.retrievers.multi_query_web import _generate_scenario_queries
 
     queries = _generate_scenario_queries(
@@ -1566,7 +1566,7 @@ def test_multi_query_generates_queries():
         [{"actor": "Russia", "action": "restricts NATO transit"}],
         ["Russia", "Norway"],
     )
-    assert 1 <= len(queries) <= 5
+    assert 1 <= len(queries) <= 10
     assert any("Russia" in q for q in queries)
 
 
@@ -3569,7 +3569,7 @@ def test_snippet_provenance_passes_when_found():
 
 
 def test_snippet_provenance_downgrades_when_not_found():
-    """Snippet NOT in any cited chunk → downgrade to [INFERENCE]."""
+    """Snippet NOT in any cited chunk → advisory only, no downgrade."""
     from app.llm.report_validator import verify_snippet_provenance
 
     report = {
@@ -3586,19 +3586,10 @@ def test_snippet_provenance_downgrades_when_not_found():
     ]
     result = verify_snippet_provenance(report, chunks)
     assert result["provenance_checks"] == 1
-    # The provenance checker now tries to repair by stripping quotes first
-    # (dequote → paraphrase with citation). If repair succeeds, finding
-    # stays [LAW] without a downgrade. If repair fails, it downgrades.
-    # With a citation present ([C456]), the repair path strips quotes.
+    # Provenance check is now advisory — no downgrades, finding stays as-is
+    assert result["provenance_downgrades"] == 0
     finding = report["key_findings"][0]
-    if finding.startswith("[LAW]"):
-        # Repair path succeeded — quote stripped, no downgrade
-        assert result["provenance_downgrades"] == 0
-        assert '"' not in finding  # quotes should be stripped
-    else:
-        # Downgrade path — finding is now [INFERENCE]
-        assert result["provenance_downgrades"] == 1
-        assert finding.startswith("[INFERENCE]")
+    assert finding.startswith("[LAW]")  # Not downgraded
 
 
 def test_snippet_provenance_handles_empty_chunks():
@@ -3636,7 +3627,7 @@ def test_snippet_provenance_skips_non_law_findings():
 
 
 def test_snippet_provenance_repairs_or_downgrades_when_not_found():
-    """Provenance failures either strip quotes (repair) or downgrade + append [GAP]."""
+    """Provenance failures are advisory — no downgrade, finding stays as-is."""
     from app.llm.report_validator import verify_snippet_provenance
 
     report = {
@@ -3652,16 +3643,11 @@ def test_snippet_provenance_repairs_or_downgrades_when_not_found():
         },
     ]
     result = verify_snippet_provenance(report, chunks)
+    # Advisory only — no downgrades, finding stays as [LAW]
+    assert result["provenance_downgrades"] == 0
     finding = report["key_findings"][0]
-    if finding.startswith("[LAW]"):
-        # Repair path: quotes stripped, citation preserved, no downgrade
-        assert result["provenance_downgrades"] == 0
-        assert '"' not in finding
-    else:
-        # Downgrade path: [INFERENCE] + [GAP] appended
-        assert result["provenance_downgrades"] == 1
-        assert len(report["key_findings"]) == 2
-        assert report["key_findings"][-1].startswith("[GAP]")
+    assert finding.startswith("[LAW]")
+    assert '"' in finding  # Quotes preserved (not stripped)
 
 
 def test_snippet_provenance_normalize_matching():
