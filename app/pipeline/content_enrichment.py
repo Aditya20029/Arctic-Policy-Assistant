@@ -85,6 +85,44 @@ _DOMAIN_KEYWORDS: dict[str, list[str]] = {
         "transit passage",
         "innocent passage",
         "freedom of navigation",
+        # Military / airspace / exercises
+        "SOFA",
+        "status of forces",
+        "military exercise",
+        "joint exercise",
+        "overflight",
+        "airspace",
+        "ICAO",
+        "Chicago Convention",
+        "ADIZ",
+        "air defense identification",
+        "intercept",
+        "NATO",
+        # Port state / domestic enforcement
+        "port state",
+        "harbour act",
+        "port access",
+        "port restriction",
+        "flag state",
+        # Data sharing / export controls
+        "export control",
+        "EAR",
+        "ITAR",
+        "dual-use",
+        "data sharing",
+        "scientific cooperation",
+        # Emissions / IMO
+        "IMO",
+        "MEPC",
+        "emissions control",
+        "emission control area",
+        "MARPOL",
+        # Diplomatic / influence
+        "Vienna Convention",
+        "diplomatic immunity",
+        "non-interference",
+        "sovereignty",
+        "UN Charter",
     ],
     "fisheries": [
         "fisheries",
@@ -148,6 +186,18 @@ _DOMAIN_URLS: dict[str, list[str]] = {
         "https://oaarchive.arctic-council.org/items/ee4c9907-7270-41f6-b681-f797fc81659f",
         # Svalbard Treaty text
         "https://lovdata.no/dokument/NL/lov/1920-02-09",
+        # IMO — Polar Code (MEPC resolution)
+        "https://www.imo.org/en/MediaCentre/HotTopics/Pages/Polar-default.aspx",
+        # ICAO — Chicago Convention / annexes (airspace rules)
+        "https://www.icao.int/publications/pages/doc7300.aspx",
+        # Vienna Convention on Diplomatic Relations
+        "https://legal.un.org/ilc/texts/instruments/english/conventions/9_1_1961.pdf",
+        # UN Charter full text
+        "https://www.un.org/en/about-us/un-charter/full-text",
+        # NATO SOFA text
+        "https://www.nato.int/cps/en/natohq/official_texts_17265.htm",
+        # US-Norway bilateral defense cooperation agreement (SDCA)
+        "https://www.regjeringen.no/en/topics/defence/supplementary-defense-cooperation-agreement-sdca/id2811527/",
     ],
     "fisheries": [
         # Central Arctic Ocean Fisheries Agreement

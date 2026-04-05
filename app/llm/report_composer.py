@@ -221,13 +221,24 @@ REPORT_SCHEMA = {
 
 REPORT_PROMPT = """You are writing a commander's decision note. Every section must help the reader decide and act.
 
-APPROACH (follow this hierarchy strictly — do not jump to step 5 before completing 1-4):
-1. WHERE is the activity? Determine the geographic location and maritime zone.
-2. WHO has jurisdiction there? Identify the controlling legal regime for that zone.
-3. WHAT authority follows? Name the specific treaty article, statute, or regulation that governs.
-4. WHAT fact would flip the answer? Identify the single controlling unknown.
-5. ONLY THEN: secondary doctrines, caveats, and side issues.
-Do not let secondary doctrines (Svalbard, Polar Code, bilateral frameworks) displace the main jurisdictional analysis. They belong in caveats or as supporting context — not as the primary frame.
+PRE-ANALYSIS (answer these BEFORE writing anything):
+1. DECISION: Who wants to do what, where, against whom, using what instrument? State it in one sentence.
+2. LEGAL GATE: What type of permission/restriction question must be answered?
+   Choose one: consent gate / jurisdiction gate / permit gate / treaty-compliance gate / command-transfer gate / export-control gate / domestic-authorization gate.
+3. DOMAIN: maritime, airspace, cyber, election security, law enforcement, SAR, environment, or commercial regulation?
+4. CONTROLLING AUTHORITY: What single legal rule directly decides whether this act can happen?
+   Test: "If this rule disappeared, would the answer materially change?" If no → it is supporting, not controlling.
+5. SUPPORTING AUTHORITIES: What other rules provide context but do not decide the outcome?
+6. DECISIVE UNKNOWN: What single fact, if resolved, would flip the answer?
+
+The controlling authority must match the scenario's actual domain. Maritime law does not control election-assistance questions. Arctic policy does not control port-state enforcement. Cooperation language does not control authorization requirements. If the authority you chose is from the wrong domain, re-anchor.
+
+HIERARCHY — write in this order:
+1. Controlling authority + its direct application to the scenario
+2. The decisive unknown that limits the conclusion
+3. Supporting authorities as context
+4. Caveats and secondary doctrines
+Do NOT let supporting authorities masquerade as controlling ones.
 
 WRITING STYLE:
 - Short sentences. Active voice. Plain English. One idea per sentence.
@@ -253,12 +264,14 @@ Three short prose sections (no bullets/lists). Pick the template that fits:
 Use actual country names. Name specific treaties and articles from the evidence. Do not restate the BLUF.
 
 authorities_and_constraints:
-3-4 authorities. For each, ask: "Which single article resolves this question?" Only include authorities that change the decision — cut adjacent ones.
+3-4 authorities. The FIRST entry must be the CONTROLLING authority — the rule that directly decides permission/prohibition for this scenario. Remaining entries are supporting.
+For each, ask: "If this rule disappeared, would the answer change?" If no → cut it.
 - authority: Treaty/statute with article number.
-- applies_because: ONE sentence. Why this matters for THIS scenario action. Must name the specific act.
+- applies_because: ONE sentence. Why this matters for THIS scenario action. For the controlling authority, state: "This is the controlling authority because it directly governs [the specific permission/prohibition/consent question]."
 - constraint: ONE sentence. What the commander CANNOT do, or what conditions must be met. Operational language ("does not allow X unless Y"), not legal restatement.
 - status: "established" / "contested" / "emerging"
 When treaty text is in evidence, cite it directly — not a secondary analyst's description of it.
+Prefer narrow specific rules (Art. 246 consent requirement) over broad thematic ones (UNCLOS establishes maritime governance).
 
 recommended_actions:
 2-3 alternatives that differ by POSTURE, not just escalation level.
@@ -1121,6 +1134,13 @@ PLAN_PROMPT = """You are a legal analyst producing a FINDING PLAN for an Arctic 
 
 Your job: decide WHAT to say (not how to say it). Produce structured findings,
 their evidence links, and BLUF sentences. Prose comes later.
+
+BEFORE WRITING FINDINGS — identify the controlling authority:
+1. What decision is being made? (who wants to do what, where)
+2. What type of legal gate applies? (consent / jurisdiction / permit / treaty-compliance / command-transfer / export-control / domestic-authorization)
+3. What single rule directly decides whether this act can happen? That is your CONTROLLING authority — your [LAW] findings must anchor to it.
+4. Everything else (policy, cooperation frameworks, strategy documents) is SUPPORTING — use [POLICY] or [INFERENCE], not [LAW].
+Test: "If this rule disappeared, would the answer change?" If no → it is not controlling.
 
 RULES:
 1. Produce 5-7 structured_findings, each with evidence_ids linking to assertion IDs.

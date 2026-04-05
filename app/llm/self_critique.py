@@ -89,55 +89,28 @@ async def critique_and_hedge(
     import re as _re
     _has_citation = _re.compile(r"\[[CLW][A-Za-z0-9_]+\]")
 
+    # Self-critique runs as DIAGNOSTIC ONLY — it logs what it would hedge
+    # but does NOT rewrite findings. The enforcement gates + claim audit
+    # handle overclaiming structurally. Prose-level hedging causes more
+    # damage (mushy language) than it prevents (overstatement).
     critiques = parsed.get("critiques", [])
-    hedged_count = 0
-    skipped_count = 0
+    would_hedge_count = 0
     for crit in critiques:
         idx = crit.get("index")
         status = crit.get("status", "ok")
-        rewrite = crit.get("rewrite", "")
-        if (
-            status == "hedge"
-            and rewrite
-            and isinstance(idx, int)
-            and 0 <= idx < len(findings)
-        ):
-            if isinstance(findings[idx], str) and len(rewrite) > 20:
-                original = findings[idx]
+        if status == "hedge" and isinstance(idx, int) and 0 <= idx < len(findings):
+            would_hedge_count += 1
+            log.debug(
+                "self_critique: WOULD hedge finding[%d] but rewrite disabled: %s",
+                idx,
+                findings[idx][:80] if isinstance(findings[idx], str) else "?",
+            )
 
-                # PROTECT [LAW] and [FACT] findings that have source citations.
-                # These are grounded in evidence and should stay firm — hedging
-                # them turns a correct legal statement into mush.
-                if (
-                    (original.startswith("[LAW]") or original.startswith("[FACT]"))
-                    and _has_citation.search(original)
-                ):
-                    skipped_count += 1
-                    continue
-
-                # Preserve the original tag
-                for tag in (
-                    "[LAW]",
-                    "[POLICY]",
-                    "[FACT]",
-                    "[INFERENCE]",
-                    "[GAP]",
-                    "[PREMISE]",
-                ):
-                    if original.startswith(tag) and not rewrite.startswith(tag):
-                        rewrite = f"{tag} {rewrite}"
-                        break
-                findings[idx] = rewrite
-                hedged_count += 1
-
-    if skipped_count > 0:
+    if would_hedge_count > 0:
         log.info(
-            "self_critique: protected %d [LAW]/[FACT] findings from hedging",
-            skipped_count,
+            "self_critique: %d/%d findings flagged (diagnostic only, no rewrites applied)",
+            would_hedge_count,
+            len(findings),
         )
-
-    if hedged_count > 0:
-        report["key_findings"] = findings
-        log.info("self_critique: hedged %d/%d findings", hedged_count, len(findings))
 
     return report

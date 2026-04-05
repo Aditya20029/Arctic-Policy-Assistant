@@ -122,12 +122,24 @@ def _web_quality_guard(
     merged_density = _tier1_density(merged_pack)
     dilution = curated_density - merged_density
 
-    if curated_density >= 0.5 and dilution > 0.20:
+    # Don't suppress if web brought in legal authority sources (treaty text, statutes)
+    _web_has_legal = any(
+        getattr(s, "doc_type", "") in ("treaty_text", "statute_regulation")
+        or getattr(s, "authority_sub_tier", "") == "1A"
+        for s in web_pack.sources
+    )
+    if curated_density >= 0.5 and dilution > 0.20 and not _web_has_legal:
         logger.info(
             f"  ├ Web quality guard: SUPPRESSED — tier-1 density "
             f"{curated_density:.0%} → {merged_density:.0%} (dilution={dilution:.0%})"
         )
         return curated_pack, True
+    if curated_density >= 0.5 and dilution > 0.20 and _web_has_legal:
+        logger.info(
+            f"  ├ Web quality guard: KEPT despite dilution — web brought legal authority "
+            f"(density {curated_density:.0%} → {merged_density:.0%})"
+        )
+        return merged_pack, False
 
     if dilution > 0:
         logger.info(
@@ -286,10 +298,17 @@ async def retrieve_scenario_evidence(
     _query_type = _infer_query_type(scenario_summary)
     _instrument = _infer_instrument(scenario_summary)
     if use_web:
+        # Check if curated results have actual legal authority, not just volume
+        _has_legal_authority = any(
+            getattr(s, "authority_sub_tier", "") in ("1A", "1B")
+            and getattr(s, "doc_type", "") in ("treaty_text", "statute_regulation")
+            for s in curated_pack.sources
+        )
         curated_strong = (
             _curated_density >= _WEB_SKIP_DENSITY
             and _curated_chunks >= _WEB_SKIP_MIN_CHUNKS
             and _curated_sources >= _WEB_SKIP_MIN_SOURCES
+            and _has_legal_authority  # MUST have binding law, not just policy volume
         )
         # Note: removed the legal_provision soft gate that skipped web when
         # tier1>=3 and chunks>=30. It was too aggressive — gated out web even

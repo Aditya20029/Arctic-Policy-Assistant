@@ -87,6 +87,7 @@ policy-bot-eval-poc/
 data/archive/
 data/gdrive_db/
 data/gdrive_docs/
+data/dat/
 
 # ── Secrets ───────────────────────────────────────────────────────────
 *.pem
