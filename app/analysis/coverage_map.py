@@ -7,8 +7,19 @@ scenarios where thin coverage may degrade answer quality.
 
 import logging
 import sqlite3
+from datetime import datetime
 
 log = logging.getLogger(__name__)
+
+
+def _scalar(con: sqlite3.Connection, sql: str, params: tuple = (), default: int = 0) -> int:
+    row = con.execute(sql, params).fetchone()
+    if row is None or row[0] is None:
+        return default
+    try:
+        return int(row[0])
+    except (TypeError, ValueError):
+        return default
 
 
 def compute_coverage_map(db_path: str) -> dict:
@@ -25,13 +36,14 @@ def compute_coverage_map(db_path: str) -> dict:
             "freshness": {"sources_last_year": N, "sources_older": N},
         }
     """
+    con: sqlite3.Connection | None = None
     try:
         con = sqlite3.connect(db_path)
         con.row_factory = sqlite3.Row
 
         # Total counts
-        total_sources = con.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
-        total_chunks = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        total_sources = _scalar(con, "SELECT COUNT(*) FROM sources")
+        total_chunks = _scalar(con, "SELECT COUNT(*) FROM chunks")
 
         # By publisher_country
         by_country: dict[str, dict] = {}
@@ -41,11 +53,12 @@ def compute_coverage_map(db_path: str) -> dict:
             "GROUP BY publisher_country ORDER BY cnt DESC"
         ):
             country = row["publisher_country"]
-            chunk_count = con.execute(
+            chunk_count = _scalar(
+                con,
                 "SELECT COUNT(*) FROM chunks WHERE source_id IN "
                 "(SELECT source_id FROM sources WHERE publisher_country = ?)",
                 (country,),
-            ).fetchone()[0]
+            )
             by_country[country] = {"sources": row["cnt"], "chunks": chunk_count}
 
         # By doc_type
@@ -70,13 +83,14 @@ def compute_coverage_map(db_path: str) -> dict:
         # Thin countries (< 10 sources)
         thin_countries = [c for c, stats in by_country.items() if stats["sources"] < 10]
 
-        # Freshness
-        sources_last_year = con.execute(
-            "SELECT COUNT(*) FROM sources WHERE published_year >= 2025"
-        ).fetchone()[0]
+        # Freshness — "last year" computed dynamically so the boundary doesn't go stale.
+        last_year_threshold = datetime.now().year - 1
+        sources_last_year = _scalar(
+            con,
+            "SELECT COUNT(*) FROM sources WHERE published_year >= ?",
+            (last_year_threshold,),
+        )
         sources_older = total_sources - sources_last_year
-
-        con.close()
 
         return {
             "total_sources": total_sources,
@@ -93,6 +107,12 @@ def compute_coverage_map(db_path: str) -> dict:
     except Exception as e:
         log.warning("Coverage map computation failed: %s", e)
         return {"error": str(e)}
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except sqlite3.Error:
+                pass
 
 
 def check_scenario_coverage(
@@ -102,6 +122,7 @@ def check_scenario_coverage(
 
     Returns per-country coverage status and flags thin coverage.
     """
+    con: sqlite3.Connection | None = None
     try:
         con = sqlite3.connect(db_path)
         coverage: dict[str, dict] = {}
@@ -130,8 +151,6 @@ def check_scenario_coverage(
             if not adequate:
                 thin.append(country)
 
-        con.close()
-
         return {
             "coverage": coverage,
             "thin_countries": thin,
@@ -140,3 +159,9 @@ def check_scenario_coverage(
     except Exception as e:
         log.warning("Scenario coverage check failed: %s", e)
         return {"error": str(e)}
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except sqlite3.Error:
+                pass

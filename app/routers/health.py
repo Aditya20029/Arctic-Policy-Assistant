@@ -116,39 +116,42 @@ async def health_detail():
         "configured" if EXA_API_KEY and len(EXA_API_KEY) > 10 else "missing_or_invalid"
     )
 
+    def _scalar(con, sql: str, default: int = 0) -> int:
+        row = con.execute(sql).fetchone()
+        if row is None:
+            return default
+        try:
+            return int(row[0]) if row[0] is not None else default
+        except (TypeError, ValueError):
+            return default
+
     def _health_db_stats() -> dict:
         """Sync helper — runs in thread pool via asyncio.to_thread()."""
         from app.db_pool import get_connection
 
         stats: dict = {}
         con = get_connection(CURATED_DB_PATH)
-        stats["curated_chunks"] = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[
-            0
-        ]
-        stats["curated_sources"] = con.execute(
-            "SELECT COUNT(*) FROM sources"
-        ).fetchone()[0]
+        stats["curated_chunks"] = _scalar(con, "SELECT COUNT(*) FROM chunks")
+        stats["curated_sources"] = _scalar(con, "SELECT COUNT(*) FROM sources")
         try:
-            stats["objectives"] = con.execute(
-                "SELECT COUNT(*) FROM objectives"
-            ).fetchone()[0]
-            stats["relationships"] = con.execute(
-                "SELECT COUNT(*) FROM relationships"
-            ).fetchone()[0]
+            stats["objectives"] = _scalar(con, "SELECT COUNT(*) FROM objectives")
+            stats["relationships"] = _scalar(con, "SELECT COUNT(*) FROM relationships")
         except sqlite3.Error:
             logger.exception("Health: objectives/relationships table missing")
             stats["objectives"] = 0
             stats["relationships"] = 0
         try:
-            stats["embeddings"] = con.execute(
-                "SELECT COUNT(*) FROM chunk_embeddings"
-            ).fetchone()[0]
+            stats["embeddings"] = _scalar(con, "SELECT COUNT(*) FROM chunk_embeddings")
         except sqlite3.Error:
             logger.exception("Health: chunk_embeddings table missing")
             stats["embeddings"] = 0
         try:
             meta = con.execute("SELECT key, value FROM ingestion_meta").fetchall()
-            stats["ingestion_meta"] = {r[0]: r[1] for r in meta}
+            stats["ingestion_meta"] = {
+                str(r[0]): r[1]
+                for r in meta
+                if r is not None and r[0] is not None
+            }
         except sqlite3.Error:
             logger.exception("Health: ingestion_meta table missing")
             stats["ingestion_meta"] = {}

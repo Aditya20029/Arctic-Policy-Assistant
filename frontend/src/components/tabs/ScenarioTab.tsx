@@ -191,8 +191,13 @@ export default function ScenarioTab() {
         const sseUrl = `${API_BASE}/scenario/jobs/${jobId}/stream${apiKey ? `?api_key=${encodeURIComponent(apiKey)}` : ""}`;
         const eventSource = new EventSource(sseUrl);
 
-        // Abort handler: close SSE + cancel backend job
+        // Abort handler: close SSE + cancel backend job. Guard with `settled`
+        // so a late abort fired between terminal-event handling and listener
+        // removal can't double-resolve/reject the promise.
+        let settled = false;
         const onAbort = () => {
+          if (settled) return;
+          settled = true;
           eventSource.close();
           if (_activeJobId) {
             cancelJob(_activeJobId).catch(() => {});
@@ -200,6 +205,12 @@ export default function ScenarioTab() {
           reject(new DOMException("The operation was aborted.", "AbortError"));
         };
         _activeAbort?.signal.addEventListener("abort", onAbort);
+        const _settle = (fn: () => void) => {
+          if (settled) return;
+          settled = true;
+          _activeAbort?.signal.removeEventListener("abort", onAbort);
+          fn();
+        };
 
         eventSource.onmessage = (ev) => {
           try {
@@ -226,15 +237,15 @@ export default function ScenarioTab() {
               snapshot?.status === "cancelled"
             ) {
               eventSource.close();
-              _activeAbort?.signal.removeEventListener("abort", onAbort);
-
-              if (snapshot?.status === "completed") {
-                resolve();
-              } else if (snapshot?.status === "cancelled") {
-                reject(new DOMException("The operation was aborted.", "AbortError"));
-              } else {
-                reject(new Error(snapshot?.error || "Pipeline failed"));
-              }
+              _settle(() => {
+                if (snapshot?.status === "completed") {
+                  resolve();
+                } else if (snapshot?.status === "cancelled") {
+                  reject(new DOMException("The operation was aborted.", "AbortError"));
+                } else {
+                  reject(new Error(snapshot?.error || "Pipeline failed"));
+                }
+              });
             }
           } catch {
             // Ignore parse errors on keepalive comments etc.
@@ -243,14 +254,20 @@ export default function ScenarioTab() {
 
         eventSource.onerror = () => {
           // SSE connection dropped — fall back to polling
+          if (settled) return;
           eventSource.close();
-          _activeAbort?.signal.removeEventListener("abort", onAbort);
 
           // Poll for completion
           const pollInterval = setInterval(async () => {
+            if (settled) {
+              clearInterval(pollInterval);
+              return;
+            }
             if (_activeAbort?.signal.aborted) {
               clearInterval(pollInterval);
-              reject(new DOMException("The operation was aborted.", "AbortError"));
+              _settle(() =>
+                reject(new DOMException("The operation was aborted.", "AbortError")),
+              );
               return;
             }
             try {
@@ -264,14 +281,16 @@ export default function ScenarioTab() {
               }
               if (detail.status === "completed") {
                 clearInterval(pollInterval);
-                resolve();
+                _settle(() => resolve());
               } else if (detail.status === "failed" || detail.status === "cancelled") {
                 clearInterval(pollInterval);
-                if (detail.status === "cancelled") {
-                  reject(new DOMException("The operation was aborted.", "AbortError"));
-                } else {
-                  reject(new Error(detail.error || "Pipeline failed"));
-                }
+                _settle(() => {
+                  if (detail.status === "cancelled") {
+                    reject(new DOMException("The operation was aborted.", "AbortError"));
+                  } else {
+                    reject(new Error(detail.error || "Pipeline failed"));
+                  }
+                });
               }
             } catch {
               // Polling errors are transient; keep trying

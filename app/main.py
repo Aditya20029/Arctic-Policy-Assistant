@@ -377,11 +377,11 @@ async def _chat_inner(req: ChatRequest, t_start: float):
             )
 
             # Legal queries need more budget for treaty text retrieval + enrichment
-            _chat_query_type = (
-                plan.constraints.get("query_type")
-                if plan and hasattr(plan, "constraints")
-                else None
-            )
+            _chat_query_type = None
+            if plan is not None:
+                _constraints = getattr(plan, "constraints", None)
+                if isinstance(_constraints, dict):
+                    _chat_query_type = _constraints.get("query_type")
             _chat_budget = (
                 CHAT_EXA_BUDGET + 2
                 if _chat_query_type == "legal_provision"

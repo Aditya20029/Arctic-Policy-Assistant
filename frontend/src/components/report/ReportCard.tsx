@@ -37,6 +37,7 @@ export default function ReportCard({ title, idx, accentBorder, copyKey, data, he
 
 function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: ScenarioResult }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const handleCopy = () => {
     let text = "";
     if (sectionKey === "bluf") text = data.bluf || "";
@@ -53,26 +54,49 @@ function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: Sce
     ].join("\n");
     else text = JSON.stringify(data, null, 2);
 
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { /* clipboard not available */ });
+    copyToClipboard(text)
+      .then(() => {
+        setFailed(false);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch((err) => {
+        console.warn("Copy failed:", err);
+        setCopied(false);
+        setFailed(true);
+        setTimeout(() => setFailed(false), 2500);
+      });
   };
 
   return (
     <button onClick={handleCopy} className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-[var(--dim)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--accent)]">
       {copied ? <Check size={10} className="text-[var(--green)]" /> : <Copy size={10} />}
-      {copied ? "Copied" : "Copy"}
+      {failed ? "Copy failed" : copied ? "Copied" : "Copy"}
     </button>
   );
 }
 
 export function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   const handleCopy = () => {
     const text = JSON.stringify(data, null, 2);
-    copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { /* clipboard not available */ });
+    copyToClipboard(text)
+      .then(() => {
+        setFailed(false);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch((err) => {
+        console.warn("Copy failed:", err);
+        setCopied(false);
+        setFailed(true);
+        setTimeout(() => setFailed(false), 2500);
+      });
   };
   return (
     <button onClick={handleCopy} className="mt-2 rounded-md bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm hover:bg-white/20 transition-colors">
-      {copied ? "COPIED" : "COPY FULL BRIEF"}
+      {failed ? "COPY FAILED" : copied ? "COPIED" : "COPY FULL BRIEF"}
     </button>
   );
 }

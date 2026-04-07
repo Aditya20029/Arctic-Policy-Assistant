@@ -45,11 +45,22 @@ def _ensure_audit_table(con) -> None:
             """
         )
         log.info("Created missing audit_log table in ops.db")
-    # Migration: add reasoning_trace_json column if missing (existing DBs)
+    # Migration: add reasoning_trace_json column if missing (existing DBs).
+    # ALTER TABLE under default (deferred) isolation requires an explicit
+    # commit, otherwise the schema change is rolled back when the connection
+    # is closed and the next process starts up missing the column.
+    column_added = False
     try:
         con.execute("ALTER TABLE audit_log ADD COLUMN reasoning_trace_json TEXT")
+        column_added = True
     except Exception:
         pass  # Column already exists
+    if column_added:
+        try:
+            con.commit()
+        except Exception:
+            log.warning("audit: failed to commit ALTER TABLE", exc_info=True)
+            return  # Don't latch _table_ensured if persistence is uncertain
     _table_ensured = True
 
 

@@ -9,12 +9,17 @@ Validates:
 """
 
 import os
+import shutil
 import tempfile
+from pathlib import Path
 
-# Patch DEMO_RUNS_PATH before importing
-_tmpdir = tempfile.mkdtemp()
-os.environ["DEMO_RUNS_PATH"] = _tmpdir
+import pytest
 
+# Setting DEMO_RUNS_PATH at module level is unreliable: app.demo reads it once
+# at import time, and conftest may have already imported app.* by then. Instead
+# we monkeypatch app.demo._demo_dir directly via an autouse fixture.
+
+import app.demo as _demo_mod
 from app.demo import (
     _cache_key,
     get_cached_parse,
@@ -23,6 +28,17 @@ from app.demo import (
     save_confirm_cache,
     list_cached_scenarios,
 )
+
+
+@pytest.fixture(autouse=True)
+def _isolated_demo_dir(monkeypatch):
+    tmpdir = Path(tempfile.mkdtemp(prefix="test_demo_runs_"))
+    monkeypatch.setenv("DEMO_RUNS_PATH", str(tmpdir))
+    monkeypatch.setattr(_demo_mod, "_demo_dir", tmpdir)
+    try:
+        yield tmpdir
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 class TestCacheKey:

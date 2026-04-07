@@ -3,12 +3,15 @@
 import asyncio
 import logging
 import os
+import sqlite3
 import time
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import CURATED_DB_PATH
+
+logger = logging.getLogger(__name__)
 
 log = logging.getLogger(__name__)
 
@@ -131,8 +134,12 @@ async def list_custom_objectives(country: str | None = None):
 
     try:
         objectives = await asyncio.to_thread(_list_sync)
-    except Exception:
-        return {"objectives": []}
+    except (sqlite3.Error, OSError):
+        # Bare `except Exception` here previously hid programming bugs
+        # (KeyError, AttributeError, etc.) behind a clean empty response.
+        # Narrow it to expected DB/IO errors and surface anything else.
+        logger.warning("List custom objectives failed", exc_info=True)
+        return {"objectives": [], "count": 0}
 
     return {"objectives": objectives, "count": len(objectives)}
 

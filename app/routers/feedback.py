@@ -92,21 +92,34 @@ def _get_feedback_summary_sync():
     return total, avg, by_ep, low
 
 
+_EMPTY_FEEDBACK_SUMMARY = {
+    "total": 0,
+    "avg_rating": 0,
+    "by_endpoint": {},
+    "low_ratings": [],
+}
+
+
 @router.get("/feedback/summary")
 async def feedback_summary():
     if not os.path.exists(OPS_DB_PATH):
-        return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
+        return dict(_EMPTY_FEEDBACK_SUMMARY)
     try:
         total, avg, by_ep, low = await asyncio.to_thread(_get_feedback_summary_sync)
     except (sqlite3.Error, OSError):
-        logger.debug("Feedback summary query failed, returning empty")
-        return {"total": 0, "avg_rating": 0, "by_endpoint": {}}
+        # Use warning, not debug — silent failures here hide real DB problems
+        # and the caller cannot distinguish "no data yet" from "broken backend".
+        logger.warning("Feedback summary query failed, returning empty", exc_info=True)
+        return dict(_EMPTY_FEEDBACK_SUMMARY)
 
     return {
         "total": total,
-        "avg_rating": round(avg, 2),
+        "avg_rating": round(avg, 2) if avg is not None else 0,
         "by_endpoint": {
-            r["endpoint"]: {"count": r["cnt"], "avg_rating": round(r["avg_r"], 2)}
+            r["endpoint"]: {
+                "count": r["cnt"],
+                "avg_rating": round(r["avg_r"], 2) if r["avg_r"] is not None else 0,
+            }
             for r in by_ep
         },
         "low_ratings": [dict(r) for r in low],
@@ -164,7 +177,7 @@ async def feedback_source_quality():
     try:
         sources, sample_size = await asyncio.to_thread(_analyze_sync)
     except (sqlite3.Error, OSError, ValueError):
-        logger.debug("Source quality analysis failed, returning empty")
+        logger.warning("Source quality analysis failed, returning empty", exc_info=True)
         return {"sources": [], "sample_size": 0}
 
     return {

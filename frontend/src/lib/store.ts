@@ -193,13 +193,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Prune old per-entry keys beyond MAX_CACHED_FULL
     try {
       const idsToKeep = new Set(updated.slice(0, MAX_CACHED_FULL).map((e) => e.id));
+      const toRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (key?.startsWith("arctic_run_")) {
           const rid = key.slice(11);
-          if (!idsToKeep.has(rid)) localStorage.removeItem(key);
+          if (!idsToKeep.has(rid)) toRemove.push(key);
         }
       }
+      toRemove.forEach((k) => localStorage.removeItem(k));
     } catch { /* non-fatal */ }
   },
 
@@ -213,7 +215,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     // Remove per-entry cache
     try { localStorage.removeItem(`arctic_run_${id}`); } catch { /* ignore */ }
     // Fire-and-forget backend delete
-    apiDeleteHistory(id).catch(() => {});
+    apiDeleteHistory(id).catch((err) => {
+      console.warn("History deletion did not sync to backend:", err);
+    });
   },
 
   clearHistory: () => {
@@ -229,7 +233,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       toRemove.forEach((k) => localStorage.removeItem(k));
     } catch { /* ignore */ }
     // Fire-and-forget backend clear
-    clearServerHistory().catch(() => {});
+    clearServerHistory().catch((err) => {
+      console.warn("History clear did not sync to backend:", err);
+    });
   },
   restoreHistoryEntry: async (id) => {
     const applyData = (data: ScenarioResult) => {

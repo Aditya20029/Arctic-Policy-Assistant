@@ -664,7 +664,16 @@ async def ground_claims(
         if chunk_id and span_text:
             chunk_text = _chunk_texts.get(chunk_id, "")
             if chunk_text:
-                start_char, end_char = find_span_in_chunk(chunk_text, span_text)
+                _start, _end = find_span_in_chunk(chunk_text, span_text)
+                # Validate offsets — find_span_in_chunk can return (None, None)
+                # or (-1, -1) on miss; downstream consumers slice report text
+                # with these so reject anything not strictly well-formed.
+                if (
+                    isinstance(_start, int)
+                    and isinstance(_end, int)
+                    and 0 <= _start < _end <= len(chunk_text)
+                ):
+                    start_char, end_char = _start, _end
 
         grounded_indices.add(idx)
         groundings.append(

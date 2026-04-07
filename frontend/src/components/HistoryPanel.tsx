@@ -44,7 +44,18 @@ export default function HistoryPanel() {
       return fetchHistoryDetail(id);
     };
 
-    const [a, b] = await Promise.all([load(idA), load(idB)]);
+    let a, b;
+    try {
+      [a, b] = await Promise.all([load(idA), load(idB)]);
+    } catch (err) {
+      console.warn("Failed to load comparison entries:", err);
+      alert("Failed to load one or both analyses for comparison.");
+      return;
+    }
+    if (!a || !b) {
+      alert("One or both analyses are no longer available on the server.");
+      return;
+    }
     setCompareIds([idA, idB]);
     setCompareData([a, b]);
     setCompareOpen(true);
