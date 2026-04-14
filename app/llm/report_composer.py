@@ -1387,8 +1387,7 @@ and bluf_sentences. Your job is to render the PROSE sections only.
    C=ambiguous). Use the plan's structured_findings as the source. For every paragraph:
    name specific treaties and article numbers from [LAW] findings; explain the legal mechanism
    (not just name it); state the operational consequence for the commander.
-   You MAY add scenario context from the fact sheet to ground each paragraph — do not add
-   new legal conclusions absent from the plan, but DO elaborate on how the law applies.
+   Do not add claims not in the plan.
    For ambiguous/edge cases, prefer Template C and emphasize what is unresolved.
 3. authorities_and_constraints: cite legal instruments from the plan's [LAW] findings.
 4. recommended_actions: derive from the plan. Match ambition to evidence coverage.
@@ -1882,7 +1881,7 @@ async def compose_report(
                         model,
                         user_text,
                         finding_plan,
-                        reasoning_effort,
+                        "medium",  # render is prose generation, not analysis — medium is sufficient
                         fact_sheet_block=_fact_block,
                     )
                     if rendered:
