@@ -317,22 +317,37 @@ async def retrieve_scenario_evidence(
     main_k = SCENARIO_MAX_CHUNKS
     sub_k = max(6, SCENARIO_MAX_CHUNKS // 2)
 
-    # Build plan for primary query (avoids redundant _query_understanding inside curated_retrieve)
-    primary_plan = None
-    try:
-        primary_plan = await asyncio.to_thread(
-            build_retrieval_plan, sub_queries[0], main_k
+    # Pre-build retrieval plans for ALL sub-queries in parallel.
+    # Without this, each curated_retrieve() thread independently calls
+    # _query_understanding() (an 8s LLM call), adding ~10-15s per sub-query
+    # due to OpenAI rate limiting across concurrent threads.
+    # With pre-building: one parallel batch of LLM calls (~12s total),
+    # then all curated_retrieve() calls run BM25+FAISS only (~5s each).
+    _plan_tasks = [
+        asyncio.to_thread(
+            build_retrieval_plan, sq, main_k if i == 0 else sub_k
         )
-    except Exception as e:
-        logger.debug("Primary retrieval plan failed (non-fatal): %s", e)
+        for i, sq in enumerate(sub_queries)
+    ]
+    _plan_results = await asyncio.gather(*_plan_tasks, return_exceptions=True)
+    _plans: dict[int, object] = {}
+    for i, result in enumerate(_plan_results):
+        if isinstance(result, Exception):
+            logger.debug("Plan build failed for sub-query %d (non-fatal): %s", i, result)
+        else:
+            _plans[i] = result
+
+    primary_plan = _plans.get(0)
 
     # ── Phase 1: Curated-first — run curated + objectives before web ──
     obj_task = asyncio.create_task(get_objectives())
     curated_tasks = [
         asyncio.create_task(get_curated(sub_queries[0], main_k, primary_plan))
     ]
-    for sq in sub_queries[1:]:
-        curated_tasks.append(asyncio.create_task(get_curated(sq, sub_k)))
+    for i, sq in enumerate(sub_queries[1:], start=1):
+        curated_tasks.append(
+            asyncio.create_task(get_curated(sq, sub_k, _plans.get(i)))
+        )
 
     try:
         objectives = await obj_task

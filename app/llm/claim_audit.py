@@ -88,10 +88,15 @@ def _extract_claims(report: dict) -> list[str]:
         "proactively",
         "carefully",
     )
+    # Track BLUF sentence index → claim index mapping so the BLUF
+    # detection and rewrite code can correctly identify which verdicts
+    # correspond to which BLUF sentences.
+    _bluf_claim_map: dict[int, int] = {}  # bluf_sentence_idx → claim_idx
+
     bluf = report.get("bluf", "") or ""
     if bluf:
         sentences = _split_bluf(bluf.strip())
-        for s in sentences:
+        for sent_idx, s in enumerate(sentences):
             s = s.strip()
             if len(s) <= 20:
                 continue
@@ -107,7 +112,13 @@ def _extract_claims(report: dict) -> list[str]:
                 and any(first_words[1].startswith(r) for r in _RECOMMENDATION_VERBS)
             ):
                 continue
+            _bluf_claim_map[sent_idx] = len(claims)
             claims.append(s)
+
+    # Store mapping on report for use by BLUF detection/rewrite.
+    # Inverse map: claim_index → bluf_sentence_index
+    report["_bluf_claim_map"] = {v: k for k, v in _bluf_claim_map.items()}
+    report["_bluf_claim_count"] = len(_bluf_claim_map)
 
     # Key findings — exclude [GAP] and [PREMISE] which assert absence/assumptions
     # and will always get NOT_SUPPORTED, inflating the unsupported count
@@ -961,13 +972,12 @@ async def audit_claims(
     verdicts = parsed.get("claim_verdicts", [])
     audit_summary = parsed.get("audit_summary", "")
 
-    # Check if any BLUF claim is NOT_SUPPORTED or overall audit support is weak
-    bluf = report.get("bluf", "") or ""
-    bluf_sentence_count = (
-        len(_split_bluf(bluf.strip())) if bluf.strip() else 0
-    )
+    # Check if any BLUF claim is NOT_SUPPORTED or overall audit support is weak.
+    # Use the claim map stored by _extract_claims — it correctly maps claim indices
+    # to BLUF sentence positions, accounting for skipped recommendation sentences.
+    _bluf_claim_count = report.get("_bluf_claim_count", 0)
     bluf_verdicts = [
-        v for v in verdicts if v.get("claim_index", 999) < bluf_sentence_count
+        v for v in verdicts if v.get("claim_index", 999) < _bluf_claim_count
     ]
     any_unsupported_bluf = any(v["verdict"] == "NOT_SUPPORTED" for v in bluf_verdicts)
 
@@ -1131,24 +1141,46 @@ def deterministic_bluf_rewrite(report: dict, audit_result: dict) -> dict:
     if not sentences:
         return {"bluf_rewritten": bluf, "evidence_gaps": []}
 
-    verdict_by_index = {
+    # Build claim_index → verdict/reason lookup
+    verdict_by_claim = {
         int(v.get("claim_index")): (v.get("verdict") or "").upper()
         for v in verdicts
         if isinstance(v, dict) and isinstance(v.get("claim_index"), int)
     }
-    reason_by_index = {
+    reason_by_claim = {
         int(v.get("claim_index")): safe_truncate((v.get("reason") or "").strip(), 140)
         for v in verdicts
         if isinstance(v, dict) and isinstance(v.get("claim_index"), int)
     }
 
+    # Use the claim map to correctly align verdict indices with BLUF sentence positions.
+    # _bluf_claim_map: claim_index → bluf_sentence_index (set by _extract_claims)
+    _claim_to_sent = report.get("_bluf_claim_map", {})
+    # Invert: bluf_sentence_index → claim_index
+    _sent_to_claim = {v: k for k, v in _claim_to_sent.items()} if _claim_to_sent else {}
+
     kept_sentences: list[str] = []
     evidence_gaps: list[str] = []
 
     for idx, sentence in enumerate(sentences):
-        verdict = verdict_by_index.get(idx, "SUPPORTED")
+        if _sent_to_claim:
+            # Proper mapping available — use it
+            claim_idx = _sent_to_claim.get(idx)
+            if claim_idx is not None:
+                verdict = verdict_by_claim.get(claim_idx, "SUPPORTED")
+                reason = reason_by_claim.get(claim_idx)
+            else:
+                # Sentence was skipped in claim extraction (recommendation, too short)
+                # Keep it — we can't judge it without a verdict
+                verdict = "SUPPORTED"
+                reason = None
+        else:
+            # No mapping available (direct call without _extract_claims) —
+            # fall back to direct index matching (correct when no sentences skipped)
+            verdict = verdict_by_claim.get(idx, "SUPPORTED")
+            reason = reason_by_claim.get(idx)
+
         if verdict == "NOT_SUPPORTED":
-            reason = reason_by_index.get(idx)
             if reason:
                 evidence_gaps.append(f"{sentence} ({reason})")
             else:
