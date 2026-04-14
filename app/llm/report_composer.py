@@ -58,7 +58,7 @@ REPORT_SCHEMA = {
         },
         "executive_summary": {
             "type": "string",
-            "description": "Flowing prose in three sections. NO bullet points, NO jargon. Adapt the structure to the scenario type — see prompt for template.",
+            "description": "Three substantive prose paragraphs (4-6 sentences each). NO bullet points, NO jargon. Each paragraph names specific treaty articles, explains the legal mechanism, and states the operational consequence. Adapt the structure to the scenario type — see prompt for template.",
         },
         "authorities_and_constraints": {
             "type": "array",
@@ -360,11 +360,11 @@ EXACTLY 3 sentences.
 3. State what the commander should DO — a direct instruction with a condition. Must contain an action verb (monitor, request, avoid, invoke, protest, etc.). NOT more analysis.
 
 executive_summary:
-Three short prose sections (no bullets/lists). Pick the template that fits:
+Three substantive prose paragraphs (4-6 sentences each, no bullets/lists). Pick the template that fits:
   A — Bilateral dispute: SITUATION / WHY [COUNTRY A] HAS A CASE / WHY [COUNTRY B] HAS A CASE
   B — Single-actor question: SITUATION / LEGAL FRAMEWORK / KEY CONDITIONS
   C — Ambiguous scenario: WHAT WE KNOW / WHAT IS UNRESOLVED / WHAT CHANGES THE ANSWER
-Use actual country names. Name specific treaties and articles from the evidence. Do not restate the BLUF.
+Each paragraph must: name specific treaties and article numbers from the evidence; explain the legal mechanism (not just name it); state the operational consequence for the commander. Do not restate the BLUF. Do not summarize — analyze.
 
 authorities_and_constraints:
 3-4 authorities. The FIRST entry must be the CONTROLLING authority — the rule that directly decides permission/prohibition for this scenario. Remaining entries are supporting.
@@ -1382,10 +1382,13 @@ You are given a pre-validated FINDING PLAN with structured_findings, key_finding
 and bluf_sentences. Your job is to render the PROSE sections only.
 
 1. bluf: join the provided bluf_sentences with spaces. Do not change them.
-2. executive_summary: MUST contain three distinct prose sections following the template
-   that best fits the scenario (A=bilateral dispute, B=single-actor, C=ambiguous).
-   Use the plan's structured_findings as the source. Name specific treaties, articles,
-   and legal doctrines from the [LAW] findings. Do not add claims not in the plan.
+2. executive_summary: MUST contain three substantive prose paragraphs (4-6 sentences each)
+   following the template that best fits the scenario (A=bilateral dispute, B=single-actor,
+   C=ambiguous). Use the plan's structured_findings as the source. For every paragraph:
+   name specific treaties and article numbers from [LAW] findings; explain the legal mechanism
+   (not just name it); state the operational consequence for the commander.
+   You MAY add scenario context from the fact sheet to ground each paragraph — do not add
+   new legal conclusions absent from the plan, but DO elaborate on how the law applies.
    For ambiguous/edge cases, prefer Template C and emphasize what is unresolved.
 3. authorities_and_constraints: cite legal instruments from the plan's [LAW] findings.
 4. recommended_actions: derive from the plan. Match ambition to evidence coverage.
