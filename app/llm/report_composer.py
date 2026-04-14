@@ -1558,7 +1558,8 @@ async def plan_report(
                     "schema": PLAN_SCHEMA,
                 }
             },
-        )
+        ),
+        timeout=300,
     )
     record_usage(resp, model)
     raw = extract_response_text(resp)
@@ -1641,7 +1642,8 @@ async def render_report(
                     "schema": RENDER_SCHEMA,
                 }
             },
-        )
+        ),
+        timeout=300,
     )
     record_usage(resp, model)
     raw = extract_response_text(resp)
@@ -1944,7 +1946,8 @@ async def compose_report(
                     "schema": schema,
                 }
             },
-        )
+        ),
+        timeout=300,
     )
 
     record_usage(resp, model)
@@ -2117,6 +2120,7 @@ Generate the strategic overlay for this scenario."""
                     }
                 },
             ),
+            timeout=180,
         )
         record_usage(resp, model)
         raw = extract_response_text(resp)
