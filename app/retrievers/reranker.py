@@ -697,10 +697,23 @@ async def rerank_chunks(
             try:
                 parsed = json.loads(raw)
             except json.JSONDecodeError:
-                log.warning(
-                    "Reranker: LLM returned malformed JSON, returning original order"
-                )
-                return pack
+                # Model sometimes wraps JSON in markdown fences or adds preamble.
+                # Try to extract the first {...} block before giving up.
+                import re as _re
+                _json_match = _re.search(r'\{.*\}', raw, _re.DOTALL)
+                if _json_match:
+                    try:
+                        parsed = json.loads(_json_match.group(0))
+                    except json.JSONDecodeError:
+                        log.warning(
+                            "Reranker: LLM returned malformed JSON (recovery failed), returning original order"
+                        )
+                        return pack
+                else:
+                    log.warning(
+                        "Reranker: LLM returned malformed JSON (no JSON block found), returning original order"
+                    )
+                    return pack
             scores_list = parsed.get("scores", [])
 
             for s in scores_list:

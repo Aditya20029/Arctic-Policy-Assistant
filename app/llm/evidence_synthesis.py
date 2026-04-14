@@ -163,7 +163,8 @@ Rules:
 - If a chunk doesn't clearly fit any topic, assign topic "misc_relevant" with lower confidence
 - Only list gap_topics for topics that are scenario-critical (action-linked or legally material) but have NO matching chunks
 - Do NOT invent gap_topics for every conceivable subtopic
-- Aim for 3-8 topic clusters total. Merge closely related topics into a single label.
+- Aim for 6-12 topic clusters total. Merge only truly identical topics into a single label.
+- Minimize use of "misc_relevant" — if a chunk is substantively about a legal instrument, policy, or country action, give it a specific label even if confidence is moderate (≥0.4). Only use "misc_relevant" for chunks with genuinely ambiguous or off-topic content.
 
 EXAMPLE:
 Scenario: "US Navy vessel conducts FONOP through Russian-claimed waters on NSR"
@@ -676,11 +677,14 @@ async def synthesize_evidence_bundle(
         non_misc_clusters = clusters
         misc_chunks = []  # already included
 
-    # If clustering produced too few real clusters (< 3) but there are many
-    # misc_relevant chunks, split misc into authority-based groups and add them.
-    # This prevents nano's weak clustering from starving the extraction stage.
+    # If clustering produced too few real clusters (< 3) OR misc_relevant is large,
+    # split misc into authority-based groups and add them for extraction.
+    # This prevents nano's weak clustering from leaving substantive evidence unanalyzed.
     _MIN_REAL_CLUSTERS = 3
-    if len(non_misc_clusters) < _MIN_REAL_CLUSTERS and len(misc_chunks) >= 5:
+    _LARGE_MISC_THRESHOLD = 10  # always extract when misc_relevant > 10 chunks
+    if (len(non_misc_clusters) < _MIN_REAL_CLUSTERS and len(misc_chunks) >= 5) or len(
+        misc_chunks
+    ) >= _LARGE_MISC_THRESHOLD:
         log.info(
             "Clustering produced only %d real clusters with %d misc chunks — splitting misc by authority",
             len(non_misc_clusters),

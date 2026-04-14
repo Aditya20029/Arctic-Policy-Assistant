@@ -161,7 +161,7 @@ async def test_synthesis_caps_total_chunks_even_when_tier1_exceeds_budget(monkey
         time_budget_s=40.0,
     )
 
-    assert seen_chunk_count["value"] == 35  # Clustering input capped at 35 for speed
+    assert seen_chunk_count["value"] == 40  # All 40 synthesis-capped chunks go to clustering (_MAX_CLUSTER_INPUT=50)
     assert bundle.diagnostics["total_chunks"] == 40  # Full chunk set still tracked
     assert bundle.diagnostics["extraction_cluster_cap"] == 5
     assert bundle.diagnostics["cluster_chunk_cap"] == 8
