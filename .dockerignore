@@ -26,3 +26,5 @@ docs/
 .github/
 eval/
 eval_runs/
+Capstone.bak/
+data/*.backup*

@@ -364,7 +364,7 @@ async def _extract_cluster_assertions(
     cluster_chunks: list[dict],
     topic: str,
     assertion_id_start: int,
-    timeout_s: float = 30.0,
+    timeout_s: float = 90.0,
     cluster_chunk_cap: int | None = None,
 ) -> list[EvidenceAssertion]:
     """Extract assertions from a single topic cluster."""
@@ -730,9 +730,9 @@ async def synthesize_evidence_bundle(
     async def _rate_limited_extract(topic_chunks, topic, id_start):
         async with _LLM_CONCURRENCY:
             remaining_s = _remaining_budget_s(deadline)
-            extract_timeout_s = 30.0
+            extract_timeout_s = 90.0
             if remaining_s is not None:
-                extract_timeout_s = min(30.0, max(1.0, remaining_s))
+                extract_timeout_s = min(90.0, max(1.0, remaining_s))
             return await _extract_cluster_assertions(
                 client,
                 model,
