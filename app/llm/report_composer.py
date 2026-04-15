@@ -1847,7 +1847,7 @@ async def compose_report(
                 if not plan_valid["valid"]:
                     # Retry plan once with validation failure hints
                     _issues_hint = "; ".join(
-                        f"{i['severity']}: {i['message']}"
+                        (f"{i['severity']}: {i['message']}" if isinstance(i, dict) else str(i))
                         for i in plan_valid["issues"][:3]
                     )
                     _retry_text = (
