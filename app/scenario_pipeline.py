@@ -7,8 +7,10 @@ stakeholders → compose → risk → citations pipeline used by both
 """
 
 import asyncio
+import contextvars
 import json
 import logging
+import os
 import re
 import subprocess as _sp
 import time
@@ -102,6 +104,48 @@ from app.pipeline.response import (
 )
 
 logger = logging.getLogger(__name__)
+
+# ── Per-session file logging ──
+_current_run_id: contextvars.ContextVar[str] = contextvars.ContextVar("_current_run_id", default="")
+_LOG_DIR = os.environ.get("LOG_DIR", "logs")
+
+
+class _RunFileFilter(logging.Filter):
+    """Only pass log records from the async context matching this run_id."""
+
+    def __init__(self, target_run_id: str):
+        super().__init__()
+        self._target = target_run_id
+
+    def filter(self, record):
+        return _current_run_id.get("") == self._target
+
+
+def _setup_session_log(run_id: str) -> logging.FileHandler | None:
+    """Create a per-session log file under logs/{date}/session_{run_id}.log."""
+    try:
+        date_dir = os.path.join(_LOG_DIR, time.strftime("%Y-%m-%d"))
+        os.makedirs(date_dir, exist_ok=True)
+        path = os.path.join(date_dir, f"session_{run_id}.log")
+        handler = logging.FileHandler(path, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        handler.addFilter(_RunFileFilter(run_id))
+        logging.getLogger().addHandler(handler)
+        return handler
+    except Exception:
+        logger.debug("Failed to create session log file for run=%s", run_id, exc_info=True)
+        return None
+
+
+def _teardown_session_log(handler: logging.FileHandler | None) -> None:
+    """Remove and close the per-session file handler."""
+    if handler is None:
+        return
+    try:
+        logging.getLogger().removeHandler(handler)
+        handler.close()
+    except Exception:
+        pass
 
 
 def _remaining_stage_budget(
@@ -917,6 +961,15 @@ async def run_scenario_pipeline(
             return f"[run={self.extra['run_id']}] {msg}", kwargs
 
     logger = _RunLogger(logging.getLogger(__name__), extra={"run_id": run_id})
+
+    # ── Per-session file logging: logs/{date}/session_{run_id}.log ──
+    _run_id_token = _current_run_id.set(run_id)
+    _session_handler = _setup_session_log(run_id)
+
+    def _cleanup_session_log():
+        _teardown_session_log(_session_handler)
+        _current_run_id.reset(_run_id_token)
+
     logger.info("Pipeline started (countries=%s, actions=%d)", countries, len(actions))
 
     def _elapsed_s() -> float:
@@ -3379,5 +3432,8 @@ async def run_scenario_pipeline(
     #         include_evidence=include_evidence,
     #         risk_profile=risk_profile,
     #     )
+
+    # ── Teardown per-session file logging ──
+    _cleanup_session_log()
 
     return response
