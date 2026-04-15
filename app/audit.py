@@ -26,7 +26,8 @@ def _ensure_audit_table(con) -> None:
         con.executescript(
             """
             CREATE TABLE IF NOT EXISTS audit_log(
-                run_id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                pipeline_run_id TEXT,
                 endpoint      TEXT,
                 request_text  TEXT,
                 response_status TEXT,
@@ -45,17 +46,22 @@ def _ensure_audit_table(con) -> None:
             """
         )
         log.info("Created missing audit_log table in ops.db")
-    # Migration: add reasoning_trace_json column if missing (existing DBs).
+    # Migration: add columns if missing (existing DBs).
     # ALTER TABLE under default (deferred) isolation requires an explicit
     # commit, otherwise the schema change is rolled back when the connection
     # is closed and the next process starts up missing the column.
-    column_added = False
-    try:
-        con.execute("ALTER TABLE audit_log ADD COLUMN reasoning_trace_json TEXT")
-        column_added = True
-    except Exception:
-        pass  # Column already exists
-    if column_added:
+    _columns_to_add = [
+        "reasoning_trace_json TEXT",
+        "pipeline_run_id TEXT",
+    ]
+    _any_added = False
+    for col_def in _columns_to_add:
+        try:
+            con.execute(f"ALTER TABLE audit_log ADD COLUMN {col_def}")
+            _any_added = True
+        except Exception:
+            pass  # Column already exists
+    if _any_added:
         try:
             con.commit()
         except Exception:
@@ -147,6 +153,7 @@ def log_run(
     escalated: bool = False,
     metrics_json: str | None = None,
     reasoning_trace: list[dict] | None = None,
+    pipeline_run_id: str | None = None,
 ):
     """Log a completed run to the audit_log table. Non-blocking, never raises."""
     if not os.path.exists(OPS_DB_PATH):
@@ -167,11 +174,12 @@ def log_run(
         con = get_connection(OPS_DB_PATH)
         _ensure_audit_table(con)
         con.execute(
-            """INSERT INTO audit_log(endpoint, request_text, response_status, total_ms,
-               llm_calls, cost_usd, evidence_chunks, assessments, violations,
+            """INSERT INTO audit_log(pipeline_run_id, endpoint, request_text, response_status,
+               total_ms, llm_calls, cost_usd, evidence_chunks, assessments, violations,
                verifier_ok, escalated, metrics_json, reasoning_trace_json, created_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
+                pipeline_run_id,
                 endpoint,
                 safe_truncate(sanitize_text(request_text), 2000),
                 response_status,

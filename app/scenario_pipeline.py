@@ -909,6 +909,16 @@ async def run_scenario_pipeline(
     _MIN_COMPOSE_BUDGET_S = 30.0
     _MIN_OPTIONAL_STAGE_BUDGET_S = 5.0
 
+    # ── Run-scoped logging: auto-prepend run_id for traceability ──
+    # Rebind `logger` within this function scope so ALL existing log calls
+    # automatically include the run_id. No need to change 80+ individual lines.
+    class _RunLogger(logging.LoggerAdapter):
+        def process(self, msg, kwargs):
+            return f"[run={self.extra['run_id']}] {msg}", kwargs
+
+    logger = _RunLogger(logging.getLogger(__name__), extra={"run_id": run_id})
+    logger.info("Pipeline started (countries=%s, actions=%d)", countries, len(actions))
+
     def _elapsed_s() -> float:
         return time.time() - t_start
 
@@ -3141,6 +3151,7 @@ async def run_scenario_pipeline(
         "citation_details": citation_details,
         "reasoning_trace": reasoning_trace,
         "diagnostics": {
+            "run_id": run_id,
             "trace_id": _trace_id,
             "total_ms": total_ms,
             "parse_ms": parse_ms,
@@ -3329,6 +3340,7 @@ async def run_scenario_pipeline(
         violations=n_viols,
         metrics_json=build_metrics_json(pack.diagnostics),
         reasoning_trace=reasoning_trace,
+        pipeline_run_id=run_id,
     )
 
     if include_evidence:
