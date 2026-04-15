@@ -2124,16 +2124,21 @@ async def run_scenario_pipeline(
             return False, "synthesis_failed"
         if len(bundle.assertions) < EVIDENCE_FIRST_MIN_ASSERTIONS:
             return False, "too_few_assertions"
-        # For legal queries, require at least one LAW/POLICY-eligible assertion
+        # For legal queries, require at least one LAW or POLICY-eligible assertion.
+        # POLICY alone is sufficient — a structured evidence-first report with
+        # [POLICY] findings is strictly better than a classic-path fallback where
+        # the LLM invents [LAW] findings without assertion backing.
         _intent_val = getattr(query_intent, "intent", None)
         _intent_str = _intent_val.value if _intent_val else ""
         if _intent_str in ("LEGAL_INTERPRETATION", "POLICY_POSITION"):
-            has_law_policy = any(
-                "LAW" in ea.eligible_labels or "POLICY" in ea.eligible_labels
-                for ea in bundle.assertions
-            )
-            if not has_law_policy:
+            has_law = any("LAW" in ea.eligible_labels for ea in bundle.assertions)
+            has_policy = any("POLICY" in ea.eligible_labels for ea in bundle.assertions)
+            if not has_law and not has_policy:
                 return False, "no_law_policy_assertions"
+            if not has_law and has_policy:
+                logger.info(
+                    "  ├ Bundle has POLICY but no LAW assertions — proceeding with evidence-first (structured POLICY > unstructured fallback)"
+                )
         return True, None
 
     async def _run_compose(ef_bundle=None):
@@ -2686,6 +2691,38 @@ async def run_scenario_pipeline(
 
     trust_summary = compute_trust_summary(relevant_assessments)
     normalize_agencies_batch(relevant_assessments)
+
+    # ── Backfill source_tiers for any cited IDs missing after fallback ──
+    import re as _re_st
+    _cited_in_report: set[str] = set()
+    for _kf in report.get("key_findings", []):
+        _kf_text = _kf if isinstance(_kf, str) else _kf.get("text", "")
+        for _m in _re_st.findall(r"\[([CLW]\w+(?::\w+)?)\]", _kf_text):
+            _cited_in_report.add(_m.split(":")[0])
+    for _a in relevant_assessments:
+        for _cid in _a.get("citations", []):
+            _cited_in_report.add(_cid.split(":")[0] if ":" in _cid else _cid)
+    _missing_tier_ids = _cited_in_report - set(_source_tiers)
+    if _missing_tier_ids:
+        for _mid in _missing_tier_ids:
+            _meta = _source_meta_by_id.get(_mid)
+            if _meta:
+                _at = _meta.get("authority_tier")
+                _source_tiers[_mid] = int(_at) if _at else 2
+            else:
+                # Check pack sources as fallback
+                for _ps in pack.sources:
+                    if _ps.source_id == _mid:
+                        _st = getattr(_ps, "tier", "")
+                        if _st == "curated":
+                            _source_tiers[_mid] = 1
+                        elif _st == "web":
+                            _persp = getattr(_ps, "source_perspective", "unknown") or "unknown"
+                            _source_tiers[_mid] = _WEB_PERSPECTIVE_TIERS.get(_persp, 3)
+                        else:
+                            _source_tiers[_mid] = 2
+                        break
+        logger.debug("  ├ Backfilled %d missing source_tiers entries", len(_missing_tier_ids))
 
     # ── Grounding lint (both EF and classic paths) ──
     _grounding_lint = {"passed": True, "issues": [], "stats": {}}

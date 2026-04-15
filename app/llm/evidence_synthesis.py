@@ -193,9 +193,12 @@ Chunks are presented in authority-tier order. You MUST follow this selection pri
 5. For legal, jurisdictional, treaty, or navigation-rights claims: ground the assertion in treaty text, statute, regulation, or other Tier 1A authority if ANY is present. Do NOT draft a legal assertion from commentary or analysis when primary authority is available.
 
 ASSERTION MODES — assertions are NOT mini-conclusions:
-- quoted_proposition: Reproduces text almost verbatim from a source. Use when a chunk explicitly states the proposition. PREFER this mode when quoting from Tier 1A sources. CRITICAL: If a single Tier 1A chunk contains treaty/statute text that directly states a legal rule (e.g., "States shall enjoy the right of innocent passage"), use quoted_proposition even if you reference additional context from other chunks.
+- quoted_proposition: Reproduces text almost verbatim from a source. Use when a chunk explicitly states the proposition. CRITICAL: If a single Tier 1A chunk contains treaty/statute text that directly states a legal rule (e.g., "States shall enjoy the right of innocent passage"), use quoted_proposition even if you reference additional context from other chunks.
 - near_paraphrase: Closely restates what a source says. Must stay very close to original wording. Use when a Tier 1A chunk states the proposition but you need to slightly condense or adapt it.
 - inference: Synthesizes across multiple sources to derive a NEW proposition not stated by any single source. ONLY use when NO single source states the proposition directly. Do NOT use inference for treaty provisions that are stated in a chunk — that is quoted_proposition or near_paraphrase.
+
+TIER 1A ASSERTION MODE RULE (HARD — not a suggestion):
+When ANY Tier 1A chunk in this cluster contains text that directly states a legal rule, right, or obligation, you MUST use quoted_proposition or near_paraphrase for that assertion. Using "inference" for a single-source Tier 1A legal provision is WRONG — it strips LAW eligibility downstream and degrades the report. Only use "inference" for Tier 1A when the assertion genuinely synthesizes across multiple sources to derive a proposition that no single chunk states on its own.
 
 For each assertion:
 - assertion_text: What the evidence proves (one clear proposition)
@@ -809,6 +812,37 @@ async def synthesize_evidence_bundle(
     for ea in all_assertions:
         ea.confidence = normalize_assertion_confidence(ea.raw_confidence, ea)
         ea.recompute_eligible_labels()
+
+    # ── Post-extraction correction: rescue 1A assertions mismarked as "inference" ──
+    # If a Tier 1A assertion was marked "inference" by the LLM but has meaningful
+    # token overlap with its source span, it's a paraphrase the LLM mislabeled.
+    # Correcting before validation prevents the demotion cascade that strips LAW.
+    _tier1a_corrections = 0
+    for ea in all_assertions:
+        if (
+            ea.best_authority_sub_tier == "1A"
+            and ea.assertion_mode == "inference"
+            and ea.evidence_spans
+        ):
+            best_overlap = 0.0
+            for span in ea.evidence_spans:
+                span_text = span.get("text", "")
+                if span_text and span.get("authority_sub_tier") == "1A":
+                    tokens_a = set(ea.assertion_text.lower().split())
+                    tokens_b = set(span_text.lower().split())
+                    if tokens_a and tokens_b:
+                        overlap = len(tokens_a & tokens_b) / min(len(tokens_a), len(tokens_b))
+                        best_overlap = max(best_overlap, overlap)
+            if best_overlap >= 0.25:
+                ea.assertion_mode = "near_paraphrase"
+                ea.recompute_eligible_labels()
+                _tier1a_corrections += 1
+                log.info(
+                    "  ├ Corrected %s: inference → near_paraphrase (1A, overlap=%.2f)",
+                    ea.assertion_id, best_overlap,
+                )
+    if _tier1a_corrections:
+        log.info("  ├ Post-extraction: corrected %d Tier-1A inference → near_paraphrase", _tier1a_corrections)
 
     # Run pre-composition validator
     total_corrections: list[str] = []

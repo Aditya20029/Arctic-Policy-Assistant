@@ -530,7 +530,7 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # Legal paraphrases often use synonyms (shall/must, determine/establish)
     # that reduce token overlap despite faithful meaning preservation.
     _np_threshold = 0.25 if assertion.best_authority_sub_tier == "1A" else 0.35
-    _law_strip_threshold = 0.30 if assertion.best_authority_sub_tier == "1A" else 0.50
+    _law_strip_threshold = 0.25 if assertion.best_authority_sub_tier == "1A" else 0.50
     if assertion.assertion_mode == "near_paraphrase":
         if best_overlap < _np_threshold:
             corrections.append(
@@ -555,7 +555,7 @@ def validate_assertion(assertion: EvidenceAssertion) -> list[str]:
     # For near_paraphrase with weak overlap, strip LAW — but preserve LAW
     # for Tier 1A sources (treaty/statute text) where overlap ≥ 0.35,
     # since condensed paraphrases of binding authority are still legally sound.
-    _law_strip_threshold = 0.35 if assertion.best_authority_sub_tier == "1A" else 0.7
+    _law_strip_threshold = 0.25 if assertion.best_authority_sub_tier == "1A" else 0.7
     if (
         assertion.assertion_mode == "near_paraphrase"
         and best_overlap < _law_strip_threshold

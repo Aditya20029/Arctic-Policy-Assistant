@@ -44,7 +44,7 @@ def lint_report_grounding(
         if "[LAW]" in text or "[law]" in text.lower()[:10]:
             law_findings_total += 1
             # Extract citation references from the finding text
-            cited_ids = re.findall(r"\[([CW]\w+(?::\w+)?)\]", text)
+            cited_ids = re.findall(r"\[([CLW]\w+(?::\w+)?)\]", text)
             has_tier1 = any(
                 source_tiers.get(cid.split(":")[0], 3) <= 1 for cid in cited_ids
             )

@@ -1611,6 +1611,25 @@ async def render_report(
         "\nDo NOT introduce new legal conclusions absent from the plan above.\n"
     )
     plan_section += "You MAY restate scenario facts from the fact sheet below.\n"
+
+    # ── Assertion → Source ID mapping for citation accuracy ──
+    # Give the renderer explicit source_ids for each assertion so it doesn't
+    # have to guess which [source_id] to cite in [LAW] and [POLICY] findings.
+    sf_list = plan.get("structured_findings", [])
+    if sf_list:
+        plan_section += "\nASSERTION → SOURCE MAP (use these [source_id] citations in findings):\n"
+        _seen_eids = set()
+        for sf in sf_list:
+            for eid in sf.get("evidence_ids", []):
+                if eid in _seen_eids:
+                    continue
+                _seen_eids.add(eid)
+                # Look up source_ids from the assertion metadata stored in plan
+                _src_ids = plan.get("_assertion_source_map", {}).get(eid, [])
+                if _src_ids:
+                    plan_section += f"  {eid} → {', '.join(f'[{sid}]' for sid in _src_ids)}\n"
+        plan_section += "When writing [LAW] or [POLICY] findings, cite the [source_id] from this map.\n"
+
     plan_section += "═══ END PLAN ═══\n\n"
 
     # Fact sheet between plan and evidence — concrete scenario material for the summary
@@ -1866,6 +1885,15 @@ async def compose_report(
                         plan_valid["issues"][:3],
                     )
                 else:
+                    # ── Inject assertion→source_id mapping for render citation accuracy ──
+                    if evidence_bundle:
+                        _a_src_map = {}
+                        for ea in evidence_bundle.assertions:
+                            _src_ids = sorted({s["source_id"] for s in ea.evidence_spans if s.get("source_id")})
+                            if _src_ids:
+                                _a_src_map[ea.assertion_id] = _src_ids
+                        finding_plan["_assertion_source_map"] = _a_src_map
+
                     # ── Build fact sheet for render pass ──
                     from app.pipeline.fact_sheet import extract_fact_sheet
 
