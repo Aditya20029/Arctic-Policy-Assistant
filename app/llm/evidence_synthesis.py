@@ -167,16 +167,18 @@ Rules:
 
 EXAMPLE:
 Scenario: "US Navy vessel conducts FONOP through Russian-claimed waters on NSR"
-Chunks: [C1] UNCLOS Art. 87 freedom text, [C2] Russia NSR permit law, [C3] US FONOP policy, [C4] UNCLOS Art. 234 ice-covered, [C5] Russia icebreaker fleet stats
+Chunks: [La1b2c3d4e5:C1] UNCLOS Art. 87 freedom text, [Cf6a7b8c9d0:C2] Russia NSR permit law, [La1b2c3d4e5:C3] US FONOP policy, [Ld4e5f6a7b8:C4] UNCLOS Art. 234 ice-covered, [Cf6a7b8c9d0:C5] Russia icebreaker fleet stats
 
 Output:
 {"assignments": [
-  {"chunk_id": "C1", "topic": "UNCLOS_navigation_rights", "confidence": 0.95},
-  {"chunk_id": "C2", "topic": "Russia_NSR_regulation", "confidence": 0.9},
-  {"chunk_id": "C3", "topic": "US_FONOP_policy", "confidence": 0.85},
-  {"chunk_id": "C4", "topic": "UNCLOS_navigation_rights", "confidence": 0.8},
-  {"chunk_id": "C5", "topic": "Russia_NSR_regulation", "confidence": 0.7}
+  {"chunk_id": "La1b2c3d4e5:C1", "topic": "UNCLOS_navigation_rights", "confidence": 0.95},
+  {"chunk_id": "Cf6a7b8c9d0:C2", "topic": "Russia_NSR_regulation", "confidence": 0.9},
+  {"chunk_id": "La1b2c3d4e5:C3", "topic": "US_FONOP_policy", "confidence": 0.85},
+  {"chunk_id": "Ld4e5f6a7b8:C4", "topic": "UNCLOS_navigation_rights", "confidence": 0.8},
+  {"chunk_id": "Cf6a7b8c9d0:C5", "topic": "Russia_NSR_regulation", "confidence": 0.7}
 ], "gap_topics": ["bilateral_transit_agreements"]}
+
+IMPORTANT: chunk_id must be the EXACT full ID shown in brackets (e.g. "La1b2c3d4e5:C1"), NOT a shortened version (e.g. "C1").
 
 Return JSON matching the schema.""".strip()
 
@@ -631,6 +633,32 @@ async def synthesize_evidence_bundle(
             },
         )
     cluster_time = time.time() - t1
+
+    # ── Suffix-matching fallback for LLM-truncated chunk IDs ──
+    # The LLM sometimes returns short IDs (e.g. "C3") instead of full IDs
+    # (e.g. "Leebf4f6a2d:C3"). Build a suffix→full_id lookup to recover.
+    _actual_ids = {cd["chunk_id"] for cd in chunk_dicts}
+    _suffix_map: dict[str, str] = {}  # "C3" → "Leebf4f6a2d:C3"
+    for full_id in _actual_ids:
+        if ":" in full_id:
+            suffix = full_id.split(":")[-1]  # e.g. "C3" from "Leebf4f6a2d:C3"
+            # Only use suffix if unambiguous (no two chunks share the same suffix)
+            if suffix in _suffix_map:
+                _suffix_map[suffix] = None  # ambiguous — mark as unusable
+            else:
+                _suffix_map[suffix] = full_id
+
+    _resolved_topics: dict[str, str] = {}
+    _suffix_recoveries = 0
+    for cid, topic in chunk_to_topic.items():
+        if cid in _actual_ids:
+            _resolved_topics[cid] = topic
+        elif cid in _suffix_map and _suffix_map[cid] is not None:
+            _resolved_topics[_suffix_map[cid]] = topic
+            _suffix_recoveries += 1
+    if _suffix_recoveries:
+        log.info("Clustering: recovered %d chunk assignments via suffix matching", _suffix_recoveries)
+    chunk_to_topic = _resolved_topics
 
     # Group chunks by topic (uncapped chunks that weren't sent to clustering get misc_relevant)
     clusters: dict[str, list[dict]] = defaultdict(list)
