@@ -15,6 +15,7 @@ import io
 import json
 import logging
 import os
+import random
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -72,6 +73,35 @@ _LEGAL_BOUNDARY = re.compile(
 )
 
 
+def _force_split_oversized(chunks: list[str], max_chars: int) -> list[str]:
+    """Hard cap: split any chunk longer than max_chars at a word boundary.
+
+    The boundary-aware paths below can return oversized chunks when a single
+    legal segment or sentence exceeds max_chars, which pushes downstream
+    embeddings past OpenAI's input limit and blows token budgets in
+    retrieval. This final pass guarantees the invariant len(c) <= max_chars.
+    """
+    out: list[str] = []
+    for c in chunks:
+        if len(c) <= max_chars:
+            out.append(c)
+            continue
+        i = 0
+        while i < len(c):
+            end = min(i + max_chars, len(c))
+            if end < len(c):
+                # Prefer a word boundary within the last 10% of the window
+                window_start = max(i, end - max_chars // 10)
+                space = c.rfind(" ", window_start, end)
+                if space > i:
+                    end = space
+            piece = c[i:end].strip()
+            if piece:
+                out.append(piece)
+            i = end + 1 if end < len(c) and c[end : end + 1] == " " else end
+    return out
+
+
 def _chunk_text(
     text: str, max_chars: int = 2048, overlap_chars: int = 400
 ) -> list[str]:
@@ -79,6 +109,8 @@ def _chunk_text(
 
     Legal-aware: if the text contains Article/Section/Chapter markers, these are
     used as preferred split points to keep legal provisions intact.
+
+    Post-condition: every returned chunk satisfies len(chunk) <= max_chars.
     """
     text = " ".join((text or "").split())
     if not text:
@@ -116,7 +148,7 @@ def _chunk_text(
 
         # If legal splitting produced reasonable chunks, use them
         if len(merged_chunks) > 1:
-            return merged_chunks
+            return _force_split_oversized(merged_chunks, max_chars)
 
     # Fallback: sentence-boundary splitting (original logic)
     sentences = _SENTENCE_END.split(text)
@@ -146,7 +178,7 @@ def _chunk_text(
     if current.strip():
         chunks.append(current.strip())
 
-    return chunks
+    return _force_split_oversized(chunks, max_chars)
 
 
 def _extract_html_sections(html: str) -> tuple[list[str], str]:
@@ -598,11 +630,71 @@ class Stats:
         self.lock = asyncio.Lock()
 
 
+async def _fetch_with_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    method: str = "GET",
+    max_retries: int = 3,
+    base_delay: float = 1.0,
+) -> httpx.Response:
+    """GET/HEAD with exponential backoff on 429/5xx + network errors.
+
+    The previous code treated every transient httpx error as terminal and
+    dropped the URL forever (incremental mode won't retry it). Real-world
+    crawls need at least a few retries because public sites rate-limit
+    bursts and transiently 5xx during reloads.
+    """
+    last_exc: Exception | None = None
+    for attempt in range(max_retries + 1):
+        try:
+            r = (
+                await client.head(url, follow_redirects=True)
+                if method == "HEAD"
+                else await client.get(url)
+            )
+            if r.status_code in (429, 500, 502, 503, 504):
+                raise httpx.HTTPStatusError(
+                    f"{r.status_code} {r.reason_phrase}",
+                    request=r.request,
+                    response=r,
+                )
+            r.raise_for_status()
+            return r
+        except (
+            httpx.HTTPStatusError,
+            httpx.ConnectError,
+            httpx.ReadTimeout,
+            httpx.ConnectTimeout,
+            httpx.RemoteProtocolError,
+        ) as exc:
+            last_exc = exc
+            if attempt >= max_retries:
+                break
+            # 429 Retry-After header when the server tells us how long to wait
+            retry_after = 0.0
+            resp = getattr(exc, "response", None)
+            if resp is not None:
+                ra = resp.headers.get("retry-after")
+                if ra:
+                    try:
+                        retry_after = float(ra)
+                    except ValueError:
+                        retry_after = 0.0
+            delay = max(
+                retry_after,
+                base_delay * (2**attempt) + random.uniform(0, 0.25),
+            )
+            await asyncio.sleep(delay)
+    assert last_exc is not None
+    raise last_exc
+
+
 # ── HTML worker ──
 async def _process_html(
     client: httpx.AsyncClient, url: str, con: sqlite3.Connection, stats: Stats
 ):
-    r = await client.get(url)
+    r = await _fetch_with_retry(client, url)
     r.raise_for_status()
     final_url = canonicalize_url(str(r.url))
 
@@ -660,7 +752,7 @@ async def _process_pdf(
     stats: Stats,
     executor: ThreadPoolExecutor,
 ):
-    r = await client.get(url)
+    r = await _fetch_with_retry(client, url)
     r.raise_for_status()
     final_url = canonicalize_url(str(r.url))
 
@@ -724,8 +816,7 @@ async def _process_pdf(
 async def _classify_url(client: httpx.AsyncClient, url: str) -> tuple[str, str]:
     """Returns (url, 'html' | 'pdf' | 'skip')."""
     try:
-        r = await client.head(url, follow_redirects=True)
-        r.raise_for_status()
+        r = await _fetch_with_retry(client, url, method="HEAD", max_retries=2)
         ctype = (r.headers.get("content-type") or "").lower()
         final = str(r.url).lower()
         if "application/pdf" in ctype or final.endswith(".pdf"):
@@ -814,12 +905,44 @@ def _get_existing_urls(con: sqlite3.Connection) -> set[str]:
         return set()
 
 
+def _sweep_fts_orphans(con: sqlite3.Connection) -> int:
+    """Delete chunks_fts rows whose rowid no longer maps to any chunks row.
+
+    Runs cheaply as a LEFT JOIN; self-heals orphans left behind by prior
+    partial failures (the original _clear_curated_url_sources committed per
+    batch of 500 and could leave FTS rows behind on error).
+    """
+    cur = con.cursor()
+    try:
+        cur.execute(
+            "DELETE FROM chunks_fts "
+            "WHERE rowid IN ("
+            "  SELECT f.rowid FROM chunks_fts f "
+            "  LEFT JOIN chunks c ON c.rowid = f.rowid "
+            "  WHERE c.rowid IS NULL"
+            ")"
+        )
+        removed = cur.rowcount
+        con.commit()
+        if removed:
+            print(f"  Swept {removed} orphan chunks_fts rows")
+        return int(removed or 0)
+    except Exception as e:
+        con.rollback()
+        print(f"  WARN: FTS orphan sweep failed: {e}")
+        return 0
+
+
 def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     """Delete all URL-sourced (non-local) data before a full re-ingest.
 
     Clears chunks, parent_chunks, chunk_embeddings, chunks_fts, and sources
     for every source with tier != 'local'. This prevents UNIQUE constraint
     errors and FTS5 rowid orphans when re-inserting the same chunk_ids.
+
+    The entire cleanup runs in a single transaction so any failure rolls
+    back to a consistent state — a prior implementation committed per batch
+    of 500, which left the DB half-cleared (and FTS5 orphaned) on error.
     Returns the number of sources cleared.
     """
     cur = con.cursor()
@@ -835,23 +958,30 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     print(
         f"  Clearing {len(url_source_ids)} existing URL sources before full re-ingest..."
     )
+    # Batch size only bounds SQL parameter count per statement; the whole
+    # operation commits or rolls back as one transaction.
     BATCH = 500
     cleared = 0
-    for i in range(0, len(url_source_ids), BATCH):
-        batch = url_source_ids[i : i + BATCH]
-        ph = ",".join("?" for _ in batch)
-        try:
-            # Grab chunk rowids for FTS5 cleanup
+    try:
+        cur.execute("BEGIN IMMEDIATE")
+        for i in range(0, len(url_source_ids), BATCH):
+            batch = url_source_ids[i : i + BATCH]
+            ph = ",".join("?" for _ in batch)
+            # chunks_fts is a plain FTS5 virtual table (no content=chunks),
+            # so deletes don't cascade. Collect the rowids for this batch
+            # BEFORE deleting chunks and remove the matching FTS rows first.
             chunk_rowids = [
                 r[0]
                 for r in cur.execute(
-                    f"SELECT rowid FROM chunks WHERE source_id IN ({ph})", batch
+                    f"SELECT rowid FROM chunks WHERE source_id IN ({ph})",
+                    batch,
                 ).fetchall()
             ]
             if chunk_rowids:
                 rph = ",".join("?" for _ in chunk_rowids)
                 cur.execute(
-                    f"DELETE FROM chunks_fts WHERE rowid IN ({rph})", chunk_rowids
+                    f"DELETE FROM chunks_fts WHERE rowid IN ({rph})",
+                    chunk_rowids,
                 )
             cur.execute(
                 f"DELETE FROM chunk_embeddings WHERE chunk_id IN "
@@ -862,14 +992,15 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
             cur.execute(f"DELETE FROM parent_chunks WHERE source_id IN ({ph})", batch)
             cur.execute(f"DELETE FROM sources WHERE source_id IN ({ph})", batch)
             cleared += len(batch)
-            con.commit()
             print(
-                f"  Cleared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources"
+                f"  Prepared {min(cleared, len(url_source_ids))}/{len(url_source_ids)} sources"
             )
-        except Exception as e:
-            con.rollback()
-            print(f"  ERROR: Batch delete failed at offset {i}, rolled back: {e}")
-            raise
+        con.commit()
+        print(f"  Committed cleanup of {cleared} sources")
+    except Exception as e:
+        con.rollback()
+        print(f"  ERROR: Cleanup rolled back (no partial state left behind): {e}")
+        raise
 
     return cleared
 
@@ -900,6 +1031,10 @@ def main():
     print(f"Allowlist: {len(allow)} domains")
 
     con = sqlite3.connect(CURATED_DB_PATH)
+
+    # Self-heal any accumulated FTS orphans from prior partial failures
+    # before starting a new ingest run.
+    _sweep_fts_orphans(con)
 
     with open(SOURCE_REGISTRY_PATH, "r", encoding="utf-8") as f:
         all_urls = [row["url"] for row in csv.DictReader(f) if row.get("url")]

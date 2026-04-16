@@ -17,7 +17,7 @@ import sys
 log = logging.getLogger(__name__)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from app.config import CURATED_DB_PATH
+from app.config import CURATED_DB_PATH, VALID_COUNTRIES
 from app.text_utils import sanitize_text
 
 # Heuristic: sentences containing these markers are likely objective statements
@@ -791,6 +791,13 @@ def heuristic_extract(db_path: str) -> int:
             country = _detect_country(sent, url_hint)
             if country == "Unknown":
                 country = _detect_country(text, url_hint)
+
+            # Reject detections that don't match a known country — prevents
+            # junk values (stale detection rules, typos) from polluting the
+            # objectives table. "Unknown" is allowed so cross-cutting
+            # objectives (treaty text with no country owner) still land.
+            if country != "Unknown" and country not in VALID_COUNTRIES:
+                continue
 
             # Deduplicate by (country, text) — same sentence can be a valid
             # objective for different countries (e.g. "shall maintain security")

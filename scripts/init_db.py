@@ -140,6 +140,11 @@ CREATE INDEX IF NOT EXISTS idx_parent_chunks_source ON parent_chunks(source_id);
 CREATE INDEX IF NOT EXISTS idx_parent_chunks_section ON parent_chunks(section_path);
 CREATE INDEX IF NOT EXISTS idx_objectives_country ON objectives(country);
 CREATE INDEX IF NOT EXISTS idx_objectives_country_agency ON objectives(country, agency);
+-- Prevent duplicate objective rows for the same (country, text). The
+-- extractor also dedupes in-process, but a uniqueness index is the
+-- authoritative guard against extractor bugs reintroducing duplicates.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_objectives_country_text
+    ON objectives(country, objective_text);
 CREATE INDEX IF NOT EXISTS idx_sources_doc_type ON sources(doc_type);
 CREATE INDEX IF NOT EXISTS idx_sources_instrument ON sources(instrument);
 CREATE INDEX IF NOT EXISTS idx_sources_authority_tier ON sources(authority_tier);

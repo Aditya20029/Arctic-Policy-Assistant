@@ -101,49 +101,94 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
             return
 
         total = 0
+        total_tokens = 0
+        dropped_ids: list[str] = []  # track chunks we failed to embed so we can retry singly
+
+        def _embed_batch(batch_rows) -> tuple[list, float]:
+            texts = []
+            for row in batch_rows:
+                header = _build_chunk_header(row)
+                text = row["text"] or ""
+                text_to_embed = f"[{header}]\n{text}" if header else text
+                texts.append(text_to_embed[:8000])  # OpenAI input limit
+            t0 = time.time()
+            resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
+            return resp, time.time() - t0
+
         for i in range(0, len(to_embed), batch_size):
             batch = to_embed[i : i + batch_size]
 
-            # Build contextual text for each chunk: [header]\ntext
-            texts = []
-            for row in batch:
-                header = _build_chunk_header(row)
-                text = row["text"] or ""
-                if header:
-                    text_to_embed = f"[{header}]\n{text}"
-                else:
-                    text_to_embed = text
-                texts.append(text_to_embed[:8000])  # OpenAI limit
+            try:
+                resp, elapsed = _embed_batch(batch)
+            except Exception as e:
+                print(f"  WARNING: batch {i} failed ({e}); retrying per-chunk")
+                resp = None
+                elapsed = 0.0
 
-            t0 = time.time()
-            resp = client.embeddings.create(model=EMBED_MODEL, input=texts)
-            elapsed = time.time() - t0
-
-            # Guard against API returning fewer embeddings than inputs (content filtering)
-            if len(resp.data) != len(texts):
-                print(
-                    f"  WARNING: API returned {len(resp.data)} embeddings for {len(texts)} inputs — skipping batch"
-                )
-                continue
+            # If the API returned fewer embeddings than inputs (content
+            # filtering / partial failure) OR the whole batch raised,
+            # fall back to embedding each chunk individually so we can
+            # record exactly which chunk_ids failed instead of silently
+            # dropping the full batch of N items.
+            usable = False
+            if resp is not None and len(resp.data) == len(batch):
+                usable = True
 
             cur = con.cursor()
-            for j, emb_data in enumerate(resp.data):
-                chunk_id = batch[j]["chunk_id"]
-                blob = _float_list_to_blob(emb_data.embedding)
-                cur.execute(
-                    "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
-                    (chunk_id, blob),
-                )
+            if usable:
+                for j, emb_data in enumerate(resp.data):
+                    chunk_id = batch[j]["chunk_id"]
+                    blob = _float_list_to_blob(emb_data.embedding)
+                    cur.execute(
+                        "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
+                        (chunk_id, blob),
+                    )
+                if getattr(resp, "usage", None):
+                    total_tokens += int(getattr(resp.usage, "total_tokens", 0) or 0)
+            else:
+                # Per-chunk retry so a single poison-pill doesn't lose N-1 others.
+                for row in batch:
+                    try:
+                        r1, _ = _embed_batch([row])
+                        if r1 and len(r1.data) == 1:
+                            blob = _float_list_to_blob(r1.data[0].embedding)
+                            cur.execute(
+                                "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
+                                (row["chunk_id"], blob),
+                            )
+                            if getattr(r1, "usage", None):
+                                total_tokens += int(
+                                    getattr(r1.usage, "total_tokens", 0) or 0
+                                )
+                        else:
+                            dropped_ids.append(row["chunk_id"])
+                    except Exception as e:
+                        dropped_ids.append(row["chunk_id"])
+                        print(f"    drop chunk_id={row['chunk_id']}: {e}")
             con.commit()
 
             total += len(batch)
-            # Show header sample for first batch
             if i == 0 and batch:
                 sample_header = _build_chunk_header(batch[0])
                 print(f"  Sample header: [{sample_header}]")
             print(
                 f"  Embedded {total}/{len(to_embed)} ({elapsed:.1f}s for batch of {len(batch)})"
             )
+
+        if dropped_ids:
+            # Persist the drop list so ops can reconcile later. This used to
+            # be silently lost at the warning-and-continue path.
+            drop_path = os.path.join(
+                os.path.dirname(db_path) or ".", "embedding_drops.log"
+            )
+            with open(drop_path, "a", encoding="utf-8") as fh:
+                for cid in dropped_ids:
+                    fh.write(f"{int(time.time())}\t{cid}\n")
+            print(
+                f"  WARNING: {len(dropped_ids)} chunks failed to embed; see {drop_path}"
+            )
+        if total_tokens:
+            print(f"  Embedding tokens used: {total_tokens:,}")
 
         # Update ingestion metadata — track model + dimensions for staleness detection
         _meta_pairs = [
