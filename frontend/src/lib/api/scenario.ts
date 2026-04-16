@@ -642,3 +642,19 @@ export async function cancelJob(jobId: string): Promise<{ status: string }> {
   }
   return data;
 }
+
+// Exchange the user's API key for a short-lived HMAC ticket scoped to a
+// single job_id. The ticket is safe to put in an SSE URL; the raw API_KEY
+// is not (it would leak into logs, browser history, and referer headers).
+export async function getStreamTicket(jobId: string): Promise<string> {
+  const r = await fetch(`${API_BASE}/scenario/jobs/${jobId}/stream-ticket`, {
+    method: "POST",
+    headers: getHeaders(),
+  });
+  const { data } = await safeJson(r);
+  if (!r.ok) {
+    const msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
+    throw new Error(msg);
+  }
+  return data.ticket as string;
+}

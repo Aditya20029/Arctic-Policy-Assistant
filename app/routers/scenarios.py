@@ -37,6 +37,7 @@ from app.llm.cost_tracker import reset_tracker
 from app.text_utils import sanitize_text, safe_truncate
 from app.checkpoint import cleanup_old_checkpoints
 from app.main_shared import _job_manager, _wait_for_job_result
+from app.sse_tickets import mint_ticket, verify_ticket
 
 logger = logging.getLogger(__name__)
 
@@ -93,11 +94,24 @@ class ScenarioParseRequest(BaseModel):
 
 
 class ScenarioConfirmRequest(BaseModel):
-    session_id: str = Field(..., description="Session ID from /scenario/parse")
-    countries: list[str] = Field(
-        ..., min_length=1, description="Confirmed/edited list of countries to evaluate"
+    session_id: str = Field(
+        ..., min_length=1, max_length=128, description="Session ID from /scenario/parse"
     )
-    actions: list[dict] = Field(..., description="Confirmed/edited list of actions")
+    # Countries/actions lists are capped so a crafted request can't force
+    # the pipeline to allocate unbounded memory or fan out to the LLM per
+    # element (countries drive per-country evaluation; actions feed into
+    # the composer). 32 / 64 comfortably cover any legitimate scenario.
+    countries: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=32,
+        description="Confirmed/edited list of countries to evaluate",
+    )
+    actions: list[dict] = Field(
+        ...,
+        max_length=64,
+        description="Confirmed/edited list of actions",
+    )
     scenario_summary: str = Field(
         "", max_length=10000, description="Optionally edited scenario summary"
     )
@@ -659,14 +673,30 @@ async def get_job_result(job_id: str):
     )
 
 
+@router.post("/scenario/jobs/{job_id}/stream-ticket")
+async def mint_stream_ticket(job_id: str):
+    """Mint a short-lived HMAC ticket so the browser can open an SSE stream
+    without embedding the raw API_KEY in a URL (where it would leak into
+    logs, browser history, and referer headers).
+    """
+    snapshot = await _job_manager.get_status(job_id)
+    if not snapshot:
+        raise HTTPException(404, f"Job {job_id} not found")
+    return {"ticket": mint_ticket(job_id)}
+
+
 @router.get("/scenario/jobs/{job_id}/stream")
-async def stream_job_events(job_id: str):
+async def stream_job_events(job_id: str, ticket: str | None = None):
     """SSE endpoint that streams real-time stage progress for a running job.
 
     Events are JSON objects with shape:
         {"event": "stage"|"complete"|"error", "data": <status_snapshot>}
 
     The stream ends when the job reaches a terminal state.
+
+    Auth: middleware accepts either a standard x-api-key header or a
+    short-lived ``?ticket=<hmac>`` scoped to this job_id. The ticket flow
+    keeps the API_KEY out of the URL.
     """
     snapshot = await _job_manager.get_status(job_id)
     if not snapshot:

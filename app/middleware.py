@@ -6,6 +6,7 @@ of concerns. The FastAPI app registers these via add_middleware or
 """
 
 import hmac
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -28,6 +29,11 @@ from app.metrics import (
     status_class,
     route_label,
 )
+from app.sse_tickets import verify_ticket
+
+# Path pattern for the SSE stream endpoint, matched to extract job_id and
+# accept a short-lived ticket instead of the raw API key.
+_SSE_STREAM_RE = re.compile(r"^/scenario/jobs/([^/]+)/stream$")
 
 
 async def prometheus_metrics_middleware(
@@ -76,11 +82,23 @@ async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response
 
     # API Key auth (if API_KEY is set)
     if API_KEY:
-        # Accept key from header (normal requests) or query param (EventSource/SSE)
-        provided = request.headers.get("x-api-key", "") or request.query_params.get(
-            "api_key", ""
+        header_key = request.headers.get("x-api-key", "")
+        authorized = bool(
+            header_key and hmac.compare_digest(header_key, API_KEY)
         )
-        if not provided or not hmac.compare_digest(provided, API_KEY):
+
+        # SSE streams cannot carry custom headers from EventSource. Accept a
+        # short-lived HMAC ticket (scoped to a specific job_id) instead of
+        # the raw API_KEY on the URL. This keeps credentials out of logs,
+        # browser history, and referer headers.
+        if not authorized:
+            sse_match = _SSE_STREAM_RE.match(path)
+            if sse_match:
+                ticket = request.query_params.get("ticket", "")
+                if ticket and verify_ticket(ticket, sse_match.group(1)):
+                    authorized = True
+
+        if not authorized:
             return JSONResponse(
                 status_code=401,
                 content={

@@ -8,13 +8,8 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
-import { parseScenario, confirmScenario, fetchJobResult, cancelJob, type ParseResponse, type Action, type ScenarioResult, type JobStageSnapshot } from "@/lib/api";
+import { parseScenario, confirmScenario, fetchJobResult, cancelJob, getStreamTicket, type ParseResponse, type Action, type ScenarioResult, type JobStageSnapshot } from "@/lib/api";
 import { API_BASE } from "@/lib/api/base";
-
-// Abort controller for cancelling in-flight scenario analysis
-let _activeAbort: AbortController | null = null;
-// Active job_id for cancel support
-let _activeJobId: string | null = null;
 import { riskHex, formatMs } from "@/lib/utils";
 
 const SAMPLE_PROMPTS = [
@@ -63,6 +58,10 @@ export default function ScenarioTab() {
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const t0Ref = useRef(0);
   const lastParseRef = useRef(0);
+  // Component-scoped: was previously module-level globals, which leaked
+  // across tab switches and caused rapid remounts to race multiple jobs.
+  const activeAbortRef = useRef<AbortController | null>(null);
+  const activeJobIdRef = useRef<string | null>(null);
 
   const clearTimers = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -71,7 +70,14 @@ export default function ScenarioTab() {
     stepTimerRef.current = null;
   }, []);
 
-  useEffect(() => () => clearTimers(), [clearTimers]);
+  useEffect(() => () => {
+    clearTimers();
+    // On unmount, abort any in-flight job so SSE streams and pollers
+    // don't keep running against a detached component.
+    if (activeAbortRef.current && !activeAbortRef.current.signal.aborted) {
+      activeAbortRef.current.abort();
+    }
+  }, [clearTimers]);
 
   // Phase 1: Parse — accepts optional override text for sample prompts
   const handleParse = async (overrideText?: string) => {
@@ -148,8 +154,8 @@ export default function ScenarioTab() {
       setElapsed(performance.now() - t0Ref.current);
     }, 100);
 
-    _activeAbort = new AbortController();
-    _activeJobId = null;
+    activeAbortRef.current = new AbortController();
+    activeJobIdRef.current = null;
 
     try {
       // Step 1: Submit the job (returns immediately with job_id)
@@ -161,7 +167,7 @@ export default function ScenarioTab() {
         use_web: useWeb,
         include_evidence: false,
         risk_profile: riskProfile,
-      }, { signal: _activeAbort.signal });
+      }, { signal: activeAbortRef.current.signal });
 
       // Fast path: deduped cache hit returned full result directly
       if (cachedResult) {
@@ -181,34 +187,45 @@ export default function ScenarioTab() {
       }
 
       const jobId = jobResponse.job_id;
-      _activeJobId = jobId;
+      activeJobIdRef.current = jobId;
       setStatus("Evaluating...");
 
-      // Step 2: Open SSE stream for real-time progress
+      // Step 2: Open SSE stream for real-time progress.
+      // Exchange the user's API key for a short-lived HMAC ticket scoped to
+      // this job_id — keeps the raw API_KEY out of the SSE URL (and thus out
+      // of browser history, HAR captures, proxy logs, and referer headers).
+      let streamTicket = "";
+      try {
+        streamTicket = await getStreamTicket(jobId);
+      } catch {
+        // If ticket minting fails, the SSE request will 401 below; fall
+        // through so the normal polling fallback takes over.
+      }
+      const apiKey = typeof window !== "undefined" ? sessionStorage.getItem("arctic_api_key") || "" : "";
       await new Promise<void>((resolve, reject) => {
-        // Build SSE URL with auth
-        const apiKey = typeof window !== "undefined" ? sessionStorage.getItem("arctic_api_key") || "" : "";
-        const sseUrl = `${API_BASE}/scenario/jobs/${jobId}/stream${apiKey ? `?api_key=${encodeURIComponent(apiKey)}` : ""}`;
+        const sseUrl = `${API_BASE}/scenario/jobs/${jobId}/stream${streamTicket ? `?ticket=${encodeURIComponent(streamTicket)}` : ""}`;
         const eventSource = new EventSource(sseUrl);
 
         // Abort handler: close SSE + cancel backend job. Guard with `settled`
         // so a late abort fired between terminal-event handling and listener
         // removal can't double-resolve/reject the promise.
         let settled = false;
+        const abortSignal = activeAbortRef.current?.signal ?? null;
         const onAbort = () => {
           if (settled) return;
           settled = true;
           eventSource.close();
-          if (_activeJobId) {
-            cancelJob(_activeJobId).catch(() => {});
+          const jid = activeJobIdRef.current;
+          if (jid) {
+            cancelJob(jid).catch(() => {});
           }
           reject(new DOMException("The operation was aborted.", "AbortError"));
         };
-        _activeAbort?.signal.addEventListener("abort", onAbort);
+        abortSignal?.addEventListener("abort", onAbort);
         const _settle = (fn: () => void) => {
           if (settled) return;
           settled = true;
-          _activeAbort?.signal.removeEventListener("abort", onAbort);
+          abortSignal?.removeEventListener("abort", onAbort);
           fn();
         };
 
@@ -263,7 +280,7 @@ export default function ScenarioTab() {
               clearInterval(pollInterval);
               return;
             }
-            if (_activeAbort?.signal.aborted) {
+            if (abortSignal?.aborted) {
               clearInterval(pollInterval);
               _settle(() =>
                 reject(new DOMException("The operation was aborted.", "AbortError")),
@@ -324,8 +341,8 @@ export default function ScenarioTab() {
         setStatus("Evaluation failed");
       }
     } finally {
-      _activeAbort = null;
-      _activeJobId = null;
+      activeAbortRef.current = null;
+      activeJobIdRef.current = null;
       setScenarioRunning(false);
       setPendingSession(null);
     }
@@ -571,8 +588,9 @@ export default function ScenarioTab() {
                   )}
                   <button
                     onClick={() => {
-                      _activeAbort?.abort();
-                      if (_activeJobId) cancelJob(_activeJobId).catch(() => {});
+                      activeAbortRef.current?.abort();
+                      const jid = activeJobIdRef.current;
+                      if (jid) cancelJob(jid).catch(() => {});
                     }}
                     className="flex items-center gap-1.5 rounded-lg border border-[var(--red)]/30 bg-[var(--red)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--red)] hover:bg-[var(--red)]/20 transition-colors"
                   >

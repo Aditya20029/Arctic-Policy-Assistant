@@ -43,7 +43,7 @@ export type {
   HealthResponse,
 } from "./scenario";
 export type { ConfirmJobResponse, JobStageSnapshot } from "./scenario";
-export { checkHealth, parseScenario, confirmScenario, fetchJobResult, cancelJob, downloadDocx } from "./scenario";
+export { checkHealth, parseScenario, confirmScenario, fetchJobResult, cancelJob, downloadDocx, getStreamTicket } from "./scenario";
 
 export type { HistoryListEntry } from "./history";
 export { fetchHistoryDetail } from "./history";
