@@ -58,7 +58,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                 </thead>
                 <tbody>
                   {items.map((a, i) => (
-                    <tr key={i} className="border-b border-[var(--border-color)]/30">
+                    <tr key={`${a.country}-${a.agency}-${a.objective_text ?? ""}-${i}`} className="border-b border-[var(--border-color)]/30">
                       <td className="p-2 font-semibold text-[var(--text)]">{a.agency}</td>
                       <td className="max-w-[250px] p-2 text-[var(--muted)]">{safeTruncate(a.objective_text || "", 180)}</td>
                       <td className="p-2"><span className={`verdict-tag ${a.verdict}`}>{verdictLabel(a.verdict)}</span></td>
@@ -72,7 +72,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                         ) : <span className="text-[var(--dim)]">--</span>}
                         {a.citations && a.citations.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1">
-                            {a.citations.map((c, ci) => <CiteBadge key={`${c}-${ci}`} sourceId={c} title={citeTitleMap[c]} url={citeUrlMap[c]} evidenceQuote={a.evidence_quote} displayNumber={citeNumberMap[c]} />)}
+                            {a.citations.map((c, ci) => <CiteBadge key={`${a.country}-${a.agency}-${c}-${ci}`} sourceId={c} title={citeTitleMap[c]} url={citeUrlMap[c]} evidenceQuote={a.evidence_quote} displayNumber={citeNumberMap[c]} />)}
                           </div>
                         )}
                       </td>

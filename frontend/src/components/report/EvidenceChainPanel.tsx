@@ -105,7 +105,7 @@ export default function EvidenceChainPanel({ data, citeTitleMap, citeUrlMap, cit
                           <p className="mb-1 text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">Source Groundings</p>
                           <div className="space-y-1">
                             {linkedGroundings.map((g, gi) => (
-                              <div key={gi} className="flex items-start gap-2 rounded bg-[var(--surface)] px-2 py-1.5">
+                              <div key={`${g.chunk_id}-${g.source_id}-${gi}`} className="flex items-start gap-2 rounded bg-[var(--surface)] px-2 py-1.5">
                                 <CiteBadge sourceId={g.source_id} title={citeTitleMap[g.source_id]} url={citeUrlMap[g.source_id]} />
                                 <div className="min-w-0 flex-1">
                                   {g.span_text && (
