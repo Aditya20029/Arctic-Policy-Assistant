@@ -16,11 +16,7 @@ from typing import Any
 
 from langfuse.openai import AsyncOpenAI
 
-from app.config import (
-    OPENAI_API_KEY,
-    CB_FAILURE_THRESHOLD as _CB_THRESHOLD,
-    CB_RESET_TIMEOUT_S as _CB_COOLDOWN_S,
-)
+from app.config import OPENAI_API_KEY
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +28,7 @@ _client_lock = threading.Lock()
 # ── Circuit breaker for LLM failures ──
 # After N consecutive failures, short-circuit new calls for a cooldown period
 # to avoid hammering a degraded API and burning timeout budget.
+from app.config import CB_FAILURE_THRESHOLD as _CB_THRESHOLD, CB_RESET_TIMEOUT_S as _CB_COOLDOWN_S
 
 
 @dataclass
@@ -161,6 +158,10 @@ async def llm_call_with_retry(
             f"Waiting {_CB_COOLDOWN_S}s cooldown before retrying."
         )
 
+    # The circuit breaker should count each *call* (a full exhausted retry
+    # chain) as one failure, not each attempt — otherwise three retried
+    # timeouts on one call eat three slots of a five-failure budget and
+    # trip the breaker almost instantly.
     last_exc = None
     for attempt in range(max_retries + 1):
         try:
@@ -175,8 +176,8 @@ async def llm_call_with_retry(
                 attempt + 1,
                 max_retries + 1,
             )
-            _cb_record_failure(scope_key)
             if attempt >= max_retries:
+                _cb_record_failure(scope_key)
                 raise
             delay = base_delay * (2**attempt) + random.uniform(0, 0.5)
             await asyncio.sleep(delay)
@@ -195,9 +196,14 @@ async def llm_call_with_retry(
             elif "overloaded" in str(exc).lower() or "rate" in str(exc).lower():
                 retryable = True
 
-            if retryable:
+            if not retryable:
+                # Auth errors, validation errors, etc. — raise immediately
+                # without polluting the circuit breaker: a 401 doesn't mean
+                # the upstream API is degraded, and tripping the breaker
+                # would mask the fact that the fix is a credential update.
+                raise
+            if attempt >= max_retries:
                 _cb_record_failure(scope_key)
-            if not retryable or attempt >= max_retries:
                 raise
 
             # Exponential backoff with jitter

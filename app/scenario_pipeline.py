@@ -108,6 +108,12 @@ logger = logging.getLogger(__name__)
 # ── Per-session file logging ──
 _current_run_id: contextvars.ContextVar[str] = contextvars.ContextVar("_current_run_id", default="")
 _LOG_DIR = os.environ.get("LOG_DIR", "logs")
+# How many days of per-session logs to keep. Without this, logs/ grows
+# without bound — a single day can easily produce hundreds of multi-MB
+# session files, and disk pressure kills the FastAPI process.
+_LOG_RETENTION_DAYS = int(os.environ.get("LOG_RETENTION_DAYS", "14"))
+_LAST_LOG_PRUNE: float = 0.0
+_LOG_PRUNE_INTERVAL_S = 3600.0  # at most once per hour
 
 
 class _RunFileFilter(logging.Filter):
@@ -121,13 +127,51 @@ class _RunFileFilter(logging.Filter):
         return _current_run_id.get("") == self._target
 
 
+def _prune_old_log_dirs(retention_days: int = _LOG_RETENTION_DAYS) -> None:
+    """Delete logs/YYYY-MM-DD directories older than retention_days.
+
+    Called opportunistically at log setup. Writes silently succeed on any
+    error — a failed prune should never break a running pipeline.
+    """
+    global _LAST_LOG_PRUNE
+    now = time.time()
+    if now - _LAST_LOG_PRUNE < _LOG_PRUNE_INTERVAL_S:
+        return
+    _LAST_LOG_PRUNE = now
+    try:
+        if not os.path.isdir(_LOG_DIR):
+            return
+        cutoff = now - (retention_days * 86400)
+        for entry in os.listdir(_LOG_DIR):
+            # Only prune dated subdirectories to avoid nuking unrelated files.
+            if not re.match(r"^\d{4}-\d{2}-\d{2}$", entry):
+                continue
+            full = os.path.join(_LOG_DIR, entry)
+            try:
+                if os.path.isdir(full) and os.path.getmtime(full) < cutoff:
+                    import shutil
+
+                    shutil.rmtree(full, ignore_errors=True)
+            except OSError:
+                continue
+    except Exception:
+        pass
+
+
 def _setup_session_log(run_id: str) -> logging.FileHandler | None:
     """Create a per-session log file under logs/{date}/session_{run_id}.log."""
     try:
+        _prune_old_log_dirs()
         date_dir = os.path.join(_LOG_DIR, time.strftime("%Y-%m-%d"))
         os.makedirs(date_dir, exist_ok=True)
         path = os.path.join(date_dir, f"session_{run_id}.log")
-        handler = logging.FileHandler(path, encoding="utf-8")
+        # RotatingFileHandler caps a single session's log at 10 MB across
+        # 3 backups so a runaway pipeline can't fill disk by itself.
+        from logging.handlers import RotatingFileHandler
+
+        handler = RotatingFileHandler(
+            path, maxBytes=10 * 1024 * 1024, backupCount=3, encoding="utf-8"
+        )
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
         handler.addFilter(_RunFileFilter(run_id))
         logging.getLogger().addHandler(handler)
@@ -918,6 +962,62 @@ async def run_scenario_pipeline(
     is_generic_scenario: bool = False,
     country_inference_reasoning: str = "",
 ) -> dict:
+    """Wrapper that guarantees session-log teardown even on exceptions.
+
+    Previously, the pipeline set up per-session logging + a ContextVar at
+    the start of its ~2500-line body and tore them down at the end — but
+    only on the happy path. Any exception mid-pipeline leaked the file
+    handler and left the ContextVar token unreset, which cross-polluted
+    logs across subsequent jobs on reused event-loop threads.
+    """
+    _run_id_token = _current_run_id.set(run_id)
+    _session_handler = _setup_session_log(run_id)
+    try:
+        return await _run_scenario_pipeline_impl(
+            scenario_text=scenario_text,
+            scenario_summary=scenario_summary,
+            actions=actions,
+            countries=countries,
+            use_web=use_web,
+            include_evidence=include_evidence,
+            run_id=run_id,
+            parser_reasoning=parser_reasoning,
+            parse_ms=parse_ms,
+            endpoint_name=endpoint_name,
+            risk_profile=risk_profile,
+            progress_callback=progress_callback,
+            cancel_check=cancel_check,
+            resume_checkpoint=resume_checkpoint,
+            is_generic_scenario=is_generic_scenario,
+            country_inference_reasoning=country_inference_reasoning,
+        )
+    finally:
+        _teardown_session_log(_session_handler)
+        try:
+            _current_run_id.reset(_run_id_token)
+        except ValueError:
+            # Token was already reset (e.g. impl path cleaned up early); ignore.
+            pass
+
+
+async def _run_scenario_pipeline_impl(
+    scenario_text: str,
+    scenario_summary: str,
+    actions: list[dict],
+    countries: list[str],
+    use_web: bool,
+    include_evidence: bool,
+    run_id: str,
+    parser_reasoning: list | None = None,
+    parse_ms: int = 0,
+    endpoint_name: str = "scenario",
+    risk_profile: str = "balanced",
+    progress_callback=None,
+    cancel_check=None,
+    resume_checkpoint: dict | None = None,
+    is_generic_scenario: bool = False,
+    country_inference_reasoning: str = "",
+) -> dict:
     """Run the full scenario evaluation pipeline: retrieve → rerank → eval → compose → risk.
 
     This is the shared pipeline used by both /scenario/analyze and /scenario/confirm.
@@ -962,13 +1062,12 @@ async def run_scenario_pipeline(
 
     logger = _RunLogger(logging.getLogger(__name__), extra={"run_id": run_id})
 
-    # ── Per-session file logging: logs/{date}/session_{run_id}.log ──
-    _run_id_token = _current_run_id.set(run_id)
-    _session_handler = _setup_session_log(run_id)
-
+    # Per-session file logging + ContextVar are set up in the outer
+    # run_scenario_pipeline wrapper (which guarantees teardown in a
+    # finally block, even on exceptions). Kept as a no-op here so the
+    # rest of the function body remains untouched.
     def _cleanup_session_log():
-        _teardown_session_log(_session_handler)
-        _current_run_id.reset(_run_id_token)
+        return None
 
     logger.info("Pipeline started (countries=%s, actions=%d)", countries, len(actions))
 
@@ -1219,8 +1318,15 @@ async def run_scenario_pipeline(
             timeout=RERANKER_TIMEOUT_S,
         )
         reranker_reasoning = pack.diagnostics.get("reranker_reasoning", [])
-    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError):
+    except (asyncio.TimeoutError, RuntimeError, OSError, ConnectionError) as _rr_exc:
         logger.exception("  ├ Reranker failed/timed out — using original order")
+        # Downstream consumers read pack.diagnostics["reranker_reasoning"]
+        # unconditionally; make sure the key exists on the failure path so
+        # we don't turn a reranker timeout into a KeyError later.
+        pack.diagnostics.setdefault("reranker_reasoning", [])
+        pack.diagnostics["reranker_failed"] = True
+        pack.diagnostics["reranker_failure_reason"] = type(_rr_exc).__name__
+        reranker_reasoning = []
 
     # Collect conflict sniff result (launched in parallel with reranker)
     if conflict_sniff_task:

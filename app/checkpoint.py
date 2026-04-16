@@ -138,11 +138,41 @@ def save_checkpoint(
     )
 
 
+def _validate_checkpoint_shape(stage: str, stage_data: dict | None) -> bool:
+    """Return True only if stage_data has the structure the resume path expects.
+
+    A partially-written checkpoint (stage marker recorded but assessments
+    list missing/empty/wrong type) would otherwise cause the pipeline to
+    skip the evaluate stage and render a report from no evidence. We'd
+    rather re-run the stage than silently emit an empty report.
+    """
+    if stage_data is None:
+        return True  # stage didn't need to persist typed data — allowed
+    if not isinstance(stage_data, dict):
+        return False
+    if stage_gte(stage, "evaluated"):
+        assessments = stage_data.get("assessments")
+        if not isinstance(assessments, list) or not assessments:
+            return False
+        for a in assessments:
+            if not isinstance(a, dict):
+                return False
+            # Every assessment MUST carry at least a verdict string; the
+            # resume path dereferences a["verdict"] without a fallback.
+            if not isinstance(a.get("verdict"), str):
+                return False
+    return True
+
+
 def load_checkpoint(run_id: str) -> dict | None:
     """Load the latest checkpoint for a run.  Returns None if not found.
 
     Returns ``{"run_id", "stage", "state", "stage_data", "updated_at"}``.
     ``stage_data`` is the typed output dict if saved, else None.
+
+    Returns None (no resume) if the stored JSON is corrupted OR if the
+    checkpoint shape doesn't satisfy the resume-path invariants for the
+    recorded stage.
     """
     with _ckpt_lock:
         conn = _get_conn()
@@ -163,9 +193,17 @@ def load_checkpoint(run_id: str) -> dict | None:
             stage_data = json.loads(row[2])
         except (json.JSONDecodeError, TypeError) as e:
             logger.warning("checkpoint: corrupted stage_data for run=%s: %s", run_id, e)
+    stage = row[0]
+    if not _validate_checkpoint_shape(stage, stage_data):
+        logger.warning(
+            "checkpoint: rejecting partial checkpoint for run=%s stage=%s (missing/empty typed data)",
+            run_id,
+            stage,
+        )
+        return None
     return {
         "run_id": run_id,
-        "stage": row[0],
+        "stage": stage,
         "state": state,
         "stage_data": stage_data,
         "updated_at": row[3],
