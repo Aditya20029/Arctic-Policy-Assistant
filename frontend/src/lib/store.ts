@@ -181,28 +181,64 @@ export const useAppStore = create<AppState>((set, get) => ({
     };
     const updated = [entry, ...get().history].slice(0, MAX_HISTORY);
     set({ history: updated });
-    // Persist index to localStorage (strip full data to cap size)
-    try {
-      const stripped = updated.map(({ data: _d, ...rest }) => rest);
-      localStorage.setItem("arctic_history", JSON.stringify(stripped));
-    } catch { /* quota exceeded — non-fatal */ }
-    // Persist full result under per-entry key
-    try {
-      localStorage.setItem(`arctic_run_${entry.id}`, JSON.stringify(data));
-    } catch { /* quota exceeded — non-fatal */ }
-    // Prune old per-entry keys beyond MAX_CACHED_FULL
-    try {
-      const idsToKeep = new Set(updated.slice(0, MAX_CACHED_FULL).map((e) => e.id));
-      const toRemove: string[] = [];
+
+    // Quota-aware persistence helper. localStorage caps at ~5-10 MB and
+    // ScenarioResult payloads can run hundreds of KB each — silent quota
+    // failures used to lose history entries with no diagnostic. Now: on
+    // QuotaExceededError, drop the oldest per-entry caches and retry once.
+    const isQuotaErr = (e: unknown): boolean => {
+      if (!(e instanceof Error)) return false;
+      // Different browsers spell this differently; the legacy code is 22
+      const name = e.name;
+      return name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED";
+    };
+    const dropOldestCached = (keepIds: Set<string>): number => {
+      const candidates: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (key?.startsWith("arctic_run_")) {
-          const rid = key.slice(11);
-          if (!idsToKeep.has(rid)) toRemove.push(key);
+        if (key?.startsWith("arctic_run_") && !keepIds.has(key.slice(11))) {
+          candidates.push(key);
         }
       }
-      toRemove.forEach((k) => localStorage.removeItem(k));
-    } catch { /* non-fatal */ }
+      candidates.forEach((k) => localStorage.removeItem(k));
+      return candidates.length;
+    };
+    const trySetItem = (key: string, value: string, keepIds: Set<string>) => {
+      try {
+        localStorage.setItem(key, value);
+      } catch (e) {
+        if (!isQuotaErr(e)) {
+          console.warn(`localStorage write failed for ${key}:`, e);
+          return;
+        }
+        const evicted = dropOldestCached(keepIds);
+        try {
+          localStorage.setItem(key, value);
+        } catch (e2) {
+          console.warn(
+            `localStorage quota still exceeded after evicting ${evicted} entry(ies); ` +
+              `dropping ${key} from persistence.`,
+            e2,
+          );
+        }
+      }
+    };
+
+    const idsToKeep = new Set(updated.slice(0, MAX_CACHED_FULL).map((e) => e.id));
+    // Always include the new entry's id in the keep-set for both writes
+    idsToKeep.add(entry.id);
+
+    const stripped = updated.map(({ data: _d, ...rest }) => rest);
+    trySetItem("arctic_history", JSON.stringify(stripped), idsToKeep);
+    trySetItem(`arctic_run_${entry.id}`, JSON.stringify(data), idsToKeep);
+
+    // Prune old per-entry keys beyond MAX_CACHED_FULL (steady-state cleanup,
+    // separate from the quota-driven eviction above)
+    try {
+      dropOldestCached(idsToKeep);
+    } catch (e) {
+      console.warn("history cleanup failed:", e);
+    }
   },
 
   deleteHistoryEntry: (id) => {
