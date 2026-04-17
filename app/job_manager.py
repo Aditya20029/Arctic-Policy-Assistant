@@ -315,7 +315,9 @@ def _save_stage_result(job_id: str, stage_name: str, result: dict) -> None:
     }
 
     serialized = json.dumps(envelope, default=str)
-    if len(serialized.encode()) > _MAX_STAGE_RESULT_BYTES:
+    original_bytes = len(serialized.encode())
+    truncated_event_payload: str | None = None
+    if original_bytes > _MAX_STAGE_RESULT_BYTES:
         # Truncate: keep only IDs and summary, drop large payloads
         truncated = {
             "schema_version": 1,
@@ -327,16 +329,23 @@ def _save_stage_result(job_id: str, stage_name: str, result: dict) -> None:
             "truncated": True,
         }
         serialized = json.dumps(truncated, default=str)
-        _append_event(
+        # Defer the audit event until the UPDATE has been committed below —
+        # otherwise a failed commit leaves an orphan truncation row in
+        # job_events with no corresponding stored stage data.
+        truncated_event_payload = json.dumps(
+            {
+                "stage": stage_name,
+                "original_bytes": original_bytes,
+                "stored_bytes": len(serialized.encode()),
+            }
+        )
+        log.warning(
+            "job %s stage %s truncated %d -> %d bytes (over %d cap)",
             job_id,
-            "stage_output_truncated",
-            json.dumps(
-                {
-                    "stage": stage_name,
-                    "original_bytes": len(json.dumps(envelope, default=str).encode()),
-                    "stored_bytes": len(serialized.encode()),
-                }
-            ),
+            stage_name,
+            original_bytes,
+            len(serialized.encode()),
+            _MAX_STAGE_RESULT_BYTES,
         )
 
     con = _get_ops_con()
@@ -356,6 +365,10 @@ def _save_stage_result(job_id: str, stage_name: str, result: dict) -> None:
         (json.dumps(existing, default=str), time.time(), job_id),
     )
     con.commit()
+
+    # Audit-trail the truncation now that the stored data is durable
+    if truncated_event_payload is not None:
+        _append_event(job_id, "stage_output_truncated", truncated_event_payload)
 
 
 def _get_stage_results(job_id: str) -> dict:
