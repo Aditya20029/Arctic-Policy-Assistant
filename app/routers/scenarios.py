@@ -237,8 +237,19 @@ async def scenario_parse(req: ScenarioParseRequest):
         if norm and norm in VALID_COUNTRIES and norm not in countries:
             countries.append(norm)
 
+    # When normalization yields no usable countries, fall back to the canonical
+    # Arctic trio so the pipeline can still produce a report — but log a warning
+    # AND surface the fallback in the response so the caller can prompt the user
+    # to correct the input instead of silently analysing the wrong jurisdiction.
+    countries_fallback_applied = False
     if not countries:
+        logger.warning(
+            "Country normalization yielded no matches from raw=%r — "
+            "falling back to default Arctic trio. User input may be misclassified.",
+            raw_countries,
+        )
         countries = ["US", "Russia", "Norway"]
+        countries_fallback_applied = True
 
     parse_ms = round((time.time() - t_start) * 1000)
     logger.info(
@@ -274,6 +285,7 @@ async def scenario_parse(req: ScenarioParseRequest):
         "available_countries": sorted(VALID_COUNTRIES),
         "is_generic_scenario": _is_generic,
         "country_inference_reasoning": _inference_reasoning if _is_generic else "",
+        "countries_fallback_applied": countries_fallback_applied,
         "parse_ms": parse_ms,
         "cost": cost.summary(),
     }
@@ -520,6 +532,11 @@ async def scenario_analyze(req: ScenarioRequest):
     )
 
     if not countries:
+        logger.warning(
+            "Chat country extraction yielded no matches from raw=%r — "
+            "falling back to default Arctic trio.",
+            raw_countries,
+        )
         countries = ["US", "Russia", "Norway"]
 
     _use_web = req.use_web if WEB_RETRIEVAL_ENABLED else False
