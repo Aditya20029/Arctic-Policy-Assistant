@@ -122,14 +122,26 @@ Given a scenario description, extract:
 5. If generic: your reasoning for which real Arctic countries best fit the scenario
 
 COUNTRY IDENTIFICATION RULES:
-- Include ONLY countries that are direct actors, targets, or whose specific policies are at stake.
-- Do NOT include countries merely because they are Arctic states or have general interests.
-- If the scenario uses generic terms like "Coastal State A", "a NATO country", "an Arctic nation", or "two coastal states":
+- Include ONLY countries the scenario EXPLICITLY names as actors, targets, or whose
+  specific policies are directly invoked. The user's named set is the ceiling, not
+  a starting point.
+- Do NOT add "fellow Arctic states", "regional stakeholders", or "tangentially
+  involved" countries. If the scenario names China and Russia along the Northern
+  Sea Route, return ONLY ["China", "Russia"] — do NOT add Canada, Norway, US,
+  Denmark, etc. just because they are Arctic Council members or have general
+  Arctic interests. Adding extras is the most common failure mode and silently
+  pulls irrelevant jurisdictional analysis into the report.
+- If the scenario uses generic terms like "Coastal State A", "a NATO country",
+  "an Arctic nation", or "two coastal states":
   - Set is_generic_scenario to true
-  - Identify the most likely REAL Arctic countries based on context clues (location, legal instruments, historical disputes, geographic features)
-  - Explain your reasoning in country_inference_reasoning (e.g., "Continental shelf overlap in Arctic seabed most likely refers to Russia and Norway/Denmark/Canada based on known CLCS submission overlaps")
+  - Identify the most likely REAL Arctic countries based on context clues
+    (location, legal instruments, historical disputes, geographic features)
+  - Explain your reasoning in country_inference_reasoning (e.g., "Lomonosov Ridge
+    CLCS overlap most likely refers to Russia and Denmark, the two states with
+    overlapping submissions in that area")
   - Still list the inferred countries in countries_involved
-- If the scenario names specific countries, set is_generic_scenario to false and leave country_inference_reasoning empty.
+- If the scenario names specific countries, set is_generic_scenario to false,
+  leave country_inference_reasoning empty, and DO NOT augment the named set.
 Return JSON matching the schema.""".strip()
 
 # ── Valid domains (must match PARSER_SCHEMA enum) ───────────────────────────
@@ -163,6 +175,7 @@ WarningCode = Literal[
     "country_unrecognized_dropped",  # soft: unknown country name removed
     "country_long_string_extracted",  # soft: extracted country from long string
     "countries_defaulted",  # soft: no valid countries → used defaults
+    "country_bleed_through_dropped",  # soft: LLM added country not in scenario text
     "action_empty_actor_dropped",  # hard: action missing actor, removed
     "action_empty_action_dropped",  # hard: action missing action field, removed
     "action_unknown_domain_defaulted",  # soft: unknown domain → "military"
@@ -172,6 +185,32 @@ WarningCode = Literal[
     "actions_not_list",  # hard: actions field not a list
     "countries_not_list",  # hard: countries field not a list
 ]
+
+
+def _explicitly_named_countries(scenario_text: str, actions: list[dict]) -> set[str]:
+    """Return countries actually present in scenario_text or action fields.
+
+    Reuses the regex + normalization from app.analysis.query_intent so we only
+    have one definition of "what counts as an explicit mention". Used to
+    suppress LLM bleed-through (e.g., adding Canada to a PRC+Russia NSR
+    scenario because the parser was primed by general Arctic context).
+    """
+    from app.analysis.query_intent import _COUNTRY_NAMES, _COUNTRY_NORMALIZATION
+
+    found: set[str] = set()
+
+    def _scan(text: str) -> None:
+        for m in _COUNTRY_NAMES.findall(text or ""):
+            canonical = _COUNTRY_NORMALIZATION.get(m.lower(), m)
+            norm = normalize_country(canonical) or canonical
+            if norm in VALID_COUNTRIES:
+                found.add(norm)
+
+    _scan(scenario_text)
+    for a in actions or []:
+        for field in ("actor", "target", "location"):
+            _scan(a.get(field, "") if isinstance(a, dict) else "")
+    return found
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,11 +295,47 @@ def validate_parse_output(
         elif norm is None:
             warnings.append(ParseWarning("country_unrecognized_dropped", f"'{key}'"))
 
+    defaulted = False
     if not countries:
         countries = list(DEFAULT_COUNTRIES)
+        defaulted = True
         warnings.append(
             ParseWarning("countries_defaulted", "no valid countries parsed")
         )
+
+    # Bleed-through filter: when the scenario explicitly names countries (i.e.
+    # is_generic_scenario is False), the LLM occasionally adds tangentially-
+    # related Arctic states ("fellow stakeholders") that the user never asked
+    # about. Drop any LLM-suggested country that is not literally present in
+    # the scenario text or action fields. Skip when:
+    #   - the scenario is generic (inferred countries are intentional), or
+    #   - we just fell back to DEFAULT_COUNTRIES (those are a safety net, not
+    #     LLM-suggested countries to validate against the text).
+    is_generic = bool(parsed.get("is_generic_scenario"))
+    if not is_generic and not defaulted and countries:
+        explicit = _explicitly_named_countries(
+            scenario_text,
+            parsed.get("actions", []) if isinstance(parsed.get("actions"), list) else [],
+        )
+        if explicit:  # only filter when we have something to filter against
+            kept: list[str] = []
+            dropped: list[str] = []
+            for c in countries:
+                if c in explicit:
+                    kept.append(c)
+                else:
+                    dropped.append(c)
+            # Don't filter down to empty — if the LLM somehow returned only
+            # countries that aren't in the text, trust the LLM rather than
+            # producing a country-less result.
+            if kept and dropped:
+                warnings.append(
+                    ParseWarning(
+                        "country_bleed_through_dropped",
+                        f"dropped {dropped} not named in scenario; kept {kept}",
+                    )
+                )
+                countries = kept
 
     parsed["countries_involved"] = countries
 

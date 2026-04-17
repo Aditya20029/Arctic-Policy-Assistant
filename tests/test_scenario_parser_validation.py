@@ -49,7 +49,13 @@ def _make_parsed(
     }
 
 
-SCENARIO_TEXT = "Russia deploys naval forces to the Northern Sea Route near Norway."
+# SCENARIO_TEXT mentions Russia, Norway, and the US so the bleed-through
+# filter (which drops LLM-returned countries not literally named in the
+# scenario) doesn't strip countries the validation tests expect to survive.
+SCENARIO_TEXT = (
+    "Russia deploys naval forces to the Northern Sea Route near Norway. "
+    "The US monitors the activity."
+)
 
 
 # ── Country validation ──────────────────────────────────────────────────────
@@ -108,6 +114,55 @@ class TestCountryValidation:
         result, warnings = validate_parse_output(parsed, SCENARIO_TEXT)
         assert result["countries_involved"] == DEFAULT_COUNTRIES
         assert "countries_not_list" in _codes(warnings)
+
+    def test_bleed_through_drops_unmentioned_countries(self):
+        """LLM adding 'fellow Arctic states' not in the scenario text gets dropped.
+
+        Regression guard for the PRC+Russia NSR scenario where the parser
+        returned Canada/Norway/US in countries_involved even though the user
+        only mentioned PRC and Russia.
+        """
+        scenario = (
+            "The PRC and Russia agree to BRI projects in the Russian Arctic and "
+            "joint coast guard activities along the Northern Sea Route."
+        )
+        parsed = {
+            "scenario_summary": scenario,
+            "actions": [
+                {
+                    "actor": "China",
+                    "action": "commits to BRI projects",
+                    "target": "Russia",
+                    "domain": "economic",
+                    "location": "Russian Arctic",
+                    "instrument": "",
+                    "timeframe": "",
+                }
+            ],
+            "countries_involved": ["China", "Russia", "Canada", "Norway", "US"],
+            "is_generic_scenario": False,
+        }
+        result, warnings = validate_parse_output(parsed, scenario)
+        assert result["countries_involved"] == ["China", "Russia"]
+        assert "country_bleed_through_dropped" in _codes(warnings)
+
+    def test_bleed_through_filter_skipped_for_generic_scenarios(self):
+        """Generic scenarios deliberately infer countries — filter must not fire."""
+        scenario = (
+            "Two coastal states dispute continental shelf overlap in the Arctic seabed."
+        )
+        parsed = {
+            "scenario_summary": scenario,
+            "actions": [],
+            "countries_involved": ["Russia", "Denmark"],
+            "is_generic_scenario": True,
+            "country_inference_reasoning": (
+                "Lomonosov Ridge CLCS overlap most likely refers to Russia and Denmark"
+            ),
+        }
+        result, warnings = validate_parse_output(parsed, scenario)
+        assert result["countries_involved"] == ["Russia", "Denmark"]
+        assert "country_bleed_through_dropped" not in _codes(warnings)
 
 
 # ── Action validation ───────────────────────────────────────────────────────
