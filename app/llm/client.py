@@ -284,14 +284,20 @@ def extract_reasoning(resp: object) -> list[str]:
 
 
 def record_usage(resp: object, model: str) -> None:
-    """Extract usage from an OpenAI response and record it in the cost tracker."""
-    try:
-        from app.llm.cost_tracker import get_tracker
+    """Extract usage from an OpenAI response and record it in the cost tracker.
 
+    BudgetExceededError is intentionally NOT caught here — it must propagate
+    so the caller stops issuing new LLM calls inside the same context.
+    """
+    from app.llm.cost_tracker import get_tracker, BudgetExceededError
+
+    try:
         usage = getattr(resp, "usage", None)
         if usage:
             inp = getattr(usage, "input_tokens", 0) or 0
             out = getattr(usage, "output_tokens", 0) or 0
             get_tracker().record(model, inp, out)
+    except BudgetExceededError:
+        raise
     except (ImportError, AttributeError, TypeError, ValueError) as e:
         log.warning("Failed to record usage for model=%s: %s", model, e)

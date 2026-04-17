@@ -46,8 +46,16 @@ EVAL_CONCURRENCY = _safe_int("EVAL_CONCURRENCY", "8")
 EVAL_BATCH_SIZE = _safe_int("EVAL_BATCH_SIZE", "4")
 CLAIM_AUDIT_TIMEOUT_S = _safe_float("CLAIM_AUDIT_TIMEOUT_S", "120.0")
 
-# Cost alerting
+# Cost alerting (warning only — does not stop requests)
 DAILY_COST_ALERT_USD = _safe_float("DAILY_COST_ALERT_USD", "10.0")
+
+# Cost ENFORCEMENT (hard caps — raise BudgetExceededError when crossed).
+# 0 disables the cap; opt-in by setting the env var in production.
+# REQUEST_COST_LIMIT_USD bounds spend within a single scenario/chat request,
+# so a runaway prompt can't drain the day's budget on its own.
+# DAILY_COST_LIMIT_USD bounds total spend across all requests in one UTC day.
+REQUEST_COST_LIMIT_USD = _safe_float("REQUEST_COST_LIMIT_USD", "0.0")
+DAILY_COST_LIMIT_USD = _safe_float("DAILY_COST_LIMIT_USD", "0.0")
 
 # Evidence-first claim composition
 EVIDENCE_FIRST_ENABLED = os.getenv("EVIDENCE_FIRST_ENABLED", "true").lower() in (

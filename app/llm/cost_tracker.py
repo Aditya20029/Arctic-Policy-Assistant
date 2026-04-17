@@ -24,6 +24,23 @@ from app.metrics import (
 
 _cost_log = logging.getLogger(__name__)
 
+
+class BudgetExceededError(RuntimeError):
+    """Raised when a per-request or daily LLM-cost cap is breached.
+
+    Surfaces as an upstream error so callers can stop issuing new LLM calls
+    in the same scenario / chat instead of silently burning through the
+    monthly budget on a runaway prompt.
+    """
+
+    def __init__(self, scope: str, spent: float, limit: float):
+        super().__init__(
+            f"LLM budget exceeded ({scope}): spent ${spent:.4f} >= limit ${limit:.4f}"
+        )
+        self.scope = scope
+        self.spent = spent
+        self.limit = limit
+
 # ── Daily cost accumulator (process-wide, thread-safe) ──
 # Tracks cumulative spend for the current UTC day to enable threshold alerting.
 _daily_lock = threading.Lock()
@@ -33,10 +50,14 @@ _daily_threshold_fired: bool = False  # only fire once per day
 
 
 def _record_daily_cost(cost: float, model: str) -> None:
-    """Add cost to today's running total. Fire alert if threshold exceeded."""
+    """Add cost to today's running total. Fire alert if threshold exceeded.
+
+    Raises BudgetExceededError if DAILY_COST_LIMIT_USD is set and crossed.
+    The cost is still recorded before raising so metrics stay accurate.
+    """
     global _daily_cost_usd, _daily_date, _daily_threshold_fired
 
-    from app.config import DAILY_COST_ALERT_USD
+    from app.config import DAILY_COST_ALERT_USD, DAILY_COST_LIMIT_USD
 
     today = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
 
@@ -49,10 +70,11 @@ def _record_daily_cost(cost: float, model: str) -> None:
 
         _daily_cost_usd += cost
         LLM_DAILY_COST_USD.set(_daily_cost_usd)
+        snapshot = _daily_cost_usd
 
         if (
             DAILY_COST_ALERT_USD > 0
-            and _daily_cost_usd >= DAILY_COST_ALERT_USD
+            and snapshot >= DAILY_COST_ALERT_USD
             and not _daily_threshold_fired
         ):
             _daily_threshold_fired = True
@@ -60,10 +82,15 @@ def _record_daily_cost(cost: float, model: str) -> None:
             _cost_log.warning(
                 "COST ALERT: Daily LLM spend $%.4f has exceeded threshold $%.2f "
                 "(model=%s triggered the crossing)",
-                _daily_cost_usd,
+                snapshot,
                 DAILY_COST_ALERT_USD,
                 model,
             )
+
+    # Hard daily cap — raise OUTSIDE the lock so the exception doesn't
+    # trap the global lock and deadlock retries.
+    if DAILY_COST_LIMIT_USD > 0 and snapshot >= DAILY_COST_LIMIT_USD:
+        raise BudgetExceededError("daily", snapshot, DAILY_COST_LIMIT_USD)
 
 
 def get_daily_cost() -> float:
@@ -130,8 +157,19 @@ class CostTracker:
         LLM_TOKENS_TOTAL.labels(model=model, direction="output").inc(output_tokens)
         LLM_COST_USD_TOTAL.labels(model=model).inc(cost)
 
-        # Daily cost accumulation + threshold alerting
+        # Daily cost accumulation + threshold alerting (may raise on daily cap)
         _record_daily_cost(cost, model)
+
+        # Per-request hard cap — checked after the call is recorded so the
+        # tracker reflects the true spend even when we abort. Subsequent
+        # calls inside this scenario / chat will trip the same check and
+        # fail fast instead of compounding the overrun.
+        from app.config import REQUEST_COST_LIMIT_USD
+
+        if REQUEST_COST_LIMIT_USD > 0 and self._total_cost >= REQUEST_COST_LIMIT_USD:
+            raise BudgetExceededError(
+                "request", self._total_cost, REQUEST_COST_LIMIT_USD
+            )
 
     def summary(self) -> dict:
         return {
