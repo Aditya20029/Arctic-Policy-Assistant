@@ -102,6 +102,17 @@ def get_daily_cost() -> float:
         return _daily_cost_usd
 
 
+# Conservative default pricing for unrecognised models — sized to err high
+# (gpt-4o-class) so an unknown model doesn't silently undercount spend below
+# the hard caps in REQUEST_COST_LIMIT_USD / DAILY_COST_LIMIT_USD.
+_DEFAULT_UNKNOWN_PRICING = (2.50, 10.00)
+
+# Track which unknown models we've already warned about so the log doesn't
+# fill with the same message every call. Module-global is fine — pricing
+# coverage is process-wide.
+_unknown_models_warned: set[str] = set()
+
+
 # Pricing per million tokens (input, output)
 _PRICING = {
     # Active models for this project
@@ -134,10 +145,17 @@ class CostTracker:
         self, model: str, input_tokens: int, output_tokens: int, stage: str = ""
     ):
         if model not in _PRICING:
-            _cost_log.warning(
-                "Unknown model '%s' for cost tracking, using default pricing", model
-            )
-        in_price, out_price = _PRICING.get(model, (1.0, 4.0))
+            if model not in _unknown_models_warned:
+                _unknown_models_warned.add(model)
+                _cost_log.warning(
+                    "Unknown model %r for cost tracking — applying conservative "
+                    "default pricing $%.2f/$%.2f per million tokens. Add it to "
+                    "_PRICING in cost_tracker.py for accurate accounting.",
+                    model,
+                    _DEFAULT_UNKNOWN_PRICING[0],
+                    _DEFAULT_UNKNOWN_PRICING[1],
+                )
+        in_price, out_price = _PRICING.get(model, _DEFAULT_UNKNOWN_PRICING)
         cost = (input_tokens * in_price + output_tokens * out_price) / 1_000_000
         self._total_input_tokens += input_tokens
         self._total_output_tokens += output_tokens
