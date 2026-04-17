@@ -123,8 +123,15 @@ async def _cohere_rerank(
 
         except Exception as exc:
             last_exc = exc
-            # Only retry 429 (rate limit) — fail fast on other errors
-            status = getattr(exc, "status_code", None)
+            # Only retry 429 (rate limit) — fail fast on other errors. Cohere
+            # SDK shapes vary: status_code on the exc itself, on a nested
+            # .response attribute, or under .status. Check all known paths
+            # so a rate-limit doesn't quietly fall through to a hard failure.
+            status = (
+                getattr(exc, "status_code", None)
+                or getattr(getattr(exc, "response", None), "status_code", None)
+                or getattr(exc, "status", None)
+            )
             if status == 429 and attempt < 2:
                 delay = (2**attempt) + random.uniform(0, 0.5)
                 log.warning(
