@@ -11,8 +11,49 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import os
+import subprocess
 
 REQUEST_SIG_VERSION = 1
+
+
+def _detect_app_version() -> str:
+    """Best-effort short identifier for the running build.
+
+    Order of preference:
+      1. APP_VERSION env var (explicit override for containers / CI).
+      2. Short git SHA of the working tree (catches every commit).
+      3. "unversioned" sentinel (cache will not invalidate per-deploy).
+
+    Captured once at import time so the signature stays stable for the
+    lifetime of the process — the goal is "every deploy busts the cache",
+    not "every request recomputes git state".
+    """
+    env = os.getenv("APP_VERSION")
+    if env:
+        return env.strip()[:24]
+    try:
+        sha = (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                stderr=subprocess.DEVNULL,
+                timeout=2,
+                cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            )
+            .decode()
+            .strip()
+        )
+        if sha:
+            return sha
+    except (OSError, subprocess.SubprocessError):
+        logging.getLogger(__name__).debug(
+            "cache_keys: git SHA unavailable, falling back to 'unversioned'"
+        )
+    return "unversioned"
+
+
+APP_VERSION = _detect_app_version()
 
 
 def normalize_text(text: str) -> str:
@@ -49,6 +90,7 @@ def make_request_signature_dict(
     """
     return {
         "sig_v": REQUEST_SIG_VERSION,
+        "app_v": APP_VERSION,
         "text": normalize_text(scenario_text),
         "countries": canonicalize_countries(countries),
         "web": use_web,
