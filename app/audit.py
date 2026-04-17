@@ -6,6 +6,7 @@ import json
 import time
 import logging
 import os
+import sqlite3
 
 from app.config import OPS_DB_PATH
 from app.text_utils import sanitize_text, safe_truncate
@@ -155,22 +156,30 @@ def log_run(
     reasoning_trace: list[dict] | None = None,
     pipeline_run_id: str | None = None,
 ):
-    """Log a completed run to the audit_log table. Non-blocking, never raises."""
+    """Log a completed run to the audit_log table. Non-blocking, never raises.
+
+    Audit-log loss is a compliance signal, not a routine warning — failures
+    are reported at ERROR level. The connection's busy_timeout (set in
+    db_pool) handles transient lock contention; persistent OperationalError
+    means ops.db is unavailable and an operator should be paged.
+    """
     if not os.path.exists(OPS_DB_PATH):
         return
+
+    from app.db_pool import get_connection
+
+    # Serialize reasoning trace (cap at 50KB to avoid bloating ops.db)
+    reasoning_json: str | None = None
+    if reasoning_trace:
+        try:
+            reasoning_json = json.dumps(reasoning_trace, default=str)
+            if len(reasoning_json) > 50000:
+                reasoning_json = reasoning_json[:50000] + '..."truncated"]'
+        except (TypeError, ValueError) as exc:
+            log.debug("audit log: reasoning_trace serialization failed: %s", exc)
+            reasoning_json = None
+
     try:
-        from app.db_pool import get_connection
-
-        # Serialize reasoning trace (cap at 50KB to avoid bloating ops.db)
-        reasoning_json = None
-        if reasoning_trace:
-            try:
-                reasoning_json = json.dumps(reasoning_trace, default=str)
-                if len(reasoning_json) > 50000:
-                    reasoning_json = reasoning_json[:50000] + '..."truncated"]'
-            except Exception:
-                reasoning_json = None
-
         con = get_connection(OPS_DB_PATH)
         _ensure_audit_table(con)
         con.execute(
@@ -197,5 +206,19 @@ def log_run(
             ),
         )
         con.commit()
-    except Exception as e:
-        log.warning("audit log failed: %s", e)
+    except sqlite3.OperationalError as e:
+        # Lock contention or DB unavailable. busy_timeout already absorbed
+        # short waits, so this means ops.db is genuinely stuck.
+        log.error(
+            "audit log DROPPED — ops.db unavailable (endpoint=%s, status=%s): %s",
+            endpoint,
+            response_status,
+            e,
+        )
+    except (sqlite3.Error, OSError) as e:
+        log.error(
+            "audit log DROPPED — ops.db error (endpoint=%s, status=%s): %s",
+            endpoint,
+            response_status,
+            e,
+        )
