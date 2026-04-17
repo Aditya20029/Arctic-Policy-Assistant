@@ -1076,7 +1076,18 @@ def main():
     allow = _load_allowlist_domains()
     print(f"Allowlist: {len(allow)} domains")
 
-    con = sqlite3.connect(CURATED_DB_PATH)
+    # check_same_thread=False because the async pipeline below shares this
+    # connection across HTML/PDF worker tasks. busy_timeout absorbs WAL lock
+    # contention so concurrent writes wait instead of failing with
+    # SQLITE_BUSY mid-batch and rolling back partial commits.
+    con = sqlite3.connect(CURATED_DB_PATH, check_same_thread=False)
+    try:
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA busy_timeout=30000")
+        con.execute("PRAGMA synchronous=NORMAL")
+        con.execute("PRAGMA foreign_keys=ON")
+    except sqlite3.Error as e:
+        print(f"WARN: ingest PRAGMA setup failed: {e}")
 
     # Self-heal any accumulated FTS orphans from prior partial failures
     # before starting a new ingest run.
