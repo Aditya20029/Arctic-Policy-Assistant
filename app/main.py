@@ -921,15 +921,37 @@ async def _chat_inner(req: ChatRequest, t_start: float):
     if had_urls:
         draft["answer"] = answer_text
         logger.warning("  ├ Stripped fabricated URLs from LLM answer")
+    _orig_citations = list(draft.get("citations") or [])
     try:
         validate_citations(draft, pack)
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         logger.warning(f"  ├ Citation validation failed: {e}")
         draft["citations"] = [
-            c
-            for c in (draft.get("citations") or [])
-            if c in {s.source_id for s in pack.sources}
+            c for c in _orig_citations if c in {s.source_id for s in pack.sources}
         ]
+
+    # Hallucination signal: when the LLM cited many sources but most were not
+    # in the pack, the answer is grounded in fabricated IDs even if a couple
+    # survived filtering. Log it and downgrade an "ok" verdict so the user
+    # sees the weakened confidence rather than a confident answer built on
+    # mostly-invalid citations.
+    _orig_n = len(_orig_citations)
+    _kept_n = len(draft.get("citations") or [])
+    if _orig_n >= 3 and _kept_n < _orig_n:
+        _dropped = _orig_n - _kept_n
+        _drop_ratio = _dropped / _orig_n
+        if _drop_ratio > 0.20:
+            logger.warning(
+                "  ├ Citation hallucination: dropped %d/%d citations (%.0f%%)",
+                _dropped,
+                _orig_n,
+                _drop_ratio * 100,
+            )
+            if draft.get("status") == "ok":
+                draft["status"] = "insufficient_evidence"
+                logger.warning(
+                    "  ├ Downgraded status to insufficient_evidence (citation hallucination)"
+                )
 
     # Hard rule: status=ok requires at least one valid citation
     if draft.get("status") == "ok" and not draft.get("citations"):
