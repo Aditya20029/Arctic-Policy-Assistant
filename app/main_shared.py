@@ -45,6 +45,7 @@ _request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar(
 # ── Rate limiting state ──
 _rate_counters: dict[str, list[float]] = {}  # IP -> list of request timestamps
 _rate_lock = threading.Lock()  # Protects _rate_counters from concurrent access
+_rate_last_prune: list[float] = [0.0]  # mutable holder so middleware can update
 
 # ── Job manager singleton — used by scenario endpoints for backpressure/dedupe ──
 _job_manager = JobManager()

@@ -21,7 +21,12 @@ from app.config import (
     RATE_PRUNE_MAX_IPS,
     RATE_PRUNE_IDLE_MULTIPLIER,
 )
-from app.main_shared import _request_id_var, _rate_counters, _rate_lock
+from app.main_shared import (
+    _request_id_var,
+    _rate_counters,
+    _rate_lock,
+    _rate_last_prune,
+)
 from app.metrics import (
     HTTP_REQUESTS_TOTAL,
     HTTP_REQUEST_DURATION,
@@ -125,8 +130,16 @@ async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response
                 },
             )
         _rate_counters[client_ip].append(now)
-        # Prune stale IPs
-        if len(_rate_counters) > RATE_PRUNE_MAX_IPS:
+
+        # Prune stale IPs. Trigger on EITHER size pressure OR a periodic
+        # interval — the size-only check let memory grow unbounded when an
+        # attacker rotated through more than RATE_PRUNE_MAX_IPS unique IPs
+        # within RATE_WINDOW_S * RATE_PRUNE_IDLE_MULTIPLIER, since none of
+        # them ever became "stale" before the next batch arrived.
+        _PRUNE_INTERVAL_S = 60.0
+        size_pressure = len(_rate_counters) > RATE_PRUNE_MAX_IPS
+        time_pressure = (now - _rate_last_prune[0]) > _PRUNE_INTERVAL_S
+        if size_pressure or time_pressure:
             prune_threshold = RATE_WINDOW_S * RATE_PRUNE_IDLE_MULTIPLIER
             stale = [
                 ip
@@ -135,6 +148,17 @@ async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response
             ]
             for ip in stale:
                 del _rate_counters[ip]
+            # Hard cap: if every IP is "active" and we're still over budget,
+            # drop the least-recently-used entries. Better to forget some
+            # rate-limit history than to OOM the process.
+            if len(_rate_counters) > RATE_PRUNE_MAX_IPS:
+                overflow = len(_rate_counters) - RATE_PRUNE_MAX_IPS
+                lru = sorted(
+                    _rate_counters.items(), key=lambda kv: kv[1][-1] if kv[1] else 0
+                )
+                for ip, _ in lru[:overflow]:
+                    del _rate_counters[ip]
+            _rate_last_prune[0] = now
 
     response = await call_next(request)
     response.headers["X-Request-ID"] = req_id
