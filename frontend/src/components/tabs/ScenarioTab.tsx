@@ -274,33 +274,63 @@ export default function ScenarioTab() {
           if (settled) return;
           eventSource.close();
 
-          // Poll for completion
-          const pollInterval = setInterval(async () => {
-            if (settled) {
-              clearInterval(pollInterval);
-              return;
+          // Bounded polling: exponential backoff + max wall-clock budget.
+          // Without these, a backend that never responds keeps the tab
+          // hammering /scenario/jobs/{id} forever and the promise never
+          // settles, leaving the UI in a permanent "running" state.
+          const POLL_BUDGET_MS = 5 * 60 * 1000; // give up after 5 minutes
+          const MIN_DELAY_MS = 2000;
+          const MAX_DELAY_MS = 15000;
+          const startedAt = Date.now();
+          let attempt = 0;
+          let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+          const stopPolling = () => {
+            if (pollTimer !== null) {
+              clearTimeout(pollTimer);
+              pollTimer = null;
             }
+          };
+
+          const scheduleNext = () => {
+            if (settled) return;
+            const delay = Math.min(MIN_DELAY_MS * Math.pow(1.5, attempt), MAX_DELAY_MS);
+            pollTimer = setTimeout(pollOnce, delay);
+          };
+
+          const pollOnce = async () => {
+            pollTimer = null;
+            if (settled) return;
             if (abortSignal?.aborted) {
-              clearInterval(pollInterval);
               _settle(() =>
                 reject(new DOMException("The operation was aborted.", "AbortError")),
               );
               return;
             }
+            if (Date.now() - startedAt > POLL_BUDGET_MS) {
+              _settle(() =>
+                reject(new Error("Pipeline polling timed out after 5 minutes")),
+              );
+              return;
+            }
+            attempt += 1;
             try {
               const r = await fetch(`${API_BASE}/scenario/jobs/${jobId}`, {
                 headers: { "Content-Type": "application/json", ...(apiKey ? { "x-api-key": apiKey } : {}) },
               });
-              if (!r.ok) return;
+              if (!r.ok) {
+                scheduleNext();
+                return;
+              }
               const detail = await r.json();
               if (detail.stages) {
                 applyStageSnapshot(detail as JobStageSnapshot);
               }
               if (detail.status === "completed") {
-                clearInterval(pollInterval);
                 _settle(() => resolve());
-              } else if (detail.status === "failed" || detail.status === "cancelled") {
-                clearInterval(pollInterval);
+                return;
+              }
+              if (detail.status === "failed" || detail.status === "cancelled") {
                 _settle(() => {
                   if (detail.status === "cancelled") {
                     reject(new DOMException("The operation was aborted.", "AbortError"));
@@ -308,11 +338,18 @@ export default function ScenarioTab() {
                     reject(new Error(detail.error || "Pipeline failed"));
                   }
                 });
+                return;
               }
+              scheduleNext();
             } catch {
-              // Polling errors are transient; keep trying
+              // Transient fetch error — back off and try again
+              scheduleNext();
             }
-          }, 2000);
+          };
+
+          // Ensure abort during polling tears down the timer too
+          abortSignal?.addEventListener("abort", stopPolling, { once: true });
+          scheduleNext();
         };
       });
 
