@@ -31,15 +31,12 @@ class RRFContribution:
     contrib: float  # weight * raw
 
 
-# Lane weights — global defaults used as fallback when no profile weight is set.
-# Per-profile weights in _QUERY_ROUTING_PROFILES take precedence (see below).
-# Env var overrides take highest precedence (for eval sweeps via scripts/eval_ndcg.py).
-_LANE_WEIGHT_BM25 = float(os.environ.get("LANE_WEIGHT_BM25_OVERRIDE", "1.0"))
-_LANE_WEIGHT_VEC = float(os.environ.get("LANE_WEIGHT_VEC_OVERRIDE", "1.2"))
-
-# Query weights (tuned via nDCG sweep — sub_weight=0.35 won on nDCG@5)
-_PRIMARY_Q_WEIGHT = 1.0
-_SUB_Q_WEIGHT = float(os.environ.get("SUB_Q_WEIGHT_OVERRIDE", "0.35"))
+# Sane bounds for fusion weights. Outside this range RRF math degenerates:
+# very small values silently zero out a lane, very large values let one
+# typo (LANE_WEIGHT_VEC_OVERRIDE=1e6) dominate the fusion and produce
+# garbage rankings.
+_LANE_WEIGHT_MIN = 0.1
+_LANE_WEIGHT_MAX = 10.0
 
 
 def _env_float(name: str) -> float | None:
@@ -52,6 +49,47 @@ def _env_float(name: str) -> float | None:
     except ValueError:
         log.warning("Invalid env override %s=%r (not a number), ignoring", name, raw)
         return None
+
+
+def _clamped_env_float(name: str, default: float, lo: float, hi: float) -> float:
+    """Read a numeric env override and clamp to [lo, hi].
+
+    Returns ``default`` if unset or unparseable. Logs when clamping fires so
+    a typo'd override is visible in startup logs instead of silently
+    breaking retrieval ranking.
+    """
+    value = _env_float(name)
+    if value is None:
+        return default
+    if value < lo or value > hi:
+        clamped = max(lo, min(hi, value))
+        log.warning(
+            "Env override %s=%s out of bounds [%s, %s] — clamped to %s",
+            name,
+            value,
+            lo,
+            hi,
+            clamped,
+        )
+        return clamped
+    return value
+
+
+# Lane weights — global defaults used as fallback when no profile weight is set.
+# Per-profile weights in _QUERY_ROUTING_PROFILES take precedence (see below).
+# Env var overrides take highest precedence (for eval sweeps via scripts/eval_ndcg.py).
+_LANE_WEIGHT_BM25 = _clamped_env_float(
+    "LANE_WEIGHT_BM25_OVERRIDE", 1.0, _LANE_WEIGHT_MIN, _LANE_WEIGHT_MAX
+)
+_LANE_WEIGHT_VEC = _clamped_env_float(
+    "LANE_WEIGHT_VEC_OVERRIDE", 1.2, _LANE_WEIGHT_MIN, _LANE_WEIGHT_MAX
+)
+
+# Query weights (tuned via nDCG sweep — sub_weight=0.35 won on nDCG@5)
+_PRIMARY_Q_WEIGHT = 1.0
+_SUB_Q_WEIGHT = _clamped_env_float(
+    "SUB_Q_WEIGHT_OVERRIDE", 0.35, 0.0, 5.0
+)
 
 
 # Per-chunk contribution cap by query type
