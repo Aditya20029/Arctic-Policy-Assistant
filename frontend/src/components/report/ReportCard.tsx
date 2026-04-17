@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Copy, Check } from "lucide-react";
 import { copyToClipboard } from "@/lib/utils";
+import { stripEaIds } from "@/components/report/CitationUtils";
 import type { ScenarioResult } from "@/lib/api";
 
 export const cardVariant = {
@@ -76,11 +77,68 @@ function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: Sce
   );
 }
 
+function buildBriefText(data: ScenarioResult): string {
+  // Render the brief as plain text mirroring what the user sees on screen.
+  // Previously copied JSON.stringify(data) — clipboard got the whole API
+  // payload (assertion ids, internal flags, raw structures) instead of the
+  // human-readable brief.
+  const sections: string[] = [];
+
+  sections.push(`JAG DECISION SUPPORT BRIEF — ${new Date().toLocaleString()}`);
+
+  if (data.scenario_summary) {
+    sections.push(`\nSCENARIO\n${stripEaIds(data.scenario_summary)}`);
+  }
+
+  if (data.bluf) {
+    sections.push(`\nBOTTOM LINE\n${stripEaIds(data.bluf)}`);
+  }
+
+  if (data.executive_summary) {
+    sections.push(`\nANALYSIS\n${stripEaIds(data.executive_summary)}`);
+  }
+
+  const findings = data.key_findings || [];
+  if (findings.length) {
+    sections.push(
+      `\nKEY FINDINGS\n${findings.map((f) => `- ${stripEaIds(f)}`).join("\n")}`,
+    );
+  }
+
+  const actions = data.recommended_actions || [];
+  if (actions.length) {
+    const lines = actions.map((coa, i) => {
+      if (typeof coa === "string") return `${i + 1}. ${stripEaIds(coa)}`;
+      const head = stripEaIds(coa.action || "");
+      const trigger = coa.trigger ? `\n   ⟶ ${stripEaIds(coa.trigger)}` : "";
+      return `${i + 1}. ${head}${trigger}`;
+    });
+    sections.push(`\nRECOMMENDED ACTIONS\n${lines.join("\n")}`);
+  }
+
+  const caveats = data.legal_caveats || [];
+  if (caveats.length) {
+    sections.push(
+      `\nUNRESOLVED QUESTIONS\n${caveats.map((c) => `- ${stripEaIds(c)}`).join("\n")}`,
+    );
+  }
+
+  if (data.risk?.decision || data.risk?.overall_score != null) {
+    const dec = data.risk?.decision || "n/a";
+    const score = data.risk?.overall_score != null
+      ? ` (overall risk ${(data.risk.overall_score * 100).toFixed(0)}%)`
+      : "";
+    sections.push(`\nDECISION\n${dec}${score}`);
+  }
+
+  return sections.filter(Boolean).join("\n");
+}
+
 export function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const handleCopy = () => {
-    const text = JSON.stringify(data, null, 2);
+    const text = buildBriefText(data);
     copyToClipboard(text)
       .then(() => {
         setFailed(false);
