@@ -256,10 +256,10 @@ class TestWebhookCRUD:
         payload = {"url": "http://127.0.0.1:8080/evil", "events": ["analysis.complete"]}
         resp = await client.post("/webhooks", json=payload, headers=auth_headers)
         assert resp.status_code == 400
-        assert (
-            "private" in resp.json()["detail"].lower()
-            or "internal" in resp.json()["detail"].lower()
-        )
+        detail = resp.json()["detail"].lower()
+        assert any(
+            w in detail for w in ("private", "internal", "loopback", "localhost")
+        ), f"unexpected SSRF rejection wording: {detail!r}"
 
     async def test_webhook_events_list(self, client: httpx.AsyncClient, auth_headers):
         resp = await client.get("/webhooks/events", headers=auth_headers)

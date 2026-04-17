@@ -7,32 +7,6 @@ from pydantic import BaseModel
 
 router = APIRouter()
 
-_PRIVATE_IP_PREFIXES = (
-    "127.",
-    "10.",
-    "192.168.",
-    "172.16.",
-    "172.17.",
-    "172.18.",
-    "172.19.",
-    "172.20.",
-    "172.21.",
-    "172.22.",
-    "172.23.",
-    "172.24.",
-    "172.25.",
-    "172.26.",
-    "172.27.",
-    "172.28.",
-    "172.29.",
-    "172.30.",
-    "172.31.",
-    "169.254.",
-    "0.",
-    "localhost",
-    "[::1]",
-)
-
 
 class WebhookRegister(BaseModel):
     url: str
@@ -43,18 +17,14 @@ class WebhookRegister(BaseModel):
 
 @router.post("/webhooks")
 async def register_webhook(req: WebhookRegister):
+    """Register a webhook. SSRF / private-IP checks live in
+    app.webhooks._validate_webhook_url, which does DNS resolution against
+    every A/AAAA record. The router intentionally does NOT pre-validate
+    here; an earlier string-prefix check existed and was both redundant
+    and weaker (missed DNS rebinding, IPv6 variants, and partial metadata
+    endpoints), giving a false sense of security.
+    """
     from app.webhooks import register_webhook as _register
-    from urllib.parse import urlparse
-
-    # Validate webhook URL to prevent SSRF
-    parsed = urlparse(req.url)
-    if parsed.scheme not in ("http", "https"):
-        raise HTTPException(400, "Webhook URL must use http or https scheme.")
-    host = (parsed.hostname or "").lower()
-    if any(host.startswith(p) for p in _PRIVATE_IP_PREFIXES):
-        raise HTTPException(
-            400, "Webhook URL must not point to private/internal addresses."
-        )
 
     try:
         result = await asyncio.to_thread(
