@@ -287,7 +287,20 @@ async def _cluster_topics(
     )
 
     record_usage(resp, model)
-    raw = json.loads(extract_response_text(resp))
+    raw_text = extract_response_text(resp)
+    try:
+        raw = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        log.warning(
+            "Cluster JSON parse failed (model=%s, len=%d): %s | head=%r",
+            model,
+            len(raw_text or ""),
+            exc,
+            (raw_text or "")[:200],
+        )
+        # Empty assignments fall back to misc_relevant for every chunk
+        # downstream, so the synthesis can still proceed without this cluster.
+        return {}, {}, []
 
     chunk_to_topic: dict[str, str] = {}
     chunk_to_conf: dict[str, float] = {}
@@ -402,7 +415,19 @@ async def _extract_cluster_assertions(
     )
 
     record_usage(resp, model)
-    raw = json.loads(extract_response_text(resp))
+    raw_text = extract_response_text(resp)
+    try:
+        raw = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        log.warning(
+            "Assertion JSON parse failed (model=%s, topic=%s, len=%d): %s | head=%r",
+            model,
+            topic,
+            len(raw_text or ""),
+            exc,
+            (raw_text or "")[:200],
+        )
+        return []
 
     # Build chunk_id → metadata lookup for this cluster
     chunk_meta: dict[str, dict] = {}
