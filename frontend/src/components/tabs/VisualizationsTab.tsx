@@ -11,6 +11,7 @@ import ProgressRing from "@/components/charts/ProgressRing";
 import PolicyTimeline from "@/components/charts/PolicyTimeline";
 import EvidenceGraph from "@/components/charts/EvidenceGraph";
 import { BarChart3, Target, Shield, Clock, Globe, BookOpen, AlertTriangle, Users, Building2, Activity, TrendingUp } from "lucide-react";
+import InfoPopover from "@/components/InfoPopover";
 
 // ═══════════════════════════════════════════════════
 // Motion design system constants
@@ -29,6 +30,89 @@ const staggerContainer = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.06 } },
 };
+
+// ═══════════════════════════════════════════════════
+// DecisionExplainer — populates the InfoPopover beside
+// the GO / CAUTION / NO-GO label so users can see what
+// each verdict means AND why this specific scenario got
+// it. Mirrors app/analysis/risk_scoring.py:_overall_decision.
+// ═══════════════════════════════════════════════════
+
+type DecisionRiskShape = {
+  decision?: string;
+  overall_score?: number;
+  dimensions?: { name: string; band?: string }[];
+  top_drivers?: { name: string; band: string }[];
+  risk_preset?: { label?: string; description?: string; t1?: number; t2?: number };
+} | null | undefined;
+
+const DECISION_DEFINITIONS: Record<string, string> = {
+  "GO": "Proceed with the proposed action; no dimension scored above the elevated-risk threshold.",
+  "CAUTION": "Proceed only with mitigations in place; one red dimension or two amber dimensions crossed thresholds.",
+  "NO-GO": "Do not proceed with the action as proposed; two or more red dimensions or overall score above the high-risk threshold.",
+  "CONDITIONAL GO": "Proceed only after closing the flagged evidence gaps; risk thresholds were not crossed but evidence was thin.",
+};
+
+function DecisionExplainer({
+  decision,
+  risk,
+  presetLabel,
+}: {
+  decision: string;
+  risk: DecisionRiskShape;
+  presetLabel: string;
+}) {
+  const definition = DECISION_DEFINITIONS[decision] ||
+    "Decision label not recognised — verdict came from the risk-scoring pipeline.";
+  const dims = risk?.dimensions || [];
+  const reds = dims.filter((d) => d.band === "red").map((d) => d.name);
+  const ambers = dims.filter((d) => d.band === "amber").map((d) => d.name);
+  const overallPct = risk?.overall_score != null
+    ? `${Math.round((risk.overall_score || 0) * 100)}%`
+    : "—";
+  const t2Pct = risk?.risk_preset?.t2 != null
+    ? `${Math.round((risk.risk_preset.t2 || 0) * 100)}%`
+    : "—";
+
+  return (
+    <>
+      <p className="text-[var(--text)]">{definition}</p>
+      <div className="mt-2 rounded-md bg-white/5 px-2.5 py-2 text-[11px]">
+        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--dim)]">
+          Why this verdict
+        </div>
+        <ul className="space-y-1 text-[var(--muted)]">
+          <li>
+            <span className="text-[var(--dim)]">Overall risk:</span>{" "}
+            <span className="font-semibold text-[var(--text)]">{overallPct}</span>{" "}
+            <span className="text-[var(--dim)]">(high-risk threshold {t2Pct})</span>
+          </li>
+          <li>
+            <span className="text-[var(--dim)]">Red dimensions:</span>{" "}
+            <span className="font-semibold text-red-400">{reds.length}</span>
+            {reds.length > 0 && (
+              <span className="text-[var(--dim)]"> — {reds.join(", ")}</span>
+            )}
+          </li>
+          <li>
+            <span className="text-[var(--dim)]">Amber dimensions:</span>{" "}
+            <span className="font-semibold text-yellow-400">{ambers.length}</span>
+            {ambers.length > 0 && (
+              <span className="text-[var(--dim)]"> — {ambers.join(", ")}</span>
+            )}
+          </li>
+          <li>
+            <span className="text-[var(--dim)]">Risk profile preset:</span>{" "}
+            <span className="font-semibold text-[var(--text)]">{presetLabel}</span>
+          </li>
+        </ul>
+      </div>
+      <p className="mt-2 text-[10px] text-[var(--dim)]">
+        Rule (balanced preset): NO-GO = ≥2 red OR overall ≥ {t2Pct}. CAUTION = 1 red OR ≥2 amber. GO = otherwise.
+      </p>
+    </>
+  );
+}
 
 // ═══════════════════════════════════════════════════
 // Main Component
@@ -222,7 +306,20 @@ export default function VisualizationsTab() {
                 <Shield size={24} style={{ color: decisionColor }} />
               </motion.div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--dim)]">Commander&apos;s Assessment</div>
+                <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--dim)]">
+                  <span>Commander&apos;s Assessment</span>
+                  <InfoPopover
+                    title="What this means"
+                    ariaLabel="Explain GO / CAUTION / NO-GO decision"
+                    iconSize={12}
+                  >
+                    <DecisionExplainer
+                      decision={decision}
+                      risk={risk}
+                      presetLabel={presetLabel}
+                    />
+                  </InfoPopover>
+                </div>
                 <div className="text-xl font-extrabold tracking-tight" style={{ color: decisionColor, textShadow: `0 0 20px ${decisionColor}40` }}>{decision}</div>
               </div>
             </div>
