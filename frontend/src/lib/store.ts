@@ -149,13 +149,23 @@ export const useAppStore = create<AppState>((set, get) => ({
           risk_score: e.risk_score,
           violations_count: e.violations,
         }));
-        // Merge: backend is source of truth; keep in-memory `data` for current-session entries
+        // Merge: backend is source of truth, BUT keep any local entries
+        // that aren't in the backend response yet — those are runs the
+        // user just completed in this session, and a slow backend fetch
+        // returning after a fresh saveToHistory used to silently delete
+        // the new entry on overwrite.
         const current = get().history;
         const currentById = new Map(current.map((e) => [e.id, e]));
-        const merged = mapped.map((e) => {
+        const backendIds = new Set(mapped.map((e) => e.id));
+        const fromBackend = mapped.map((e) => {
           const existing = currentById.get(e.id);
           return existing?.data ? { ...e, data: existing.data } : e;
         });
+        const localOnly = current.filter((e) => !backendIds.has(e.id));
+        // Sort by timestamp desc so freshly-saved local entries land at top
+        const merged = [...fromBackend, ...localOnly].sort(
+          (a, b) => (b.timestamp || 0) - (a.timestamp || 0),
+        );
         set({ history: merged });
         // Sync localStorage
         try {
