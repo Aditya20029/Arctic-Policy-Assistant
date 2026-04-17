@@ -15,16 +15,26 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 import time
 
-from app.config import API_KEY
-
 TICKET_TTL_SECONDS = 300  # 5 minutes is plenty for an SSE handshake
-_TICKET_SECRET = (
-    os.getenv("SSE_TICKET_SECRET") or API_KEY or secrets.token_urlsafe(32)
-).encode("utf-8")
+
+# The signing secret is intentionally decoupled from API_KEY: rotating one
+# should not invalidate the other, and a leaked API_KEY must not let an
+# attacker forge SSE tickets. Operators running multiple workers MUST set
+# SSE_TICKET_SECRET explicitly so tickets minted by one worker verify in
+# another; the random fallback is per-process.
+_env_secret = os.getenv("SSE_TICKET_SECRET")
+if not _env_secret:
+    logging.getLogger(__name__).warning(
+        "SSE_TICKET_SECRET not set — using a random per-process secret. "
+        "Tickets will not verify across workers/restarts. "
+        "Set SSE_TICKET_SECRET in production."
+    )
+_TICKET_SECRET = (_env_secret or secrets.token_urlsafe(32)).encode("utf-8")
 
 
 def mint_ticket(job_id: str) -> str:
