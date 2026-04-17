@@ -13,7 +13,7 @@ import sqlite3
 import struct
 import threading
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 
 import faiss
 import numpy as np
@@ -50,7 +50,7 @@ def is_index_warm() -> bool:
 _source_to_vector_ids: dict[str, np.ndarray] = {}
 
 # ── IDSelector cache (LRU, keyed by sorted filter tuples) ──
-_selector_cache: dict[tuple, np.ndarray] = {}
+_selector_cache: "OrderedDict[tuple, np.ndarray]" = OrderedDict()
 _SELECTOR_CACHE_MAX = 64
 
 
@@ -204,7 +204,7 @@ def _load_faiss_index(
         if disk_result is not None:
             _faiss_index, _faiss_chunk_ids, _source_to_vector_ids = disk_result
             _faiss_cache_key = cache_key
-            _selector_cache = {}
+            _selector_cache = OrderedDict()
             if isinstance(_faiss_index, faiss.IndexIVFFlat):
                 _faiss_index.nprobe = min(FAISS_NPROBE, _faiss_index.nlist)
             return _faiss_index, _faiss_chunk_ids
@@ -289,7 +289,7 @@ def _load_faiss_index(
         _faiss_cache_key = cache_key
 
         # Build source_id -> vector position mapping for metadata-filtered search
-        _selector_cache = {}  # Invalidate selector cache on index rebuild
+        _selector_cache = OrderedDict()  # Invalidate selector cache on index rebuild
         src_map: dict[str, list[int]] = defaultdict(list)
         try:
             src_rows = con.execute(
@@ -364,6 +364,10 @@ def _get_selector_ids(allowed_source_ids: frozenset[str]) -> np.ndarray | None:
     cache_key = tuple(sorted(allowed_source_ids))
 
     if cache_key in _selector_cache:
+        # Move to end on hit so this becomes the most-recently-used. Without
+        # this the cache was insertion-order FIFO disguised as LRU and
+        # frequently-used selectors got evicted in heavy-rotation scenarios.
+        _selector_cache.move_to_end(cache_key)
         return _selector_cache[cache_key]
 
     # Build the ID array from source->vector mapping
@@ -377,11 +381,9 @@ def _get_selector_ids(allowed_source_ids: frozenset[str]) -> np.ndarray | None:
 
     ids_array = np.concatenate(arrays).astype(np.int64)
 
-    # LRU eviction: drop oldest entries when cache is full
-    if len(_selector_cache) >= _SELECTOR_CACHE_MAX:
-        # Remove first (oldest) entry
-        oldest_key = next(iter(_selector_cache))
-        del _selector_cache[oldest_key]
+    # True LRU eviction: pop the least-recently-used entry (front of dict)
+    while len(_selector_cache) >= _SELECTOR_CACHE_MAX:
+        _selector_cache.popitem(last=False)
 
     _selector_cache[cache_key] = ids_array
     return ids_array
