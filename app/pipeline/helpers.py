@@ -591,7 +591,7 @@ def select_best_law_source_id(
         sid for sid in (candidate_source_ids or []) if isinstance(sid, str) and sid
     }
     pack_by_id = {getattr(s, "source_id", None): s for s in (pack_sources or [])}
-    all_ids = {sid for sid in pack_by_id if sid} | set(source_meta_by_id.keys())
+    all_ids = {sid for sid in pack_by_id if sid}
     if not all_ids:
         return None
 

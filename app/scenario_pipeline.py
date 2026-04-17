@@ -370,8 +370,13 @@ def _inject_source_ids_into_findings(
         if pack_sources
         else []
     )
+    pack_sid_set = {
+        getattr(s, "source_id", None) for s in (pack_sources or [])
+    }
+    pack_sid_set.discard(None)
 
     injected = 0
+    refused = 0
     for i, finding in enumerate(kf):
         if not isinstance(finding, str):
             continue
@@ -396,6 +401,9 @@ def _inject_source_ids_into_findings(
             source_meta_by_id,
             pack_sources,
         )
+        if best_sid and best_sid not in pack_sid_set:
+            refused += 1
+            continue
         if best_sid:
             cleaned = _EMPTY_BRACKET_RE.sub("", finding).rstrip()
             kf[i] = f"{cleaned} [{best_sid}]"
@@ -404,6 +412,12 @@ def _inject_source_ids_into_findings(
     if injected:
         logger.info(
             "  ├ Source-ID injection (%s): added %d citation(s)", label, injected
+        )
+    if refused:
+        logger.warning(
+            "  ├ Source-ID injection (%s): refused %d citation(s) not in pack",
+            label,
+            refused,
         )
     return injected
 
@@ -437,16 +451,32 @@ def inject_law_source_ids(
             if isinstance(support_map, dict)
             else []
         )
+        unknown_aids: set[str] = set()
         for idx, sf in enumerate(report.get("structured_findings", [])):
             cid = sf.get("claim_id", "")
             sids: set[str] = set()
             for eid in sf.get("evidence_ids", []):
-                sids.update(assertion_sources.get(eid, set()))
+                if eid not in assertion_sources:
+                    unknown_aids.add(eid)
+                    continue
+                sids.update(assertion_sources[eid])
             for fs in finding_supports:
                 if fs.get("claim_id") == cid:
                     for aid in fs.get("assertion_ids", []):
-                        sids.update(assertion_sources.get(aid, set()))
+                        if aid not in assertion_sources:
+                            unknown_aids.add(aid)
+                            continue
+                        sids.update(assertion_sources[aid])
             finding_sources[idx] = sids
+
+        if unknown_aids:
+            sample = sorted(unknown_aids)[:5]
+            logger.warning(
+                "  ├ Source-ID injection (ef-bundle): %d hallucinated "
+                "assertion_id(s) skipped (sample: %s)",
+                len(unknown_aids),
+                sample,
+            )
 
         total += _inject_source_ids_into_findings(
             report,
