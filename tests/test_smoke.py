@@ -971,7 +971,7 @@ def test_apply_country_filter_pass1():
 
 
 def test_apply_country_filter_pass2_penalty():
-    """Pass 2 keeps all chunks but penalises non-country ones."""
+    """Pass 2 keeps all chunks but penalises non-country ones (multiplicative)."""
     from app.retrievers.query_pipeline import _apply_country_filter
 
     merged = {
@@ -985,18 +985,20 @@ def test_apply_country_filter_pass2_penalty():
     assert label == "pass2"
     assert len(result) == 2
     assert result["c1"]["hybrid_score"] == pytest.approx(0.9)
-    assert result["c2"]["hybrid_score"] == pytest.approx(0.6)  # 0.8 - 0.20
+    # Multiplicative penalty: 0.8 * (1 - 0.20) = 0.64
+    assert result["c2"]["hybrid_score"] == pytest.approx(0.64)
 
 
 def test_apply_country_filter_penalty_floor():
-    """Pass 2 penalty never drops score below 0.0."""
+    """Pass 2 multiplicative penalty preserves relative ranking of low scores."""
     from app.retrievers.query_pipeline import _apply_country_filter
 
     merged = {"c1": {"source_id": "S1", "hybrid_score": 0.1}}
     result, label = _apply_country_filter(
         merged, {"OTHER"}, pass1_min_k=5, fallback_penalty=0.20
     )
-    assert result["c1"]["hybrid_score"] == pytest.approx(0.0)
+    # 0.1 * (1 - 0.20) = 0.08 — multiplicative keeps non-zero so ranking survives
+    assert result["c1"]["hybrid_score"] == pytest.approx(0.08)
 
 
 def test_apply_country_filter_empty_ids():
