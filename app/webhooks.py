@@ -288,6 +288,69 @@ def _sign_payload(payload: bytes, secret: str) -> str:
     return hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
 
 
+# Retry policy for webhook dispatch. Single-attempt delivery used to lose
+# events to transient receiver hiccups (5xx, timeouts, brief DNS failures);
+# unlimited retries would amplify a flapping receiver into a request storm.
+# The numbers below give 3 attempts spaced 0s / 2s / 8s — bounded enough
+# that a downed endpoint can't tie up dispatch for long.
+_WEBHOOK_MAX_ATTEMPTS = 3
+_WEBHOOK_BACKOFF_BASE_S = 2.0
+_WEBHOOK_BACKOFF_FACTOR = 4.0
+
+
+async def _post_with_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    body: bytes,
+    headers: dict[str, str],
+    webhook_id: str,
+) -> tuple[httpx.Response | None, Exception | None]:
+    """POST with bounded retry on 5xx / 429 / network errors.
+
+    Returns (response, None) on success or terminal 4xx, (None, exc) on
+    repeated network failures. 4xx (other than 429) is NOT retried — those
+    are receiver-side validation errors that fresh attempts won't fix.
+    """
+    last_exc: Exception | None = None
+    for attempt in range(_WEBHOOK_MAX_ATTEMPTS):
+        try:
+            resp = await client.post(url, content=body, headers=headers)
+        except (httpx.HTTPError, OSError, asyncio.TimeoutError) as exc:
+            last_exc = exc
+            log.warning(
+                "webhook %s POST attempt %d/%d failed: %s",
+                webhook_id,
+                attempt + 1,
+                _WEBHOOK_MAX_ATTEMPTS,
+                exc,
+            )
+        else:
+            sc = resp.status_code
+            if sc < 500 and sc != 429:
+                return resp, None
+            log.warning(
+                "webhook %s POST attempt %d/%d returned %d, retrying",
+                webhook_id,
+                attempt + 1,
+                _WEBHOOK_MAX_ATTEMPTS,
+                sc,
+            )
+            last_exc = None
+            # On the final attempt return whatever we got so the caller can
+            # record the upstream status instead of treating it as a network
+            # failure.
+            if attempt == _WEBHOOK_MAX_ATTEMPTS - 1:
+                return resp, None
+
+        # Sleep before the next retry (skip after the last attempt)
+        if attempt < _WEBHOOK_MAX_ATTEMPTS - 1:
+            await asyncio.sleep(
+                _WEBHOOK_BACKOFF_BASE_S * (_WEBHOOK_BACKOFF_FACTOR ** attempt)
+            )
+
+    return None, last_exc
+
+
 async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]:
     """Dispatch a webhook event to all matching registered webhooks.
 
@@ -347,32 +410,48 @@ async def dispatch_event(event_type: str, payload: dict[str, Any]) -> list[dict]
                         f"sha256={_sign_payload(body, secret)}"
                     )
 
-                resp = await client.post(hook["url"], content=body, headers=headers)
-
-                # Update trigger stats
-                await asyncio.to_thread(
-                    _sync_update_trigger, webhook_id, resp.status_code
+                resp, exc = await _post_with_retry(
+                    client, hook["url"], body, headers, webhook_id
                 )
 
-                results.append(
-                    {
-                        "webhook_id": webhook_id,
-                        "status_code": resp.status_code,
-                        "error": None,
-                    }
-                )
-                log.info(
-                    "webhook: dispatched %s to %s -> %d",
-                    event_type,
-                    hook["url"],
-                    resp.status_code,
-                )
+                if resp is not None:
+                    await asyncio.to_thread(
+                        _sync_update_trigger, webhook_id, resp.status_code
+                    )
+                    results.append(
+                        {
+                            "webhook_id": webhook_id,
+                            "status_code": resp.status_code,
+                            "error": None,
+                        }
+                    )
+                    log.info(
+                        "webhook: dispatched %s to %s -> %d",
+                        event_type,
+                        hook["url"],
+                        resp.status_code,
+                    )
+                else:
+                    results.append(
+                        {
+                            "webhook_id": webhook_id,
+                            "status_code": None,
+                            "error": str(exc) if exc else "unknown error",
+                        }
+                    )
+                    log.warning(
+                        "webhook: dispatch %s to %s failed after %d attempts: %s",
+                        event_type,
+                        hook["url"],
+                        _WEBHOOK_MAX_ATTEMPTS,
+                        exc,
+                    )
 
-            except (httpx.HTTPError, OSError, asyncio.TimeoutError) as e:
+            except (OSError, RuntimeError) as e:
                 results.append(
                     {"webhook_id": webhook_id, "status_code": None, "error": str(e)}
                 )
-                log.exception("webhook: dispatch failed for %s", webhook_id)
+                log.exception("webhook: dispatch setup failed for %s", webhook_id)
 
     return results
 
@@ -408,16 +487,21 @@ async def send_test(webhook_id: str) -> dict:
     if secret:
         headers["X-Webhook-Signature"] = f"sha256={_sign_payload(body, secret)}"
 
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(hook["url"], content=body, headers=headers)
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp, exc = await _post_with_retry(
+            client, hook["url"], body, headers, webhook_id
+        )
+    if resp is not None:
         return {
             "webhook_id": webhook_id,
             "status_code": resp.status_code,
             "error": None,
         }
-    except (httpx.HTTPError, OSError, asyncio.TimeoutError) as e:
-        return {"webhook_id": webhook_id, "status_code": None, "error": str(e)}
+    return {
+        "webhook_id": webhook_id,
+        "status_code": None,
+        "error": str(exc) if exc else "unknown error",
+    }
 
 
 def get_event_types() -> list[dict]:
