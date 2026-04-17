@@ -83,7 +83,8 @@ async def admin_corpus(offset: int = 0, limit: int = 50):
             },
         }
     except (sqlite3.Error, OSError) as e:
-        raise HTTPException(500, f"Corpus query failed: {e}")
+        logger.exception("admin_corpus failed")
+        raise HTTPException(500, "Corpus query failed.") from e
 
 
 def _get_treaties_sync():
@@ -135,7 +136,8 @@ async def admin_treaties():
     try:
         return await asyncio.to_thread(_get_treaties_sync)
     except (sqlite3.Error, OSError) as e:
-        raise HTTPException(500, f"Treaty query failed: {e}")
+        logger.exception("admin_treaties failed")
+        raise HTTPException(500, "Treaty query failed.") from e
 
 
 @router.get("/corpus/freshness")
@@ -146,7 +148,8 @@ async def corpus_freshness():
         report = await asyncio.to_thread(scan_corpus_freshness)
         return report.to_dict()
     except (sqlite3.Error, OSError, ValueError) as e:
-        raise HTTPException(500, f"Freshness scan failed: {e}")
+        logger.exception("corpus_freshness failed")
+        raise HTTPException(500, "Freshness scan failed.") from e
 
 
 def _get_corpus_languages_sync():
@@ -166,7 +169,8 @@ async def corpus_languages():
     try:
         return await asyncio.to_thread(_get_corpus_languages_sync)
     except (sqlite3.Error, OSError, ValueError) as e:
-        raise HTTPException(500, f"Language analysis failed: {e}")
+        logger.exception("corpus_languages failed")
+        raise HTTPException(500, "Language analysis failed.") from e
 
 
 def _get_data_status_sync():
@@ -210,8 +214,9 @@ async def data_status():
         chunks, sources, objectives, embeddings, meta = await asyncio.to_thread(
             _get_data_status_sync
         )
-    except (sqlite3.Error, OSError) as e:
-        return {"status": "error", "error": str(e)}
+    except (sqlite3.Error, OSError):
+        logger.exception("data_status failed")
+        return {"status": "error", "error": "Internal data-status query failed."}
 
     needs_objectives = objectives == 0 and chunks > 0
     needs_embeddings = embeddings == 0 and chunks > 0

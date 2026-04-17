@@ -659,9 +659,17 @@ async def get_job_result(job_id: str):
             return result
         raise HTTPException(500, f"Job {job_id} completed but result is missing")
     if status in ("failed", "cancelled"):
-        raise HTTPException(
-            500, f"Job {job_id} {status}: {snapshot.get('error', 'Unknown error')}"
+        # Log the internal error message; do not echo it back to the client
+        # since job errors can carry stack traces and infra detail.
+        import logging as _logging
+
+        _logging.getLogger(__name__).warning(
+            "job %s ended with status=%s: %s",
+            job_id,
+            status,
+            snapshot.get("error", "<no error recorded>"),
         )
+        raise HTTPException(500, f"Job {job_id} {status}.")
     # Still running/pending — return 202 Accepted with status info
     return JSONResponse(
         status_code=202,
