@@ -17,16 +17,31 @@ from app.config import CURATED_DB_PATH
 log = logging.getLogger(__name__)
 
 # ── Freshness thresholds (days) ──────────────────────────────────────
+# Defaults assume Arctic policy work where 1y is "current". Override per
+# domain via env (e.g. fast-moving sanctions corpus might want 90/180/365).
+import os as _os
+
+
+def _tier_env(name: str, default: int) -> int:
+    raw = _os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        v = int(raw)
+        return v if v > 0 else default
+    except ValueError:
+        return default
+
 
 FRESHNESS_TIERS = {
-    "current": 365,  # < 1 year
-    "aging": 365 * 3,  # 1-3 years
-    "stale": 365 * 7,  # 3-7 years
-    "outdated": 365 * 100,  # > 7 years
+    "current": _tier_env("FRESHNESS_CURRENT_DAYS", 365),  # < 1 year
+    "aging": _tier_env("FRESHNESS_AGING_DAYS", 365 * 3),  # 1-3 years
+    "stale": _tier_env("FRESHNESS_STALE_DAYS", 365 * 7),  # 3-7 years
+    "outdated": _tier_env("FRESHNESS_OUTDATED_DAYS", 365 * 100),  # > 7 years
 }
 
 # Check frequency: how often we should re-verify a source hasn't changed
-CHECK_INTERVAL_DAYS = 90
+CHECK_INTERVAL_DAYS = _tier_env("FRESHNESS_CHECK_INTERVAL_DAYS", 90)
 
 
 @dataclass
