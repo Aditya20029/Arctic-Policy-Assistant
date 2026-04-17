@@ -223,14 +223,39 @@ def _load_faiss_index(
 
         chunk_ids = []
         vectors = []
+        skipped_zero = 0
+        skipped_bad = 0
         for chunk_id, blob in rows:
             arr = _blob_to_array(blob)
-            # Normalize for cosine similarity via inner product
+            # Drop NaN / inf vectors before they pollute the IVF training set:
+            # FAISS will happily accept them and then return random results,
+            # or crash during training, with no obvious cause to debug.
+            if not np.isfinite(arr).all():
+                skipped_bad += 1
+                continue
             norm = np.linalg.norm(arr)
-            if norm > 0:
-                arr = arr / norm
+            # Zero-norm vectors are meaningless for cosine similarity (every
+            # query scores 0 against them) and waste an index slot. Skip
+            # rather than indexing a zero placeholder.
+            if norm <= 0:
+                skipped_zero += 1
+                continue
+            arr = arr / norm
             vectors.append(arr)
             chunk_ids.append(chunk_id)
+
+        if skipped_zero or skipped_bad:
+            log.warning(
+                "FAISS index build: skipped %d zero-norm and %d non-finite "
+                "embedding(s) out of %d total",
+                skipped_zero,
+                skipped_bad,
+                len(rows),
+            )
+
+        if not vectors:
+            log.warning("FAISS index build: no usable embeddings after filtering")
+            return None, []
 
         matrix = np.stack(vectors).astype(np.float32)
         n_vectors = len(chunk_ids)
