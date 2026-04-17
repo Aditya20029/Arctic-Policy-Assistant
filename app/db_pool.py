@@ -168,14 +168,24 @@ def get_connection(
     con = sqlite3.connect(db_path, check_same_thread=False)
     con.row_factory = sqlite3.Row
 
-    # Enable WAL mode for concurrent reads (only needs to be done once per DB)
+    # Per-connection PRAGMAs — must be set on EVERY new connection, not just
+    # the first one for this db_path. busy_timeout in particular is critical:
+    # without it, any writer hitting a WAL lock fails immediately with
+    # SQLITE_BUSY instead of waiting, causing intermittent failures under load.
+    try:
+        con.execute("PRAGMA busy_timeout=30000")  # 30s wait on lock contention
+        con.execute("PRAGMA synchronous=NORMAL")
+        con.execute("PRAGMA cache_size=-8000")  # 8MB cache
+        con.execute("PRAGMA foreign_keys=ON")
+    except sqlite3.Error as e:
+        log.warning("db_pool: per-connection PRAGMA init failed for %s: %s", db_path, e)
+
+    # journal_mode=WAL is database-wide (persists in the DB file header) and
+    # only needs to be set once per DB path.
     with _pools_lock:
         if db_path not in _pools:
             try:
                 con.execute("PRAGMA journal_mode=WAL")
-                con.execute("PRAGMA synchronous=NORMAL")
-                con.execute("PRAGMA cache_size=-8000")  # 8MB cache
-                con.execute("PRAGMA foreign_keys=ON")
                 log.info("db_pool: initialized WAL mode for %s", db_path)
             except sqlite3.Error as e:
                 log.warning("db_pool: WAL init failed for %s: %s", db_path, e)
