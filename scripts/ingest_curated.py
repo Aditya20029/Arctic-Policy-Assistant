@@ -221,13 +221,59 @@ def _extract_html_sections(html: str) -> tuple[list[str], str]:
     return [flat] if flat else [], sanitize_text(title[:200])
 
 
+_PDF_EXTRACT_TIMEOUT_S = int(os.getenv("PDF_EXTRACT_TIMEOUT_S", "120"))
+
+
 def _extract_pdf_pages(
     data: bytes, max_pages: int = 80
 ) -> tuple[list[tuple[int, str]], str]:
     """Extract pages and title from PDF. Returns (pages, title).
 
     Phase 4.1: Falls back to OCR for image-only pages when pytesseract is available.
+
+    Hard timeout (default 120s, override via PDF_EXTRACT_TIMEOUT_S) — a
+    corrupt or maliciously-crafted PDF could otherwise hang pypdf's parser
+    indefinitely and stall the entire ingest run on a single document.
     """
+    return _run_with_timeout(
+        _extract_pdf_pages_inner, _PDF_EXTRACT_TIMEOUT_S, data, max_pages
+    )
+
+
+def _run_with_timeout(fn, timeout_s, *args, **kwargs):
+    """Run fn in a daemon thread; raise TimeoutError if it overruns.
+
+    Pure-Python timeout fallback — signal.alarm only works on the main
+    thread on Unix and we already use threading-based concurrency in the
+    ingest pipeline. A hung thread can't be cancelled, but the caller can
+    move on and the worker will be reaped at process exit.
+    """
+    import threading
+
+    result: list = []
+    error: list[BaseException] = []
+
+    def _runner():
+        try:
+            result.append(fn(*args, **kwargs))
+        except BaseException as e:  # noqa: BLE001
+            error.append(e)
+
+    t = threading.Thread(target=_runner, daemon=True)
+    t.start()
+    t.join(timeout_s)
+    if t.is_alive():
+        raise TimeoutError(
+            f"{fn.__name__} exceeded {timeout_s}s timeout — likely corrupt PDF"
+        )
+    if error:
+        raise error[0]
+    return result[0] if result else None
+
+
+def _extract_pdf_pages_inner(
+    data: bytes, max_pages: int = 80
+) -> tuple[list[tuple[int, str]], str]:
     reader = PdfReader(io.BytesIO(data))
     title = ""
     if reader.metadata and reader.metadata.title:
