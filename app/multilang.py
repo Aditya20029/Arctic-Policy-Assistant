@@ -277,7 +277,7 @@ def detect_language(text: str) -> LanguageDetection:
 
     nordic_chars = len(_NORDIC_CHARS.findall(text))
     swedish_chars = len(_SWEDISH_CHARS.findall(text))
-    len(_FINNISH_CHARS.findall(text))
+    finnish_chars = len(_FINNISH_CHARS.findall(text))
 
     # 2. Stop word frequency analysis
     scores: dict[str, float] = {}
@@ -316,10 +316,15 @@ def detect_language(text: str) -> LanguageDetection:
         indicators.append("Swedish characters (å, ä, ö)")
 
     elif best_lang == "fi":
-        # Finnish has distinctive double vowels and consonants
+        # Finnish has distinctive double vowels and consonants, plus ä/ö
+        # without Swedish å. finnish_chars is a character-set signal that
+        # boosts confidence above the stop-word-only score.
         if re.search(r"(aa|ee|ii|oo|uu|yy|ää|öö)", text_lower):
             indicators.append("Finnish double vowels")
             best_score = min(1.0, best_score + 0.1)
+        if finnish_chars > 0:
+            indicators.append("Finnish characters (ä, ö)")
+            best_score = min(1.0, best_score + 0.05)
 
     # 4. Confidence thresholding
     if best_lang == "en":

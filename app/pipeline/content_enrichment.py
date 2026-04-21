@@ -322,7 +322,7 @@ async def enrich_from_known_urls(
         return None
 
     existing_sids = existing_source_ids or set()
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     all_sources: list[Source] = []
     all_chunks: list[Chunk] = []
     calls_made = 0

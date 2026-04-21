@@ -146,25 +146,43 @@ def build_embeddings(db_path: str, batch_size: int = 100, force: bool = False):
                 if getattr(resp, "usage", None):
                     total_tokens += int(getattr(resp.usage, "total_tokens", 0) or 0)
             else:
-                # Per-chunk retry so a single poison-pill doesn't lose N-1 others.
-                for row in batch:
+                # Bisect retry: recursively split the failing batch in half
+                # until the bad chunk(s) are isolated in batches of size 1.
+                # For one poison-pill chunk in a batch of 100 this costs
+                # ~log2(100) ≈ 7 API calls instead of 100 per-chunk calls.
+                # A batch with K bad chunks spread across it takes up to
+                # K * log2(N) calls in the worst case — still far better
+                # than the old O(N) strategy.
+                mid = len(batch) // 2
+                worklist = [batch[mid:], batch[:mid]]
+                while worklist:
+                    sub = worklist.pop()
+                    if not sub:
+                        continue
                     try:
-                        r1, _ = _embed_batch([row])
-                        if r1 and len(r1.data) == 1:
-                            blob = _float_list_to_blob(r1.data[0].embedding)
+                        r_sub, _ = _embed_batch(sub)
+                    except Exception as sub_exc:
+                        r_sub = None
+                        if len(sub) == 1:
+                            print(
+                                f"    drop chunk_id={sub[0]['chunk_id']}: {sub_exc}"
+                            )
+                    if r_sub is not None and len(r_sub.data) == len(sub):
+                        for j, emb_data in enumerate(r_sub.data):
                             cur.execute(
                                 "INSERT OR REPLACE INTO chunk_embeddings(chunk_id, embedding) VALUES(?, ?)",
-                                (row["chunk_id"], blob),
+                                (sub[j]["chunk_id"], _float_list_to_blob(emb_data.embedding)),
                             )
-                            if getattr(r1, "usage", None):
-                                total_tokens += int(
-                                    getattr(r1.usage, "total_tokens", 0) or 0
-                                )
-                        else:
-                            dropped_ids.append(row["chunk_id"])
-                    except Exception as e:
-                        dropped_ids.append(row["chunk_id"])
-                        print(f"    drop chunk_id={row['chunk_id']}: {e}")
+                        if getattr(r_sub, "usage", None):
+                            total_tokens += int(
+                                getattr(r_sub.usage, "total_tokens", 0) or 0
+                            )
+                    elif len(sub) == 1:
+                        dropped_ids.append(sub[0]["chunk_id"])
+                    else:
+                        m = len(sub) // 2
+                        worklist.append(sub[m:])
+                        worklist.append(sub[:m])
             con.commit()
 
             total += len(batch)

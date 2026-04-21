@@ -2,6 +2,7 @@
 
 import logging
 import threading
+from collections import OrderedDict
 
 import numpy as np
 
@@ -37,9 +38,10 @@ def _get_sync_openai_client():
 
 
 # ── Embedding cache (avoids redundant OpenAI API calls for repeated/similar queries) ──
-_embedding_cache: dict[
-    str, tuple[float, np.ndarray]
-] = {}  # query -> (timestamp, embedding)
+# OrderedDict preserves insertion order, and move_to_end/popitem(last=False)
+# give true LRU eviction in O(1). Previous code scanned all 200 entries with
+# a `min(..., key=...)` on every insertion — O(n) under cache pressure.
+_embedding_cache: "OrderedDict[str, tuple[float, np.ndarray]]" = OrderedDict()
 _embedding_cache_lock = threading.Lock()
 _EMBEDDING_CACHE_TTL = 3600.0  # 1 hour
 _EMBEDDING_CACHE_MAX = 200
@@ -66,6 +68,8 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
         if cache_key in _embedding_cache:
             ts, emb = _embedding_cache[cache_key]
             if now - ts < _EMBEDDING_CACHE_TTL:
+                # Mark as most-recently-used
+                _embedding_cache.move_to_end(cache_key)
                 log.debug("Embedding cache hit for query: %s...", query[:40])
                 return emb
             else:
@@ -84,14 +88,11 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
 
             # Store result (under lock for thread-safety)
             with _embedding_cache_lock:
-                # Evict oldest entries if cache is full
-                if len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
-                    oldest_key = min(
-                        _embedding_cache, key=lambda k: _embedding_cache[k][0]
-                    )
-                    del _embedding_cache[oldest_key]
-
+                # O(1) LRU eviction via OrderedDict.popitem(last=False)
+                while len(_embedding_cache) >= _EMBEDDING_CACHE_MAX:
+                    _embedding_cache.popitem(last=False)
                 _embedding_cache[cache_key] = (now, result)
+                _embedding_cache.move_to_end(cache_key)
             return result
         except Exception as e:
             last_exc = e

@@ -50,8 +50,13 @@ def is_index_warm() -> bool:
 _source_to_vector_ids: dict[str, np.ndarray] = {}
 
 # ── IDSelector cache (LRU, keyed by sorted filter tuples) ──
+# The dict itself is not thread-safe under mutation (move_to_end / popitem);
+# use _selector_lock around every read-then-mutate sequence. Kept separate
+# from _faiss_lock because index reads (which hold _faiss_lock) do not
+# always need selector cache updates.
 _selector_cache: "OrderedDict[tuple, np.ndarray]" = OrderedDict()
 _SELECTOR_CACHE_MAX = 64
+_selector_lock = threading.Lock()
 
 
 _IVF_THRESHOLD = 5000  # Use IVF index when vector count exceeds this
@@ -204,7 +209,8 @@ def _load_faiss_index(
         if disk_result is not None:
             _faiss_index, _faiss_chunk_ids, _source_to_vector_ids = disk_result
             _faiss_cache_key = cache_key
-            _selector_cache = OrderedDict()
+            with _selector_lock:
+                _selector_cache = OrderedDict()
             if isinstance(_faiss_index, faiss.IndexIVFFlat):
                 _faiss_index.nprobe = min(FAISS_NPROBE, _faiss_index.nlist)
             return _faiss_index, _faiss_chunk_ids
@@ -289,7 +295,8 @@ def _load_faiss_index(
         _faiss_cache_key = cache_key
 
         # Build source_id -> vector position mapping for metadata-filtered search
-        _selector_cache = OrderedDict()  # Invalidate selector cache on index rebuild
+        with _selector_lock:  # Invalidate selector cache on index rebuild
+            _selector_cache = OrderedDict()
         src_map: dict[str, list[int]] = defaultdict(list)
         try:
             src_rows = con.execute(
@@ -356,6 +363,10 @@ def _get_selector_ids(allowed_source_ids: frozenset[str]) -> np.ndarray | None:
 
     Returns None if no vectors match the filter (callers should fall back to full search).
     Uses an LRU-style cache keyed by sorted source ID tuple, capped at _SELECTOR_CACHE_MAX.
+
+    All cache reads and mutations (move_to_end, popitem, __setitem__) are
+    serialized via _selector_lock. OrderedDict mutation under concurrent
+    retrieval requests was not thread-safe and could corrupt the LRU chain.
     """
     global _selector_cache
     if not _source_to_vector_ids or not allowed_source_ids:
@@ -363,14 +374,15 @@ def _get_selector_ids(allowed_source_ids: frozenset[str]) -> np.ndarray | None:
 
     cache_key = tuple(sorted(allowed_source_ids))
 
-    if cache_key in _selector_cache:
-        # Move to end on hit so this becomes the most-recently-used. Without
-        # this the cache was insertion-order FIFO disguised as LRU and
-        # frequently-used selectors got evicted in heavy-rotation scenarios.
-        _selector_cache.move_to_end(cache_key)
-        return _selector_cache[cache_key]
+    with _selector_lock:
+        cached = _selector_cache.get(cache_key)
+        if cached is not None:
+            # Move to end on hit so this becomes the most-recently-used.
+            _selector_cache.move_to_end(cache_key)
+            return cached
 
-    # Build the ID array from source->vector mapping
+    # Build the ID array from source->vector mapping (read-only access to
+    # _source_to_vector_ids — only mutated inside _faiss_lock on index load).
     arrays = [
         _source_to_vector_ids[sid]
         for sid in allowed_source_ids
@@ -381,12 +393,17 @@ def _get_selector_ids(allowed_source_ids: frozenset[str]) -> np.ndarray | None:
 
     ids_array = np.concatenate(arrays).astype(np.int64)
 
-    # True LRU eviction: pop the least-recently-used entry (front of dict)
-    while len(_selector_cache) >= _SELECTOR_CACHE_MAX:
-        _selector_cache.popitem(last=False)
-
-    _selector_cache[cache_key] = ids_array
-    return ids_array
+    with _selector_lock:
+        # Another thread may have populated the same key while we were
+        # building; prefer the existing entry to keep LRU order stable.
+        existing = _selector_cache.get(cache_key)
+        if existing is not None:
+            _selector_cache.move_to_end(cache_key)
+            return existing
+        while len(_selector_cache) >= _SELECTOR_CACHE_MAX:
+            _selector_cache.popitem(last=False)
+        _selector_cache[cache_key] = ids_array
+        return ids_array
 
 
 def _filtered_vector_search(

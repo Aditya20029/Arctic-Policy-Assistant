@@ -911,11 +911,38 @@ async def audit_claims(
     evidence_texts = [e["text"] for e in evidence if e.get("text")]
     numerical_issues = validate_numerical_claims(report_text, evidence_texts)
     temporal_issues = detect_temporal_hallucinations(report_text, evidence_texts)
+    def _valid_audit_shape(obj) -> bool:
+        """Validate that a parsed audit response is usable.
+
+        A repair that parses successfully but produces, e.g., a list or a
+        dict missing claim_verdicts would silently pass through and cause
+        KeyError / AttributeError downstream. This gate forces wrong-shape
+        repairs to be rejected so we fall back to the "audit unavailable"
+        branch instead of corrupting the audit_summary.
+        """
+        if not isinstance(obj, dict):
+            return False
+        verdicts = obj.get("claim_verdicts")
+        if not isinstance(verdicts, list):
+            return False
+        # Each verdict must have at least verdict + claim_index, and verdict
+        # must be one of the allowed values. Empty list is acceptable — it
+        # means "nothing to audit", which the downstream handles.
+        for v in verdicts:
+            if not isinstance(v, dict):
+                return False
+            if v.get("verdict") not in ("SUPPORTED", "PARTIAL", "NOT_SUPPORTED"):
+                return False
+        return True
+
     try:
         parsed = json.loads(raw)
+        if not _valid_audit_shape(parsed):
+            raise json.JSONDecodeError("audit shape invalid", raw, 0)
     except json.JSONDecodeError:
         # Attempt repair: truncated JSON from token limit
         _repaired = False
+        parsed = None
         # Strategy 1: Try closing bracket suffixes
         for _suffix in (
             "]}",
@@ -926,12 +953,14 @@ async def audit_claims(
             '"}],"any_unsupported_bluf":false,"audit_summary":"truncated"}',
         ):
             try:
-                parsed = json.loads(raw + _suffix)
+                candidate = json.loads(raw + _suffix)
+            except json.JSONDecodeError:
+                continue
+            if _valid_audit_shape(candidate):
+                parsed = candidate
                 _repaired = True
                 log.info("claim audit: repaired truncated JSON with suffix")
                 break
-            except json.JSONDecodeError:
-                continue
         # Strategy 2: Extract partial JSON up to last complete verdict
         if not _repaired:
             _last_brace = raw.rfind("}")
@@ -942,14 +971,16 @@ async def audit_claims(
                         continue
                     for _wrap in ("", "]}", '"]}'):
                         try:
-                            parsed = json.loads(_candidate + _wrap)
+                            candidate = json.loads(_candidate + _wrap)
+                        except json.JSONDecodeError:
+                            continue
+                        if _valid_audit_shape(candidate):
+                            parsed = candidate
                             _repaired = True
                             log.info(
                                 "claim audit: repaired by truncating to last complete object"
                             )
                             break
-                        except json.JSONDecodeError:
-                            continue
                     if _repaired:
                         break
         if not _repaired:

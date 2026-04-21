@@ -298,9 +298,11 @@ async def _cluster_topics(
             exc,
             (raw_text or "")[:200],
         )
-        # Empty assignments fall back to misc_relevant for every chunk
-        # downstream, so the synthesis can still proceed without this cluster.
-        return {}, {}, []
+        # Re-raise so the caller's chunk_to_topic-is-None guard triggers and
+        # the pipeline correctly marks clustering as failed. Returning empty
+        # dicts silently routed every chunk to misc_relevant and produced
+        # zero-assertion bundles that looked valid downstream.
+        raise
 
     chunk_to_topic: dict[str, str] = {}
     chunk_to_conf: dict[str, float] = {}
@@ -434,6 +436,11 @@ async def _extract_cluster_assertions(
     for c in effective_chunks:
         chunk_meta[c.get("chunk_id", "")] = c
 
+    # Track unresolved chunk IDs so silent fallback (empty meta → blank source_id,
+    # default authority "3") surfaces in logs and diagnostics instead of producing
+    # ungrounded-but-valid-looking assertions.
+    unresolved_stats = {"missing": 0, "ambiguous": 0, "too_short": 0, "ids": []}
+
     def _resolve_chunk_meta(cid: str) -> dict:
         """Resolve chunk metadata with prefix-match fallback for LLM-truncated IDs."""
         meta = chunk_meta.get(cid)
@@ -443,7 +450,10 @@ async def _extract_cluster_assertions(
         # Only match forward (our ID starts with LLM's prefix) to avoid ambiguity.
         base = cid.split(":")[0] if ":" in cid else cid
         if len(base) < 6:
-            return {}  # Too short to match safely
+            unresolved_stats["too_short"] += 1
+            if len(unresolved_stats["ids"]) < 10:
+                unresolved_stats["ids"].append(cid)
+            return {}
         candidates = [
             (full_id, m)
             for full_id, m in chunk_meta.items()
@@ -451,7 +461,12 @@ async def _extract_cluster_assertions(
         ]
         if len(candidates) == 1:
             return candidates[0][1]
-        # Multiple matches or zero — don't guess, return empty
+        if not candidates:
+            unresolved_stats["missing"] += 1
+        else:
+            unresolved_stats["ambiguous"] += 1
+        if len(unresolved_stats["ids"]) < 10:
+            unresolved_stats["ids"].append(cid)
         return {}
 
     assertions: list[EvidenceAssertion] = []
@@ -460,13 +475,17 @@ async def _extract_cluster_assertions(
         span_chunk_ids = raw_a.get("span_chunk_ids", [])
         span_texts = raw_a.get("span_texts", [])
         evidence_spans: list[dict] = []
+        assertion_unresolved = 0
         for j, cid in enumerate(span_chunk_ids):
             meta = _resolve_chunk_meta(cid)
+            if not meta:
+                assertion_unresolved += 1
             span = {
                 "chunk_id": cid,
                 "source_id": meta.get("source_id", ""),
                 "text": span_texts[j] if j < len(span_texts) else "",
                 "authority_sub_tier": meta.get("authority_sub_tier", "3"),
+                "unresolved": not meta,
             }
             evidence_spans.append(span)
 
@@ -476,6 +495,13 @@ async def _extract_cluster_assertions(
         best_tier = _best_sub_tier(tiers) if tiers else "3"
 
         raw_conf = raw_a.get("confidence", 0.5)
+
+        note = raw_a.get("reasoning_note", "")
+        if assertion_unresolved:
+            # Surface unresolved-span count in the reasoning note so auditors
+            # and the claim_audit stage can see which assertions lost grounding.
+            marker = f"[unresolved_spans={assertion_unresolved}/{len(span_chunk_ids)}]"
+            note = f"{note} {marker}".strip() if note else marker
 
         ea = EvidenceAssertion(
             assertion_id=f"ea_{assertion_id_start + i}",
@@ -488,9 +514,27 @@ async def _extract_cluster_assertions(
             confidence=raw_conf,  # will be normalized later
             raw_confidence=raw_conf,
             topic_cluster=topic,
-            reasoning_note=raw_a.get("reasoning_note", ""),
+            reasoning_note=note,
         )
         assertions.append(ea)
+
+    total_unresolved = (
+        unresolved_stats["missing"]
+        + unresolved_stats["ambiguous"]
+        + unresolved_stats["too_short"]
+    )
+    if total_unresolved:
+        log.warning(
+            "Assertion extraction: %d unresolved chunk IDs (missing=%d ambiguous=%d too_short=%d) "
+            "topic=%s model=%s sample=%s",
+            total_unresolved,
+            unresolved_stats["missing"],
+            unresolved_stats["ambiguous"],
+            unresolved_stats["too_short"],
+            topic,
+            model,
+            unresolved_stats["ids"][:5],
+        )
 
     return assertions
 

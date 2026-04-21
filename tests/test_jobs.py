@@ -399,6 +399,74 @@ class TestJobManagerCleanup:
         jm.JOB_CLEANUP_TTL_S = original_ttl
 
 
+class TestJobManagerNotifyThreadSafety:
+    """_notify() is invoked from pipeline worker threads (via asyncio.to_thread).
+    asyncio.Queue is not thread-safe, so delivery must hop back onto the loop.
+    """
+
+    @pytest.mark.asyncio
+    async def test_notify_from_worker_thread_delivers_to_subscriber(self, ops_db):
+        import threading
+
+        _insert_job("notify_ts", "hash_notify_ts")
+        _update_job("notify_ts", status="running", started_at=time.time())
+
+        mgr = JobManager()
+        # submit/subscribe are what capture the loop in production. Here we
+        # capture it explicitly — the test path doesn't go through submit.
+        mgr._capture_loop()
+        q = await mgr.subscribe("notify_ts")
+
+        done = threading.Event()
+
+        def worker():
+            try:
+                mgr._notify("notify_ts", event_type="stage")
+            finally:
+                done.set()
+
+        threading.Thread(target=worker, daemon=True).start()
+        # Wait for the worker's call_soon_threadsafe to land on the loop.
+        assert done.wait(timeout=2.0)
+        msg = await asyncio.wait_for(q.get(), timeout=2.0)
+        assert msg["event"] == "stage"
+        assert msg["data"]["job_id"] == "notify_ts"
+
+    @pytest.mark.asyncio
+    async def test_notify_on_loop_still_delivers(self, ops_db):
+        _insert_job("notify_onloop", "hash_notify_onloop")
+        _update_job("notify_onloop", status="running", started_at=time.time())
+
+        mgr = JobManager()
+        mgr._capture_loop()
+        q = await mgr.subscribe("notify_onloop")
+
+        mgr._notify("notify_onloop", event_type="stage")
+        msg = await asyncio.wait_for(q.get(), timeout=1.0)
+        assert msg["event"] == "stage"
+        assert msg["data"]["job_id"] == "notify_onloop"
+
+    @pytest.mark.asyncio
+    async def test_unsubscribe_sync_removes_queue(self, ops_db):
+        """SSE generator finally blocks use the sync path because an `await`
+        there can be skipped when the response is cancelled on client
+        disconnect — leaking the queue in _subscribers.
+        """
+        mgr = JobManager()
+        mgr._capture_loop()
+        q1 = await mgr.subscribe("unsub_sync")
+        q2 = await mgr.subscribe("unsub_sync")
+        assert len(mgr._subscribers["unsub_sync"]) == 2
+
+        mgr.unsubscribe_sync("unsub_sync", q1)
+        assert q1 not in mgr._subscribers["unsub_sync"]
+        assert q2 in mgr._subscribers["unsub_sync"]
+
+        # Idempotent — removing an already-removed queue shouldn't raise
+        mgr.unsubscribe_sync("unsub_sync", q1)
+        mgr.unsubscribe_sync("unknown_job", q1)
+
+
 class TestRetryableExceptionClassification:
     """Test is_retryable() exception-typed policy."""
 

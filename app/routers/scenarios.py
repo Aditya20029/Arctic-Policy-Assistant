@@ -766,7 +766,12 @@ async def stream_job_events(job_id: str, ticket: str | None = None):
                 ):
                     return
         finally:
-            await _job_manager.unsubscribe(job_id, queue)
+            # Sync unsubscribe: on client disconnect Starlette cancels this
+            # generator, and any `await` inside the finally can re-raise
+            # CancelledError and leave the queue registered — causing an
+            # unbounded leak in _job_manager._subscribers[job_id] across
+            # reconnects. unsubscribe_sync does a GIL-atomic list.remove.
+            _job_manager.unsubscribe_sync(job_id, queue)
 
     return StreamingResponse(
         event_generator(),

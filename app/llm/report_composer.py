@@ -1824,6 +1824,12 @@ async def compose_report(
     # Gate:   validate plan before rendering (deterministic checks)
     # Pass 2: render (prose sections from validated plan)
     # Falls back to single-pass if either step fails.
+    #
+    # If the plan validates but render fails, the validated plan is stashed
+    # into _plan_to_overlay so it can be overlaid onto the single-pass
+    # result instead of discarded. A valid plan encodes claim→evidence
+    # grounding that single-pass can't reconstruct from raw chunks alone.
+    _plan_to_overlay: dict | None = None
     if use_evidence_first:
         try:
             finding_plan = await plan_report(
@@ -1894,6 +1900,12 @@ async def compose_report(
                                 _a_src_map[ea.assertion_id] = _src_ids
                         finding_plan["_assertion_source_map"] = _a_src_map
 
+                    # Stash the validated plan so we can overlay it on the
+                    # single-pass response if render below fails — the plan
+                    # carries claim→evidence grounding that single-pass
+                    # cannot reconstruct.
+                    _plan_to_overlay = finding_plan
+
                     # ── Build fact sheet for render pass ──
                     from app.pipeline.fact_sheet import extract_fact_sheet
 
@@ -1904,14 +1916,23 @@ async def compose_report(
                     )
                     _fact_block = _fact_sheet.to_prompt_block()
 
-                    rendered = await render_report(
-                        openai_key,
-                        model,
-                        user_text,
-                        finding_plan,
-                        "medium",  # render is prose generation, not analysis — medium is sufficient
-                        fact_sheet_block=_fact_block,
-                    )
+                    try:
+                        rendered = await render_report(
+                            openai_key,
+                            model,
+                            user_text,
+                            finding_plan,
+                            "medium",  # render is prose generation, not analysis — medium is sufficient
+                            fact_sheet_block=_fact_block,
+                        )
+                    except Exception as render_exc:
+                        _rc_logger.warning(
+                            "compose_report: render failed (%s); plan is valid and will be "
+                            "overlaid on the single-pass fallback",
+                            render_exc,
+                        )
+                        rendered = None
+
                     if rendered:
                         # Merge plan outputs (findings, support_map, bluf) with rendered prose
                         parsed = {**rendered}
@@ -1935,9 +1956,10 @@ async def compose_report(
                         return _postprocess_report(
                             parsed, valid_source_ids, use_evidence_first
                         )
+                    # render returned/raised None → fall through, plan is stashed
         except Exception as e:
             _rc_logger.warning(
-                "compose_report: two-pass failed (%s), falling back to single-pass", e
+                "compose_report: plan step failed (%s), falling back to single-pass", e
             )
         # Fall through to single-pass below
         _rc_logger.info("compose_report: SINGLE-PASS FALLBACK active")
@@ -2013,6 +2035,34 @@ async def compose_report(
     # Mark as single-pass for diagnostics (plan-then-render sets "_composition_mode")
     if "_composition_mode" not in parsed:
         parsed["_composition_mode"] = "single_pass"
+
+    # ── Overlay a stashed validated plan onto single-pass output ──
+    # When the plan passed validation but render failed, the plan's
+    # structured_findings + support_map + bluf are still load-bearing
+    # evidence grounding that the single-pass response can't reproduce.
+    # Keep single-pass prose; overwrite the structural claim grounding.
+    if _plan_to_overlay:
+        parsed["structured_findings"] = (
+            _plan_to_overlay.get("structured_findings")
+            or parsed.get("structured_findings", [])
+        )
+        parsed["support_map"] = (
+            _plan_to_overlay.get("support_map")
+            or parsed.get("support_map", {})
+        )
+        plan_bluf = _plan_to_overlay.get("bluf_sentences") or []
+        if plan_bluf:
+            parsed["bluf_sentences"] = plan_bluf[:3]
+            parsed["bluf"] = " ".join(parsed["bluf_sentences"])
+        plan_key_findings = _plan_to_overlay.get("key_findings") or []
+        if plan_key_findings:
+            parsed["key_findings"] = plan_key_findings
+        parsed["_composition_mode"] = "plan_then_render_render_failed"
+        _rc_logger.info(
+            "compose_report: overlaid validated plan onto single-pass output "
+            "(%d findings preserved)",
+            len(parsed.get("structured_findings", [])),
+        )
 
     # Truncation transparency — expose to frontend so user knows evidence was dropped
     if _input_truncated:

@@ -434,6 +434,19 @@ class JobManager:
         # In-memory status cache (300ms debounce)
         self._status_cache: dict[str, tuple[float, dict]] = {}
         self._status_cache_ttl = 0.3  # 300ms
+        # Event loop captured from the first async entry point. _notify() is
+        # invoked from pipeline worker threads (via asyncio.to_thread), and
+        # asyncio.Queue.put_nowait must run on the loop — so off-loop callers
+        # bounce delivery back onto the loop via call_soon_threadsafe.
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    def _capture_loop(self) -> None:
+        """Record the running loop on first async use (idempotent)."""
+        if self._loop is None:
+            try:
+                self._loop = asyncio.get_running_loop()
+            except RuntimeError:
+                pass
 
     # ── Submit ──
 
@@ -454,6 +467,8 @@ class JobManager:
         # existing = await asyncio.to_thread(_fetch_job_by_request_hash, request_hash)
         # if existing:
         #     return existing["job_id"], True
+
+        self._capture_loop()
 
         # Create new job — persist kwargs for retry support
         job_id = uuid.uuid4().hex[:16]
@@ -662,9 +677,15 @@ class JobManager:
         self._notify(job_id)
 
     def _notify(self, job_id: str, event_type: str = "stage") -> None:
-        """Push snapshot to all SSE subscriber queues (non-blocking)."""
-        subscribers = self._subscribers.get(job_id, [])
-        if not subscribers:
+        """Push snapshot to all SSE subscriber queues (non-blocking).
+
+        Safe to call from either the event loop or a worker thread. The DB
+        fetch is sync and thread-safe; the queue delivery is bounced onto the
+        captured event loop when called off-loop, because asyncio.Queue is not
+        thread-safe (put_nowait wakes waiters via Future.set_result, which must
+        run on the loop).
+        """
+        if not self._subscribers.get(job_id):
             return
 
         row = _fetch_job(job_id)
@@ -673,19 +694,42 @@ class JobManager:
         snapshot = _snapshot_from_row(row)
         msg = {"event": event_type, "data": snapshot}
 
-        for q in subscribers:
+        try:
+            asyncio.get_running_loop()
+            on_loop = True
+        except RuntimeError:
+            on_loop = False
+
+        if on_loop:
+            self._deliver(job_id, msg)
+        elif self._loop is not None:
+            # Bounce delivery onto the captured loop — call_soon_threadsafe is
+            # the only supported way to interact with asyncio primitives from
+            # another thread.
+            self._loop.call_soon_threadsafe(self._deliver, job_id, msg)
+        else:
+            # No loop captured yet (shouldn't happen after submit/subscribe).
+            log.warning("JobManager._notify: no event loop captured; dropping %s/%s", job_id, event_type)
+
+    def _deliver(self, job_id: str, msg: dict) -> None:
+        """Fan the message out to current subscribers. Must run on the loop."""
+        for q in self._subscribers.get(job_id, []):
+            self._safe_put_nowait(q, msg)
+
+    @staticmethod
+    def _safe_put_nowait(q: asyncio.Queue, msg: dict) -> None:
+        """Put with drop-oldest eviction on overflow. Loop-thread only."""
+        try:
+            q.put_nowait(msg)
+        except asyncio.QueueFull:
+            try:
+                q.get_nowait()
+            except asyncio.QueueEmpty:
+                pass
             try:
                 q.put_nowait(msg)
             except asyncio.QueueFull:
-                # Drop oldest to make room
-                try:
-                    q.get_nowait()
-                except asyncio.QueueEmpty:
-                    pass
-                try:
-                    q.put_nowait(msg)
-                except asyncio.QueueFull:
-                    pass
+                pass
 
     # ── Status queries ──
 
@@ -873,6 +917,7 @@ class JobManager:
         Messages are dicts: {"event": "stage"|"complete"|"error", "data": snapshot}
         Queue receives None as sentinel when job completes.
         """
+        self._capture_loop()
         q: asyncio.Queue = asyncio.Queue(maxsize=50)
         async with self._lock:
             if job_id not in self._subscribers:
@@ -886,6 +931,25 @@ class JobManager:
             subs = self._subscribers.get(job_id, [])
             if queue in subs:
                 subs.remove(queue)
+
+    def unsubscribe_sync(self, job_id: str, queue: asyncio.Queue) -> None:
+        """Cancellation-proof unsubscribe for use in generator finally blocks.
+
+        When an SSE client disconnects, Starlette cancels the response
+        generator. Any ``await`` inside the generator's ``finally`` can
+        re-raise ``CancelledError`` and skip subsequent cleanup, leaving
+        stale queues in ``_subscribers`` — an unbounded leak per reconnect.
+        This sync path is safe: list.remove is a single atomic bytecode op
+        under the GIL, and all subscriber-list mutations happen on the loop
+        thread, so a lock isn't required for correctness.
+        """
+        subs = self._subscribers.get(job_id)
+        if subs is None:
+            return
+        try:
+            subs.remove(queue)
+        except ValueError:
+            pass
 
     # ── Recovery ──
 

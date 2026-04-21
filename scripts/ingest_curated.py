@@ -162,11 +162,18 @@ def _chunk_text(
         # If adding this sentence would exceed max, finalize current chunk
         if current and len(current) + len(sent) + 1 > max_chars:
             chunks.append(current.strip())
-            # Overlap: carry the last ~overlap_chars from current chunk
+            # Overlap: carry the last ~overlap_chars from current chunk.
             if overlap_chars > 0 and len(current) > overlap_chars:
-                # Find a sentence boundary near the overlap point
+                # Window is overlap_chars of desired carry plus 200 chars of
+                # slop at the front for boundary alignment. Search only the
+                # slop window for a sentence break (using rfind so we take
+                # the boundary closest to the overlap_chars target), which
+                # bounds the carry to roughly overlap_chars. The previous
+                # tail.find(". ") anywhere in the window could balloon the
+                # carry to overlap_chars + 200 when an early sentence ended
+                # near position 0.
                 tail = current[-(overlap_chars + 200) :]
-                boundary = tail.find(". ")
+                boundary = tail[:200].rfind(". ")
                 if boundary >= 0:
                     current = tail[boundary + 2 :]
                 else:

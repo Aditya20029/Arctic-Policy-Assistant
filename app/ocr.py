@@ -60,25 +60,28 @@ def _ocr_image(image, lang: str = "eng") -> str:
         return ""
 
 
-def needs_ocr(page_text: str, min_chars: int = 30) -> bool:
+def needs_ocr(page_text: str, min_chars: int = 50) -> bool:
     """Determine if a PDF page likely needs OCR.
 
-    Returns True if the text extracted by pypdf is too short or empty,
-    suggesting the page is scanned/image-based rather than born-digital.
+    Returns True if the text extracted by pypdf is empty, too short, or
+    dominated by non-alphabetic noise — any of which suggests the page is
+    scanned/image-based or has broken text extraction.
 
-    Args:
-        page_text: Text extracted by pypdf for a single page.
-        min_chars: Minimum character count to consider the page as having text.
+    Thresholds:
+        - min_chars: short "text" (≤50 chars) is treated as no-text (was 30,
+          but legal docs rarely have meaningful single-sentence pages; the
+          cost of a false OCR run beats keeping a TOC fragment).
+        - 0.5 alpha ratio: stricter than the old 0.3 — broken extraction on
+          legal PDFs commonly produces 25–45% alpha with the rest being
+          positioning glyphs and artifacts, which the old cutoff accepted.
     """
     if not page_text:
         return True
-    # Strip whitespace and check meaningful content
     cleaned = page_text.strip()
     if len(cleaned) < min_chars:
         return True
-    # Check if the "text" is mostly non-alphabetic (garbled extraction artifacts)
     alpha_count = sum(1 for c in cleaned if c.isalpha())
-    if len(cleaned) > 0 and alpha_count / len(cleaned) < 0.3:
+    if alpha_count / len(cleaned) < 0.5:
         return True
     return False
 

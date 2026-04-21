@@ -396,30 +396,53 @@ def _enforce_entity_diversity(
                     return True
         return False
 
-    # Count coverage in current ranked list
+    # Precompute which entities each original chunk matches, so the two
+    # downstream loops (count ranked coverage, find under-represented
+    # candidates) each run in one pass instead of O(entities × chunks)
+    # regex sweeps each. With 10 entities and 100 chunks this drops from
+    # ~2000 regex calls to ~1000 — and we only lowercase each chunk once.
+    orig_entities: list[set[str]] = []
+    for chunk in original_chunks:
+        matched = {
+            entity
+            for entity, aliases in entity_aliases.items()
+            if _chunk_covers(chunk.text, aliases)
+        }
+        orig_entities.append(matched)
+    orig_entity_by_id: dict[int, set[str]] = {
+        id(original_chunks[i]): orig_entities[i]
+        for i in range(len(original_chunks))
+    }
+
+    # Count coverage in current ranked list via the precomputed map
     ranked_set = set(id(c) for c in ranked_chunks)
     entity_in_ranked: dict[str, int] = {e: 0 for e in entities}
     for chunk in ranked_chunks:
-        for entity, aliases in entity_aliases.items():
-            if _chunk_covers(chunk.text, aliases):
+        matched = orig_entity_by_id.get(id(chunk))
+        if not matched:
+            # Chunk wasn't in original_chunks (shouldn't happen) — fall back
+            matched = {
+                e for e, aliases in entity_aliases.items()
+                if _chunk_covers(chunk.text, aliases)
+            }
+        for entity in matched:
+            if entity in entity_in_ranked:
                 entity_in_ranked[entity] += 1
 
-    # Find under-represented entities
+    # Find under-represented entities — reuse the precomputed entity sets
     promotions: list[Chunk] = []
     for entity in entities:
         deficit = min_per_entity - entity_in_ranked[entity]
         if deficit <= 0:
             continue
 
-        # Find best-scoring chunks for this entity NOT already in ranked list
         candidates = []
         for orig_i, chunk in enumerate(original_chunks):
-            if id(chunk) not in ranked_set and _chunk_covers(
-                chunk.text, entity_aliases[entity]
-            ):
+            if id(chunk) in ranked_set:
+                continue
+            if entity in orig_entities[orig_i]:
                 candidates.append((orig_i, chunk, score_map.get(orig_i, 0.0)))
 
-        # Sort by score descending, promote up to deficit
         candidates.sort(key=lambda x: -x[2])
         for _, chunk, _ in candidates[:deficit]:
             promotions.append(chunk)
@@ -737,28 +760,30 @@ async def rerank_chunks(
             # No dedup happened — direct mapping
             score_map = dedup_score_map
         else:
-            # Map dedup scores to original indices via chunk_id
+            # Precompute orig_index → representative so unscored-chunk lookup
+            # is O(1) instead of scanning every merge group. With N=100+
+            # chunks and M=100+ groups the old nested loop was O(N*M) per
+            # rerank; this is O(N+M) total.
+            orig_to_rep: dict[int, int] = {}
+            for rep, group in merge_groups.items():
+                for orig_i in group:
+                    orig_to_rep[orig_i] = rep
+
             for orig_i, chunk in enumerate(original_chunks):
                 cid = chunk.chunk_id
                 if cid in _dedup_cid_score:
-                    # This chunk was sent to reranker directly
                     score_map[orig_i] = _dedup_cid_score[cid]
+                    continue
+                rep = orig_to_rep.get(orig_i)
+                if rep is not None and rep != orig_i:
+                    rep_cid = original_chunks[rep].chunk_id
+                    score_map[orig_i] = _dedup_cid_score.get(rep_cid, 0.0)
                 else:
-                    # Check if this chunk was merged into a representative
-                    _found = False
-                    for rep, group in merge_groups.items():
-                        if orig_i in group and orig_i != rep:
-                            # Inherit the representative's score
-                            rep_cid = original_chunks[rep].chunk_id
-                            score_map[orig_i] = _dedup_cid_score.get(rep_cid, 0.0)
-                            _found = True
-                            break
-                    if not _found:
-                        log.debug(
-                            "Reranker: no dedup match for chunk %s, assigning score 0.0",
-                            cid,
-                        )
-                        score_map[orig_i] = 0.0
+                    log.debug(
+                        "Reranker: no dedup match for chunk %s, assigning score 0.0",
+                        cid,
+                    )
+                    score_map[orig_i] = 0.0
 
         # Sort chunks by reranker score (descending); unscored chunks go to bottom
         # Use (-score, original_index) for stable deterministic ordering

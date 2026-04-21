@@ -1078,6 +1078,11 @@ async def _run_scenario_pipeline_impl(
 
     cost = reset_tracker()
     t_start = time.time()
+    # Monotonic clock for deadline/budget math — immune to wall-clock jumps
+    # (NTP adjustments, manual clock changes, container clock skew), which
+    # would otherwise make _elapsed_s go negative or balloon stage timeouts.
+    # t_start stays on wall-clock time for logging/diagnostic durations.
+    t_start_mono = time.monotonic()
     parser_reasoning = parser_reasoning or []
     _FINALIZATION_RESERVE_S = 20.0
     _MIN_COMPOSE_BUDGET_S = 30.0
@@ -1102,7 +1107,7 @@ async def _run_scenario_pipeline_impl(
     logger.info("Pipeline started (countries=%s, actions=%d)", countries, len(actions))
 
     def _elapsed_s() -> float:
-        return time.time() - t_start
+        return time.monotonic() - t_start_mono
 
     def _time_left(reserve_s: float = 0.0) -> float:
         return _remaining_stage_budget(
