@@ -2,6 +2,7 @@
 
 import { Search, Filter, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useTheme } from "next-themes";
 
 export interface ReportFilters {
   searchQuery: string;
@@ -26,6 +27,8 @@ export default function ReportFilter({
   onChange: (f: ReportFilters) => void;
   countries: string[];
 }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const hasActive = filters.searchQuery || filters.countryFilter || filters.verdictFilter.length > 0 || filters.confidenceThreshold > 0;
 
   const clearAll = () =>
@@ -40,7 +43,7 @@ export default function ReportFilter({
       data-print-hide
     >
       <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F140, transparent 30%, transparent 70%, #6366F120)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-      <div className="relative p-3 space-y-2.5 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="relative p-3 space-y-2.5 backdrop-blur-xl" style={{ background: lt ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: lt ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
       <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #6366F130, transparent)" }} />
       {/* Search bar */}
       <div className="relative">
@@ -70,7 +73,7 @@ export default function ReportFilter({
           value={filters.countryFilter}
           onChange={(e) => onChange({ ...filters, countryFilter: e.target.value })}
           aria-label="Filter by country"
-          className="rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-[10px] text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
+          className="rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-[13px] text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
         >
           <option value="">All Countries</option>
           {countries.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -88,7 +91,7 @@ export default function ReportFilter({
                   : [...filters.verdictFilter, v.value];
                 onChange({ ...filters, verdictFilter: next });
               }}
-              className="rounded-full px-2 py-0.5 text-[9px] font-bold transition-all border"
+              className="rounded-full px-2 py-0.5 text-[11px] font-bold transition-all border"
               style={{
                 color: active ? v.color : "var(--dim)",
                 borderColor: active ? v.color : "var(--border-color)",
@@ -102,7 +105,7 @@ export default function ReportFilter({
 
         {/* Confidence threshold */}
         <div className="flex items-center gap-1.5 ml-auto">
-          <span className="text-[9px] text-[var(--dim)]">Min confidence:</span>
+          <span className="text-[11px] text-[var(--dim)]">Min confidence:</span>
           <input
             type="range"
             min={0}
@@ -113,7 +116,7 @@ export default function ReportFilter({
             aria-label="Minimum confidence threshold"
             className="h-1 w-16 accent-[var(--accent)]"
           />
-          <span className="text-[9px] font-bold text-[var(--text)] w-6">{filters.confidenceThreshold}%</span>
+          <span className="text-[11px] font-bold text-[var(--text)] w-6">{filters.confidenceThreshold}%</span>
         </div>
 
         {/* Clear all */}
@@ -124,7 +127,7 @@ export default function ReportFilter({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               onClick={clearAll}
-              className="rounded-full border border-[var(--border-color)] px-2 py-0.5 text-[9px] font-semibold text-[var(--red)] hover:bg-[var(--surface2)]"
+              className="rounded-full border border-[var(--border-color)] px-2 py-0.5 text-[11px] font-semibold text-[var(--red)] hover:bg-[var(--surface2)]"
             >
               Clear
             </motion.button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import { Settings2, MessageSquare, Shield, Scale, AlertTriangle, BarChart3, Cpu, ChevronDown } from "lucide-react";
 import { useAppStore } from "@/lib/store";
@@ -9,6 +10,7 @@ import type { ScenarioResult } from "@/lib/api";
 import { TrustBanner, QualityIndicators, ConfidenceDecomposition, CrossCountryImpacts, CostPanel, ReportFilter } from "@/components/report";
 import type { ReportFilters } from "@/components/report";
 import AnnotationButton from "@/components/report/AnnotationButton";
+import { PageStagger } from "@/components/motion/FadeIn";
 import AnnotationList from "@/components/report/AnnotationList";
 import ReportCard, { cardVariant } from "@/components/report/ReportCard";
 import { stripEaIds, CiteLinked } from "@/components/report/CitationUtils";
@@ -16,6 +18,7 @@ import CountryAssessments from "@/components/report/CountryAssessments";
 import { ViolationsSection, StakeholdersSection, ManifestPanel, SourcesSection } from "@/components/report/ReportSections";
 import { ReasoningTrace } from "@/components/report/ReportActions";
 import EvidenceChainPanel, { DiagnosticsGrid } from "@/components/report/EvidenceChainPanel";
+import DecisionMatrix from "@/components/report/DecisionMatrix";
 
 /* ── Collapsible Section Group ── */
 function SectionGroup({ id, icon: Icon, title, summary, defaultOpen = false, children }: {
@@ -24,15 +27,15 @@ function SectionGroup({ id, icon: Icon, title, summary, defaultOpen = false, chi
   const [open, setOpen] = useState(defaultOpen);
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}
-      className="rounded-2xl border border-[var(--border-color)]/40 bg-[var(--surface)]/50 backdrop-blur-sm overflow-hidden">
+      className="rounded-2xl border border-[var(--border-color)]/40 bg-[var(--surface)]/85 backdrop-blur-sm overflow-hidden">
       <button onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={`section-${id}`}
-        className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface2)]/50 transition-colors">
+        className="w-full flex items-center gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface2)]/80 transition-colors">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-glow)]">
           <Icon size={16} className="text-[var(--accent)]" />
         </div>
         <div className="flex-1 min-w-0">
           <h3 className="text-xs font-bold tracking-[0.1em] uppercase text-[var(--text)]">{title}</h3>
-          <p className="text-[10px] text-[var(--dim)] truncate">{summary}</p>
+          <p className="text-[13px] text-[var(--dim)] truncate">{summary}</p>
         </div>
         <motion.div animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.2 }}>
           <ChevronDown size={16} className="text-[var(--dim)]" />
@@ -53,6 +56,8 @@ function SectionGroup({ id, icon: Icon, title, summary, defaultOpen = false, chi
 
 export default function TechnicalDetailsTab() {
   const { scenarioData } = useAppStore();
+  const { theme } = useTheme();
+  const isLight = theme === "light";
   const [filters, setFilters] = useState<ReportFilters>({ searchQuery: "", countryFilter: "", verdictFilter: [], confidenceThreshold: 0 });
   const [annotationKey, setAnnotationKey] = useState(0);
   const bumpAnnotations = () => setAnnotationKey((k) => k + 1);
@@ -100,7 +105,7 @@ export default function TechnicalDetailsTab() {
         </motion.div>
         <motion.h2 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
           className="text-xl font-extrabold tracking-tight"
-          style={{ background: "linear-gradient(135deg, var(--text) 0%, #8B5CF6 50%, var(--accent) 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+          style={isLight ? { color: "#111111" } : { background: "linear-gradient(135deg, var(--text) 0%, #8B5CF6 50%, var(--accent) 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
           Technical Details
         </motion.h2>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="mt-2 text-sm text-[var(--muted)] max-w-md">
@@ -130,7 +135,7 @@ export default function TechnicalDetailsTab() {
   const conflictAssessments = (data.assessments || []).filter(a => a.verdict === "CONFLICT").length;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <PageStagger className="mx-auto max-w-7xl space-y-4">
       {/* ── Header ── */}
       <motion.div custom={0} variants={cardVariant} initial="hidden" animate="visible"
         className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#8B5CF6] via-[var(--accent)] to-[#06B6D4] p-6 text-white shadow-xl shadow-[#8B5CF6]/15">
@@ -144,7 +149,7 @@ export default function TechnicalDetailsTab() {
               <p className="text-xs font-medium opacity-80">In-depth analysis data and diagnostics</p>
             </div>
           </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
+          <div className="mt-2 flex flex-wrap gap-3 text-[13px]">
             <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold">{totalCount} assessments</span>
             <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold">{conflictCount} tensions</span>
             {gapCount > 0 && <span className="rounded-full bg-white/15 px-2.5 py-1 font-semibold">{gapCount} gaps</span>}
@@ -179,7 +184,7 @@ export default function TechnicalDetailsTab() {
         {(data.assessments || []).length > 0 && (
           <ReportCard title="CONFIDENCE DISTRIBUTION" idx={0.65} accentBorder="var(--green)" citeTitleMap={citeTitleMap}>
             <div className="space-y-3">
-              <p className="text-[10px] text-[var(--dim)]">Assessment confidence spread across all evaluated objectives</p>
+              <p className="text-[13px] text-[var(--dim)]">Assessment confidence spread across all evaluated objectives</p>
               {(() => {
                 const assessments = data.assessments || [];
                 const bins = [
@@ -198,13 +203,13 @@ export default function TechnicalDetailsTab() {
                     <div className="flex items-end gap-1 h-16">
                       {counts.map(b => (
                         <div key={b.range} className="flex-1 flex flex-col items-center gap-0.5">
-                          <span className="text-[9px] font-bold text-[var(--text)]">{b.count}</span>
+                          <span className="text-[11px] font-bold text-[var(--text)]">{b.count}</span>
                           <div className="w-full rounded-t" style={{ height: `${Math.max(4, (b.count / maxCount) * 48)}px`, background: b.color, opacity: b.count > 0 ? 1 : 0.2 }} />
                           <span className="text-[8px] text-[var(--dim)]">{b.range}</span>
                         </div>
                       ))}
                     </div>
-                    <div className="flex flex-wrap gap-2 text-[9px] mt-1 pt-2 border-t border-[var(--border-color)]/30">
+                    <div className="flex flex-wrap gap-2 text-[11px] mt-1 pt-2 border-t border-[var(--border-color)]/30">
                       <span className="rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[#22C55E] font-semibold">Satisfied: {verdictCounts.SATISFIED}</span>
                       <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[#EF4444] font-semibold">Conflict: {verdictCounts.CONFLICT}</span>
                       <span className="rounded bg-[#3B82F6]/15 px-1.5 py-0.5 text-[#3B82F6] font-semibold">Consistent: {verdictCounts.CONSISTENT_WITH}</span>
@@ -221,7 +226,7 @@ export default function TechnicalDetailsTab() {
         {authorityMix && (
           <ReportCard title="EVIDENCE AUTHORITY BREAKDOWN" idx={0.7} accentBorder="var(--accent)" citeTitleMap={citeTitleMap}>
             <div className="space-y-3">
-              <p className="text-[10px] text-[var(--dim)]">How much of the analysis rests on binding law vs secondary analysis</p>
+              <p className="text-[13px] text-[var(--dim)]">How much of the analysis rests on binding law vs secondary analysis</p>
               {(() => {
                 const total = (authorityMix.tier1 || 0) + (authorityMix.tier2 || 0) + (authorityMix.tier3 || 0);
                 if (total === 0) return <p className="text-xs text-[var(--muted)]">No authority data</p>;
@@ -238,7 +243,7 @@ export default function TechnicalDetailsTab() {
                         <div key={t.label} style={{ width: `${(t.count / total) * 100}%`, background: t.color }} className="h-full transition-all duration-500" title={`${t.label}: ${t.count}`} />
                       ))}
                     </div>
-                    <div className="flex flex-wrap gap-3 text-[10px]">
+                    <div className="flex flex-wrap gap-3 text-[13px]">
                       {tiers.filter(t => t.count > 0).map((t) => (
                         <div key={t.label} className="flex items-center gap-1.5">
                           <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />
@@ -270,7 +275,7 @@ export default function TechnicalDetailsTab() {
             <div className="space-y-2">
               {data.key_findings.map((f, i) => (
                 <div key={`finding-${i}`} className="flex gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[10px] font-bold text-[var(--accent)]">{i + 1}</span>
+                  <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[var(--accent-glow)] text-[13px] font-bold text-[var(--accent)]">{i + 1}</span>
                   <span className="flex-1 text-xs leading-relaxed text-[var(--text)]"><CiteLinked text={f} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} /></span>
                 </div>
               ))}
@@ -294,7 +299,7 @@ export default function TechnicalDetailsTab() {
         {(lawPack || lawValidation || supportMap) && (
           <ReportCard title="LEGAL TRACEABILITY" idx={2.6} accentBorder="var(--cyan)" citeTitleMap={citeTitleMap}>
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-2 text-[9px]">
+              <div className="flex flex-wrap gap-2 text-[11px]">
                 <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">Law Sources: {lawPack?.source_ids?.length ?? 0}</span>
                 <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">Coverage: {lawValidation ? `${Math.round((lawValidation.law_pack_coverage || 0) * 100)}%` : "--"}</span>
                 <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[var(--dim)]">Support Links: {supportLinkCount}</span>
@@ -303,14 +308,14 @@ export default function TechnicalDetailsTab() {
               {!!lawPack?.instruments_found?.length && (
                 <div className="flex flex-wrap gap-1.5">
                   {lawPack.instruments_found.map((instrument) => (
-                    <span key={instrument} className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]">{instrument}</span>
+                    <span key={instrument} className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[13px] font-semibold text-[var(--accent)]">{instrument}</span>
                   ))}
                 </div>
               )}
               {!!lawPack?.articles_found?.length && (
                 <div className="flex flex-wrap gap-1.5">
                   {lawPack.articles_found.slice(0, 8).map((article) => (
-                    <span key={article} className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text)]">{article}</span>
+                    <span key={article} className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[13px] font-semibold text-[var(--text)]">{article}</span>
                   ))}
                 </div>
               )}
@@ -322,13 +327,13 @@ export default function TechnicalDetailsTab() {
           <ReportCard title="POLICY ATTRIBUTION" idx={2.8} accentBorder="var(--yellow)" citeTitleMap={citeTitleMap}>
             <div className="space-y-3">
               {policyAttributionSummary.map((item) => (
-                <div key={`${item.country}-${item.attribution_level}`} className="rounded-xl border border-[var(--border-color)]/60 bg-[var(--surface)]/70 p-3">
+                <div key={`${item.country}-${item.attribution_level}`} className="rounded-xl border border-[var(--border-color)]/60 bg-[var(--surface)]/90 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-[var(--text)]">{item.country}</p>
-                      <p className="text-[10px] text-[var(--dim)]">{item.attribution_label}</p>
+                      <p className="text-[13px] text-[var(--dim)]">{item.attribution_label}</p>
                     </div>
-                    <div className="flex gap-1.5 text-[9px]">
+                    <div className="flex gap-1.5 text-[11px]">
                       <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">Primary: {item.primary_source_count}</span>
                       <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">Nation: {item.nation_authored_source_count}</span>
                       <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">{Math.round((item.attribution_confidence || 0) * 100)}%</span>
@@ -351,17 +356,17 @@ export default function TechnicalDetailsTab() {
                 const current = tl.entries.filter((e) => e.is_current);
                 const historical = tl.entries.filter((e) => !e.is_current);
                 return (
-                  <div key={country} className="rounded-xl border border-[var(--border-color)]/60 bg-[var(--surface)]/70 p-3">
+                  <div key={country} className="rounded-xl border border-[var(--border-color)]/60 bg-[var(--surface)]/90 p-3">
                     <div className="flex items-center justify-between mb-2">
                       <p className="text-xs font-bold text-[var(--text)]">{country}</p>
-                      <div className="flex gap-1.5 text-[9px]">
+                      <div className="flex gap-1.5 text-[11px]">
                         <span className="rounded bg-[#22C55E]/15 px-1.5 py-0.5 text-[#22C55E] font-semibold">{current.length} current</span>
                         {historical.length > 0 && <span className="rounded bg-[var(--yellow)]/15 px-1.5 py-0.5 text-[var(--yellow)] font-semibold">{historical.length} historical</span>}
                       </div>
                     </div>
                     <div className="space-y-1">
                       {current.slice(0, 5).map((e, i) => (
-                        <div key={`${e.source_id}-${i}`} className="flex items-center gap-2 text-[10px]">
+                        <div key={`${e.source_id}-${i}`} className="flex items-center gap-2 text-[13px]">
                           <span className="h-2 w-2 rounded-full bg-[#22C55E] flex-shrink-0" />
                           <span className="text-[var(--text)] flex-1 truncate">{e.title || e.source_id}</span>
                           {e.published_year && <span className="text-[var(--dim)]">{e.published_year}</span>}
@@ -369,14 +374,14 @@ export default function TechnicalDetailsTab() {
                         </div>
                       ))}
                       {historical.slice(0, 3).map((e, i) => (
-                        <div key={`${e.source_id}-h-${i}`} className="flex items-center gap-2 text-[10px] opacity-50">
+                        <div key={`${e.source_id}-h-${i}`} className="flex items-center gap-2 text-[13px] opacity-50">
                           <span className="h-2 w-2 rounded-full bg-[var(--yellow)] flex-shrink-0" />
                           <span className="text-[var(--muted)] flex-1 truncate line-through">{e.title || e.source_id}</span>
                         </div>
                       ))}
                     </div>
                     {tl.staleness_warnings && tl.staleness_warnings.length > 0 && (
-                      <div className="mt-2 text-[9px] text-[var(--yellow)]">
+                      <div className="mt-2 text-[11px] text-[var(--yellow)]">
                         {tl.staleness_warnings.slice(0, 2).map((w) => <p key={w}>{w}</p>)}
                       </div>
                     )}
@@ -388,29 +393,8 @@ export default function TechnicalDetailsTab() {
         )}
 
         {(data.decision_matrix || []).length > 0 && (
-          <ReportCard title="DECISION MATRIX" idx={5} citeTitleMap={citeTitleMap}>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[12px] border-separate" style={{ borderSpacing: "0 6px" }}>
-                <thead>
-                  <tr>
-                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-amber-400/80" style={{ width: "28%" }}>If…</th>
-                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-blue-400/80" style={{ width: "20%" }}>Law</th>
-                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-emerald-400/80" style={{ width: "28%" }}>Action</th>
-                    <th className="px-3 pb-2 text-left text-[10px] font-bold uppercase tracking-wider text-red-400/80" style={{ width: "24%" }}>Risk</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data.decision_matrix || []).map((row, i) => (
-                    <tr key={`dm-${i}`} className="rounded-lg bg-[var(--surface2)]/50">
-                      <td className="px-3 py-3 rounded-l-lg font-semibold text-[var(--text)] leading-snug">{row.condition}</td>
-                      <td className="px-3 py-3 text-blue-300/90 font-mono text-[11px] leading-snug">{row.legal_regime}</td>
-                      <td className="px-3 py-3 text-emerald-300/90 font-medium leading-snug">{row.action_required}</td>
-                      <td className="px-3 py-3 rounded-r-lg text-red-400/90 font-medium leading-snug">{row.risk_if_violated}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <ReportCard title={`CONDITIONAL DECISION MATRIX (${(data.decision_matrix || []).length})`} idx={5} citeTitleMap={citeTitleMap}>
+            <DecisionMatrix rows={data.decision_matrix!} />
           </ReportCard>
         )}
       </SectionGroup>
@@ -432,7 +416,7 @@ export default function TechnicalDetailsTab() {
                   <div className="flex-1 h-2.5 rounded-full bg-[var(--surface2)] overflow-hidden">
                     <div className="h-full rounded-full transition-all duration-700" style={{ width: `${(d.score * 100).toFixed(0)}%`, background: riskHex(d.score) }} />
                   </div>
-                  <span className="w-10 text-right font-mono text-[10px] font-bold" style={{ color: riskHex(d.score) }}>{(d.score * 100).toFixed(0)}%</span>
+                  <span className="w-10 text-right font-mono text-[13px] font-bold" style={{ color: riskHex(d.score) }}>{(d.score * 100).toFixed(0)}%</span>
                 </div>
               ))}
             </div>
@@ -454,17 +438,17 @@ export default function TechnicalDetailsTab() {
                     <summary className="cursor-pointer p-3 flex flex-col gap-1.5">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-[var(--text)]">{c.country_a} ↔ {c.country_b}</span>
-                        <span className="rounded-full px-2 py-0.5 text-[9px] font-bold" style={{ background: `${sevColor}20`, color: sevColor }}>{c.severity?.toUpperCase()}</span>
+                        <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: `${sevColor}20`, color: sevColor }}>{c.severity?.toUpperCase()}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="flex-1 h-2 rounded-full bg-[var(--surface2)] overflow-hidden">
                           <div className="h-full rounded-full transition-all duration-700" style={{ width: `${confPct}%`, background: sevColor }} />
                         </div>
-                        <span className="text-[9px] font-mono font-bold" style={{ color: sevColor }}>{confPct}%</span>
+                        <span className="text-[11px] font-mono font-bold" style={{ color: sevColor }}>{confPct}%</span>
                       </div>
                     </summary>
                     <div className="px-3 pb-3 pt-1 border-t border-[var(--border-color)]/30 space-y-2">
-                      <p className="text-[10px] text-[var(--muted)] leading-relaxed">{c.description}</p>
+                      <p className="text-[13px] text-[var(--muted)] leading-relaxed">{c.description}</p>
                     </div>
                   </details>
                 );
@@ -540,7 +524,7 @@ export default function TechnicalDetailsTab() {
         {runId && (
           <div className="relative overflow-hidden rounded-2xl">
             <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #8B5CF650, transparent 30%, transparent 70%, #8B5CF630)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-            <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+            <div className="relative p-4 backdrop-blur-xl" style={{ background: isLight ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: isLight ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
               <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #8B5CF640, transparent)" }} />
               <div className="flex items-center gap-2 mb-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: "linear-gradient(135deg, #8B5CF625, #8B5CF608)" }}>
@@ -554,6 +538,6 @@ export default function TechnicalDetailsTab() {
           </div>
         )}
       </SectionGroup>
-    </div>
+    </PageStagger>
   );
 }

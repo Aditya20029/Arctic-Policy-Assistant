@@ -70,7 +70,7 @@ export default function TreatyBrowser() {
       <div className="flex items-center gap-2 mb-4">
         <Scale size={16} className="text-[var(--accent)]" />
         <h3 className="text-sm font-bold text-[var(--text)]">Treaty & Authority Browser</h3>
-        <span className="ml-auto text-[9px] text-[var(--dim)]">{data.total_entries} entries</span>
+        <span className="ml-auto text-[11px] text-[var(--dim)]">{data.total_entries} entries</span>
       </div>
 
       {/* Search */}
@@ -99,7 +99,7 @@ export default function TreatyBrowser() {
               >
                 {isExpanded ? <ChevronDown size={12} className="text-[var(--dim)]" /> : <ChevronRight size={12} className="text-[var(--dim)]" />}
                 <span className="text-[11px] font-semibold text-[var(--text)] flex-1">{name}</span>
-                <span className="text-[9px] text-[var(--dim)]">{signatories.length} {signatories.length === 1 ? "party" : "parties"}</span>
+                <span className="text-[11px] text-[var(--dim)]">{signatories.length} {signatories.length === 1 ? "party" : "parties"}</span>
               </button>
 
               <AnimatePresence>
@@ -112,14 +112,14 @@ export default function TreatyBrowser() {
                     className="overflow-hidden"
                   >
                     <div className="px-3 pb-2.5 space-y-1 border-t border-[var(--border-color)]">
-                      <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5 mt-2 text-[10px]">
+                      <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-0.5 mt-2 text-[13px]">
                         <span className="font-bold text-[var(--dim)] uppercase tracking-wider">Country</span>
                         <span className="font-bold text-[var(--dim)] uppercase tracking-wider">Status</span>
                         <span className="font-bold text-[var(--dim)] uppercase tracking-wider">Date</span>
                         {signatories.map((s, i) => (
                           <div key={i} className="contents">
                             <span className="text-[var(--text)] font-medium py-0.5">{s.country}</span>
-                            <span className="rounded-full px-2 py-0.5 text-[9px] font-bold" style={{
+                            <span className="rounded-full px-2 py-0.5 text-[11px] font-bold" style={{
                               color: statusColor(s.status),
                               background: `color-mix(in srgb, ${statusColor(s.status)} 12%, transparent)`,
                             }}>
@@ -132,7 +132,7 @@ export default function TreatyBrowser() {
                       {signatories.some((s) => s.notes) && (
                         <div className="mt-1.5 space-y-0.5">
                           {signatories.filter((s) => s.notes).map((s, i) => (
-                            <p key={i} className="text-[9px] text-[var(--dim)] italic">
+                            <p key={i} className="text-[11px] text-[var(--dim)] italic">
                               <span className="font-semibold text-[var(--muted)]">{s.country}:</span> {s.notes}
                             </p>
                           ))}

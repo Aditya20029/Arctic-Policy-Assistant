@@ -3,7 +3,8 @@
 import { useTheme } from "next-themes";
 import { useEffect, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
-import { Sun, Moon, History, Shield, Wifi, WifiOff, Zap, AlertTriangle } from "lucide-react";
+import { Sun, Moon, History, Wifi, WifiOff, Zap, AlertTriangle } from "lucide-react";
+import BeeNetworkIcon from "@/components/icons/BeeNetworkIcon";
 import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { checkHealth } from "@/lib/api";
@@ -56,8 +57,16 @@ export default function TopBar() {
             label: "Offline",
           };
 
+  const isLight = mounted && theme === "light";
+
   return (
-    <header className="sticky top-0 z-50 bg-[var(--bg)]/60 backdrop-blur-2xl backdrop-saturate-150" style={{ borderBottom: "1px solid transparent", borderImage: "linear-gradient(90deg, transparent, var(--accent), #8B5CF6, transparent) 1" }}>
+    <header
+      className="topbar-header sticky top-0 z-50"
+      style={isLight
+        ? { backgroundColor: "#111111", boxShadow: "0 2px 12px rgba(0,0,0,0.25)", borderBottom: "none" }
+        : { backgroundColor: "var(--bg)", backdropFilter: "blur(24px) saturate(1.5)", borderBottom: "1px solid transparent", borderImage: "linear-gradient(90deg, transparent, var(--accent), #8B5CF6, transparent) 1" }
+      }
+    >
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 md:px-6">
         {/* Left: Logo + Title */}
         <div className="flex items-center gap-3">
@@ -67,16 +76,18 @@ export default function TopBar() {
             whileHover={{ scale: 1.1, rotate: 5 }}
             whileTap={{ scale: 0.95 }}
             transition={{ type: "spring", stiffness: 300, damping: 15 }}
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[var(--accent)] to-[#8B5CF6] text-white shadow-lg shadow-[var(--accent)]/25 cursor-pointer"
+            className="topbar-logo flex h-11 w-11 items-center justify-center rounded-xl shadow-lg cursor-pointer"
+            style={{ backgroundColor: "#FFFFFF" }}
           >
-            <Shield size={18} />
+            <span style={{ color: "#111111", display: "flex" }}><BeeNetworkIcon size={28} contrastColor="#FFFFFF" /></span>
           </motion.div>
           <div className="flex flex-col">
             <motion.span
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.1 }}
-              className="text-sm font-bold tracking-tight text-[var(--text)]"
+              className="text-sm font-bold tracking-tight"
+              style={{ color: isLight ? "#FFFFFF" : "var(--text)" }}
             >
               Arctic Policy Assistant
             </motion.span>
@@ -84,7 +95,8 @@ export default function TopBar() {
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
-              className="hidden text-[10px] font-medium tracking-wider text-[var(--dim)] uppercase sm:block"
+              className="hidden text-[13px] font-medium tracking-wider uppercase sm:block"
+              style={{ color: isLight ? "rgba(255,255,255,0.7)" : "var(--dim)" }}
             >
               JAG Decision Support System
             </motion.span>
@@ -98,10 +110,10 @@ export default function TopBar() {
             <motion.div
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold sm:flex"
+              className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold sm:flex"
               style={{
-                background: "rgba(245,158,11,0.15)",
-                color: "rgb(217,119,6)",
+                background: isLight ? "rgba(245,158,11,0.25)" : "rgba(245,158,11,0.15)",
+                color: "rgb(245,158,11)",
               }}
             >
               <Zap size={11} />
@@ -114,10 +126,10 @@ export default function TopBar() {
             <motion.div
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold sm:flex"
+              className="hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold sm:flex"
               style={{
-                background: healthBadge.background,
-                color: healthBadge.color,
+                background: isLight ? healthBadge.background.replace("0.1)", "0.25)") : healthBadge.background,
+                color: isLight ? "#4ADE80" : healthBadge.color,
               }}
             >
               {healthBadge.icon}
@@ -128,12 +140,13 @@ export default function TopBar() {
           {/* History button */}
           <button
             onClick={() => setHistoryOpen(!historyOpen)}
-            className="relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface2)]"
+            className="relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+            style={{ color: isLight ? "rgba(255,255,255,0.8)" : "var(--muted)" }}
             aria-label="Toggle session history"
           >
-            <History size={16} className="text-[var(--muted)]" />
+            <History size={16} />
             {history.length > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[11px] font-bold text-white">
                 {history.length}
               </span>
             )}
@@ -144,13 +157,13 @@ export default function TopBar() {
             <motion.button
               whileTap={{ scale: 0.9 }}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--surface2)]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
               aria-label="Toggle theme"
             >
               {theme === "dark" ? (
-                <Sun size={16} className="text-[var(--yellow)]" />
+                <Sun size={16} style={{ color: "var(--yellow)" }} />
               ) : (
-                <Moon size={16} className="text-[var(--accent)]" />
+                <Moon size={16} style={{ color: "#FFFFFF" }} />
               )}
             </motion.button>
           )}

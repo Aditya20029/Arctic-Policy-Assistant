@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Network, ZoomIn, ZoomOut, RotateCcw, Maximize2, MousePointer2 } from "lucide-react";
+import { useTheme } from "next-themes";
 import type { ClaimGroundingSummary, EvidenceAssertionSummary, StructuredFinding } from "@/lib/api";
 
 interface GraphNode {
@@ -159,6 +160,8 @@ export default function EvidenceGraph({
   assertions?: EvidenceAssertionSummary[];
   findings?: StructuredFinding[];
 }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -300,7 +303,7 @@ export default function EvidenceGraph({
           <Network size={16} className="text-[var(--accent)]" />
         </span>
         <h3 className="flex-1 text-sm font-bold text-[var(--text)]">Evidence Knowledge Graph</h3>
-        <span className="rounded-lg px-2.5 py-1 text-[10px] font-bold" style={{ background: "#6366F115", color: "#6366F1", border: "1px solid #6366F122" }}>
+        <span className="rounded-lg px-2.5 py-1 text-[13px] font-bold" style={{ background: "#6366F115", color: "#6366F1", border: "1px solid #6366F122" }}>
           {nodes.length} nodes, {edges.length} links
         </span>
       </button>
@@ -316,14 +319,14 @@ export default function EvidenceGraph({
                 <button onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }} className="rounded-md p-1.5 hover:bg-[var(--surface2)] transition-colors" title="Fit"><Maximize2 size={13} className="text-[var(--muted)]" /></button>
                 <button onClick={resetLayout} className="rounded-md p-1.5 hover:bg-[var(--surface2)] transition-colors" title="Reset"><RotateCcw size={13} className="text-[var(--muted)]" /></button>
               </div>
-              <span className="text-[9px] font-mono text-[var(--dim)] px-1">{(zoom * 100).toFixed(0)}%</span>
+              <span className="text-[11px] font-mono text-[var(--dim)] px-1">{(zoom * 100).toFixed(0)}%</span>
 
               <div className="ml-2 flex items-center gap-1 rounded-lg bg-[var(--surface2)]/50 p-0.5">
                 {([["all", "All", "#6366F1"], ["claim", `Claims (${counts.claim})`, NODE_COLORS.claim], ["assertion", `Evidence (${counts.assertion})`, NODE_COLORS.assertion], ["source", `Sources (${counts.source})`, NODE_COLORS.source]] as const).map(([key, label, color]) => (
                   <button
                     key={key}
                     onClick={() => setFilterType(key as typeof filterType)}
-                    className="rounded-md px-2 py-1 text-[9px] font-semibold transition-all"
+                    className="rounded-md px-2 py-1 text-[11px] font-semibold transition-all"
                     style={{
                       background: filterType === key ? `${color}20` : "transparent",
                       color: filterType === key ? color : "var(--dim)",
@@ -333,7 +336,7 @@ export default function EvidenceGraph({
                 ))}
               </div>
 
-              <div className="ml-auto flex items-center gap-3 text-[9px] text-[var(--dim)]">
+              <div className="ml-auto flex items-center gap-3 text-[11px] text-[var(--dim)]">
                 <span className="flex items-center gap-1"><MousePointer2 size={10} /> Drag • Click to select</span>
                 <span className="flex items-center gap-1.5"><span className="h-[2px] w-4 rounded-full" style={{ background: "#22C55E" }} /> Supports</span>
                 <span className="flex items-center gap-1.5"><span className="h-[2px] w-4" style={{ borderBottom: "2px dashed #EAB308" }} /> Partial</span>
@@ -436,12 +439,12 @@ export default function EvidenceGraph({
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 8 }}
                     className="absolute bottom-5 left-4 right-4 rounded-xl border bg-[var(--surface)] p-3 shadow-2xl"
-                    style={{ borderColor: `${activeNode.color}40`, background: "rgba(12,14,20,0.92)", backdropFilter: "blur(12px)" }}
+                    style={{ borderColor: `${activeNode.color}40`, background: lt ? "#FFFFFF" : "rgba(12,14,20,0.92)", backdropFilter: "blur(12px)", boxShadow: lt ? "0 2px 12px rgba(0,0,0,0.1)" : undefined }}
                   >
                     <div className="flex items-center gap-2 mb-1.5">
                       <span className="inline-block h-3 w-3 rounded-full" style={{ background: activeNode.color, boxShadow: `0 0 8px ${activeNode.color}50` }} />
-                      <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: activeNode.color }}>{activeNode.type}</span>
-                      <span className="ml-auto text-[9px] text-[var(--dim)]">{activeNode.connections} connection{activeNode.connections !== 1 ? "s" : ""}</span>
+                      <span className="text-[13px] font-bold uppercase tracking-wider" style={{ color: activeNode.color }}>{activeNode.type}</span>
+                      <span className="ml-auto text-[11px] text-[var(--dim)]">{activeNode.connections} connection{activeNode.connections !== 1 ? "s" : ""}</span>
                       {activeNode.pinned && <span className="text-[8px] text-[var(--dim)] bg-[var(--surface2)] px-1.5 py-0.5 rounded">Pinned</span>}
                     </div>
                     <p className="text-[11px] text-[var(--text)] leading-relaxed">{activeNode.label}</p>

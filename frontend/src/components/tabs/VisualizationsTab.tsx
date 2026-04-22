@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTheme } from "next-themes";
 import { motion } from "framer-motion";
 import { useAppStore } from "@/lib/store";
 import { riskHex } from "@/lib/utils";
@@ -35,6 +36,8 @@ const staggerContainer = {
 // ═══════════════════════════════════════════════════
 export default function VisualizationsTab() {
   const { scenarioData } = useAppStore();
+  const { theme } = useTheme();
+  const isLight = theme === "light";
 
   const data = scenarioData;
   const risk = data?.risk;
@@ -183,7 +186,7 @@ export default function VisualizationsTab() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
           className="text-xl font-extrabold tracking-tight"
-          style={{ background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
+          style={isLight ? { color: "#111111" } : { background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
         >
           Situation Awareness Dashboard
         </motion.h2>
@@ -196,7 +199,7 @@ export default function VisualizationsTab() {
 
   return (
     <motion.div
-      className="mx-auto max-w-[1200px] space-y-6"
+      className="mx-auto max-w-[1440px] space-y-6"
       variants={staggerContainer}
       initial="hidden"
       animate="visible"
@@ -211,27 +214,27 @@ export default function VisualizationsTab() {
         >
           {/* Animated gradient border */}
           <div className="absolute inset-0 rounded-2xl" style={{ padding: "1.5px", background: `linear-gradient(135deg, ${decisionColor}, ${decisionColor}60, transparent, ${decisionColor}60, ${decisionColor})`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-          <div className="relative flex items-center justify-between px-6 py-5 backdrop-blur-xl" style={{ background: `linear-gradient(135deg, ${decisionColor}08, transparent 60%, ${decisionColor}05)` }}>
+          <div className="relative flex items-center justify-between px-6 py-5 backdrop-blur-xl" style={{ background: isLight ? `linear-gradient(135deg, ${decisionColor}15, ${decisionColor}06 60%, #FFFFFF)` : `linear-gradient(135deg, ${decisionColor}08, transparent 60%, ${decisionColor}05)` }}>
             <div className="flex items-center gap-4">
               <motion.div
-                animate={{ boxShadow: [`0 0 15px ${decisionColor}30`, `0 0 25px ${decisionColor}50`, `0 0 15px ${decisionColor}30`] }}
+                animate={{ boxShadow: isLight ? [`0 0 15px ${decisionColor}40`, `0 0 25px ${decisionColor}60`, `0 0 15px ${decisionColor}40`] : [`0 0 15px ${decisionColor}30`, `0 0 25px ${decisionColor}50`, `0 0 15px ${decisionColor}30`] }}
                 transition={{ duration: 2, repeat: Infinity }}
                 className="flex h-14 w-14 items-center justify-center rounded-2xl"
-                style={{ background: `linear-gradient(135deg, ${decisionColor}35, ${decisionColor}15)` }}
+                style={{ background: isLight ? `linear-gradient(135deg, ${decisionColor}45, ${decisionColor}25)` : `linear-gradient(135deg, ${decisionColor}35, ${decisionColor}15)` }}
               >
                 <Shield size={24} style={{ color: decisionColor }} />
               </motion.div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--dim)]">Commander&apos;s Assessment</div>
-                <div className="text-xl font-extrabold tracking-tight" style={{ color: decisionColor, textShadow: `0 0 20px ${decisionColor}40` }}>{decision}</div>
+                <div className="text-[13px] font-bold uppercase tracking-[0.15em]" style={{ color: isLight ? "#333333" : "var(--dim)" }}>Commander&apos;s Assessment</div>
+                <div className="text-xl font-extrabold tracking-tight" style={{ color: decisionColor, textShadow: isLight ? "none" : `0 0 20px ${decisionColor}40` }}>{decision}</div>
               </div>
             </div>
             <div className="text-right">
-              <div className="inline-block rounded-lg px-3 py-1 text-[10px]" style={{ background: `${decisionColor}10`, border: `1px solid ${decisionColor}20` }}>
+              <div className="inline-block rounded-lg px-3 py-1 text-[13px]" style={{ background: `${decisionColor}10`, border: `1px solid ${decisionColor}20` }}>
                 <span className="text-[var(--dim)]">Risk Profile: </span><span className="font-bold text-[var(--muted)]">{presetLabel}</span>
               </div>
               {risk.top_drivers && risk.top_drivers.length > 0 && (
-                <div className="mt-1.5 text-[10px] text-[var(--dim)]">
+                <div className="mt-1.5 text-[13px] text-[var(--dim)]">
                   Top drivers: {risk.top_drivers.map((d) => (
                     <span key={d.name} className="ml-1.5 inline-flex items-center gap-1">
                       <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: d.band === "red" ? "#EF4444" : d.band === "amber" ? "#EAB308" : "#22C55E", boxShadow: `0 0 6px ${d.band === "red" ? "#EF4444" : d.band === "amber" ? "#EAB308" : "#22C55E"}50` }} />
@@ -264,21 +267,21 @@ export default function VisualizationsTab() {
             className="group relative overflow-hidden rounded-2xl"
           >
             {/* Gradient border effect */}
-            <div className="absolute inset-0 rounded-2xl opacity-50 group-hover:opacity-100 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${stat.color}60, transparent 40%, transparent 60%, ${stat.color}40)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-            <div className="relative p-5 backdrop-blur-xl" style={{ background: `linear-gradient(160deg, ${stat.color}06, transparent 50%)` }}>
+            <div className="absolute inset-0 rounded-2xl opacity-50 group-hover:opacity-100 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${stat.color}${isLight ? "90" : "60"}, transparent 40%, transparent 60%, ${stat.color}${isLight ? "70" : "40"})`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+            <div className="relative p-5 backdrop-blur-xl" style={{ background: isLight ? `linear-gradient(160deg, ${stat.color}12, ${stat.color}04 50%, #FFFFFF)` : `linear-gradient(160deg, ${stat.color}06, transparent 50%)` }}>
               <div className="mb-3 flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${stat.color}25, ${stat.color}10)`, color: stat.color, boxShadow: `0 0 12px ${stat.color}15` }}>
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: isLight ? `linear-gradient(135deg, ${stat.color}35, ${stat.color}18)` : `linear-gradient(135deg, ${stat.color}25, ${stat.color}10)`, color: stat.color, boxShadow: isLight ? `0 0 16px ${stat.color}25` : `0 0 12px ${stat.color}15` }}>
                   {stat.icon}
                 </span>
-                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--dim)]">{stat.label}</span>
+                <span className="text-[13px] font-bold uppercase tracking-[0.12em]" style={{ color: isLight ? "#333333" : "var(--dim)" }}>{stat.label}</span>
               </div>
-              <div className="font-mono text-[32px] font-extrabold leading-none tracking-tight" style={{ color: stat.color, textShadow: `0 0 25px ${stat.color}35` }}>
+              <div className="font-mono text-[32px] font-extrabold leading-none tracking-tight" style={{ color: stat.color, textShadow: isLight ? "none" : `0 0 25px ${stat.color}35` }}>
                 {stat.value}
               </div>
-              <div className="mt-2 text-[11px] font-medium text-[var(--muted)]">{stat.sub}</div>
+              <div className="mt-2 text-[11px] font-medium" style={{ color: isLight ? "#555555" : "var(--muted)" }}>{stat.sub}</div>
             </div>
             {/* Bottom accent line */}
-            <div className="absolute bottom-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${stat.color}60, transparent)` }} />
+            <div className="absolute bottom-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${stat.color}${isLight ? "90" : "60"}, transparent)` }} />
             {/* Corner glow */}
             <div className="absolute -top-6 -right-6 h-20 w-20 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-2xl" style={{ background: stat.color }} />
           </motion.div>
@@ -341,7 +344,7 @@ export default function VisualizationsTab() {
                   />
                 )}
               </div>
-              <span className="w-20 text-right font-mono text-[10px] font-semibold text-[var(--dim)] transition-colors group-hover:text-[var(--muted)]">
+              <span className="w-20 text-right font-mono text-[13px] font-semibold text-[var(--dim)] transition-colors group-hover:text-[var(--muted)]">
                 {stats.sat}/{stats.con}/{stats.other}
               </span>
             </motion.div>
@@ -393,7 +396,7 @@ export default function VisualizationsTab() {
                     {/* Traffic light dot */}
                     <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full" style={{ background: bandColor, boxShadow: `0 0 8px ${bandColor}50` }} />
                     {/* DIME-FIL tag */}
-                    <span className="w-5 flex-shrink-0 text-center text-[9px] font-extrabold text-[var(--dim)]">{d.dime_fil || "?"}</span>
+                    <span className="w-5 flex-shrink-0 text-center text-[11px] font-extrabold text-[var(--dim)]">{d.dime_fil || "?"}</span>
                     <span className="w-24 flex-shrink-0 truncate text-right text-xs font-bold text-[var(--muted)] transition-colors group-hover:text-[var(--text)]">{d.dime_fil_label || (d.name.charAt(0).toUpperCase() + d.name.slice(1))}</span>
                     <div className="flex-1 h-5 rounded-xl bg-[var(--surface2)]/50 overflow-hidden" style={{ border: "1px solid var(--border-color)" }}>
                       <motion.div
@@ -434,7 +437,7 @@ export default function VisualizationsTab() {
                     initial={{ width: 0, opacity: 0 }}
                     animate={{ width: `${Math.max((s.ms / totalStageMs) * 100, 6).toFixed(1)}%`, opacity: 1 }}
                     transition={{ duration: 0.6, delay: si * 0.08, ease: EASE }}
-                    className="flex items-center justify-center text-[9px] font-bold text-white"
+                    className="flex items-center justify-center text-[11px] font-bold text-white"
                     style={{
                       background: `linear-gradient(135deg, ${s.color}, ${s.color}CC)`,
                       boxShadow: `inset 0 1px 0 rgba(255,255,255,0.15), 0 0 8px ${s.color}20`,
@@ -503,8 +506,8 @@ export default function VisualizationsTab() {
                     >
                       <span className="text-[13px] font-extrabold" style={{ color: "#E2E8F0" }}>{c}</span>
                       <span className="mt-1.5 font-mono text-2xl font-extrabold" style={{ color: mainColor, filter: `drop-shadow(0 0 8px ${mainColor}50)` }}>{total}</span>
-                      <span className="text-[9px] font-semibold" style={{ color: "#94A3B8" }}>assessments</span>
-                      <div className="mt-2 flex items-center gap-3 text-[9px] font-bold">
+                      <span className="text-[11px] font-semibold" style={{ color: "#94A3B8" }}>assessments</span>
+                      <div className="mt-2 flex items-center gap-3 text-[11px] font-bold">
                         <span style={{ color: "#4ADE80" }}>{satPct}% ✓</span>
                         <span style={{ color: "#F87171" }}>{conPct}% ✗</span>
                         {Number(otherPct) > 0 && <span style={{ color: "#94A3B8" }}>{otherPct}%</span>}
@@ -551,7 +554,7 @@ export default function VisualizationsTab() {
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: ai * 0.04, duration: 0.4, ease: EASE }}
                   >
-                    <span className="w-[110px] flex-shrink-0 truncate text-right text-[10px] font-semibold text-[var(--dim)] transition-colors group-hover:text-[var(--muted)]" title={name}>
+                    <span className="w-[110px] flex-shrink-0 truncate text-right text-[13px] font-semibold text-[var(--dim)] transition-colors group-hover:text-[var(--muted)]" title={name}>
                       {name}
                     </span>
                     <div className="flex flex-1 items-center gap-px overflow-hidden rounded-lg" style={{ height: 18, background: "var(--surface2)" }}>
@@ -583,13 +586,13 @@ export default function VisualizationsTab() {
                         />
                       )}
                     </div>
-                    <span className="w-6 flex-shrink-0 text-right font-mono text-[9px] font-bold text-[var(--dim)]">{s.total}</span>
+                    <span className="w-6 flex-shrink-0 text-right font-mono text-[11px] font-bold text-[var(--dim)]">{s.total}</span>
                   </motion.div>
                 );
               })}
               <div className="mt-2 flex items-center justify-center gap-5 rounded-xl bg-[var(--surface2)]/30 px-4 py-2">
                 {[{ color: "#22C55E", label: "Compliant" }, { color: "#EF4444", label: "Violation" }, { color: "#6B7280", label: "Other" }].map((item) => (
-                  <div key={item.label} className="flex items-center gap-1.5 text-[10px] font-semibold text-[var(--dim)]">
+                  <div key={item.label} className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--dim)]">
                     <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: item.color, boxShadow: `0 0 5px ${item.color}30` }} />
                     {item.label}
                   </div>
@@ -606,14 +609,14 @@ export default function VisualizationsTab() {
                 <ProgressRing pct={evPct} color="#3B82F6" />
               </div>
               <p className="mt-3 text-[11px] font-bold text-[var(--muted)]">Evidence Coverage</p>
-              <p className="text-[10px] text-[var(--dim)]">{withEvidence}/{totalAssess} have quotes</p>
+              <p className="text-[13px] text-[var(--dim)]">{withEvidence}/{totalAssess} have quotes</p>
             </div>
             <div className="text-center">
               <div className="rounded-2xl bg-[var(--surface2)]/30 p-4">
                 <ProgressRing pct={confPct} color="#22C55E" />
               </div>
               <p className="mt-3 text-[11px] font-bold text-[var(--muted)]">High Confidence</p>
-              <p className="text-[10px] text-[var(--dim)]">{highConf}/{totalAssess} above 70%</p>
+              <p className="text-[13px] text-[var(--dim)]">{highConf}/{totalAssess} above 70%</p>
             </div>
           </div>
         </VizCard>
@@ -673,7 +676,7 @@ export default function VisualizationsTab() {
                       initial={{ width: 0 }}
                       animate={{ width: `${(curatedCount / citations.length * 100).toFixed(0)}%` }}
                       transition={{ duration: 0.6, ease: EASE }}
-                      className="flex items-center justify-center text-[10px] font-bold text-white"
+                      className="flex items-center justify-center text-[13px] font-bold text-white"
                       style={{ background: "linear-gradient(90deg, #22C55E, #16A34A)", minWidth: 40 }}
                     >
                       Curated {curatedCount}
@@ -684,7 +687,7 @@ export default function VisualizationsTab() {
                       initial={{ width: 0 }}
                       animate={{ width: `${(webCount / citations.length * 100).toFixed(0)}%` }}
                       transition={{ duration: 0.6, delay: 0.1, ease: EASE }}
-                      className="flex items-center justify-center text-[10px] font-bold text-white"
+                      className="flex items-center justify-center text-[13px] font-bold text-white"
                       style={{ background: "linear-gradient(90deg, #8B5CF6, #7C3AED)", minWidth: 40 }}
                     >
                       Web {webCount}
@@ -721,8 +724,8 @@ export default function VisualizationsTab() {
                   >
                     <div className="text-xs font-bold" style={{ color: c }}>{country}</div>
                     <div className="font-mono text-3xl font-extrabold leading-tight" style={{ color: c, filter: `drop-shadow(0 0 6px ${c}35)` }}>{viols.length}</div>
-                    {agencies.map((ag) => <div key={ag} className="truncate text-[9px] text-[var(--muted)]" title={ag}>{ag}</div>)}
-                    {viols.length > agencies.length && <div className="text-[9px] text-[var(--dim)]">+{viols.length - agencies.length} more</div>}
+                    {agencies.map((ag) => <div key={ag} className="truncate text-[11px] text-[var(--muted)]" title={ag}>{ag}</div>)}
+                    {viols.length > agencies.length && <div className="text-[11px] text-[var(--dim)]">+{viols.length - agencies.length} more</div>}
                   </motion.div>
                 );
               })}
@@ -738,7 +741,7 @@ export default function VisualizationsTab() {
               >
                 <Shield size={26} className="text-[#22C55E]" strokeWidth={1.5} />
               </motion.div>
-              <span className="text-sm font-bold" style={{ background: "linear-gradient(135deg, #22C55E, #16A34A)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>No Violations Detected</span>
+              <span className="text-sm font-bold" style={isLight ? { color: "#16A34A" } : { background: "linear-gradient(135deg, #22C55E, #16A34A)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>No Violations Detected</span>
               <span className="text-[11px] text-[var(--dim)]">All objectives are within compliance</span>
             </div>
           )}
@@ -764,6 +767,8 @@ export default function VisualizationsTab() {
           />
         </motion.div>
       )}
+
+      {/* Guide is rendered at page level to avoid transform z-index issues */}
     </motion.div>
   );
 }
@@ -775,25 +780,27 @@ export default function VisualizationsTab() {
 function VizCard({ title, icon, badge, badgeColor, idx, children }: {
   title: string; icon: React.ReactNode; badge?: string; badgeColor?: string; idx: number; children: React.ReactNode;
 }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const hex = badgeColor || "#6366F1";
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible" className="group/card relative overflow-hidden rounded-2xl">
       {/* Gradient border */}
-      <div className="absolute inset-0 rounded-2xl opacity-40 group-hover/card:opacity-80 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}60, transparent 30%, transparent 70%, ${hex}35)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
+      <div className="absolute inset-0 rounded-2xl opacity-40 group-hover/card:opacity-80 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}${lt ? "90" : "60"}, transparent 30%, transparent 70%, ${hex}${lt ? "70" : "35"})`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
       {/* Card content */}
-      <div className="relative p-6 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="relative p-6 backdrop-blur-xl" style={{ background: lt ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: lt ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
         {/* Top accent line */}
-        <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}50, transparent)` }} />
+        <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}${lt ? "90" : "50"}, transparent)` }} />
         {/* Header */}
-        <h3 className="mb-5 flex items-center gap-3 text-[13px] font-bold text-[var(--text)]">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${hex}25, ${hex}08)`, color: hex, boxShadow: `0 0 12px ${hex}12` }}>{icon}</span>
+        <h3 className="mb-5 flex items-center gap-3 text-[13px] font-bold" style={{ color: lt ? "#111111" : "var(--text)" }}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: lt ? `linear-gradient(135deg, ${hex}35, ${hex}15)` : `linear-gradient(135deg, ${hex}25, ${hex}08)`, color: hex, boxShadow: lt ? `0 0 16px ${hex}20` : `0 0 12px ${hex}12` }}>{icon}</span>
           <span className="flex-1 tracking-tight">{title}</span>
           {badge && (
-            <span className="rounded-lg px-3 py-1 text-[10px] font-bold tracking-wide" style={{
-              background: `linear-gradient(135deg, ${hex}15, ${hex}06)`,
+            <span className="rounded-lg px-3 py-1 text-[13px] font-bold tracking-wide" style={{
+              background: lt ? `linear-gradient(135deg, ${hex}20, ${hex}10)` : `linear-gradient(135deg, ${hex}15, ${hex}06)`,
               color: hex,
-              border: `1px solid ${hex}22`,
-              boxShadow: `0 0 10px ${hex}08`,
+              border: `1px solid ${hex}${lt ? "35" : "22"}`,
+              boxShadow: lt ? `0 0 12px ${hex}12` : `0 0 10px ${hex}08`,
             }}>
               {badge}
             </span>
@@ -822,7 +829,7 @@ function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
     <div className="mt-5 flex flex-wrap items-center justify-center gap-5 rounded-xl bg-[var(--surface2)]/30 px-4 py-2.5">
       {items.map((item) => (
-        <div key={item.label} className="flex items-center gap-2 text-[10px] font-semibold text-[var(--muted)]">
+        <div key={item.label} className="flex items-center gap-2 text-[13px] font-semibold text-[var(--muted)]">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: item.color, boxShadow: `0 0 6px ${item.color}40` }} />
           {item.label}
         </div>
@@ -883,7 +890,7 @@ function ConfidenceHistogram({ buckets, maxBucket }: { buckets: number[]; maxBuc
 function HeatmapTable({ countries, sevMap, confLabelMap, balanceMap }: { countries: string[]; sevMap: Record<string, number>; confLabelMap?: Record<string, string>; balanceMap?: Record<string, string> }) {
   return (
     <div className="overflow-x-auto rounded-xl bg-[var(--surface2)]/20 p-2">
-      <table className="w-full border-collapse text-center text-[10px]">
+      <table className="w-full border-collapse text-center text-[13px]">
         <thead>
           <tr>
             <th className="p-2" />
@@ -913,7 +920,7 @@ function HeatmapTable({ countries, sevMap, confLabelMap, balanceMap }: { countri
                 return (
                   <td key={col} className="p-1.5" title={confLabel ? `${confLabel}${balance ? ` · ${balance} evidence` : ""}` : undefined}>
                     <span
-                      className="inline-flex flex-col items-center rounded-lg px-2 py-1 text-[9px] font-bold tracking-wide"
+                      className="inline-flex flex-col items-center rounded-lg px-2 py-1 text-[11px] font-bold tracking-wide"
                       style={{
                         background: bg,
                         color: fg,
@@ -932,7 +939,7 @@ function HeatmapTable({ countries, sevMap, confLabelMap, balanceMap }: { countri
       </table>
       <div className="mt-2 flex flex-wrap items-center gap-4">
         <Legend items={[{ color: "#EF4444", label: "High" }, { color: "#F59E0B", label: "Medium" }, { color: "#3B82F6", label: "Low" }]} />
-        <div className="flex items-center gap-3 text-[9px] text-[var(--dim)]">
+        <div className="flex items-center gap-3 text-[11px] text-[var(--dim)]">
           <span>✓ Confirmed</span>
           <span>? Tentative</span>
           <span>⚠ Insufficient</span>
@@ -954,14 +961,14 @@ function ComplianceMatrix({ assessments, byCountry }: { assessments: { country: 
 
   return (
     <div className="overflow-x-auto rounded-xl bg-[var(--surface2)]/20 p-1" style={{ border: "1px solid var(--border-color)" }}>
-      <table className="w-full border-collapse text-center text-[10px]">
+      <table className="w-full border-collapse text-center text-[13px]">
         <thead>
           <tr style={{ background: "var(--glass-bg)" }}>
             <th className="px-3 py-2.5 rounded-tl-lg" />
             {verdictTypes.map((v) => (
-              <th key={v} className="px-3 py-2.5 text-[10px] font-bold tracking-wide" style={{ color: verdictColors[v] }}>{verdictLabels[v]}</th>
+              <th key={v} className="px-3 py-2.5 text-[13px] font-bold tracking-wide" style={{ color: verdictColors[v] }}>{verdictLabels[v]}</th>
             ))}
-            <th className="px-3 py-2.5 text-[10px] font-bold tracking-wide text-[var(--muted)] rounded-tr-lg">Total</th>
+            <th className="px-3 py-2.5 text-[13px] font-bold tracking-wide text-[var(--muted)] rounded-tr-lg">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -970,14 +977,14 @@ function ComplianceMatrix({ assessments, byCountry }: { assessments: { country: 
             return (
               <tr key={country} className="transition-colors hover:bg-[var(--accent-glow)]"
                 style={{ borderTop: "1px solid var(--border-color)" }}>
-                <td className="px-3 py-3 text-right text-[10px] font-bold tracking-wide text-[var(--muted)]">{country}</td>
+                <td className="px-3 py-3 text-right text-[13px] font-bold tracking-wide text-[var(--muted)]">{country}</td>
                 {verdictTypes.map((v) => {
                   const count = matrix[`${country}|${v}`] || 0;
                   const intensity = count > 0 ? 0.2 + (count / maxCell) * 0.5 : 0;
                   const hex = Math.round(intensity * 255).toString(16).padStart(2, "0");
                   return (
                     <td key={v} className="px-3 py-3">
-                      <span className="inline-block rounded-lg px-2.5 py-1 font-mono text-[9px] font-bold tracking-wider transition-all"
+                      <span className="inline-block rounded-lg px-2.5 py-1 font-mono text-[11px] font-bold tracking-wider transition-all"
                         style={{
                           minWidth: 36,
                           background: count > 0 ? `${verdictColors[v]}${hex}` : "transparent",
@@ -991,7 +998,7 @@ function ComplianceMatrix({ assessments, byCountry }: { assessments: { country: 
                   );
                 })}
                 <td className="px-3 py-3">
-                  <span className="inline-block rounded-lg bg-[var(--accent-glow)] px-2 py-1 font-mono text-[10px] font-bold text-[var(--accent)]">{cs.total}</span>
+                  <span className="inline-block rounded-lg bg-[var(--accent-glow)] px-2 py-1 font-mono text-[13px] font-bold text-[var(--accent)]">{cs.total}</span>
                 </td>
               </tr>
             );
@@ -1046,14 +1053,14 @@ function StakeholderGraph({ allies, opponents }: {
     <div className="flex flex-col gap-3">
       {/* Controls */}
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-1.5 text-[10px] text-[var(--dim)] cursor-pointer">
+        <label className="flex items-center gap-1.5 text-[13px] text-[var(--dim)] cursor-pointer">
           <input type="checkbox" checked={showLabels} onChange={(e) => setShowLabels(e.target.checked)}
             className="rounded border-[var(--border-color)] accent-[var(--accent)]" />
           Show relationship labels
         </label>
         {selectedNode && (
           <button onClick={() => setSelectedNode(null)}
-            className="rounded-md px-2 py-0.5 text-[9px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-glow)] transition-colors">
+            className="rounded-md px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--accent-glow)] transition-colors">
             Clear selection
           </button>
         )}
@@ -1207,17 +1214,17 @@ function StakeholderGraph({ allies, opponents }: {
         >
           <div className="flex items-center gap-2">
             <span className="text-xs font-extrabold text-[var(--text)]">{selectedNode}</span>
-            <span className="text-[9px] text-[var(--dim)]">
+            <span className="text-[11px] text-[var(--dim)]">
               {connCount[selectedNode]?.ally || 0} alliances · {connCount[selectedNode]?.opp || 0} oppositions
             </span>
           </div>
           {activeAllies.length > 0 && (
             <div>
-              <p className="text-[9px] font-bold text-[#22C55E] uppercase tracking-wider mb-1">Alliances</p>
+              <p className="text-[11px] font-bold text-[#22C55E] uppercase tracking-wider mb-1">Alliances</p>
               {activeAllies.map((a, i) => {
                 const other = a.country_a === selectedNode ? a.country_b : a.country_a;
                 return (
-                  <div key={i} className="flex items-center gap-2 text-[10px] text-[var(--muted)] py-0.5">
+                  <div key={i} className="flex items-center gap-2 text-[13px] text-[var(--muted)] py-0.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E]" />
                     <span className="font-semibold">{other}</span>
                     {a.relationship_type && <span className="text-[var(--dim)]">— {a.relationship_type}</span>}
@@ -1228,11 +1235,11 @@ function StakeholderGraph({ allies, opponents }: {
           )}
           {activeOpps.length > 0 && (
             <div>
-              <p className="text-[9px] font-bold text-[#EF4444] uppercase tracking-wider mb-1">Oppositions</p>
+              <p className="text-[11px] font-bold text-[#EF4444] uppercase tracking-wider mb-1">Oppositions</p>
               {activeOpps.map((a, i) => {
                 const other = a.country_a === selectedNode ? a.country_b : a.country_a;
                 return (
-                  <div key={i} className="flex items-center gap-2 text-[10px] text-[var(--muted)] py-0.5">
+                  <div key={i} className="flex items-center gap-2 text-[13px] text-[var(--muted)] py-0.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444]" />
                     <span className="font-semibold">{other}</span>
                     {a.relationship_type && <span className="text-[var(--dim)]">— {a.relationship_type}</span>}
@@ -1278,7 +1285,7 @@ function TierBreakdown({ citations }: { citations: { tier: string }[] }) {
                   style={{ background: `linear-gradient(90deg, ${tc}80, ${tc})` }}
                 />
               </div>
-              <span className="w-16 text-right font-mono text-[10px] font-bold" style={{ color: tc }}>{count} ({w}%)</span>
+              <span className="w-16 text-right font-mono text-[13px] font-bold" style={{ color: tc }}>{count} ({w}%)</span>
             </motion.div>
           );
         })}

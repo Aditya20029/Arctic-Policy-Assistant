@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useTheme } from "next-themes";
 import { motion } from "framer-motion";
 import { Crosshair, BarChart3, Globe2, FileText, MessageSquare, Activity, Settings2 } from "lucide-react";
 import { useAppStore, type TabId } from "@/lib/store";
@@ -20,6 +21,8 @@ export default function TabNavigation() {
   const { activeTab, setActiveTab, vizBadge, reportBadge, mapBadge } = useAppStore(useShallow((s) => ({
     activeTab: s.activeTab, setActiveTab: s.setActiveTab, vizBadge: s.vizBadge, reportBadge: s.reportBadge, mapBadge: s.mapBadge,
   })));
+  const { theme } = useTheme();
+  const isLight = theme === "light";
   const tablistRef = useRef<HTMLDivElement>(null);
 
   const badges: Record<string, number> = { vizBadge, reportBadge, mapBadge };
@@ -44,7 +47,7 @@ export default function TabNavigation() {
   };
 
   return (
-    <nav aria-label="Main navigation" className="sticky top-14 z-40 bg-[var(--bg)]/50 backdrop-blur-2xl backdrop-saturate-150 border-b border-[var(--border-color)]/50">
+    <nav aria-label="Main navigation" className="sticky top-14 z-40 bg-[var(--bg)] backdrop-blur-2xl backdrop-saturate-150 border-b border-[var(--border-color)]">
       <div ref={tablistRef} role="tablist" onKeyDown={handleKeyDown} className="mx-auto flex max-w-[1440px] gap-0 overflow-x-auto px-4 md:px-6">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -78,7 +81,7 @@ export default function TabNavigation() {
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 500, damping: 20 }}
-                  className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6] px-1 text-[9px] font-bold text-white shadow-sm shadow-[var(--accent)]/30"
+                  className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6] px-1 text-[13px] font-bold text-white shadow-sm shadow-[var(--accent)]/30"
                 >
                   {badgeVal}
                 </motion.span>
@@ -87,7 +90,7 @@ export default function TabNavigation() {
               {isActive && (
                 <motion.div
                   layoutId="activeTabIndicator"
-                  className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6]"
+                  className={`absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full ${isLight ? "bg-[var(--accent)]" : "bg-gradient-to-r from-[var(--accent)] to-[#8B5CF6]"}`}
                   style={{ boxShadow: "0 0 12px var(--accent-glow)" }}
                   transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />

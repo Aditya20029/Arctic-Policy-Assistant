@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Copy, Check } from "lucide-react";
+import { useTheme } from "next-themes";
 import { copyToClipboard } from "@/lib/utils";
 import type { ScenarioResult } from "@/lib/api";
 
@@ -14,13 +15,15 @@ export const cardVariant = {
 export default function ReportCard({ title, idx, accentBorder, copyKey, data, headerExtra, children }: {
   title: string; idx: number; accentBorder?: string; copyKey?: string; data?: ScenarioResult; citeTitleMap?: Record<string, string>; headerExtra?: React.ReactNode; children: React.ReactNode;
 }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const borderHex = accentBorder === "var(--accent)" ? "#6366F1" : accentBorder === "var(--yellow)" ? "#F59E0B" : accentBorder || "#6366F1";
   return (
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
       className="group/rc relative overflow-hidden rounded-2xl">
       {/* Gradient border */}
       <div className="absolute inset-0 rounded-2xl opacity-40 group-hover/rc:opacity-70 transition-opacity duration-500" style={{ padding: "1px", background: `linear-gradient(135deg, ${borderHex}50, transparent 30%, transparent 70%, ${borderHex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-      <div className="relative backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="relative backdrop-blur-xl" style={{ background: lt ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: lt ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
         {/* Top accent line */}
         <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${borderHex}50, transparent)` }} />
         {accentBorder && <div className="absolute top-0 left-0 bottom-0 w-[3px]" style={{ background: `linear-gradient(180deg, ${borderHex}, ${borderHex}40)` }} />}
@@ -57,7 +60,7 @@ function CopySectionButton({ sectionKey, data }: { sectionKey: string; data: Sce
   };
 
   return (
-    <button onClick={handleCopy} className="flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium text-[var(--dim)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--accent)]">
+    <button onClick={handleCopy} className="flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-medium text-[var(--dim)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--accent)]">
       {copied ? <Check size={10} className="text-[var(--green)]" /> : <Copy size={10} />}
       {copied ? "Copied" : "Copy"}
     </button>
@@ -71,7 +74,7 @@ export function CopyFullBriefButton({ data }: { data: ScenarioResult }) {
     copyToClipboard(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => { /* clipboard not available */ });
   };
   return (
-    <button onClick={handleCopy} className="mt-2 rounded-md bg-white/10 px-3 py-1 text-[10px] font-bold tracking-wider uppercase backdrop-blur-sm hover:bg-white/20 transition-colors">
+    <button onClick={handleCopy} className="mt-2 rounded-md bg-white/10 px-3 py-1 text-[13px] font-bold tracking-wider uppercase backdrop-blur-sm hover:bg-white/20 transition-colors">
       {copied ? "COPIED" : "COPY FULL BRIEF"}
     </button>
   );

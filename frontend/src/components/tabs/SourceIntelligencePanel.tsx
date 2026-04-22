@@ -60,7 +60,7 @@ export default function SourceIntelligencePanel() {
         <div className="flex items-center gap-2 mb-4">
           <Database size={16} className="text-[var(--accent)]" />
           <h3 className="text-sm font-bold text-[var(--text)]">Source Intelligence</h3>
-          <span className="ml-auto text-[9px] text-[var(--dim)]">
+          <span className="ml-auto text-[11px] text-[var(--dim)]">
             {data.total_sources} sources &bull; Score: {Math.round(data.freshness_score * 100)}%
           </span>
         </div>
@@ -68,7 +68,7 @@ export default function SourceIntelligencePanel() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Freshness Score Gauge */}
           <div className="rounded-lg bg-[var(--surface2)] p-4 text-center">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Freshness Score</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Freshness Score</p>
             <div className="relative mx-auto h-20 w-20">
               <svg viewBox="0 0 100 100" className="w-full h-full">
                 <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface)" strokeWidth="8" />
@@ -88,17 +88,17 @@ export default function SourceIntelligencePanel() {
                 </text>
               </svg>
             </div>
-            <p className="text-[10px] text-[var(--muted)] mt-1">{data.needs_recheck} need recheck</p>
+            <p className="text-[13px] text-[var(--muted)] mt-1">{data.needs_recheck} need recheck</p>
           </div>
 
           {/* Freshness Distribution */}
           <div className="rounded-lg bg-[var(--surface2)] p-4">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Freshness Distribution</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Freshness Distribution</p>
             <div className="space-y-1.5">
               {freshnessEntries.map(([key, count]) => (
                 <div key={key} className="flex items-center gap-2">
                   <div className="h-2.5 w-2.5 rounded-full" style={{ background: FRESHNESS_COLORS[key] || "#6B7280" }} />
-                  <span className="text-[10px] text-[var(--muted)] capitalize w-16">{key}</span>
+                  <span className="text-[13px] text-[var(--muted)] capitalize w-16">{key}</span>
                   <div className="flex-1 h-2 rounded-full bg-[var(--surface)] overflow-hidden">
                     <motion.div
                       className="h-full rounded-full"
@@ -108,7 +108,7 @@ export default function SourceIntelligencePanel() {
                       transition={{ duration: 0.5 }}
                     />
                   </div>
-                  <span className="text-[9px] font-bold text-[var(--text)] w-8 text-right">{count}</span>
+                  <span className="text-[11px] font-bold text-[var(--text)] w-8 text-right">{count}</span>
                 </div>
               ))}
             </div>
@@ -116,14 +116,14 @@ export default function SourceIntelligencePanel() {
 
           {/* Tier Distribution */}
           <div className="rounded-lg bg-[var(--surface2)] p-4">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Source Tiers</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Source Tiers</p>
             <div className="space-y-2">
               {tierEntries.map(([tier, count]) => (
                 <div key={tier} className="flex items-center gap-2">
                   <div className="h-2.5 w-2.5 rounded-full" style={{ background: TIER_COLORS[tier] || "#6B7280" }} />
-                  <span className="text-[10px] text-[var(--muted)] capitalize w-12">{tier}</span>
+                  <span className="text-[13px] text-[var(--muted)] capitalize w-12">{tier}</span>
                   <span className="text-xs font-bold text-[var(--text)]">{count}</span>
-                  <span className="text-[9px] text-[var(--dim)]">({Math.round((count / data.total_sources) * 100)}%)</span>
+                  <span className="text-[11px] text-[var(--dim)]">({Math.round((count / data.total_sources) * 100)}%)</span>
                 </div>
               ))}
             </div>
@@ -132,11 +132,11 @@ export default function SourceIntelligencePanel() {
 
         {/* Country Coverage */}
         <div className="mt-4">
-          <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Country Coverage (Top 12)</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2">Country Coverage (Top 12)</p>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1.5">
             {countryEntries.map(([country, count]) => (
               <div key={country} className="flex items-center gap-2">
-                <span className="text-[10px] text-[var(--muted)] w-20 truncate">{country}</span>
+                <span className="text-[13px] text-[var(--muted)] w-20 truncate">{country}</span>
                 <div className="flex-1 h-2 rounded-full bg-[var(--surface)] overflow-hidden">
                   <motion.div
                     className="h-full rounded-full bg-[var(--accent)]"
@@ -145,7 +145,7 @@ export default function SourceIntelligencePanel() {
                     transition={{ duration: 0.5 }}
                   />
                 </div>
-                <span className="text-[9px] font-bold text-[var(--text)] w-6 text-right">{count}</span>
+                <span className="text-[11px] font-bold text-[var(--text)] w-6 text-right">{count}</span>
               </div>
             ))}
           </div>
@@ -154,13 +154,13 @@ export default function SourceIntelligencePanel() {
         {/* Stale Sources */}
         {data.stale_sources.length > 0 && (
           <div className="mt-4">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2 flex items-center gap-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--dim)] mb-2 flex items-center gap-1">
               <AlertTriangle size={10} className="text-[var(--yellow)]" />
               Stale Sources ({data.stale_sources.length})
             </p>
             <div className="space-y-1 max-h-40 overflow-y-auto">
               {data.stale_sources.slice(0, 10).map((s) => (
-                <div key={s.source_id} className="flex items-center gap-2 text-[10px] rounded bg-[var(--surface2)] px-2 py-1">
+                <div key={s.source_id} className="flex items-center gap-2 text-[13px] rounded bg-[var(--surface2)] px-2 py-1">
                   <span className="text-[var(--yellow)] font-semibold capitalize">{s.freshness}</span>
                   <span className="text-[var(--text)] truncate flex-1">{s.title}</span>
                   <span className="text-[var(--dim)]">{s.country}</span>

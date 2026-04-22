@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Play, RotateCcw, Globe, Check, X, MapPin, Loader2,
@@ -10,6 +11,8 @@ import { useAppStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { parseScenario, confirmScenario, fetchJobResult, cancelJob, type ParseResponse, type Action, type ScenarioResult, type JobStageSnapshot } from "@/lib/api";
 import { API_BASE } from "@/lib/api/base";
+import BeeNetworkIcon from "@/components/icons/BeeNetworkIcon";
+import { PageStagger } from "@/components/motion/FadeIn";
 
 // Abort controller for cancelling in-flight scenario analysis
 let _activeAbort: AbortController | null = null;
@@ -58,6 +61,8 @@ export default function ScenarioTab() {
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
   const [elapsed, setElapsed] = useState(0);
   const [summaryData, setSummaryData] = useState<{ riskScore: number; riskLevel: string; assessments: number; conflicts: number; violations: number; totalMs: number } | null>(null);
+  const { theme } = useTheme();
+  const isLight = theme === "light";
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -347,10 +352,10 @@ export default function ScenarioTab() {
     if (input.trim()) handleParse();
   };
 
-  const SCENARIO_ICONS = [<Globe key="g" size={16} />, <Shield key="s" size={16} />, <MapPin key="m" size={16} />];
+  const SCENARIO_ICONS = [<Globe key="g" size={16} />, <BeeNetworkIcon key="s" size={16} />, <MapPin key="m" size={16} />];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <PageStagger className="mx-auto max-w-7xl space-y-8">
       {/* Hero Header */}
       <motion.div
         initial={{ opacity: 0, y: 30 }}
@@ -362,16 +367,16 @@ export default function ScenarioTab() {
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
-          className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--accent)] via-[#8B5CF6] to-[#06B6D4] shadow-xl shadow-[var(--accent)]/20"
+          className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl shadow-xl ${isLight ? "bg-[#111111] shadow-black/15" : "bg-gradient-to-br from-[var(--accent)] via-[#8B5CF6] to-[#06B6D4] shadow-[var(--accent)]/20"}`}
         >
-          <Shield size={28} className="text-white" />
+          <BeeNetworkIcon size={48} className="text-white" />
         </motion.div>
         <motion.h1
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
           className="text-2xl font-extrabold tracking-tight sm:text-3xl"
-          style={{ background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
+          style={isLight ? { color: "#111111" } : { background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
         >
           Arctic Policy Assistant
         </motion.h1>
@@ -414,7 +419,7 @@ export default function ScenarioTab() {
               whileTap={{ scale: 0.97 }}
               onClick={() => handleParse()}
               disabled={scenarioRunning || !input.trim()}
-              className="flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-[var(--accent)] via-[#7C3AED] to-[#8B5CF6] px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-[var(--accent)]/25 transition-all disabled:opacity-40 disabled:shadow-none"
+              className={`flex items-center gap-2.5 rounded-xl px-6 py-2.5 text-sm font-bold text-white shadow-lg transition-all disabled:opacity-40 disabled:shadow-none ${isLight ? "bg-[#111111] shadow-black/15 hover:bg-[#222222]" : "bg-gradient-to-r from-[var(--accent)] via-[#7C3AED] to-[#8B5CF6] shadow-[var(--accent)]/25"}`}
             >
               {scenarioRunning && phase === "parsing" ? (
                 <Loader2 size={15} className="animate-spin" />
@@ -468,7 +473,7 @@ export default function ScenarioTab() {
                     setInput(prompt);
                     handleParse(prompt);
                   }}
-                  className="group/card relative flex items-start gap-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface)]/60 backdrop-blur-md px-5 py-4 text-left transition-all duration-300 hover:border-[var(--accent)]/50 hover:bg-[var(--surface)]/80 hover:shadow-lg hover:shadow-[var(--accent)]/5 hover:-translate-y-0.5"
+                  className="group/card relative flex items-start gap-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface)]/85 backdrop-blur-md px-5 py-4 text-left transition-all duration-300 hover:border-[var(--accent)]/50 hover:bg-[var(--surface)]/95 hover:shadow-lg hover:shadow-[var(--accent)]/5 hover:-translate-y-0.5"
                 >
                   <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--accent)]/15 to-[#8B5CF6]/10 text-[var(--accent)] transition-all group-hover/card:from-[var(--accent)]/25 group-hover/card:to-[#8B5CF6]/20 group-hover/card:shadow-md group-hover/card:shadow-[var(--accent)]/10">
                     {SCENARIO_ICONS[i]}
@@ -537,8 +542,8 @@ export default function ScenarioTab() {
             {/* Timer */}
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Evaluation Time</p>
-                <p className="font-mono text-2xl font-extrabold" style={{ background: "linear-gradient(135deg, var(--accent), #8B5CF6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{formatMs(Math.round(elapsed))}</p>
+                <p className="text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">Evaluation Time</p>
+                <p className="font-mono text-2xl font-extrabold" style={isLight ? { color: "#111111" } : { background: "linear-gradient(135deg, var(--accent), #8B5CF6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{formatMs(Math.round(elapsed))}</p>
               </div>
               {phase === "evaluating" && (
                 <div className="flex items-center gap-2">
@@ -651,7 +656,7 @@ export default function ScenarioTab() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </PageStagger>
   );
 }
 
@@ -659,7 +664,7 @@ function StatCard({ label, value, color }: { label: string; value: string; color
   return (
     <div className="rounded-xl bg-[var(--surface)]/80 backdrop-blur-sm border border-[var(--border-color)] p-3 text-center transition-all hover:border-[var(--accent)]/30 hover:-translate-y-0.5">
       <div className="font-mono text-xl font-extrabold" style={{ color }}>{value}</div>
-      <div className="text-[10px] font-semibold text-[var(--muted)] uppercase tracking-wider">{label}</div>
+      <div className="text-[13px] font-semibold text-[var(--muted)] uppercase tracking-wider">{label}</div>
     </div>
   );
 }
@@ -721,7 +726,7 @@ function ReviewPanel({
       <div className="space-y-4 px-5 py-4">
         {/* Summary */}
         <div>
-          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+          <label className="mb-1.5 block text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">
             Scenario Summary
           </label>
           <textarea
@@ -735,7 +740,7 @@ function ReviewPanel({
 
         {/* Countries */}
         <div>
-          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+          <label className="mb-1.5 block text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">
             Nations for Legal Assessment <span className="font-normal normal-case text-[var(--dim)]">(click to toggle)</span>
           </label>
           <div className="flex flex-wrap gap-2">
@@ -758,7 +763,7 @@ function ReviewPanel({
 
         {/* Actions */}
         <div>
-          <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+          <label className="mb-1.5 block text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">
             Identified Actions
           </label>
           <div className="space-y-2">
@@ -771,7 +776,7 @@ function ReviewPanel({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-[var(--accent)]">{a.actor}</span>
-                    <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[9px] font-bold text-[var(--accent)]">
+                    <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
                       {a.domain || "other"}
                     </span>
                   </div>
@@ -783,7 +788,7 @@ function ReviewPanel({
                   </button>
                 </div>
                 <p className="mt-1 text-xs text-[var(--text)]">{a.action}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[var(--dim)]">
+                <p className="mt-0.5 flex items-center gap-1 text-[13px] text-[var(--dim)]">
                   <MapPin size={10} /> {a.location || "unspecified"}
                 </p>
               </motion.div>
@@ -793,7 +798,7 @@ function ReviewPanel({
 
         {/* Commander's Intent / Risk Tolerance */}
         <div>
-          <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
+          <label className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">
             <Shield size={10} />
             Risk Tolerance (Commander&apos;s Intent)
           </label>
@@ -813,7 +818,7 @@ function ReviewPanel({
                 <div className={`text-xs font-bold ${riskProfile === p.value ? "text-[var(--text)]" : "text-[var(--muted)]"}`}>
                   {p.label}
                 </div>
-                <div className="text-[9px] text-[var(--dim)]">{p.desc}</div>
+                <div className="text-[11px] text-[var(--dim)]">{p.desc}</div>
               </motion.button>
             ))}
           </div>

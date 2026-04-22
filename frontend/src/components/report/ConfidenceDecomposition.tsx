@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, Target, AlertTriangle } from "lucide-react";
+import { useTheme } from "next-themes";
 import type { ConfidenceDecompositionData } from "@/lib/api";
 
 const cardVariant = {
@@ -25,6 +26,8 @@ function barColor(value: number): string {
 }
 
 export default function ConfidenceDecomposition({ data, idx }: { data?: ConfidenceDecompositionData; idx: number }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const [expanded, setExpanded] = useState(false);
 
   if (!data) return null;
@@ -39,7 +42,7 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
       onClick={() => setExpanded(!expanded)}
     >
       {(() => { const hex = composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"; return <div className="absolute inset-0 rounded-2xl opacity-40" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}50, transparent 30%, transparent 70%, ${hex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />; })()}
-      <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="relative p-4 backdrop-blur-xl" style={{ background: lt ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: lt ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
       {(() => { const hex = composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"; return <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}50, transparent)` }} />; })()}
       <div className="flex items-center gap-2.5">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"}25, ${composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"}08)`, boxShadow: `0 0 12px ${composite >= 0.7 ? "#22C55E" : composite >= 0.4 ? "#EAB308" : "#EF4444"}12` }}>
@@ -48,12 +51,12 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-[var(--text)]">Confidence Decomposition</span>
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ color: compositeColor, background: `color-mix(in srgb, ${compositeColor} 12%, transparent)` }}>
+            <span className="rounded-full px-2 py-0.5 text-[13px] font-bold" style={{ color: compositeColor, background: `color-mix(in srgb, ${compositeColor} 12%, transparent)` }}>
               {Math.round(composite * 100)}%
             </span>
             <ChevronDown size={12} className={`text-[var(--dim)] transition-transform ${expanded ? "rotate-180" : ""}`} />
           </div>
-          <p className="text-[10px] text-[var(--muted)] mt-0.5">
+          <p className="text-[13px] text-[var(--muted)] mt-0.5">
             Weakest: <span className="font-semibold text-[var(--yellow)]">{(data.weakest_dimension || "").replace(/_/g, " ")}</span>
           </p>
         </div>
@@ -78,11 +81,11 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-1.5">
                         {isWeakest && <AlertTriangle size={10} className="text-[var(--yellow)]" />}
-                        <span className={`text-[10px] font-semibold ${isWeakest ? "text-[var(--yellow)]" : "text-[var(--text)]"}`}>
+                        <span className={`text-[13px] font-semibold ${isWeakest ? "text-[var(--yellow)]" : "text-[var(--text)]"}`}>
                           {dim.label}
                         </span>
                       </div>
-                      <span className="text-[10px] font-bold" style={{ color }}>{Math.round(val * 100)}%</span>
+                      <span className="text-[13px] font-bold" style={{ color }}>{Math.round(val * 100)}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-[var(--surface2)] overflow-hidden">
                       <motion.div
@@ -93,7 +96,7 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
                         transition={{ duration: 0.6, delay: 0.1, ease: [0.4, 0, 0.2, 1] }}
                       />
                     </div>
-                    <p className="text-[9px] text-[var(--dim)] mt-0.5">{dim.description}</p>
+                    <p className="text-[11px] text-[var(--dim)] mt-0.5">{dim.description}</p>
                   </div>
                 );
               })}
@@ -101,7 +104,7 @@ export default function ConfidenceDecomposition({ data, idx }: { data?: Confiden
               {/* Composite bar */}
               <div className="mt-1 pt-2 border-t border-[var(--border-color)]">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-bold text-[var(--text)]">Composite Score</span>
+                  <span className="text-[13px] font-bold text-[var(--text)]">Composite Score</span>
                   <span className="text-xs font-bold" style={{ color: compositeColor }}>{Math.round(composite * 100)}%</span>
                 </div>
                 <div className="h-2.5 rounded-full bg-[var(--surface2)] overflow-hidden">

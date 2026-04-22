@@ -21,7 +21,7 @@ function DiffBadge({ a, b, label, higher = "worse" }: { a: number; b: number; la
 
 function MetricRow({ label, valA, valB }: { label: string; valA: React.ReactNode; valB: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[var(--border-color)]/30 py-1.5 text-[10px]">
+    <div className="grid grid-cols-[1fr_1fr_1fr] items-center gap-2 border-b border-[var(--border-color)]/30 py-1.5 text-[13px]">
       <span className="font-semibold text-[var(--muted)]">{label}</span>
       <span className="text-center text-[var(--text)]">{valA}</span>
       <span className="text-center text-[var(--text)]">{valB}</span>
@@ -31,7 +31,7 @@ function MetricRow({ label, valA, valB }: { label: string; valA: React.ReactNode
 
 function ScorePill({ score }: { score: number }) {
   return (
-    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: `${riskHex(score)}20`, color: riskHex(score) }}>
+    <span className="rounded-full px-2 py-0.5 text-[13px] font-bold" style={{ background: `${riskHex(score)}20`, color: riskHex(score) }}>
       {(score * 100).toFixed(0)}%
     </span>
   );
@@ -85,19 +85,19 @@ export default function ComparisonDrawer() {
               <div className="mb-4 grid grid-cols-[1fr_1fr_1fr] gap-2">
                 <div />
                 <div className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
-                  <p className="text-[9px] font-bold text-[var(--accent)]">SCENARIO A</p>
-                  <p className="mt-0.5 line-clamp-2 text-[10px] text-[var(--text)]">{dataA.scenario_summary || "Analysis A"}</p>
+                  <p className="text-[11px] font-bold text-[var(--accent)]">SCENARIO A</p>
+                  <p className="mt-0.5 line-clamp-2 text-[13px] text-[var(--text)]">{dataA.scenario_summary || "Analysis A"}</p>
                   <p className="mt-0.5 text-[8px] text-[var(--dim)]">{(dataA.diagnostics?.countries || []).join(", ")}</p>
                 </div>
                 <div className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
-                  <p className="text-[9px] font-bold text-[var(--accent)]">SCENARIO B</p>
-                  <p className="mt-0.5 line-clamp-2 text-[10px] text-[var(--text)]">{dataB.scenario_summary || "Analysis B"}</p>
+                  <p className="text-[11px] font-bold text-[var(--accent)]">SCENARIO B</p>
+                  <p className="mt-0.5 line-clamp-2 text-[13px] text-[var(--text)]">{dataB.scenario_summary || "Analysis B"}</p>
                   <p className="mt-0.5 text-[8px] text-[var(--dim)]">{(dataB.diagnostics?.countries || []).join(", ")}</p>
                 </div>
               </div>
 
               {/* Risk comparison */}
-              <h3 className="mb-2 text-[10px] font-bold tracking-wider text-[var(--muted)]">RISK ASSESSMENT</h3>
+              <h3 className="mb-2 text-[13px] font-bold tracking-wider text-[var(--muted)]">RISK ASSESSMENT</h3>
               <div className="mb-4 rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
                 <MetricRow
                   label="Overall Risk"
@@ -121,21 +121,21 @@ export default function ComparisonDrawer() {
                 />
 
                 {/* Delta summary */}
-                <div className="mt-2 flex flex-wrap gap-3 text-[10px]">
+                <div className="mt-2 flex flex-wrap gap-3 text-[13px]">
                   <DiffBadge a={dataA.risk?.overall_score || 0} b={dataB.risk?.overall_score || 0} label="Risk" higher="worse" />
                   <DiffBadge a={dataA.diagnostics?.violations_count || 0} b={dataB.diagnostics?.violations_count || 0} label="Violations" higher="worse" />
                 </div>
               </div>
 
               {/* Key findings comparison */}
-              <h3 className="mb-2 text-[10px] font-bold tracking-wider text-[var(--muted)]">KEY FINDINGS</h3>
+              <h3 className="mb-2 text-[13px] font-bold tracking-wider text-[var(--muted)]">KEY FINDINGS</h3>
               <div className="mb-4 grid grid-cols-2 gap-3">
                 <FindingsList findings={dataA.key_findings || []} label="A" />
                 <FindingsList findings={dataB.key_findings || []} label="B" />
               </div>
 
               {/* Assessment verdict comparison */}
-              <h3 className="mb-2 text-[10px] font-bold tracking-wider text-[var(--muted)]">VERDICT DISTRIBUTION</h3>
+              <h3 className="mb-2 text-[13px] font-bold tracking-wider text-[var(--muted)]">VERDICT DISTRIBUTION</h3>
               <div className="mb-4 grid grid-cols-[1fr_1fr_1fr] gap-2">
                 <div />
                 <VerdictSummary assessments={dataA.assessments || []} />
@@ -145,7 +145,7 @@ export default function ComparisonDrawer() {
               {/* Confidence comparison */}
               {(dataA.confidence_decomposition || dataB.confidence_decomposition) && (
                 <>
-                  <h3 className="mb-2 text-[10px] font-bold tracking-wider text-[var(--muted)]">CONFIDENCE</h3>
+                  <h3 className="mb-2 text-[13px] font-bold tracking-wider text-[var(--muted)]">CONFIDENCE</h3>
                   <div className="mb-4 rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-3">
                     <MetricRow
                       label="Composite"
@@ -176,11 +176,11 @@ function FindingsList({ findings, label }: { findings: string[]; label: string }
     <div className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-2">
       <p className="mb-1 text-[8px] font-bold text-[var(--accent)]">SCENARIO {label} ({findings.length})</p>
       {findings.length === 0 ? (
-        <p className="text-[9px] text-[var(--dim)]">No findings</p>
+        <p className="text-[11px] text-[var(--dim)]">No findings</p>
       ) : (
         <div className="space-y-1">
           {findings.slice(0, 8).map((f, i) => (
-            <p key={i} className="text-[9px] leading-relaxed text-[var(--text)]">
+            <p key={i} className="text-[11px] leading-relaxed text-[var(--text)]">
               <span className="mr-1 font-bold text-[var(--accent)]">{i + 1}.</span>
               {f.substring(0, 150)}{f.length > 150 ? "..." : ""}
             </p>
@@ -200,18 +200,18 @@ function VerdictSummary({ assessments }: { assessments: { verdict: string }[] })
     <div className="rounded-lg border border-[var(--border-color)] bg-[var(--surface2)] p-2">
       {Object.entries(counts).map(([v, c]) => (
         <div key={v} className="flex items-center justify-between py-0.5">
-          <span className={`text-[9px] font-bold ${v === "SATISFIED" ? "text-[var(--green)]" : v === "CONFLICT" ? "text-[var(--red)]" : "text-[var(--dim)]"}`}>
+          <span className={`text-[11px] font-bold ${v === "SATISFIED" ? "text-[var(--green)]" : v === "CONFLICT" ? "text-[var(--red)]" : "text-[var(--dim)]"}`}>
             {v === "SATISFIED" && <ShieldCheck size={9} className="mr-0.5 inline" />}
             {v === "CONFLICT" && <AlertTriangle size={9} className="mr-0.5 inline" />}
             {verdictLabel(v)}
           </span>
-          <span className="text-[10px] font-bold text-[var(--text)]">{c}</span>
+          <span className="text-[13px] font-bold text-[var(--text)]">{c}</span>
         </div>
       ))}
       <div className="mt-1 border-t border-[var(--border-color)]/30 pt-1">
         <div className="flex items-center justify-between">
-          <span className="text-[9px] font-bold text-[var(--muted)]">Total</span>
-          <span className="text-[10px] font-bold text-[var(--text)]">{assessments.length}</span>
+          <span className="text-[11px] font-bold text-[var(--muted)]">Total</span>
+          <span className="text-[13px] font-bold text-[var(--text)]">{assessments.length}</span>
         </div>
       </div>
     </div>

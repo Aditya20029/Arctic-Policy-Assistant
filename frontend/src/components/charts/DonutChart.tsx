@@ -152,7 +152,7 @@ export default function DonutChart({ data, total }: { data: DonutSlice[]; total:
               }} />
               <span className="font-medium text-[var(--muted)]">{d.label}</span>
               <span className="ml-auto font-mono font-bold" style={{ color: d.color }}>{pct}%</span>
-              <span className="font-mono text-[10px] text-[var(--dim)]">({d.value})</span>
+              <span className="font-mono text-[13px] text-[var(--dim)]">({d.value})</span>
             </motion.div>
           );
         })}

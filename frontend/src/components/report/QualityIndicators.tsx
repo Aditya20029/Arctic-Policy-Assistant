@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useTheme } from "next-themes";
 import type { ScenarioResult } from "@/lib/api";
 
 const cardVariant = {
@@ -9,6 +10,8 @@ const cardVariant = {
 };
 
 export default function QualityIndicators({ data, idx }: { data: ScenarioResult; idx: number }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const diag = data.diagnostics;
   if (!diag) return null;
 
@@ -57,20 +60,20 @@ export default function QualityIndicators({ data, idx }: { data: ScenarioResult;
     <motion.div custom={idx} variants={cardVariant} initial="hidden" animate="visible"
       className="relative overflow-hidden rounded-2xl">
       <div className="absolute inset-0 rounded-2xl opacity-30" style={{ padding: "1px", background: "linear-gradient(135deg, #06B6D450, transparent 30%, transparent 70%, #06B6D430)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-      <div className="relative flex flex-wrap items-center gap-2 px-4 py-3 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="relative flex flex-wrap items-center gap-2 px-4 py-3 backdrop-blur-xl" style={{ background: lt ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: lt ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
         <div className="absolute top-0 left-0 right-0 h-[1.5px]" style={{ background: "linear-gradient(90deg, transparent, #06B6D440, transparent)" }} />
-        <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-[var(--dim)] mr-1">QUALITY</span>
+        <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--dim)] mr-1">QUALITY</span>
         {signals.map((s, i) => {
           const hex = s.color === "var(--green)" ? "#22C55E" : s.color === "var(--yellow)" ? "#EAB308" : s.color === "var(--red)" ? "#EF4444" : "#6366F1";
           return (
-            <span key={i} className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold"
+            <span key={i} className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold"
               style={{ background: `${hex}12`, color: hex, border: `1px solid ${hex}18` }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: hex, boxShadow: `0 0 4px ${hex}50` }} />
               {s.label}: {s.value}
             </span>
           );
         })}
-        <span className="ml-auto text-[9px] text-[var(--dim)]">{totalMs > 0 ? `${(totalMs / 1000).toFixed(1)}s` : ""}</span>
+        <span className="ml-auto text-[11px] text-[var(--dim)]">{totalMs > 0 ? `${(totalMs / 1000).toFixed(1)}s` : ""}</span>
       </div>
     </motion.div>
   );

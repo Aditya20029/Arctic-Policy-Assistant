@@ -13,7 +13,7 @@ export default function CountryAssessments({ assessments, citeTitleMap, citeUrlM
   assessments.forEach((a) => { (byCountry[a.country] = byCountry[a.country] || []).push(a); });
 
   return (
-    <>{filterActive && <p className="text-[10px] text-[var(--muted)] px-1">Showing {assessments.length} of {totalCount ?? assessments.length} assessments</p>}
+    <>{filterActive && <p className="text-[13px] text-[var(--muted)] px-1">Showing {assessments.length} of {totalCount ?? assessments.length} assessments</p>}
       {Object.entries(byCountry).map(([country, items], idx) => {
         const satisfied = items.filter((a) => a.verdict === "SATISFIED").length;
         const conflicts = items.filter((a) => a.verdict === "CONFLICT").length;
@@ -38,7 +38,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
         <h3 className="flex-1 text-xs font-bold tracking-wider text-[var(--muted)]">
           LEGAL ASSESSMENT: {country}
         </h3>
-        <span className="text-[10px] text-[var(--muted)]">{satisfied} compliant, {conflicts} violations, {items.length} total</span>
+        <span className="text-[13px] text-[var(--muted)]">{satisfied} compliant, {conflicts} violations, {items.length} total</span>
       </button>
 
       <AnimatePresence>
@@ -66,7 +66,7 @@ function CountrySection({ country, items, satisfied, conflicts, idx, citeTitleMa
                       <td className="max-w-[240px] p-2"><ReasoningCell reasoning={a.reasoning} /></td>
                       <td className="max-w-[200px] p-2">
                         {a.evidence_quote ? (
-                          <div className="rounded bg-[var(--surface2)] px-2 py-1 text-[10px] italic text-[var(--dim)]">
+                          <div className="rounded bg-[var(--surface2)] px-2 py-1 text-[13px] italic text-[var(--dim)]">
                             &quot;{safeTruncate(a.evidence_quote, 200)}&quot;
                           </div>
                         ) : <span className="text-[var(--dim)]">--</span>}
@@ -103,12 +103,12 @@ function ConfidenceBar({ value, assessment }: { value: number; assessment?: Asse
         onMouseLeave={() => setShowTip(false)}
       >
         <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: dotColor, boxShadow: `0 0 4px ${dotColor}40` }} />
-        <span className="text-[10px] font-bold" style={{ color: cssColor }}>{label}</span>
+        <span className="text-[13px] font-bold" style={{ color: cssColor }}>{label}</span>
       </button>
       {showTip && drivers && (
         <div className="absolute bottom-full left-0 z-50 mb-1 w-56 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-2.5 shadow-lg">
-          <div className="mb-1.5 text-[9px] font-bold uppercase tracking-wider text-[var(--dim)]">Confidence Drivers</div>
-          <div className="space-y-1 text-[10px]">
+          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--dim)]">Confidence Drivers</div>
+          <div className="space-y-1 text-[13px]">
             <div className="flex items-center justify-between">
               <span className="text-[var(--dim)]">Authority (Tier 1/2)</span>
               <span className={`font-bold ${drivers.authority ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{drivers.authority ? "Yes" : "No"}</span>
@@ -146,5 +146,5 @@ function ReasoningCell({ reasoning }: { reasoning?: string }) {
     badge = <span className="mr-1 inline-block rounded bg-[var(--yellow)]/15 px-1.5 py-0.5 text-[8px] font-bold text-[var(--yellow)]">POLICY</span>;
     text = text.substring(8).trim();
   }
-  return <div className="text-[10px] leading-relaxed text-[var(--text)]">{badge}{text}</div>;
+  return <div className="text-[13px] leading-relaxed text-[var(--text)]">{badge}{text}</div>;
 }

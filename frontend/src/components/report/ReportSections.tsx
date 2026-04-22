@@ -134,7 +134,7 @@ export function ViolationsSection({ data, runId, annotationKey, onAnnotationCrea
               <div className="flex-1">
                 <strong>{v.agency}</strong>: {safeTruncate(v.objective_text || "", 100)}
                 {v.evidence_quote && (
-                  <div className="mt-0.5 rounded bg-[var(--surface2)] px-2 py-1 text-[10px] italic text-[var(--dim)]">
+                  <div className="mt-0.5 rounded bg-[var(--surface2)] px-2 py-1 text-[13px] italic text-[var(--dim)]">
                     &quot;{safeTruncate(v.evidence_quote, 200)}&quot;
                   </div>
                 )}
@@ -158,12 +158,12 @@ export function StakeholdersSection({ data }: { data: ScenarioResult }) {
     <ReportCard title="ALLIED AND ADVERSARY POSITIONS" idx={13} copyKey="stakeholders" data={data} citeTitleMap={{}}>
       <div className="flex flex-wrap gap-2">
         {allies.map((a, i) => (
-          <span key={`a-${i}`} className="rounded-full bg-[var(--green)]/10 px-3 py-1 text-[10px] font-semibold text-[var(--green)]">
+          <span key={`a-${i}`} className="rounded-full bg-[var(--green)]/10 px-3 py-1 text-[13px] font-semibold text-[var(--green)]">
             {a.country_a} <span>&#8596;</span> {a.country_b}: {a.relationship_type}
           </span>
         ))}
         {opponents.map((a, i) => (
-          <span key={`o-${i}`} className="rounded-full bg-[var(--red)]/10 px-3 py-1 text-[10px] font-semibold text-[var(--red)]">
+          <span key={`o-${i}`} className="rounded-full bg-[var(--red)]/10 px-3 py-1 text-[13px] font-semibold text-[var(--red)]">
             {a.country_a} <span>&#8596;</span> {a.country_b}: {a.relationship_type}
           </span>
         ))}
@@ -186,27 +186,27 @@ export function ManifestPanel({ data }: { data: ScenarioResult }) {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
             <div className="font-mono text-lg font-extrabold text-[var(--accent)]">{manifest.total_sources}</div>
-            <div className="text-[9px] text-[var(--dim)]">Sources Used</div>
+            <div className="text-[11px] text-[var(--dim)]">Sources Used</div>
           </div>
           <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
             <div className="font-mono text-lg font-extrabold text-[var(--accent)]">{manifest.total_chunks}</div>
-            <div className="text-[9px] text-[var(--dim)]">Evidence Chunks</div>
+            <div className="text-[11px] text-[var(--dim)]">Evidence Chunks</div>
           </div>
           <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
             <div className="font-mono text-lg font-extrabold text-[var(--accent)]">{manifest.max_evidence_year || "--"}</div>
-            <div className="text-[9px] text-[var(--dim)]">Latest Evidence Year</div>
+            <div className="text-[11px] text-[var(--dim)]">Latest Evidence Year</div>
           </div>
           <div className="rounded-lg bg-[var(--surface2)] p-3 text-center">
             <div className="font-mono text-lg font-extrabold" style={{ color: gaps.length > 0 ? "var(--yellow)" : "var(--green)" }}>{gaps.length}</div>
-            <div className="text-[9px] text-[var(--dim)]">Coverage Gaps</div>
+            <div className="text-[11px] text-[var(--dim)]">Coverage Gaps</div>
           </div>
         </div>
 
         {/* Country coverage table */}
         <div>
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Coverage by Country</div>
+          <div className="mb-2 text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">Coverage by Country</div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[10px]">
+            <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--border-color)]">
                   <th className="p-1.5 font-bold text-[var(--dim)]">Country</th>
@@ -238,16 +238,16 @@ export function ManifestPanel({ data }: { data: ScenarioResult }) {
         {/* Potential gaps */}
         {gaps.length > 0 && (
           <div>
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--yellow)]">Potential Gaps</div>
+            <div className="mb-2 text-[13px] font-bold uppercase tracking-wider text-[var(--yellow)]">Potential Gaps</div>
             <div className="space-y-1.5">
               {gaps.slice(0, 5).map((g, i) => (
                 <div key={i} className="rounded-lg border border-[var(--yellow)]/20 bg-[var(--yellow)]/5 px-3 py-2">
-                  <p className="text-[10px] font-semibold text-[var(--text)]">{g.gap_statement}</p>
-                  <p className="mt-0.5 text-[9px] text-[var(--dim)]">{g.resolution_hint}</p>
+                  <p className="text-[13px] font-semibold text-[var(--text)]">{g.gap_statement}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--dim)]">{g.resolution_hint}</p>
                 </div>
               ))}
               {gaps.length > 5 && (
-                <p className="text-[9px] text-[var(--dim)]">+{gaps.length - 5} more gaps</p>
+                <p className="text-[11px] text-[var(--dim)]">+{gaps.length - 5} more gaps</p>
               )}
             </div>
           </div>
@@ -282,7 +282,7 @@ export function SourcesSection({ data }: { data: ScenarioResult }) {
         ) : <p className="text-xs text-[var(--dim)]">No curated sources used</p>}
       </ReportCard>
       <ReportCard title={`WEB / OPEN-SOURCE SOURCES (${osint.length})`} idx={15} citeTitleMap={{}}>
-        <div className="mb-3 flex flex-wrap gap-1.5 text-[9px]">
+        <div className="mb-3 flex flex-wrap gap-1.5 text-[11px]">
           <span className="rounded bg-[var(--surface2)] px-1.5 py-0.5 text-[var(--dim)]">
             Web Requested: {webRequested ? "Yes" : "No"}
           </span>
@@ -320,7 +320,7 @@ export function SourcesSection({ data }: { data: ScenarioResult }) {
 function SourceItem({ citation, displayNumber, duplicateCount = 1 }: { citation: Citation; displayNumber?: number; duplicateCount?: number }) {
   return (
     <div className="flex items-baseline gap-2 border-b border-[var(--border-color)]/30 py-2">
-      <span className="flex-shrink-0 flex items-center justify-center rounded-full bg-[var(--accent-glow)] h-5 w-5 text-[10px] font-bold text-[var(--accent)]">{displayNumber || "."}</span>
+      <span className="flex-shrink-0 flex items-center justify-center rounded-full bg-[var(--accent-glow)] h-5 w-5 text-[13px] font-bold text-[var(--accent)]">{displayNumber || "."}</span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-xs font-medium text-[var(--text)]">{citation.title || "Untitled"}</p>
@@ -339,7 +339,7 @@ function SourceItem({ citation, displayNumber, duplicateCount = 1 }: { citation:
           )}
         </div>
         {citation.url && (
-          <a href={citation.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 break-all text-[10px] text-[var(--cyan)] opacity-70 hover:opacity-100 transition-opacity">
+          <a href={citation.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 break-all text-[13px] text-[var(--cyan)] opacity-70 hover:opacity-100 transition-opacity">
             <ExternalLink size={8} /> {citation.url}
           </a>
         )}

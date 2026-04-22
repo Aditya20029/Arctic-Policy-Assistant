@@ -189,7 +189,7 @@ export default function PolicyTimeline({ timelines }: { timelines?: Record<strin
                       {isHovered && (
                         <foreignObject x={cx - 100} y={y - 60} width={200} height={50}>
                           <div className="rounded-lg bg-[var(--tooltip-bg)] border border-[var(--tooltip-border)] p-1.5 text-center shadow-lg pointer-events-none">
-                            <p className="text-[9px] font-bold text-[var(--text)] leading-tight truncate">{entry.title}</p>
+                            <p className="text-[11px] font-bold text-[var(--text)] leading-tight truncate">{entry.title}</p>
                             <p className="text-[8px] text-[var(--muted)]">
                               {entryYear} &bull; {entry.policy_state} &bull; {entry.domain}
                             </p>
@@ -217,7 +217,7 @@ export default function PolicyTimeline({ timelines }: { timelines?: Record<strin
         {Object.entries(STATE_COLORS).map(([state, color]) => (
           <div key={state} className="flex items-center gap-1">
             <div className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />
-            <span className="text-[9px] text-[var(--muted)] capitalize">{state}</span>
+            <span className="text-[11px] text-[var(--muted)] capitalize">{state}</span>
           </div>
         ))}
       </div>

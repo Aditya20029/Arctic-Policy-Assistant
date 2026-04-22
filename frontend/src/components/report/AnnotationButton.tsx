@@ -86,7 +86,7 @@ export default function AnnotationButton({
           >
             {/* Header */}
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[10px] font-semibold text-[var(--muted)]">Add Annotation</span>
+              <span className="text-[13px] font-semibold text-[var(--muted)]">Add Annotation</span>
               <button onClick={() => setOpen(false)} className="text-[var(--dim)] hover:text-[var(--text)]">
                 <X size={12} />
               </button>
@@ -104,7 +104,7 @@ export default function AnnotationButton({
 
             {/* Severity */}
             <div className="mt-2 flex items-center gap-1">
-              <span className="text-[9px] text-[var(--dim)] mr-1">Severity:</span>
+              <span className="text-[11px] text-[var(--dim)] mr-1">Severity:</span>
               {SEVERITIES.map((s) => (
                 <button
                   key={s.value}
@@ -131,14 +131,14 @@ export default function AnnotationButton({
               onChange={(e) => setTags(e.target.value)}
               placeholder="Tags (comma-separated)"
               aria-label="Annotation tags"
-              className="mt-2 w-full rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-[10px] text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none"
+              className="mt-2 w-full rounded-md border border-[var(--border-color)] bg-[var(--surface2)] px-2 py-1 text-[13px] text-[var(--text)] placeholder:text-[var(--dim)] focus:border-[var(--accent)] focus:outline-none"
             />
 
             {/* Submit */}
             <button
               onClick={submit}
               disabled={!text.trim() || submitting}
-              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-[10px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               <Send size={10} />
               {submitting ? "Saving..." : "Save Annotation"}

@@ -86,7 +86,7 @@ export default function HistoryPanel() {
                 <h2 className="text-sm font-bold text-[var(--text)]">
                   Session History
                 </h2>
-                <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                <span className="rounded-full bg-[var(--accent-glow)] px-2 py-0.5 text-[13px] font-bold text-[var(--accent)]">
                   {history.length}
                 </span>
               </div>
@@ -137,13 +137,13 @@ export default function HistoryPanel() {
                   className="overflow-hidden border-b border-[var(--border-color)] bg-[var(--surface2)]"
                 >
                   <div className="flex items-center justify-between px-5 py-2">
-                    <span className="text-[10px] text-[var(--muted)]">
+                    <span className="text-[13px] text-[var(--muted)]">
                       Select 2 analyses to compare ({selected.length}/2)
                     </span>
                     <button
                       onClick={startCompare}
                       disabled={selected.length !== 2}
-                      className="rounded-md bg-[var(--accent)] px-3 py-1 text-[10px] font-bold text-white transition-opacity disabled:opacity-30"
+                      className="rounded-md bg-[var(--accent)] px-3 py-1 text-[13px] font-bold text-white transition-opacity disabled:opacity-30"
                     >
                       Compare Selected
                     </button>
@@ -182,7 +182,7 @@ export default function HistoryPanel() {
                             <div className={`mr-2 mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border-2 transition-colors ${
                               isSelected ? "border-[var(--accent)] bg-[var(--accent)]" : "border-[var(--border-color)]"
                             }`}>
-                              {isSelected && <span className="text-[9px] font-bold text-white">✓</span>}
+                              {isSelected && <span className="text-[11px] font-bold text-white">✓</span>}
                             </div>
                           )}
                           <p className="line-clamp-2 flex-1 text-xs font-semibold text-[var(--text)]">
@@ -202,7 +202,7 @@ export default function HistoryPanel() {
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                        <div className="flex flex-wrap items-center gap-2 text-[13px]">
                           <span
                             className="rounded-full px-2 py-0.5 font-bold uppercase"
                             style={{
@@ -224,7 +224,7 @@ export default function HistoryPanel() {
                           </span>
                         </div>
 
-                        <p className="mt-1.5 text-[9px] text-[var(--dim)]">
+                        <p className="mt-1.5 text-[11px] text-[var(--dim)]">
                           {new Date(entry.timestamp).toLocaleString()}
                         </p>
                       </motion.div>

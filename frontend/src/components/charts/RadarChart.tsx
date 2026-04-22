@@ -212,7 +212,7 @@ export default function RadarChart({ dimensions }: { dimensions: RiskDimension[]
       </svg>
 
       {/* Bottom legend for bands */}
-      <div className="mt-2 flex items-center gap-5 text-[10px] font-semibold text-[var(--dim)]">
+      <div className="mt-2 flex items-center gap-5 text-[13px] font-semibold text-[var(--dim)]">
         {[
           { color: "#22C55E", label: "Low Risk" },
           { color: "#EAB308", label: "Moderate" },

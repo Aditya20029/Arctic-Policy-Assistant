@@ -33,9 +33,9 @@ export function ReasoningTrace({ stages }: { stages: { stage: string; model?: st
               <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                 className="overflow-hidden pl-10">
                 {stage.thoughts.length === 0 ? (
-                  <p className="py-2 text-[10px] italic text-[var(--dim)]">No reasoning captured</p>
+                  <p className="py-2 text-[13px] italic text-[var(--dim)]">No reasoning captured</p>
                 ) : stage.thoughts.map((t, j) => (
-                  <p key={j} className="border-l-2 border-[var(--accent-glow)] py-1 pl-3 text-[10px] leading-relaxed text-[var(--muted)]">{t}</p>
+                  <p key={j} className="border-l-2 border-[var(--accent-glow)] py-1 pl-3 text-[13px] leading-relaxed text-[var(--muted)]">{t}</p>
                 ))}
               </motion.div>
             )}
@@ -78,7 +78,7 @@ export function DownloadReceiptButton({ data }: { data: ScenarioResult }) {
       initial="hidden"
       animate="visible"
       onClick={handleDownload}
-      className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
+      className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[13px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
     >
       <Download size={12} />
       Download Run Receipt
@@ -181,7 +181,7 @@ export function PrintReportButton() {
       initial="hidden"
       animate="visible"
       onClick={handlePrint}
-      className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
+      className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[13px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
     >
       <Printer size={12} />
       Export PDF
@@ -217,7 +217,7 @@ export function FeedbackButton({ data }: { data: ScenarioResult }) {
   if (submitted) {
     return (
       <motion.div custom={0.8} variants={cardVariant} initial="hidden" animate="visible"
-        className="flex items-center gap-1.5 rounded-lg border border-[var(--green)]/30 bg-[var(--green)]/5 px-3 py-1.5 text-[10px] font-semibold text-[var(--green)]">
+        className="flex items-center gap-1.5 rounded-lg border border-[var(--green)]/30 bg-[var(--green)]/5 px-3 py-1.5 text-[13px] font-semibold text-[var(--green)]">
         <Check size={12} /> Feedback submitted -- thank you!
       </motion.div>
     );
@@ -232,7 +232,7 @@ export function FeedbackButton({ data }: { data: ScenarioResult }) {
         animate="visible"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
+        className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] px-3 py-1.5 text-[13px] font-semibold text-[var(--muted)] transition-colors hover:bg-[var(--surface2)] hover:text-[var(--text)]"
       >
         <MessageSquare size={12} />
         Rate this Analysis
@@ -245,7 +245,7 @@ export function FeedbackButton({ data }: { data: ScenarioResult }) {
             exit={{ opacity: 0, y: -4 }}
             className="absolute left-0 top-full z-20 mt-1 w-72 rounded-lg border border-[var(--border-color)] bg-[var(--surface)] p-3 shadow-lg"
           >
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Rate Analysis Quality</p>
+            <p className="mb-2 text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">Rate Analysis Quality</p>
             <div className="mb-2 flex gap-1">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button key={n} onClick={() => setRating(n)} className="transition-transform hover:scale-110">
@@ -265,13 +265,13 @@ export function FeedbackButton({ data }: { data: ScenarioResult }) {
               <button
                 onClick={handleSubmit}
                 disabled={rating < 1 || submitting}
-                className="rounded bg-[var(--accent)] px-3 py-1 text-[10px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="rounded bg-[var(--accent)] px-3 py-1 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {submitting ? "Sending..." : "Submit"}
               </button>
               <button
                 onClick={() => setOpen(false)}
-                className="rounded border border-[var(--border-color)] px-3 py-1 text-[10px] text-[var(--muted)] hover:bg-[var(--surface2)]"
+                className="rounded border border-[var(--border-color)] px-3 py-1 text-[13px] text-[var(--muted)] hover:bg-[var(--surface2)]"
               >
                 Cancel
               </button>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { ChevronDown, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
+import { useTheme } from "next-themes";
 import type { TrustSummary } from "@/lib/api";
 
 const cardVariant = {
@@ -11,6 +12,8 @@ const cardVariant = {
 };
 
 export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx: number }) {
+  const { theme } = useTheme();
+  const lt = theme === "light";
   const [showDetail, setShowDetail] = useState(false);
 
   if (!trust) return null;
@@ -35,7 +38,7 @@ export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx:
       onClick={() => setShowDetail(!showDetail)}
     >
       <div className="absolute inset-0 rounded-2xl opacity-50" style={{ padding: "1px", background: `linear-gradient(135deg, ${hex}50, transparent 30%, transparent 70%, ${hex}30)`, WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-      <div className="relative p-4 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.65)" }}>
+      <div className="relative p-4 backdrop-blur-xl" style={{ background: lt ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: lt ? "0 2px 8px rgba(0,0,0,0.06)" : undefined }}>
       <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: `linear-gradient(90deg, transparent, ${hex}50, transparent)` }} />
       <div className="flex items-center gap-2.5">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `linear-gradient(135deg, ${hex}25, ${hex}08)`, boxShadow: `0 0 12px ${hex}12` }}>
@@ -46,7 +49,7 @@ export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx:
             <span className="text-xs font-bold" style={{ color: hex }}>Trust Level: {level}</span>
             <ChevronDown size={12} className={`text-[var(--dim)] transition-transform ${showDetail ? "rotate-180" : ""}`} />
           </div>
-          <p className="text-[10px] text-[var(--muted)] mt-0.5">{summary}</p>
+          <p className="text-[13px] text-[var(--muted)] mt-0.5">{summary}</p>
         </div>
       </div>
       {showDetail && (
@@ -57,11 +60,11 @@ export default function TrustBanner({ trust, idx }: { trust?: TrustSummary; idx:
           </div>
           <div className="rounded bg-[var(--surface)] p-2">
             <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Corroboration</p>
-            <p className="mt-0.5 text-[10px] font-bold text-[var(--text)]">{trust.corroboration.High}H {trust.corroboration.Medium}M {trust.corroboration.Low}L</p>
+            <p className="mt-0.5 text-[13px] font-bold text-[var(--text)]">{trust.corroboration.High}H {trust.corroboration.Medium}M {trust.corroboration.Low}L</p>
           </div>
           <div className="rounded bg-[var(--surface)] p-2">
             <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Freshness</p>
-            <p className="mt-0.5 text-[10px] font-bold text-[var(--text)]">{trust.freshness.Fresh}F {trust.freshness.Aging}A {trust.freshness.Stale}S</p>
+            <p className="mt-0.5 text-[13px] font-bold text-[var(--text)]">{trust.freshness.Fresh}F {trust.freshness.Aging}A {trust.freshness.Stale}S</p>
           </div>
           <div className="rounded bg-[var(--surface)] p-2">
             <p className="text-[8px] font-bold uppercase tracking-wider text-[var(--dim)]">Coverage</p>

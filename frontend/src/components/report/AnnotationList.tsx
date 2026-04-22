@@ -52,7 +52,7 @@ export default function AnnotationList({
     <div className="mt-2 space-y-1.5" data-print-hide>
       <div className="flex items-center gap-1.5">
         <MessageSquare size={11} className="text-[var(--accent)]" />
-        <span className="text-[9px] font-semibold text-[var(--muted)]">
+        <span className="text-[11px] font-semibold text-[var(--muted)]">
           {annotations.length} Annotation{annotations.length !== 1 ? "s" : ""}
         </span>
       </div>
@@ -73,12 +73,12 @@ export default function AnnotationList({
                     className="inline-block h-1.5 w-1.5 rounded-full"
                     style={{ background: SEV_COLORS[a.severity] ?? "var(--dim)" }}
                   />
-                  <span className="text-[9px] font-bold capitalize" style={{ color: SEV_COLORS[a.severity] ?? "var(--dim)" }}>
+                  <span className="text-[11px] font-bold capitalize" style={{ color: SEV_COLORS[a.severity] ?? "var(--dim)" }}>
                     {a.severity}
                   </span>
                   <span className="text-[8px] text-[var(--dim)]">by {a.author}</span>
                 </div>
-                <p className="text-[10px] text-[var(--text)] leading-relaxed">{a.text}</p>
+                <p className="text-[13px] text-[var(--text)] leading-relaxed">{a.text}</p>
                 {a.tags && a.tags.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-1">
                     {a.tags.map((t, i) => (

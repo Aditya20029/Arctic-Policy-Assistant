@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/* ═══════════════════════════════════════════════════
+   HIDE DEFAULT CURSOR — replaced by JS cyan dot
+   ═══════════════════════════════════════════════════ */
+*, *::before, *::after {
+  cursor: none !important;
+}
+
 @theme inline {
   --color-background: transparent;
   --color-foreground: var(--text);
@@ -28,13 +35,13 @@
   --font-inter: Inter, "SF Pro Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sora: Sora, "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-geist-mono: "Geist Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  --bg: #08090c;
-  --surface: rgba(16,18,24,0.85);
-  --surface2: rgba(22,25,34,0.9);
-  --surface3: rgba(30,33,44,0.9);
-  --border-color: rgba(255,255,255,0.06);
+  --bg: #06070a;
+  --surface: rgba(14,16,22,0.95);
+  --surface2: rgba(20,23,32,0.97);
+  --surface3: rgba(28,31,42,0.97);
+  --border-color: rgba(255,255,255,0.08);
   --border-hover: rgba(255,255,255,0.14);
-  --glass-bg: rgba(255,255,255,0.03);
+  --glass-bg: rgba(255,255,255,0.05);
   --text: #E8EAF0;
   --text-secondary: #9CA3AF;
   --muted: #9CA3AF;
@@ -61,39 +68,39 @@
 }
 
 /* ═══════════════════════════════════════════════════
-   LIGHT THEME — Professional White
+   LIGHT THEME — Warm Parchment with Teal Accents
    ═══════════════════════════════════════════════════ */
 [data-theme="light"] {
-  --bg: #F8F9FC;
+  --bg: #F7F4EF;
   --surface: #FFFFFF;
-  --surface2: #F1F3F9;
-  --surface3: #E5E7F0;
-  --border-color: rgba(0,0,0,0.07);
-  --border-hover: rgba(0,0,0,0.14);
-  --glass-bg: rgba(0,0,0,0.02);
-  --text: #111827;
-  --text-secondary: #4B5563;
-  --muted: #4B5563;
-  --dim: #9CA3AF;
-  --accent: #6366F1;
+  --surface2: #F0ECE5;
+  --surface3: #E5E0D6;
+  --border-color: rgba(0, 0, 0, 0.12);
+  --border-hover: rgba(13, 148, 136, 0.6);
+  --glass-bg: rgba(255, 255, 255, 0.95);
+  --text: #111111;
+  --text-secondary: #222222;
+  --muted: #333333;
+  --dim: #555555;
+  --accent: #0D9488;
   --accent-secondary: #0891B2;
-  --accent-glow: rgba(99,102,241,0.1);
-  --strategic-glow: 0 0 20px rgba(99,102,241,0.15);
+  --accent-glow: rgba(13, 148, 136, 0.25);
+  --strategic-glow: 0 0 20px rgba(13, 148, 136, 0.3);
   --green: #16A34A;
-  --red: #DC2626;
-  --yellow: #CA8A04;
-  --orange: #EA580C;
-  --blue: #4F46E5;
-  --cyan: #0891B2;
-  --gradient-start: #F8F9FC;
-  --gradient-end: #F1F3F9;
-  --card-gradient: linear-gradient(135deg, rgba(99,102,241,0.03), rgba(34,211,238,0.01));
-  --card-shadow: 0 1px 8px rgba(0,0,0,0.06);
-  --card-shadow-hover: 0 4px 20px rgba(0,0,0,0.1), 0 0 12px rgba(99,102,241,0.06);
-  --glow-accent: 0 0 15px rgba(99,102,241,0.15);
-  --chart-grid: rgba(0,0,0,0.06);
+  --red: #EF4444;
+  --yellow: #F59E0B;
+  --orange: #F97316;
+  --blue: #3B82F6;
+  --cyan: #06B6D4;
+  --gradient-start: #F7F4EF;
+  --gradient-end: #F0ECE5;
+  --card-gradient: linear-gradient(135deg, rgba(13, 148, 136, 0.03), transparent);
+  --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+  --card-shadow-hover: 0 12px 32px rgba(13, 148, 136, 0.12), 0 4px 12px rgba(0, 0, 0, 0.06);
+  --glow-accent: 0 0 20px rgba(13, 148, 136, 0.25);
+  --chart-grid: rgba(0, 0, 0, 0.08);
   --tooltip-bg: #FFFFFF;
-  --tooltip-border: rgba(0,0,0,0.08);
+  --tooltip-border: rgba(0, 0, 0, 0.12);
 }
 
 /* ═══════════════════════════════════════════════════
@@ -119,17 +126,48 @@
 }
 
 html {
+  font-size: 17px;
   background: url('/arctic-bg.jpg') center center / cover no-repeat fixed !important;
-  background-color: #08090c !important;
+  background-color: #06070a !important;
+  position: relative;
+}
+
+/* Dark overlay to make bg barely visible for readability */
+html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(8, 9, 12, 0.68);
+  pointer-events: none;
 }
 
 /* Ensure arctic background takes precedence over any other rules */
 html:not(:has(body[data-printing])) {
   background: url('/arctic-bg.jpg') center center / cover no-repeat fixed !important;
-  background-color: #08090c !important;
+  background-color: #06070a !important;
+}
+
+/* ── Light mode: kill the dark image + overlay ── */
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="light"],
+html[data-theme="light"]:not(:has(body[data-printing])) {
+  background: #F7F4EF !important;
+  background-image: none !important;
+  background-color: #F7F4EF !important;
+}
+
+html[data-theme="light"]::after {
+  background: transparent !important;
+  display: none;
 }
 
 body {
+  position: relative;
+  z-index: 1;
   background: transparent !important;
   background-color: transparent !important;
   color: var(--text);
@@ -140,8 +178,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Force transparent background for all main containers */
-#__next, main, .relative {
+/* Force transparent background for main layout containers only */
+#__next, main {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+body > .relative.z-10 {
   background: transparent !important;
   background-color: transparent !important;
 }
@@ -159,7 +201,7 @@ body {
 }
 
 [data-theme="light"] .arctic-bg-layer {
-  background: linear-gradient(180deg, rgba(248,249,252,0.93) 0%, rgba(248,249,252,0.88) 40%, rgba(248,249,252,0.95) 100%);
+  background: #F7F4EF !important;
 }
 
 /* ═══════════════════════════════════════════════════
@@ -252,12 +294,12 @@ body {
    GLASS CARD — Intelligence Grade
    ═══════════════════════════════════════════════════ */
 .glass-card {
-  background: rgba(12,14,20,0.65);
-  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(12,14,20,0.88);
+  border: 1px solid rgba(255,255,255,0.09);
   border-radius: 16px;
   backdrop-filter: blur(24px) saturate(1.5);
   -webkit-backdrop-filter: blur(24px) saturate(1.5);
-  box-shadow: 0 4px 30px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04);
+  box-shadow: 0 4px 30px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
   transition: border-color 0.4s cubic-bezier(0.4, 0, 0.2, 1),
               box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1),
               transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -267,9 +309,28 @@ body {
 }
 
 .glass-card:hover {
-  border-color: rgba(99,102,241,0.15);
-  box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06), 0 0 20px rgba(99,102,241,0.05);
+  border-color: rgba(99,102,241,0.20);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.07), 0 0 20px rgba(99,102,241,0.06);
   transform: translateY(-2px);
+}
+
+/* ═══════════════════════════════════════════════════
+   LIGHT MODE OVERRIDES
+   ═══════════════════════════════════════════════════ */
+[data-theme="light"] .glass-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+[data-theme="light"] .glass-card:hover {
+  border-color: rgba(13, 148, 136, 0.4);
+  box-shadow: 0 8px 28px rgba(13, 148, 136, 0.12), 0 4px 10px rgba(0, 0, 0, 0.05);
+  transform: translateY(-2px);
+}
+
+[data-theme="light"] .glass-card::before {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.04) 0%, transparent 50%);
 }
 
 .glass-card::before {
@@ -288,13 +349,188 @@ body {
   opacity: 1;
 }
 
-[data-theme="light"] .glass-card {
-  background: rgba(255,255,255,0.75);
-  border: 1px solid rgba(0,0,0,0.08);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.8);
+/* (dead CSS removed: intel-stat-card, intel-badge-*, chart-tooltip, btn-ripple, skeleton, conf-bar-*) */
+
+/* ═══════════════════════════════════════════════════
+   LIGHT MODE — Fix hardcoded dark inline backgrounds
+   Components use inline style={{ background: "rgba(12,14,20,0.88)" }}
+   which looks terrible in light mode. Override them here.
+   ═══════════════════════════════════════════════════ */
+[data-theme="light"] [style*="rgba(12,14,20"],
+[data-theme="light"] [style*="rgba(12, 14, 20"],
+[data-theme="light"] [style*="rgba(8,9,12"],
+[data-theme="light"] [style*="rgba(8, 9, 12"] {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06), 0 1px 3px rgba(0,0,0,0.04) !important;
+  border-radius: 16px;
 }
 
-/* (dead CSS removed: intel-stat-card, intel-badge-*, chart-tooltip, btn-ripple, skeleton, conf-bar-*) */
+[data-theme="light"] [style*="rgba(12,14,20"]:hover,
+[data-theme="light"] [style*="rgba(12, 14, 20"]:hover {
+  border-color: rgba(13, 148, 136, 0.35) !important;
+  box-shadow: 0 8px 24px rgba(13, 148, 136, 0.1), 0 2px 8px rgba(0,0,0,0.04) !important;
+}
+
+/* Fix gradient borders that use dark colors — more visible in light */
+[data-theme="light"] [style*="linear-gradient"][style*="transparent"] {
+  opacity: 0.5;
+}
+
+/* Light mode footer — solid background */
+[data-theme="light"] footer {
+  background: var(--bg) !important;
+  border-top: 1px solid var(--border-color) !important;
+}
+
+/* ── Light mode: DARK solid top bar ── */
+[data-theme="light"] .topbar-header {
+  background-color: #111111 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2) !important;
+  border-bottom: none !important;
+  border-image: none !important;
+}
+
+/* All text inside light-mode top bar → white */
+[data-theme="light"] .topbar-header span,
+[data-theme="light"] .topbar-header p,
+[data-theme="light"] .topbar-header h1,
+[data-theme="light"] .topbar-header h2,
+[data-theme="light"] .topbar-header button,
+[data-theme="light"] .topbar-header a {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Icons inside top bar → white */
+[data-theme="light"] .topbar-header svg {
+  color: #FFFFFF !important;
+}
+
+/* ── Light mode: White logo icon on dark bar ── */
+[data-theme="light"] .topbar-logo {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] .topbar-logo svg {
+  color: #111111 !important;
+}
+
+/* ── Light mode: Health badges on dark bar — brighter ── */
+[data-theme="light"] .topbar-header [style*="rgba(34,197,94"] {
+  background: rgba(34, 197, 94, 0.2) !important;
+}
+[data-theme="light"] .topbar-header [style*="rgba(245,158,11"] {
+  background: rgba(245, 158, 11, 0.2) !important;
+}
+[data-theme="light"] .topbar-header [style*="rgba(239,68,68"] {
+  background: rgba(239, 68, 68, 0.2) !important;
+}
+
+/* ── Light mode: Solid white tab nav ── */
+[data-theme="light"] nav[aria-label="Main navigation"] {
+  background-color: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* Fix inline text colors that reference dark-mode hex */
+[data-theme="light"] [style*="text-shadow"] {
+  text-shadow: none !important;
+}
+
+/* ═══════════════════════════════════════════════════
+   LIGHT MODE — Dark text ONLY for uncolored elements
+   Elements with inline style colors keep their colors.
+   ═══════════════════════════════════════════════════ */
+
+/* Default dark text on elements WITHOUT inline color — EXCLUDE top bar */
+[data-theme="light"] :not(.topbar-header) > h1:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > h2:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > h3:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > h4:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > h5:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > h6:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > p:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > label:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > li:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > td:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > th:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > code:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > strong:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > em:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > input:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > textarea:not([style*="color"]),
+[data-theme="light"] :not(.topbar-header) > select:not([style*="color"]) {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}
+
+/* Spans/buttons/anchors without inline color → dark (EXCLUDE top bar) */
+[data-theme="light"] :not(.topbar-header) > span:not([style*="color"]):not(.text-white),
+[data-theme="light"] :not(.topbar-header) > button:not([style*="color"]):not(.text-white),
+[data-theme="light"] :not(.topbar-header) > a:not([style*="color"]):not(.text-white) {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}
+
+/* Divs without inline color → dark */
+[data-theme="light"] div:not([style*="color"]):not(.topbar-header) {
+  color: #111111;
+}
+
+/* ══ TOP BAR: everything inside is WHITE ══ */
+[data-theme="light"] .topbar-header,
+[data-theme="light"] .topbar-header * {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* ══ LOGO: white box, BLACK icon — must beat the * rule above ══ */
+[data-theme="light"] .topbar-header .topbar-logo {
+  background: #FFFFFF !important;
+  background-image: none !important;
+}
+[data-theme="light"] .topbar-header .topbar-logo span,
+[data-theme="light"] .topbar-header .topbar-logo svg,
+[data-theme="light"] .topbar-header .topbar-logo svg polygon,
+[data-theme="light"] .topbar-header .topbar-logo svg ellipse,
+[data-theme="light"] .topbar-header .topbar-logo svg circle,
+[data-theme="light"] .topbar-header .topbar-logo svg path,
+[data-theme="light"] .topbar-header .topbar-logo svg rect,
+[data-theme="light"] .topbar-header .topbar-logo svg line {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}
+
+/* ── Preserve white text on colored/gradient backgrounds ── */
+[data-theme="light"] .text-white {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Buttons with gradient/colored bg keep white text inside */
+[data-theme="light"] [class*="bg-gradient-to"] span,
+[data-theme="light"] [class*="bg-gradient-to"] svg {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* ── SVG icons keep their current/inherited color ── */
+[data-theme="light"] svg {
+  color: inherit !important;
+  -webkit-text-fill-color: unset !important;
+}
+
+/* ── Elements WITH inline style color → respect it ── */
+[data-theme="light"] [style*="color:"] {
+  -webkit-text-fill-color: currentColor !important;
+}
 
 /* ═══════════════════════════════════════════════════
    VERDICT TAGS
@@ -311,24 +547,29 @@ body {
 }
 
 .verdict-tag.SATISFIED {
-  background: rgba(34, 197, 94, 0.12);
+  background: rgba(34, 197, 94, 0.15);
   color: var(--green);
 }
 
 .verdict-tag.CONFLICT {
-  background: rgba(239, 68, 68, 0.12);
+  background: rgba(239, 68, 68, 0.15);
   color: var(--red);
 }
 
 .verdict-tag.NOT_RELEVANT {
-  background: rgba(113, 113, 122, 0.12);
+  background: rgba(113, 113, 122, 0.15);
   color: var(--dim);
 }
 
 .verdict-tag.INSUFFICIENT_EVIDENCE {
-  background: rgba(234, 179, 8, 0.12);
+  background: rgba(245, 158, 11, 0.15);
   color: var(--yellow);
 }
+
+/* Light mode: boost badge/tag visibility */
+[data-theme="light"] .verdict-tag.SATISFIED { background: rgba(22, 163, 74, 0.18); }
+[data-theme="light"] .verdict-tag.CONFLICT { background: rgba(239, 68, 68, 0.18); }
+[data-theme="light"] .verdict-tag.INSUFFICIENT_EVIDENCE { background: rgba(245, 158, 11, 0.18); }
 
 /* ═══════════════════════════════════════════════════
    RISK BADGE
@@ -1129,8 +1370,13 @@ button:focus-visible, [role="tab"]:focus-visible {
    SMOOTH SELECTION HIGHLIGHT
    ═══════════════════════════════════════════════════ */
 ::selection {
-  background: rgba(99,102,241,0.3);
-  color: #fff;
+  background: rgba(6,182,212,0.4) !important;
+  color: #111 !important;
+}
+
+*::selection {
+  background: rgba(6,182,212,0.4) !important;
+  color: #111 !important;
 }
 
 /* ═══════════════════════════════════════════════════
@@ -1143,6 +1389,17 @@ a {
 a:hover {
   text-shadow: 0 0 8px rgba(99,102,241,0.3);
 }
+
+/* ═══════════════════════════════════════════════════
+   VISUALIZATION GUIDE PANEL STYLES
+   ═══════════════════════════════════════════════════ */
+.guide-body p + p { margin-top: 0.6em; }
+.guide-list { margin-top: 0.4em; padding-left: 0; list-style: none; }
+.guide-list li { position: relative; padding-left: 1em; margin: 0.25em 0; }
+.guide-list li::before { content: "•"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+.guide-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.15em 0.8em; }
+.guide-small { margin-top: 0.5em; font-size: 11px; opacity: 0.75; font-style: italic; }
+.guide-body .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 
 /* ═══════════════════════════════════════════════════
    HIDE IDE BROWSER PREVIEW TOOLBAR

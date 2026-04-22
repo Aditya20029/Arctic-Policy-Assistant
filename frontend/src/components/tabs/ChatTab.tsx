@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Send, Globe, RotateCcw, X, ExternalLink, Loader2,
@@ -11,6 +12,7 @@ import { useAppStore, type ChatMessage } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { sendChat, type ChatResponse } from "@/lib/api";
 import { escHtml } from "@/lib/utils";
+import { FadeIn } from "@/components/motion/FadeIn";
 
 const QUICK_PROMPTS = [
   "What are the legal obligations under UNCLOS for innocent passage through the Northern Sea Route?",
@@ -29,6 +31,8 @@ export default function ChatTab() {
     detailPanelOpen: s.detailPanelOpen, setDetailPanelOpen: s.setDetailPanelOpen,
   })));
 
+  const { theme } = useTheme();
+  const isLight = theme === "light";
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [useWeb, setUseWeb] = useState(true);
@@ -113,7 +117,7 @@ export default function ChatTab() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] gap-0">
+    <FadeIn className="flex h-[calc(100vh-8rem)] gap-0">
       {/* Main Chat Area */}
       <div className="flex flex-1 flex-col">
         {/* Messages */}
@@ -122,7 +126,7 @@ export default function ChatTab() {
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mx-auto max-w-xl space-y-5 py-10"
+              className="mx-auto max-w-3xl space-y-5 py-10"
             >
               <div className="text-center">
                 <motion.div
@@ -138,7 +142,7 @@ export default function ChatTab() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2 }}
                   className="text-lg font-extrabold tracking-tight"
-                  style={{ background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
+                  style={isLight ? { color: "#111111" } : { background: "linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #8B5CF6 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
                 >
                   Arctic Legal Research
                 </motion.h3>
@@ -157,7 +161,7 @@ export default function ChatTab() {
                     className="group/q relative w-full overflow-hidden rounded-xl text-left transition-all duration-300 hover:-translate-y-0.5"
                   >
                     <div className="absolute inset-0 rounded-xl opacity-30 group-hover/q:opacity-70 transition-opacity duration-500" style={{ padding: "1px", background: "linear-gradient(135deg, #6366F150, transparent 40%, transparent 60%, #8B5CF640)", WebkitMask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", WebkitMaskComposite: "xor", maskComposite: "exclude" }} />
-                    <div className="relative flex items-start gap-3 px-4 py-3 backdrop-blur-xl" style={{ background: "rgba(12,14,20,0.55)" }}>
+                    <div className="relative flex items-start gap-3 px-4 py-3 backdrop-blur-xl" style={{ background: isLight ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: isLight ? "0 1px 4px rgba(0,0,0,0.06)" : undefined }}>
                       <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg mt-0.5" style={{ background: "linear-gradient(135deg, #6366F125, #8B5CF610)", boxShadow: "0 0 10px #6366F110" }}>
                         <Search size={13} className="text-[#6366F1]" />
                       </div>
@@ -170,7 +174,7 @@ export default function ChatTab() {
             </motion.div>
           )}
 
-          <div className="mx-auto max-w-2xl space-y-4">
+          <div className="mx-auto max-w-4xl space-y-4">
             {chatMessages.map((msg) => (
               <motion.div
                 key={msg.id}
@@ -224,7 +228,7 @@ export default function ChatTab() {
 
                   {/* Meta info */}
                   {msg.meta && (
-                    <div className="mt-2 flex items-center gap-2 text-[9px] opacity-60">
+                    <div className="mt-2 flex items-center gap-2 text-[11px] opacity-60">
                       {msg.meta.status && (
                         <span className={`flex items-center gap-0.5 ${msg.meta.status === "error" ? "text-[var(--red)]" : ""}`}>
                           {msg.meta.status === "ok" ? <CheckCircle2 size={9} /> : msg.meta.status === "error" ? <XCircle size={9} /> : null}
@@ -237,7 +241,7 @@ export default function ChatTab() {
 
                   {/* Retry button for errors */}
                   {msg.meta?.status === "error" && (
-                    <button onClick={retryLast} className="mt-2 flex items-center gap-1 rounded-md bg-[var(--surface2)] px-2 py-1 text-[10px] font-medium text-[var(--text)] hover:bg-[var(--surface3)] transition-colors" aria-label="Retry failed message">
+                    <button onClick={retryLast} className="mt-2 flex items-center gap-1 rounded-md bg-[var(--surface2)] px-2 py-1 text-[13px] font-medium text-[var(--text)] hover:bg-[var(--surface3)] transition-colors" aria-label="Retry failed message">
                       <RotateCcw size={10} /> Retry
                     </button>
                   )}
@@ -274,8 +278,8 @@ export default function ChatTab() {
         </div>
 
         {/* Input Area */}
-        <div className="px-4 py-3 backdrop-blur-xl" style={{ borderTop: "1px solid rgba(255,255,255,0.06)", background: "rgba(12,14,20,0.5)" }}>
-          <div className="mx-auto flex max-w-2xl items-end gap-2">
+        <div className="px-4 py-3 backdrop-blur-xl" style={{ borderTop: isLight ? "1px solid rgba(0,0,0,0.08)" : "1px solid rgba(255,255,255,0.06)", background: isLight ? "#FFFFFF" : "rgba(12,14,20,0.88)", boxShadow: isLight ? "0 -1px 4px rgba(0,0,0,0.04)" : undefined }}>
+          <div className="mx-auto flex max-w-4xl items-end gap-2">
             <div className="relative flex-1 group">
               <div className="absolute -inset-[1px] rounded-xl bg-gradient-to-r from-[var(--accent)] via-[#8B5CF6] to-[#06B6D4] opacity-0 group-focus-within:opacity-30 transition-opacity duration-500 blur-sm" />
               <textarea
@@ -290,7 +294,7 @@ export default function ChatTab() {
                 disabled={sending}
               />
               <div className="absolute bottom-2 right-2 flex items-center gap-1 z-10">
-                <label className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[9px] text-[var(--muted)] hover:bg-[var(--surface2)] transition-colors">
+                <label className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-[var(--muted)] hover:bg-[var(--surface2)] transition-colors">
                   <input type="checkbox" checked={useWeb} onChange={(e) => setUseWeb(e.target.checked)} className="hidden" aria-label="Enable web search" />
                   <Globe size={10} className={useWeb ? "text-[var(--accent)]" : "text-[var(--dim)]"} />
                   Web
@@ -317,7 +321,7 @@ export default function ChatTab() {
           <DetailPanel data={lastChatResponse} onClose={() => setDetailPanelOpen(false)} />
         )}
       </AnimatePresence>
-    </div>
+    </FadeIn>
   );
 }
 
@@ -329,7 +333,7 @@ function ChatReasoningTrace({ stages }: { stages: { stage: string; model?: strin
 
   return (
     <div className="mt-2">
-      <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[10px] text-[var(--accent)] hover:underline" aria-label={open ? "Collapse reasoning trace" : "Expand reasoning trace"}>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 text-[13px] text-[var(--accent)] hover:underline" aria-label={open ? "Collapse reasoning trace" : "Expand reasoning trace"}>
         {open ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
         🧠 Chain of Thought ({stages.length} {stages.length === 1 ? "stage" : "stages"})
       </button>
@@ -339,11 +343,11 @@ function ChatReasoningTrace({ stages }: { stages: { stage: string; model?: strin
             <div className="mt-1 space-y-1 pl-3">
               {stages.map((s, i) => (
                 <div key={i} className="border-l border-[var(--border-color)] pl-2">
-                  <p className="text-[9px] font-bold text-[var(--muted)]">{s.stage} {s.model && <span className="font-normal text-[var(--dim)]">({s.model})</span>}</p>
+                  <p className="text-[11px] font-bold text-[var(--muted)]">{s.stage} {s.model && <span className="font-normal text-[var(--dim)]">({s.model})</span>}</p>
                   {s.thoughts.length === 0 ? (
-                    <p className="text-[9px] italic text-[var(--dim)]">No reasoning captured</p>
+                    <p className="text-[11px] italic text-[var(--dim)]">No reasoning captured</p>
                   ) : s.thoughts.map((t, j) => (
-                    <p key={j} className="text-[9px] leading-relaxed text-[var(--dim)]">{t}</p>
+                    <p key={j} className="text-[11px] leading-relaxed text-[var(--dim)]">{t}</p>
                   ))}
                 </div>
               ))}
@@ -388,13 +392,13 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
         {/* Pipeline */}
         <div>
-          <h4 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Pipeline</h4>
+          <h4 className="mb-2 text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">Pipeline</h4>
           <div className="space-y-1.5">
             {pipelineSteps.map((step, i) => (
               <div key={i} className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] ${step.active ? "bg-[var(--accent-glow)]" : "bg-[var(--surface2)]"}`}>
                 <span className={step.active ? "text-[var(--accent)]" : "text-[var(--dim)]"}>{step.icon}</span>
                 <span className={`flex-1 font-medium ${step.active ? "text-[var(--text)]" : "text-[var(--muted)]"}`}>{step.label}</span>
-                <span className="text-[10px] text-[var(--dim)]">{step.val}</span>
+                <span className="text-[13px] text-[var(--dim)]">{step.val}</span>
               </div>
             ))}
           </div>
@@ -403,7 +407,7 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
         {/* Sources */}
         {citations.length > 0 && (
           <div>
-            <h4 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Sources ({citations.length})</h4>
+            <h4 className="mb-2 text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">Sources ({citations.length})</h4>
             <div className="space-y-1.5">
               {citations.map((c, ci) => (
                 <div key={`${c.source_id}-${ci}`} className="rounded-lg bg-[var(--surface2)] p-2">
@@ -411,9 +415,9 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
                     <span className={`rounded px-1.5 py-0.5 text-[8px] font-bold ${c.tier === "curated" ? "bg-[var(--green)]/10 text-[var(--green)]" : "bg-[var(--accent-glow)] text-[var(--accent)]"}`}>{c.source_id}</span>
                     <span className={`text-[8px] font-bold uppercase ${c.tier === "curated" ? "text-[var(--green)]" : "text-[var(--accent)]"}`}>{c.tier}</span>
                   </div>
-                  <p className="mt-0.5 text-[10px] font-medium text-[var(--text)]">{c.title}</p>
+                  <p className="mt-0.5 text-[13px] font-medium text-[var(--text)]">{c.title}</p>
                   {c.url && (
-                    <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-center gap-0.5 break-all text-[9px] text-[var(--cyan)] hover:underline">
+                    <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-center gap-0.5 break-all text-[11px] text-[var(--cyan)] hover:underline">
                       <ExternalLink size={7} /> {c.url}
                     </a>
                   )}
@@ -425,14 +429,14 @@ function DetailPanel({ data, onClose }: { data: ChatResponse; onClose: () => voi
 
         {/* Diagnostics */}
         <div>
-          <h4 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">Diagnostics</h4>
+          <h4 className="mb-2 text-[13px] font-bold uppercase tracking-wider text-[var(--dim)]">Diagnostics</h4>
           <div className="grid grid-cols-2 gap-1.5">
             <DiagItem label="Curated Hits" value={String(diag?.curated_hits ?? "—")} />
             <DiagItem label="Web Sources" value={String(diag?.web_extracted ?? "—")} />
             <DiagItem label="Verifier" value={verifier?.ok ? "✓ Pass" : "✗ Fail"} ok={verifier?.ok} />
           </div>
           {verifier?.issues && verifier.issues.length > 0 && (
-            <div className="mt-2 rounded-lg bg-[var(--yellow)]/5 p-2 text-[10px] text-[var(--yellow)]">
+            <div className="mt-2 rounded-lg bg-[var(--yellow)]/5 p-2 text-[13px] text-[var(--yellow)]">
               <strong>Verifier Issues:</strong>
               <ul className="mt-1 list-disc pl-4">
                 {verifier.issues.map((issue, i) => (
