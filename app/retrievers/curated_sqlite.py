@@ -272,7 +272,10 @@ from app.retrievers.retrieval_helpers import (  # noqa: E402
     _build_result_pack,
 )
 
+from app.metrics import observe_lane_sync  # noqa: E402
 
+
+@observe_lane_sync("curated")
 def curated_retrieve(
     db_path: str,
     query: str,

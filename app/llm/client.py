@@ -232,6 +232,105 @@ def get_model_fallbacks(model: str) -> list[str]:
     return MODEL_FALLBACKS.get(model, [])
 
 
+def looks_like_schema_rejection(exc: BaseException) -> bool:
+    """True if the error looks like OpenAI rejected the structured-output schema.
+
+    Used by callers to decide whether a dynamic/enum-constrained schema should
+    be retried with a relaxed (enum-less) base schema. Only triggers on 400
+    errors whose message mentions schema/enum/response_format, so unrelated
+    validation errors (auth, missing params, etc.) still raise.
+    """
+    status = getattr(exc, "status_code", None) or getattr(exc, "status", None)
+    if status != 400:
+        return False
+    msg = str(exc).lower()
+    return (
+        "schema" in msg
+        or "enum" in msg
+        or "invalid_schema" in msg
+        or "response_format" in msg
+    )
+
+
+def _looks_like_model_unavailable(exc: BaseException) -> bool:
+    """True if the error suggests the requested model name is the problem.
+
+    Matches OpenAI 404 ``model_not_found``/``model_deprecated`` shapes plus the
+    ``BadRequestError`` the API sometimes returns for retired aliases. Keeps
+    the check conservative — we want false negatives (raise) over false
+    positives (silently swap models when the real bug is elsewhere).
+    """
+    status = getattr(exc, "status_code", None) or getattr(exc, "status", None)
+    msg = str(exc).lower()
+    if status == 404:
+        return True
+    code = getattr(exc, "code", None) or ""
+    if isinstance(code, str) and code.lower() in {
+        "model_not_found",
+        "model_deprecated",
+        "invalid_model",
+    }:
+        return True
+    # Last-resort substring match for providers that don't set a code.
+    return "model" in msg and (
+        "not found" in msg or "does not exist" in msg or "deprecated" in msg
+    )
+
+
+async def llm_call_with_model_fallback(
+    factory_for_model: "Callable[[str], Awaitable[Any]]",
+    primary_model: str,
+    *,
+    max_retries: int = 2,
+    base_delay: float = 1.0,
+    timeout: float = 120.0,
+    breaker_key: str | None = None,
+) -> Any:
+    """Run an LLM call against ``primary_model``, falling back through
+    ``MODEL_FALLBACKS[primary_model]`` if the primary is unavailable.
+
+    ``factory_for_model(model)`` must return a fresh awaitable each call so
+    per-attempt retry/fallback can rebuild the request with the substituted
+    model.
+
+    Only fails over on errors that look like the model itself being gone
+    (404 / model_not_found / deprecated). Transient failures, auth errors,
+    schema errors, etc. propagate out of ``llm_call_with_retry`` unchanged.
+    """
+    chain = [primary_model, *get_model_fallbacks(primary_model)]
+    last_exc: BaseException | None = None
+    for idx, model in enumerate(chain):
+        try:
+            return await llm_call_with_retry(
+                lambda m=model: factory_for_model(m),
+                max_retries=max_retries,
+                base_delay=base_delay,
+                timeout=timeout,
+                breaker_key=breaker_key,
+            )
+        except Exception as exc:
+            last_exc = exc
+            if not _looks_like_model_unavailable(exc):
+                raise
+            remaining = chain[idx + 1 :]
+            if not remaining:
+                log.error(
+                    "LLM fallback chain exhausted for %s (tried %s): %s",
+                    primary_model,
+                    chain,
+                    exc,
+                )
+                raise
+            log.warning(
+                "Model %s unavailable (%s) — falling back to %s",
+                model,
+                type(exc).__name__,
+                remaining[0],
+            )
+    # Unreachable: loop either returns or re-raises, but satisfies type checkers.
+    raise last_exc if last_exc else RuntimeError("empty model fallback chain")
+
+
 def extract_response_text(resp: object) -> str:
     """Safely extract text content from an OpenAI response.
 
@@ -283,8 +382,13 @@ def extract_reasoning(resp: object) -> list[str]:
     return reasoning_texts
 
 
-def record_usage(resp: object, model: str) -> None:
+def record_usage(resp: object, model: str, stage: str = "") -> None:
     """Extract usage from an OpenAI response and record it in the cost tracker.
+
+    ``stage`` attributes the spend to a pipeline stage
+    (see ``app.llm.cost_tracker.Stage`` for canonical values). Stages land in
+    the by-stage cost rollup and as a Prometheus label. Non-canonical values
+    are coalesced to ``Stage.UNKNOWN`` to bound metric cardinality.
 
     BudgetExceededError is intentionally NOT caught here — it must propagate
     so the caller stops issuing new LLM calls inside the same context.
@@ -294,9 +398,15 @@ def record_usage(resp: object, model: str) -> None:
     try:
         usage = getattr(resp, "usage", None)
         if usage:
-            inp = getattr(usage, "input_tokens", 0) or 0
+            # Responses API returns ``input_tokens`` / ``output_tokens``;
+            # the embeddings endpoint returns ``prompt_tokens`` / no output.
+            inp = (
+                getattr(usage, "input_tokens", None)
+                or getattr(usage, "prompt_tokens", 0)
+                or 0
+            )
             out = getattr(usage, "output_tokens", 0) or 0
-            get_tracker().record(model, inp, out)
+            get_tracker().record(model, inp, out, stage=stage)
     except BudgetExceededError:
         raise
     except (ImportError, AttributeError, TypeError, ValueError) as e:

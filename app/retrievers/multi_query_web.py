@@ -501,6 +501,15 @@ async def _cascading_main_search(
             cascade_diag["total_api_calls"] += int(
                 pass_c.diagnostics.get("web_api_calls", 1)
             )
+            # Pass C is the unrestricted fallback: the earlier passes
+            # (allowlisted) didn't find enough. Count as a rescue so
+            # dashboards can alert on heavy reliance on unrestricted web.
+            try:
+                from app.metrics import record_rescue as _record_rescue_mqw
+
+                _record_rescue_mqw("web_fallback")
+            except ImportError:
+                pass
 
             if combined_pack:
                 combined_pack = merge_packs(combined_pack, pass_c)

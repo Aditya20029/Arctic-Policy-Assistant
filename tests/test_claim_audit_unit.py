@@ -187,7 +187,9 @@ async def test_audit_claims_malformed_json_marks_audit_unavailable(monkeypatch):
 
     monkeypatch.setattr(claim_audit, "get_openai_client", lambda _key: object())
     monkeypatch.setattr(claim_audit, "llm_call_with_retry", _fake_llm_call_with_retry)
-    monkeypatch.setattr(claim_audit, "record_usage", lambda _resp, _model: None)
+    monkeypatch.setattr(
+        claim_audit, "record_usage", lambda _resp, _model, stage="": None
+    )
     monkeypatch.setattr(claim_audit, "extract_response_text", lambda _resp: "{bad json")
 
     pack = EvidencePack(

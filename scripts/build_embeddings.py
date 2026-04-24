@@ -315,6 +315,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Force re-embed all chunks (required after CCH change)",
     )
+    parser.add_argument(
+        "--skip-manifest-hash",
+        action="store_true",
+        help=(
+            "Skip full-file SHA-256 when refreshing the artifact manifest. "
+            "Always run a full build before prod deploy."
+        ),
+    )
     args = parser.parse_args()
 
     if not os.path.exists(CURATED_DB_PATH):
@@ -326,3 +334,30 @@ if __name__ == "__main__":
     else:
         build_embeddings(CURATED_DB_PATH, args.batch_size, force=args.force)
         build_objective_embeddings(CURATED_DB_PATH, args.batch_size)
+
+    # Refresh the artifact manifest so the new embedding counts + meta
+    # are pinned for the runtime's readiness probe. Missing helpers
+    # degrade to a WARN rather than failing the embed run.
+    try:
+        from app.ingestion.manifest import (
+            build_artifact_manifest,
+            write_manifest,
+        )
+
+        manifest = build_artifact_manifest(
+            CURATED_DB_PATH, include_hash=not args.skip_manifest_hash
+        )
+        if manifest.get("status") == "ok":
+            out = write_manifest(CURATED_DB_PATH, manifest)
+            print(
+                f"\nArtifact manifest refreshed: {out}\n"
+                f"  sources={manifest.get('sources')}  "
+                f"chunks={manifest.get('chunks')}  "
+                f"embeddings={manifest.get('embeddings')}"
+            )
+        else:
+            print(
+                f"WARN: cannot refresh manifest — status={manifest.get('status')!r}"
+            )
+    except ImportError as exc:
+        print(f"WARN: manifest writer unavailable ({exc})")

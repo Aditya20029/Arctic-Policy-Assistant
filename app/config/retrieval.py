@@ -99,3 +99,16 @@ COHERE_API_KEY = os.getenv("COHERE_API_KEY", "")
 # Job orchestration
 JOB_REUSE_TTL_S = _safe_float("JOB_REUSE_TTL_S", "3600")
 JOB_CLEANUP_TTL_S = _safe_float("JOB_CLEANUP_TTL_S", "604800")  # 7 days
+
+# Dedupe: when true, submitting the same ``request_hash`` while a prior
+# job is pending/running OR within ``JOB_REUSE_TTL_S`` of completion
+# returns the existing ``job_id`` instead of starting a new run.
+#
+# Product note: earlier commit ``89e6378`` explicitly disabled dedupe
+# ("every scenario run must be fresh"); the atomic dedupe was later
+# re-enabled. This flag preserves the option to go back without editing
+# code. Default ``true`` matches the current branch behaviour; set
+# ``JOB_DEDUPE_ENABLED=false`` to force a fresh run per submission.
+JOB_DEDUPE_ENABLED = os.getenv(
+    "JOB_DEDUPE_ENABLED", "true"
+).strip().lower() in ("true", "1", "yes")

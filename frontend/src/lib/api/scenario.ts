@@ -257,6 +257,25 @@ export interface DiagnosticsData {
   };
   numerical_issues?: { claim: string; issue: string; severity: string }[];
   temporal_issues?: { claim: string; issue: string; severity: string }[];
+  /** Source IDs the report cites that are NOT in the evidence pack.
+   *  Should always be empty when the enum-constrained schema is active;
+   *  non-empty means a fallback path (oversized pack or API rejection) was hit. */
+  phantom_citations?: string[];
+  /** True if the composer returned JSON the pipeline couldn't parse
+   *  (e.g. truncated at token limit). Surfaces the Layer-3 parse-failure
+   *  signal that used to be silent. */
+  composer_parse_error?: boolean;
+  composer_stop_reason?: string | null;
+  /** Same signal for the chat `generate_answer` path. */
+  answer_parse_error?: boolean;
+  answer_stop_reason?: string | null;
+  /** Counts from the composer-output sanitizer (dropped findings, retagged
+   *  meta-commentary, etc.). Non-zero = composer prompt disobedience. */
+  composer_sanitize_stats?: {
+    dropped?: number;
+    retagged?: number;
+    citation_noise?: number;
+  };
 }
 
 export interface LawPackSummary {
@@ -453,6 +472,14 @@ export interface ScenarioResult {
   law_pack_validation?: LawPackValidation;
   support_map?: SupportMap;
   structured_findings?: StructuredFinding[];
+  /** Authoritative per-finding / per-bluf citation map derived deterministically
+   *  from the plan's assertion→source mapping. When present, inline `[Cxxx]` in
+   *  prose is decorative; this is ground truth. */
+  citation_map?: {
+    findings?: { claim_id: string; source_ids: string[] }[];
+    bluf_sentences?: { sentence_index: number | null; source_ids: string[] }[];
+    all_cited_source_ids?: string[];
+  };
   evidence_assertions?: EvidenceAssertionSummary[];
   claim_groundings?: ClaimGroundingSummary[];
   confidence_decomposition?: ConfidenceDecompositionData;

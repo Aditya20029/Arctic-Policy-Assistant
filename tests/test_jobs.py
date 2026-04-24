@@ -196,6 +196,75 @@ class TestJobManagerSubmitAndDedupe:
         assert deduped is False
         assert job_id != "failed1"
 
+    @pytest.mark.asyncio
+    async def test_dedupe_flag_disabled_forces_fresh_run(self, ops_db, monkeypatch):
+        """When ``JOB_DEDUPE_ENABLED=false`` a second submission with the
+        same ``request_hash`` must create a NEW job, not return the
+        existing one. This pins the behaviour earlier commit 89e6378
+        wanted ("every scenario run must be fresh") as an explicit
+        opt-out rather than a branch in code history.
+        """
+        import app.job_manager as jm
+
+        monkeypatch.setattr(jm, "JOB_DEDUPE_ENABLED", False)
+
+        mgr = JobManager()
+        pipeline = AsyncMock(return_value={"status": "ok"})
+        job_id_1, deduped_1 = await mgr.submit("hash_no_dedupe", pipeline)
+        job_id_2, deduped_2 = await mgr.submit("hash_no_dedupe", pipeline)
+
+        assert deduped_1 is False
+        assert deduped_2 is False, (
+            "With dedupe disabled, the second submit must be a fresh run"
+        )
+        assert job_id_1 != job_id_2
+
+    @pytest.mark.asyncio
+    async def test_concurrent_submit_same_hash_atomic(self, ops_db):
+        """Two concurrent ``submit`` calls with the same request_hash
+        must result in exactly one persisted job. This is the atomicity
+        property the previous SELECT+INSERT pattern didn't guarantee.
+
+        We launch both submits with ``asyncio.gather`` so they interleave
+        in the event loop; the atomic helper uses ``BEGIN IMMEDIATE`` to
+        serialise the check-and-insert on the SQLite write lock.
+        """
+        mgr = JobManager()
+
+        async def _pipeline(**_kw):
+            # Yield control so the second submit can enter before this
+            # one would otherwise finish — not strictly required with
+            # proper transactions but exercises the scheduler.
+            await asyncio.sleep(0)
+            return {"status": "ok"}
+
+        # Gather two submits with the same hash.
+        results = await asyncio.gather(
+            mgr.submit("concurrent_hash", _pipeline),
+            mgr.submit("concurrent_hash", _pipeline),
+        )
+
+        job_ids = {jid for jid, _ in results}
+        deduped_flags = [d for _, d in results]
+
+        # Both callers see the same job_id.
+        assert len(job_ids) == 1, f"concurrent submits created distinct jobs: {job_ids}"
+        # Exactly one was the "fresh" insert; the other was deduped.
+        assert sorted(deduped_flags) == [False, True]
+
+        # Confirm ops.db has exactly one row for this hash.
+        import sqlite3
+
+        con = sqlite3.connect(ops_db)
+        try:
+            rows = con.execute(
+                "SELECT COUNT(*) FROM jobs WHERE request_hash = ?",
+                ("concurrent_hash",),
+            ).fetchone()
+        finally:
+            con.close()
+        assert rows[0] == 1
+
 
 class TestJobManagerCancel:
     @pytest.mark.asyncio

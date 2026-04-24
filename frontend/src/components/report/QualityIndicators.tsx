@@ -51,6 +51,51 @@ export default function QualityIndicators({ data, idx }: { data: ScenarioResult;
   // Staleness warnings
   if (stalenessWarnings > 0) signals.push({ label: "Stale", value: `${stalenessWarnings} warnings`, color: "var(--yellow)" });
 
+  // ── Stage 1/2 defense signals ───────────────────────────────────────
+  // Phantom citations: the enum-constrained schema + structured citation_map
+  // + regex backstop should all agree on zero. Non-zero means the fallback
+  // layer actually found something to flag — investigate.
+  const phantoms = diag.phantom_citations ?? [];
+  if (phantoms.length > 0) {
+    signals.push({
+      label: "Phantom IDs",
+      value: `${phantoms.length}`,
+      color: "var(--red)",
+    });
+  }
+
+  // Composer parse failure: model output couldn't be parsed (truncation or
+  // malformed JSON). Layer 1/2 may have fired or fallback schema was in use.
+  if (diag.composer_parse_error || diag.answer_parse_error) {
+    const reason =
+      diag.composer_stop_reason || diag.answer_stop_reason || "malformed";
+    signals.push({ label: "Parse", value: reason, color: "var(--red)" });
+  }
+
+  // Citation map present = structured (authoritative) evidence→claim mapping
+  // is live. Absent on V1 classic fallback path — surface as a quiet signal.
+  const cmap = data.citation_map;
+  const mappedCount = cmap?.all_cited_source_ids?.length ?? 0;
+  if (mappedCount > 0) {
+    signals.push({
+      label: "Map",
+      value: `${mappedCount} cited`,
+      color: "var(--green)",
+    });
+  }
+
+  // Composer sanitizer hits: prompt disobedience signal.
+  const sstats = diag.composer_sanitize_stats;
+  const sanitizeHits =
+    (sstats?.dropped ?? 0) + (sstats?.retagged ?? 0) + (sstats?.citation_noise ?? 0);
+  if (sanitizeHits > 0) {
+    signals.push({
+      label: "Sanitizer",
+      value: `${sanitizeHits} fixes`,
+      color: "var(--yellow)",
+    });
+  }
+
   if (signals.length === 0) return null;
 
   return (

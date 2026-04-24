@@ -90,13 +90,26 @@ async def web_evidence(
             f'query="{safe_truncate(question, 80)}"',
             f"latency={elapsed:.2f}s",
         ]
+        # Feed Prometheus before the log-line so the metric is recorded
+        # even if the log formatting below throws.
+        from app.metrics import record_retrieval
+
+        _metric_pack = pack if not error_str else None
+        record_retrieval(
+            "web",
+            elapsed,
+            pack=_metric_pack,
+            status="error" if error_str else "ok",
+        )
         if error_str:
             parts.append(f"error={error_str}")
         else:
             try:
                 parts.append(f"sources={len(pack.sources)}")
                 parts.append(f"chunks={len(pack.chunks)}")
-            except Exception:
-                pass
+            except AttributeError:
+                # pack is None or malformed — log-line just loses the counts.
+                parts.append("sources=?")
+                parts.append("chunks=?")
 
         log.info("[WEB] %s", " ".join(parts))

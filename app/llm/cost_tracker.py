@@ -25,6 +25,46 @@ from app.metrics import (
 _cost_log = logging.getLogger(__name__)
 
 
+# ── Canonical pipeline stages ──
+# Low-cardinality set used for Prometheus labels and by-stage cost rollups.
+# Keep this list stable — each new value grows the metric series count
+# (models × stages × directions), and we want "unknown" to be the exception.
+class Stage:
+    ANSWER = "answer"
+    VERIFY = "verify"
+    RERANK = "rerank"
+    EMBEDDING = "embedding"
+    RETRIEVAL_PLAN = "retrieval_plan"  # query rewrite / search planner (future)
+    EVIDENCE_SYNTHESIS = "evidence_synthesis"
+    EVIDENCE_SUMMARIZE = "evidence_summarize"
+    REPORT_PLAN = "report_plan"
+    REPORT_RENDER = "report_render"
+    REPORT_COMPOSE = "report_compose"  # single-pass fallback
+    STRATEGIC_OVERLAY = "strategic_overlay"
+    CLAIM_AUDIT = "claim_audit"
+    BLUF_REWRITE = "bluf_rewrite"
+    SCENARIO_PARSE = "scenario_parse"
+    OBJECTIVE_EVAL = "objective_eval"
+    SELF_CRITIQUE = "self_critique"
+    RISK_CORRECTION = "risk_correction"
+    UNKNOWN = "unknown"
+
+
+_ALLOWED_STAGES: frozenset[str] = frozenset(
+    v
+    for k, v in vars(Stage).items()
+    if not k.startswith("_") and isinstance(v, str)
+)
+
+
+def _canonical_stage(stage: str | None) -> str:
+    """Normalize a stage label; anything outside the canonical set becomes
+    ``Stage.UNKNOWN`` so we don't explode Prometheus cardinality on typos."""
+    if not stage:
+        return Stage.UNKNOWN
+    return stage if stage in _ALLOWED_STAGES else Stage.UNKNOWN
+
+
 class BudgetExceededError(RuntimeError):
     """Raised when a per-request or daily LLM-cost cap is breached.
 
@@ -157,6 +197,7 @@ class CostTracker:
                 )
         in_price, out_price = _PRICING.get(model, _DEFAULT_UNKNOWN_PRICING)
         cost = (input_tokens * in_price + output_tokens * out_price) / 1_000_000
+        stage_label = _canonical_stage(stage)
         self._total_input_tokens += input_tokens
         self._total_output_tokens += output_tokens
         self._total_cost += cost
@@ -166,14 +207,20 @@ class CostTracker:
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
                 "cost_usd": round(cost, 6),
-                "stage": stage,
+                "stage": stage_label,
             }
         )
-        # Record to Prometheus
-        LLM_CALLS_TOTAL.labels(model=model).inc()
-        LLM_TOKENS_TOTAL.labels(model=model, direction="input").inc(input_tokens)
-        LLM_TOKENS_TOTAL.labels(model=model, direction="output").inc(output_tokens)
-        LLM_COST_USD_TOTAL.labels(model=model).inc(cost)
+        # Record to Prometheus — stage is low-cardinality (~15 known values +
+        # "unknown"); combined with model this stays well under 200 series per
+        # counter, which is safe for a single-process deployment.
+        LLM_CALLS_TOTAL.labels(model=model, stage=stage_label).inc()
+        LLM_TOKENS_TOTAL.labels(
+            model=model, direction="input", stage=stage_label
+        ).inc(input_tokens)
+        LLM_TOKENS_TOTAL.labels(
+            model=model, direction="output", stage=stage_label
+        ).inc(output_tokens)
+        LLM_COST_USD_TOTAL.labels(model=model, stage=stage_label).inc(cost)
 
         # Daily cost accumulation + threshold alerting (may raise on daily cap)
         _record_daily_cost(cost, model)

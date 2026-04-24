@@ -78,7 +78,7 @@ async def critique_and_hedge(
             ),
             timeout=8.0,
         )
-        record_usage(resp, model)
+        record_usage(resp, model, stage="self_critique")
         raw = extract_response_text(resp)
         parsed = json.loads(raw)
     except Exception as e:

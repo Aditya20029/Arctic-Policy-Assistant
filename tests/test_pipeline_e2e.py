@@ -58,25 +58,44 @@ _TEST_SOURCES = [
     ),
 ]
 
+# Chunk text must clear the chunk_quality filter's 15-word minimum
+# (see app/analysis/chunk_quality.py:_MIN_WORDS). Earlier fixtures were
+# 10–14 words each and silently dropped, leaving the pipeline with
+# zero evidence and several downstream assertions failing on empty diagnostics.
 _TEST_CHUNKS = [
     Chunk(
         source_id="src-001",
         chunk_id="chk-001",
-        text="Article 76 defines the continental shelf of a coastal State.",
+        text=(
+            "Article 76 of UNCLOS defines the continental shelf of a coastal "
+            "State as comprising the seabed and subsoil of the submarine areas "
+            "that extend beyond its territorial sea throughout the natural "
+            "prolongation of its land territory."
+        ),
         location={"type": "pdf", "page": 1},
         section_path="Part VI, Art 76",
     ),
     Chunk(
         source_id="src-001",
         chunk_id="chk-002",
-        text="The exclusive economic zone shall not extend beyond 200 nautical miles.",
+        text=(
+            "The exclusive economic zone shall not extend beyond 200 nautical "
+            "miles from the baselines from which the breadth of the territorial "
+            "sea is measured, establishing the outer limit for coastal State "
+            "sovereign rights over natural resources."
+        ),
         location={"type": "pdf", "page": 2},
         section_path="Part V, Art 57",
     ),
     Chunk(
         source_id="src-002",
         chunk_id="chk-003",
-        text="Norway will strengthen its presence in the High North through diplomatic and military means.",
+        text=(
+            "Norway will strengthen its presence in the High North through "
+            "diplomatic and military means, including expanded patrols, closer "
+            "coordination with NATO allies, and continued investment in Arctic "
+            "surveillance capabilities to protect national interests."
+        ),
         location={"type": "html"},
         section_path="Ch 3",
     ),
@@ -608,21 +627,36 @@ class TestPipelineSourceMetadata:
                 Chunk(
                     source_id="src-ef-002",
                     chunk_id="chk-ef-003",
-                    text="Norway will maintain a strong presence in the High North.",
+                    text=(
+                        "Norway will maintain a strong presence in the High "
+                        "North through continued investment in coast-guard "
+                        "patrols, Arctic surveillance, and close coordination "
+                        "with allies on freedom-of-navigation activities."
+                    ),
                     location={"type": "html"},
                     section_path="Ch 3",
                 ),
                 Chunk(
                     source_id="src-ef-002",
                     chunk_id="chk-ef-004",
-                    text="Norway will coordinate Arctic policy with allies and partners.",
+                    text=(
+                        "Norway will coordinate Arctic policy with allies and "
+                        "partners, including NATO members and the Nordic "
+                        "states, to ensure predictable behaviour and reduce "
+                        "the risk of miscalculation in the region."
+                    ),
                     location={"type": "html"},
                     section_path="Ch 4",
                 ),
                 Chunk(
                     source_id="src-ef-002",
                     chunk_id="chk-ef-005",
-                    text="Norway treats Arctic governance as a core national policy priority.",
+                    text=(
+                        "Norway treats Arctic governance as a core national "
+                        "policy priority, with dedicated inter-ministerial "
+                        "coordination, annual strategy reviews, and "
+                        "parliamentary oversight of high-north funding."
+                    ),
                     location={"type": "html"},
                     section_path="Intro",
                 ),

@@ -313,7 +313,7 @@ async def evaluate_objectives(
         )
     )
 
-    record_usage(resp, model)
+    record_usage(resp, model, stage="objective_eval")
 
     # Truncation detection: check if response was cut off at token limit
     _stop_reason = (

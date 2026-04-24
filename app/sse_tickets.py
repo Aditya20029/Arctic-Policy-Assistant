@@ -22,19 +22,49 @@ import time
 
 TICKET_TTL_SECONDS = 300  # 5 minutes is plenty for an SSE handshake
 
-# The signing secret is intentionally decoupled from API_KEY: rotating one
-# should not invalidate the other, and a leaked API_KEY must not let an
-# attacker forge SSE tickets. Operators running multiple workers MUST set
-# SSE_TICKET_SECRET explicitly so tickets minted by one worker verify in
-# another; the random fallback is per-process.
-_env_secret = os.getenv("SSE_TICKET_SECRET")
-if not _env_secret:
+_PRODLIKE_ENVIRONMENTS = frozenset({"production", "prod", "staging"})
+
+
+def _resolve_ticket_secret(
+    env_secret: str | None, environment: str
+) -> bytes:
+    """Resolve the SSE ticket signing secret.
+
+    * Prod/staging without an explicit secret raises — matches the
+      ``API_KEY`` guard in ``app/config/core.py``. A random per-process
+      fallback silently breaks SSE auth across replicas.
+    * Dev/test falls back to a process-local random secret with a
+      WARNING so operators still see the misconfiguration.
+
+    Extracted into a pure function so tests can exercise both branches
+    without re-importing the module.
+    """
+    if env_secret:
+        return env_secret.encode("utf-8")
+
+    if environment.lower() in _PRODLIKE_ENVIRONMENTS:
+        raise RuntimeError(
+            "SSE_TICKET_SECRET is required in production/staging. "
+            "A per-process random fallback would break SSE auth across "
+            "replicas. Generate a value and set the env var: "
+            "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+        )
+
     logging.getLogger(__name__).warning(
         "SSE_TICKET_SECRET not set — using a random per-process secret. "
         "Tickets will not verify across workers/restarts. "
         "Set SSE_TICKET_SECRET in production."
     )
-_TICKET_SECRET = (_env_secret or secrets.token_urlsafe(32)).encode("utf-8")
+    return secrets.token_urlsafe(32).encode("utf-8")
+
+
+# The signing secret is intentionally decoupled from API_KEY: rotating one
+# should not invalidate the other, and a leaked API_KEY must not let an
+# attacker forge SSE tickets.
+_TICKET_SECRET = _resolve_ticket_secret(
+    os.getenv("SSE_TICKET_SECRET"),
+    os.getenv("ENVIRONMENT", "development"),
+)
 
 
 def mint_ticket(job_id: str) -> str:

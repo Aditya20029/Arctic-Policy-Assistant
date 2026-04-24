@@ -72,13 +72,17 @@ class TestRateLimit:
     async def test_over_limit_returns_429(
         self, client: httpx.AsyncClient, auth_headers
     ):
-        import app.middleware as mw_mod
-        from app.main_shared import _rate_counters
+        # The middleware now pulls its counter from ``app.rate_limit``'s
+        # singleton rather than reading RATE_LIMIT_PER_MINUTE on every
+        # request. Patch the config the factory reads AND drop the
+        # cached singleton so the next request builds a fresh limiter
+        # under the tight limit.
+        import app.config as cfg
+        from app.rate_limit import reset_rate_limiter
 
-        # Temporarily set very low limit
-        original = mw_mod.RATE_LIMIT_PER_MINUTE
-        mw_mod.RATE_LIMIT_PER_MINUTE = 3
-        _rate_counters.clear()
+        original = cfg.RATE_LIMIT_PER_MINUTE
+        cfg.RATE_LIMIT_PER_MINUTE = 3
+        reset_rate_limiter()
         try:
             for _ in range(3):
                 await client.get("/history", headers=auth_headers)
@@ -86,8 +90,8 @@ class TestRateLimit:
             assert resp.status_code == 429
             assert "Rate limit" in resp.json()["detail"]
         finally:
-            mw_mod.RATE_LIMIT_PER_MINUTE = original
-            _rate_counters.clear()
+            cfg.RATE_LIMIT_PER_MINUTE = original
+            reset_rate_limiter()
 
 
 # ═══════════════════════════════════════════════════════════════════════

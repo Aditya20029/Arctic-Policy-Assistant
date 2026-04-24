@@ -67,29 +67,40 @@ class TestCostTrackerMetrics:
     """Test that CostTracker records Prometheus counters."""
 
     def test_record_increments_prometheus_counters(self):
-        from app.llm.cost_tracker import CostTracker
+        from app.llm.cost_tracker import CostTracker, Stage
 
-        # Get baseline values
-        before_calls = LLM_CALLS_TOTAL.labels(model="gpt-5-nano")._value.get()
+        # Get baseline values — metrics now carry a ``stage`` label too.
+        before_calls = LLM_CALLS_TOTAL.labels(
+            model="gpt-5-nano", stage=Stage.VERIFY
+        )._value.get()
         before_input = LLM_TOKENS_TOTAL.labels(
-            model="gpt-5-nano", direction="input"
+            model="gpt-5-nano", direction="input", stage=Stage.VERIFY
         )._value.get()
         before_output = LLM_TOKENS_TOTAL.labels(
-            model="gpt-5-nano", direction="output"
+            model="gpt-5-nano", direction="output", stage=Stage.VERIFY
         )._value.get()
 
         tracker = CostTracker()
-        tracker.record("gpt-5-nano", input_tokens=100, output_tokens=50)
+        tracker.record(
+            "gpt-5-nano", input_tokens=100, output_tokens=50, stage=Stage.VERIFY
+        )
 
         assert (
-            LLM_CALLS_TOTAL.labels(model="gpt-5-nano")._value.get() == before_calls + 1
+            LLM_CALLS_TOTAL.labels(
+                model="gpt-5-nano", stage=Stage.VERIFY
+            )._value.get()
+            == before_calls + 1
         )
         assert (
-            LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="input")._value.get()
+            LLM_TOKENS_TOTAL.labels(
+                model="gpt-5-nano", direction="input", stage=Stage.VERIFY
+            )._value.get()
             == before_input + 100
         )
         assert (
-            LLM_TOKENS_TOTAL.labels(model="gpt-5-nano", direction="output")._value.get()
+            LLM_TOKENS_TOTAL.labels(
+                model="gpt-5-nano", direction="output", stage=Stage.VERIFY
+            )._value.get()
             == before_output + 50
         )
 

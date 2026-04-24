@@ -154,8 +154,8 @@ def _prune_old_log_dirs(retention_days: int = _LOG_RETENTION_DAYS) -> None:
                     shutil.rmtree(full, ignore_errors=True)
             except OSError:
                 continue
-    except Exception:
-        pass
+    except (OSError, FileNotFoundError) as exc:
+        logger.debug("log-dir pruning skipped: %s", exc)
 
 
 def _setup_session_log(run_id: str) -> logging.FileHandler | None:
@@ -188,8 +188,8 @@ def _teardown_session_log(handler: logging.FileHandler | None) -> None:
     try:
         logging.getLogger().removeHandler(handler)
         handler.close()
-    except Exception:
-        pass
+    except (ValueError, OSError, AttributeError) as exc:
+        logger.debug("session log teardown skipped: %s", exc)
 
 
 def _remaining_stage_budget(
@@ -420,6 +420,80 @@ def _inject_source_ids_into_findings(
             refused,
         )
     return injected
+
+
+def derive_citation_map(report: dict, evidence_bundle) -> dict | None:
+    """Build a structured, authoritative citation map from the evidence bundle.
+
+    Returns::
+
+        {
+          "findings": [{"claim_id": "cf_0", "source_ids": [...]}, ...],
+          "bluf_sentences": [{"sentence_index": 0, "source_ids": [...]}, ...],
+          "all_cited_source_ids": [... union ...],
+        }
+
+    Uses the plan's ``structured_findings[].evidence_ids`` and
+    ``support_map`` alongside the bundle's assertion→source mapping — so
+    the result cannot contain any source_id that wasn't actually in the
+    evidence (no regex, no LLM re-extraction).
+
+    Returns ``None`` when the report lacks structured findings (classic V1
+    path); callers should fall back to regex-based extraction in that
+    regime.
+    """
+    structured_findings = report.get("structured_findings")
+    if not evidence_bundle or not structured_findings:
+        return None
+
+    assertion_sources = _build_assertion_source_map(evidence_bundle)
+    support_map = report.get("support_map") or {}
+    finding_supports = (
+        support_map.get("finding_supports", [])
+        if isinstance(support_map, dict)
+        else []
+    )
+    bluf_supports = (
+        support_map.get("bluf_supports", [])
+        if isinstance(support_map, dict)
+        else []
+    )
+
+    findings: list[dict] = []
+    all_ids: set[str] = set()
+
+    for sf in structured_findings:
+        cid = sf.get("claim_id", "")
+        sids: set[str] = set()
+        for eid in sf.get("evidence_ids", []) or []:
+            sids.update(assertion_sources.get(eid, set()))
+        for fs in finding_supports:
+            if fs.get("claim_id") == cid:
+                for aid in fs.get("assertion_ids", []) or []:
+                    sids.update(assertion_sources.get(aid, set()))
+        findings.append(
+            {"claim_id": cid, "source_ids": sorted(sids)}
+        )
+        all_ids.update(sids)
+
+    bluf_entries: list[dict] = []
+    for bs in bluf_supports:
+        if not isinstance(bs, dict):
+            continue
+        idx = bs.get("sentence_index")
+        sids: set[str] = set()
+        for aid in bs.get("assertion_ids", []) or []:
+            sids.update(assertion_sources.get(aid, set()))
+        bluf_entries.append(
+            {"sentence_index": idx, "source_ids": sorted(sids)}
+        )
+        all_ids.update(sids)
+
+    return {
+        "findings": findings,
+        "bluf_sentences": bluf_entries,
+        "all_cited_source_ids": sorted(all_ids),
+    }
 
 
 def inject_law_source_ids(
@@ -944,7 +1018,7 @@ async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
             ),
             timeout=10.0,
         )
-        record_usage(resp, "gpt-5-mini")
+        record_usage(resp, "gpt-5-mini", stage="risk_correction")
         raw = extract_response_text(resp)
         llm_scores = json.loads(raw).get("scores", {})
 
@@ -1002,6 +1076,12 @@ async def run_scenario_pipeline(
     """
     _run_id_token = _current_run_id.set(run_id)
     _session_handler = _setup_session_log(run_id)
+    # Tag retrieval Prometheus metrics with path="scenario" for the
+    # duration of this pipeline run. Reset on every exit branch to keep
+    # the label clean across jobs sharing an event-loop worker.
+    from app.metrics import set_retrieval_path, reset_retrieval_path
+
+    _retrieval_path_token = set_retrieval_path("scenario")
     try:
         return await _run_scenario_pipeline_impl(
             scenario_text=scenario_text,
@@ -1028,6 +1108,7 @@ async def run_scenario_pipeline(
         except ValueError:
             # Token was already reset (e.g. impl path cleaned up early); ignore.
             pass
+        reset_retrieval_path(_retrieval_path_token)
 
 
 async def _run_scenario_pipeline_impl(
@@ -1172,9 +1253,27 @@ async def _run_scenario_pipeline_impl(
         use_web,
     )
 
+    _retrieval_elapsed = time.time() - t_ret
     logger.info(
-        f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({time.time() - t_ret:.2f}s)"
+        f"  ├ Retrieval: {len(objectives)} objectives, {len(pack.chunks)} evidence chunks  ({_retrieval_elapsed:.2f}s)"
     )
+
+    # Prometheus: total retrieval window for this scenario run. Individual
+    # lanes (curated, web, rerank) are already recorded via decorator at
+    # their entry points; this captures the end-to-end roll-up.
+    from app.metrics import record_retrieval as _record_retrieval
+    from app.metrics import record_rescue as _record_rescue
+
+    _record_retrieval(
+        "total",
+        _retrieval_elapsed,
+        pack=pack,
+        status="ok" if pack.chunks else "degraded",
+    )
+    # Surface the rescue signals that live in pack.diagnostics so they
+    # show up as low-cardinality counters on the dashboard.
+    if pack.diagnostics.get("legal_anchor_corrective"):
+        _record_rescue("legal_anchor")
 
     # ── Scenario coverage check (thin-country warning) ──
     try:
@@ -1873,6 +1972,9 @@ async def _run_scenario_pipeline_impl(
                         all_assessments[i] = retry_map[a["objective_id"]]
 
                 re_search_performed = True
+                from app.metrics import record_rescue as _record_rescue_inner
+
+                _record_rescue_inner("re_search")
                 logger.info(
                     f"  ├ ⟳ Re-search complete: {upgraded} upgraded  ({round((time.time() - t_research) * 1000)}ms)"
                 )
@@ -2450,6 +2552,20 @@ async def _run_scenario_pipeline_impl(
     # ── Deterministic [source_id] injection for [LAW] findings ──
     inject_law_source_ids(report, pack, _source_meta_by_id, evidence_bundle)
 
+    # ── Structured citation_map (authoritative, no regex) ──
+    # Derived from the plan's assertion_ids + bundle's assertion→source map.
+    # This becomes the primary source of truth for phantom-citation checks
+    # and claim-audit; inline [Cxxx] in prose is now decorative/display-only.
+    _cmap = derive_citation_map(report, evidence_bundle)
+    if _cmap is not None:
+        report["citation_map"] = _cmap
+        logger.info(
+            "  ├ Citation map: %d findings, %d bluf sentences, %d unique sources",
+            len(_cmap["findings"]),
+            len(_cmap["bluf_sentences"]),
+            len(_cmap["all_cited_source_ids"]),
+        )
+
     # ── Summary coverage validation + targeted repair ──
     _apply_summary_repair(report, scenario_text, actions)
 
@@ -2838,6 +2954,31 @@ async def _run_scenario_pipeline_impl(
             logger.info(
                 f"  ├ Key findings correction: skipped ({type(e).__name__}: {e})"
             )
+
+    # ── Deterministic citation floor ──
+    # The LLM-based claim audit above *can* flag fabricated source_ids but
+    # misses them under truncation or low reasoning effort. This pass is
+    # pure-Python, always runs, and records anything that cites outside
+    # the evidence pack so telemetry and the frontend have a signal that
+    # cannot be silently skipped. Non-blocking by design — we surface,
+    # we don't reject.
+    try:
+        from app.guardrails.validators import find_phantom_citations
+
+        _phantoms = find_phantom_citations(report, pack)
+        if _phantoms:
+            logger.warning(
+                "  ├ Phantom citations (cited but absent from pack): %s",
+                _phantoms,
+            )
+            pack.diagnostics["phantom_citations"] = _phantoms
+            from app.metrics import record_citation_failure as _record_cf
+
+            _record_cf("phantom")
+    except (AttributeError, TypeError) as _pc_err:
+        logger.debug(
+            "  ├ Phantom citation scan skipped (%s)", type(_pc_err).__name__
+        )
 
     # ── F: Assemble structured evidence gaps ──
     all_structured_gaps = assemble_evidence_gaps(
@@ -3239,6 +3380,10 @@ async def _run_scenario_pipeline_impl(
         r"|\s*\(\s*\)\s*"       # ()
         r"|\s*\[\s*;\s*\]\s*"   # [;]
     )
+    # Defense-in-depth against prompt disobedience. Every hit here is a
+    # composer-prompt failure — we count them per-run so we can measure
+    # whether raising reasoning_effort actually fixes the root cause.
+    _sanitize_stats = {"dropped": 0, "retagged": 0, "citation_noise": 0}
     for _field in ("key_findings", "legal_caveats"):
         _items = report.get(_field, [])
         if _items:
@@ -3246,17 +3391,41 @@ async def _run_scenario_pipeline_impl(
             for f in _items:
                 if not isinstance(f, str) or not f.strip():
                     continue
-                if any(pat in f.lower() for pat in _FINAL_DIAGNOSTIC_PATTERNS):
+                _matched_pat = next(
+                    (pat for pat in _FINAL_DIAGNOSTIC_PATTERNS if pat in f.lower()),
+                    None,
+                )
+                if _matched_pat:
+                    _sanitize_stats["dropped"] += 1
+                    logger.warning(
+                        "  ├ Sanitizer dropped %s finding (pattern=%r): %s",
+                        _field,
+                        _matched_pat,
+                        f[:120],
+                    )
                     continue
+                _before_cit = f
                 f = _CITATION_NOISE_RE.sub("", f).strip()
+                if f != _before_cit:
+                    _sanitize_stats["citation_noise"] += 1
                 # Re-tag evaluator meta-commentary as [GAP] — these are about
                 # missing evidence, not analytical conclusions
                 if _field == "key_findings" and _TAG_RE.match(f) and _EVALUATOR_META_RE.search(f):
                     f = _TAG_RE.sub("[GAP] ", f)
-                    logger.debug("  ├ Re-tagged evaluator meta-finding to [GAP]: %s", f[:80])
+                    _sanitize_stats["retagged"] += 1
+                    logger.warning(
+                        "  ├ Sanitizer re-tagged evaluator-meta finding to [GAP]: %s",
+                        f[:120],
+                    )
                 if f.strip():
                     _cleaned.append(f)
             report[_field] = _cleaned
+    if any(_sanitize_stats.values()):
+        pack.diagnostics["composer_sanitize_stats"] = _sanitize_stats
+        logger.warning(
+            "  ├ Composer output sanitizer fired: %s — prompt disobedience, investigate",
+            _sanitize_stats,
+        )
     # Also clean citation noise from bluf, executive_summary, and bluf_sentences
     for _field in ("bluf", "executive_summary"):
         _val = report.get(_field)
@@ -3466,6 +3635,27 @@ async def _run_scenario_pipeline_impl(
                 "shadow_audit_comparison"
             ]
 
+    # ── Report quality signals (Stage 1/2 defense outputs) ──
+    # Surface citation_map, phantom_citations, and any parse-error signal so
+    # the frontend and ops can see when fallback layers engaged. Inline prose
+    # citations are advisory; these fields are authoritative.
+    if report.get("citation_map"):
+        response["citation_map"] = report["citation_map"]
+    _phantoms = pack.diagnostics.get("phantom_citations") or []
+    if _phantoms:
+        response["diagnostics"]["phantom_citations"] = _phantoms
+    if report.get("_parse_error"):
+        response["diagnostics"]["composer_parse_error"] = True
+        from app.metrics import record_citation_failure as _record_cf_scenario
+
+        _record_cf_scenario("parse_error")
+        if report.get("_stop_reason"):
+            response["diagnostics"]["composer_stop_reason"] = report["_stop_reason"]
+    if pack.diagnostics.get("composer_sanitize_stats"):
+        response["diagnostics"]["composer_sanitize_stats"] = pack.diagnostics[
+            "composer_sanitize_stats"
+        ]
+
     # ── Response fingerprint for consistency tracking ──
     try:
         from app.analysis.consistency import fingerprint_response
@@ -3506,6 +3696,7 @@ async def _run_scenario_pipeline_impl(
         risk_profile=risk_profile,
         use_web=use_web,
         web_retrieval_enabled=WEB_RETRIEVAL_ENABLED,
+        enforcement_result=enforcement_result,
     )
 
     # ── Promote best contingency to recommended when recommended is empty ──

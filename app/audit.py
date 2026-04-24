@@ -60,8 +60,11 @@ def _ensure_audit_table(con) -> None:
         try:
             con.execute(f"ALTER TABLE audit_log ADD COLUMN {col_def}")
             _any_added = True
-        except Exception:
-            pass  # Column already exists
+        except sqlite3.OperationalError as exc:
+            # "duplicate column name" is the expected failure on re-init.
+            # Any other OperationalError (locked DB, disk full, etc.) is real.
+            if "duplicate column" not in str(exc).lower():
+                log.warning("audit: ALTER TABLE %s failed: %s", col_def, exc)
     if _any_added:
         try:
             con.commit()

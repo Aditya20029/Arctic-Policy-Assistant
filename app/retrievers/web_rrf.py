@@ -57,7 +57,9 @@ def _canonicalize_source_id(source: Source) -> str:
         try:
             parsed = urlparse(url)
             return f"W_{parsed.netloc}{parsed.path}".rstrip("/")
-        except Exception:
+        except (ValueError, AttributeError):
+            # urlparse is tolerant — but a non-string URL slips through here.
+            # Fall through to the id-based identity fingerprint below.
             pass
     return f"W_{id(source)}"
 

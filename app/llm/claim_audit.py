@@ -334,9 +334,20 @@ def detect_temporal_hallucinations(
 
 
 def _extract_cited_source_ids(report: dict) -> set[str]:
-    """Extract all source_ids referenced in the report text fields."""
-    cited = set()
-    # Search across all text fields in the report
+    """Extract all source_ids referenced in the report.
+
+    Prefers ``report["citation_map"]["all_cited_source_ids"]`` (derived
+    deterministically from the plan's assertion→source mapping) when
+    available. Falls back to regex scanning of report prose for the V1
+    classic path and any report missing the structured map.
+    """
+    cmap = report.get("citation_map")
+    if isinstance(cmap, dict):
+        structured = cmap.get("all_cited_source_ids")
+        if isinstance(structured, (list, tuple)) and structured:
+            return {sid for sid in structured if isinstance(sid, str)}
+
+    cited: set[str] = set()
     for field in ("bluf", "executive_summary"):
         text = report.get(field, "") or ""
         cited.update(_SOURCE_ID_RE.findall(text))
@@ -628,7 +639,7 @@ async def ground_claims(
             )
         )
 
-        record_usage(resp, model)
+        record_usage(resp, model, stage="claim_audit")
         raw = extract_response_text(resp)
         parsed = json.loads(raw)
     except Exception as e:
@@ -888,7 +899,7 @@ async def audit_claims(
             "_reasoning": [],
         }
 
-    record_usage(resp, model)
+    record_usage(resp, model, stage="claim_audit")
 
     # Extract reasoning chain-of-thought from audit model
     from app.llm.client import extract_reasoning as _extract_reasoning
@@ -1132,7 +1143,7 @@ async def rewrite_bluf_supported_only(
         )
     )
 
-    record_usage(resp, model)
+    record_usage(resp, model, stage="bluf_rewrite")
     raw = extract_response_text(resp)
     try:
         parsed = json.loads(raw)

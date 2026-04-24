@@ -7,6 +7,7 @@ Map → Reduce approach:
 - Reduce step: deterministic summary + optional LLM narrative from compact counts only
 """
 
+import copy
 import json
 import re
 from langfuse import observe
@@ -17,6 +18,7 @@ from app.llm.client import (
     extract_response_text,
     extract_reasoning,
     llm_call_with_retry,
+    looks_like_schema_rejection,
 )
 from app.text_utils import sanitize_text, safe_truncate
 
@@ -298,6 +300,47 @@ REPORT_SCHEMA = {
     ],
     "additionalProperties": False,
 }
+
+# Cap mirrors openai_answer._CITATION_ENUM_CAP — kept separate so we can
+# tune composer and answer paths independently without a cross-module import.
+_CITATION_ENUM_CAP = 250
+
+
+def _with_citation_enum(base_schema: dict, valid_source_ids: list[str]) -> dict:
+    """Deep-copy ``base_schema`` and tighten the ``cross_country_impacts[].citations``
+    field to ``enum = valid_source_ids`` when the pack is small enough.
+
+    Mirrors the enum-constraint approach in ``openai_answer._build_answer_schema``:
+    with ``strict: True`` set on the OpenAI call, any phantom source_id becomes a
+    server-side schema error instead of something we only catch in Python.
+
+    Returns the base schema unchanged when the pack is empty or larger than
+    ``_CITATION_ENUM_CAP`` — the Python-side phantom-citation scan in
+    ``app/guardrails/validators.py`` is still the backstop in that regime.
+    """
+    if not valid_source_ids:
+        return base_schema
+    if len(valid_source_ids) > _CITATION_ENUM_CAP:
+        _rc_logger.info(
+            "composer schema: %d source_ids exceed enum cap %d — enum constraint skipped",
+            len(valid_source_ids),
+            _CITATION_ENUM_CAP,
+        )
+        return base_schema
+
+    props = base_schema.get("properties", {})
+    cci = props.get("cross_country_impacts", {})
+    citations = cci.get("items", {}).get("properties", {}).get("citations")
+    if not citations or citations.get("items", {}).get("type") != "string":
+        # Schema doesn't match the expected shape — don't touch it.
+        return base_schema
+
+    schema = copy.deepcopy(base_schema)
+    schema["properties"]["cross_country_impacts"]["items"]["properties"][
+        "citations"
+    ]["items"] = {"type": "string", "enum": list(valid_source_ids)}
+    return schema
+
 
 REPORT_PROMPT = """You are writing a commander's decision note. Every section must help the reader decide and act.
 
@@ -1563,7 +1606,7 @@ async def plan_report(
         ),
         timeout=300,
     )
-    record_usage(resp, model)
+    record_usage(resp, model, stage="report_plan")
     raw = extract_response_text(resp)
     try:
         plan = json.loads(raw)
@@ -1588,6 +1631,7 @@ async def render_report(
     plan: dict,
     reasoning_effort: str = "low",
     fact_sheet_block: str = "",
+    valid_source_ids: list[str] | None = None,
 ) -> dict | None:
     """Pass 2: render prose sections from validated finding plan.
 
@@ -1647,8 +1691,10 @@ async def render_report(
             + "\n\n[EVIDENCE TRUNCATED — render from plan above]"
         )
 
-    resp = await llm_call_with_retry(
-        lambda: client.responses.create(
+    render_schema = _with_citation_enum(RENDER_SCHEMA, valid_source_ids or [])
+
+    def _render_call(schema_to_use: dict):
+        return client.responses.create(
             model=model,
             input=[
                 {"role": "system", "content": RENDER_PROMPT},
@@ -1660,13 +1706,36 @@ async def render_report(
                     "type": "json_schema",
                     "name": "scenario_report",
                     "strict": True,
-                    "schema": RENDER_SCHEMA,
+                    "schema": schema_to_use,
                 }
             },
-        ),
-        timeout=300,
-    )
-    record_usage(resp, model)
+        )
+
+    try:
+        resp = await llm_call_with_retry(
+            lambda: _render_call(render_schema), timeout=300
+        )
+    except Exception as _schema_exc:
+        if (
+            looks_like_schema_rejection(_schema_exc)
+            and render_schema is not RENDER_SCHEMA
+        ):
+            _rc_logger.warning(
+                "render schema rejected (%s) — retrying with unconstrained schema",
+                _schema_exc,
+            )
+            try:
+                from app.metrics import record_citation_failure as _rcf
+
+                _rcf("schema_rejection")
+            except ImportError:
+                pass
+            resp = await llm_call_with_retry(
+                lambda: _render_call(RENDER_SCHEMA), timeout=300
+            )
+        else:
+            raise
+    record_usage(resp, model, stage="report_render")
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)
     try:
@@ -1924,6 +1993,7 @@ async def compose_report(
                             finding_plan,
                             "medium",  # render is prose generation, not analysis — medium is sufficient
                             fact_sheet_block=_fact_block,
+                            valid_source_ids=valid_source_ids,
                         )
                     except Exception as render_exc:
                         _rc_logger.warning(
@@ -1982,8 +2052,10 @@ async def compose_report(
                 len(evidence_chunks),
             )
 
-    resp = await llm_call_with_retry(
-        lambda: client.responses.create(
+    schema_constrained = _with_citation_enum(schema, valid_source_ids or [])
+
+    def _compose_call(schema_to_use: dict):
+        return client.responses.create(
             model=model,
             input=[
                 {"role": "system", "content": prompt},
@@ -1995,14 +2067,37 @@ async def compose_report(
                     "type": "json_schema",
                     "name": "scenario_report",
                     "strict": True,
-                    "schema": schema,
+                    "schema": schema_to_use,
                 }
             },
-        ),
-        timeout=300,
-    )
+        )
 
-    record_usage(resp, model)
+    try:
+        resp = await llm_call_with_retry(
+            lambda: _compose_call(schema_constrained), timeout=300
+        )
+    except Exception as _schema_exc:
+        if (
+            looks_like_schema_rejection(_schema_exc)
+            and schema_constrained is not schema
+        ):
+            _rc_logger.warning(
+                "compose schema rejected (%s) — retrying with unconstrained schema",
+                _schema_exc,
+            )
+            try:
+                from app.metrics import record_citation_failure as _rcf
+
+                _rcf("schema_rejection")
+            except ImportError:
+                pass
+            resp = await llm_call_with_retry(
+                lambda: _compose_call(schema), timeout=300
+            )
+        else:
+            raise
+
+    record_usage(resp, model, stage="report_compose")
 
     # Truncation detection
     _stop_reason = (
@@ -2202,7 +2297,7 @@ Generate the strategic overlay for this scenario."""
             ),
             timeout=180,
         )
-        record_usage(resp, model)
+        record_usage(resp, model, stage="strategic_overlay")
         raw = extract_response_text(resp)
         return json.loads(raw)
     except Exception as e:

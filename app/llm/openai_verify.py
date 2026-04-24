@@ -9,7 +9,7 @@ from app.llm.client import (
     record_usage,
     extract_response_text,
     extract_reasoning,
-    llm_call_with_retry,
+    llm_call_with_model_fallback,
 )
 from app.config import MAX_VERIFY_OUTPUT_TOKENS, VERIFY_REASONING_EFFORT
 from app.text_utils import sanitize_chunk, sanitize_evidence_text
@@ -243,9 +243,10 @@ async def verify_answer(
     user_message = "\n".join(user_parts)
 
     client = get_openai_client(openai_key)
-    resp = await llm_call_with_retry(
-        lambda: client.responses.create(
-            model=model,
+
+    def _call(_model: str):
+        return client.responses.create(
+            model=_model,
             input=[
                 {"role": "system", "content": VERIFY_PROMPT},
                 {"role": "user", "content": user_message},
@@ -261,9 +262,10 @@ async def verify_answer(
                 }
             },
         )
-    )
 
-    record_usage(resp, model)
+    resp = await llm_call_with_model_fallback(_call, model)
+
+    record_usage(resp, model, stage="verify")
 
     # Truncation detection
     _stop_reason = (

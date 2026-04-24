@@ -172,8 +172,12 @@ def _load_faiss_index(
             )
             _stored_model = _meta.get("embedding_model")
             _stored_dim = _meta.get("embedding_dim")
-        except Exception:
-            pass  # ingestion_meta table may not exist in test DBs
+        except sqlite3.OperationalError as exc:
+            # ingestion_meta table may not exist in test DBs or pre-migration
+            # deployments — that's expected; the dim-mismatch check below still
+            # runs against whatever we could read, and the index loader is
+            # defensive elsewhere. Any *other* sqlite error should surface.
+            log.debug("ingestion_meta read skipped: %s", exc)
 
         if _stored_dim and int(_stored_dim) != EMBED_DIM:
             raise RuntimeError(

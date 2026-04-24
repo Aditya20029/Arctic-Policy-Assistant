@@ -472,7 +472,7 @@ async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dic
         )
     )
 
-    record_usage(resp, model)
+    record_usage(resp, model, stage="scenario_parse")
 
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)

@@ -76,6 +76,17 @@ DEMO_RUNS_PATH = os.getenv("DEMO_RUNS_PATH", "data/demo_runs")
 
 # Auth & rate limiting
 API_KEY = os.getenv("API_KEY", "")  # Empty = no auth required (dev mode)
+
+# ``/metrics`` defaults to unauthenticated because Prometheus scrapers
+# don't carry API keys. Flip to ``true`` in deployments that expose the
+# backend directly to the internet; you'll also need to configure
+# Prometheus with the scrape header
+# (``authorization: x-api-key <KEY>`` via ``scrape_configs.*.bearer_token``
+# or ``headers``). The safer default is to keep ``/metrics`` behind a
+# network policy / reverse proxy (see RUNBOOK §13).
+METRICS_REQUIRE_API_KEY = os.getenv(
+    "METRICS_REQUIRE_API_KEY", "false"
+).strip().lower() in ("true", "1", "yes")
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 if not API_KEY:
     if ENVIRONMENT in ("production", "prod", "staging"):
@@ -90,6 +101,24 @@ RATE_LIMIT_PER_MINUTE = _safe_int("RATE_LIMIT_PER_MINUTE", "300")
 RATE_WINDOW_S = _safe_float("RATE_WINDOW_S", "60.0")
 RATE_PRUNE_MAX_IPS = _safe_int("RATE_PRUNE_MAX_IPS", "50")
 RATE_PRUNE_IDLE_MULTIPLIER = _safe_float("RATE_PRUNE_IDLE_MULTIPLIER", "5.0")
+
+# ── Rate-limit backend (Phase 6) ──
+# ``memory``: per-process sliding window — fine for single-node dev or a
+# single-replica deployment. Resets when the process restarts.
+# ``redis``: shared sliding window across replicas. Requires REDIS_URL.
+# If Redis is configured but unreachable, the middleware degrades to
+# memory with a warning rather than dropping traffic.
+RATE_LIMIT_BACKEND = os.getenv("RATE_LIMIT_BACKEND", "memory").strip().lower()
+REDIS_URL = os.getenv("REDIS_URL", "")
+RATE_LIMIT_REDIS_KEY_PREFIX = os.getenv("RATE_LIMIT_REDIS_KEY_PREFIX", "ratelimit:")
+
+# ``ip`` (default) — one bucket per client IP.
+# ``api_key`` — one bucket per API key id (from the x-api-key header).
+#               IP-only requests with no key share a single bucket.
+# ``api_key_or_ip`` — use api-key id when present, fall back to IP.
+# Keeping IP as default preserves current behaviour; prod deployments
+# that issue per-tenant keys should switch to ``api_key_or_ip``.
+RATE_LIMIT_IDENTITY = os.getenv("RATE_LIMIT_IDENTITY", "ip").strip().lower()
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 

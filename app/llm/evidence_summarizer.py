@@ -359,7 +359,7 @@ async def summarize_evidence_for_country(
             )
         )
 
-        record_usage(resp, model)
+        record_usage(resp, model, stage="evidence_summarize")
 
         # Truncation detection
         _stop_reason = (

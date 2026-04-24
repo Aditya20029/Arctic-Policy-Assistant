@@ -27,6 +27,13 @@ import pytest_asyncio
 import httpx
 from httpx import ASGITransport
 
+# Skip macOS Finder / iCloud shadow copies of test files (e.g.
+# ``test_foo 2.py``) — pytest's default ``python_files = test_*.py``
+# glob would otherwise collect them as duplicate tests and inflate the
+# count. Legitimate Python module names cannot contain a space, so these
+# patterns only match the sync-noise artefacts.
+collect_ignore_glob = ["* [0-9].py", "* copy*.py"]
+
 # ---------------------------------------------------------------------------
 # Production schema SQL — copied from scripts/init_db.py to keep tests in
 # sync with the real DB structure.
@@ -309,12 +316,20 @@ def _patch_config(tmp_curated_db, tmp_ops_db):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limiter():
-    """Clear rate-limit counters before each test."""
+    """Clear rate-limit state before each test.
+
+    Two layers:
+      * legacy in-memory dict that some tests still read directly,
+      * the new ``app.rate_limit.get_rate_limiter()`` singleton.
+    """
     import app.main as main_mod
+    from app.rate_limit import reset_rate_limiter
 
     main_mod._rate_counters.clear()
+    reset_rate_limiter()
     yield
     main_mod._rate_counters.clear()
+    reset_rate_limiter()
 
 
 @pytest.fixture(autouse=True)

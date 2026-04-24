@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
@@ -25,7 +26,7 @@ from app.retrievers.query_pipeline import (
 )
 
 if TYPE_CHECKING:
-    import sqlite3
+    pass
 
 log = logging.getLogger(__name__)
 
@@ -357,7 +358,15 @@ def _build_result_pack(
                     "authority_tier": row["authority_tier"],
                     "doc_type": (row["doc_type"] or "").lower().strip(),
                 }
-        except Exception:
-            pass
+        except sqlite3.Error as exc:
+            # Authority metadata is advisory — reranker falls back to default
+            # tier handling if it's missing. But the retrieval pipeline just
+            # ran fine, so an error here means the sources table is either
+            # malformed or the schema has drifted.
+            log.warning(
+                "reranker authority-meta lookup failed (%s): %s",
+                type(exc).__name__,
+                exc,
+            )
 
     return sources_map, chunks, source_authority_meta

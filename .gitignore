@@ -107,3 +107,33 @@ Desktop.ini
 High_Confidence_Gov_Docs/
 High_Confidence_Gov_Docs.zip
 .next/
+
+# ── Runtime data / build artefacts ───────────────────────────────────
+# Operational SQLite (jobs, checkpoints, response cache) — written at
+# runtime, never committed. The curated corpus lives at the same path
+# but is distributed out-of-band (see RUNBOOK §2b).
+data/ops.db
+data/ops.db-shm
+data/ops.db-wal
+data/checkpoints.db
+# Pre-dedup / pre-migration DB backups created by ingestion scripts.
+data/*.backup*
+data/*.backup_*
+# Artifact manifest pinned next to curated.db after ingestion.
+data/*.manifest.json
+*.manifest.json
+# Per-session logs created by the scenario pipeline.
+logs/
+
+# macOS Finder / iCloud Drive shadow duplicates (``foo 2.py``,
+# ``foo copy.py``). Legitimate Python module names don't contain spaces,
+# so this is safe.
+* [0-9].py
+* copy.py
+* copy *.py
+* [0-9].yml
+* copy.yml
+* copy *.yml
+* [0-9].yaml
+* copy.yaml
+* copy *.yaml

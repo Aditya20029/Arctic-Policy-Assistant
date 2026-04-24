@@ -1058,6 +1058,70 @@ def _clear_curated_url_sources(con: sqlite3.Connection) -> int:
     return cleared
 
 
+def _run_metadata_validation(con: sqlite3.Connection, *, strict: bool) -> None:
+    """Run the canonical source-row validator over the corpus + print a
+    compact report. In ``strict`` mode, raise ``SystemExit(1)`` if any
+    rows fail so CI / release pipelines can block a bad ingest."""
+    try:
+        from app.ingestion.validators import validate_rows
+    except ImportError as exc:
+        print(f"WARN: validator unavailable ({exc}) — skipping metadata check")
+        return
+
+    con.row_factory = sqlite3.Row
+    try:
+        rows = [dict(r) for r in con.execute("SELECT * FROM sources").fetchall()]
+    finally:
+        con.row_factory = None
+
+    report = validate_rows(rows)
+    print(
+        f"\nMetadata validation: {report['invalid']}/{report['total']} invalid"
+    )
+    if report["invalid"]:
+        print("  Violations by field:")
+        for field, count in report["violations_by_field"].items():
+            print(f"    {field:<22s} {count}")
+        if report["examples"]:
+            print("  Examples (up to 20):")
+            for ex in report["examples"][:5]:
+                print(f"    {ex['source_id']}: {ex['violations']}")
+            if len(report["examples"]) > 5:
+                print(f"    …and {len(report['examples']) - 5} more")
+        if strict:
+            raise SystemExit(
+                f"STRICT: refusing to finalize ingest — {report['invalid']} invalid rows"
+            )
+
+
+def _write_artifact_manifest(db_path: str, *, include_hash: bool) -> None:
+    """Pin the curated DB's row counts + SHA-256 next to the file so the
+    runtime's readiness probe can verify the index it loaded matches the
+    one we just built."""
+    try:
+        from app.ingestion.manifest import (
+            build_artifact_manifest,
+            write_manifest,
+        )
+    except ImportError as exc:
+        print(f"WARN: manifest writer unavailable ({exc}) — skipping")
+        return
+    manifest = build_artifact_manifest(db_path, include_hash=include_hash)
+    if manifest.get("status") != "ok":
+        print(
+            f"WARN: cannot write manifest — status={manifest.get('status')!r} "
+            f"reason={manifest.get('reason')!r}"
+        )
+        return
+    out = write_manifest(db_path, manifest)
+    print(f"\nArtifact manifest written: {out}")
+    print(
+        f"  sources={manifest.get('sources')}  "
+        f"chunks={manifest.get('chunks')}  "
+        f"embeddings={manifest.get('embeddings')}"
+    )
+
+
 def main():
     import argparse
 
@@ -1071,6 +1135,22 @@ def main():
         "--retry",
         action="store_true",
         help="Only retry URLs that failed last time (not in DB)",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help=(
+            "Fail with exit 1 if post-ingest metadata validation finds any "
+            "invalid rows. Default: log violations but continue."
+        ),
+    )
+    parser.add_argument(
+        "--skip-manifest-hash",
+        action="store_true",
+        help=(
+            "Skip full-file SHA-256 when writing the artifact manifest "
+            "(fast iteration; always run a full build before prod deploy)."
+        ),
     )
     args = parser.parse_args()
 
@@ -1158,12 +1238,28 @@ def main():
             ("last_ingest_new_sources", str(stats.html_ok + stats.pdf_ok)),
         )
         con.commit()
+
+        # ── Post-ingest metadata validation ────────────────────────────
+        # Runs the canonical validator against every ``sources`` row so a
+        # broken classifier (e.g. one that emits an unknown instrument)
+        # surfaces at ingest time, not at query time. Non-strict by
+        # default so legacy rows don't block a new ingest; ``--strict``
+        # promotes violations to a non-zero exit.
+        _run_metadata_validation(con, strict=args.strict)
     finally:
         con.close()
+
     total = stats.html_ok + stats.pdf_ok
     print(
         f"\nDone: {total} ingested (HTML: {stats.html_ok}, PDF: {stats.pdf_ok}), {stats.skipped} skipped"
     )
+
+    # ── Artifact manifest ──────────────────────────────────────────────
+    # Pins counts + ingestion meta for the readiness probe. We skip the
+    # full-file SHA-256 when the caller passes ``--skip-manifest-hash``
+    # because a 4 GB hash adds minutes to each ingest; the hash is only
+    # needed before prod deploy, not during iteration.
+    _write_artifact_manifest(CURATED_DB_PATH, include_hash=not args.skip_manifest_hash)
 
 
 if __name__ == "__main__":

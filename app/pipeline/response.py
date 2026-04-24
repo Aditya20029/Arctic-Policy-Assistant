@@ -5,14 +5,163 @@ source / run manifests, and status override logic.  All functions are
 called from the main orchestrator in ``scenario_pipeline.py``.
 """
 
+import hashlib
+import json
 import logging
+import os
 import re as _re_mod
+import sqlite3
 from datetime import datetime
 from typing import Any
 
 from app.llm.report_gates import split_bluf_sentences
 
 logger = logging.getLogger(__name__)
+
+
+# ── Phase 5: reproducibility helpers ───────────────────────────────────
+
+
+def _hash_str(s: str) -> str:
+    """First 12 hex chars of SHA-256 — stable, short, collision-safe
+    enough for "version" tags on prompts and schemas."""
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()[:12]
+
+
+def _prompt_versions() -> dict:
+    """Hash the system prompts we ship so the manifest pins the exact
+    generation behaviour. If a prompt string moves we get a new tag;
+    that lets eval regressions blame a specific prompt change.
+
+    Backed by ``app.llm.prompt_registry`` — one place to add a new
+    prompt owner instead of patching this function.
+    """
+    try:
+        from app.llm.prompt_registry import prompt_versions as _reg
+
+        return _reg()
+    except ImportError:
+        return {}
+
+
+def _schema_versions() -> dict:
+    """Hash the JSON schemas we enforce against LLM outputs. A schema
+    change (even one that's backwards-compat) reshapes downstream
+    analysis; pinning the version keeps the manifest honest."""
+    versions: dict[str, str] = {}
+    try:
+        from app.llm.openai_answer import _ANSWER_SCHEMA_BASE
+
+        versions["answer"] = _hash_str(json.dumps(_ANSWER_SCHEMA_BASE, sort_keys=True))
+    except (ImportError, AttributeError):
+        pass
+    try:
+        from app.llm.report_composer import REPORT_SCHEMA, RENDER_SCHEMA
+
+        versions["report"] = _hash_str(json.dumps(REPORT_SCHEMA, sort_keys=True))
+        versions["render"] = _hash_str(json.dumps(RENDER_SCHEMA, sort_keys=True))
+    except (ImportError, AttributeError):
+        pass
+    return versions
+
+
+def _corpus_version(db_path: str) -> dict:
+    """Best-effort read of the ingestion_meta table. Missing table or an
+    unreachable DB is fine — we just return what we could read.
+
+    We surface only the basename of the DB file (``curated.db``), never
+    the absolute path — the manifest goes into every chat + scenario
+    response body and an absolute path would leak internal filesystem
+    layout to any API consumer.
+    """
+    info: dict[str, Any] = {"path": os.path.basename(db_path or "")}
+    if not db_path or not os.path.exists(db_path):
+        info["status"] = "missing"
+        return info
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)
+    except sqlite3.Error as exc:
+        info["status"] = "error"
+        info["reason"] = str(exc)[:140]
+        return info
+    try:
+        try:
+            meta_rows = con.execute(
+                "SELECT key, value FROM ingestion_meta"
+            ).fetchall()
+            for k, v in meta_rows:
+                if k in {
+                    "embedding_model",
+                    "embedding_dim",
+                    "corpus_version",
+                    "ingested_at",
+                    "commit_sha",
+                }:
+                    info[k] = v
+        except sqlite3.OperationalError:
+            # Pre-migration DB or tests with a minimal schema.
+            info["status"] = "no_ingestion_meta"
+
+        # Always include source/chunk counts if we can — useful for
+        # diffing which corpus build served a given run.
+        try:
+            src_count = con.execute("SELECT COUNT(*) FROM sources").fetchone()
+            info["sources"] = int(src_count[0]) if src_count else 0
+        except sqlite3.OperationalError:
+            pass
+        try:
+            chunk_count = con.execute("SELECT COUNT(*) FROM chunks").fetchone()
+            info["chunks"] = int(chunk_count[0]) if chunk_count else 0
+        except sqlite3.OperationalError:
+            pass
+    finally:
+        con.close()
+    return info
+
+
+def _retrieval_plan_summary(pack) -> dict:
+    """Compact digest of the retrieval plan used. Read from diagnostics
+    where the retriever already stashes it — no extra work, no
+    duplication."""
+    if pack is None or not getattr(pack, "diagnostics", None):
+        return {}
+    diag = pack.diagnostics
+    return {
+        "query_type": diag.get("query_type"),
+        "instrument_detected": diag.get("instrument_detected"),
+        "retrieval_mode": diag.get("retrieval_mode"),
+        "query_understanding": diag.get("query_understanding"),
+        "query_variants": diag.get("query_variants"),
+        "legal_anchor_corrective": diag.get("legal_anchor_corrective"),
+    }
+
+
+def _web_snapshots_summary(pack, run_id: str) -> dict:
+    """Return snapshot ids + content hashes for this run, if any.
+    Reads first from ``pack.diagnostics`` (inline from exa_web) and
+    backfills from ops.db by run_id so nothing depends on timing."""
+    ids_from_pack: list[str] = []
+    if pack is not None and getattr(pack, "diagnostics", None):
+        inline = pack.diagnostics.get("web_snapshot_ids")
+        if isinstance(inline, list):
+            ids_from_pack = list(inline)
+
+    # Also pull content hashes from the DB so the manifest carries a
+    # reproducibility anchor, not just opaque ids.
+    try:
+        from app.config import OPS_DB_PATH
+        from app.pipeline.web_snapshots import fetch_snapshot_ids_for_run
+
+        db_rows = fetch_snapshot_ids_for_run(str(OPS_DB_PATH), run_id) if run_id else []
+    except (ImportError, RuntimeError):
+        db_rows = []
+
+    return {
+        "ids": ids_from_pack
+        or [r["id"] for r in db_rows],
+        "content_hashes": [r["content_hash"] for r in db_rows],
+        "count": len(db_rows) if db_rows else len(ids_from_pack),
+    }
 
 # Patterns used by the policy-authorship coverage metric
 _POLICY_POSITION_KEYWORDS = _re_mod.compile(
@@ -588,9 +737,17 @@ def build_run_manifest(
     risk_profile: str,
     use_web: bool,
     web_retrieval_enabled: bool,
+    enforcement_result: Any | None = None,
 ) -> dict:
-    """Build the reproducibility / auditability run manifest."""
-    return {
+    """Build the reproducibility / auditability run manifest.
+
+    Phase 5 expansion: adds prompt/schema version tags, corpus/index
+    version, retrieval plan summary, web snapshot ids + content hashes,
+    and the enforcement-gate verdicts. Everything is additive and
+    defensively populated — a missing table or ImportError just omits a
+    field rather than failing the run.
+    """
+    manifest = {
         "run_id": run_id,
         "timestamp": datetime.now().isoformat()[:19],
         "git_sha": git_sha,
@@ -605,7 +762,9 @@ def build_run_manifest(
             "min_confidence": min_confidence,
             "eval_concurrency": eval_concurrency,
             "eval_batch_size": eval_batch_size,
-            "db_path": db_path,
+            # Basename only — the full path is server-internal layout we
+            # don't want to surface on every scenario response.
+            "db_path": os.path.basename(db_path or ""),
             "risk_profile": risk_profile,
             "use_web": use_web,
             "web_retrieval_enabled": web_retrieval_enabled,
@@ -617,7 +776,113 @@ def build_run_manifest(
             "total_chunks": len(pack.chunks),
         },
         "trust_summary": trust_summary["level"],
+        # ── Phase 5 additions ──
+        "versions": {
+            "prompts": _prompt_versions(),
+            "schemas": _schema_versions(),
+            "corpus": _corpus_version(db_path),
+        },
+        "retrieval_plan": _retrieval_plan_summary(pack),
+        "web_snapshots": _web_snapshots_summary(pack, run_id),
     }
+
+    # Enforcement gate results — compact summary so the manifest stays
+    # small. Readers who need the full dict still have the live
+    # enforcement_result attached to the response.
+    if enforcement_result is not None:
+        manifest["enforcement"] = _summarize_enforcement(enforcement_result)
+
+    return manifest
+
+
+def build_chat_manifest(
+    pack,
+    *,
+    request_id: str,
+    git_sha: str,
+    answer_model: str,
+    verify_model: str,
+    escalate_model: str | None,
+    db_path: str,
+    verify_ok: bool | None,
+    escalated: bool,
+    cost_summary: dict | None = None,
+    answer_parse_error: bool = False,
+) -> dict:
+    """Compact manifest for the ``/chat`` path.
+
+    The scenario pipeline has ``build_run_manifest``; chat needed a
+    smaller equivalent. Shares the prompt/schema/corpus version helpers
+    and the web-snapshot summary so both manifests answer the same
+    reproducibility questions.
+
+    Fields are deliberately additive. Older frontend/API clients that
+    don't know about ``run_manifest`` ignore it; new consumers can pin
+    a bug to a prompt/schema version + corpus digest + cost slice.
+    """
+    curated_sources = sum(
+        1 for s in (pack.sources or []) if getattr(s, "tier", "") != "web"
+    )
+    web_sources = sum(
+        1 for s in (pack.sources or []) if getattr(s, "tier", "") == "web"
+    )
+    return {
+        "run_id": request_id,
+        "timestamp": datetime.now().isoformat()[:19],
+        "git_sha": git_sha,
+        "models": {
+            "answer": answer_model,
+            "verify": verify_model,
+            "escalate": escalate_model,
+        },
+        "versions": {
+            "prompts": _prompt_versions(),
+            "schemas": _schema_versions(),
+            "corpus": _corpus_version(db_path),
+        },
+        "retrieval_plan": _retrieval_plan_summary(pack),
+        "evidence": {
+            "curated_sources": curated_sources,
+            "web_sources": web_sources,
+            "total_chunks": len(pack.chunks or []),
+        },
+        "verifier": {
+            "ok": verify_ok,
+            "escalated": bool(escalated),
+        },
+        "answer_parse_error": bool(answer_parse_error),
+        "cost": cost_summary or {},
+        "web_snapshots": _web_snapshots_summary(pack, request_id),
+    }
+
+
+def _summarize_enforcement(result: Any) -> dict:
+    """Small projection of enforcement gates for the manifest. Tolerant
+    of missing attributes — older pipeline builds populate a subset."""
+    out: dict[str, Any] = {}
+
+    def _val(name: str, default=None):
+        val = getattr(result, name, default)
+        if isinstance(val, dict):
+            # Promote only a flat "pass/fail/reason" shape if present.
+            for k in ("pass", "passed", "status", "reason", "level"):
+                if k in val:
+                    out[f"{name}_{k}"] = val[k]
+            return
+        if isinstance(val, (str, int, float, bool)):
+            out[name] = val
+
+    for attr in (
+        "law_check",
+        "snippet_check",
+        "tier_check",
+        "evidence_quality",
+        "no_primary_policy",
+        "rec_gate",
+        "law_findings_before",
+    ):
+        _val(attr)
+    return out
 
 
 # ── BLUF sentence management ──────────────────────────────────────────

@@ -123,6 +123,32 @@ async def lifespan(app):
     except (ImportError, ValueError, OSError, RuntimeError) as e:
         logger.warning("Langfuse init failed (non-fatal): %s", e)
 
+    # ── Cost caps ──
+    # These are hard stops (BudgetExceededError propagates to callers).
+    # Defaults are 0 (disabled) so local dev isn't affected; prod sets them
+    # via env vars. Log the effective configuration at startup so operators
+    # can see the live limits without grepping env files.
+    from app.config import (
+        DAILY_COST_ALERT_USD,
+        DAILY_COST_LIMIT_USD,
+        REQUEST_COST_LIMIT_USD,
+    )
+
+    _caps = []
+    if REQUEST_COST_LIMIT_USD > 0:
+        _caps.append(f"per-request=${REQUEST_COST_LIMIT_USD:.2f}")
+    if DAILY_COST_LIMIT_USD > 0:
+        _caps.append(f"daily=${DAILY_COST_LIMIT_USD:.2f}")
+    if DAILY_COST_ALERT_USD > 0:
+        _caps.append(f"daily-alert=${DAILY_COST_ALERT_USD:.2f}")
+    if _caps:
+        logger.info("Cost caps active: %s", ", ".join(_caps))
+    else:
+        logger.info(
+            "Cost caps: DISABLED (set REQUEST_COST_LIMIT_USD and "
+            "DAILY_COST_LIMIT_USD for production)"
+        )
+
     # ── Initialize DB kind registry (curated vs ops boundary) ──
     from app.db_pool import init_db_kinds
 
@@ -249,6 +275,37 @@ app = FastAPI(
 # GZip compression for large JSON responses (scenario analysis can be 100-500KB)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+
+# ── Cost cap exception handler ──
+# Without this, a BudgetExceededError mid-request would bubble up as a 500.
+# Return 429 (Too Many Requests) with a structured body so the caller can
+# parse scope/spent/limit programmatically and back off cleanly. We log at
+# WARNING (not ERROR) because this is an operational signal, not a bug.
+from fastapi.responses import JSONResponse
+from app.llm.cost_tracker import BudgetExceededError as _BudgetExceededError
+
+
+@app.exception_handler(_BudgetExceededError)
+async def _budget_exceeded_handler(request, exc: _BudgetExceededError):
+    logger.warning(
+        "Cost cap hit (scope=%s, spent=$%.4f, limit=$%.4f) on %s %s",
+        exc.scope,
+        exc.spent,
+        exc.limit,
+        request.method,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=429,
+        content={
+            "error": "budget_exceeded",
+            "scope": exc.scope,
+            "spent_usd": round(exc.spent, 6),
+            "limit_usd": round(exc.limit, 6),
+            "message": str(exc),
+        },
+    )
+
 # CORS: use CORS_ORIGINS env var for production (comma-separated), fallback to localhost in dev
 # Include both :3000 (frontend) and :8000 (backend) for local development
 _cors_origins = os.getenv(
@@ -310,6 +367,12 @@ class ChatRequest(BaseModel):
 @observe(name="chat-pipeline")
 async def chat(req: ChatRequest):
     t_start = time.time()
+    # Tag any retriever invoked during this request with path="chat"
+    # so Prometheus rolls up correctly. Reset in the finally so the label
+    # never leaks between requests on the same event-loop worker.
+    from app.metrics import set_retrieval_path, reset_retrieval_path
+
+    _path_token = set_retrieval_path("chat")
     try:
         return await _chat_inner(req, t_start)
     except HTTPException:
@@ -317,13 +380,28 @@ async def chat(req: ChatRequest):
     except Exception as e:
         logger.exception("Chat pipeline crashed: %s", e)
         total_ms = round((time.time() - t_start) * 1000)
+        # In prod, return a stable error type but not the raw exception
+        # string — it can carry file paths, DB paths, or other internal
+        # state that shouldn't surface to callers. The full traceback
+        # already went to the log via ``logger.exception``. A short
+        # request_id (set by the auth/rate-limit middleware) lets ops
+        # correlate a client report to the server log.
+        diagnostics: dict = {
+            "total_ms": total_ms,
+            "error_type": type(e).__name__,
+            "request_id": _request_id_var.get(""),
+        }
+        if not _is_production:
+            diagnostics["error"] = str(e)[:200]
         return {
             "status": "error",
             "answer": "An internal error occurred while processing your question. Please try again.",
             "citations": [],
             "citation_details": [],
-            "diagnostics": {"total_ms": total_ms, "error": str(e)[:200]},
+            "diagnostics": diagnostics,
         }
+    finally:
+        reset_retrieval_path(_path_token)
 
 
 async def _chat_inner(req: ChatRequest, t_start: float):
@@ -591,6 +669,12 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                     pack = merge_packs(pack, _fb_pack)
                     pack.diagnostics["auto_web_fallback"] = True
                     pack.diagnostics["auto_web_chunks"] = len(_fb_pack.chunks)
+                    # Prometheus rescue signal — complements the inline
+                    # ``auto_web_fallback`` diagnostic so dashboards can
+                    # alert on fallback rate without re-parsing responses.
+                    from app.metrics import record_rescue as _record_rescue_fb
+
+                    _record_rescue_fb("web_fallback")
                     logger.info(
                         f"  ├ Auto web fallback: +{len(_fb_pack.chunks)} chunks"
                     )
@@ -740,6 +824,18 @@ async def _chat_inner(req: ChatRequest, t_start: float):
         )
     except (asyncio.TimeoutError, RuntimeError, OSError) as e:
         logger.warning(f"  ├ Reranker failed/timed out: {e} — using original order")
+
+    # Record the total retrieval window (curated + web + rerank) so the
+    # dashboards can show end-to-end retrieval latency per request path.
+    # Individual lanes are already instrumented; this gives the roll-up.
+    from app.metrics import record_retrieval as _record_retrieval
+
+    _record_retrieval(
+        "total",
+        time.time() - t_ret,
+        pack=pack,
+        status="ok" if pack and pack.chunks else "degraded",
+    )
 
     # ── Collect conflict sniff result (launched in parallel with reranking) ──
     if conflict_sniff_task:
@@ -1027,8 +1123,8 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                     + (f" ({len(_staleness)} may be outdated)" if _staleness else "")
                 ),
             }
-    except Exception:
-        pass
+    except (AttributeError, TypeError, KeyError, ZeroDivisionError) as exc:
+        logger.debug("freshness signal skipped: %s", exc)
 
     # ── Comparison balance check ──
     _comparison_balance = None
@@ -1225,6 +1321,9 @@ async def _chat_inner(req: ChatRequest, t_start: float):
     # Escalate only when verifier finds HIGH severity issues (after rescue attempt)
     should_escalate = not verdict.get("ok", False) and _has_high_severity(verdict)
     if should_escalate:
+        from app.metrics import record_rescue as _record_rescue_chat
+
+        _record_rescue_chat("verifier")
         logger.info(f"  ├ Escalating to {ESCALATE_MODEL}...")
         t_esc = time.time()
         try:
@@ -1433,6 +1532,42 @@ async def _chat_inner(req: ChatRequest, t_start: float):
         if "temporal_issues" not in provenance_result:
             provenance_result["temporal_issues"] = det_temp
 
+    # Lift internal-only diagnostic flags out of draft so they surface in
+    # ``diagnostics`` under stable names instead of leaking as ``_parse_error``.
+    _answer_parse_error = bool(draft.pop("_parse_error", False))
+    _answer_stop_reason = draft.pop("_stop_reason", None)
+    if _answer_parse_error:
+        from app.metrics import record_citation_failure as _record_cf_chat
+
+        _record_cf_chat("parse_error")
+
+    # ── Reproducibility manifest (chat path) ────────────────────────
+    # Mirrors the scenario pipeline's ``run_manifest``: pins prompt +
+    # schema versions, retrieval plan, evidence counts, verifier verdict
+    # and cost slice so a user-reported regression can be traced to a
+    # specific prompt/schema/corpus state. Additive — old clients that
+    # don't read ``run_manifest`` are unaffected.
+    try:
+        from app.scenario_pipeline import _GIT_SHA as _CHAT_GIT_SHA
+        from app.pipeline.response import build_chat_manifest
+
+        _chat_manifest = build_chat_manifest(
+            pack,
+            request_id=_request_id_var.get(""),
+            git_sha=_CHAT_GIT_SHA,
+            answer_model=ANSWER_MODEL,
+            verify_model=VERIFY_MODEL,
+            escalate_model=ESCALATE_MODEL,
+            db_path=str(CURATED_DB_PATH),
+            verify_ok=verdict.get("ok") if isinstance(verdict, dict) else None,
+            escalated=bool(should_escalate),
+            cost_summary=cost_info,
+            answer_parse_error=_answer_parse_error,
+        )
+    except Exception as _mf_exc:  # defensive — manifest must never break chat
+        logger.debug("chat manifest skipped: %s", _mf_exc)
+        _chat_manifest = None
+
     chat_response = {
         **draft,
         "citation_details": render_citation_details(pack, cited_ids),
@@ -1456,12 +1591,16 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                 "temporal_issues": provenance_result.get("temporal_issues", []),
                 "grounding_summary": provenance_result.get("grounding_summary"),
             },
+            "answer_parse_error": _answer_parse_error,
+            "answer_stop_reason": _answer_stop_reason,
             "total_ms": total_ms,
             "latency_percentiles": latency_stats,
             "cost": cost_info,
             "request_id": _request_id_var.get(""),
         },
     }
+    if _chat_manifest is not None:
+        chat_response["run_manifest"] = _chat_manifest
 
     return chat_response
 

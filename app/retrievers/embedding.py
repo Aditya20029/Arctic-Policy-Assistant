@@ -84,6 +84,15 @@ def _get_query_embedding(query: str) -> np.ndarray | None:
             resp = client.embeddings.create(
                 model="text-embedding-3-small", input=[normalized]
             )
+            # Track embedding spend alongside LLM spend so the by-stage cost
+            # rollup reflects all OpenAI usage, not just chat completions.
+            try:
+                from app.llm.client import record_usage
+                from app.llm.cost_tracker import Stage
+
+                record_usage(resp, "text-embedding-3-small", stage=Stage.EMBEDDING)
+            except Exception as _usage_exc:  # never block retrieval on metrics
+                log.debug("embedding usage tracking skipped: %s", _usage_exc)
             result = np.array(resp.data[0].embedding, dtype=np.float32)
 
             # Store result (under lock for thread-safety)

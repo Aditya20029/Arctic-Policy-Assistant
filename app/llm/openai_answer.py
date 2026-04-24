@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from langfuse import observe
 
@@ -8,14 +9,25 @@ from app.llm.client import (
     record_usage,
     extract_response_text,
     extract_reasoning,
-    llm_call_with_retry,
+    llm_call_with_model_fallback,
+    looks_like_schema_rejection,
 )
 from app.config import MAX_ANSWER_OUTPUT_TOKENS
 from app.text_utils import sanitize_chunk, sanitize_evidence_text
 
+log = logging.getLogger(__name__)
+
 URL_RE = re.compile(r"(https?://|www\.)", re.IGNORECASE)
 
-ANSWER_SCHEMA = {
+# Max source_ids we'll inline into the OpenAI structured-output enum.
+# OpenAI's strict structured outputs accept enum lists, but the cap isn't
+# sharply documented and has shifted between model releases. 250 is well
+# below any cap we've observed; larger packs fall back to an unconstrained
+# string type so the request still goes through, with the Python-side
+# phantom-citation validator catching fabrications instead.
+_CITATION_ENUM_CAP = 250
+
+_ANSWER_SCHEMA_BASE = {
     "type": "object",
     "properties": {
         "status": {
@@ -28,6 +40,45 @@ ANSWER_SCHEMA = {
     "required": ["status", "answer", "citations"],
     "additionalProperties": False,
 }
+
+
+def _build_answer_schema(pack: EvidencePack) -> dict:
+    """Return an ANSWER_SCHEMA tightened to the evidence pack's source_ids.
+
+    When the pack has a tractable number of sources we emit a JSON Schema
+    where ``citations.items`` has ``enum = [source_ids...]``. With
+    ``strict: True`` already set on the responses.create call, this turns
+    any phantom citation into a server-side schema error — the model
+    literally cannot return an ID that isn't in the pack.
+
+    Falls back to the unconstrained base schema when:
+      * the pack is empty (enum must be non-empty)
+      * ``len(pack.sources) > _CITATION_ENUM_CAP`` (stays under OpenAI's cap)
+    """
+    source_ids = [s.source_id for s in pack.sources]
+    if not source_ids:
+        return _ANSWER_SCHEMA_BASE
+    if len(source_ids) > _CITATION_ENUM_CAP:
+        log.info(
+            "answer schema: pack has %d sources (> cap %d) — enum constraint skipped, "
+            "relying on Python-side citation validator",
+            len(source_ids),
+            _CITATION_ENUM_CAP,
+        )
+        return _ANSWER_SCHEMA_BASE
+
+    import copy
+
+    schema = copy.deepcopy(_ANSWER_SCHEMA_BASE)
+    schema["properties"]["citations"]["items"] = {
+        "type": "string",
+        "enum": source_ids,
+    }
+    return schema
+
+
+# Back-compat alias for any external reference to the old name.
+ANSWER_SCHEMA = _ANSWER_SCHEMA_BASE
 
 SYSTEM_RULES = """
 You are a legal intelligence assistant supporting Judge Advocate General (JAG) officers
@@ -226,9 +277,11 @@ async def generate_answer(
             f"\n\nIMPORTANT — Your previous answer was rejected by the verifier. "
             f"Fix these issues in your revised answer:\n{verifier_feedback}"
         )
-    resp = await llm_call_with_retry(
-        lambda: client.responses.create(
-            model=model,
+    answer_schema = _build_answer_schema(pack)
+
+    def _call(_model: str, _schema: dict = answer_schema):
+        return client.responses.create(
+            model=_model,
             input=[
                 {"role": "system", "content": _build_system_prompt(pack)},
                 {"role": "user", "content": user_content},
@@ -240,26 +293,80 @@ async def generate_answer(
                     "type": "json_schema",
                     "name": "policy_answer",
                     "strict": True,
-                    "schema": ANSWER_SCHEMA,
+                    "schema": _schema,
                 }
             },
         )
-    )
 
-    record_usage(resp, model)
+    try:
+        resp = await llm_call_with_model_fallback(_call, model)
+    except Exception as _schema_exc:
+        # If the API rejects our enum-constrained schema (e.g. enum size
+        # exceeded some undocumented per-model limit), fall back to the
+        # unconstrained base schema rather than failing the whole request.
+        # Phantom citations are still caught by the Python-side validator.
+        if (
+            looks_like_schema_rejection(_schema_exc)
+            and answer_schema is not _ANSWER_SCHEMA_BASE
+        ):
+            log.warning(
+                "answer schema rejected by API (%s) — retrying with unconstrained base schema",
+                _schema_exc,
+            )
+            # Count this as a citation-failure observability event:
+            # phantom citations the enum would have blocked are now only
+            # caught by the Python-side validator on this request.
+            try:
+                from app.metrics import record_citation_failure as _rcf
+
+                _rcf("schema_rejection")
+            except ImportError:
+                pass
+            resp = await llm_call_with_model_fallback(
+                lambda m: _call(m, _ANSWER_SCHEMA_BASE), model
+            )
+        else:
+            raise
+
+    record_usage(resp, model, stage="answer")
 
     raw = extract_response_text(resp)
     reasoning = extract_reasoning(resp)
 
+    # Truncation is the most common cause of a malformed JSON body here, and
+    # it tells us whether to blame the token budget vs. actual model regression.
+    _stop_reason = (
+        getattr(resp, "stop_reason", None)
+        or getattr(resp, "finish_reason", None)
+        or ""
+    )
+    _truncated = _stop_reason in ("length", "max_tokens")
+
     try:
         parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        # LLM response was truncated or malformed — return graceful fallback
+    except json.JSONDecodeError as exc:
+        # Status stays "insufficient_evidence" because the response schema's
+        # enum doesn't allow a distinct error value, but the _parse_error
+        # diagnostic lets callers/telemetry tell parse failure apart from a
+        # genuine no-evidence verdict.
+        log.error(
+            "generate_answer: JSON parse failed (model=%s, truncated=%s, len=%d): %s | head=%r",
+            model,
+            _truncated,
+            len(raw or ""),
+            exc,
+            (raw or "")[:200],
+        )
         return {
             "status": "insufficient_evidence",
-            "answer": "Answer generation produced malformed output. Please try again.",
+            "answer": (
+                "Answer generation produced malformed output "
+                f"({'truncated at token limit' if _truncated else 'unparseable JSON'})."
+            ),
             "citations": [],
             "_reasoning": reasoning,
+            "_parse_error": True,
+            "_stop_reason": _stop_reason or None,
         }
 
     # Attach reasoning chain-of-thought to the response

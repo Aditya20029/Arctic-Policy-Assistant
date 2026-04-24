@@ -363,7 +363,7 @@ async def exa_web_evidence(
     # ── Scoring diagnostics ──
     score_details = [d.get("_web_score_detail", {}) for d in ranked_dicts]
 
-    return EvidencePack(
+    pack = EvidencePack(
         sources=sources,
         chunks=chunks,
         diagnostics={
@@ -384,3 +384,26 @@ async def exa_web_evidence(
             **provider_diag,
         },
     )
+
+    # Phase 5: persist a snapshot of every web chunk so a later audit can
+    # replay what the LLM actually saw. Fire-and-forget style — the
+    # persistence helper never raises and falls through to a no-op on any
+    # DB error, so this cannot slow or break web retrieval.
+    try:
+        from app.config import OPS_DB_PATH
+        from app.pipeline.web_snapshots import persist_snapshots_from_pack
+
+        snapshot_ids = await persist_snapshots_from_pack(
+            str(OPS_DB_PATH), pack, query=question, provider="exa"
+        )
+        if snapshot_ids:
+            pack.diagnostics["web_snapshot_ids"] = snapshot_ids
+    except (ImportError, RuntimeError) as _snap_exc:
+        # Snapshotting is optional observability — never block retrieval.
+        import logging as _logging
+
+        _logging.getLogger(__name__).debug(
+            "web snapshot skipped: %s", _snap_exc
+        )
+
+    return pack

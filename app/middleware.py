@@ -16,17 +16,13 @@ from fastapi.responses import JSONResponse, Response
 
 from app.config import (
     API_KEY,
-    RATE_LIMIT_PER_MINUTE,
-    RATE_WINDOW_S,
-    RATE_PRUNE_MAX_IPS,
-    RATE_PRUNE_IDLE_MULTIPLIER,
+    METRICS_REQUIRE_API_KEY,
+    RATE_LIMIT_IDENTITY,
+    # Re-exported for legacy test fixtures that patch
+    # ``app.middleware.RATE_LIMIT_PER_MINUTE`` directly.
+    RATE_LIMIT_PER_MINUTE,  # noqa: F401
 )
-from app.main_shared import (
-    _request_id_var,
-    _rate_counters,
-    _rate_lock,
-    _rate_last_prune,
-)
+from app.main_shared import _request_id_var
 from app.metrics import (
     HTTP_REQUESTS_TOTAL,
     HTTP_REQUEST_DURATION,
@@ -34,6 +30,7 @@ from app.metrics import (
     status_class,
     route_label,
 )
+from app.rate_limit import derive_subject, get_rate_limiter
 from app.sse_tickets import verify_ticket
 
 # Path pattern for the SSE stream endpoint, matched to extract job_id and
@@ -75,11 +72,20 @@ async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response
 
     path = request.url.path
 
-    # Skip auth/rate-limit for health, static, docs, metrics, and CORS preflight
+    # Skip auth/rate-limit for health, static, docs, and CORS preflight.
+    # /health/ready must stay unauthenticated so K8s/ECS readiness probes can
+    # reach it without carrying credentials; /health/detail stays authenticated
+    # because it exposes model IDs and corpus counts.
+    #
+    # ``/metrics`` is bypassed by default (Prometheus scrapes don't carry an
+    # API key). Deployments that expose the backend directly to the public
+    # internet should set ``METRICS_REQUIRE_API_KEY=true`` AND configure the
+    # scraper to send the header — see RUNBOOK §13.
+    _metrics_public = path.startswith("/metrics") and not METRICS_REQUIRE_API_KEY
     if (
-        path in ("/", "/health", "/docs", "/openapi.json", "/redoc")
+        path in ("/", "/health", "/health/ready", "/docs", "/openapi.json", "/redoc")
         or path.startswith("/static")
-        or path.startswith("/metrics")
+        or _metrics_public
     ):
         return await call_next(request)
     if request.method == "OPTIONS":
@@ -112,54 +118,34 @@ async def auth_and_rate_limit(request: Request, call_next: Callable) -> Response
                 },
             )
 
-    # Rate limiting (per IP, sliding window)
+    # Rate limiting — picks backend (memory | redis) per config. Subject
+    # defaults to client IP but can be flipped to the hashed API key id
+    # via RATE_LIMIT_IDENTITY.
     client_ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    with _rate_lock:
-        if client_ip not in _rate_counters:
-            _rate_counters[client_ip] = []
-        _rate_counters[client_ip] = [
-            t for t in _rate_counters[client_ip] if now - t < RATE_WINDOW_S
-        ]
-        if len(_rate_counters[client_ip]) >= RATE_LIMIT_PER_MINUTE:
-            return JSONResponse(
-                status_code=429,
-                content={
-                    "detail": f"Rate limit exceeded ({RATE_LIMIT_PER_MINUTE}/min). Try again shortly.",
-                    "request_id": req_id,
-                },
-            )
-        _rate_counters[client_ip].append(now)
-
-        # Prune stale IPs. Trigger on EITHER size pressure OR a periodic
-        # interval — the size-only check let memory grow unbounded when an
-        # attacker rotated through more than RATE_PRUNE_MAX_IPS unique IPs
-        # within RATE_WINDOW_S * RATE_PRUNE_IDLE_MULTIPLIER, since none of
-        # them ever became "stale" before the next batch arrived.
-        _PRUNE_INTERVAL_S = 60.0
-        size_pressure = len(_rate_counters) > RATE_PRUNE_MAX_IPS
-        time_pressure = (now - _rate_last_prune[0]) > _PRUNE_INTERVAL_S
-        if size_pressure or time_pressure:
-            prune_threshold = RATE_WINDOW_S * RATE_PRUNE_IDLE_MULTIPLIER
-            stale = [
-                ip
-                for ip, ts in _rate_counters.items()
-                if not ts or (now - ts[-1]) > prune_threshold
-            ]
-            for ip in stale:
-                del _rate_counters[ip]
-            # Hard cap: if every IP is "active" and we're still over budget,
-            # drop the least-recently-used entries. Better to forget some
-            # rate-limit history than to OOM the process.
-            if len(_rate_counters) > RATE_PRUNE_MAX_IPS:
-                overflow = len(_rate_counters) - RATE_PRUNE_MAX_IPS
-                lru = sorted(
-                    _rate_counters.items(), key=lambda kv: kv[1][-1] if kv[1] else 0
-                )
-                for ip, _ in lru[:overflow]:
-                    del _rate_counters[ip]
-            _rate_last_prune[0] = now
+    subject = derive_subject(
+        client_ip=client_ip,
+        raw_api_key=request.headers.get("x-api-key", ""),
+        identity_mode=RATE_LIMIT_IDENTITY,
+    )
+    decision = await get_rate_limiter().check(subject)
+    if not decision.allowed:
+        # Conform to RFC 6585 / 7231 by emitting a Retry-After header so
+        # well-behaved clients back off instead of hot-looping.
+        headers = {"Retry-After": str(max(1, int(decision.retry_after_s)))}
+        return JSONResponse(
+            status_code=429,
+            headers=headers,
+            content={
+                "detail": "Rate limit exceeded. Try again shortly.",
+                "request_id": req_id,
+                "retry_after_s": round(decision.retry_after_s, 3),
+            },
+        )
 
     response = await call_next(request)
     response.headers["X-Request-ID"] = req_id
+    # Expose remaining budget so clients can self-throttle instead of
+    # guessing. Cheap header, bounded-cardinality value.
+    response.headers["X-RateLimit-Remaining"] = str(decision.remaining)
+    response.headers["X-RateLimit-Backend"] = decision.backend
     return response

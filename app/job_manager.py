@@ -21,7 +21,12 @@ from typing import Any, Callable, Coroutine
 
 import httpx
 
-from app.config import JOB_REUSE_TTL_S, JOB_CLEANUP_TTL_S, OPS_DB_PATH
+from app.config import (
+    JOB_CLEANUP_TTL_S,
+    JOB_DEDUPE_ENABLED,
+    JOB_REUSE_TTL_S,
+    OPS_DB_PATH,
+)
 from app.db_pool import get_connection
 from app.job_stages import STAGE_BY_NAME, STAGE_COUNT, initial_stages_json, progress_pct
 
@@ -259,6 +264,95 @@ def _insert_job(
     con.commit()
 
 
+def _atomic_submit_with_dedupe(
+    job_id: str,
+    request_hash: str,
+    stages_json: str,
+    kwargs_json: str | None,
+) -> tuple[str, bool]:
+    """Atomically return an existing job or insert a new one.
+
+    Two concurrent callers with the same ``request_hash`` must not both
+    create jobs. The non-atomic pattern (SELECT → check → INSERT) has a
+    TOCTOU window: both callers can see "no existing" and both insert.
+    Here we wrap the whole check-and-insert in ``BEGIN IMMEDIATE`` so the
+    SQLite writer lock serialises concurrent callers; the second one sees
+    the row the first just committed.
+
+    This also covers the multi-worker uvicorn case: separate processes
+    share the ops.db file, so the SQLite lock protects across them too
+    (an ``asyncio.Lock`` would not).
+
+    Dedupe rules (when ``JOB_DEDUPE_ENABLED`` is true — the default):
+      * active (pending/running) row for this hash → return it, deduped=True
+      * completed within ``JOB_REUSE_TTL_S`` → return it, deduped=True
+      * otherwise → insert ``job_id``, deduped=False
+
+    When ``JOB_DEDUPE_ENABLED`` is false the lookup is skipped and every
+    submission becomes a fresh row (matches the semantics earlier commit
+    ``89e6378`` wanted). The SQLite writer lock still serialises inserts
+    so unique ``job_id`` collisions are impossible.
+    """
+    # Lazy schema migrations — mirrors _insert_job.
+    _ensure_stage_results_column()
+    _ensure_kwargs_json_column()
+
+    now = time.time()
+    con = _get_ops_con()
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        if JOB_DEDUPE_ENABLED:
+            # Priority 1: active job for this hash.
+            row = con.execute(
+                "SELECT job_id FROM jobs "
+                "WHERE request_hash = ? AND status IN ('pending', 'running') "
+                "ORDER BY created_at DESC LIMIT 1",
+                (request_hash,),
+            ).fetchone()
+            if row:
+                con.commit()
+                return row["job_id"], True
+
+            # Priority 2: completed within reuse TTL.
+            cutoff = now - JOB_REUSE_TTL_S
+            row = con.execute(
+                "SELECT job_id FROM jobs "
+                "WHERE request_hash = ? AND status = 'completed' "
+                "AND completed_at >= ? ORDER BY completed_at DESC LIMIT 1",
+                (request_hash, cutoff),
+            ).fetchone()
+            if row:
+                con.commit()
+                return row["job_id"], True
+
+        # Dedupe disabled OR no candidate — insert the caller's new job
+        # inside the same txn.
+        con.execute(
+            """INSERT INTO jobs
+               (job_id, status, request_hash, cancel_requested,
+                current_stage, progress_pct, stages_json, stage_results_json,
+                kwargs_json, result_json, error,
+                created_at, started_at, completed_at, updated_at, version)
+               VALUES (?, 'pending', ?, 0, NULL, 0, ?, NULL, ?, NULL, NULL, ?, NULL, NULL, ?, 1)""",
+            (
+                job_id,
+                request_hash,
+                stages_json or json.dumps(initial_stages_json()),
+                kwargs_json,
+                now,
+                now,
+            ),
+        )
+        con.commit()
+        return job_id, False
+    except Exception:
+        try:
+            con.rollback()
+        except Exception:
+            pass
+        raise
+
+
 def _update_job(job_id: str, **fields) -> None:
     """Update specific fields on a job row. Single UPDATE statement."""
     if not fields:
@@ -458,27 +552,35 @@ class JobManager:
     ) -> tuple[str, bool]:
         """Submit a pipeline job. Returns (job_id, deduped).
 
-        Dedupe rules (deterministic):
+        Dedupe rules (deterministic, atomic under concurrent submits):
           - Same hash + PENDING/RUNNING → return existing (deduped=True)
           - Same hash + COMPLETED within TTL → return existing (deduped=True)
           - Otherwise → create new job (deduped=False)
-        """
-        # Dedupe DISABLED — every run must be fresh
-        # existing = await asyncio.to_thread(_fetch_job_by_request_hash, request_hash)
-        # if existing:
-        #     return existing["job_id"], True
 
+        Atomicity: ``_atomic_submit_with_dedupe`` wraps the check-and-insert
+        in ``BEGIN IMMEDIATE`` so two concurrent submits with the same
+        ``request_hash`` can't both observe "no existing" and both insert.
+        """
         self._capture_loop()
 
-        # Create new job — persist kwargs for retry support
-        job_id = uuid.uuid4().hex[:16]
+        # Candidate job id + serialized kwargs. The atomic helper decides
+        # whether we actually insert or dedupe onto an existing row.
+        candidate_job_id = uuid.uuid4().hex[:16]
         stages_json = json.dumps(initial_stages_json())
         kwargs_json = (
             json.dumps(pipeline_kwargs, default=str) if pipeline_kwargs else None
         )
-        await asyncio.to_thread(
-            _insert_job, job_id, request_hash, stages_json, kwargs_json
+
+        job_id, deduped = await asyncio.to_thread(
+            _atomic_submit_with_dedupe,
+            candidate_job_id,
+            request_hash,
+            stages_json,
+            kwargs_json,
         )
+        if deduped:
+            return job_id, True
+
         await asyncio.to_thread(_append_event, job_id, "created")
 
         # Launch background task

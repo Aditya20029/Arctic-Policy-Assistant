@@ -33,6 +33,7 @@ from app.llm.client import (
     llm_call_with_retry,
 )
 from app.evidence import EvidencePack, Chunk
+from app.metrics import observe_lane_async as _observe_lane_async
 from app.text_utils import sanitize_chunk, safe_truncate, sanitize_evidence_text
 from app.config import (
     DEDUP_SIMILARITY_THRESHOLD as _DEDUP_SIMILARITY_THRESHOLD,
@@ -608,6 +609,7 @@ def _enforce_post_rerank_source_cap(
 
 
 @observe(name="rerank-chunks")
+@_observe_lane_async("rerank")
 async def rerank_chunks(
     openai_key: str,
     query: str,
@@ -719,7 +721,7 @@ async def rerank_chunks(
                 )
             )
 
-            record_usage(resp, model)
+            record_usage(resp, model, stage="rerank")
             raw = extract_response_text(resp)
             reasoning = extract_reasoning(resp)
             rerank_provider_used = "openai"

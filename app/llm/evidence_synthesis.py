@@ -286,7 +286,7 @@ async def _cluster_topics(
         timeout=timeout_s,
     )
 
-    record_usage(resp, model)
+    record_usage(resp, model, stage="evidence_synthesis")
     raw_text = extract_response_text(resp)
     try:
         raw = json.loads(raw_text)
@@ -416,7 +416,7 @@ async def _extract_cluster_assertions(
         timeout=timeout_s,
     )
 
-    record_usage(resp, model)
+    record_usage(resp, model, stage="evidence_synthesis")
     raw_text = extract_response_text(resp)
     try:
         raw = json.loads(raw_text)
