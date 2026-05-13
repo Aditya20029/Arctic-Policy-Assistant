@@ -1,0 +1,3320 @@
+# Arctic Policy Intelligence Engine — Corpus Resource Catalog
+# Generated: 2026-03-07
+
+## Overview
+- **Total Sources:** 1076
+- **Total Chunks:** 198,745
+- **Curated (Tier 1):** 1005
+- **Local (Tier 2):** 71
+- **Countries Covered:** 17
+
+## Country Coverage Summary
+
+| Country | Sources | Chunks |
+|---------|--------:|-------:|
+| (Unassigned) | 300 | 80,623 |
+| US | 177 | 32,894 |
+| Norway | 157 | 17,147 |
+| Russia | 115 | 18,086 |
+| Sweden | 91 | 9,799 |
+| China | 64 | 18,875 |
+| Canada | 44 | 6,126 |
+| Denmark | 40 | 4,725 |
+| Iceland | 38 | 2,294 |
+| Finland | 23 | 4,196 |
+| UK | 17 | 2,254 |
+| South Korea | 2 | 24 |
+| Japan | 2 | 138 |
+| France | 2 | 1,028 |
+| International | 1 | 3 |
+| India | 1 | 1 |
+| Germany | 1 | 342 |
+| EU | 1 | 190 |
+
+## Canada (44 sources)
+
+- **Agreement to prevent unregulated high seas fisheries in the central Arctic Ocean** (treaty_text) (2026) [curated]
+  - URL: https://www.dfo-mpo.gc.ca/international/agreement-accord-eng.htm
+  - Chunks: 51
+- **Annex C: Canada’s NORAD Modernization Plan - Canada.ca** (official_policy_strategy) (2024) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/corporate/reports-publications/north-strong-free-2024/annex-c-canada-norad-modernization-plan.html
+  - Chunks: 5
+- **Arctic Foreign Policy EN FINAL.indd** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.international.gc.ca/world-monde/assets/pdfs/canada_arctic_foreign_policy-eng.pdf
+  - Chunks: 185
+- **Arctic Security Archives - The Gordon Foundation** (2026) [curated]
+  - URL: https://gordonfoundation.ca/resources/arctic-security/
+  - Chunks: 1
+- **Arctic Shipping** (unknown) (2026) [curated]
+  - URL: https://tc.canada.ca/en/marine-transportation/arctic-shipping/arctic-shipping
+  - Chunks: 1
+- **Arctic Shipping Pollution Prevention Regulations (ASPPR)** (statute_regulation) (2026) [curated]
+  - URL: https://tc.canada.ca/en/marine-transportation/arctic-shipping/arctic-shipping-pollution-prevention-regulations-asppr
+  - Chunks: 1
+- **Arctic Waters Pollution Prevention Act (AWPPA)** (statute_regulation) (2026) [curated]
+  - URL: https://tc.canada.ca/en/marine-transportation/arctic-shipping/arctic-waters-pollution-prevention-act-awppa
+  - Chunks: 4
+- **Arctic and Northern Policy Framework** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.rcaanc-cirnac.gc.ca/eng/1560523306861/1560523330587
+  - Chunks: 477
+- **Arctic and Northern Policy Framework International chapter** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.rcaanc-cirnac.gc.ca/eng/1562867415721/1562867459588
+  - Chunks: 164
+- **Arctic and Northern Policy Framework: Safety, security, and defence chapter** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.rcaanc-cirnac.gc.ca/eng/1562939617400/1562939658000
+  - Chunks: 189
+- **Arctic and offshore patrol ships - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/services/procurement/arctic-offshore-patrol-ships.html
+  - Chunks: 49
+- **Canada and the Arctic Council** (unknown) (2026) [curated]
+  - URL: https://www.international.gc.ca/world-monde/international_relations-relations_internationales/arctic_council-conseil_arctique/index.aspx?lang=eng
+  - Chunks: 20
+- **Canada and the Kingdom of Denmark, together with Greenland, reach historic agreement on long-standing boundary disputes - Canada.ca** (treaty_text) (2022) [curated]
+  - URL: https://www.canada.ca/en/global-affairs/news/2022/06/canada-and-the-kingdom-of-denmark-together-with-greenland-reach-historic-agreement-on-long-standing-boundary-disputes.html
+  - Chunks: 3
+- **Canada's Arctic and Northern Policy Framework** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.rcaanc-cirnac.gc.ca/eng/1562782976772/1562783551358
+  - Chunks: 15
+- **Canada's Extended Continental Shelf Program** (unknown) (2026) [curated]
+  - URL: https://science.ised-isde.canada.ca/site/science/en/educational-resources/canadas-extended-continental-shelf-program
+  - Chunks: 1
+- **Canada's Oceans Protection Plan** (official_policy_strategy) (2026) [curated]
+  - URL: https://tc.canada.ca/en/initiatives/oceans-protection-plan/canada-s-oceans-protection-plan
+  - Chunks: 99
+- **Canada’s Arctic Foreign Policy** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.international.gc.ca/gac-amc/publications/transparency-transparence/arctic-arctique/arctic-policy-politique-arctique.aspx?lang=eng
+  - Chunks: 835
+- **Canada’s Arctic Ocean continental shelf submission - Canada.ca** (news) (2019) [curated]
+  - URL: https://www.canada.ca/en/global-affairs/news/2019/05/canadas-arctic-ocean-continental-shelf-submission.html
+  - Chunks: 20
+- **Canada’s Changing Climate Report** [curated]
+  - File: `CCCR_FULLREPORT-EN-FINAL.pdf`
+  - Chunks: 1289
+- **Canadian Arctic Defence** [curated]
+  - File: `Cdn-Arctic-Def-For-Pol-Recent-Developments-PWL-mar2025.pdf`
+  - Chunks: 778
+- **Continental Shelf - submission to the Commission by Canada** (unknown) (2013) [curated]
+  - URL: https://www.un.org/Depts/los/clcs_new/submissions_files/submission_can_70_2013.htm
+  - Chunks: 7
+- **Critical minerals in Canada - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/campaign/critical-minerals-in-canada.html
+  - Chunks: 7
+- **Crown-Indigenous Relations and Northern Affairs Canada - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/crown-indigenous-relations-northern-affairs.html
+  - Chunks: 17
+- **Declaration on the Establishment of the Arctic Council (Ottawa, Canada, 1996)** (treaty_text) (1996) [curated]
+  - URL: https://www.international.gc.ca/world-monde/international_relations-relations_internationales/arctic-arctique/declaration_ac-declaration_ca.aspx?lang=eng
+  - Chunks: 21
+- **Fisheries and Oceans Canada in the Arctic Region** (unknown) (2026) [curated]
+  - URL: https://www.dfo-mpo.gc.ca/regions/arctic-arctique/index-eng.html
+  - Chunks: 9
+- **ICC Charter | Inuit Circumpolar Council Canada** (treaty_text) (2026) [curated]
+  - URL: https://www.inuitcircumpolar.com/icc-international/icc-charter/
+  - Chunks: 28
+- **Icebreaker Collaboration Effort - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/public-services-procurement/services/acquisitions/defence-marine/icebreaker-collaboration-effort-pact.html
+  - Chunks: 24
+- **International Agreement to Prevent Unregulated High Seas Fisheries in the Central Arctic Ocean** (treaty_text) (2026) [curated]
+  - URL: https://www.dfo-mpo.gc.ca/international/arctic-arctique-eng.htm
+  - Chunks: 21
+- **Inuit Circumpolar Council Position Paper – Safeguarding and Strengthening the Arctic Council | Inuit Circumpolar Council Canada** (2026) [curated]
+  - URL: https://www.inuitcircumpolar.com/position-papers/inuit-circumpolar-council-position-paper-safeguarding-and-strengthening-the-arctic-council/
+  - Chunks: 1
+- **Law of the Sea: United Nations convention - Canada.ca** (treaty_text) (2026) [curated]
+  - URL: https://www.canada.ca/en/environment-climate-change/corporate/international-affairs/partnerships-organizations/law-sea-united-nations-convention.html
+  - Chunks: 36
+- **NORAD modernization project timelines - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/services/operations/allies-partners/norad/norad-modernization-project-timelines.html
+  - Chunks: 9
+- **North of 60: Shaping Canada’s Arctic Policy - Open Canada** (official_policy_strategy) (2026) [curated]
+  - URL: https://opencanada.org/north-60-shaping-canadas-arctic-policy/
+  - Chunks: 7
+- **Operation NANOOK - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/services/operations/military-operations/current-operations/operation-nanook.html
+  - Chunks: 135
+- **Our North, Strong and Free: A Renewed Vision for Canada’s Defence - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/corporate/policies-standards/our-north-strong-free-renewed-vision-canada-defence.html
+  - Chunks: 12
+- **Polar icebreaker projects - Canada.ca** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.canada.ca/en/public-services-procurement/services/acquisitions/defence-marine/national-shipbuilding-strategy/projects/large-vessels/polar-icebreakers.html
+  - Chunks: 3
+- **RCN Arctic & Northern Strategic Framework - Canada.ca** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.canada.ca/en/navy/corporate/what-we-do/vision/arctic-and-northern-strategic-framework.html
+  - Chunks: 183
+- **Re-thinking sovereignty and security in the Arctic - Open Canada** (2026) [curated]
+  - URL: https://opencanada.org/re-thinking-sovereignty-and-security-arctic/
+  - Chunks: 8
+- **Rethinking the Top of the World: Arctic Public Opinion Survey, Vol. 2 - The Gordon Foundation** (unknown) (2026) [curated]
+  - URL: https://gordonfoundation.ca/resource/rethinking-the-top-of-the-world-arctic-public-opinion-survey-vol-2/
+  - Chunks: 1
+- **Strong, Secure, Engaged. Canada's Defence Policy.** (strategy) [curated]
+  - File: `canada-defence-policy-report.pdf`
+  - Chunks: 453
+- **Strong, Secure, Engaged: Canada's Defence Policy - Canada.ca** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/corporate/reports-publications/canada-defence-policy.html
+  - Chunks: 8
+- **The Arctic policies of Canada and the United States: domestic motives and international context, SIPRI Insights on Peace and Security no. 2012/1** [curated]
+  - File: `SIPRIInsight1201.pdf`
+  - Chunks: 254
+- **The Canadian Armed Forces in the Arctic:** [curated]
+  - File: `FR-Canadian-Armed-Forces-Arctic-Lajeunesse.pdf`
+  - Chunks: 190
+- **Transmit site and preliminary receive site for the Arctic Over-the-Horizon Radar Project in Southern Ontario - Canada.ca** (unknown) (2026) [curated]
+  - URL: https://www.canada.ca/en/department-national-defence/services/operations/allies-partners/norad/aothr.html
+  - Chunks: 108
+- **True North Strong and Free: Preparing the Canadian Armed Forces for Arctic Operations** [curated]
+  - File: `AD1160881.pdf`
+  - Chunks: 397
+
+## China (64 sources)
+
+- **(U) Arctic Economic Security: Recommendations for Safeguarding Arctic Nations against Chinese Economic Statecraft** [curated]
+  - File: `arctic-economic-security.pdf`
+  - Chunks: 402
+- **(U) Arctic Prospecting: Measuring China’s Arctic Economic Footprint** [curated]
+  - File: `arctic-prospecting.pdf`
+  - Chunks: 970
+- **(U) Exploring the Relationship between China's Investment in the Arctic and Its National Strategy** (strategy) [curated]
+  - File: `exploring-the-relationship-beween-chinas-arctic-investment-and-its-national-strategy.pdf`
+  - Chunks: 639
+- **2025 Annual Report to Congress: Military and Security Developments Involving the People's Republic of China** [curated]
+  - File: `ANNUAL-REPORT-TO-CONGRESS-MILITARY-AND-SECURITY-DEVELOPMENTS-INVOLVING-THE-PEOPLES-REPUBLIC-OF-CHINA-2025.pdf`
+  - Chunks: 1152
+- **24dec US PRC Arctic Dean Lackenbauer NAADSN Policy Primer** (strategy) [curated]
+  - File: `24dec-US-PRC-Arctic-Dean-Lackenbauer-NAADSN-Policy-Primer.pdf`
+  - Chunks: 93
+- **Arctic Council Kiruna Ministerial Meeting: Strengthened role of the Arctic Council in a globalized Arctic – China in, the EU on hold | Arctic Forum Foundation** (2026) [curated]
+  - URL: http://eu-arctic-forum.org/publications/arctic-council-kiruna-ministerial-meeting-strengthened-role-of-the-arctic-council-in-a-globalized-arctic-china-in-the-eu-on-hold/
+  - Chunks: 52
+- **Arctic Governance** [curated]
+  - File: `arctic governance and chinas engagement.pdf`
+  - Chunks: 1092
+- **Bowman and Xu 2020 China in the Arctic Final18Feb2020** [curated]
+  - File: `Bowman and Xu_2020_China in the Arctic_Final18Feb2020.pdf`
+  - Chunks: 260
+- **CHINA AS A** [curated]
+  - File: `ChinaArctic_FWeb.pdf`
+  - Chunks: 274
+- **Charting New Waters: China's Role in the Arctic Fisheries Agreement and Arctic Research | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/charting-new-waters-chinas-role-arctic-fisheries-agreement-arctic-research/
+  - Chunks: 106
+- **China Maritime Report No. 13: The Origins of "Near Seas Defense and Far Seas Protection"** [curated]
+  - File: `China Maritime Report No. 13_ The Origins of Near Seas Defense a.pdf`
+  - Chunks: 144
+- **China and the** [curated]
+  - File: `China-US-Arctic-Report-10.2022-Final.pdf`
+  - Chunks: 505
+- **China and the Nordics: China and the Nordics:** [curated]
+  - File: `China-and-the-Nordic-w-Cover.pdf`
+  - Chunks: 807
+- **China prepares for an ice-free Arctic, SIPRI Insights on Peace and Security no. 2010/2** [curated]
+  - File: `SIPRIInsight1002.pdf`
+  - Chunks: 180
+- **China | The Arctic Institute – Center for Circumpolar Security Studies** (unknown) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/china/
+  - Chunks: 2
+- **China's Adaptive Diplomacy and Economic Statecraft in a Fragmented Arctic Order | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/chinas-adaptive-diplomacy-economic-statecraft-fragmented-arctic-order/
+  - Chunks: 128
+- **China's Arctic Aspirations, SIPRI Policy Paper no. 34** (strategy) [curated]
+  - File: `SIPRIPP34.pdf`
+  - Chunks: 289
+- **China's Arctic Dream** [curated]
+  - File: `180402_Conley_ChinasArcticDream_Web.pdf`
+  - Chunks: 194
+- **China's Arctic Policy_Ministry of Foreign Affairs of the People's Republic of China** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.fmprc.gov.cn/eng/zy/wjzc/202405/t20240531_11367520.html
+  - Chunks: 47
+- **China's Arctic policy** (strategy) [curated]
+  - File: `EPRS_BRI(2018)620231_EN.pdf`
+  - Chunks: 112
+- **China's Interests and Goals in the Arctic: Implications for the United States** [curated]
+  - File: `Chinas Interests and Goals in the Arctic_ Implications for the U.pdf`
+  - Chunks: 609
+- **China's Military Strategy (2015)** (strategy) [curated]
+  - File: `China’s-Military-Strategy-2015.pdf`
+  - Chunks: 186
+- **China's Strategy and Activities in the Arctic: Implications for North American and Transatlantic Security** (strategy) [curated]
+  - File: `RAND_RRA1282-1-v2.pdf`
+  - Chunks: 1051
+- **China-Russian cooperation in the Arctic: A cause for concern for the Western Arctic States?** [curated]
+  - File: `China-Russian cooperation in the Arctic  A cause for concern for the Western Arctic States .pdf`
+  - Chunks: 297
+- **China’s Arctic Strategy – a Comprehensive Approach in Times of Great Power Rivalry** (strategy) [curated]
+  - File: `658ab62d3da14.pdf`
+  - Chunks: 323
+- **China’s Arctic Turn: Causes, Developments, Implications** [curated]
+  - File: `2025C08_ChinasArcticTurn.pdf`
+  - Chunks: 72
+- **China’s Economic, Scientific, and Information Activities in the Arctic: Benign Activities or Hidden Agenda?** [curated]
+  - File: `RAND_RRA2823-1.pdf`
+  - Chunks: 832
+- **China’s Global Navy—Today’s Challenge for the United States and the U.S. Navy** [curated]
+  - File: `China_s Global Navy_Today_s Challenge for the United States and t.pdf`
+  - Chunks: 355
+- **China’s Interests in the Arctic: Opportunities and Challenges** [curated]
+  - File: `Chinas-Interests-in-the-Arctic-2018-Report-FINAL-DRAFT.pdf`
+  - Chunks: 389
+- **China’s National Defense _x000B_in the New Era** (official_policy_strategy) [local]
+  - File: `whitepaperonnationaldefenseinnewera.pdf`
+  - Chunks: 496
+- **China’s Polar Silk Road: Long Game or Failed Strategy? | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/china-polar-silk-road-long-game-failed-strategy/
+  - Chunks: 84
+- **China’s Strategic Objectives in the Arctic Region - AC Final.pdf** (strategy) [curated]
+  - File: `China’s-Strategic-Objectives-in-the-Arctic-Region-AC-Final.pdf`
+  - Chunks: 91
+- **China’s rise and the Arctic region up to 2049 – three scenarios for regional futures in an era of cl** [curated]
+  - File: `China s rise and the Arctic region up to 2049   three scenarios for regional futures in an era of climate change and power transition.pdf`
+  - Chunks: 362
+- **Chinese Evaluations of the U.S. Navy Submarine Force** (commentary) [curated]
+  - File: `Chinese Evaluations of the U.S. Navy Submarine Force.pdf`
+  - Chunks: 218
+- **Chinese researchers start 2024 Arctic expedition at Yellow River Station** (analysis_report) (2024) [curated]
+  - URL: https://english.www.gov.cn/news/202404/30/content_WS6630f4dcc6d0868f4e8e69af.html
+  - Chunks: 1
+- **Deepening Russia-China Relations Continue to Drive Oil, Gas, and Container Traffic Along Arctic Shipping Lane** (news) (2026) [curated]
+  - URL: https://en.highnorthnews.com/business/deepening-russia-china-relations-continue-to-drive-oil-gas-and-container-traffic-along-arctic-shipping-lane/180583
+  - Chunks: 18
+- **Emerging Chinese–Russian Cooperation in the Arctic: Possibilities and Constraints** [curated]
+  - File: `emerging-chinese-russian-cooperation-arctic.pdf`
+  - Chunks: 475
+- **Full text: China’s Arctic Policy** (strategy) [curated]
+  - File: `china-arctic-policy-2018.pdf`
+  - Chunks: 170
+- **Institute of** [curated]
+  - File: `ChinasEmergingArcticStrategiesPDF_FIX2.pdf`
+  - Chunks: 421
+- **Instructions for Observers subject to review 2017-2019** (academic) [curated]
+  - File: `CHINA_2018-05_Review-Report.pdf`
+  - Chunks: 23
+- **Journal of Arctic Security • Vol. 2 (2025) 41** (academic) [curated]
+  - File: `JAS_Vol-2_Gosnell_Arons_Chinas-Quest-for-Power-in-the-Arctic.pdf`
+  - Chunks: 164
+- **Microsoft Word - Stimson - The Intricacy of China's Arctic Policy - Yun Sun** (strategy) [curated]
+  - File: `Stimson - The Intricacy of China's Arctic Policy - Yun Sun.pdf`
+  - Chunks: 195
+- **Northern expedition: China's Arctic ambition and activism** [curated]
+  - File: `FP_20210412_china_arctic.pdf`
+  - Chunks: 665
+- **October 16, 2024** (academic) [curated]
+  - File: `10.16.24_PRC dual use research in the Arctic__.pdf`
+  - Chunks: 57
+- **Partners, Competitors,** [curated]
+  - File: `CNAS-Report-Russia-and-China-in-the-Arctic-final.pdf`
+  - Chunks: 395
+- **People's Republic of China | Arctic Council** (unknown) (2026) [curated]
+  - URL: https://arctic-council.org/about/observers/peoples-republic-of-china/
+  - Chunks: 1
+- **Preventing the Melting of the Arctic Council: China as a Permanent Observer and What It Means for the Council and the Environment** [curated]
+  - File: `Preventing the Melting of the Arctic Council.pdf`
+  - Chunks: 176
+- **Publications search | SIPRI** (analysis_report) (2026) [curated]
+  - URL: https://www.sipri.org/publications/search?search_api_fulltext=arctic+china
+  - Chunks: 1
+- **Reviewreporttemplate** (academic) [curated]
+  - File: `SPXRU202_2023_Arctic-Council-Observer-REPORT_CHINA.pdf`
+  - Chunks: 51
+- **STUDIES IN ASIAN AND MIDDLE EASTERN SECURITY** [curated]
+  - File: `Chinas-Political-Priorities_FOI-Memo-5701.pdf`
+  - Chunks: 82
+- **THE ARCTIC INSTITUTE'S** [curated]
+  - File: `The-Arctic-Institute-China-Series-2020.pdf`
+  - Chunks: 620
+- **The Arctic Institute's** [curated]
+  - File: `The-Arctic-Institute-China-Series-2025.pdf`
+  - Chunks: 1285
+- **The Arctic Is Testing the Limits of the Sino-Russian Partnership | Carnegie Endowment for International Peace** (analysis_report) (2025) [curated]
+  - URL: https://carnegieendowment.org/russia-eurasia/politika/2025/02/russia-china-arctic-views
+  - Chunks: 4
+- **The Arctic as a “Strategic” and “Important” Chinese Foreign Policy Interest: Exploring the Role of Labels and Hierarchies in China’s Arctic Discourses** (strategy) [curated]
+  - File: `andersson-2021-the-arctic-as-a-strategic-and-important-chinese-foreign-policy-interest-exploring-the-role-of-labels-and.pdf`
+  - Chunks: 357
+- **The Arctic, outer space and influence -** (strategy) [curated]
+  - File: `MERICS_Policy brief_China's strategic new frontiers_final.pdf`
+  - Chunks: 188
+- **The Belt and Road Initiative: China’s New Geopolitical Strategy?** (strategy) [curated]
+  - File: `Zhang_BCAS_2018_BRI_China_7.pdf`
+  - Chunks: 78
+- **The Expanding Footprint of China in the Arctic Region** [curated]
+  - File: `The-Expanding-Footprints-of-China-in-the-Arctic-Region_.pdf`
+  - Chunks: 119
+- **The Polar Silk Road: China’s New Frontier of International Cooperation** [curated]
+  - File: `The_Polar_Silk_Road.pdf`
+  - Chunks: 193
+- **The Release of China’s Arctic Policy: Translating the Significance | The Polar Connection** (official_policy_strategy) (2026) [curated]
+  - URL: https://polarconnection.org/china-arctic-policy/
+  - Chunks: 32
+- **The State Council of the People's Republic of China** (unknown) (2026) [curated]
+  - URL: https://english.www.gov.cn
+  - Chunks: 3
+- **U.S.-China Economic and Security** [curated]
+  - File: `China-and-the-Arctic_Apr2012.pdf`
+  - Chunks: 112
+- **the recent backlash against china in the nordic arctic prospects for future chinese engagement in the region** [local]
+  - File: `the-recent-backlash-against-china-in-the-nordic-arctic-prospects-for-future-chinese-engagement-in-the-region.pdf`
+  - Chunks: 151
+- **• • ■ I .. ..** (strategy) [curated]
+  - File: `IASC_Strategic_Plan_Chinese_Simplified.pdf`
+  - Chunks: 24
+- **系统维护_中华人民共和国外交部** (unknown) (2026) [curated]
+  - URL: https://www.mfa.gov.cn/web/system/index_17321.shtml
+  - Chunks: 1
+
+## Denmark (40 sources)
+
+- **1GREENLAND IN THE WORLD** (strategy) [curated]
+  - File: `Greenlands_Foreign_-Security_and_Defense_Policy_2024_2033.pdf`
+  - Chunks: 315
+- **American ambitions in Greenland pose key dilemmas for the Kingdom of Denmark in NATO | DIIS** (analysis_report) (2026) [curated]
+  - URL: https://www.diis.dk/en/research/american-ambitions-in-greenland-pose-key-dilemmas-the-kingdom-of-denmark-in-nato
+  - Chunks: 50
+- **Arctic | DIIS** (2026) [curated]
+  - URL: https://www.diis.dk/en/region/arctic
+  - Chunks: 80
+- **Asian states admitted to Arctic Council, EU Forced to wait, and Greenland boycotts - CRYOPOLITICS** (2013) [curated]
+  - URL: https://www.cryopolitics.com/2013/05/16/asian-states-admitted-to-arctic-council-eu-forced-to-wait-and-greenland-boycotts/
+  - Chunks: 2
+- **Camilla T. N. Sørensen is an Assistant Professor at the Institute for Strategy at the Royal Danish Defence College in** (strategy) [curated]
+  - File: `3_AY2018_Sorensen.pdf`
+  - Chunks: 323
+- **Centre for Military Studies – University of Copenhagen** (2026) [curated]
+  - URL: https://cms.polsci.ku.dk/english/
+  - Chunks: 4
+- **China in Greenland: Companies, governments, and hidden intentions?** [curated]
+  - File: `China_in_Greenland.pdf`
+  - Chunks: 52
+- **Continental Shelf - submission to the Commission by Denmark together with the Government of Greenland** (unknown) (2013) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/submissions_files/submission_dnk_68_2013.htm
+  - Chunks: 7
+- **Continental Shelf - submission to the Commission by the Kingdom of Denmark** (unknown) (2014) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/submissions_files/submission_dnk_76_2014.htm
+  - Chunks: 9
+- **DANISH DEFENCE AGREEMENT 2024-2033** (treaty) [curated]
+  - File: `-danish-defence-agreement-2024-2033-.pdf`
+  - Chunks: 290
+- **Delimitation of the Continental Shelf** (2026) [curated]
+  - URL: https://eng.geus.dk/nature-and-climate/sea/delimitation-of-the-continental-shelf
+  - Chunks: 11
+- **Denmark, Greenland and the Faroe Islands:** [curated]
+  - File: `DENMARK (1).pdf`
+  - Chunks: 775
+- **Don’t get Greenland’s role in Arctic security wrong | DIIS** (analysis_report) (2026) [curated]
+  - URL: https://www.diis.dk/en/research/dont-get-greenlands-role-in-arctic-security-wrong
+  - Chunks: 27
+- **Download date: 28. Feb. 2026** [curated]
+  - File: `Chinese_investments_in_Greenland_DIIS_Report_2021_05.pdf`
+  - Chunks: 211
+- **Explainer: The Geopolitical Significance of Greenland | The Belfer Center for Science and International Affairs** (analysis_report) (2026) [curated]
+  - URL: https://www.belfercenter.org/research-analysis/explainer-geopolitical-significance-greenland
+  - Chunks: 41
+- **GREENLAND ARCTIC POLICY DOCUMENTS** (strategy) [curated]
+  - File: `Greenland_Arctic_Policy_Documents.docx`
+  - Chunks: 54
+- **GREENLAND MINERAL** (strategy) [curated]
+  - File: `ENG_Greenland Mineral Resources Strategy 2025-2029.pdf`
+  - Chunks: 354
+- **Greenland - Statsministeriet** (2026) [curated]
+  - URL: https://english.stm.dk/the-prime-ministers-office/the-unity-of-the-realm/greenland/
+  - Chunks: 66
+- **Greenland obviously has its own defense policy | DIIS** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.diis.dk/en/research/greenland-obviously-has-its-own-defense-policy
+  - Chunks: 37
+- **Greenland stakes a Course within Defense and Diplomacy | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/greenland-stakes-course-defense-diplomacy/
+  - Chunks: 41
+- **Greenland with New Arctic Strategy: Defense, Diplomacy and Peace** (official_policy_strategy) (2026) [curated]
+  - URL: https://en.highnorthnews.com/politics/greenland-with-new-arctic-strategy-defense-diplomacy-and-peace/172720
+  - Chunks: 13
+- **Greenland: Caught in the Arctic geopolitical contest** (unknown) (2025) [curated]
+  - URL: https://www.europarl.europa.eu/RegData/etudes/BRIE/2025/769527/EPRS_BRI(2025)769527_EN.pdf
+  - Chunks: 188
+- **Greenland’s Arctic Advantage | The Arctic Institute – Center for Circumpolar Security Studies** (unknown) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/greenlands-arctic-advantage/
+  - Chunks: 17
+- **JANUARY 2026** [curated]
+  - File: `260108_Schwartz_Greenland_Security.pdf`
+  - Chunks: 116
+- **Joint Arctic Command** (2026) [curated]
+  - URL: https://www.forsvaret.dk/en/organisation/joint-arctic-command/
+  - Chunks: 2
+- **Kingdom of Denmark's Chairship, 2025-2027 | Arctic Council** (unknown) (2025) [curated]
+  - URL: https://arctic-council.org/about/kingdom-of-denmarks-chairship-2025-2027/
+  - Chunks: 13
+- **Microsoft Word - 04-806 - Denmark - Defense.docx** (2026) [local]
+  - File: `04-806-Denmark-Defense.done_.pdf`
+  - Chunks: 44
+- **NORDEFCO** (2026) [curated]
+  - URL: https://www.fmn.dk/en/topics/international-cooperation/nordefco/
+  - Chunks: 7
+- **New CMS Report: An Arctic Complex of Military Strategic Problems – University of Copenhagen** (official_policy_strategy) (2026) [curated]
+  - URL: https://cms.polsci.ku.dk/english/cmsnews/new-cms-report-an-arctic-complex-of-military-strategic-problems
+  - Chunks: 3
+- **Occupational Safety and Health in Greenland – a chapter to be written? - Arctic Yearbook** (official_policy_strategy) (2022) [curated]
+  - URL: https://arcticyearbook.com/arctic-yearbook/2022/2022-briefing-notes/489-india-s-first-arctic-policy-document-a-mixed-bag
+  - Chunks: 8
+- **Polar Portal** (2026) [curated]
+  - URL: https://polarportal.dk/en/
+  - Chunks: 3
+- **Search and rescue Greenland** (2026) [curated]
+  - URL: https://www.forsvaret.dk/en/organisation/joint-arctic-command/search-and-rescue-greenland/
+  - Chunks: 2
+- **Statement on Improved Cooperation in Greenland** (news) [curated]
+  - File: `aftaledokumenter-28-oktober-2020.ashx.pdf`
+  - Chunks: 59
+- **THE GREENLAND GOLD RUSH – PROMISE AND PITFALLS OF GREENLAND’S ENERGY AND MINERAL RESOURCES** [curated]
+  - File: `24-greenland-energy-mineral-resources-boersma-foley-pdf-2.pdf`
+  - Chunks: 792
+- **The Arctic** (official_policy_strategy) (2026) [curated]
+  - URL: https://um.dk/um-en/foreign-policy/the-arctic/
+  - Chunks: 3
+- **The Kingdom of Denmark | Arctic Council** (unknown) (2026) [curated]
+  - URL: https://arctic-council.org/about/states/denmark/
+  - Chunks: 25
+- **The development of Greenland’s self-government and independence in the shadow of the unitary state** [curated]
+  - File: `The development of Greenland s self-government and independence in the shadow of the unitary state.pdf`
+  - Chunks: 303
+- **Why would Greenlanders take a deal from Trump that gives them less than they already have? | DIIS** (analysis_report) (2026) [curated]
+  - URL: https://www.diis.dk/en/research/why-would-greenlanders-take-a-deal-from-trump-that-gives-them-less-than-they-already
+  - Chunks: 34
+- **“Nothing about us without us”: What can we learn from Greenland’s new Arctic Strategy 2024-2033? - Arctic Yearbook** (official_policy_strategy) (2024) [curated]
+  - URL: https://arcticyearbook.com/arctic-yearbook/2024/2024-briefing-notes/538-nothing-about-us-without-us-what-can-we-learn-from-greenland-s-new-arctic-strategy-2024-2033
+  - Chunks: 167
+- **• Article • Advances in Polar Science** [curated]
+  - File: `greenland-and-chinese-outbound-investments.pdf`
+  - Chunks: 177
+
+## EU (1 sources)
+
+- **EU Integrated Arctic Policy - Joint Communication 2016** (strategy) [curated]
+  - File: `160427_joint-communication-an-integrated-european-union-policy-for-the-arctic_en.pdf`
+  - Chunks: 190
+
+## Finland (23 sources)
+
+- **Act on the Sami Parliament | 974/1995 | Translations of statutes | Finlex** (statute_regulation) (1995) [curated]
+  - URL: https://www.finlex.fi/en/legislation/translations/1995/eng/974
+  - Chunks: 1
+- **Arctic Challenge in Global Politics - FIIA - Finnish Institute of International Affairs** (2026) [curated]
+  - URL: https://fiia.fi/en/tapahtumat/arctic-challenge-in-global-politics
+  - Chunks: 3
+- **Arctic business forum | Business Lapland** (2026) [curated]
+  - URL: https://www.lapland.fi/business/solution/arctic-business-forum/
+  - Chunks: 6
+- **Bank of Finland's web service** (2026) [curated]
+  - URL: https://www.suomenpankki.fi/en
+  - Chunks: 35
+- **China in the Arctic and the Opportunities and Challenges for Chinese-Finnish Arctic Co-operation** [curated]
+  - File: `8-2019-China_Arctic_andFinland.pdf`
+  - Chunks: 1793
+- **Finland joins NATO on 4 April - Finnish Government** (unknown) (2026) [curated]
+  - URL: https://valtioneuvosto.fi/en/-/finland-joins-nato-on-4-april
+  - Chunks: 8
+- **Finland revised its Arctic policy strategy - Finnish Government** (official_policy_strategy) (2026) [curated]
+  - URL: https://valtioneuvosto.fi/en/-/10616/finland-revised-its-arctic-policy-strategy
+  - Chunks: 12
+- **Finland seeks to secure Arctic footprint in new defense strategy** (official_policy_strategy) (2025) [curated]
+  - URL: https://www.defensenews.com/global/europe/2025/11/26/finland-seeks-to-secure-arctic-footprint-in-new-defense-strategy/
+  - Chunks: 1
+- **Finland's Strategy for Arctic Policy** (strategy) [curated]
+  - File: `VN_2021_55.pdf`
+  - Chunks: 675
+- **Finland's Strategy for the Arctic Region - Ministry of Economic Affairs and Employment** (official_policy_strategy) (2026) [curated]
+  - URL: https://tem.fi/en/finlands-strategy-for-the-arctic-region
+  - Chunks: 22
+- **Finland’s Arctic Foreign and Security Policy : Policy document, Minister for Foreign Affairs, November 2025** (strategy) [curated]
+  - File: `UM_2025_8.pdf`
+  - Chunks: 134
+- **Finland’s membership in NATO - Ministry for Foreign Affairs** [curated]
+  - File: `Finland’s membership in NATO - Ministry for Foreign Affairs.pdf`
+  - Chunks: 8
+- **Government report on finnish foreign and security policy** (strategy) [curated]
+  - File: `VN_2024_35.pdf`
+  - Chunks: 633
+- **Home - Arctia** (2026) [curated]
+  - URL: https://www.arctia.fi/en.html
+  - Chunks: 6
+- **Karolina Sikora, Visiting Postdoctoral researcher, Arctic Centre, Rovaniemi, Finland .** (academic) [curated]
+  - File: `15SP_AY2025_Sikora.pdf`
+  - Chunks: 244
+- **Lassi Heininen is University Lecturer and Adjunct Professor at the University of Lapland, Finland. 2** [curated]
+  - File: `1.Heininen.pdf`
+  - Chunks: 543
+- **Nordic Defence Cooperation - Puolustusvoimat - The Finnish Defence Forces** (2026) [curated]
+  - URL: https://puolustusvoimat.fi/en/international-activities/nordic-defence-cooperation
+  - Chunks: 11
+- **Publication by Juha Jokela on the Finnish approach to External Crisis and Conflict Management - FIIA - Finnish Institute of International Affairs** (news) (2026) [curated]
+  - URL: https://fiia.fi/en/news/publication-by-juha-jokela-on-the-finnish-approach-to-external-crisis-and-conflict-management?keyword=arctic
+  - Chunks: 3
+- **Rights of the Sámi People - Ministry of Justice** (2026) [curated]
+  - URL: https://oikeusministerio.fi/en/rights-of-the-sami-people
+  - Chunks: 37
+- **Security in All Circumstances | The Finnish Border Guard** (2026) [curated]
+  - URL: https://raja.fi/en/frontpage
+  - Chunks: 1
+- **The Sámi Parliament of Finland** (2026) [curated]
+  - URL: https://samediggi.fi/en/
+  - Chunks: 18
+- **Tutkimuksella kestävää kasvua | VTT** (analysis_report) (2026) [curated]
+  - URL: https://www.vttresearch.com/fi
+  - Chunks: 1
+- **https://www.eduskunta.fi/EN/search/Pages/results.aspx?k=arctic** (2026) [curated]
+  - URL: https://www.eduskunta.fi/EN/search/Pages/results.aspx?k=arctic
+  - Chunks: 1
+
+## France (2 sources)
+
+- **Equilibrium in Extremes - France 2030 Polar Strategy** [curated]
+  - File: `equilibrium-in-extremes-snp-version-en.pdf`
+  - Chunks: 743
+- **The Great Challenge of the Arctic - France National Roadmap for the Arctic** [curated]
+  - File: `frna_-_eng_-interne_-_prepa_-_17-06-pm-bd-pdf_cle02695b.pdf`
+  - Chunks: 285
+
+## Germany (1 sources)
+
+- **Germany’s Arctic Policy Guidelines** (strategy) [curated]
+  - File: `arktis-leitlinien-data.pdf`
+  - Chunks: 342
+
+## Iceland (38 sources)
+
+- **1148/139 þál. í heild: stefna Íslands í málefnum norðurslóða | Þingtíðindi | Alþingi** [curated]
+  - File: `1148.html`
+  - Chunks: 38
+- **1273/151 stjórnartillaga: stefna Íslands í málefnum norðurslóða | Þingtíðindi | Alþingi** [curated]
+  - File: `1273.html`
+  - Chunks: 176
+- **A Parliamentary Resolution** [curated]
+  - File: `Iceland_2026_A_Parliamentary_Resolution.pdf`
+  - Chunks: 127
+- **Arctic Biodiversity Assessment (ABA) | CAFF** (analysis_report) (2026) [curated]
+  - URL: https://www.caff.is/work/projects/arctic-biodiversity-assessment/
+  - Chunks: 19
+- **Arctic Marine Shipping Assessment | PAME** (analysis_report) (2026) [curated]
+  - URL: https://pame.is/ourwork/arctic-shipping/previous-shipping-projects/arctic-marine-shipping-assessment/
+  - Chunks: 12
+- **Arctic Policies Database - Arctic Portal** [curated]
+  - File: `arctic-policies-database.html`
+  - Chunks: 143
+- **Arctic Policies | IACN** [curated]
+  - File: `arctic-policies.html`
+  - Chunks: 226
+- **Arctic Research and Studies | The Icelandic Centre for Research** (analysis_report) (2026) [curated]
+  - URL: https://en.rannis.is/funding/research/arctic-studies
+  - Chunks: 1
+- **CBMP Marine Biodiversity Monitoring | CAFF** (2026) [curated]
+  - URL: https://caff.is/work/projects/circumpolar-biodiversity-monitoring-program-cbmp/cbmp-marine-biodiversity-monitoring/
+  - Chunks: 6
+- **Centre for Arctic Studies** (2026) [curated]
+  - URL: https://ams.hi.is/en/centre-for-arctic-studies/
+  - Chunks: 1
+- **Conservation of Arctic Flora and Fauna | CAFF** (2026) [curated]
+  - URL: https://www.caff.is/
+  - Chunks: 2
+- **Continental Shelf - submission to the Commission by Iceland** (unknown) (2026) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/submissions_files/submission_isl_rev2021.htm
+  - Chunks: 10
+- **Government of Iceland | Arctic Affairs** (unknown) (2026) [curated]
+  - URL: https://www.government.is/topics/foreign-affairs/arctic-region/arctic-affairs/
+  - Chunks: 18
+- **Government of Iceland | Arctic Council Foreign Ministers sign the Reykjavik Declaration, adopt the Council’s first Strategic Plan and pass the Chairmanship from Iceland to the Russian Federation** (strategy) [curated]
+  - File: `Arctic-Council-Foreign-Ministers-sign-the-Reykjavik-Declaration-adopt-the-Councils-first-Strategic-P.html`
+  - Chunks: 30
+- **Government of Iceland | Climate Change** (unknown) (2026) [curated]
+  - URL: https://www.government.is/topics/environment-climate-and-nature-protection/climate-change/
+  - Chunks: 13
+- **Government of Iceland | Embassy Article** (official_policy_strategy) (2021) [curated]
+  - URL: https://www.government.is/diplomatic-missions/embassy-article/2021/10/14/Icelands-Policy-on-Matters-Concerning-the-Arctic-Region-Parliamentary-resolution/
+  - Chunks: 3
+- **Government of Iceland | Iceland and NATO** (unknown) (2026) [curated]
+  - URL: https://www.government.is/diplomatic-missions/permanent-delegation-of-iceland-to-nato/iceland-and-nato/
+  - Chunks: 4
+- **Government of Iceland | Joint Statement on Arctic Security and Defence** (news) (2024) [curated]
+  - URL: https://www.government.is/diplomatic-missions/embassy-article/2024/10/18/Joint-Statement-on-Arctic-Security-and-Defence/
+  - Chunks: 2
+- **Government of Iceland | National Security** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.government.is/topics/foreign-affairs/national-security/
+  - Chunks: 49
+- **Government of Iceland | The Arctic Region** [curated]
+  - File: `US_2026_Arctic_Region_US_Geological_Survey.html`
+  - Chunks: 21
+- **Hagsmunir Íslands á norðurslóðum - Tækifæri og áskoranir** [curated]
+  - File: `HAGsmunamat_Skyrsla-LR-.pdf`
+  - Chunks: 673
+- **Home - Íslenski sjávarklasinn** (2026) [curated]
+  - URL: https://sjavarklasinn.is/en/
+  - Chunks: 4
+- **Home page | Landhelgisgæsla Íslands** (2026) [curated]
+  - URL: https://www.lhg.is/en/
+  - Chunks: 5
+- **IACN Newsletter for December 2022 - Arctic Portal** (news) [curated]
+  - File: `2954-iacn-newsletter-for-december-2022.html`
+  - Chunks: 27
+- **ICELAND** (unknown) (2026) [curated]
+  - URL: https://www.un.org/Depts/los/LEGISLATIONANDTREATIES/STATEFILES/ISL.htm
+  - Chunks: 14
+- **Iceland on deck - WWF Arctic** [curated]
+  - File: `iceland-on-deck.html`
+  - Chunks: 31
+- **Iceland | Arctic Council** [curated]
+  - File: `iceland.html`
+  - Chunks: 37
+- **Icelandic Arctic Cooperation Network | Homepage** (2026) [curated]
+  - URL: https://www.arcticiceland.is/
+  - Chunks: 31
+- **Icelandic Arctic Policy under development - Arctic Portal** (strategy) [curated]
+  - File: `319-icelandic-arctic-policy-under-development.html`
+  - Chunks: 39
+- **Icelandic Chairmanship, 2019-2021 | Arctic Council** [curated]
+  - File: `Iceland_2019_Icelandic_Chairmanship_2019-2021_Arctic_Council.html`
+  - Chunks: 56
+- **Iceland’s Policy on** (strategy) [curated]
+  - File: `Arctic_20Policy_WEB.pdf`
+  - Chunks: 186
+- **Integrated Country Strategy - Iceland** (strategy) [curated]
+  - File: `ICS_EUR_Iceland_Public.pdf`
+  - Chunks: 107
+- **June 6 , 2023** [curated]
+  - File: `Iceland_2023_June_6_2023.pdf`
+  - Chunks: 60
+- **Our Work | PAME** (analysis_report) (2026) [curated]
+  - URL: https://pame.is/ourwork/?it=projects/arctic-marine-shipping/arctic-marine-shipping-assessment-amsa/
+  - Chunks: 2
+- **Parliamentary Resolution on a national security policy for Iceland** (strategy) [curated]
+  - File: `Parliamentary resolution on a national security policy 2023.pdf`
+  - Chunks: 17
+- **Protection of the Arctic Marine Environment | PAME** (2026) [curated]
+  - URL: https://pame.is/
+  - Chunks: 9
+- **S U G G E S T E D R E A D I N G S** [curated]
+  - File: `Iceland-and-the-High-North.pdf`
+  - Chunks: 74
+- **Stefansson Arctic Institute** (2026) [curated]
+  - URL: https://www.svs.is/en
+  - Chunks: 21
+
+## India (1 sources)
+
+- **India | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/india/
+  - Chunks: 1
+
+## International (1 sources)
+
+- **Agreement on Enhancing International Arctic Scientific Cooperation** (treaty_text) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/9d1ecc0c-e82a-43b5-9a2f-28225bf183b9
+  - Chunks: 3
+
+## Japan (2 sources)
+
+- **Japan | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/japan/
+  - Chunks: 1
+- **Japan’s Future Priority Areas of Arctic Policy** (official_policy_strategy) (2026) [local]
+  - File: `★WEB公開版（メモ無し）_Japan’s Future Priority Areas of Arctic Policy.pdf`
+  - Chunks: 137
+
+## Norway (157 sources)
+
+- **1 – Introduction and summary - The Norwegian Offshore Directorate** (unknown) (2022) [curated]
+  - URL: https://www.sodir.no/en/whats-new/publications/reports/resource-report/resource-report-2022/1-introduction-and-summary
+  - Chunks: 63
+- **2. Resource accounts - The Norwegian Offshore Directorate** (2017) [curated]
+  - URL: https://www.sodir.no/en/whats-new/publications//reports/resource-report/resource-report-2017/resource-accounts
+  - Chunks: 21
+- **A Unique International Problem’: The Svalbard Treaty, Equal Enjoyment, and Terra Nullius: Lessons of Territorial Temptation from History** (treaty) [curated]
+  - File: `A Unique International Problem__ The Svalbard Treaty Equal Enjoy.pdf`
+  - Chunks: 368
+- **AMAP** (2026) [curated]
+  - URL: https://www.amap.no/publications
+  - Chunks: 5
+- **AMAP Arctic Climate Change Update 2021: Key Trends and Impacts | AMAP** (2021) [curated]
+  - URL: https://www.amap.no/documents/doc/arctic-climate-change-update-2021-key-trends-and-impacts/3594
+  - Chunks: 2
+- **AMAP Assessment 2015: Methane as an Arctic climate forcer | AMAP** (analysis_report) (2015) [curated]
+  - URL: https://www.amap.no/documents/doc/amap-assessment-2015-methane-as-an-arctic-climate-forcer/1285
+  - Chunks: 3
+- **AMAP Assessment 2021: Impacts of Short-lived Climate Forcers on Arctic Climate, Air Quality, and Human Health | AMAP** (analysis_report) (2021) [curated]
+  - URL: https://www.amap.no/documents/doc/amap-assessment-2021-impacts-of-short-lived-climate-forcers-on-arctic-climate-air-quality-and-human-health/3614
+  - Chunks: 3
+- **AMAP projects | Home** (2026) [curated]
+  - URL: https://climate.amap.no/
+  - Chunks: 23
+- **About MOSJ | MOSJ** [curated]
+  - File: `about-mosj.html`
+  - Chunks: 41
+- **About the wind farms on Fosen and the Supreme Court judgment - NIM** [curated]
+  - File: `about-the-wind-farms-on-fosen-and-the-supreme-court-judgment.html`
+  - Chunks: 41
+- **About us - Barents Euro-Arctic Council** (2026) [curated]
+  - URL: https://barents-council.org/about-us
+  - Chunks: 3
+- **Advice on fishing opportunities for Barents Sea capelin in 2026 | Institute of Marine Research** (analysis_report) (2026) [curated]
+  - URL: https://www.hi.no/en/hi/nettrapporter/imr-pinro-en-2025-8
+  - Chunks: 60
+- **Andøya Space - Empowering explorers - Empowering explorers** [curated]
+  - File: `bcab4983c152.html`
+  - Chunks: 9
+- **Andøya Spaceport - KeepTrack** [curated]
+  - File: `andoya-spaceport.html`
+  - Chunks: 71
+- **Announcement of APA 2025 - regjeringen.no** (news) [curated]
+  - File: `Norway_2025_Announcement_of_APA_2025_-_regjeringenno.html`
+  - Chunks: 57
+- **Arctic Access** [curated]
+  - File: `arctic-access.html`
+  - Chunks: 12
+- **Arctic Field Grant (AFG)** [curated]
+  - File: `arctic-field-grant-afg.html`
+  - Chunks: 8
+- **Arctic Monitoring and Assessment Programme | AMAP** (analysis_report) (2026) [curated]
+  - URL: https://www.amap.no/
+  - Chunks: 9
+- **Arctic Review on Law and Politics** (statute_regulation) (2026) [curated]
+  - URL: https://arcticreview.no/index.php/arctic
+  - Chunks: 8
+- **Arctic and Environmental Unit — Sámiráđđi** [curated]
+  - File: `arctic-and-environmental-unit.html`
+  - Chunks: 27
+- **Blue Opportunities** [curated]
+  - File: `Norway_2026_Blue_Opportunities.pdf`
+  - Chunks: 537
+- **Delimitation agreement: A new era in the Barents Sea and the Arctic? | Arctic Forum Foundation** (treaty) [curated]
+  - File: `Norway_2026_Delimitation_agreement_A_new_era_in_the_Barents_Sea_and_the_Arctic_Arctic_Forum.html`
+  - Chunks: 38
+- **EU Yes to Contested Snow Crab Fisheries Near Svalbard** (news) (2026) [curated]
+  - URL: https://en.highnorthnews.com/business/eu-yes-to-contested-snow-crab-fisheries-near-svalbard/183608
+  - Chunks: 12
+- **English translation** [curated]
+  - File: `Norway_2026_English_translation.pdf`
+  - Chunks: 42
+- **Erdem Lamazhapov, PhD Research Fellow, Fridtjof Nansen Institute, Norway** (academic) [curated]
+  - File: `2SP_AY2025_Lamazhapov_Osthagen.pdf`
+  - Chunks: 361
+- **Focus 2024 - Etterretningstjenesten** [curated]
+  - File: `Focus24_contents.html`
+  - Chunks: 34
+- **Focus 2025 - Etterretningstjenesten** [curated]
+  - File: `focus2025_contents.html`
+  - Chunks: 33
+- **Fram Centre in Tromsø, Norway** [curated]
+  - File: `306ace99-679f-4460-b81c-0b4c780db6e9.html`
+  - Chunks: 4
+- **Framsenteret - Nordområde­senter for klima- og miljøforskning** (2026) [curated]
+  - URL: https://framsenteret.no
+  - Chunks: 15
+- **Frontpage | AECO** (2026) [curated]
+  - URL: https://aeco.no/
+  - Chunks: 7
+- **Greenpeace Nordic and Others v. Norway - The Climate Litigation Database** [curated]
+  - File: `greenpeace-nordic-and-others-v-norway_0687.html`
+  - Chunks: 57
+- **Greenpeace Nordic and Others v. Norway – Climate and Human Rights Litigation Database** (2021) [curated]
+  - URL: https://climaterightsdatabase.com/2021/06/15/the-people-vs-arctic-oil/
+  - Chunks: 1
+- **Greenpeace Nordic and Others v. Norway: shedding light on the duties of states regarding new fossil fuel extraction · European Law Blog** (legislation) [curated]
+  - File: `1.html`
+  - Chunks: 72
+- **Greenpeace vs Norway: Two climate decisions that could change Europe - Greenpeace International** [curated]
+  - File: `greenpeace-vs-norway-two-climate-decisions-that-could-change-europe.html`
+  - Chunks: 58
+- **Guidelines | AECO** (2026) [curated]
+  - URL: https://aeco.no/guidelines/
+  - Chunks: 1
+- **Historisk enighet om langtidsplanen for Forsvaret - regjeringen.no** [curated]
+  - File: `Norway_2026_Historisk_enighet_om_langtidsplanen_for_Forsvaret_-_regjeringenno.html`
+  - Chunks: 27
+- **Homepage - Barents Euro-Arctic Council** (2026) [curated]
+  - URL: https://barents-council.org/
+  - Chunks: 3
+- **Indigenous Sámi Win Landmark Case against Wind Power Company** [curated]
+  - File: `indigenous-sami-win-landmark-case-against-wind-power.html`
+  - Chunks: 57
+- **Langtidsplan for forsvars­sektoren - Forsvaret** (strategy) [curated]
+  - File: `Norway_2026_Langtidsplan_for_forsvarssektoren_-_Forsvaret.html`
+  - Chunks: 25
+- **Licences for wind power development on Fosen ruled invalid as the construction violates Sami reindeer herders' right to enjoy their own culture** (unknown) (2021) [curated]
+  - URL: https://www.domstol.no/en/supremecourt/rulings/2021/supreme-court-civil-cases/hr-2021-1975-s
+  - Chunks: 26
+- **Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone** (analysis_report) (2026) [curated]
+  - URL: https://arcticreview.no/index.php/arctic/article/download/1084/2572
+  - Chunks: 367
+- **Managing Uncertainty: The Role of Coast Guards in Maritime Boundary Disputes - Fridtjof Nansens Institutt** (unknown) (2026) [curated]
+  - URL: https://www.fni.no/projects/managing-uncertainty-the-role-of-coast-guards-in-maritime-boundary-disputes
+  - Chunks: 3
+- **Meld. St. 13 (2020–2021) - regjeringen.no** [curated]
+  - File: `Norway_2021_Meld_St_13_20202021_-_regjeringenno.html`
+  - Chunks: 8
+- **Meld. St. 14 (2023–2024) Report to the Storting (white paper)** (strategy) [curated]
+  - File: `Norway_2023_Meld_St_14_20232024_Report_to_the_Storting_white_paper.pdf`
+  - Chunks: 305
+- **Meld. St. 20 (2019–2020) - regjeringen.no** [curated]
+  - File: `Norway_2020_Meld_St_20_20192020_-_regjeringenno.html`
+  - Chunks: 8
+- **Meld. St. 21 (2023–2024) - regjeringen.no** [curated]
+  - File: `Norway_2024_Meld_St_21_20232024_-_regjeringenno.html`
+  - Chunks: 102
+- **Meld. St. 22 (2008-2009) - regjeringen.no** [curated]
+  - File: `Norway_2008_Meld_St_22_2008-2009_-_regjeringenno.html`
+  - Chunks: 8
+- **Meld. St. 22 (2016–2017) - regjeringen.no** [curated]
+  - File: `Norway_2017_Meld_St_22_20162017_-_regjeringenno.html`
+  - Chunks: 8
+- **Meld. St. 25 (2022–2023) - regjeringen.no** [curated]
+  - File: `Norway_2023_Meld_St_25_20222023_-_regjeringenno.html`
+  - Chunks: 16
+- **Meld. St. 26 (2022–2023) - regjeringen.no** [curated]
+  - File: `Norway_2023_Meld_St_26_20222023_-_regjeringenno.html`
+  - Chunks: 8
+- **Meld. St. 26 (2023–2024) - regjeringen.no** [curated]
+  - File: `Norway_2024_Meld_St_26_20232024_-_regjeringenno.html`
+  - Chunks: 17
+- **Meld. St. 29 (2020–2021) - regjeringen.no** [curated]
+  - File: `Norway_2021_Meld_St_29_20202021_-_regjeringenno.html`
+  - Chunks: 9
+- **Meld. St. 32 (2014–2015) - regjeringen.no** [curated]
+  - File: `Norway_2015_Meld_St_32_20142015_-_regjeringenno.html`
+  - Chunks: 9
+- **Meld. St. 32 (2015–2016)** [curated]
+  - File: `Norway_2015_Meld_St_32_20152016.pdf`
+  - Chunks: 2243
+- **Meld. St. 32 (2015–2016) - Kudos** [curated]
+  - File: `meld-st-32-2015-2016-svalbard-2.html`
+  - Chunks: 6
+- **Meld. St. 32 (2015–2016) - regjeringen.no** [curated]
+  - File: `Norway_2016_Meld_St_32_20152016_-_regjeringenno.html`
+  - Chunks: 12
+- **Meld. St. 33 (2012–2013) - regjeringen.no** [curated]
+  - File: `Norway_2013_Meld_St_33_20122013_-_regjeringenno.html`
+  - Chunks: 8
+- **Meld. St. 35 (2023–2024) - regjeringen.no** [curated]
+  - File: `Norway_2024_Meld_St_35_20232024_-_regjeringenno.html`
+  - Chunks: 16
+- **Meld. St. 36 (2016–2017) - regjeringen.no** [curated]
+  - File: `Norway_2017_Meld_St_36_20162017_-_regjeringenno.html`
+  - Chunks: 9
+- **Meld. St. 7 (2011–2012) - regjeringen.no** [curated]
+  - File: `Norway_2012_Meld_St_7_20112012_-_regjeringenno.html`
+  - Chunks: 9
+- **Meld. St. 9 (2024–2025) - regjeringen.no** [curated]
+  - File: `Norway_2025_Meld_St_9_20242025_-_regjeringenno.html`
+  - Chunks: 8
+- **Ministry of Climate and Environment - regjeringen.no** (unknown) (2026) [curated]
+  - URL: https://www.regjeringen.no/en/dep/kld/id668/
+  - Chunks: 4
+- **Ministry of Defence - regjeringen.no** (unknown) (2026) [curated]
+  - URL: https://www.regjeringen.no/en/dep/fd/id380/
+  - Chunks: 5
+- **Ministry of Justice and Public Security - regjeringen.no** (unknown) (2026) [curated]
+  - URL: https://www.regjeringen.no/en/dep/jd/id463/
+  - Chunks: 5
+- **Ministry of Trade, Industry and Fisheries - regjeringen.no** (unknown) (2026) [curated]
+  - URL: https://www.regjeringen.no/en/dep/nfd/id709/
+  - Chunks: 5
+- **NORWEGIAN ARCTIC POLICY** (strategy) [curated]
+  - File: `Norway_Arctic_Policy_All_Links.docx`
+  - Chunks: 78
+- **Nasjonal sikkerhetsstrategi — Europabevegelsen** [curated]
+  - File: `nasjonal-sikkerhetsstrategi.html`
+  - Chunks: 21
+- **Nasjonal transportplan 2014 – 2023Offentlige institusjoner kan bestille fl ere** (strategy) [curated]
+  - File: `Norway_2014_Nasjonal_transportplan_2014_2023Offentlige_institusjoner_kan_bestille_fl_ere.pdf`
+  - Chunks: 257
+- **National Cyber Security Strategy for Norway | 1** (strategy) [curated]
+  - File: `Norway_2026_National_Cyber_Security_Strategy_for_Norway_1.pdf`
+  - Chunks: 166
+- **National Security Strategy** (strategy) [curated]
+  - File: `Norway_2026_National_Security_Strategy.pdf`
+  - Chunks: 302
+- **National Security Strategy - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2026_National_Security_Strategy_-_regjeringenno.html`
+  - Chunks: 9
+- **National Transport Plan 2025-2036 — Summary - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2025_National_Transport_Plan_2025-2036_Summary_-_regjeringenno.html`
+  - Chunks: 11
+- **National Transport Plan 2025–2036 (Meld. St. 14 2023–2024) - Climate Change Laws of the World** (strategy) [curated]
+  - File: `national-transport-plan-2018-2029-meld-st-33-2016-2017_3c4f.html`
+  - Chunks: 17
+- **National threat assessment** (commentary) [curated]
+  - File: `nasjonal-trusselvurdering-2024_engelsk_web_.pdf`
+  - Chunks: 438
+- **New Building Blocks in the North - regjeringen.no** [curated]
+  - File: `Norway_2026_New_Building_Blocks_in_the_North_-_regjeringenno.html`
+  - Chunks: 10
+- **New Norwegian Long Term Plan on Defence: 'A historic plan' - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2026_New_Norwegian_Long_Term_Plan_on_Defence_A_historic_plan_-_regjeringenno.html`
+  - Chunks: 47
+- **Nordic Sami Convention - regjeringen.no** (treaty) [curated]
+  - File: `Norway_2026_Nordic_Sami_Convention_-_regjeringenno.html`
+  - Chunks: 11
+- **Nordområdene. Visjon og virkemidler - en kortversjon - regjeringen.no** [curated]
+  - File: `Norway_2026_Nordomradene_Visjon_og_virkemidler_-_en_kortversjon_-_regjeringenno.html`
+  - Chunks: 10
+- **Nordområdesatsingen - Status oktober 2010 - regjeringen.no** [curated]
+  - File: `Norway_2010_Nordomradesatsingen_-_Status_oktober_2010_-_regjeringenno.html`
+  - Chunks: 16
+- **Nordområdestrategi - mellom geopolitikk og samfunnsutvikling - regjeringen.no** [curated]
+  - File: `Norway_2026_Nordomradestrategi_-_mellom_geopolitikk_og_samfunnsutvikling_-_regjeringenno.html`
+  - Chunks: 10
+- **Norway 2026 httpswwwregjeringennocontentassets034e4c4d49a44684b5fb59568103702e230322 ud ac p** (news) [curated]
+  - File: `Norway_2026_httpswwwregjeringennocontentassets034e4c4d49a44684b5fb59568103702e230322_ud_ac_p.pdf`
+  - Chunks: 187
+- **Norway 2026 httpswwwregjeringennoglobalassetsuploadudvedleggnordomrc3a5denebarentssamarbeide** [curated]
+  - File: `Norway_2026_httpswwwregjeringennoglobalassetsuploadudvedleggnordomrc3a5denebarentssamarbeide.pdf`
+  - Chunks: 65
+- **Norway :: ACGF** (2026) [curated]
+  - URL: https://www.arcticcoastguardforum.com/member-country/norway
+  - Chunks: 4
+- **Norway Pauses Deep-Sea Mining Plans Until 2029 | Polar Journal** (academic) [curated]
+  - File: `norway-pauses-deep-sea-mining-plans-until-2029.html`
+  - Chunks: 27
+- **Norway Signs Supplementary Defense Cooperation Agreement with the US, Allows Unimpeded Access to the US Military in Agreed Facilities and Areas | Diplomacy & Beyond Plus** (treaty) [curated]
+  - File: `norway-signs-supplementary-defense-cooperation-agreement-with-the-us-allows-unimpeded-access-to-the-.html`
+  - Chunks: 22
+- **Norway Wins in Dispute Against Latvian Snow Crab Fishing Company** [curated]
+  - File: `norway-wins-in-dispute-against-latvian-snow-crab-fishing-company.html`
+  - Chunks: 24
+- **Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean   | ASIL** [curated]
+  - File: `norway-and-russia-agree-maritime-boundary-barents-sea-and-arctic-ocean.html`
+  - Chunks: 101
+- **Norway and USA agree on additional agreed facilities and areas under the SDCA - regjeringen.no** [curated]
+  - File: `Norway_2026_Norway_and_USA_agree_on_additional_agreed_facilities_and_areas_under_the_SDCA_-.html`
+  - Chunks: 19
+- **Norway formally opens the Norwegian continental shelf to seabed mining exploration activities: Rowing against the tide? – The NCLOS Blog** [curated]
+  - File: `norway-formally-opens-the-norwegian-continental-shelf-to-seabed-mining-exploration-activities-rowing.html`
+  - Chunks: 261
+- **Norway has exclusive rights to Continental Shelf off Svalbard - Haavind EN** [curated]
+  - File: `norway-has-exclusive-rights-to-continental-shelf-off-svalbard.html`
+  - Chunks: 14
+- **Norway in the High North – Arctic policy for a new reality - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2026_Norway_in_the_High_North_Arctic_policy_for_a_new_reality_-_regjeringenno.html`
+  - Chunks: 38
+- **Norway parliament approves highly controversial deep sea mining | CNN** (academic) [curated]
+  - File: `US_2026_Arctic_Research_Plan_-_IARPC_Collaborations.html`
+  - Chunks: 39
+- **Norway steps up Arctic research as sea ice shrinks** (academic) [curated]
+  - File: `435759.html`
+  - Chunks: 26
+- **Norway to mine part of the Arctic seabed** [curated]
+  - File: `EPRS_ATA(2024)757616_EN.pdf`
+  - Chunks: 44
+- **Norway urges energy giants to ramp up search for Arctic oil and gas** [curated]
+  - File: `norway-urges-energy-giants-to-ramp-up-search-for-arctic-oil-and-gas.html`
+  - Chunks: 39
+- **Norway's Chairship, 2023-2025 | Arctic Council** [curated]
+  - File: `Norway_2025_Norways_Chairship_2023-2025_Arctic_Council.html`
+  - Chunks: 44
+- **Norway's arctic policy - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2026_Norways_arctic_policy_-_regjeringenno.html`
+  - Chunks: 9
+- **Norway: Wind power threatens South Sámi** [curated]
+  - File: `fosen-vind.html`
+  - Chunks: 54
+- **Norway’s Arctic Policy for 2014 and beyond - a Summary - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2014_Norways_Arctic_Policy_for_2014_and_beyond_-_a_Summary_-_regjeringenno.html`
+  - Chunks: 83
+- **Norway’s Arctic Policy: High North, Low Tension? | Springer Nature Link** (strategy) [curated]
+  - File: `978-981-16-9616-9_11.html`
+  - Chunks: 176
+- **Norway’s Arctic Strategy – between geopolitics and social development** (strategy) [curated]
+  - File: `Norway_2026_Norways_Arctic_Strategy_between_geopolitics_and_social_development.pdf`
+  - Chunks: 260
+- **Norway’s strategy for developing a green,** (strategy) [curated]
+  - File: `Norway_2026_Norways_strategy_for_developing_a_green.pdf`
+  - Chunks: 116
+- **Norwegian Armed Forces** (2026) [curated]
+  - URL: https://www.forsvaret.no/en
+  - Chunks: 1
+- **Norwegian National Cyber Security Centre (NCSC) - Nasjonal sikkerhetsmyndighet** (2026) [curated]
+  - URL: https://nsm.no/areas-of-expertise/cyber-security/norwegian-national-cyber-security-centre-ncsc/
+  - Chunks: 9
+- **Norwegian Parliament approves long-term defense funding plan | Advokatfirmaet Thommessen** (strategy) [curated]
+  - File: `norwegian-parliament-approves-long-term-defense-funding-plan.html`
+  - Chunks: 37
+- **Norwegian Space Agency and Isar Aerospace sign contract for satellite launch from Andøya Spaceport - Isar Aerospace** [curated]
+  - File: `norwegian-space-agency-and-isar-aerospace-sign-contract-for-satellite-launch-from-and_C3_B8ya-spacep.html`
+  - Chunks: 32
+- **Norwegian Space Agency – Coordinating Norwegian space activities** (2026) [curated]
+  - URL: https://www.romsenter.no/en
+  - Chunks: 4
+- **Oasis No More? Svalbard and Contested Arctic Strategies – Over the Circle** (2024) [curated]
+  - URL: https://overthecircle.com/2024/07/01/oasis-no-more-svalbard-and-contested-arctic-strategies/
+  - Chunks: 3
+- **On Nordic Sami cooperation - regjeringen.no** [curated]
+  - File: `Norway_2026_On_Nordic_Sami_cooperation_-_regjeringenno.html`
+  - Chunks: 21
+- **Page no longer available – Gard** (2026) [curated]
+  - URL: https://www.gard.no/web/articles?documentId=20651894
+  - Chunks: 1
+- **Panel-based Assessment of Ecosystem Condition of Norwegian Barents Sea Shelf Ecosystems - Appendices | Havforskningsinstituttet** (analysis_report) (2023) [curated]
+  - URL: https://www.hi.no/hi/nettrapporter/rapport-fra-havforskningen-en-2023-15
+  - Chunks: 1767
+- **Pre-announcement for upcoming call for proposals on Sustainable Development of the Arctic | NordForsk** (news) [curated]
+  - File: `pre-announcement-upcoming-call-proposals-sustainable-development-arctic.html`
+  - Chunks: 15
+- **Prop. 14 S (2020–2021) - regjeringen.no** [curated]
+  - File: `Norway_2021_Prop_14_S_20202021_-_regjeringenno.html`
+  - Chunks: 14
+- **Publications - Fridtjof Nansens Institutt** (unknown) (2026) [curated]
+  - URL: https://www.fni.no/publications/
+  - Chunks: 6
+- **Rapport** [curated]
+  - File: `rapport-forprosjekt-samfunnssikkerhet-orland.pdf`
+  - Chunks: 398
+- **Reclaiming Truth – A Sámi Perspective on Norway’s Apology and the Path to Reconciliation** [curated]
+  - File: `reclaiming-truth--a-sami-perspective-on-norways-apology-and-the-path-to-reconciliation.html`
+  - Chunks: 87
+- **Regulations to Act relating to petroleum activities - The Norwegian Offshore Directorate** (statute_regulation) (2026) [curated]
+  - URL: https://www.sodir.no/en/regulations/regulations/petroleum-activities/
+  - Chunks: 553
+- **Resource report 2024 - The Norwegian Offshore Directorate** [curated]
+  - File: `Norway_2024_Resource_report_2024_-_The_Norwegian_Offshore_Directorate.html`
+  - Chunks: 18
+- **Roadmap 2.0 The Green Industrial Initiative** (strategy) [curated]
+  - File: `Norway_2026_Roadmap_20_The_Green_Industrial_Initiative.pdf`
+  - Chunks: 883
+- **SUPPLEMENTARY DEFENSE COOPERATION AGREEMENT** (treaty) [curated]
+  - File: `Norway_2026_SUPPLEMENTARY_DEFENSE_COOPERATION_AGREEMENT.pdf`
+  - Chunks: 161
+- **SVALBARD** [curated]
+  - File: `PC_V11N3_Svalbard.pdf`
+  - Chunks: 155
+- **Sak - stortinget.no** [curated]
+  - File: `Sak.html`
+  - Chunks: 35
+- **Seabed minerals - The Norwegian Offshore Directorate** [curated]
+  - File: `Norway_2026_Seabed_minerals_-_The_Norwegian_Offshore_Directorate.html`
+  - Chunks: 29
+- **St.meld. nr. 30 (2004-2005) - regjeringen.no** [curated]
+  - File: `Norway_2004_Stmeld_nr_30_2004-2005_-_regjeringenno.html`
+  - Chunks: 8
+- **Statement - 12th Ministerial Meeting of the Arctic Council - Sametinget** (news) (2026) [curated]
+  - URL: https://sametinget.no/aktuelt/statement-12th-ministerial-meeting-of-the-arctic-council.15028.aspx
+  - Chunks: 2
+- **Strategi for forskning og høyere utdanning på Svalbard** [local]
+  - File: `strategi-for-forskning-og-hoyere-utdanning-pa-svalbard.pdf`
+  - Chunks: 121
+- **Sustainable Development of the Arctic | NordForsk** [curated]
+  - File: `sustainable-development-arctic.html`
+  - Chunks: 22
+- **THE NORWEGIAN GOVERNMENT’S** [curated]
+  - File: `Norway_2026_THE_NORWEGIAN_GOVERNMENTS.pdf`
+  - Chunks: 811
+- **Tensions in the High North: The Case of Svalbard – NAOC** (2026) [curated]
+  - URL: https://natoassociation.ca/tensions-in-the-high-north-the-case-of-svalbard/
+  - Chunks: 7
+- **The Arctic Council in Transition: Challenges and Perspectives for the new Norwegian Chairship | The Arctic Institute – Center for Circumpolar Security Studies** [curated]
+  - File: `arctic-council-transition-challenges-perspectives-new-norwegian-chairship.html`
+  - Chunks: 178
+- **The Barents Sea and Arctic Ocean Ecosystems | Institute of Marine Research** (analysis_report) (2026) [curated]
+  - URL: https://www.hi.no/en/hi/forskning/research-programmes/the-barents-sea-and-arctic-ocean-ecosystems
+  - Chunks: 29
+- **The Barents cooperation - regjeringen.no** [curated]
+  - File: `Norway_2026_The_Barents_cooperation_-_regjeringenno.html`
+  - Chunks: 39
+- **The Digital Norway of the Future
+ – National Digitalisation Strategy 2024–2030** (strategy) [curated]
+  - File: `Norway_2024_The_Digital_Norway_of_the_Future_National_Digitalisation_Strategy_20242030.pdf`
+  - Chunks: 1072
+- **The Duty to Consult the Sámi in Norwegian Law** (statute_regulation) (2026) [curated]
+  - URL: https://arcticreview.no/index.php/arctic/article/download/2582/4816?inline=1
+  - Chunks: 317
+- **The High North - regjeringen.no** (unknown) (2026) [curated]
+  - URL: https://www.regjeringen.no/en/topics/high-north/id1154/
+  - Chunks: 8
+- **The ILO Convention on the Rights of Indigenous Peoples - regjeringen.no** (treaty_text) (2026) [curated]
+  - URL: https://www.regjeringen.no/en/topics/indigenous-peoples-and-minorities/urfolk/the-ilo-convention-on-the-rights-of-indi/id487963/
+  - Chunks: 2
+- **The Nordic Dimension in the Evolving European Security Structure and the Role of Norway** (2026) [local]
+  - File: `occ022.pdf`
+  - Chunks: 475
+- **The Norwegian D⁭efence Pledge** [curated]
+  - File: `Norway_2026_The_Norwegian_Defence_Pledge.pdf`
+  - Chunks: 82
+- **The Norwegian Government's Arctic Policy - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2026_The_Norwegian_Governments_Arctic_Policy_-_regjeringenno.html`
+  - Chunks: 392
+- **The Norwegian Government's Strategy for the High North - regjeringen.no** (strategy) [curated]
+  - File: `Norway_2026_The_Norwegian_Governments_Strategy_for_the_High_North_-_regjeringenno.html`
+  - Chunks: 9
+- **The Norwegian Intelligence Service’s assessment of current security challenges [REPORT]** (analysis_report) (2026) [curated]
+  - URL: https://defence-industry.eu/the-norwegian-intelligence-services-assessment-of-current-security-challenges-report/
+  - Chunks: 20
+- **The Norwegian Offshore Directorate** (2026) [curated]
+  - URL: https://www.sodir.no/en/
+  - Chunks: 12
+- **The Norwegian Svalbard Policy - Respected or Contested? | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/norwegian-svalbard-policy-respected-contested/
+  - Chunks: 33
+- **The Research Council of Norway - regjeringen.no** (academic) [curated]
+  - File: `Norway_2026_The_Research_Council_of_Norway_-_regjeringenno.html`
+  - Chunks: 13
+- **The Russian Northern Fleet and the (Re)militarisation of the Arctic
+ | Arctic Review on Law and Politics** (statute_regulation) (2026) [curated]
+  - URL: https://arcticreview.no/index.php/arctic/article/view/3338/6318
+  - Chunks: 3
+- **The Sami people - regjeringen.no** [curated]
+  - File: `Norway_2026_The_Sami_people_-_regjeringenno.html`
+  - Chunks: 17
+- **The Snow Crab Dispute in Svalbard | ASIL** [curated]
+  - File: `snow-crab-dispute-svalbard.html`
+  - Chunks: 64
+- **The Svalbard Treaty** (treaty) [curated]
+  - File: `The_Svalbard_Treaty_9ssFy.pdf`
+  - Chunks: 142
+- **The Svalbard Treaty - The Faculty of Law** (treaty_text) (2026) [curated]
+  - URL: https://www.jus.uio.no/english/services/library/treaties/01/1-11/svalbard-treaty.html
+  - Chunks: 70
+- **The Svalbard Treaty does not give a Latvian shipping company the right to catch snow crab on the continental shelf outside Svalbard** (treaty_text) (2023) [curated]
+  - URL: https://www.domstol.no/en/supremecourt/rulings/2023/supreme-court-civil-cases/HR-2023-491-P
+  - Chunks: 27
+- **The gas bank in the Barents Sea - The Norwegian Offshore Directorate** [curated]
+  - File: `Norway_2023_The_gas_bank_in_the_Barents_Sea_-_The_Norwegian_Offshore_Directorate.html`
+  - Chunks: 75
+- **Threat assessment: Focus - Etterretningstjenesten** (commentary) [curated]
+  - File: `focus.html`
+  - Chunks: 15
+- **Victory for the Norwegian State in the Case of Snow Crab Fishing off Svalbard** [curated]
+  - File: `victory-norwegian-state-case-snow-crab-fishing-svalbard.html`
+  - Chunks: 46
+- **background** [curated]
+  - File: `background.html`
+  - Chunks: 25
+- **https://www.regjeringen.no/contentassets/034e4c4d49a44684b5fb59568103702e/230322_ud_ac_programbrosjyre_en_web.pdf** (news) (2026) [curated]
+  - URL: https://www.regjeringen.no/contentassets/034e4c4d49a44684b5fb59568103702e/230322_ud_ac_programbrosjyre_en_web.pdf
+  - Chunks: 70
+- **https://www.regjeringen.no/globalassets/upload/ud/vedlegg/nordomrc3a5dene/barentssamarbeidet/barentssummitdeclaration2013.pdf** (treaty_text) (2026) [curated]
+  - URL: https://www.regjeringen.no/globalassets/upload/ud/vedlegg/nordomrc3a5dene/barentssamarbeidet/barentssummitdeclaration2013.pdf
+  - Chunks: 38
+- **© 2024 Björn Gunnarsson. This is an Open Access article distributed under the terms of the Creative Commons CC-BY** (analysis_report) (2024) [curated]
+  - URL: https://arcticreview.no/index.php/arctic/article/download/6409/10091/67798
+  - Chunks: 177
+
+## Russia (115 sources)
+
+- **"Foundations of the Russian Federation State Policy in the Arctic for t" by Russia Maritime Studies Institute, Anna Davis et al.** (analysis_report) (2026) [curated]
+  - URL: https://digital-commons.usnwc.edu/rmsi_research/5/
+  - Chunks: 7
+- **"Strategy for the Development of Maritime Activities of the Russian Fed" by Russia Maritime Studies Institute, Anna Davis et al.** (analysis_report) (2026) [curated]
+  - URL: https://digital-commons.usnwc.edu/rmsi_research/6/
+  - Chunks: 10
+- **"The Fundamentals of the State Policy of the Russian Federation in the " by Russia Maritime Studies Institute and Anna Davis** (analysis_report) (2026) [curated]
+  - URL: https://digital-commons.usnwc.edu/rmsi_research/2/
+  - Chunks: 8
+- **1 Admi nistration of Donald J. Trump, 2025** [curated]
+  - File: `DCPD-202500120.pdf`
+  - Chunks: 50
+- **2022 Russian Maritime Doctrine: Implications for NATO & the Future of Great Power Competition in the Arctic | The Arctic Institute – Center for Circumpolar Security Studies** (strategy) [curated]
+  - File: `2022-russian-maritime-doctrine-implications-nato-future-great-power-competition-arctic.html`
+  - Chunks: 184
+- **2022-06-06-militarization-russian-polar-politics-boulegue** [curated]
+  - File: `2022-06-06-militarization-russian-polar-politics-boulegue_0.pdf`
+  - Chunks: 471
+- **59746 Federal Register / Vol. 79, No. 192 / Friday, October 3, 2014 / Notices** [curated]
+  - File: `2014-23517.pdf`
+  - Chunks: 133
+- **A MORE CONTESTED WORLDa** [curated]
+  - File: `GlobalTrends_2040.pdf`
+  - Chunks: 1248
+- **A Strategic Triangle in the Arctic? Implications of China–Russia–United States Power Dynamics for Regional Security** (official_policy_strategy) (2026) [local]
+  - File: `sipriinsight2103_arctic_triangle_0.pdf`
+  - Chunks: 294
+- **ABS Advisory on Navigating the Northern Sea Route** (analysis_report) (2026) [curated]
+  - URL: https://ww2.eagle.org/content/dam/eagle/advisories-and-debriefs/ABS_NSR_Advisory.pdf
+  - Chunks: 300
+- **APPROVED FOR PUBLIC RELEASE** (news) [curated]
+  - File: `Chapter-15-Russian-Activities-in-the-Arctic.pdf`
+  - Chunks: 165
+- **ATA 2024 Unclassified Report** [curated]
+  - File: `ATA-2024-Unclassified-Report.pdf`
+  - Chunks: 546
+- **ATA 2025 Unclassified Report** [curated]
+  - File: `ATA-2025-Unclassified-Report.pdf`
+  - Chunks: 532
+- **Amendments made to Strategy for Developing Arctic Zone of Russia and Ensuring National Security until 2035 • President of Russia** (official_policy_strategy) (2026) [curated]
+  - URL: http://en.kremlin.ru/acts/news/70593
+  - Chunks: 2
+- **Arctic Council nations to resume limited cooperation — without Russia - ArcticToday** (unknown) (2026) [curated]
+  - URL: https://www.arctictoday.com/arctic-council-nations-to-resume-limited-cooperation-without-russia/
+  - Chunks: 28
+- **Articulating Smart Power: The Strategic Information Environment of the Northern Sea Route** (strategy) [curated]
+  - File: `EURO - LACKENBAUER - DISCLAIMER.pdf`
+  - Chunks: 287
+- **Canada and Russia are the geographical giants, spanning most of** [curated]
+  - File: `Breaking_the_Ice_Curtain.pdf`
+  - Chunks: 868
+- **Canada extends continental shelf claim, increasing overlaps with Russia in Arctic** [curated]
+  - File: `118511.html`
+  - Chunks: 24
+- **Central Arctic Ocean Fisheries Agreement - WWF Arctic** (treaty) [curated]
+  - File: `central-arctic-ocean-fisheries-agreement.html`
+  - Chunks: 37
+- **Changes to Basic Principles of State Policy in the Arctic until 2035 • President of Russia** (official_policy_strategy) (2026) [curated]
+  - URL: http://en.kremlin.ru/acts/news/70570
+  - Chunks: 2
+- **Changes to Basic Principles of State Policy in the Arctic until 2035 • President of Russia** (strategy) [curated]
+  - File: `Russia_2026_Changes_to_Basic_Principles_of_State_Policy_in_the_Arctic_until_2035_President_o.html`
+  - Chunks: 6
+- **Chart: NATO’s and Russia’s Militarization of the Arctic | Statista** [curated]
+  - File: `military-bases-in-the-arctic-belonging-to-nato-and-russia.html`
+  - Chunks: 50
+- **China's Economic Influence in the Arctic Region: The Nordic and Russian cases** [curated]
+  - File: `FOI-R--5326--SE.pdf`
+  - Chunks: 1118
+- **China-Russia Relations in the Arctic: What Are the Northern Limits of Their Partnership?** [curated]
+  - File: `RAND_PEA2823-1.pdf`
+  - Chunks: 219
+- **Conceptualising the Arctic as a Zone of Conflict** [curated]
+  - File: `conceptualising-the-arctic-as-a-zone-of-conflict.html`
+  - Chunks: 370
+- **Continental Shelf - submission to the Commission by the Russian Federation** (unknown) (2026) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/submissions_files/submission_rus_rev2.htm
+  - Chunks: 11
+- **Definition and legal status of the Northern Sea Route (For reference) - The Ministry of Foreign Affairs of the Russian Federation** (official_policy_strategy) (2026) [curated]
+  - URL: https://mid.ru/en/foreign_policy/aktual_nyye_voprosy_mezhdunarodnogo_prava_pozitsiya_rossii/2048391/
+  - Chunks: 16
+- **FOUNDATIONS** [curated]
+  - File: `GOVPUB-D208_200-PURL-gpo145188.pdf`
+  - Chunks: 78
+- **February 6, 2023** [curated]
+  - File: `ATA-2023-Unclassified-Report.pdf`
+  - Chunks: 500
+- **Federal Law No. 187-FZ of 1995 on the continental shelf of the Russian Federation.** (legislation) [curated]
+  - File: `federal-law-no-187-fz-of-1995-on-the-continental-shelf-of-the-russian-federation-lex-faoc021902.html`
+  - Chunks: 44
+- **Federal Law of 31 July 1998 N 155 -FZ** (legislation) [curated]
+  - File: `1998Law_Amendments_ENG_RUS_FINAL180d.pdf`
+  - Chunks: 99
+- **Fishing in the Central Arctic Ocean must wait - WWF Arctic** [curated]
+  - File: `fishing-in-the-central-arctic-ocean-must-wait.html`
+  - Chunks: 19
+- **Foreign Minister Sergey Lavrov’s remarks at the 45th meeting of the Foreign Ministry’s Council of Heads of Constituent Entities of the Russian Federation on the Arctic dimension of region-to-region ti** (official_policy_strategy) (2026) [curated]
+  - URL: https://mid.ru/en/foreign_policy/rso/2066032/
+  - Chunks: 34
+- **From Russia to Norway: Three scenarios for the Arctic Council’s future after the chairmanship handover | European Leadership Network** (analysis_report) (2026) [curated]
+  - URL: https://europeanleadershipnetwork.org/commentary/from-russia-to-norway-three-scenarios-for-the-arctic-councils-future-after-the-chairmanship-handover/
+  - Chunks: 6
+- **How and Why the Arctic Council Survived Russia’s Invasion of Ukraine - Blog - Jordan Russia Center** [curated]
+  - File: `how-and-why-the-arctic-council-survived-russias-invasion-of-ukraine.html`
+  - Chunks: 55
+- **In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/fog-war-russia-raises-stakes-russian-arctic-straits/
+  - Chunks: 28
+- **MARITIME DOCTRINE** (analysis_report) (2026) [curated]
+  - URL: https://usnwc.edu/_images/portals/0/NWCDepartments/Russia-Maritime-Studies-Institute/20220731_ENG_RUS_Maritime_Doctrine_FINALtxt7e1e.pdf
+  - Chunks: 142
+- **Maintaining Arctic Cooperation with Russia: Planning for Regional Change in the Far North** [curated]
+  - File: `RAND_RR1731.pdf`
+  - Chunks: 706
+- **Microsoft Word - NIUShort_07212020_DNI202201735.docx** [curated]
+  - File: `NIUShort_07212020_DNI202201735_IceRusha.pdf`
+  - Chunks: 85
+- **Microsoft Word - Stimson - The Northern Sea Route - The Myth of Sino-Russian Cooperation** [curated]
+  - File: `Stimson - The Northern Sea Route - The Myth of Sino-Russian Cooperation.pdf`
+  - Chunks: 199
+- **More Political Theatrics as Russia wants to Denunciate UNCLOS in the Arctic – Leave the Performances for the Bolshoi | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/more-political-theatrics-russia-wants-denunciate-unclos-arctic-leave-performances-bolshoi/
+  - Chunks: 33
+- **New Draft Law on the Russian Arctic Straits – Putin’ Money Where the Mouth is? – The NCLOS Blog** (legislation) [curated]
+  - File: `new-draft-law-on-the-russian-arctic-straits-putin-money-where-the-mouth-is.html`
+  - Chunks: 131
+- **No. 17 | The Arctic Component of Russia’s New Maritime Doctrine | Wilson Center** (strategy) [curated]
+  - File: `no-17-arctic-component-russias-new-maritime-doctrine.html`
+  - Chunks: 47
+- **Northern Sea Route. RIAC reader** [curated]
+  - File: `northernsearoute.html`
+  - Chunks: 489
+- **Not official** (unknown) (2026) [curated]
+  - URL: https://nsr.rosatom.ru/upload/iblock/423/Rules_of_navigation_in_the_water_area_of_the_Northern_Sea_Route.pdf
+  - Chunks: 75
+- **Programme of The Russian Federation's 2021 to 2023 Chairmanship of the Arctic Council** [curated]
+  - File: `2645.html`
+  - Chunks: 3
+- **Recommendations on the Russian Federation’s Proposed Outer Continental Shelf in the Arctic Area – EJIL: Talk!** [curated]
+  - File: `recommendations-on-the-russian-federations-proposed-outer-continental-shelf-in-the-arctic-area.html`
+  - Chunks: 120
+- **Rosatom State Atomiс Energy Corporation ROSATOM global leader in nuclear technologies nuclear energy** (unknown) (2026) [curated]
+  - URL: https://rosatom.ru/en/rosatom-group/the-nuclear-icebreaker-fleet/
+  - Chunks: 1
+- **Rules of navigation in the water area of the Northern Sea Route** (unknown) (2026) [curated]
+  - URL: http://www.nsra.ru/en/ofitsialnaya_informatsiya/pravila_plavaniya.html
+  - Chunks: 1
+- **Russia Amends Arctic Policy Prioritizing ‘National Interest’ and Removing Cooperation Within Arctic Council** (strategy) [curated]
+  - File: `russia-amends-arctic-policy-prioritizing-national-interest-and-removing-cooperation-within-arctic.html`
+  - Chunks: 24
+- **Russia Halts Annual Payments to Arctic Council - The Moscow Times** [curated]
+  - File: `russia-halts-annual-payments-to-arctic-council-a84074.html`
+  - Chunks: 24
+- **Russia in the Arctic - Stiftung Wissenschaft und Politik** (analysis_report) (2026) [curated]
+  - URL: https://www.swp-berlin.org/10.18449/2022RP03/
+  - Chunks: 715
+- **Russia in the Arctic. Development Plans, Military Potential, and Conflict Prevention** [curated]
+  - File: `2022RP03_Russia_Arctic.pdf`
+  - Chunks: 534
+- **Russia in the High North: Russian Strategy and Escalation Risks in the High North After the Russia-Ukraine War** (strategy) [curated]
+  - File: `RAND_RRA3446-1.pdf`
+  - Chunks: 814
+- **Russia to Earn $160bn in Taxes From Northern Sea Route by 2035, Arctic Region Accounts for 7.5 Percent of GDP** (news) (2026) [curated]
+  - URL: https://en.highnorthnews.com/business/russia-to-earn-160bn-in-taxes-from-northern-sea-route-by-2035-arctic-region-accounts-for-75-percent-of-gdp/153741
+  - Chunks: 19
+- **Russia's Arctic Military Posture in the Context of the War against Ukraine | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/russias-arctic-military-posture-context-war-against-ukraine/
+  - Chunks: 82
+- **Russia's Claim in the Arctic and the Vexing Issue of Ridges in UNCLOS | ASIL** (analysis_report) (2026) [curated]
+  - URL: https://www.asil.org/insights/volume/11/issue/27/russias-claim-arctic-and-vexing-issue-ridges-unclos
+  - Chunks: 75
+- **Russia's ambitions in the Arctic towards 2035** [curated]
+  - File: `FOI Memo 7624.pdf`
+  - Chunks: 160
+- **Russia's changing Arctic policy** (strategy) [curated]
+  - File: `russias-changing-arctic-policy-from-economic-ambitions-to-military-dominance.html`
+  - Chunks: 99
+- **Russia's war on Ukraine: Implications for the Arctic** [curated]
+  - File: `EPRS_BRI_2024_754604_EN.pdf`
+  - Chunks: 228
+- **Russian Arctic Strategy And NATO Enlargement: Perceived Challenges And Possible Responses - The Defence Horizon Journal** (strategy) [curated]
+  - File: `russia-arctic-strategy-nato-challenges.html`
+  - Chunks: 196
+- **Russian Chairmanship | Arctic Council** [curated]
+  - File: `russian-chairmanship-2.html`
+  - Chunks: 58
+- **Russian Federation Naval Doctrine approved • President of Russia** (strategy) [curated]
+  - File: `Russia_2026_Russian_Federation_Naval_Doctrine_approved_President_of_Russia.html`
+  - Chunks: 5
+- **Russian Harmful Foreign Activities Sanctions | Office of Foreign Assets Control** [curated]
+  - File: `US_2026_Russian_Harmful_Foreign_Activities_Sanctions_Office_of_Foreign_Assets_Control.html`
+  - Chunks: 36
+- **Russian Military Doctrine** (strategy) [curated]
+  - File: `doctrine.htm.html`
+  - Chunks: 54
+- **Russian Military Policy and its Strategic Objectives towards the Arctic - The Defence Horizon Journal** (strategy) [curated]
+  - File: `russia-arctic-military-policy-strategic-objectives.html`
+  - Chunks: 294
+- **Russian Strategy of the Development of the Arctic Zone and the Provision of National Security until 2020 - Arctic Yearbook** (strategy) [curated]
+  - File: `58-russian-strategy-of-the-development-of-the-arctic-zone-and-the-provision-of-national-security-unt.html`
+  - Chunks: 33
+- **Russian Views of the International Order** [curated]
+  - File: `RAND_RR1826.pdf`
+  - Chunks: 814
+- **Russian government to allocate $29.7 bln for Northern Sea Route development by 2035 -  Business & Economy - TASS** (news) [curated]
+  - File: `1489135.html`
+  - Chunks: 12
+- **Russia’s Arctic Policy Poses a Growing Nuclear Threat | Carnegie Endowment for International Peace** (analysis_report) (2024) [curated]
+  - URL: https://carnegieendowment.org/russia-eurasia/politika/2024/10/russia-arctic-nuclear-threat
+  - Chunks: 7
+- **Russia’s Arctic Strategy through 2035 - Stiftung Wissenschaft und Politik** (strategy) [curated]
+  - File: `2020C57.html`
+  - Chunks: 77
+- **Russia’s Arctic Strategy through 2035. Grand Plans and Pragmatic Constraints** (strategy) [curated]
+  - File: `2020C57_RussiaArcticStrategy.pdf`
+  - Chunks: 67
+- **Russia’s Arctic Strategy: Aimed at Conflict or Cooperation? (Part I) | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/russias-arctic-strategy-aimed-conflict-cooperation-part-one/
+  - Chunks: 129
+- **Russia’s Arctic Strategy: Military and Security (Part II) | The Arctic Institute – Center for Circumpolar Security Studies** (strategy) [curated]
+  - File: `russias-arctic-military-and-security-part-two.html`
+  - Chunks: 169
+- **Russia’s Arctic ‘Yamal LNG’ Gas Plant Saw a Record 287 Cargo Loadings in 2024** (news) (2024) [curated]
+  - URL: https://en.highnorthnews.com/business/russias-arctic-yamal-lng-gas-plant-saw-a-record-287-cargo-loadings-in-2024/158575
+  - Chunks: 12
+- **Russia’s Military Posture in the Arctic | Chatham House – International Affairs Think Tank** [curated]
+  - File: `Russia’s Military Posture in the Arctic _ Chatham House – International Affairs Think Tank.pdf`
+  - Chunks: 63
+- **Russia’s Military Posture in the Arctic: Managing Hard Power in a ‘Low Tension’ Environment | Russia Matters** [curated]
+  - File: `Russia’s Military Posture in the Arctic_ Managing Hard Power in a ‘Low Tension’ Environment _ Russia Matters.pdf`
+  - Chunks: 15
+- **Russia’s new Arctic policy document signals continuity rather than change | SIPRI** (strategy) [curated]
+  - File: `russias-new-arctic-policy-document-signals-continuity-rather-change.html`
+  - Chunks: 46
+- **STRATEGY** (strategy) [curated]
+  - File: `16MAR23_20201026_ENG_RUS_Arctic-Strategy2035_FINAL_16MAR238f95.pdf`
+  - Chunks: 183
+- **Sino-Russian** (official_policy_strategy) [local]
+  - File: `sino-russian-cooperation-in-the-arctic_implications-for-nordic-countries-and-recommended-policy-responses.pdf`
+  - Chunks: 210
+- **Strategy for Developing the Russian Arctic Zone and Ensuring National Security until 2035 approved • President of Russia** (official_policy_strategy) (2026) [curated]
+  - URL: http://en.kremlin.ru/acts/news/64274
+  - Chunks: 2
+- **Strategy for Developing the Russian Arctic Zone and Ensuring National Security until 2035 approved • President of Russia** (strategy) [curated]
+  - File: `Russia_2026_Strategy_for_Developing_the_Russian_Arctic_Zone_and_Ensuring_National_Security_u.html`
+  - Chunks: 6
+- **Strategy on ice: Has Russia already won the scramble for the Arctic? – European Council on Foreign Relations** (analysis_report) (2026) [curated]
+  - URL: https://ecfr.eu/article/commentary_strategy_on_ice_has_russia_already_won_the_scramble_for_the_arct/
+  - Chunks: 2
+- **THE ICE CURTAIN: RUSSIA’S ARCTIC MILITARY PRESENCE** [curated]
+  - File: `THE ICE CURTAIN_ RUSSIA’S ARCTIC MILITARY PRESENCE.pdf`
+  - Chunks: 239
+- **THE MILITARY DOCTRINE OF THE RUSSIAN FEDERATION** (strategy) [curated]
+  - File: `mildoc_rf_2014_eng.pdf`
+  - Chunks: 74
+- **The 2022 Maritime Doctrine of the Russian Federation: Mobilization, Maritime Law, and Socio-Economic Warfare | Center for International Maritime Security** (legislation) [curated]
+  - File: `the-2022-maritime-doctrine-of-the-russian-federation-mobilization-maritime-law-and-socio-economic-wa.html`
+  - Chunks: 90
+- **The Arctic as a resource base - Bellona.org** [curated]
+  - File: `2024-03-the-arctic-as-a-resource-base.html`
+  - Chunks: 110
+- **The Arctic in the 2023 Russian Foreign Policy Concept | The Arctic Institute – Center for Circumpolar Security Studies** (strategy) [curated]
+  - File: `arctic-2023-russian-foreign-policy-concept.html`
+  - Chunks: 59
+- **The Concept of the Foreign Policy of the Russian Federation - The Ministry of Foreign Affairs of the Russian Federation** (official_policy_strategy) (2026) [curated]
+  - URL: https://mid.ru/en/foreign_policy/fundamental_documents/1860586/
+  - Chunks: 172
+- **The Federal Law of  Shipping on the Water Area of the Northern Sea Route** (legislation) [curated]
+  - File: `zakon_o_smp.html`
+  - Chunks: 24
+- **The Federal Law of Shipping on the Water Area of the Northern Sea Route** (statute_regulation) (2026) [curated]
+  - URL: http://www.nsra.ru/en/ofitsialnaya_informatsiya/zakon_o_smp.html
+  - Chunks: 23
+- **The Future of the Northern Sea Route - A “Golden Waterway” or a Niche Trade Route | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/future-northern-sea-route-golden-waterway-niche/
+  - Chunks: 145
+- **The New Geopolitics of the Arctic: Russia's and China's Evolving Role in the Region** [curated]
+  - File: `RAND_CT500.pdf`
+  - Chunks: 91
+- **The Polar Silk Road: balancing development and environmental sustainability in the China–Russia Arctic cooperation** [local]
+  - File: `s44312-025-00056-3.pdf`
+  - Chunks: 295
+- **The President approved the National Security Strategy • President of Russia** (official_policy_strategy) (2026) [curated]
+  - URL: http://en.kremlin.ru/events/president/news/66098
+  - Chunks: 2
+- **The Programme of Russia’s Chairmanship in the Arctic Council Presented to SPIEF Participants | Arctic Council** [curated]
+  - File: `the-programme-of-russias-chairmanship-in-the-arctic-council-presented-to-spief-participants.html`
+  - Chunks: 44
+- **The bear beneath the ice: Russia’s ambitions in the Arctic – European Council on Foreign Relations** [curated]
+  - File: `the-bear-beneath-the-ice-russias-ambitions-in-the-arctic.html`
+  - Chunks: 388
+- **The President signed Executive Order On National Goals and Strategic Objectives of the Russian Federation through to 2024 • President of Russia** (legislation) [curated]
+  - File: `57425.html`
+  - Chunks: 10
+- **Towards a balanced view of Arctic shipping: estimating economic impacts of emissions from increased traffic on the Northern Sea Route | Climatic Change | Springer Nature Link** (unknown) (1980) [curated]
+  - URL: https://link.springer.com/article/10.1007/s10584-017-1980-6
+  - Chunks: 215
+- **Vladimir Putin approved basic principles of state policy in the Arctic • President of Russia** (strategy) [curated]
+  - File: `Russia_2026_Vladimir_Putin_approved_basic_principles_of_state_policy_in_the_Arctic_President.html`
+  - Chunks: 6
+- **pdf** [curated]
+  - File: `pdf.pdf`
+  - Chunks: 341
+- **Государственная программа «Социально-экономическое развитие Арктической зоны Российской Федерации» - Правительство России** [curated]
+  - File: `events.html`
+  - Chunks: 30
+- **Документы
+    -
+Правительство России** [curated]
+  - File: `46171.html`
+  - Chunks: 36
+- **Правительство России** [curated]
+  - File: `18359.html`
+  - Chunks: 17
+- **Указ Президента Российской Федерации от 02.07.2021 г. № 400 • Президент России** [curated]
+  - File: `47046.html`
+  - Chunks: 76
+- **Указ Президента Российской Федерации от 05.03.2020 г. № 164** [curated]
+  - File: `print.html`
+  - Chunks: 62
+- **Указ Президента Российской Федерации от 20.07.2017 г. № 327 • Президент России** [curated]
+  - File: `42117.html`
+  - Chunks: 61
+- **Указ Президента Российской Федерации от 21.02.2023 г. № 112 • Президент России** [curated]
+  - File: `48947.html`
+  - Chunks: 14
+- **Указ Президента Российской Федерации от 26.10.2020 г. № 645 • Президент России** [curated]
+  - File: `45972.html`
+  - Chunks: 39
+- **Указ об утверждении Концепции внешней политики Российской Федерации • Президент России** [curated]
+  - File: `70811.html`
+  - Chunks: 202
+- **ФГБУ Главсевморпуть** (unknown) (2026) [curated]
+  - URL: https://nsr.rosatom.ru/en/
+  - Chunks: 1
+- **Федеральный закон от 05.12.2022 г. № 510-ФЗ • Президент России** [curated]
+  - File: `48595.html`
+  - Chunks: 23
+- **Федеральный закон от 13.07.2020 № 193-ФЗ ∙ Официальное опубликование правовых актов** [curated]
+  - File: `0001202007130047.html`
+  - Chunks: 2
+- **���� ���������� �� �� 05.03.2020 N 164 "�� ������� ��������������� �������� ���������� ��������� � ������� �� ������ �� 2035 ����" (� ����������� � ������������) | ������** [curated]
+  - File: `73706526.html`
+  - Chunks: 15
+- **���� ���������� �� �� 26.10.2020 N 645 "� ��������� �������� ����������� ���� ���������� ��������� � ����������� ������������ ������������ �� ������ �� 2035 ����" (� ����������� � ������������) | ������** [curated]
+  - File: `74810556.html`
+  - Chunks: 35
+
+## South Korea (2 sources)
+
+- **Arctic Policy of the Republic of Korea** (strategy) [curated]
+  - File: `Arctic_Policy_of_the_Republic_of_Korea (1).pdf`
+  - Chunks: 23
+- **South Korea | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/south-korea/
+  - Chunks: 1
+
+## Sweden (91 sources)
+
+- **A Discourse Analysis on the Swedish Non-Ratification of the Indigenous and Tribal Peoples Convention - A Critical Postcolonial Perspective | Lund University** (treaty) [curated]
+  - File: `8907701.html`
+  - Chunks: 12
+- **A Sámi Community Wins Case against the Swedish State in the Supreme Court** [curated]
+  - File: `4031.html`
+  - Chunks: 44
+- **A Truth Commission in Sweden? - The Raoul Wallenberg Institute of Human Rights and Humanitarian Law** (legislation) [curated]
+  - File: `a-truth-commission-in-sweden.html`
+  - Chunks: 56
+- **About the Commission - Sanningskommissionen samer** [curated]
+  - File: `about-the-commision.html`
+  - Chunks: 15
+- **Arctic Council – protecting the Arctic environment** [curated]
+  - File: `Sweden_2026_Arctic_Council_protecting_the_Arctic_environment.html`
+  - Chunks: 19
+- **Arctic Sami people assert territorial control - Freedom Socialist Party** [curated]
+  - File: `arctic-sami-people-assert-territorial-control.html`
+  - Chunks: 54
+- **Arctic policy of Sweden** (strategy) [curated]
+  - File: `arctic_policy_of_sweden.html`
+  - Chunks: 231
+- **Blog post: "The hidden cost of the energy transition in the Arctic: the impacts of wind power development on Sámi rights"** [curated]
+  - File: `blog-post-the-hidden-cost-of-the-energy-transition-in-the-arctic-the-impacts-of-wind-power-developme.html`
+  - Chunks: 53
+- **Christopher Weidacher Hsiung is a Researcher, Swedish Defen ce Research Agency (FOI) . The author is** (academic) [curated]
+  - File: `11_AY2021_Sorensen_Hsiung.pdf`
+  - Chunks: 357
+- **Civil Rights Defenders Criticises the Swedish Government's Statements in the Girjas Case** (news) [curated]
+  - File: `civil-rights-defenders-criticises-statements-made-by-the-swedish-government-in-the-girjas-case.html`
+  - Chunks: 25
+- **Committee on the Elimination of Racial Discrimination Commemorates the Sixtieth Anniversary of the International Convention on the Elimination of All Forms of Racial Discrimination | The United Nations Office at Geneva** (treaty) [curated]
+  - File: `le-cerd-celebre-le-soixantieme-anniversaire-de-la-convention.html`
+  - Chunks: 375
+- **Efforts to strengthen Sweden’s security - Government.se** (2026) [local]
+  - File: `Efforts to strengthen Sweden’s security - Government.se.pdf`
+  - Chunks: 48
+- **Europe’s Green Transition Paradox: Rare Earths vs. Sami Rights in Sweden’s Kiruna – MINEX Europe 2025** [curated]
+  - File: `europes-green-transition-paradox-rare-earths-vs-sami-rights-in-swedens-kiruna.html`
+  - Chunks: 42
+- **Finland Withdraws From the Barents Euro-Arctic Council** [curated]
+  - File: `156165.html`
+  - Chunks: 31
+- **From Partner to Ally: Sweden’s First Year in NATO | Wilson Center** [curated]
+  - File: `partner-ally-swedens-first-year-nato.html`
+  - Chunks: 64
+- **INDIGENOUS RIGHTS TO DEFEND LAND AND TRADITIONAL ACTIVITIES: A CASE STUDY OF THE SAMI IN NORTHERN SWEDEN** (academic) [curated]
+  - File: `html.html`
+  - Chunks: 194
+- **If we want an energy transition, we must have more mining - Arctic Economic Council** [curated]
+  - File: `if-we-want-an-energy-transition-we-must-have-more-mining.html`
+  - Chunks: 169
+- **Implications for Sami Rights if Sweden Ratified ILO Convention No. 169 | LUP Student Papers** (treaty) [curated]
+  - File: `8978149.html`
+  - Chunks: 37
+- **Interview with Björn Lyrvall, Senior Arctic Official for Sweden | Arctic Council** [curated]
+  - File: `Sweden_2026_Interview_with_Bjorn_Lyrvall_Senior_Arctic_Official_for_Sweden_Arctic_Council.html`
+  - Chunks: 39
+- **Is this ecocide? – End Ecocide on Earth** [curated]
+  - File: `is-this-ecocide.html`
+  - Chunks: 38
+- **Keep the Fires Going: What the Kingdom of Denmark’s Leadership Means for the Arctic Council - Center for Maritime Strategy** (strategy) [curated]
+  - File: `keep-the-fires-going-what-the-kingdom-of-denmarks-leadership-means-for-the-arctic-council.html`
+  - Chunks: 92
+- **Microsoft Word - Maja-Perdegård sk.docx** [curated]
+  - File: `8988440.pdf`
+  - Chunks: 962
+- **Mineral extraction in Swedish Sápmi_ The regulatory gap between Sami rights and Sweden’s mining permitting practices** [curated]
+  - File: `raitio-et-al-2020-mineral-extraction-in-swedish-sa_CC_81pmi-lup.pdf`
+  - Chunks: 576
+- **Mining Europe’s biggest rare earth deposit could make life ‘impossible’ for Sámi communities | Euronews** (news) [curated]
+  - File: `mining-europes-biggest-rare-earth-deposit-could-make-life-impossible-for-sami-communities.html`
+  - Chunks: 70
+- **Mining and indigenous rights in Sweden: what is at stake and the role for legislation | Mineral Economics | Springer Nature Link** [curated]
+  - File: `s13563-021-00280-5.html`
+  - Chunks: 378
+- **National security strategy** (strategy) [curated]
+  - File: `Sweden_2026_National_security_strategy.pdf`
+  - Chunks: 437
+- **New Swedish Environmental Policy for the Arctic (January 2016) | The Polar Connection** (strategy) [curated]
+  - File: `Sweden_2016_New_Swedish_Environmental_Policy_for_the_Arctic_January_2016_The_Polar_Connectio.html`
+  - Chunks: 32
+- **New total defence resolution for a stronger Sweden - Government.se** (2026) [local]
+  - File: `New total defence resolution for a stronger Sweden - Government.se.pdf`
+  - Chunks: 51
+- **Now the Swedes Also Fear Increased Militarization of the Arctic** [curated]
+  - File: `now-swedes-also-fear-increased-militarization-arctic.html`
+  - Chunks: 36
+- **Petition · Stop Sweden's oppression of the Sámi - Ratify ILO 169 - Sweden · Change.org** (news) [curated]
+  - File: `29660426.html`
+  - Chunks: 27
+- **RIAC :: Sweden’s Arctic Strategy** (strategy) [curated]
+  - File: `Russia_2026_RIAC_Swedens_Arctic_Strategy.html`
+  - Chunks: 68
+- **Rare Earth Metals Must Not Come at the Cost of Indigenous Rights – Intercontinental Cry** [curated]
+  - File: `rare-earth-metals-must-not-come-at-the-cost-of-indigenous-rights.html`
+  - Chunks: 53
+- **Rethinking Sweden's Arctic Reluctance | The Arctic Institute – Center for Circumpolar Security Studies** [curated]
+  - File: `rethinking-swedens-arctic-reluctance.html`
+  - Chunks: 127
+- **Reviving Nordic Security and Defense Cooperation | Carnegie Endowment for International Peace** [curated]
+  - File: `nordic-baltic-defense-cooperation-nato.html`
+  - Chunks: 105
+- **SWEDEN'S ARCTIC POLICY** (strategy) [curated]
+  - File: `Sweden_Arctic_Policy_Complete_Source_Directory.docx`
+  - Chunks: 16
+- **Saami Council publishes Open Letter on Sweden ignoring decision from UN Treaty body regarding discrimination in Swedish legislation — Sámiráđđi** (treaty) [curated]
+  - File: `sweden-ignores-decision-from-un-treaty-body-on-discrimination-in-swedish-legislation.html`
+  - Chunks: 16
+- **Sami Land Rights – The ECtHR Judgment in the Case of Handölsdalen Sami Village and Others v. Sweden – International Law Observer** (legislation) [curated]
+  - File: `sami-land-rights-the-ecthr-judgment-in-the-case-of-handolsdalen-sami-village-and-others-v-sweden.html`
+  - Chunks: 131
+- **Sami in Sweden | sweden.se** [curated]
+  - File: `sami-in-sweden.html`
+  - Chunks: 85
+- **Samis eager to avoid clashes after major rare earths find in northern Sweden** [curated]
+  - File: `article14848191.ece.html`
+  - Chunks: 30
+- **Silencing the screaming — The discovery of rare earth metals in Sweden | The Polar Connection** [curated]
+  - File: `rare-earth-metals-sweden.html`
+  - Chunks: 93
+- **Speech by Minister for Foreign Affairs Maria Malmer Stenergard during her visit to the Swedish Defence University - Government.se** (2026) [local]
+  - File: `Speech by Minister for Foreign Affairs Maria Malmer Stenergard during her visit to the Swedish Defence University - Government.se.pdf`
+  - Chunks: 68
+- **Statement of Foreign Policy 2025 - Government.se** (official_policy_strategy) (2025) [local]
+  - File: `Statement of Foreign Policy 2025 - Government.se.pdf`
+  - Chunks: 91
+- **Strategi för den arktiska regionen** [curated]
+  - File: `9FFD538C-85BE-4269-92A1-ED2AB5C7626A.pdf`
+  - Chunks: 485
+- **Sverige i Arktiska rådet – effektivt utbyte av medlemskapet? | Riksrevisionen** [curated]
+  - File: `Sweden_2013_Sverige_i_Arktiska_radet_effektivt_utbyte_av_medlemskapet_Riksrevisionen.html`
+  - Chunks: 15
+- **Sweden - WWF Arctic** (2019) [curated]
+  - URL: https://www.arcticwwf.org/our-priorities/governance/arctic-council-scorecard-2019/country/sweden/
+  - Chunks: 11
+- **Sweden Contributes to NATO Operation Arctic Sentry - Government.se** (unknown) (2026) [local]
+  - File: `Sweden Contributes to NATO Operation Arctic Sentry - Government.se.pdf`
+  - Chunks: 8
+- **Sweden Launches New Arctic Strategy** (strategy) [curated]
+  - File: `sweden-launches-new-arctic-strategy.html`
+  - Chunks: 24
+- **Sweden approves controversial iron mine on Indigenous Sami land | Grist** [curated]
+  - File: `sweden-approves-controversial-iron-mine-on-indigenous-sami-land.html`
+  - Chunks: 34
+- **Sweden still 'working towards' approval of Indigenous rights agreement - ArcticToday** (treaty) [curated]
+  - File: `sweden-still-working-towards-approval-of-indigenous-rights-agreement.html`
+  - Chunks: 24
+- **Sweden | Arctic Council** (unknown) (2026) [curated]
+  - URL: https://arctic-council.org/about/states/sweden/
+  - Chunks: 18
+- **Sweden | The Arctic Institute – Center for Circumpolar Security Studies** [curated]
+  - File: `sweden.html`
+  - Chunks: 72
+- **Sweden's 'Truth Commission' delves into painful Sami past** [curated]
+  - File: `20230510-sweden-s-truth-commission-delves-into-painful-sami-past.html`
+  - Chunks: 29
+- **Sweden's Approach to Arctic Policy: Balancing Economic Interests, Security Concerns, and Indigenous Rights -** (strategy) [curated]
+  - File: `12-4.html`
+  - Chunks: 30
+- **Sweden's Defense Overhaul: Prioritizing NATO, Baltic Security, and Space Capabilities | Wilson Center** [curated]
+  - File: `swedens-defense-overhaul-prioritizing-nato-baltic-security-and-space-capabilities.html`
+  - Chunks: 55
+- **Sweden's Minerals Strategy For sustainable use of Sweden's mineral resources that creates growth throughout the country - Government.se** (official_policy_strategy) (2026) [local]
+  - File: `Sweden's Minerals Strategy For sustainable use of Sweden's mineral resources that creates growth throughout the country - Government.se.pdf`
+  - Chunks: 4
+- **Sweden's Strategic Shift: Navigating NATO Membership and the Path Forward | The Arctic Institute – Center for Circumpolar Security Studies** (strategy) [curated]
+  - File: `swedens-strategic-shift-navigating-nato-membership-path-forward.html`
+  - Chunks: 155
+- **Sweden's strategy for** (strategy) [curated]
+  - File: `Sweden_2020_Swedens_strategy_for.pdf`
+  - Chunks: 563
+- **Sweden's strategy for the Arctic Region - Government.se** (official_policy_strategy) (2026) [local]
+  - File: `Sweden's strategy for the Arctic Region - Government.se.pdf`
+  - Chunks: 2
+- **Sweden, Finland Urge EU to Tighten Screws on Russian Arctic Shipping With Insurance, Port Bans** [curated]
+  - File: `sweden-finland-urge-eu-tighten-screws-russian-arctic-shipping-insurance-port-bans.html`
+  - Chunks: 42
+- **Sweden: Fears discovery of Europe's largest rare earth deposit could lead to the violation of Sami communities' rights - Business and Human Rights Centre** [curated]
+  - File: `mining-activities-resulting-from-the-discovery-of-europes-largest-rare-earth-deposit-could-lead-to-t.html`
+  - Chunks: 33
+- **Sweden: Locals protest wind energy construction due to concerns over impacts on Sami reindeer grazing lands - Business and Human Rights Centre** [curated]
+  - File: `sweden-locals-protest-wind-energy-construction-due-to-concerns-over-impacts-on-sami-reindeer-grazing.html`
+  - Chunks: 43
+- **Sweden: Mining activities pose threat to Sámi way of life - Business and Human Rights Centre** [curated]
+  - File: `sweden-mining-activities-pose-threat-to-s_C3_A1mi-way-of-life.html`
+  - Chunks: 39
+- **Sweden’s Arctic Advantages: Critical Minerals, Space, and Data | Wilson Center** [curated]
+  - File: `swedens-arctic-advantages-critical-minerals-space-and-data.html`
+  - Chunks: 60
+- **Sweden’s Arctic Strategy: An Overview | The Arctic Institute – Center for Circumpolar Security Studies** (strategy) [curated]
+  - File: `sweden-arctic-strategy-overview.html`
+  - Chunks: 137
+- **Sweden’s Chairmanship Programme for the Arctic Council 2011–2013.** (unknown) (2013) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/044eb520-b45d-4254-9a2e-b6713fb75f33
+  - Chunks: 3
+- **Sweden’s Contributions to NATO: Bolstering the Alliance’s Defense Industry and Air Capabilities | Wilson Center** [curated]
+  - File: `swedens-contributions-nato-bolstering-alliances-defense-industry-and-air-capabilities.html`
+  - Chunks: 92
+- **Sweden’s New Arctic Strategy: Change and Continuity in the Face of Rising Global Uncertainty | The Arctic Institute – Center for Circumpolar Security Studies** (strategy) [curated]
+  - File: `sweden-new-arctic-strategy-change-continuity-face-rising-global-uncertainty.html`
+  - Chunks: 85
+- **Sweden’s Sami fear for future amid rare earth mining plans** [curated]
+  - File: `swedens-sami-fear-for-future-amid-rare-earth-mining-plans.html`
+  - Chunks: 23
+- **Sweden’s national security – for a safer and more secure Sweden in uncertain times - Government.se** (official_policy_strategy) (2026) [local]
+  - File: `Sweden’s national security – for a safer and more secure Sweden in uncertain times - Government.se.pdf`
+  - Chunks: 8
+- **Sweden’s plans to mine rare-earth minerals could ruin the lives of Indigenous Sami reindeer herders** [curated]
+  - File: `sweden-climate-reindeer.html`
+  - Chunks: 50
+- **Sweden’s strategy** (strategy) [curated]
+  - File: `Sweden_2026_Swedens_strategy.pdf`
+  - Chunks: 423
+- **Swedish Court gives green light to controversial mining plans in Kallak** [curated]
+  - File: `111432.html`
+  - Chunks: 27
+- **Swedish Sámi reindeer herders seek Indigenous rights - Arctic Yearbook** [curated]
+  - File: `409-swedish-sami-reindeer-herders-seek-indigenous-rights.html`
+  - Chunks: 77
+- **Sámi and the mining of critical minerals: a threat to Indigenous lands and biodiversity | IUCN NL** [curated]
+  - File: `sami-and-the-mining-of-critical-minerals-a-threat-to-indigenous-lands-and-biodiversity.html`
+  - Chunks: 85
+- **The Arctic Institute's Reaction to the Arctic Council's Decisions on Permanent Observers | The Arctic Institute – Center for Circumpolar Security Studies** (news) [curated]
+  - File: `press-release-arctic-council-observers.html`
+  - Chunks: 21
+- **The Arctic This Week Take Five: Week of 1 December, 2025 | The Arctic Institute – Center for Circumpolar Security Studies** [curated]
+  - File: `arctic-week-take-five-week-1-december-2025.html`
+  - Chunks: 59
+- **The Arctic This Week Take Five: Week of 12 January, 2026 | The Arctic Institute – Center for Circumpolar Security Studies** [curated]
+  - File: `arctic-week-take-five-week-12-january-2026.html`
+  - Chunks: 55
+- **The Arctic This Week Take Five: Week of 31 March, 2025 | The Arctic Institute – Center for Circumpolar Security Studies** [curated]
+  - File: `arctic-week-take-five-week-31-march-2025.html`
+  - Chunks: 51
+- **The Extractive Industry and Indigenous Rights: The Case of the Sami People in Sweden** [curated]
+  - File: `the-extractive-industry-and-indigenous-rights-the-case-of-the-sami-people-in-sweden.html`
+  - Chunks: 49
+- **The Face-off in a Fragmented Arctic: Who Will Blink First? | Royal United Services Institute** [curated]
+  - File: `face-fragmented-arctic-who-will-blink-first.html`
+  - Chunks: 58
+- **The Indigenous World 2023: Sápmi - IWGIA - International Work Group for Indigenous Affairs** [curated]
+  - File: `5073-iw-2023-sapmi.html`
+  - Chunks: 345
+- **The Royal Circle: Swedish Monarchy and the Arctic - Arctic Yearbook** [curated]
+  - File: `368-the-royal-circle-swedish-monarchy-and-the-arctic.html`
+  - Chunks: 65
+- **The chilling effect of 690, 000 euro - Strasbourg Observers** [curated]
+  - File: `the-chilling-effect-of-690-000-euro.html`
+  - Chunks: 57
+- **The government's strategy for the arctic region** (strategy) [curated]
+  - File: `Sweden_2026_The_governments_strategy_for_the_arctic_region.html`
+  - Chunks: 18
+- **Two UN Reviews Call on Sweden to Strengthen Protections for the Sámi People — Sámiráđđi** (academic) [curated]
+  - File: `un-calls-on-sweden-over-sami-rights.html`
+  - Chunks: 37
+- **U.N. advisers urge Sweden to stop mine in home of indigenous Sami | Euronews** (news) [curated]
+  - File: `uk-sweden-sami-mine.html`
+  - Chunks: 47
+- **UNESCO is critical of the mine in Kallak/Gállok, Sweden - International Centre for Reindeer Husbandry - ICR** [curated]
+  - File: `452-unesco-is-critical-of-the-mine-in-kallak-gallok-sweden.html`
+  - Chunks: 10
+- **Uncovering Injustices in the Green Transition: Sámi Rights in the Development of Wind Energy in Sweden** [curated]
+  - File: `4808.html`
+  - Chunks: 393
+- **Video: Swedish rare earth discovery calls attention to mining’s effects on Sámi reindeer herders - The American Ceramic Society** [curated]
+  - File: `video-swedish-rare-earth-discovery-calls-attention-to-minings-effects-on-sami-reindeer-herders.html`
+  - Chunks: 32
+- **© 2021 Christina Allard and Malin Brännström. This is an Open Access article distributed under the terms of the** [curated]
+  - File: `FULLTEXT01.pdf`
+  - Chunks: 252
+- **Швеция | Арктический совет** [curated]
+  - File: `Sweden_2026_.html`
+  - Chunks: 47
+
+## UK (17 sources)
+
+- **Adapting To Change: UK policy towards the Arctic - GOV.UK** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.gov.uk/government/publications/adapting-to-change-uk-policy-towards-the-arctic
+  - Chunks: 9
+- **After the British revival of OneWeb, what next for sat comms in the Arctic? | The Polar Connection** (2026) [curated]
+  - URL: https://polarconnection.org/oneweb-satellites-arctic/
+  - Chunks: 74
+- **Antarctic Treaty - British Antarctic Survey** (treaty_text) (2026) [curated]
+  - URL: https://www.bas.ac.uk/about/where-we-work/about-antarctic-treaty/
+  - Chunks: 11
+- **Arctic for Aviation Task Force 2** (analysis_report) (2026) [curated]
+  - URL: https://ukdefencejournal.org.uk/arctic-for-aviation-task-force-2/
+  - Chunks: 13
+- **Beyond the ice: UK policy towards the Arctic - GOV.UK** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.gov.uk/government/publications/beyond-the-ice-uk-policy-towards-the-arctic
+  - Chunks: 4
+- **Effect on the NHS of the UK leaving the EU** [curated]
+  - File: `CDP-2018-0078.pdf`
+  - Chunks: 309
+- **Explore our Research | Royal United Services Institute** (analysis_report) (2026) [curated]
+  - URL: https://www.rusi.org/explore-our-research?search=arctic
+  - Chunks: 5
+- **History - British Antarctic Survey** (unknown) (2026) [curated]
+  - URL: https://www.bas.ac.uk/about/about-bas/history/
+  - Chunks: 1
+- **Integrated Review Refresh 2023: Responding to a more contested and volatile world - GOV.UK** (analysis_report) (2023) [curated]
+  - URL: https://www.gov.uk/government/publications/integrated-review-refresh-2023-responding-to-a-more-contested-and-volatile-world
+  - Chunks: 9
+- **Looking North: the UK and the Arctic. The United Kingdom's Arctic policy framework** (strategy) [curated]
+  - File: `looking-north-the-uk-and-the-arctic-the-uks-arctic-policy-framework (1).pdf`
+  - Chunks: 447
+- **Our friends in the North:UK strategy towards the Arctic** (strategy) [curated]
+  - File: `8.pdf`
+  - Chunks: 685
+- **Our history - British Antarctic Survey** (unknown) (2026) [curated]
+  - URL: https://www.bas.ac.uk/about/history/
+  - Chunks: 21
+- **The UK’s Defence Contribution in the High North 0** [curated]
+  - File: `The_UK_s_Defence_Contribution_in_the_High_North.pdf`
+  - Chunks: 107
+- **UK Climate Change Risk Assessment 2022 - GOV.UK** (analysis_report) (2022) [curated]
+  - URL: https://www.gov.uk/government/publications/uk-climate-change-risk-assessment-2022
+  - Chunks: 5
+- **[Withdrawn] National Shipbuilding Strategy - GOV.UK** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.gov.uk/government/publications/national-shipbuilding-strategy
+  - Chunks: 3
+- **commonslibrary.parli ament.uk** [curated]
+  - File: `CBP-10262.pdf`
+  - Chunks: 363
+- **commonslibrary.parliament.uk** (2026) [local]
+  - File: `CBP-10234.pdf`
+  - Chunks: 188
+
+## US (177 sources)
+
+- **11Feb2025 Updated Copy of NOAA Arctic Vision and Strategy_draft_11Dec2024_HQ clearance** (strategy) [curated]
+  - File: `NOAA_Arctic_Vision_Strategy_2025.pdf`
+  - Chunks: 37
+- **2019-DOD-Arctic-Strategy** (strategy) [curated]
+  - File: `2019-DOD-ARCTIC-STRATEGY.pdf`
+  - Chunks: 285
+- **2024 Department of Defense Arctic Strategy** (strategy) [curated]
+  - File: `DOD-ARCTIC-STRATEGY-2024.pdf`
+  - Chunks: 194
+- **2025 Arctic Vision and Strategy - NOAA Arctic** (strategy) [curated]
+  - File: `US_2025_2025_Arctic_Vision_and_Strategy_-_NOAA_Arctic.html`
+  - Chunks: 579
+- **A New Security Architecture for the Arctic: An American Perspective** [curated]
+  - File: `120117_Conley_ArcticSecurity_Web.pdf`
+  - Chunks: 509
+- **Agency Financial Reports – Denali Commission** [curated]
+  - File: `agency-financial-reports.html`
+  - Chunks: 7
+- **Alaska Environmental Studies | Bureau of Ocean Energy Management** (unknown) (2026) [curated]
+  - URL: https://www.boem.gov/regions/alaska-ocs-region/alaska-environmental-studies
+  - Chunks: 7
+- **Alaska Hydrogen Opportunities Report** [curated]
+  - File: `Alaska_hydrogen_report_ACEP_publication.pdf`
+  - Chunks: 611
+- **Alaska Region | Bureau of Ocean Energy Management** (unknown) (2026) [curated]
+  - URL: https://www.boem.gov/regions/alaska-ocs-region
+  - Chunks: 6
+- **Alaska Region | Indian Affairs** [curated]
+  - File: `alaska-region.html`
+  - Chunks: 25
+- **An Assessment of the U.S. Marine Transportation System: Report to Congress [2022]** (commentary) [curated]
+  - File: `61440.html`
+  - Chunks: 42
+- **Annual Reports - US Arctic Research Commission** (academic) [curated]
+  - File: `annual-reports.html`
+  - Chunks: 6
+- **Arctic Circle GPS Jamming - Aerospace Security Project** (analysis_report) (2026) [curated]
+  - URL: https://aerospace.csis.org/data/gps-jamming-in-the-arctic-circle/
+  - Chunks: 35
+- **Arctic Development Reflects Russia’s Thorny Civil-Military Relations | Wilson Center** (analysis_report) (2026) [curated]
+  - URL: https://www.wilsoncenter.org/blog-post/arctic-development-reflects-russias-thorny-civil-military-relations
+  - Chunks: 1
+- **Arctic Energy Office | Department of Energy** (unknown) (2026) [curated]
+  - URL: https://www.energy.gov/arctic/arctic-energy-office
+  - Chunks: 1
+- **Arctic Energy | Department of Energy** [curated]
+  - File: `arctic-energy.html`
+  - Chunks: 17
+- **Arctic Environ mental Research** (academic) [curated]
+  - File: `Arctic-Environmental-Fact-Sheet.pdf`
+  - Chunks: 27
+- **Arctic Imperatives | Council on Foreign Relations** (analysis_report) (2026) [curated]
+  - URL: https://www.cfr.org/task-force-reports/arctic-imperatives
+  - Chunks: 3
+- **Arctic Investigations Program strategic plan, 2016–2020** (strategy) [curated]
+  - File: `47853.html`
+  - Chunks: 28
+- **Arctic National Wildlife Refuge** [curated]
+  - File: `ARCCP_Executive_Summary_Jan2015_0.pdf`
+  - Chunks: 365
+- **Arctic National Wildlife Refuge | What We Do | U.S. Fish & Wildlife Service** [curated]
+  - File: `what-we-do.html`
+  - Chunks: 48
+- **Arctic Policy - The Arctic (U.S. National Park Service)** (strategy) [curated]
+  - File: `policy.htm.html`
+  - Chunks: 40
+- **Arctic Port Study, Ports & Harbors, Statewide Design & Engineering Services, Transportation & Public Facilities, State of Alaska** (analysis_report) (2026) [curated]
+  - URL: https://dot.alaska.gov/stwdmno/ports/arctic.shtml
+  - Chunks: 29
+- **Arctic Region | U.S. Geological Survey** (unknown) (2026) [curated]
+  - URL: https://www.usgs.gov/international-programs/arctic-region
+  - Chunks: 51
+- **Arctic Research Opportunities | NSF - U.S. National Science Foundation** (analysis_report) (2026) [curated]
+  - URL: https://www.nsf.gov/funding/opportunities/arctic-research-opportunities
+  - Chunks: 10
+- **Arctic Research Plan - IARPC Collaborations** (strategy) [curated]
+  - File: `US_2009_Technical_Difficulties.html`
+  - Chunks: 65
+- **Arctic Shipping Issues | National Oceanic and Atmospheric Administration** (2026) [local]
+  - File: `Arctic Shipping Issues _ National Oceanic and Atmospheric Administration.pdf`
+  - Chunks: 11
+- **Arctic Shipping Legislation Advances in U.S. Senate** (news) (2026) [curated]
+  - URL: https://www.murkowski.senate.gov/press/release/arctic-shipping-legislation-advances-in-us-senate
+  - Chunks: 26
+- **Arctic Telecommunications and Data Infrastructure: Quintillion’s Solution for North America | Wilson Center** (analysis_report) (2026) [curated]
+  - URL: https://www.wilsoncenter.org/event/arctic-telecommunications-and-data-infrastructure-quintillions-solution-north-america
+  - Chunks: 4
+- **ArcticNOAA’s Arctic Acti ON Pl AN** [curated]
+  - File: `NOAAarcticactionplan2014.pdf`
+  - Chunks: 433
+- **Army announces release of Arctic Strategy | Article | The United States Army** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.army.mil/article/244261/army_announces_release_of_arctic_strategy
+  - Chunks: 2
+- **As U.S. prepares to claim new ocean territory off Arctic Alaska and in Bering Sea, there’s a catch - Anchorage Daily News** (news) [curated]
+  - File: `as-us-prepares-to-claim-new-ocean-territory-off-arctic-alaska-and-in-bering-sea-theres-a-catch.html`
+  - Chunks: 44
+- **Biden-Harris Administration Takes Major Steps to Protect Arctic Lands and Wildlife in Alaska | U.S. Department of the Interior** (news) (2026) [curated]
+  - URL: https://www.doi.gov/pressreleases/biden-harris-administration-takes-major-steps-protect-arctic-lands-and-wildlife-alaska
+  - Chunks: 47
+- **C:\ARCTIC\Reports\Goals Reports\03\United States Arctic ResearchCommissionReport on Goals and.wpd** (academic) [curated]
+  - File: `usarc_goals_2003.pdf`
+  - Chunks: 516
+- **CHARTER** [curated]
+  - File: `Bering-Task-Force-Charter-Final.pdf`
+  - Chunks: 28
+- **Changes in the Arctic: Background and Issues for Congress | Congress.gov | Library of Congress** (2026) [local]
+  - File: `Changes in the Arctic_ Background and Issues for Congress _ Congress.gov _ Library of Congress.pdf`
+  - Chunks: 1321
+- **Changing Arctic Ecosystems | U.S. Geological Survey** (unknown) (2026) [curated]
+  - URL: https://www.usgs.gov/centers/alaska-science-center/science/changing-arctic-ecosystems
+  - Chunks: 81
+- **China Naval Modernization: Implications for U.S. Navy Capabilities—Background and Issues for Congress** [curated]
+  - File: `RL33153.pdf`
+  - Chunks: 1039
+- **Chukchi and Beaufort Seas: Regional Action Plan to Implement the NOAA Fisheries Climate Science Strategy Through 2024** (strategy) [curated]
+  - File: `Arctic-RAP-Final-TM-Oct-2023.pdf`
+  - Chunks: 505
+- **Circum-Arctic Resource Appraisal: Estimates of Undiscovered Oil and Gas North of the Arctic Circle** (unknown) (2008) [curated]
+  - URL: https://pubs.usgs.gov/fs/2008/3049/
+  - Chunks: 6
+- **Clean Arctic Alliance Statement on US Extension to Continental Shelf - Clean Arctic Alliance** (news) [curated]
+  - File: `clean-arctic-alliance-statement-on-us-extension-to-continental-shelf.html`
+  - Chunks: 10
+- **Coast Guard Cutter** (2026) [local]
+  - File: `PSC_0123.pdf`
+  - Chunks: 6
+- **Coast Guard Polar Security Cutter (PSC) and** [curated]
+  - File: `RL34391.281.pdf`
+  - Chunks: 993
+- **Coast Guard Polar Security Cutter (PSC) and Arctic Security Cutter (ASC) Icebreaker Programs: Background and Issues for Congress** [curated]
+  - File: `RL34391.298.pdf`
+  - Chunks: 843
+- **Conference & Workshop Reports - Ted Stevens Center** [curated]
+  - File: `conference-workshop-reports.html`
+  - Chunks: 26
+- **Connect America Fund Broadband Map** [curated]
+  - File: `caf-map.html`
+  - Chunks: 76
+- **Construction of Arctic Security Cutters – The White House** (unknown) (2025) [curated]
+  - URL: https://www.whitehouse.gov/presidential-actions/2025/10/construction-of-arctic-security-cutters/
+  - Chunks: 4
+- **Copy of Copy of USFWS Climate Action Plan** (strategy) [curated]
+  - File: `topic-2-encl-usfws-climate-action-plan-april-2024.pdf`
+  - Chunks: 81
+- **Critical Infrastructure Sectors | CISA** (unknown) (2026) [curated]
+  - URL: https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience/critical-infrastructure-sectors
+  - Chunks: 2
+- **Critical Infrastructure Security and Resilience | Cybersecurity and Infrastructure Security Agency CISA** (unknown) (2026) [curated]
+  - URL: https://www.cisa.gov/topics/critical-infrastructure-security-and-resilience
+  - Chunks: 24
+- **DHS Hosts Icebreaker Collaboration Effort Pact Ministerial Meeting to Advance Arctic Security and Maritime Dominance | Homeland Security** (news) (2025) [curated]
+  - URL: https://www.dhs.gov/news/2025/11/19/dhs-hosts-icebreaker-collaboration-effort-pact-ministerial-meeting-advance-arctic
+  - Chunks: 1
+- **DHS Releases New Arctic Strategic Approach to Advance U.S. Interests in the Region | Homeland Security** (strategy) [curated]
+  - File: `US_2021_DHS_Releases_New_Arctic_Strategic_Approach_to_Advance_US_Interests_in_the_Region.html`
+  - Chunks: 16
+- **DHS&EM | State Hazard Mitigation Plan (SHMP)** (strategy) [curated]
+  - File: `SHMP.html`
+  - Chunks: 14
+- **DVIDS - Images - United States Coast Guard Arctic Strategic Outlook Implementation Plan** (strategy) [curated]
+  - File: `united-states-coast-guard-arctic-strategic-outlook-implementation-plan.html`
+  - Chunks: 7
+- **Department of the Air Force introduces Arctic Strategy > Air Force > Article Display** (official_policy_strategy) (2026) [local]
+  - File: `Department of the Air Force introduces Arctic Strategy _ Air Force _ Article Display.pdf`
+  - Chunks: 21
+- **Department of the Interior Climate Action Plan** (strategy) [curated]
+  - File: `department-of-interior-climate-action-plan-final-signed-508-9.14.21.pdf`
+  - Chunks: 482
+- **Dire Straits of the Russian Arctic: Options and Challenges for a Potential US FONOP in the Northern Sea Route | The Belfer Center for Science and International Affairs** (2026) [curated]
+  - URL: https://www.belfercenter.org/publication/dire-straits-russian-arctic-options-and-challenges-potential-us-fonop-northern-sea
+  - Chunks: 5
+- **Document Site Page** [curated]
+  - File: `Documents.html`
+  - Chunks: 11
+- **Draft December 3, 2024** [curated]
+  - File: `US_2024_Draft_December_3_2024.pdf`
+  - Chunks: 388
+- **Executive Briefs - Ted Stevens Center** (commentary) [curated]
+  - File: `executive-briefs.html`
+  - Chunks: 11
+- **Explainer: The Northwest Passage’s Shipping Potential, Legal Status, and What’s at Stake | The Belfer Center for Science and International Affairs** (analysis_report) (2026) [curated]
+  - URL: https://www.belfercenter.org/research-analysis/explainer-northwest-passages-shipping-potential-legal-status-and-whats-stake
+  - Chunks: 71
+- **FACT SHEET: Implementation Plan for the United States’ National Strategy for the Arctic Region | The White House** (strategy) [curated]
+  - File: `fact-sheet-implementation-plan-for-the-united-states-national-strategy-for-the-arctic-region.html`
+  - Chunks: 14
+- **Fact Sheet: Ted Stevens Center for Arctic Security Studies** (analysis_report) (2026) [local]
+  - File: `DOD-TSC-FACT-SHEET-FINAL.pdf`
+  - Chunks: 37
+- **FactSheet_2col v 3.5.1** (commentary) [curated]
+  - File: `fs20153049.pdf`
+  - Chunks: 42
+- **Fish Resources Of The Arctic Management Plan | NOAA Fisheries** (strategy) [curated]
+  - File: `fish-resources-arctic-management-plan.html`
+  - Chunks: 21
+- **Frozen Frontiers: China’s Great Power Ambitions in the Polar Regions** (analysis_report) (2026) [curated]
+  - URL: https://features.csis.org/hiddenreach/china-polar-research-facility/
+  - Chunks: 16
+- **GAO-16-453 Accessible Version, COAST GUARD: Arctic Strategy Is Underway, but Agency Could Better Assess How Its Actions Mitigate Known Arctic Capability Gaps** (official_policy_strategy) (2026) [local]
+  - File: `677903.pdf`
+  - Chunks: 599
+- **GAO-16-453, COAST GUARD: Arctic Strategy Is Underway, but Agency Could Better Assess How Its Actions Mitigate Known Arctic Capability Gaps** (strategy) [curated]
+  - File: `gao-16-453.pdf`
+  - Chunks: 682
+- **GAO-22-104241, ALASKA NATIVE ISSUES: Federal Agencies Could Enhance Support for Native Village Efforts to Address Environmental Threats** [curated]
+  - File: `gao-22-104241.pdf`
+  - Chunks: 764
+- **GAO-22-104241, Accessible Version, ALASKA NATIVE ISSUES: Federal Agencies Could Enhance Support for Native Village Efforts to Address Environmental Threats** (2026) [local]
+  - File: `720594.pdf`
+  - Chunks: 648
+- **GAO-23-106002, ARCTIC REGION: Factors That Facilitate and Hinder the Advancement of U.S. Priorities** [curated]
+  - File: `gao-23-106002.pdf`
+  - Chunks: 635
+- **GAO-23-106002, Accessible Version, ARCTIC REGION: Factors That Facilitate and Hinder the Advancement of U.S. Priorities** (2026) [local]
+  - File: `828944.pdf`
+  - Chunks: 480
+- **GAO-23-106411, ARCTIC MARITIME INFRASTRUCTURE: Government-wide and Coast Guard Strategies Lack a Means to Measure Progress** [curated]
+  - File: `gao-23-106411.pdf`
+  - Chunks: 163
+- **GAO-24-106491, Accessible Version, Coast Guard: Complete Performance and Operational Data Would Better Clarify Arctic Resource Needs** (2026) [local]
+  - File: `870587.pdf`
+  - Chunks: 307
+- **GAO-24-106491, Coast Guard: Complete Performance and Operational Data Would Better Clarify Arctic Resource Needs** [curated]
+  - File: `gao-24-106491.pdf`
+  - Chunks: 341
+- **GAO-25-106822, Accessible Version, Coast Guard Acquisitions: Further Cost and Affordability Analysis of Polar Fleet Needed** (analysis_report) (2026) [local]
+  - File: `874234.pdf`
+  - Chunks: 244
+- **GAO-25-106822, Coast Guard Acquisitions: Further Cost and Affordability Analysis of Polar Fleet Needed** (commentary) [curated]
+  - File: `gao-25-106822.pdf`
+  - Chunks: 265
+- **GAO-25-107910, Accessible Version, COAST GUARD: Arctic Risks Assessed, but Information Gaps and Numerous Challenges Threaten Operations** (2026) [local]
+  - File: `875006.pdf`
+  - Chunks: 123
+- **GAO-25-107910, COAST GUARD: Arctic Risks Assessed, but Information Gaps and Numerous Challenges Threaten Operations** [curated]
+  - File: `gao-25-107910.pdf`
+  - Chunks: 150
+- **GENERAL MANAGEMENT PLAN AMENDMENT /WILDERNESS STEWARDSHIP PLAN /ENVIRONMENTAL ASSESSMENT** (strategy) [curated]
+  - File: `2014_GAAR_GeneralManagementPlanAmendment_WildernessStewardshipPlan_EA_508.pdf`
+  - Chunks: 1410
+- **Goals and Objectives - US Arctic Research Commission** (analysis_report) (2026) [curated]
+  - URL: https://www.arctic.gov/goals-and-objectives/
+  - Chunks: 2
+- **Goals and Objectives for** (academic) [curated]
+  - File: `arctic-research-2023-2024.pdf`
+  - Chunks: 263
+- **Greenland, Denmark, and U.S. Relations | Congress.gov | Library of Congress** (2026) [local]
+  - File: `Greenland, Denmark, and U.S. Relations _ Congress.gov _ Library of Congress.pdf`
+  - Chunks: 36
+- **Home - NOAA Arctic** [curated]
+  - File: `e76d19339324.html`
+  - Chunks: 23
+- **Home - Ted Stevens Center** [curated]
+  - File: `28c6a8234750.html`
+  - Chunks: 37
+- **Home - US Arctic Research Commission** (analysis_report) (2026) [curated]
+  - URL: https://www.arctic.gov
+  - Chunks: 9
+- **Home | Office of Foreign Assets Control** (unknown) (2026) [curated]
+  - URL: https://ofac.treasury.gov/
+  - Chunks: 7
+- **Housing Needs of American  Indians and Alaska Natives in  Tribal Areas:  A Report From the Assessment of  American Indian, Alaska Native, and  Native Hawaiian Housing Needs | HUD USER** (commentary) [curated]
+  - File: `HNAIHousingNeeds.html`
+  - Chunks: 17
+- **IM P L E M E N T A T I O N PL A N F O R T H E 2 0 2 2** (strategy) [curated]
+  - File: `NSAR-Implementation-Plan.pdf`
+  - Chunks: 727
+- **Implementation Plan** (strategy) [curated]
+  - File: `imp_plan_for_natl_strategy_for_arctic_region.pdf`
+  - Chunks: 339
+- **Improving Lives Through Cost Effective, Sustainable Infrastructure Development** (strategy) [curated]
+  - File: `Denali_Commission_FY2018_-_2022_Strategic_Plan_-_Final_Executed_document_-_10-4-17.pdf`
+  - Chunks: 388
+- **Interior Department Cancels Arctic Offshore Lease Sales | U.S. Department of the Interior** [curated]
+  - File: `interior-department-cancels-arctic-offshore-lease-sales.html`
+  - Chunks: 32
+- **January 30, 2015Final Report** (official_policy_strategy) (2015) [curated]
+  - URL: https://www.uaf.edu/caps/resources/state-of-alaska-policy-documents/aapc-final-report-2015.pdf
+  - Chunks: 219
+- **Journal of Arctic Security - Ted Stevens Center** (academic) [curated]
+  - File: `journal-of-arctic-security.html`
+  - Chunks: 10
+- **Kennan Cable No.24: Russian Foreign Policy in the Arctic: Balancing Cooperation and Competition | Wilson Center** (analysis_report) (2026) [curated]
+  - URL: https://www.wilsoncenter.org/publication/kennan-cable-no24-russian-foreign-policy-the-arctic-balancing-cooperation-and
+  - Chunks: 2
+- **Legislation - US Arctic Research Commission** (academic) [curated]
+  - File: `legislation.html`
+  - Chunks: 88
+- **Lessons from the Norwegian Coast Guard | Proceedings - May 2024 Vol. 150/5/1,455** (2024) [local]
+  - File: `Lessons from the Norwegian Coast Guard _ Proceedings - May 2024 Vol. 150_5_1,455.pdf`
+  - Chunks: 4
+- **MAY 2013NATIONAL STRATEGY** (strategy) [curated]
+  - File: `nat_arctic_strategy.pdf`
+  - Chunks: 130
+- **Main - Central Arctic Ocean Fisheries Agreement (CAOFA) - Virtual Lab** (treaty) [curated]
+  - File: `US_2026_Main_-_Central_Arctic_Ocean_Fisheries_Agreement_CAOFA_-_Virtual_Lab.html`
+  - Chunks: 4
+- **Managing for the Future in a Rapidly Changing Arctic | U.S. Department of the Interior** [curated]
+  - File: `managing-future-rapidly-changing-arctic.html`
+  - Chunks: 32
+- **Memorandum on Safeguarding U.S. National Interests in the Arctic and Antarctic Regions – The White House** (unknown) (2026) [curated]
+  - URL: https://trumpwhitehouse.archives.gov/presidential-actions/memorandum-safeguarding-u-s-national-interests-arctic-antarctic-regions/
+  - Chunks: 2
+- **NA T I O N A L ST R A T E G Y F O R T H E AR C T I C RE G I O N** [curated]
+  - File: `US_2022_NA_T_I_O_N_A_L_ST_R_A_T_E_G_Y_F_O_R_T_H_E_AR_C_T_I_C_RE_G_I_O_N.pdf`
+  - Chunks: 189
+- **NOAA Arctic Report Card** [curated]
+  - File: `US_2026_NOAA_Arctic_Report_Card.pdf`
+  - Chunks: 1186
+- **NOAA Arctic Report Card Full Report** [curated]
+  - File: `ArcticReportCard_full_report2024.pdf`
+  - Chunks: 1096
+- **NPRA-A Final Rule Fact Sheet National Petroleum Reserve in Alaska Rule** (commentary) [curated]
+  - File: `NPR-A_20Final_20Rule_20Factsheet_508.pdf`
+  - Chunks: 28
+- **NSPD-66 on Arctic Region Policy** (official_policy_strategy) (2026) [curated]
+  - URL: https://irp.fas.org/offdocs/nspd/nspd-66.htm
+  - Chunks: 89
+- **National OCS Oil and Gas Leasing Program | Bureau of Ocean Energy Management** (unknown) (2026) [curated]
+  - URL: https://www.boem.gov/oil-gas-energy/national-program/national-ocs-oil-and-gas-leasing-program
+  - Chunks: 17
+- **National Security Presidential Directive and Homeland Security Presidential Directive** (legislation) [curated]
+  - File: `20090112-3.html`
+  - Chunks: 93
+- **Navigating the New Arctic (NNA) | NSF - U.S. National Science Foundation** (unknown) (2026) [curated]
+  - URL: https://www.nsf.gov/funding/opportunities/nna-navigating-new-arctic/505594/nsf22-520
+  - Chunks: 2
+- **New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs** (statute_regulation) (2026) [curated]
+  - URL: https://www.belfercenter.org/publication/new-russian-law-northern-sea-route-navigation-gathering-arctic-storm-or-tempest-teapot
+  - Chunks: 33
+- **New U.S. and UK Sanctions, Including Related to Russia’s Energy Sector | Covington & Burling LLP** (news) (2025) [curated]
+  - URL: https://www.cov.com/en/news-and-insights/insights/2025/01/new-us-and-uk-sanctions-including-related-to-russias-energy-sector
+  - Chunks: 116
+- **Norwegian Coast Guard – NCG – ARCSAR** (2026) [curated]
+  - URL: https://arcsar.eu/directory/norwegian-coast-guard/
+  - Chunks: 10
+- **ODNI Releases 2024 Annual Threat Assessment of the U.S. Intelligence Community | Office of the Director of National Intelligence** (commentary) [curated]
+  - File: `3789-odni-releases-2024-annual-threat-assessment-of-the-u-s-intelligence-community.html`
+  - Chunks: 34
+- **Operational Analyses - Ted Stevens Center** [curated]
+  - File: `operational-analyses.html`
+  - Chunks: 19
+- **PHMSA: Stakeholder Communications: AK Fact Sheet** (commentary) [curated]
+  - File: `AK_State_PL_Safety_Regulatory_Fact_Sheet.htm.html`
+  - Chunks: 11
+- **PPA Activities Related to the Arctic | U.S. Department of the Interior** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.doi.gov/ppa/office-policy-analysis-activities-related-arctic
+  - Chunks: 32
+- **Planning for a Changing Climate: Climate-Smart Planning and Management in the National Park Service** [curated]
+  - File: `662814.pdf`
+  - Chunks: 866
+- **Polar Institute | Wilson Center** (analysis_report) (2026) [curated]
+  - URL: https://www.wilsoncenter.org/program/polar-institute
+  - Chunks: 5
+- **Polar Perspectives No. 11 | The “New” Arctic as a Zone of Peaceful Competition | Wilson Center** (analysis_report) (2026) [curated]
+  - URL: https://www.wilsoncenter.org/publication/polar-perspectives-no-11-new-arctic-zone-peaceful-competition
+  - Chunks: 2
+- **Priorities for DHS Engagement on Subsea Security & Resilience** (unknown) (2024) [curated]
+  - URL: https://www.dhs.gov/sites/default/files/2024-12/24_1218_scrc_Priorities-for-DHS-Engagement-on-Subsea-Cable-Security-Resilience_18-Dec-24.pdf
+  - Chunks: 59
+- **Protection of Undersea Telecommunication Cables: Issues for Congress | Congress.gov | Library of Congress** (2026) [local]
+  - File: `Protection of Undersea Telecommunication Cables_ Issues for Congress _ Congress.gov _ Library of Congress.pdf`
+  - Chunks: 746
+- **Publications - US Arctic Research Commission** (analysis_report) (2026) [curated]
+  - URL: https://www.arctic.gov/publications/
+  - Chunks: 1
+- **RESEARCH NEEDS FOR A SECURE** (academic) [curated]
+  - File: `arctic-research-needs.pdf`
+  - Chunks: 55
+- **Recent Actions | Office of Foreign Assets Control** (unknown) (2026) [curated]
+  - URL: https://ofac.treasury.gov/recent-actions
+  - Chunks: 1
+- **Regaining Arctic Dominance: The U.S. Army in the Arctic (2021)** (official_policy_strategy) (2021) [curated]
+  - URL: https://www.army.mil/e2/downloads/rv7/about/2021_army_arctic_strategy.pdf
+  - Chunks: 332
+- **Report Card - NOAA Arctic** [curated]
+  - File: `US_2026_Report_Card_-_NOAA_Arctic.html`
+  - Chunks: 14
+- **Report Card Archive - NOAA Arctic** [curated]
+  - File: `report-card-archive.html`
+  - Chunks: 12
+- **Report on the Arctic Capabilities of the U.S. Armed Forces** [curated]
+  - File: `RAND_RRA1638-1.pdf`
+  - Chunks: 1285
+- **Research Reports - Ted Stevens Center** (analysis_report) (2026) [curated]
+  - URL: https://tedstevensarcticcenter.org/research-reports/
+  - Chunks: 1
+- **Robert P. Wheelersburg, Ph.D. Military Historian, U.S. Army War College (retired)** [curated]
+  - File: `7SP_AY2025_Wheelersburg.pdf`
+  - Chunks: 309
+- **Russia’s Arctic Shelf Bid and the Commission on the Limits of the Continental Shelf, Explained | The Belfer Center for Science and International Affairs** (2026) [curated]
+  - URL: https://www.belfercenter.org/publication/russias-arctic-shelf-bid-and-commission-limits-continental-shelf-explained
+  - Chunks: 6
+- **S.373 - 98th Congress (1983-1984): Arctic Research and Policy Act of 1984 | Congress.gov | Library of Congress** (statute_regulation) (1983) [local]
+  - File: `S.373 - 98th Congress (1983-1984)_ Arctic Research and Policy Act of 1984 _ Congress.gov _ Library of Congress.pdf`
+  - Chunks: 20
+- **Sanctions Programs and Country Information | Office of Foreign Assets Control** (unknown) (2026) [curated]
+  - URL: https://ofac.treasury.gov/sanctions-programs-and-country-information
+  - Chunks: 1
+- **Section for Arctic Sciences (ARC) - Office of Polar Programs (GEO/OPP) | NSF - U.S. National Science Foundation** [curated]
+  - File: `US_2026_Section_for_Arctic_Sciences_ARC_-_Office_of_Polar_Programs_GEOOPP_NSF_-_US_Natio.html`
+  - Chunks: 17
+- **Securing U.S. territorial rights in the Arctic: New actions to protect America’s continental shelf** [curated]
+  - File: `FP_20220707_protecting_us_ecs_rights_bloom_greenwood_v2.pdf`
+  - Chunks: 128
+- **Senate Passes FY 2024 Defense Authorization with 25 Sullivan Provisions** (news) (2024) [curated]
+  - URL: https://www.sullivan.senate.gov/newsroom/press-releases/senate-passes-fy-2024-defense-authorization-with-25-sullivan-provisions
+  - Chunks: 35
+- **Some Observations on the U.S. Announced Extended Continental Shelf Outer Limits - ICAS** [curated]
+  - File: `some-observations-on-the-u-s-announced-extended-continental-shelf-outer-limits.html`
+  - Chunks: 70
+- **Special Reports - US Arctic Research Commission** (academic) [curated]
+  - File: `special-reports.html`
+  - Chunks: 40
+- **Strategic Approach for Arctic Homeland Security | Homeland Security** (strategy) [curated]
+  - File: `US_2026_Strategic_Approach_for_Arctic_Homeland_Security_Homeland_Security.html`
+  - Chunks: 11
+- **Strategic Competition in the Arctic | Congress.gov | Library of Congress** (official_policy_strategy) (2026) [local]
+  - File: `Strategic Competition in the Arctic _ Congress.gov _ Library of Congress.pdf`
+  - Chunks: 124
+- **Strategic Plan – Denali Commission** (strategy) [curated]
+  - File: `strategic-plans.html`
+  - Chunks: 5
+- **The Agreement between the United States of America and the Union of Soviet Socialist Republics on the Maritime Boundary, with Annex, signed at Washington, June 1, 1990.** (treaty_text) (1990) [local]
+  - File: `US_Russia_1990.pdf`
+  - Chunks: 62
+- **The Truman National Security Project | The Silent War Beneath the Arctic Seas: Why Securing Undersea Cables is a National Security Imperative** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.trumanproject.org/truman-view-blog/the-silent-war-beneath-the-arctic-seas
+  - Chunks: 58
+- **The U.S. Initiates Extended Continental Shelf Claims** [curated]
+  - File: `us-initiates-extended-continental-shelf-claims.html`
+  - Chunks: 33
+- **This page intentionally left blank** (strategy) [curated]
+  - File: `US-NAVY-ARCTIC-ROADMAP_2014-2030.pdf`
+  - Chunks: 446
+- **Treasury Disrupts Russia’s Sanctions Evasion Schemes | U.S. Department of the Treasury** [curated]
+  - File: `US_2026_Treasury_Disrupts_Russias_Sanctions_Evasion_Schemes_US_Department_of_the_Treasur.html`
+  - Chunks: 137
+- **Treasury Intensifies Sanctions Against Russia by Targeting Russia’s Oil Production and Exports | U.S. Department of the Treasury** (news) (2026) [curated]
+  - URL: https://home.treasury.gov/news/press-releases/jy2777
+  - Chunks: 265
+- **Treasury Sanctions Major Russian Oil Companies, Calls on Moscow to Immediately Agree to Ceasefire | U.S. Department of the Treasury** (news) (2026) [curated]
+  - URL: https://home.treasury.gov/news/press-releases/sb0290
+  - Chunks: 31
+- **Troy Bouffard, Director – Center for Arctic Security and Resilience, University of Alaska Fairbanks.** [curated]
+  - File: `6SP_AY2025_Bouffard.pdf`
+  - Chunks: 233
+- **U.S. Arctic Interests | U.S. GAO** (2026) [local]
+  - File: `U.S. Arctic Interests _ U.S. GAO.pdf`
+  - Chunks: 26
+- **U.S. Arctic MTS Infrastructure Table: 2021 Update** [curated]
+  - File: `62484.html`
+  - Chunks: 45
+- **U.S. Arctic Marine Transportation System Infrastructure Risk Resource Compendium** [curated]
+  - File: `dot_62311_DS1.pdf`
+  - Chunks: 223
+- **U.S. Arctic Marine Transportation System: Overview and Priorities for Action 2013** (commentary) [curated]
+  - File: `60543.html`
+  - Chunks: 60
+- **U.S. Arctic Policy | CFR Education** (official_policy_strategy) (2026) [curated]
+  - URL: https://education.cfr.org/teach/mini-simulation/us-arctic-policy
+  - Chunks: 47
+- **U.S. Arctic Security Policy. North American Arctic strategies, Russian hubris and Chinese ambitions** (strategy) [curated]
+  - File: `2023C40_US_Arctic_Security_Policy.pdf`
+  - Chunks: 144
+- **U.S. Department of** (strategy) [curated]
+  - File: `Arctic_20Strategy_1.pdf`
+  - Chunks: 246
+- **U.S. FEDERAL ARCTIC POLICY DOCUMENTS** (strategy) [curated]
+  - File: `Arctic_Policy_Documents_Link_Compendium.docx`
+  - Chunks: 137
+- **U.S. National Ice Center Home** [curated]
+  - File: `c1144dea1cae.html`
+  - Chunks: 43
+- **U.S. Sanctions on Russia: Legal Authorities and Related Actions | Congress.gov | Library of Congress** (2026) [local]
+  - File: `U.S. Sanctions on Russia_ Legal Authorities and Related Actions _ Congress.gov _ Library of Congress.pdf`
+  - Chunks: 562
+- **U.S. Signs Agreement to Prevent Unregulated Commercial Fishing on the High Seas of the Central Arctic Ocean | NOAA Fisheries** (treaty) [curated]
+  - File: `US_2026_US_Signs_Agreement_to_Prevent_Unregulated_Commercial_Fishing_on_the_High_Seas_of.html`
+  - Chunks: 26
+- **U.S. Slaps Sanctions on Russia's Arctic LNG 2 Project** (2026) [local]
+  - File: `U.S. Slaps Sanctions on Russia's Arctic LNG 2 Project.pdf`
+  - Chunks: 43
+- **U.S. Treasury Sanctions Ships, Companies Involved in Alleged Russian Shadow Fleet for Arctic LNG 2** (2026) [local]
+  - File: `U.S. Treasury Sanctions Ships, Companies Involved in Alleged Russian Shadow Fleet for Arctic LNG 2.pdf`
+  - Chunks: 21
+- **US 2021 Regaining Arctic Dominance The US Army in the Arctic 2021** [curated]
+  - File: `US_2021_Regaining_Arctic_Dominance_The_US_Army_in_the_Arctic_2021.pdf`
+  - Chunks: 415
+- **USGS Arctic Research | U.S. Geological Survey** (analysis_report) (2026) [curated]
+  - URL: https://www.usgs.gov/regions/alaska/science/usgs-arctic-research
+  - Chunks: 58
+- **USGS Arctic Science Strategy | U.S. Geological Survey** (strategy) [curated]
+  - File: `usgs-arctic-science-strategy.html`
+  - Chunks: 16
+- **USGS Fact Sheet 2008-3049** (commentary) [curated]
+  - File: `US_2008_USGS_Fact_Sheet_2008-3049.pdf`
+  - Chunks: 44
+- **Unleashing Alaska's Extraordinary Resource Potential – The White House** [curated]
+  - File: `US_2025_Unleashing_Alaskas_Extraordinary_Resource_Potential_The_White_House.html`
+  - Chunks: 55
+- **White Papers - US Arctic Research Commission** (strategy) [curated]
+  - File: `white-papers.html`
+  - Chunks: 19
+- **Work Plans – Denali Commission** [curated]
+  - File: `work-plans.html`
+  - Chunks: 5
+- **Written by the US Arctic reSeArch commiSSion** (analysis_report) (2012) [local]
+  - File: `oil_spills_2012.pdf`
+  - Chunks: 411
+- **aBlue Arctic** [curated]
+  - File: `ARCTIC-BLUEPRINT-2021-FINAL.pdf`
+  - Chunks: 237
+- **aBlueArctic** (2021) [local]
+  - File: `ARCTIC-BLUEPRINT-2021-FINAL.pdf`
+  - Chunks: 173
+- **iThe United States Army War College** [curated]
+  - File: `Military Contingencies in Megacities and Sub-Megacities.pdf`
+  - Chunks: 885
+- **united states coast guard** (strategy) [curated]
+  - File: `CGAS IPlan Final Signed.pdf`
+  - Chunks: 228
+- **usarc goals 2015 2016** [curated]
+  - File: `usarc_goals_2015-2016.pdf`
+  - Chunks: 408
+- **usarc goals 2017 2018** [curated]
+  - File: `usarc_goals_2017-2018.pdf`
+  - Chunks: 204
+- **usarc goals 2019 2020** [curated]
+  - File: `usarc_goals_2019-2020.pdf`
+  - Chunks: 253
+
+## (Unassigned) (300 sources)
+
+- **(U) Foreign Direct Investment Screening in the Arctic** [curated]
+  - File: `foreign-direct-investment-screening-in-the-arctic.pdf`
+  - Chunks: 804
+- **119 THCONGRESS 1STSESSION /SENATE DOCUMENT 119–4** [curated]
+  - File: `CDOC-119sdoc4.pdf`
+  - Chunks: 438
+- **2 0 2 5** [curated]
+  - File: `2025_all.pdf`
+  - Chunks: 1939
+- **2 en act part1 v7** (legislation) [curated]
+  - File: `2_en_act_part1_v7.pdf`
+  - Chunks: 294
+- **2014 Andreas CoastGuardCollaboration WEB** [curated]
+  - File: `2014_Andreas_CoastGuardCollaboration_WEB.pdf`
+  - Chunks: 256
+- **2023 - Arctic Yearbook** (2023) [curated]
+  - URL: https://arcticyearbook.com/arctic-yearbook/2023
+  - Chunks: 8
+- **2024 - Arctic Yearbook** (2024) [curated]
+  - URL: https://arcticyearbook.com/arctic-yearbook/2024
+  - Chunks: 16
+- **A Circumpolar Inuit Declaration** [curated]
+  - File: `icc-circumpolar-inuit-declaration-on-sovereignty-in-the-arctic-2009.pdf`
+  - Chunks: 51
+- **A Defining Moment for Arctic Cooperation | Arctic Council** (news) (2026) [curated]
+  - URL: https://arctic-council.org/news/a-defining-moment-for-arctic-cooperation/
+  - Chunks: 1
+- **A changing Tibetan Plateau | Nature Reviews Earth & Environment** (analysis_report) (2026) [curated]
+  - URL: https://www.nature.com/articles/s43017-022-00358-w
+  - Chunks: 5
+- **A legislative route to combat sabotage of undersea cables: A Q&A with Pierre Thévenin | SIPRI** (analysis_report) (2025) [curated]
+  - URL: https://www.sipri.org/commentary/topical-backgrounder/2025/legislative-route-combat-sabotage-undersea-cables
+  - Chunks: 42
+- **A new Cold War in the Arctic?! The old one never ended! - Arctic Yearbook** (official_policy_strategy) (2019) [curated]
+  - URL: https://arcticyearbook.com/arctic-yearbook/2019/2019-scholarly-papers/325-japan-s-arctic-policy-strategic-priorities-and-future-trajectory
+  - Chunks: 65
+- **AAR Preliminaries** [curated]
+  - File: `AAR-Prel.pdf.pdf`
+  - Chunks: 318
+- **AC Working Group: Conservation of Arctic Flora and Fauna (CAFF)** (unknown) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/communities/1cb972fa-0630-48b4-9bfc-8d5ffddf3ce1
+  - Chunks: 1
+- **AC Working Group: Sustainable Development Working Group (SDWG)** (unknown) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/communities/24132e09-315c-4c42-ab4e-19ab56c3d3f3
+  - Chunks: 2
+- **AC quickguide 2021 web** [curated]
+  - File: `AC_quickguide_2021_web.pdf`
+  - Chunks: 80
+- **ADOPTION OF THE PARIS AGREEMENT - Paris Agreement text English** (treaty_text) (2026) [curated]
+  - URL: https://unfccc.int/sites/default/files/english_paris_agreement.pdf
+  - Chunks: 33
+- **AFRICAN FUTURES 2030 | FREE TRADE, PEACE AND PROSPERITY CHAILLOT PAPER / 164** [curated]
+  - File: `CP_164.pdf`
+  - Chunks: 1363
+- **AGREEMENT ON COOPERATION ON AERONAUTICAL AND MARITIME SEARCH AND RESCUE IN THE ARCTIC.** (treaty_text) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/9c343a3f-cc4b-4e75-bfd3-4b318137f8a2
+  - Chunks: 5
+- **AGREEMENT TO PREV ENT UNREGULATED HIGH SEAS FISHERIES** (treaty) [curated]
+  - File: `000449233.pdf`
+  - Chunks: 77
+- **AGREEMENT on Cooperation on Marine Oil Pollution Preparedness and Response in the Arctic.** (treaty_text) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/ee4c9907-7270-41f6-b681-f797fc81659f
+  - Chunks: 3
+- **ALLIANZ COMMERCIAL** (academic) [curated]
+  - File: `commercial-safety-shipping-review-2025.pdf`
+  - Chunks: 542
+- **AOA Policy Summary v12.indd** (strategy) [curated]
+  - File: `AOA-PolicySummary.pdf.pdf`
+  - Chunks: 76
+- **ARC.final.p65** (2026) [local]
+  - File: `permafrost.pdf`
+  - Chunks: 845
+- **ARCTIC** (analysis_report) (2026) [curated]
+  - URL: https://journalhosting.ucalgary.ca/index.php/arctic
+  - Chunks: 13
+- **ARCTIC POLICY** (strategy) [curated]
+  - File: `Arctic_Policy_Source_Directory_144_Links.docx`
+  - Chunks: 78
+- **ARCTIC POLICY DOCUMENTS** (strategy) [curated]
+  - File: `Arctic_Policy_ALL_Links_Expanded.docx`
+  - Chunks: 71
+- **About NORDEFCO - Nordefco** (2026) [curated]
+  - URL: https://www.nordefco.org/the-basics-about-nordefco
+  - Chunks: 48
+- **About us - CPAR - Conference of Arctic Parlamentarians** (2026) [curated]
+  - URL: https://arcticparl.org/about/
+  - Chunks: 29
+- **About | National Institute of Polar Research** (analysis_report) (2026) [curated]
+  - URL: https://www.nipr.ac.jp/english/outline/
+  - Chunks: 1
+- **An Overview of the Second International** (academic) [curated]
+  - File: `Arctic_Research_-_A_Global_Responsibility.pdf`
+  - Chunks: 385
+- **An organic submarine - sperm whale** (news) [curated]
+  - File: `kod_chairship_program-compressed.pdf`
+  - Chunks: 99
+- **Anna Soer is a PhD candidate at the University of Ottawa in political science. She is also affiliated with the** [curated]
+  - File: `10SP_AY2025_Soer.pdf`
+  - Chunks: 480
+- **Annex VI. Statute of the International Tribunal for the Law of the Sea (UNCLOS)** (treaty_text) (2026) [curated]
+  - URL: https://www.un.org/depts/los/convention_agreements/texts/unclos/annex6.htm
+  - Chunks: 100
+- **Annual Progress Report 20 23** (2026) [local]
+  - File: `seedvault-annualprogressreport2023.pdf`
+  - Chunks: 163
+- **Annual Progress Report 20 24** (2026) [local]
+  - File: `seedvault-annualprogressreport2024.pdf`
+  - Chunks: 158
+- **Archives
+
+ | ARCTIC** (analysis_report) (2026) [curated]
+  - URL: https://journalhosting.ucalgary.ca/index.php/arctic/issue/archive
+  - Chunks: 44
+- **Arctic - Ministry for Europe and Foreign Affairs** (2026) [curated]
+  - URL: https://www.diplomatie.gouv.fr/en/country-files/arctic/
+  - Chunks: 71
+- **Arctic Biodiversity Assessment 2013** (analysis_report) (2013) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/b32baf29-d9d7-4c9e-8598-877db37141da
+  - Chunks: 4
+- **Arctic Circle** (2026) [curated]
+  - URL: https://www.arcticcircle.org/about
+  - Chunks: 5
+- **Arctic Commercial Shipping and the Strategic Significance of the Northern Shipping Route** (strategy) [curated]
+  - File: `Arctic-Rupert.pdf`
+  - Chunks: 108
+- **Arctic Contaminants Action Program | Arctic Council** (unknown) (2026) [curated]
+  - URL: https://arctic-council.org/about/working-groups/acap/
+  - Chunks: 10
+- **Arctic Council advances resumption of project-level work | Arctic Council** (news) (2026) [curated]
+  - URL: https://arctic-council.org/news/arctic-council-advances-resumption-of-project-level-work/
+  - Chunks: 1
+- **Arctic Economic Council Maritime** [curated]
+  - File: `aec-maritime-transportation-wg-report.pdf`
+  - Chunks: 257
+- **Arctic Human Development Report** [curated]
+  - File: `FULLTEXT03.pdf`
+  - Chunks: 1018
+- **Arctic Investment Protocol - Arctic Economic Council** (treaty_text) (2026) [curated]
+  - URL: https://arcticeconomiccouncil.com/about/arctic-investment-protocol/
+  - Chunks: 22
+- **Arctic Mining Report 2024 - Arctic Economic Council** (2024) [curated]
+  - URL: https://arcticeconomiccouncil.com/reports/arctic-mining-report-2024/
+  - Chunks: 10
+- **Arctic Monitoring and Assessment Programme** (strategy) [curated]
+  - File: `AMAP-Workplan-2025-2027.pdf.pdf`
+  - Chunks: 84
+- **Arctic Ocean** [curated]
+  - File: `aoa18spm.pdf.pdf`
+  - Chunks: 144
+- **Arctic Policy:** (strategy) [curated]
+  - File: `DeCocco_Arctic_Policies_Report_6_10_21.pdf`
+  - Chunks: 101
+- **Arctic Research** (academic) [curated]
+  - File: `arctic-research-crosscut-budget-report-public.pdf`
+  - Chunks: 359
+- **Arctic Sea Route access reshapes global shipping carbon emissions | Nature Communications** (2026) [curated]
+  - URL: https://www.nature.com/articles/s41467-025-64437-4
+  - Chunks: 358
+- **Arctic Search and Rescue** [curated]
+  - File: `USCG - Arctic Search and Rescue_1.pdf`
+  - Chunks: 155
+- **Arctic Security Is Not About** [curated]
+  - File: `SR220.pdf`
+  - Chunks: 450
+- **Arctic Transportation** (2026) [local]
+  - File: `Arctic Transportation.pdf`
+  - Chunks: 55
+- **Arctic and North . 2022. No. 47** [curated]
+  - File: `47_105_118.pdf`
+  - Chunks: 160
+- **Arctic and Northern** (strategy) [curated]
+  - File: `arcticnorthernpolicyframework_-_final-web.pdf`
+  - Chunks: 159
+- **Arctic opening: opportunity and risk in the High North - Lloyd's** (2026) [curated]
+  - URL: https://www.lloyds.com/insights/risk-reports/arctic-opening-opportunity-and-risk-in-the-high-north
+  - Chunks: 27
+- **Arctic security | NATO Topic** (unknown) (2026) [curated]
+  - URL: https://www.nato.int/en/what-we-do/deterrence-and-defence/arctic-security
+  - Chunks: 37
+- **Arctic-Boreal Vulnerability Experiment (ABoVE)** (unknown) (2026) [curated]
+  - URL: https://above.nasa.gov/
+  - Chunks: 6
+- **ArcticStrategy** (strategy) [curated]
+  - File: `ArcticStrategy.pdf`
+  - Chunks: 157
+- **ArcticStrategy.pdf** (official_policy_strategy) (2026) [local]
+  - File: `ArcticStrategy.pdf`
+  - Chunks: 109
+- **Article 234 of the 1982 United Nations Convention on the law of the sea and reduction of ice cover in the Arctic Ocean** (treaty) [curated]
+  - File: `Article 234 of the 1982 United Nations Convention on the law of the sea.pdf`
+  - Chunks: 194
+- **Assemblies** (2026) [curated]
+  - URL: https://www.arcticcircle.org/assemblies
+  - Chunks: 33
+- **Atlantic CouncilAtlantic Council** [curated]
+  - File: `All-security-is-local_Arctic-defense-policies-and-domain-awareness.pdf`
+  - Chunks: 701
+- **August 20 , 2024** (strategy) [curated]
+  - File: `24aug-NATO-Can-C2-GG-Policy-Brief.pdf`
+  - Chunks: 52
+- **BSR Policy Briefing series 2/2025** (strategy) [curated]
+  - File: `BSR_Policy_Briefing_2_2025.pdf`
+  - Chunks: 1303
+- **Back to the Future of the Arctic. The Enduring Relevance of Arms Control** [curated]
+  - File: `2024C18_FutureArctic.pdf`
+  - Chunks: 121
+- **Basic Act on Ocean Policy** (legislation) [curated]
+  - File: `law_e.pdf`
+  - Chunks: 58
+- **Beyond the Ice** (strategy) [curated]
+  - File: `beyond-the-ice-uk-policy-towards-the-arctic (1).pdf`
+  - Chunks: 495
+- **Briefing European Parliamentary Research Service** (academic) [curated]
+  - File: `EPRS_BRI(2017)595870_EN.pdf`
+  - Chunks: 169
+- **CCDCOE - The NATO Cooperative Cyber Defence Centre of Excellence is a multinational and interdisciplinary hub of cyber defence expertise.** (2026) [curated]
+  - URL: https://ccdcoe.org/
+  - Chunks: 5
+- **CIGI Papers No. 291 — March 2024** (unknown) (2024) [local]
+  - File: `no.291.pdf`
+  - Chunks: 316
+- **CLCS - HOME PAGE** (unknown) (2026) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/clcs_home.htm
+  - Chunks: 3
+- **COMPREHENSIVE INVENTORY** (strategy) [curated]
+  - File: `Russian_Arctic_Policy_Documents_Comprehensive_Inventory.docx`
+  - Chunks: 2
+- **COUNTRY PROGRAMME FO R DEVELOPMENT COOPER ATION PALESTINE 2021 –2024** [curated]
+  - File: `Palestine_Country_Programme_alt_2021.pdf`
+  - Chunks: 184
+- **CSIS BRIEFS | WWW.CSIS.ORG | 1** (commentary) [curated]
+  - File: `230125_Wall_RussianArcticThreat_0.pdf`
+  - Chunks: 219
+- **Cambridge University Press** (news) [curated]
+  - File: `9781107179271_frontmatter.pdf`
+  - Chunks: 49
+- **Can the Arctic be a significant contributor of critical minerals for the global energy transition? - Oxford Institute for Energy Studies** (2026) [curated]
+  - URL: https://www.oxfordenergy.org/publications/can-the-arctic-be-a-significant-contributor-of-critical-minerals-for-the-global-energy-transition/
+  - Chunks: 12
+- **Chairmanship of the Arctic Council** (analysis_report) (2026) [curated]
+  - URL: https://arctic.review/arctic-council/chairmanship/
+  - Chunks: 10
+- **Changes in the Arctic:** [curated]
+  - File: `R41153.183.pdf`
+  - Chunks: 1683
+- **Climate Change in Sápmi — Sámiráđđi** (2026) [curated]
+  - URL: https://www.saamicouncil.net/en/climate-change-in-sapmi
+  - Chunks: 18
+- **Climate action in Poland: Latest state of play | Think Tank | European Parliament** (2026) [curated]
+  - URL: https://www.europarl.europa.eu/thinktank/en/document/EPRS_BRI(2021)698766
+  - Chunks: 1
+- **Climate change | Copernicus** (2026) [curated]
+  - URL: https://www.copernicus.eu/en/copernicus-services/climate-change
+  - Chunks: 15
+- **Constructing a gas pipeline. Credit: Wojciech Wrzesien / Shutterstock.com** [curated]
+  - File: `Polar_Perspectives_14_Sanctions_Shipping_Sabotage.pdf`
+  - Chunks: 85
+- **Convention C169 - Indigenous and Tribal Peoples Convention, 1989 (No. 169)** (treaty) [curated]
+  - File: `Convention C169 - Indigenous and Tribal Peoples Convention, 1989 (No. 169).pdf`
+  - Chunks: 91
+- **Convention | OSPAR Commission** (treaty_text) (2026) [curated]
+  - URL: https://www.ospar.org/convention
+  - Chunks: 13
+- **Critical Raw Materials Act - Internal Market, Industry, Entrepreneurship and SMEs** (statute_regulation) (2026) [curated]
+  - URL: https://single-market-economy.ec.europa.eu/sectors/raw-materials/areas-specific-interest/critical-raw-materials/critical-raw-materials-act_en
+  - Chunks: 13
+- **Current Measures | North-East Atlantic Fisheries Commission** (2026) [curated]
+  - URL: https://www.neafc.org/managing_fisheries/measures/current
+  - Chunks: 11
+- **DEVELOPING RENEWABLE** [curated]
+  - File: `FulbrightArcRenewableEnergy.pdf`
+  - Chunks: 485
+- **DPA Final Report on Arctic Connectivity Study** (academic) [curated]
+  - File: `DPA_Final-Report-on-Arctic-Connectivity-Study-.pdf`
+  - Chunks: 701
+- **DRAFT** [curated]
+  - File: `GOVPUB-D201-PURL-gpo7867.pdf`
+  - Chunks: 206
+- **DSpace** (unknown) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/2e1c0f6c-b8d3-4bab-8f8d-e0919b2aa8d8
+  - Chunks: 1
+- **Declarations and SAO reports of the Arctic Council** (unknown) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/communities/37236a4d-5cf6-422a-91fc-d484bd56b01e
+  - Chunks: 1
+- **Deep-sea mining - resource | IUCN** (analysis_report) (2026) [curated]
+  - URL: https://iucn.org/resources/issues-brief/deep-sea-mining
+  - Chunks: 17
+- **Derek Moscato is an Assistant Professor in the Department of Journalism, Western Washington University.** (academic) [curated]
+  - File: `27_AY2018_Moscato.pdf`
+  - Chunks: 252
+- **Dr. Angela Borozna, Adjunct Professor at California State University, Fullerton** [curated]
+  - File: `5SP_AY2025_Borozna.pdf`
+  - Chunks: 489
+- **ESA - CryoSat** (2026) [curated]
+  - URL: https://www.esa.int/Applications/Observing_the_Earth/FutureEO/CryoSat
+  - Chunks: 3
+- **EU Arctic Policy | EEAS** (official_policy_strategy) (2026) [curated]
+  - URL: https://www.eeas.europa.eu/eeas/eu-arctic-policy_en
+  - Chunks: 2
+- **EU Joint Communication Arctic 2016** [curated]
+  - File: `EU_Joint_Communication_Arctic_2016.pdf`
+  - Chunks: 190
+- **EU regional policy in the Arctic** (strategy) [curated]
+  - File: `EPRS_BRI(2022)729464_EN.pdf`
+  - Chunks: 194
+- **EU strategy and cooperation in the Arctic** (strategy) [curated]
+  - File: `EPRS_ATA(2025)779211_EN.pdf`
+  - Chunks: 17
+- **EUR-Lex - 52021JC0027 - EN - EUR-Lex** (2026) [curated]
+  - URL: https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=celex:52021JC0027
+  - Chunks: 1
+- **EUROPÄISCHE** [curated]
+  - File: `MSC_Sonderheft_V6.pdf`
+  - Chunks: 1949
+- **Ecosystem assessment of the Central Arctic** (commentary) [curated]
+  - File: `CRR361_Arctic.pdf`
+  - Chunks: 1367
+- **Edited by Justin Barnes, Heather** [curated]
+  - File: `Arctic_Yearbook_2021_Special_Edition.pdf`
+  - Chunks: 1164
+- **Environmental Protocol | Antarctic Treaty** (treaty_text) (2026) [curated]
+  - URL: https://www.ats.aq/e/protocol.html
+  - Chunks: 1
+- **Environmental Scan on Consolidation Trends and Impacts in Health Care Markets** [curated]
+  - File: `RAND_RRA1820-1.pdf`
+  - Chunks: 1211
+- **Exploration Contracts - International Seabed Authority** (2026) [curated]
+  - URL: https://isa.org.jm/exploration-contracts/
+  - Chunks: 17
+- **Exploring Gaps in Arctic Governance: Identifying Potential Sources of Conflict and Mitigating Measures** [curated]
+  - File: `RAND_RRA1007-1.pdf`
+  - Chunks: 537
+- **FC Heading Heading** [curated]
+  - File: `Insight-105-The-Northern-Sea-Route.pdf`
+  - Chunks: 221
+- **Fairbanks Declaration (2017)** (unknown) (2017) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/57b4cb2e-5a1c-4eeb-a1c5-65298006f3f7
+  - Chunks: 4
+- **Final_Chapter_1** (2026) [local]
+  - File: `wmo_1156_en_ch19.pdf`
+  - Chunks: 177
+- **First agreement on the** (treaty) [curated]
+  - File: `-fact-sheet-first-agreement-on-the-arctic-and-north-atlantic-.pdf`
+  - Chunks: 88
+- **Fixed Rules of Play for Dividing Up the Arctic Ocean - Stiftung Wissenschaft und Politik** (analysis_report) (2026) [curated]
+  - URL: https://www.swp-berlin.org/en/publication/the-ilulissat-declaration-of-the-arctic-coastal-states
+  - Chunks: 1
+- **Food Sovereignty and** [curated]
+  - File: `ICC-Compiled-Book-Lo-Res.pdf`
+  - Chunks: 851
+- **From melting ice to green** [curated]
+  - File: `fenvs-12-1462623.pdf`
+  - Chunks: 334
+- **GES-Arctic_V4.indd** [curated]
+  - File: `WWF_-_Fueling_the_change_in_the_Arctic.pdf`
+  - Chunks: 31
+- **Geopolitics of Subsea Cables in the Arctic | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/geopolitics-subsea-cables-arctic/
+  - Chunks: 113
+- **Germany | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/germany/
+  - Chunks: 1
+- **Global Agenda Council on the Arctic** (treaty) [curated]
+  - File: `WEF_Arctic_Investment_Protocol.pdf`
+  - Chunks: 89
+- **Global Terrestrial Network for Permafrost (GTN-P) - Home** (2026) [curated]
+  - URL: https://gtnp.arcticportal.org/
+  - Chunks: 6
+- **Governing the green economy in the Arctic | Climatic Change | Springer Nature Link** (2026) [curated]
+  - URL: https://link.springer.com/article/10.1007/s10584-023-03506-3
+  - Chunks: 350
+- **Government Defence Report** [curated]
+  - File: `PLM_2024_7.pdf`
+  - Chunks: 1474
+- **Great power competition and overseas basing in the Arctic** [curated]
+  - File: `FP_20230207_arctic_basing_greenwood.pdf`
+  - Chunks: 110
+- **Gunhild Hoogensen Gjørv – March 2024** [curated]
+  - File: `Hybrid-CoE-Working-Paper-30-Security-and-geopolitics-in-the-Arctic.pdf`
+  - Chunks: 190
+- **Heather A. Conley | 1FEBRUARY 2021** [curated]
+  - File: `210222_Conley_Revitalization_Arctic.pdf`
+  - Chunks: 65
+- **Helena Gonzales Lindberg is a research administrator at the Centre of environmental and climate science** (academic) [curated]
+  - File: `27_AY2021_Lindberg.pdf`
+  - Chunks: 188
+- **Home** (unknown) (2026) [curated]
+  - URL: http://www.nsra.ru/en/home.html
+  - Chunks: 1
+- **Home - Arctic biodiversity, Conservation of Arctic Flora and Fauna (CAFF)** (2026) [curated]
+  - URL: https://arcticbiodiversity.is/
+  - Chunks: 1
+- **Home :: ACGF** (2026) [curated]
+  - URL: https://www.arcticcoastguardforum.com/
+  - Chunks: 5
+- **Home | Gwich'in Council International** (2026) [curated]
+  - URL: https://gwichincouncil.com/
+  - Chunks: 2
+- **I. INTRODUCTION** [curated]
+  - File: `Polar_Perspective_3.pdf`
+  - Chunks: 129
+- **IAEA-TECDOC-1075XA9949696** (2026) [local]
+  - File: `te_1075_prn.pdf`
+  - Chunks: 542
+- **INDIGENOUS FOOD** [curated]
+  - File: `MMIS12_2021_REYKJAVIK_PAME_Indigenous-Food-Security.pdf`
+  - Chunks: 113
+- **INTRODUCTION** [curated]
+  - File: `Polar_Perspectives_No_13_Intelligence_Community_Arctic.pdf`
+  - Chunks: 131
+- **Ilulissat Declaration, 2008 - Arctic Portal** (treaty_text) (2008) [curated]
+  - URL: https://arcticportal.org/arctic-governance/international-agreements-archive/3429-ilulissat-declaration-2008
+  - Chunks: 1
+- **Impacts of Thawing Permafrost on Residential Infrastructure: Results and Resources** [curated]
+  - File: `85302.pdf`
+  - Chunks: 22
+- **Impacts of permafrost degradation on infrastructure** [curated]
+  - File: `10331540.pdf`
+  - Chunks: 367
+- **In its policy program “Hurdalsplattformen, ”** (strategy) [curated]
+  - File: `PI_Hoel_Polar_Perspectives_No_12.pdf`
+  - Chunks: 86
+- **India’s Arctic Policy: Building a Partnership for Sustainable Development** (strategy) [curated]
+  - File: `ib-india-arctic-policy-abisen-170322.pdf`
+  - Chunks: 90
+- **Indigenous Peoples' Secretariat** (2026) [curated]
+  - URL: https://www.arcticpeoples.com/
+  - Chunks: 1
+- **Intergovernmental Conference on Marine Biodiversity of Areas Beyond National Jurisdiction |** (unknown) (2026) [curated]
+  - URL: https://www.un.org/bbnj/
+  - Chunks: 2
+- **International Code for Ships Operating in Polar Waters (Polar Code)** (unknown) (2026) [curated]
+  - URL: https://www.imo.org/en/ourwork/safety/pages/polar-code.aspx
+  - Chunks: 67
+- **International Convention for the Prevention of Pollution from Ships (MARPOL)** (treaty_text) (2026) [curated]
+  - URL: https://www.imo.org/en/about/conventions/pages/international-convention-for-the-prevention-of-pollution-from-ships-(marpol).aspx
+  - Chunks: 14
+- **Inuit Circumpolar Council – United Voice of the Arctic** (2026) [curated]
+  - URL: https://www.inuitcircumpolar.com/
+  - Chunks: 10
+- **Investments & Infrastructure Working Group - Arctic Economic Council** (2026) [curated]
+  - URL: https://arcticeconomiccouncil.com/workinggroups/investments-infrastructure-working-group/
+  - Chunks: 5
+- **Italy | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/italy/
+  - Chunks: 1
+- **JNT-19-0111-ANPF Infographic_3** [curated]
+  - File: `R5-746-2019-eng.pdf`
+  - Chunks: 6
+- **JOINT STATEMENT** (news) [curated]
+  - File: `000263104 (1).pdf`
+  - Chunks: 15
+- **Japan's Arctic Policy** (strategy) [curated]
+  - File: `japans_ap_e.pdf`
+  - Chunks: 107
+- **Jesper Willaing Zeuthen is an Assistant Professor at the Department of Culture and Global Studies, Aalborg** (strategy) [curated]
+  - File: `17_Part_of_the_Master_Plan.pdf`
+  - Chunks: 181
+- **Joint Communication on a stronger EU engagement for a peaceful, sustainable and prosperous Arctic.pdf** (2026) [local]
+  - File: `Joint Communication on a stronger EU engagement for a peaceful, sustainable and prosperous Arctic.pdf.pdf`
+  - Chunks: 224
+- **Journal of Arctic Security • Vol. 2 (2025) 5** (academic) [curated]
+  - File: `JAS_Vol-2_Osho_Jackson_Polar-Tiger.pdf`
+  - Chunks: 231
+- **Journal of Indo-Pacific Affairs, vol. 4, no. 7: Arctic Strategy** (strategy) [curated]
+  - File: `ARCTIC-STRATEGY.pdf`
+  - Chunks: 1236
+- **June 1 , 2023** (strategy) [curated]
+  - File: `23-June-UK-Policy-Brief.pdf`
+  - Chunks: 98
+- **Karen Everett - Senior research associate , Chaire Louis -Edmond -Hamelin de recherche nordique en** (academic) [curated]
+  - File: `4SP_AY2025_Everett_Koch.pdf`
+  - Chunks: 412
+- **Kiruna Declaration (2013)** (unknown) (2013) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/bc9e3845-fb69-40e8-a1da-0b516c4ffbd6
+  - Chunks: 3
+- **Kong Soon L im is a pupil advocate and solicitor at Messrs. Dorairaj, Low & Teh, Kuala Lumpur .** [curated]
+  - File: `24_AY2018_Kong.pdf`
+  - Chunks: 264
+- **Lassi Heininen, Editor** [local]
+  - File: `publication.pdf`
+  - Chunks: 716
+- **Layout 1** (strategy) [curated]
+  - File: `ITK_Climate-Change-Strategy_English.pdf`
+  - Chunks: 362
+- **Liisa Kauppila is a Senior Researcher at the Department of Philosophy, Contemporary History and Political Science,** (academic) [curated]
+  - File: `10_AY2021_Kauppila_Kopra.pdf`
+  - Chunks: 255
+- **List of Cases | International Tribunal for the Law of the Sea** (statute_regulation) (2026) [curated]
+  - URL: https://www.itlos.org/en/main/cases/list-of-cases/
+  - Chunks: 13
+- **MARCH 31, 2021** (strategy) [curated]
+  - File: `Park-ROK-policy-primer.pdf`
+  - Chunks: 64
+- **MEPC 329 76** (unknown) (2026) [curated]
+  - URL: https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MEPCDocuments/MEPC.329(76).pdf
+  - Chunks: 2
+- **MEPC 68/21/Add.1** (unknown) (2026) [curated]
+  - URL: https://wwwcdn.imo.org/localresources/en/MediaCentre/HotTopics/Documents/POLAR%20CODE%20TEXT%20AS%20ADOPTED.pdf
+  - Chunks: 151
+- **Meld St. 13 (2020–2021)** (unknown) (2020) [local]
+  - File: `stm202020210013000engpdfs.pdf`
+  - Chunks: 1723
+- **Meld. St. (2023–2024)** (unknown) (2023) [local]
+  - File: `stm202320240026000dddpdfs.pdf`
+  - Chunks: 1393
+- **Meld. St. 36 (2016–2017) Report to the Storting (white paper)** (official_policy_strategy) (2016) [local]
+  - File: `stm201620170036000engpdfs.pdf`
+  - Chunks: 622
+- **Meld. St. 7 (2011-2012) Report to the Storting (white paper)** (official_policy_strategy) (2012) [local]
+  - File: `stm201120120007000en_pdfs.pdf`
+  - Chunks: 1607
+- **Meld. St. 9 (2024–2025) Report to the Storting (white paper)** (official_policy_strategy) (2024) [local]
+  - File: `stm202420250009000engpdfs.pdf`
+  - Chunks: 1708
+- **Mercury Assessment 2021 Scoping** (commentary) [curated]
+  - File: `Mercury-Assessment-2021-Scoping.pdf`
+  - Chunks: 251
+- **Methane and Black Carbon Impacts on the Arctic: Communicating the Science** [curated]
+  - File: `arctic-methane-blackcarbon_communicating-the-science.pdf`
+  - Chunks: 226
+- **Metod för framtida motståndarbeskrivning: Tillämpning på rysk militär förmåga 2045** [curated]
+  - File: `FOI-R--5095--SE.pdf`
+  - Chunks: 700
+- **Microsoft Word - 7--APS-2024-0021_new_.doc** (treaty) [curated]
+  - File: `Central_Arctic_Ocean_Fisheries_Agreement.pdf`
+  - Chunks: 208
+- **Microsoft Word - AY2019 BN Kikkert Lackenbauer FINAL.docx** [curated]
+  - File: `9_AY2019_BN_Kikkert_Lackenbauer.pdf`
+  - Chunks: 126
+- **Microsoft Word - AY2019 Depledge et al FINAL.docx** [curated]
+  - File: `18_AY2019_Depledge.pdf`
+  - Chunks: 141
+- **Microsoft Word - Changes in Arctic TITLE PAGES.docx** [curated]
+  - File: `CL-0026.pdf`
+  - Chunks: 534
+- **Microsoft Word - Nilsson CNARC Commentary_AY2023_FINAL.docx** (commentary) [curated]
+  - File: `4C_Nilsson_AY2023.pdf`
+  - Chunks: 71
+- **Microsoft Word - Volpe_AY2023_FINAL.docx** [curated]
+  - File: `19_Volpe_AY2023.pdf`
+  - Chunks: 383
+- **Militarization of the Nordic Arctic: Demographic, Economic and Environmental Implications | The Arctic Institute – Center for Circumpolar Security Studies** (unknown) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/militarization-nordic-arctic-demographic-economic-environmental-implications/
+  - Chunks: 127
+- **Military Infrastructure and Strategic Capabilities 187** (strategy) [curated]
+  - File: `The-Arctic-and-World-Order-ch08.pdf`
+  - Chunks: 263
+- **Military capabilities in the Arctic, SIPRI Background Paper (2016)** [curated]
+  - File: `Military-capabilities-in-the-Arctic.pdf`
+  - Chunks: 225
+- **Minister for Foreign Affairs Ann Linde** (official_policy_strategy) [local]
+  - File: `statement-of-foreign-policy-20222.pdf`
+  - Chunks: 81
+- **NATIONAL REPORT** [curated]
+  - File: `EGBCM3_2020_National-Report-India.pdf`
+  - Chunks: 155
+- **Navigating the future of Arctic shipping | Arctic Council** (news) (2026) [curated]
+  - URL: https://arctic-council.org/news/navigating-the-future-of-arctic-shipping/
+  - Chunks: 27
+- **News | Arctic Council** (news) (2026) [curated]
+  - URL: https://arctic-council.org/news/one-health-in-the-arctic/
+  - Chunks: 1
+- **News — FAR NORTH FIBER - Home** (news) (2026) [curated]
+  - URL: https://www.farnorthfiber.com/news
+  - Chunks: 9
+- **Next stop: Luleå | Arctic Council** (news) (2026) [curated]
+  - URL: https://arctic-council.org/news/next-stop-lulea/
+  - Chunks: 1
+- **No. 27 March 2019** [curated]
+  - File: `2659130d6b316472ca6abedd7afb1381.pdf`
+  - Chunks: 293
+- **North-East Atlantic Fisheries Commission | Managing Fisheries in the North-East Atlantic** (2026) [curated]
+  - URL: https://www.neafc.org/
+  - Chunks: 6
+- **Northern Lights** (2026) [curated]
+  - URL: https://norlights.com/
+  - Chunks: 1
+- **Northern Sea** [curated]
+  - File: `NorthernSeaRouteHandbook_E.pdf`
+  - Chunks: 534
+- **Novatek Denies Involvement With Arctic ‘Shadow Fleet’, Official Records Suggest Otherwise** (news) (2026) [curated]
+  - URL: https://en.highnorthnews.com/business/novatek-denies-involvement-with-arctic-shadow-fleet-official-records-suggest-otherwise/164825
+  - Chunks: 15
+- **November 24, 202 4** (strategy) [curated]
+  - File: `Strategic-Perspectives-DoDStrat2024INTOTHROUGH.pdf`
+  - Chunks: 98
+- **Nuclear Wastes in the Arctic: An Analysis of Arctic and Other Regional Impacts from Soviet Nuclear Contamination** (commentary) [curated]
+  - File: `ADA336931.pdf`
+  - Chunks: 1668
+- **Observer review** (academic) [curated]
+  - File: `EDOCS-3642-v1A-2016-05-25_UK-2016_Observer_Review-Report.PDF`
+  - Chunks: 63
+- **October 2024** (unknown) (2024) [curated]
+  - URL: https://oxfordenergy.org/wpcms/wp-content/uploads/2024/10/Arctic-LNG-2.pdf
+  - Chunks: 124
+- **Official texts and resources** (unknown) (2026) [curated]
+  - URL: https://www.nato.int/en/about-us/official-texts-and-resources
+  - Chunks: 8
+- **Olga Alexeeva is a Member of the RaoulDandurand Chair of Strategic and Diplomatic Studies and Frédéric** (strategy) [curated]
+  - File: `3.Alexeeva_and_Lassere.pdf`
+  - Chunks: 145
+- **Opinion of the European Economic and Social Committee – Developing Europe’s strategy for the Arctic in dialogue with civil society (own-initiative opinion)** (strategy) [curated]
+  - File: `OJ_C_202501188_EN_TXT.pdf`
+  - Chunks: 112
+- **Ordered to be printed 10 February 2022 and published 1 March 2022** (2022) [local]
+  - File: `download (1).pdf`
+  - Chunks: 690
+- **Organization | Arctic Council** (unknown) (2026) [curated]
+  - URL: https://arctic-council.org/about/
+  - Chunks: 25
+- **Overview - Convention & Related Agreements** (treaty_text) (2026) [curated]
+  - URL: https://www.un.org/depts/los/convention_agreements/convention_overview_convention.htm
+  - Chunks: 16
+- **PREAMBLE TO THE UNITED NATIONS CONVENTION ON THE LAW OF THE SEA** (treaty_text) (2026) [curated]
+  - URL: https://www.un.org/depts/los/convention_agreements/texts/unclos/annex3.htm
+  - Chunks: 189
+- **PROCEEDINGS:** [curated]
+  - File: `AMATII_Proceedings_SAOs.pdf`
+  - Chunks: 643
+- **Poland | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/poland/
+  - Chunks: 1
+- **Polar Record | Cambridge Core** (analysis_report) (2026) [curated]
+  - URL: https://www.cambridge.org/core/journals/polar-record
+  - Chunks: 2
+- **Policy BriefEast asian statEs,** (official_policy_strategy) [local]
+  - File: `no26.pdf`
+  - Chunks: 160
+- **Polor Route Operations** [curated]
+  - File: `Polar_Route_Operations.pdf`
+  - Chunks: 149
+- **PowerPoint Presentation** (commentary) [curated]
+  - File: `ARCTIC MONITORING AND ASSESSMENT PROGRAMME (AMAP).pdf`
+  - Chunks: 10
+- **Pr e a m b l e** [curated]
+  - File: `declaration_on_resource_development_a3_final.pdf`
+  - Chunks: 67
+- **Projects & Networks** (2026) [curated]
+  - URL: https://arcticportal.org/science/projects-networks/183
+  - Chunks: 1
+- **Promise of the Arctic** [curated]
+  - File: `allen-coast-guard-arctic-2015.pdf`
+  - Chunks: 99
+- **Publications - Arctic Economic Council** (2026) [curated]
+  - URL: https://arcticeconomiccouncil.com/publications/
+  - Chunks: 3
+- **RADIOLOGICAL CONDITIONS OF** [curated]
+  - File: `Pub1068_web.pdf`
+  - Chunks: 1858
+- **REGIONAL** (2021) [local]
+  - File: `regional-perspectives-2021-04.pdf`
+  - Chunks: 824
+- **Race for Arctic Cables by 2030** (news) (2026) [curated]
+  - URL: https://en.highnorthnews.com/opinions/race-for-arctic-cables-by-2030/227415
+  - Chunks: 22
+- **Radiological environmental remediation | IAEA** (2026) [curated]
+  - URL: https://www.iaea.org/topics/radiological-environmental-remediation
+  - Chunks: 7
+- **Recommendation on the security and resilience of submarine cable infrastructures | Shaping Europe’s digital future** (official_policy_strategy) (2026) [curated]
+  - URL: https://digital-strategy.ec.europa.eu/en/library/recommendation-security-and-resilience-submarine-cable-infrastructures
+  - Chunks: 1
+- **Relativa stråldosbidrag till människa från fissionsprodukter av U-235 - Beräknade resultat för relativa stråldosbidrag vid inhalation, oralt intag samt extern exponering** [curated]
+  - File: `FOI-R--5425--SE.pdf`
+  - Chunks: 756
+- **Request for an Advisory Opinion submitted by the Commission of Small Island States on Climate Change and International Law (Request for Advisory Opinion submitted to the Tribunal) | International Trib** (statute_regulation) (2026) [curated]
+  - URL: https://www.itlos.org/en/main/cases/list-of-cases/request-for-an-advisory-opinion-submitted-by-the-commission-of-small-island-states-on-climate-change-and-international-law-request-for-advisory-opinion-submitted-to-the-tribunal/
+  - Chunks: 1
+- **Research - Arctic Centre** (analysis_report) (2026) [curated]
+  - URL: https://arcticcentre.org/en/research/
+  - Chunks: 6
+- **Research Paper** (academic) [curated]
+  - File: `2019-06-28-Russia-Military-Arctic_0.pdf`
+  - Chunks: 713
+- **Research | Carnegie Endowment for International Peace** (analysis_report) (2026) [curated]
+  - URL: https://carnegieendowment.org/research?topics%5B0%5D=Arctic&lang=en
+  - Chunks: 7
+- **Responding to a changing Arctic** [curated]
+  - File: `118.pdf`
+  - Chunks: 1153
+- **Restricted Section** (2026) [curated]
+  - URL: https://www.ats.aq/devAS/Error/NotFound
+  - Chunks: 7
+- **Revisions Received to end March 2015** (unknown) (2015) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/submissions_files/rus01_rev15/2023RusRev1RecSum.pdf
+  - Chunks: 98
+- **Reykjavik declaration (2021)** (unknown) (2021) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/4e4d237c-9570-49b3-b815-c22b605e8296
+  - Chunks: 4
+- **Reykjavík, 20 May 2021** (strategy) [curated]
+  - File: `MMIS12_2021_REYKJAVIK_Strategic-Plan_2021-2030.pdf`
+  - Chunks: 52
+- **Rovaniemi Ministerial Statements** (news) (2026) [curated]
+  - URL: https://oaarchive.arctic-council.org/items/ca2ab467-022b-4fd1-8f6f-d15fe9f49cb1
+  - Chunks: 3
+- **SDWG - Projects** (2026) [curated]
+  - URL: https://sdwg.org/what-we-do/projects/
+  - Chunks: 2
+- **SDWG - Sustainable Development Working Group** (2026) [curated]
+  - URL: https://sdwg.org/
+  - Chunks: 10
+- **SIPRI Yearbook 2025, Summary** (unknown) (2025) [local]
+  - File: `yb25_summary_en.pdf`
+  - Chunks: 270
+- **SIPRIPP45** [curated]
+  - File: `SIPRIPP45.pdf`
+  - Chunks: 454
+- **STATSMINISTEREIT** [curated]
+  - File: `gl-selvstyrelov-uk.pdf`
+  - Chunks: 59
+- **SUBMISSIONS TO THE CLCS** (unknown) (2026) [curated]
+  - URL: https://www.un.org/depts/los/clcs_new/commission_submissions.htm
+  - Chunks: 73
+- **Safety and Shipping Review 2024** (academic) [curated]
+  - File: `Commercial-Safety-Shipping-Review-2024.pdf`
+  - Chunks: 538
+- **Scott Polar Research** (analysis_report) (2026) [local]
+  - File: `review2024.pdf`
+  - Chunks: 477
+- **Scott Polar Research Institute, Cambridge » Online resources** (analysis_report) (2026) [curated]
+  - URL: https://www.spri.cam.ac.uk/resources/
+  - Chunks: 8
+- **Sea Ice and the Law of the Sea: The Myth of Article 234** (legislation) [curated]
+  - File: `10538881.pdf`
+  - Chunks: 181
+- **Second Agreement on the** (treaty) [curated]
+  - File: `-publikation-om-delaftale-2-om-arktis-og-nordatlanten-eng-.pdf`
+  - Chunks: 102
+- **Security policy report** (strategy) [curated]
+  - File: `-regeringens_security-policy-report_uk_web-.pdf`
+  - Chunks: 1139
+- **Shipping in polar waters** (unknown) (2026) [curated]
+  - URL: https://www.imo.org/en/mediacentre/hottopics/pages/polar-default.aspx
+  - Chunks: 42
+- **Singapore | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/country-backgrounders/singapore/
+  - Chunks: 1
+- **Six activities of Observers in the Arctic Council** [local]
+  - File: `six-activities-of-observers-in-the-arctic-council.pdf`
+  - Chunks: 217
+- **Slide 1** (unknown) (2018) [curated]
+  - URL: https://maritime-forum.ec.europa.eu/system/files/2018-02/ILO-C169.pdf
+  - Chunks: 6
+- **Statement of Foreign Policy 2025** (official_policy_strategy) (2025) [local]
+  - File: `statement-of-foreign-policy-2025.pdf`
+  - Chunks: 85
+- **Sustainable Development Working Group | Arctic Council** (unknown) (2026) [curated]
+  - URL: https://arctic-council.org/about/working-groups/sdwg/
+  - Chunks: 17
+- **Sustainable development and notions of security - Arctic Yearbook** (official_policy_strategy) (2019) [curated]
+  - URL: https://arcticyearbook.com/arctic-yearbook/2019/2019-scholarly-papers/330-south-korea-s-arctic-policy-progress-and-prospects
+  - Chunks: 176
+- **TELECOMMUNICATIONS** [curated]
+  - File: `2017-04-28-ACS_Telecoms_REPORT_WEB-2.pdf`
+  - Chunks: 801
+- **THE ARCTIC’S PLASTIC CRISIS:** (news) [curated]
+  - File: `ipen-alaska_report-2024-final-compressed.pdf`
+  - Chunks: 914
+- **THE IMPACTS OF PERMAFROST THAW ON NORTHERN INDIGENOUS COMMUNITIES** [curated]
+  - File: `Impacts-permafrost-thaw-Climate-Institute-Firelight-Report.pdf`
+  - Chunks: 821
+- **THE INCREASE IN ARCTIC SHIPPING 2013-2019** [curated]
+  - File: `ASSR_1_-_2024_update.pdf`
+  - Chunks: 30
+- **TX_1~AT/TX_2~AT** (analysis_report) [local]
+  - File: `root,+Journal+manager,+52_IJEEP_11316_stebly_okey.pdf`
+  - Chunks: 195
+- **Texts adopted - The Arctic: opportunities, concerns and security challenges - Thursday, 7 October 2021** (2021) [curated]
+  - URL: https://www.europarl.europa.eu/doceo/document/TA-9-2021-0413_EN.html
+  - Chunks: 159
+- **The Antarctic Treaty | Antarctic Treaty** (treaty_text) (2026) [curated]
+  - URL: https://www.ats.aq/e/antarctictreaty.html
+  - Chunks: 1
+- **The Arctic Council Pause: The Importance of Indigenous Participation and the Ottawa Declaration** (treaty_text) (2026) [curated]
+  - URL: https://www.arcticcircle.org/journal/the-importance-of-indigenous-participation-and-the-ottawa-declaration
+  - Chunks: 35
+- **The Future of Maritime Presence in the Central Arctic Ocean** [curated]
+  - File: `RAND_RRA3323-1.pdf`
+  - Chunks: 711
+- **The Gaza Flotilla Incident and the Modern Law of Blockade** (legislation) [curated]
+  - File: `The Gaza Flotilla Incident and the Modern Law of Blockade.pdf`
+  - Chunks: 222
+- **The Mining Code - International Seabed Authority** (2026) [curated]
+  - URL: https://isa.org.jm/the-mining-code/
+  - Chunks: 11
+- **The US broadens sanctions against Arctic LNG-2 | Wood Mackenzie** (news) (2026) [curated]
+  - URL: https://www.woodmac.com/news/opinion/the-us-broadens-sanctions-against-arctic-lng-2/
+  - Chunks: 61
+- **The founding and present work of the Arctic Council Secretariat | Nefco** (news) (2026) [curated]
+  - URL: https://www.nefco.int/news/the-founding-and-present-work-of-the-arctic-council-secretariat/
+  - Chunks: 2
+- **The geopolitics of a changing Arctic** (2026) [local]
+  - File: `sipribp1912_geopolitics_in_the_arctic.pdf`
+  - Chunks: 154
+- **The unique legal status of an arctic archipelago - Arctic in ContextArctic in Context** (2026) [local]
+  - File: `The unique legal status of an arctic archipelago - Arctic in ContextArctic in Context.pdf`
+  - Chunks: 47
+- **The “New” Arctic as a Zone of** [curated]
+  - File: `Polar Perspectives No. 11_NewArcticPeacefulCompetition.pdf`
+  - Chunks: 321
+- **This is page 1 of 7. Reporting template** [curated]
+  - File: `SAOXIS2_Arctic-Council-Observer-REPORT-2019-2021_INDIA.pdf`
+  - Chunks: 69
+- **Title** (news) [curated]
+  - File: `Indian_Arctic_Expedition-2024-25_Report_compressed.pdf`
+  - Chunks: 447
+- **Title Goes Here Perovit** [curated]
+  - File: `SellingNearArctic-4.pdf`
+  - Chunks: 1716
+- **Trident Juncture 18** (news) (2018) [curated]
+  - URL: https://www.nato.int/en/news-and-events/articles/news/2018/10/01/trident-juncture-18
+  - Chunks: 3
+- **UNCLOS+ANNEXES+RES.+AGREEMENT** (treaty_text) (2026) [curated]
+  - URL: https://www.un.org/depts/los/convention_agreements/texts/unclos/unclos_e.pdf
+  - Chunks: 117
+- **UNITED NATIONS CONVENTION ON THE LAW OF THE SEA** (treaty) [curated]
+  - File: `UNITED NATIONS CONVENTION ON THE LAW OF THE SEA.pdf`
+  - Chunks: 87
+- **US military options to enhance Arctic defense** [curated]
+  - File: `FP_20210520_arctic_defense.pdf`
+  - Chunks: 168
+- **USA002211-22 RTC Permafrost Thaw USD.pdf** [curated]
+  - File: `2023 Report to Congress on Permafrost Thaw.pdf`
+  - Chunks: 210
+- **USCC 2017 ANNUAL REPORT** [curated]
+  - File: `2017_Annual_Report_to_Congress.pdf`
+  - Chunks: 1423
+- **Ui_Ui_Brief_NR_23_2013.indd** (analysis_report) [local]
+  - File: `the-arctic-council-and-the-northeast-asian-observers-min.pdf`
+  - Chunks: 102
+- **United Nations Charter (full text) | United Nations** (treaty_text) (2026) [curated]
+  - URL: https://www.un.org/en/about-us/un-charter/full-text
+  - Chunks: 236
+- **United Nations Declaration on the Rights of Indigenous Peoples** (treaty_text) (2018) [curated]
+  - URL: https://www.un.org/development/desa/indigenouspeoples/wp-content/uploads/sites/19/2018/11/UNDRIP_E_web.pdf
+  - Chunks: 34
+- **Unofficial translation of unofficial consolidation of the Mineral Resources Act** (legislation) [curated]
+  - File: `Unofficial-translation-of-unofficial-consolidation-of-the-Mineral-Resources-Act.pdf`
+  - Chunks: 560
+- **VOLUME 1 6, ISSUE 4 (2016)** [curated]
+  - File: `admin,+Lajeunesse+final+(2).pdf`
+  - Chunks: 563
+- **VOLUME 1 9, ISSUE 2** [curated]
+  - File: `admin,+62837-179453-1-CE.pdf`
+  - Chunks: 248
+- **Vaarallisimpien väkivaltarikollisten vapauttamisen edellytykset. Vapauttamista koskevien säännösten ja käytäntöjen arviointi** [curated]
+  - File: `OM_2023_11_ML.pdf`
+  - Chunks: 1318
+- **Version April 4th 2025** [curated]
+  - File: `Key-Findings-from-the-AMAP-Arctic-Climate-Change-Update-2024-Updated.pdf`
+  - Chunks: 64
+- **WHY THIS IS IMPORTANT** [curated]
+  - File: `Onepage-AOA.pdf.pdf`
+  - Chunks: 16
+- **What we do - Northern Lights** (2026) [curated]
+  - URL: https://norlights.com/what-we-do/
+  - Chunks: 10
+- **Why do we need a shared Pan-Arctic Fisheries Governance Complex? | The Arctic Institute – Center for Circumpolar Security Studies** (analysis_report) (2026) [curated]
+  - URL: https://www.thearcticinstitute.org/need-shared-pan-arctic-fisheries-governance-complex/
+  - Chunks: 132
+- **c_02420060131en00340038.pdf** [curated]
+  - File: `CELEX_52005IE1067_EN_TXT.pdf`
+  - Chunks: 62
+- **eppr - EPPR** (2026) [curated]
+  - URL: https://eppr.org/
+  - Chunks: 3
+- **eppr - Projects** (2026) [curated]
+  - URL: https://eppr.org/projects/
+  - Chunks: 1
+- **forside_engelsk.psd** [local]
+  - File: `new_building_blocks_in_the_north.pdf`
+  - Chunks: 1005
+- **global-cryosphere-watch** (2026) [curated]
+  - URL: https://globalcryospherewatch.org/
+  - Chunks: 1
+- **https://www.ocimf.org/document-libary/94-northern-sea-route-navigation-best-practices-and-challenges-1/file** (2026) [curated]
+  - URL: https://www.ocimf.org/document-libary/94-northern-sea-route-navigation-best-practices-and-challenges-1/file
+  - Chunks: 1098
+- **march 2014** (strategy) [curated]
+  - File: `CNAS_Arctic’sChangingLandscape_policybrief.pdf`
+  - Chunks: 139
+- **nord2024-001** [local]
+  - File: `nord2024-001.pdf`
+  - Chunks: 1073
+- **t1330.pdf** (2026) [local]
+  - File: `te_1330_web.pdf`
+  - Chunks: 812
+- **untitled** [curated]
+  - File: `52._The_New_Northern_Dimension_of_the_European_Neighborhood.pdf`
+  - Chunks: 966
+- **|OCTOBER 2024|** [curated]
+  - File: `Zellen_Pentagons-New-Arctic-Map_report.pdf`
+  - Chunks: 283
+- **© 2024 Bjørn Olav Knutsen & Marius Nyquist Pedersen. This is an Open Access article distributed under the terms of the** [curated]
+  - File: `AR_6500_Web.pdf`
+  - Chunks: 246
+- **© 2025 Observer Research Foundation. All rights reserved. No part of this publication may be reproduced, copied, archived, retained or transmitted through** (academic) [curated]
+  - File: `20250318104526.pdf`
+  - Chunks: 130
+- **북극정책_브로셔13.indd** (strategy) [curated]
+  - File: `Policy_Framework_for_the_Promotion_of_Arctic_Activities_of_the_Republic_of_Korea-2018-2022.pdf`
+  - Chunks: 39

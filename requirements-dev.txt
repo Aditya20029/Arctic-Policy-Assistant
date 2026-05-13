@@ -1,0 +1,12 @@
+# Development / testing / ingestion dependencies (not needed in production)
+-r requirements.txt
+
+# Testing
+pytest==8.3.4
+pytest-asyncio>=0.23.0
+pytest-cov>=4.1.0
+
+# Ingestion scripts (scripts/ingest_local_files.py, scripts/ingest_curated.py)
+python-docx==1.1.2
+beautifulsoup4==4.12.3
+pypdf==4.3.1

@@ -1,0 +1,32 @@
+rel_id,country_a,country_b,relationship_type,basis_text,source_id
+R001,US,Norway,ALLY,"NATO allies; US-Norway Supplementary Defense Cooperation Agreement (SDCA) signed 2021",C077c7bbef47
+R002,US,Denmark,ALLY,"NATO allies; US defense cooperation with Denmark including Greenland",C3750a67cb19
+R003,US,Canada,ALLY,"NATO allies; NORAD joint aerospace defense; Arctic cooperation",C03cb93ca06
+R004,US,Iceland,ALLY,"NATO allies; Keflavik base agreement; bilateral defense agreement",C03cb93ca06
+R005,US,Sweden,ALLY,"NATO allies since 2024; Sweden joined NATO March 2024",C03cb93ca06
+R006,US,Finland,ALLY,"NATO allies since 2023; Finland joined NATO April 2023",C03cb93ca06
+R007,US,Russia,ADVERSARY,"Competing Arctic claims; sanctions following Ukraine invasion 2022; suspended Arctic Council cooperation",C03cb93ca06
+R008,Norway,Russia,DISPUTE,"Svalbard Treaty interpretation dispute; competing Barents Sea claims; fisheries enforcement disagreements; Barents Sea delimitation treaty 2010 provides limited cooperation framework despite tensions",C36a839e825
+R009,Norway,Sweden,PARTNER,"Nordic cooperation; Nordic Council members; Barents cooperation",C03cb93ca06
+R010,Norway,Denmark,ALLY,"NATO allies; Nordic cooperation; Arctic Council cooperation",C03cb93ca06
+R011,Norway,Finland,ALLY,"NATO allies; Nordic cooperation; Barents Euro-Arctic Council",C03cb93ca06
+R012,Norway,Iceland,ALLY,"NATO allies; Nordic cooperation; Arctic Council cooperation",C03cb93ca06
+R013,Denmark,Greenland,PARTNER,"Kingdom of Denmark; Greenland Self-Government Act 2009; foreign and security policy shared",Ce17e45a06c
+R014,Russia,China,PARTNER,"Arctic cooperation; Northern Sea Route development; observer status Arctic Council",C03cb93ca06
+R015,Sweden,Finland,ALLY,"NATO allies; Nordic cooperation; joint Arctic training",C03cb93ca06
+R016,US,China,ADVERSARY,"Competing Arctic interests; US opposes China near-Arctic state claims",C03cb93ca06
+R017,Norway,Canada,ALLY,"NATO allies; Arctic Council cooperation; Arctic Five coastal states",C03cb93ca06
+R018,Russia,Canada,ADVERSARY,"Competing continental shelf claims in Arctic Ocean; suspended Arctic Council cooperation post-2022; Northwest Passage sovereignty dispute (Canada: internal waters vs Russia: international strait precedent)",C03cb93ca06
+R019,Russia,Denmark,ADVERSARY,"Competing Lomonosov Ridge continental shelf claims; overlapping CLCS submissions; suspended Arctic Council cooperation post-2022",C03cb93ca06
+R020,Russia,Sweden,ADVERSARY,"Sweden joined NATO 2024 increasing tensions; Baltic Sea security competition; suspended Arctic Council cooperation post-2022",C03cb93ca06
+R021,Russia,Finland,ADVERSARY,"Finland joined NATO 2023; 1340km shared border; suspended Arctic Council cooperation post-2022; Russia terminated bilateral border cooperation agreements",C03cb93ca06
+R022,Russia,Iceland,ADVERSARY,"Suspended Arctic Council cooperation post-2022; Iceland hosts NATO air policing; Russia objected to Iceland hosting Allied military exercises",C03cb93ca06
+R023,Canada,Denmark,ALLY,"NATO allies; resolved Hans Island dispute 2022 (Tartupaluk Agreement); Arctic Five coastal states; Nordic-Canadian Arctic cooperation",C03cb93ca06
+R024,Canada,Sweden,PARTNER,"NATO allies; Arctic Council cooperation; bilateral clean energy and critical minerals partnership",C03cb93ca06
+R025,Canada,Finland,PARTNER,"NATO allies; Arctic Council cooperation; bilateral Arctic research cooperation",C03cb93ca06
+R026,Canada,Iceland,PARTNER,"NATO allies; Arctic Council cooperation; North Atlantic fisheries cooperation",C03cb93ca06
+R027,Denmark,Sweden,ALLY,"NATO allies; Nordic Council members; EU Arctic policy coordination; Oresund cross-border cooperation",C03cb93ca06
+R028,Denmark,Finland,ALLY,"NATO allies; Nordic Council members; EU Arctic policy coordination; Nordic Defence Cooperation (NORDEFCO)",C03cb93ca06
+R029,Denmark,Iceland,ALLY,"NATO allies; Nordic Council members; Arctic Council cooperation; shared North Atlantic maritime interests",C03cb93ca06
+R030,Sweden,Iceland,PARTNER,"Nordic Council members; Arctic Council cooperation; NATO allies since Sweden joined 2024",C03cb93ca06
+R031,Finland,Iceland,PARTNER,"Nordic Council members; Arctic Council cooperation; NATO allies since Finland joined 2023",C03cb93ca06

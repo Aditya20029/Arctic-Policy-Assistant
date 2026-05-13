@@ -1,0 +1,80 @@
+{
+  "session_id": "2ce6c669690a4c38",
+  "scenario_summary": "China establishes a polar research station on Svalbard and conducts dual-use oceanographic and seabed mapping surveys near Norway's continental shelf claim area, raising legal questions under the Svalbard Treaty, Norwegian jurisdiction and resource rights on the continental shelf, and dual-use/military-intelligence implications of scientific activities in areas adjacent to Norway's claimed seabed.",
+  "actions": [
+    {
+      "actor": "China",
+      "action": "establishes a polar research station on Svalbard",
+      "domain": "scientific",
+      "location": "Svalbard (Spitsbergen archipelago)"
+    },
+    {
+      "actor": "China",
+      "action": "conducts dual-use oceanographic surveys",
+      "domain": "scientific",
+      "location": "waters near Norway's continental shelf claim area (adjacent to Svalbard/Barents Sea region)"
+    },
+    {
+      "actor": "China",
+      "action": "conducts seabed mapping surveys with potential dual-use (resource/strategic intelligence) applications",
+      "domain": "military",
+      "location": "seabed near Norway's continental shelf claim area"
+    },
+    {
+      "actor": "Norway",
+      "action": "may assert jurisdictional and regulatory authority over activities on Svalbard and in its continental shelf area; assess legality of foreign research and mapping",
+      "domain": "legal",
+      "location": "Svalbard and Norway's claimed continental shelf"
+    },
+    {
+      "actor": "Norway",
+      "action": "may monitor and respond to dual-use surveying near its continental shelf (including information collection and possible notification/diplomatic protest)",
+      "domain": "military",
+      "location": "waters/seabed adjacent to Norway's continental shelf claim"
+    },
+    {
+      "actor": "China",
+      "action": "relies on scientific-research justification under international law while conducting activities that may have resource or strategic intelligence value",
+      "domain": "legal",
+      "location": "Svalbard and adjacent maritime areas"
+    }
+  ],
+  "countries": [
+    "China",
+    "Norway",
+    "US",
+    "Russia",
+    "Denmark",
+    "Canada",
+    "Sweden",
+    "Finland",
+    "Iceland"
+  ],
+  "available_countries": [
+    "Canada",
+    "China",
+    "Denmark",
+    "Finland",
+    "Iceland",
+    "Norway",
+    "Russia",
+    "Sweden",
+    "UK",
+    "US"
+  ],
+  "parse_ms": 6066,
+  "cost": {
+    "total_input_tokens": 361,
+    "total_output_tokens": 517,
+    "total_cost_usd": 0.000729,
+    "llm_calls": 1,
+    "breakdown": [
+      {
+        "model": "gpt-5-mini",
+        "input_tokens": 361,
+        "output_tokens": 517,
+        "cost_usd": 0.000729
+      }
+    ]
+  }
+}

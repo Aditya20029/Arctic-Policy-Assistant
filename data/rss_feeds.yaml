@@ -1,0 +1,92 @@
+# RSS/Atom feed seed list for Arctic policy auto-ingestion
+# Each entry specifies a feed URL, tier (1=authoritative, 2=analytical),
+# default country attribution, and policy domain.
+#
+# Run: python scripts/rss_ingest.py --feeds data/rss_feeds.yaml
+
+feeds:
+  # ── International / Multilateral ──
+  - name: Arctic Council News
+    url: https://arctic-council.org/feed/
+    tier: 1
+    default_country: null
+    domain: governance
+
+  - name: IMO News
+    url: https://www.imo.org/en/MediaCentre/Pages/rss.aspx
+    tier: 1
+    default_country: null
+    domain: maritime
+
+  # ── United States ──
+  - name: US Coast Guard Newsroom
+    url: https://www.news.uscg.mil/rss/
+    tier: 1
+    default_country: us
+    domain: military
+
+  - name: US Department of State - Arctic
+    url: https://www.state.gov/rss/channels/arctic/
+    tier: 1
+    default_country: us
+    domain: diplomatic
+
+  # ── Russia ──
+  - name: TASS Arctic News
+    url: https://tass.com/rss/v2.xml
+    tier: 2
+    default_country: russia
+    domain: general
+
+  # ── Norway ──
+  - name: Government of Norway - Press Releases
+    url: https://www.regjeringen.no/en/rss/
+    tier: 1
+    default_country: norway
+    domain: diplomatic
+
+  - name: Norwegian Polar Institute
+    url: https://www.npolar.no/en/feed/
+    tier: 1
+    default_country: norway
+    domain: environmental
+
+  # ── Canada ──
+  - name: Government of Canada - Arctic
+    url: https://www.canada.ca/en/news/web-feeds.html
+    tier: 1
+    default_country: canada
+    domain: governance
+
+  # ── Denmark / Greenland ──
+  - name: Naalakkersuisut (Government of Greenland)
+    url: https://naalakkersuisut.gl/en/rss
+    tier: 1
+    default_country: denmark
+    domain: governance
+
+  # ── Analysis / Think Tanks ──
+  - name: CSIS Arctic
+    url: https://www.csis.org/topics/arctic/feed
+    tier: 2
+    default_country: null
+    domain: analytical
+
+  - name: High North News
+    url: https://www.highnorthnews.com/en/rss.xml
+    tier: 2
+    default_country: null
+    domain: analytical
+
+  - name: Arctic Institute
+    url: https://www.thearcticinstitute.org/feed/
+    tier: 2
+    default_country: null
+    domain: analytical
+
+  # ── NATO ──
+  - name: NATO News
+    url: https://www.nato.int/cps/en/natolive/news.htm?format=rss
+    tier: 1
+    default_country: null
+    domain: military

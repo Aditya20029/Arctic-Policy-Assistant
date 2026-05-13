@@ -1,0 +1,2306 @@
+{
+  "status": "ok",
+  "scenario_summary": "Russia transits military icebreakers through the Northern Sea Route near Norwegian waters while asserting sovereign transit rights based on Russian domestic law, raising legal questions about navigation rights, coastal state jurisdiction, and military presence in Arctic waters close to Norway.",
+  "parsed_actions": [
+    {
+      "actor": "Russia",
+      "action": "sends military icebreakers through the Northern Sea Route and asserts sovereign transit rights under its domestic law",
+      "domain": "military",
+      "location": "Northern Sea Route, near Norwegian waters"
+    },
+    {
+      "actor": "Russia",
+      "action": "claims sovereign transit rights based on its domestic legislation (legal assertion over navigation regime)",
+      "domain": "legal",
+      "location": "Northern Sea Route / adjacent Arctic waters"
+    }
+  ],
+  "assessments": [
+    {
+      "objective_id": "RU-556f424768",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "Russia is systematically strengthening its military presence in the Arctic region in order to safeguard its economic interests and to ensure control over the Northern Sea Route.",
+      "verdict": "SATISFIED",
+      "confidence": 0.7,
+      "evidence_quote": "Russia seeks to regulate NSR transit with domestic requirements (permits, icebreaker escorts, pilotage, lanes, reporting) and has asserted broad control over NSR traffic",
+      "citations": [
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] The deployment of Russian military icebreakers and assertions of sovereign transit rights are a direct, demonstrable measure to strengthen Russia's military presence and control over the... [Single source]",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-95ce052287",
+      "country": "Russia",
+      "agency": "Rosatom State Atomic Energy Corporation",
+      "objective_text": "In 2019, for example, Russia announced new rules for the passage of foreign ships through the Northern Sea Route, including requiring ships to register requests to transit, contrary to international law.9 For Russia, maintaining stability in the Arctic is critical to facilitating the economic development and foreign investment that Moscow needs to support the Kremlin\u2019s economic objectives there.",
+      "verdict": "SATISFIED",
+      "confidence": 0.5,
+      "evidence_quote": "Moscow exploits Article 234 of UNCLOS, known as the \u201cice clause\u201d, to justify its restrictions on foreign vessels transiting the NSR.",
+      "citations": [
+        "C040c67ae01"
+      ],
+      "reasoning": "[POLICY] Russia's legal assertions and domestic requirements for NSR transit (registration/permission/escorts) directly implement the 2019 rules Rosatom announced, thereby advancing the objective...",
+      "confidence_label": "Low",
+      "confidence_drivers": {
+        "label": "Low",
+        "strength": "Weak",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-24eef1081f",
+      "country": "Russia",
+      "agency": "Ministry of Natural Resources",
+      "objective_text": "Russia \u2013 Taking Actions to Assert Dominance As the country with the largest amount of land above the Arctic Circle, Russia\u2019s first priority is defending its historic right to rule over the Far North, securing its territorial interests against those of NATO-aligned states. \u2022 Moscow submitted a claim in 2001, revised in 2015, to extend its continental shelf northward from the boundaries delineated in the United Nations Convention Law of the Sea (UNCLOS).",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "confidence": 0.0,
+      "evidence_quote": "Moscow submitted a claim in 2001, revised in 2015, to extend its continental shelf northward from the boundaries delineated in the United Nations Convention Law of the Sea (UNCLOS).",
+      "citations": [
+        "Ccb5258c356",
+        "C040c67ae01"
+      ],
+      "reasoning": "[POLICY] The military transit and domestic-law assertions near Norwegian waters materially advance Russia's broader policy of asserting dominance in the Arctic and reinforcing its...",
+      "confidence_label": "Low",
+      "confidence_drivers": {
+        "label": "Low",
+        "strength": "Weak",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-de86a8f117",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "Icebreakers play a crucial role in not only securing Russia\u2019s coastline but also promoting and observing maritime commerce through the NSR.",
+      "verdict": "SATISFIED",
+      "confidence": 1.0,
+      "evidence_quote": "Russia seeks to regulate NSR transit with domestic requirements (permits, icebreaker escorts, pilotage, lanes, reporting)",
+      "citations": [
+        "Ccb5258c356",
+        "Ld35265247b"
+      ],
+      "reasoning": "[POLICY] Deploying military icebreakers and asserting transit controls directly advances Russia MoD's objective to secure the coastline and promote/observe maritime commerce via the NSR by... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-ff0d94a7a6",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "Major projects and infrastructure focus on natural resource development and the protection of its maritime passage, the Northern Sea Route (NSR).2/27/26, 8:59 AM THE ICE CURTAIN: RUSSIA\u2019S ARCTIC MILITARY PRESENCE https://www.csis.org/analysis/ice-curtain-russias-arctic-military-presence 2/24 The NSR extends from the Bering Strait in the east to the Kara Gate in the west, covering approximately 3,500 miles (5,600 kilometers).",
+      "verdict": "SATISFIED",
+      "confidence": 0.98,
+      "evidence_quote": "Russia requires foreign vessels to obtain permission , embark Russian ice pilots , and serve under escort of Russian icebreakers before entering the Northern Sea Route (NSR).",
+      "citations": [
+        "L6b77263958",
+        "C040c67ae01"
+      ],
+      "reasoning": "[POLICY] Sending military icebreakers and asserting sovereign transit rights concretely supports projects/infrastructure aimed at protecting the NSR and enabling resource development by enforcing... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-bcde311063",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "The development of Russia\u2019s icebreaker fleet, whose size is far greater than other Arctic states, including the United States (two), is essential for both Russia\u2019s military posture and economic development plan.",
+      "verdict": "SATISFIED",
+      "confidence": 0.95,
+      "evidence_quote": "Icebreaker assistance in Northern Sea Route waters for safe navigation of vessels under foreign flags: legal framework and established practices",
+      "citations": [
+        "C120dd3121c",
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] The transit and use of military icebreakers demonstrate and advance Russia's development of an outsized icebreaker fleet that underpins both its military posture and economic development... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-a8a7a2b893",
+      "country": "Russia",
+      "agency": "Rosatom State Atomic Energy Corporation",
+      "objective_text": "powerful, polar class icebreakers, the Northern Sea Route (NSR) between Europe and Asia, transiting the waters of the Russian Federation, is now open to passage by most commercial vessels for a protracted period during the summer and autumn periods.",
+      "verdict": "SATISFIED",
+      "confidence": 0.96,
+      "evidence_quote": "the new requirements apply exclusively to internal waters within the NSR... Under international law, states generally have the same sovereign jurisdiction over internal waters as they do over land territory.",
+      "citations": [
+        "Ca579680c21",
+        "C040c67ae01"
+      ],
+      "reasoning": "[POLICY] Russia's assertion of sovereign transit rights and deployment of powerful polar-class icebreakers aligns with Rosatom's objective that such icebreakers enable extended NSR passage for... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-fc80ed8791",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "Russia is also developing new economic infrastructure in its Arctic territories to develop hydrocarbons, minerals, and fisheries and is attempting to constrain freedom of navigation through its excessive maritime claims along the Northern Sea Route.",
+      "verdict": "SATISFIED",
+      "confidence": 1.0,
+      "evidence_quote": "Russia seeks to regulate NSR transit with domestic requirements (permits, icebreaker escorts, pilotage, lanes, reporting) and has asserted broad control over NSR traffic",
+      "citations": [
+        "Ccb5258c356",
+        "Ld35265247b"
+      ],
+      "reasoning": "[POLICY] Russia's transit of military icebreakers and its legal assertions of sovereign transit rights directly advance its policy objective to constrain freedom of navigation by implementing and... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-cc04c08873",
+      "country": "Russia",
+      "agency": "Rosatom State Atomic Energy Corporation",
+      "objective_text": "Russia collects fees for transit rights as well as for its icebreakers, which provide escort.7 In 2018, as part of his national goals, Putin set a target of quadrupling the annual cargo volume on the Northern Sea Route, underscoring the impor - tance the Kremlin places on developing the route.8 Simultaneously, the Kremlin is sustaining its efforts to solidify its control over the route.",
+      "verdict": "SATISFIED",
+      "confidence": 0.9,
+      "evidence_quote": "Rosatom mandated transiting ships use icebreakers, framing it as a safety measure ... while the move established Russia\u2019s exclusive control over the corridor.",
+      "citations": [
+        "C040c67ae01",
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] The use of Russian icebreakers and asserted sovereign transit rights in the NSR directly supports Rosatom's objective to collect transit/escort fees and to solidify control over the route. [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-49d01ed973",
+      "country": "Russia",
+      "agency": "Rosatom State Atomic Energy Corporation",
+      "objective_text": "Given the strategic positioning of the Northern Sea Route (NSR), which traverses nearly the entire length of Russia\u2019s Arctic Exclusive Economic Zone (EEZ), Russia views the NSR as a viable maritime corridor offering an expedient alternative for cargo transit between Europe and Asia.",
+      "verdict": "SATISFIED",
+      "confidence": 0.9,
+      "evidence_quote": "Rosatom mandated transiting ships use icebreakers, framing it as a safety measure ... while the move established Russia\u2019s exclusive control over the corridor.",
+      "citations": [
+        "C040c67ae01",
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] Russia's active use of the NSR (military icebreaker transits) and legal assertions of transit rights further its objective of consolidating the NSR as a controlled, viable maritime... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-b7045a493e",
+      "country": "Russia",
+      "agency": "Rosatom State Atomic Energy Corporation",
+      "objective_text": "Developing the Northern Sea Route (NSR) also remains a priority, including financing at least five new ice-breaker ships.9 However, the strategic documents have revealed new elements to Russia\u2019s vision of the Arctic region, particularly when it comes to sovereignty and security.",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "confidence": 0.0,
+      "evidence_quote": "Developing the Northern Sea Route (NSR) also remains a priority, including financing at least five new ice-breaker ships.",
+      "citations": [
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] Russia's transit of military icebreakers and legal assertions over NSR navigation directly advance its stated priority to develop and militarize the NSR (including expanding the...",
+      "confidence_label": "Low",
+      "confidence_drivers": {
+        "label": "Low",
+        "strength": "Weak",
+        "authority": true,
+        "agreement": "Medium",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Single source only; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-7df11187c8",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "Russia\u2019s concerns about increasing foreign military presence in the Arctic Ocean, reflected in the recently updated Maritime Doctrine, 3 also prompted the Government to elaborate detailed measures to control navigation of foreign warships in NSR \u2013 at least for those areas where it could legitimately do so.",
+      "verdict": "SATISFIED",
+      "confidence": 1.0,
+      "evidence_quote": "prior authorization for foreign state/warships with the option to deny passage.",
+      "citations": [
+        "Ld35265247b",
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] Russia's legal claims and military transits through the NSR implement its Maritime Doctrine goal to control and restrict foreign warship navigation in areas where it believes it can... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "RU-17817d2ccb",
+      "country": "Russia",
+      "agency": "Ministry of Defence",
+      "objective_text": "The icebreaker fleet epitomizes the duality of Russia\u2019s military presence, clearing passage for military and commercial vessels and serving as a mobile scientific platform when necessary.",
+      "verdict": "SATISFIED",
+      "confidence": 0.95,
+      "evidence_quote": "Icebreaker assistance in Northern Sea Route waters for safe navigation of vessels under foreign flags: legal framework and established practices The Use of Icebreakers on the Northern Sea Route Legal Framework and Practice",
+      "citations": [
+        "C120dd3121c",
+        "Ccb5258c356"
+      ],
+      "reasoning": "[POLICY] Deploying military icebreakers through the NSR demonstrates the dual military/commercial and scientific roles the Russian icebreaker fleet is intended to serve, directly advancing this... [Triangulated: 2 independent sources]",
+      "confidence_label": "High",
+      "confidence_drivers": {
+        "label": "High",
+        "strength": "Strong",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": true,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh."
+      }
+    },
+    {
+      "objective_id": "US-aaf5ec6094",
+      "country": "US",
+      "agency": "U.S. Department of Defense",
+      "objective_text": "Including science readiness in the common polar icebreaker design is the most cost-effective way of fulfilling both the USCG\u2019s po lar missions and the nation\u2019s scientific research polar icebreaker needs ....",
+      "verdict": "INSUFFICIENT_EVIDENCE",
+      "confidence": 0.55,
+      "evidence_quote": "",
+      "citations": [
+        "Ccb5258c356",
+        "Ca579680c21"
+      ],
+      "reasoning": "[POLICY] Russia's military icebreaker transits and assertions of NSR control could plausibly influence U.S. policy on polar icebreaker design priorities (e.g., operational readiness and presence),...",
+      "confidence_label": "Medium",
+      "confidence_drivers": {
+        "label": "Medium",
+        "strength": "Mixed",
+        "authority": true,
+        "agreement": "High",
+        "freshness": "Fresh",
+        "coverage": false,
+        "tooltip": "Confidence reflects source authority, corroboration, and recency \u2014 it is not a linear probability. Tier 1/2 sources cited; Corroboration: 2 sources; Recency: fresh; No evidence quote provided."
+      }
+    }
+  ],
+  "violations_by_country": {},
+  "cross_country_impacts": [
+    {
+      "description": "Continued assertion of freedom of navigation by NATO vessels near the NSR will likely prompt Russian diplomatic protests and could drive more frequent Russian interception/escorting of foreign warships; affected countries include Norway, United States, France, and other NATO navies.",
+      "countries_affected": [
+        "Norway",
+        "United States",
+        "France",
+        "Canada",
+        "Denmark"
+      ],
+      "citations": [
+        "C040c67ae01",
+        "Ccb5258c356",
+        "Ca579680c21"
+      ]
+    },
+    {
+      "description": "If Russia expands enforcement based on Art.234 claims, Arctic commercial shipping and coastal states (Norway, Denmark/Greenland) will face increased regulatory friction and possible route divergence to avoid Russian-claimed corridors.",
+      "countries_affected": [
+        "Norway",
+        "Denmark",
+        "Canada"
+      ],
+      "citations": [
+        "Ld35265247b",
+        "C120dd3121c"
+      ]
+    }
+  ],
+  "structured_conflicts": [],
+  "policy_gaps": [
+    {
+      "description": "2 countries (Russia, US) lack sufficient policy coverage on maritime / navigation (2 objectives unresolved). Example objectives: Developing the Northern Sea Route (NSR) also remains a; Including science readiness in the common polar icebreaker.",
+      "countries_affected": [
+        "Russia",
+        "US"
+      ],
+      "domain": "maritime / navigation"
+    }
+  ],
+  "risk": {
+    "overall": "low",
+    "overall_score": 0.126,
+    "dimensions": [
+      {
+        "name": "sovereignty",
+        "score": 0.19,
+        "rationale": "Moderate sovereignty risk signal (0 conflicts, 11 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.19,
+        "evidence_profile": {
+          "relevant_assessments": 2,
+          "avg_confidence": 0.98,
+          "tier1_citations": 4,
+          "tier2_citations": 0,
+          "unique_sources": 4,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "L",
+        "dime_fil_label": "Legal / Sovereignty"
+      },
+      {
+        "name": "treaty",
+        "score": 0.103,
+        "rationale": "Moderate treaty risk signal (0 conflicts, 11 satisfied).",
+        "evidence_sufficiency": "QUALIFIED",
+        "evidence_dampener": 0.85,
+        "raw_score": 0.121,
+        "evidence_profile": {
+          "relevant_assessments": 1,
+          "avg_confidence": 0.5,
+          "tier1_citations": 1,
+          "tier2_citations": 0,
+          "unique_sources": 1,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "L",
+        "dime_fil_label": "Legal / Treaty"
+      },
+      {
+        "name": "military",
+        "score": 0.1,
+        "rationale": "Low military risk signal (0 conflicts, 11 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.1,
+        "evidence_profile": {
+          "relevant_assessments": 9,
+          "avg_confidence": 0.938,
+          "tier1_citations": 17,
+          "tier2_citations": 0,
+          "unique_sources": 6,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "M",
+        "dime_fil_label": "Military"
+      },
+      {
+        "name": "maritime",
+        "score": 0.167,
+        "rationale": "Moderate maritime risk signal (0 conflicts, 11 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.167,
+        "evidence_profile": {
+          "relevant_assessments": 11,
+          "avg_confidence": 0.895,
+          "tier1_citations": 20,
+          "tier2_citations": 0,
+          "unique_sources": 6,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "L",
+        "dime_fil_label": "Legal / Maritime"
+      },
+      {
+        "name": "environmental",
+        "score": 0.03,
+        "rationale": "Low environmental risk signal (0 conflicts, 11 satisfied).",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.05,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "E",
+        "dime_fil_label": "Environmental"
+      },
+      {
+        "name": "diplomatic",
+        "score": 0.161,
+        "rationale": "Low diplomatic risk signal (0 conflicts, 11 satisfied). 2 cross-country tension(s) detected.",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.269,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "D",
+        "dime_fil_label": "Diplomatic"
+      },
+      {
+        "name": "economic",
+        "score": 0.0,
+        "rationale": "Low economic risk signal (0 conflicts, 11 satisfied).",
+        "evidence_sufficiency": "FULL",
+        "evidence_dampener": 1.0,
+        "raw_score": 0.0,
+        "evidence_profile": {
+          "relevant_assessments": 3,
+          "avg_confidence": 0.827,
+          "tier1_citations": 5,
+          "tier2_citations": 0,
+          "unique_sources": 4,
+          "primary_authority_present": true
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "E",
+        "dime_fil_label": "Economic"
+      },
+      {
+        "name": "cascade",
+        "score": 0.15,
+        "rationale": "Low cascade risk signal (0 conflicts, 11 satisfied). Multi-country cascade risk: 2 cross-country impact(s).",
+        "evidence_sufficiency": "DECLINE",
+        "evidence_dampener": 0.6,
+        "raw_score": 0.25,
+        "evidence_profile": {
+          "relevant_assessments": 0,
+          "avg_confidence": 0.0,
+          "tier1_citations": 0,
+          "tier2_citations": 0,
+          "unique_sources": 0,
+          "primary_authority_present": false
+        },
+        "band": "green",
+        "thresholds": {
+          "t1": 0.35,
+          "t2": 0.55
+        },
+        "dime_fil": "I",
+        "dime_fil_label": "Information / Cross-domain"
+      }
+    ],
+    "calibration_note": "No conflicts detected; risk based on keyword analysis of scenario text only.",
+    "raw_overall_score": 0.2547616381746876,
+    "decision": "GO",
+    "risk_preset": {
+      "name": "balanced",
+      "label": "Balanced",
+      "description": "Standard thresholds for routine planning.",
+      "t1": 0.35,
+      "t2": 0.55
+    },
+    "top_drivers": [
+      {
+        "name": "sovereignty",
+        "score": 0.19,
+        "band": "green"
+      },
+      {
+        "name": "maritime",
+        "score": 0.167,
+        "band": "green"
+      }
+    ]
+  },
+  "bluf": "SUPPORTED: Transit may be lawful for routine NSR navigation on the high seas/EEZ under UNCLOS Art. 87 and Art. 58, with postures to continue navigation outside Russian-claimed internal waters or enforcement lines. PARTIALLY SUPPORTED: The analysis notes risk that Russia\u2019s domestic permit/escort requirements could affect transit and that precise coordinates/baselines are needed to determine the regime before entry.",
+  "executive_summary": "SCOPE:\n- Actors: Russia (military icebreakers; Russian civil authorities), Norway (coastal state), transiting foreign military/commercial vessels (NATO-aligned states). \n- Jurisdiction / Location Regime: Northern Sea Route segments include high seas, EEZ, potential internal waters and straits; proximity to Norwegian waters/Barents Sea boundary. \n- Applicable Instruments / Regimes: UNCLOS Arts. 3, 8, 17-19, 37-44, 56, 87, 234; Russian Federal NSR navigation law (New Russian Law on Northern Sea Route Navigation) and related domestic regulations (permits, pilotage, icebreaker escort). \n- Key Assumptions / Unknowns: Assumes Russian domestic law asserts permit/escort requirements along portions of NSR; UNKNOWN \u2014 precise coordinates of route vs. Russian baselines/internal water claims and whether ice conditions justify invocation of UNCLOS Art.234.\n\nSITUATION: Russian military icebreakers are transiting the Northern Sea Route near Norwegian waters while Moscow asserts sovereign transit rights under domestic NSR law, raising whether such military transits and domestic controls are lawful against UNCLOS freedoms. The immediate legal question is whether the route lies in waters where Russia may lawfully require prior authorization (internal waters or Art.234-justified regulation) or whether freedom of navigation (Art.87; EEZ/innocent passage/transit passage rules) governs.\n\nAPPLICABLE LAW:\n- UNCLOS Art.3 (breadth of territorial sea), Art.8 (internal waters), Art.17-19 (innocent passage), Art.37-44 (transit passage for straits), Art.56 and Art.58 (jurisdiction in the EEZ), Art.87 (freedom of the high seas), Art.234 (ice-covered areas). [supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New Russian Law on Northern Sea Route Navigation (domestic permit, pilotage and icebreaker escort requirements) as described in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitation: Norway\u2013Russia 2010 Treaty on Maritime Delimitation and Cooperation in the Barents Sea and the Arctic Ocean (relevant for boundary/EEZ/continental shelf in Barents Sea). [Ccb5258c356, Ca139c5120c]\n- Customary norms: freedom of navigation on the high seas and rights/obligations of coastal states in the EEZ consistent with UNCLOS Arts.56\u201358 (supported by C120dd3121c).\n\nLEGAL ANALYSIS: The stronger interpretation is that routine navigation\u2014including military transits\u2014outside waters properly characterized as internal waters remains protected by UNCLOS freedom of navigation (Art.87) and the EEZ regime (Arts.56\u201358). Russia\u2019s domestic NSR law can lawfully regulate internal waters and may claim measures under Art.234 where genuine, severe ice conditions exist and measures are non-discriminatory and necessary for preventing pollution. However, Russia\u2019s broad application of permit/escort requirements to routes lying in the EEZ or on the high seas is contestable under UNCLOS (Art.87, Art.58) and has limited legal support in precedent. The analysis favors asserting freedom of navigation unless the route transits areas that are within Russia\u2019s straight baselines/internal waters or demonstrably ice-covered such that Art.234 applies. Critical missing fact: precise route coordinates relative to baselines and evidence on contemporary ice conditions that would justify Art.234 measures.\n\nRISK ASSESSMENT: If transiting vessels remain outside Russian-claimed internal waters and EEZ enforcement lines, legal risk is LOW\u2013MEDIUM (diplomatic protest, FON declarations). If vessels enter waters Russia treats as internal waters or ignore Russian permit requirements in areas Russia considers subject to Art.234, risk escalates to MEDIUM\u2013HIGH: likely Russian measures include boarding/interception, escorting out, denying passage, or formal diplomatic protest (historical precedent: 2019 French navy Rh\u00f4ne transit prompted strong Russian reaction) [C040c67ae01, Ca579680c21]. Worst-case kinetic interdiction is possible only if confrontation escalates; monitor immediate escalation triggers: (1) vessel deviation into waters on Russian charts inside baselines, (2) refusal to comply with a Russian safety/escort order where Russia claims Art.234 authority, or (3) proximity to sensitive Russian Arctic infrastructure where Moscow has previously used Coast Guard/icebreaker intervention [C040c67ae01, Ccb5258c356].",
+  "authorities_and_constraints": [
+    {
+      "authority": "UNCLOS Art.87 \u00026 Art.58 \u007f Freedom of Navigation and EEZ freedoms",
+      "applies_because": "UNCLOS Art.87 establishes freedom of the high seas navigation; Arts.56\n\u0002\u0002and 58 define rights and duties of coastal states in the EEZ. The NSR includes stretches that are outside baselines where these freedoms apply. Analyses in C120dd3121c and Cfd87621d42 frame NSR navigation debates around these UNCLOS provisions.",
+      "constraint": "Commander must not accept unilateral coastal-state rules that purport to deny freedom of navigation on the high seas or in EEZ beyond UNCLOS-prescribed coastal-state jurisdiction; entering waters claimed as internal by Russia changes rights (see Art.8).",
+      "status": "established"
+    },
+    {
+      "authority": "UNCLOS Art.8 (internal waters) and baselines rules (Arts.7\u0002\n\u0002and related)",
+      "applies_because": "If a route crosses waters enclosed by Russia's straight baselines or areas Russia designates as internal waters, UNCLOS Art.8 gives the coastal state full sovereignty; sources (Ca579680c21, Ccb5258c356) note Russia's attempts to characterize portions of the NSR as internal waters.",
+      "constraint": "If route is within Russian-claimed internal waters, commander must obtain consent for non-innocent warships; absence of consent legally permits Russia to deny passage and to take enforcement measures.",
+      "status": "contested"
+    },
+    {
+      "authority": "UNCLOS Art.234 (ice-covered areas)",
+      "applies_because": "Art.234 permits coastal states to adopt non-discriminatory measures for pollution prevention in ice-covered areas where 'severe climatic conditions and the presence of ice' create special hazards. Analysts in Ld35265247b and C120dd3121c identify Art.234 as Russia's primary legal justification for NSR regulation.",
+      "constraint": "Art.234's applicability requires demonstrable ice hazards and measures must be proportionate/non-discriminatory; commander must evaluate current ice conditions and whether Russia's measures exceed Art.234's pollution-prevention scope.",
+      "status": "contested"
+    },
+    {
+      "authority": "Russian domestic NSR navigation law (New Russian Law on Northern Sea Route Navigation) and associated regulations (permits, pilotage, mandatory icebreaker escort)",
+      "applies_because": "Russia's domestic law asserts permit, pilotage, and escort requirements along the NSR; sources Ca579680c21 and Ccb5258c356 document these statutory/regulatory demands and Moscow's enforcement posture.",
+      "constraint": "Domestic law binds vessels in waters Russia treats as internal waters or under its jurisdiction; however, applying those domestic rules to EEZ/high seas transits raises legal challenges under UNCLOS and may be legally contested.",
+      "status": "contested"
+    },
+    {
+      "authority": "Norway-Russia 2010 Maritime Delimitation Treaty (Barents Sea & Arctic Ocean)",
+      "applies_because": "Where the delimitation line applies (Barents Sea), coastal-state jurisdiction and boundary clarity reduce ambiguity about whether transit is in Norwegian or Russian waters; Ccb5258c356 and Ca139c5120c discuss the treaty's delimitation effect.",
+      "constraint": "Route planning near the delimitation line must use agreed boundary coordinates; crossing into Norway's maritime zones risks Norwegian jurisdictional response rather than Russian enforcement.",
+      "status": "established"
+    }
+  ],
+  "recommended_actions": [
+    {
+      "action": "Continue transit outside waters Russia claims as internal waters, asserting freedom of navigation under UNCLOS Art.87 and rights in the EEZ under Arts.56\u0002\u0002and 58; maintain a documented track, continuous comms, and pre-briefed legal posture.",
+      "legal_basis": "UNCLOS Art.87; Arts.56-58. (Support in analytical sources: C120dd3121c, Cfd87621d42.)",
+      "risk_level": "low",
+      "considerations": "Monitor precise route coordinates vs. Russian baseline claims and Norway\u0002\u0002s delimitation line. De-escalation if Russia issues non-binding notifications; escalate posture only if Russia attempts interdiction. Expect diplomatic protest, FON note, and possible radio calls from Russian authorities."
+    },
+    {
+      "action": "If planned route approaches areas Russia treats as internal waters or a Russian-issued NSR permit zone, reroute seaward to remain in EEZ/high seas or request diplomatic clearance through appropriate channels prior to passage.",
+      "legal_basis": "UNCLOS Art.8 (internal waters) and Art.234 for ice-covered areas; Russian domestic NSR law described in Ca579680c21 references permit/escort requirements.",
+      "risk_level": "medium",
+      "considerations": "Need verified charting of baselines and coordinates. If unable to reroute, prepare legal/diplomatic coordination with allies and Norway; anticipate Russian demand for pilotage/escort and possible interdiction measures if vessel persists."
+    },
+    {
+      "action": "If mission requires transit where Russia asserts domestic control (e.g., internal waters or mandatory-escort zones), obtain prior diplomatic clearance or carry out a planned FON passage with legal/diplomatic coordination and pre-authorized rules for escalation.",
+      "legal_basis": "UNCLOS Art.8 (internal waters) governs consent requirement; where Art.234 genuinely applies, Russia may adopt measures but they must be non-discriminatory and necessary (Art.234). Sources: Ca579680c21, Ld35265247b.",
+      "risk_level": "high",
+      "considerations": "High risk of Russian enforcement action. Monitor Russian notifications, ice conditions justification, and allied diplomatic channels. Ensure ROE and self-defense thresholds are pre-validated (UN Charter Art.51 principles: necessity/proportionality) if interdicted."
+    },
+    {
+      "action": "Suspend transit and reposition to safe stand-off or Norwegian-claimed waters if precise charting shows the intended route falls within Russian-claimed internal waters and diplomatic resolution is not immediately available.",
+      "legal_basis": "UNCLOS Art.8 (internal waters); Norway-Russia delimitation treaty clarifies border where applicable (Ccb5258c356, Ca139c5120c).",
+      "risk_level": "low",
+      "considerations": "This reduces legal/operational risk but may impact mission timelines. Coordinate with Norway and allies to avoid misperception and use diplomatic protests to preserve navigation rights."
+    }
+  ],
+  "key_findings": [
+    "[FACT] Russia publicly asserts NSR permit, pilotage, and icebreaker escort requirements for transit of portions of the NSR, as reflected in Russian policy descriptions and analyst summaries; operational implication: expect Russian authorities to radio-call, demand pilotage, or offer mandatory escort in claimed zones. [Ccb5258c356, Ca579680c21]",
+    "[INFERENCE] Applying UNCLOS Art.234 is Russia's principal legal pathway to justify broad NSR regulation in areas that may otherwise be EEZ/high seas; therefore, the strength of Russia's enforcement depends on demonstrable ice conditions and nondiscriminatory application. [Ld35265247b, C120dd3121c]",
+    "[FACT] Norway and Russia have a delimitation treaty (2010) covering the Barents Sea/adjacent Arctic zones; where the treaty line applies, coastal-state jurisdiction is clearer and transit decisions should follow the delimitation coordinates. [Ccb5258c356, Ca139c5120c]",
+    "[INFERENCE] The legal balance favors asserting freedom of navigation (UNCLOS Art.87; Arts.56-58) for routes located seaward of Russian baselines; thus the stronger legal posture for military/commercial states is to transit outside areas Russia can show are internal waters. [C120dd3121c, Cfd87621d42]",
+    "[GAP] Unresolved: whether specific planned route coordinates fall within Russian-claimed internal waters or within zones Russia characterizes as subject to NSR permit requirements. Data needed: official Russian baseline charts, NSR permit-zone coordinates, and up-to-date ENC/ADMIRALTY charts. The answer determines whether consent is legally required (Art.8) or freedom of navigation applies (Art.87). [Ca579680c21, Ccb5258c356]",
+    "[GAP] NATO-aligned states have historically used diplomatic FON programs and coordinated transits to rebut excessive maritime claims; operational implication: coordinate allied diplomatic messaging pre- and post-transit to preserve legal positions while minimizing escalation. [Cfd87621d42]"
+  ],
+  "decision_matrix": [
+    {
+      "condition": "If route remains entirely outside Russian baselines and in high seas/EEZ",
+      "legal_regime": "UNCLOS Art.87 (freedom of navigation); Arts.56-58 (EEZ freedoms)",
+      "action_required": "Assert freedom of navigation; no prior Russian consent required; maintain documented track and continuous comms.",
+      "risk_if_violated": "If commander yields to Russian permit demands despite being outside baselines, this cedes legal ground and may encourage further excessive claims."
+    },
+    {
+      "condition": "If route transits waters enclosed by Russian straight baselines (internal waters)",
+      "legal_regime": "UNCLOS Art.8 (internal waters); baselines rules Arts.7 and related",
+      "action_required": "Do not enter without Russian consent for non-innocent warships; seek diplomatic clearance or reroute.",
+      "risk_if_violated": "Russia may lawfully deny passage, board, detain, or remove vessel; high risk of confrontation and legal justification for Russian enforcement."
+    },
+    {
+      "condition": "If Russia asserts Art.234 (ice-covered area) for the segment and ice conditions are demonstrably severe",
+      "legal_regime": "UNCLOS Art.234 (pollution prevention in ice-covered areas)",
+      "action_required": "Assess whether Russian measures are necessary, proportionate, and non-discriminatory; consider compliance with safety measures or challenge them diplomatically if discriminatory.",
+      "risk_if_violated": "Russia may enforce safety/pollution-prevention measures (e.g., escort, pilotage); legal contestability exists if measures are discriminatory or exceed pollution-prevention scope."
+    },
+    {
+      "condition": "If planned route lies near the Norway-Russia delimitation line in the Barents Sea",
+      "legal_regime": "Norway-Russia 2010 Treaty on Maritime Delimitation (treaty delimitation provisions) [Ccb5258c356]",
+      "action_required": "Use agreed delimitation coordinates to determine which coastal state may police or assert jurisdiction; coordinate with Norway if in Norwegian waters.",
+      "risk_if_violated": "Crossing into Norwegian-claimed waters risks Norwegian enforcement and political consequences; mis-navigation could trigger bilateral incident responses."
+    },
+    {
+      "condition": "If Russia issues a specific radio order to stop or accept escort while vessel is in EEZ/high seas",
+      "legal_regime": "UNCLOS Arts.56-58 and Art.87 (coastal-state jurisdiction limited in EEZ; freedom of navigation rights remain)",
+      "action_required": "Document the order, refuse acceptance if outside Russian jurisdiction while offering safety communications; notify diplomatic and allied channels.",
+      "risk_if_violated": "Complying may be viewed as acquiescence; refusing could prompt escalation including boarding or shadowing by Russian assets."
+    }
+  ],
+  "legal_caveats": [
+    "Unresolved legal question: Are the specific transit coordinates inside waters Russia has lawfully enclosed as internal waters? Data needed: Russia's straight baseline coordinates and official NSR baseline charts (ENC/ADMIRALTY-grade). How this changes analysis: If inside baselines, UNCLOS Art.8 allows Russian control and consent is required; if outside, freedom of navigation applies.",
+    "Unresolved legal question: Do current ice conditions meet UNCLOS Art.234 threshold of 'severe climatic conditions and the presence of ice' to justify Russia's pollution-prevention measures? Data needed: contemporaneous ice-chart intelligence (satellite SAR, ice services) and technical assessments showing navigational/pollution hazards. How this changes analysis: A verified severe-ice justification strengthens Russia's legal claim to adopt regulatory measures; absence weakens Art.234 applicability and reinforces freedom-of-navigation arguments.",
+    "Unresolved legal question: The exact scope and geographic application of Russia's domestic NSR law (zones requiring permits/escorts) relative to international law. Data needed: the operative text and official maps of the Russian NSR law/regulations and records of their formal publication and charting. How this changes analysis: Clear domestic-zone coordinates would allow definitive routing decisions and whether diplomatic clearances are necessary; lack of clarity increases operational and legal risk.",
+    "[EVIDENCE GAP] Evidence does not directly substantiate a definitive UNCLOS allowance for routine NSR high seas/EEZ navigation in this context.",
+    "[EVIDENCE GAP] Direct support for Russia asserting domestic control over NSR waters and internal waters via Art. 8 and Art. 234 invocation is not conclusively established.",
+    "[EVIDENCE GAP] Exact risk scenario regarding NSR permit/escort requirements is not explicitly detailed in primary sources.",
+    "[EVIDENCE GAP] The recommended posture and precise operational instructions lack a single-source backing.",
+    "[EVIDENCE GAP] Precise coordinates/baselines to determine regime before entering are noted as a data need but not conclusively proven by the excerpts.",
+    "[EVIDENCE GAP] NATO-aligned states have historically used diplomatic FON programs and coordinated transits to rebut excessive maritime claims; operational implication: coordinate allied diplomatic messaging pre- and post-transit to preserve legal positions while minimizing escalation. [Cfd87621d42]"
+  ],
+  "evidence_gaps": [
+    {
+      "gap_statement": "Key finding re-tagged to [GAP]: NATO-aligned states have historically used diplomatic FON programs and coordinated transits to rebut excessive maritime ",
+      "significance": "This claim was not supported by any cited evidence and has been downgraded. Decision-makers should not rely on it without additional verification.",
+      "resolution_hint": "Retrieve authoritative sources that directly support this specific claim. Search for primary documents addressing: NATO-aligned states have historically used diplomatic FON programs and coordinat",
+      "source": "unsupported_findings",
+      "gap_type": "UNSUPPORTED_CLAIM",
+      "related_finding_index": 5
+    },
+    {
+      "gap_statement": "BLUF claim unsupported: Evidence does not directly substantiate a definitive UNCLOS allowance for routine NSR high seas/EEZ navigation in this c",
+      "significance": "A claim in the executive summary (BLUF) could not be verified against cited evidence and was removed during corrective rewrite.",
+      "resolution_hint": "Retrieve authoritative sources that directly support this BLUF claim: Evidence does not directly substantiate a definitive UNCLOS allowance for routin",
+      "source": "bluf_rewrite",
+      "gap_type": "BLUF_UNSUPPORTED"
+    },
+    {
+      "gap_statement": "Official primary (OP) sources are present but none are authored by US. Policy-position claims about US rely on third-party analysis/reporting.",
+      "significance": "Claims about US's policy positions cannot be verified against that nation's own official documents.",
+      "resolution_hint": "Retrieve official government documents from US (e.g., national strategy, policy statements, government websites).",
+      "source": "source_provenance",
+      "gap_type": "NO_OFFICIAL_PRIMARY"
+    }
+  ],
+  "temporal_context": {
+    "recency_score": 0.853,
+    "staleness_warnings": [
+      {
+        "source_id": "L6b77263958",
+        "title": "2019-DOD-Arctic-Strategy",
+        "publish_date": "2019-07-01",
+        "days_old": 2438,
+        "years_old": 6.7,
+        "category": "stale",
+        "warning": "Source is 6.7 years old \u2014 verify current applicability"
+      },
+      {
+        "source_id": "Lf631606430",
+        "title": "The Agreement between the United States of America and the Union of Soviet Socialist Republics on the Maritime Boundary, with Annex, signed at Washington, June 1, 1990.",
+        "publish_date": "1990-07-01",
+        "days_old": 13030,
+        "years_old": 35.7,
+        "category": "very_stale",
+        "warning": "Source is 35.7 years old \u2014 verify current applicability"
+      }
+    ],
+    "timeline": [
+      {
+        "date": "1990-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 1990",
+        "source": "evidence_8"
+      },
+      {
+        "date": "1990-06-01",
+        "precision": "day",
+        "type": "evidence_reference",
+        "label": "Evidence date: June 1, 1990",
+        "source": "evidence_8"
+      },
+      {
+        "date": "1990-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: The Agreement between the United States of America and the Union of Soviet Socialist Republics on the Maritime Boundary, with Annex, signed at Washington, June 1, 1990.",
+        "source": "Lf631606430"
+      },
+      {
+        "date": "2007-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2007",
+        "source": "evidence_1"
+      },
+      {
+        "date": "2010-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2010",
+        "source": "evidence_2"
+      },
+      {
+        "date": "2011-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2011",
+        "source": "evidence_2"
+      },
+      {
+        "date": "2011-07-01",
+        "precision": "month",
+        "type": "evidence_reference",
+        "label": "Evidence date: July 2011",
+        "source": "evidence_2"
+      },
+      {
+        "date": "2018-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2018",
+        "source": "evidence_16"
+      },
+      {
+        "date": "2019-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2019",
+        "source": "evidence_11"
+      },
+      {
+        "date": "2019-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: 2019-DOD-Arctic-Strategy",
+        "source": "L6b77263958"
+      },
+      {
+        "date": "2019-09-01",
+        "precision": "month",
+        "type": "evidence_reference",
+        "label": "Evidence date: September 2019",
+        "source": "evidence_11"
+      },
+      {
+        "date": "2022-01-01",
+        "precision": "year",
+        "type": "evidence_reference",
+        "label": "Evidence date: 2022",
+        "source": "evidence_1"
+      },
+      {
+        "date": "2024-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: 2024 Department of Defense Arctic Strategy",
+        "source": "L7be579615c"
+      },
+      {
+        "date": "2024-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: \u00a9 2024 Bj\u00f6rn Gunnarsson. This is an Open Access article distributed under the terms of the Creative Commons CC-BY",
+        "source": "C9263a333c7"
+      },
+      {
+        "date": "2026-07-01",
+        "precision": "day",
+        "type": "source_published",
+        "label": "Published: In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+        "source": "Cfd87621d42"
+      }
+    ],
+    "temporal_range": {
+      "earliest": "1990-01-01",
+      "latest": "2022-01-01",
+      "span_days": 11688,
+      "span_years": 32.0
+    }
+  },
+  "defensibility_scorecard": {
+    "primary_authority_present": true,
+    "authority_mix": {
+      "tier1": 4,
+      "tier2": 3,
+      "tier3": 8
+    },
+    "source_perspective_mix": {
+      "analytical_secondary": 7,
+      "unknown": 6,
+      "official_primary": 2
+    },
+    "has_official_primary": true,
+    "law_findings_before": 0,
+    "law_findings_after": 0,
+    "law_tag_downgrades": 0,
+    "law_tag_violations": 0,
+    "snippet_provenance_failures": 0,
+    "law_tier_downgrades": 0,
+    "claim_audit_unsupported_bluf": true,
+    "bluf_corrected": true,
+    "findings_corrected": 1,
+    "evidence_gaps_count": 6,
+    "instrument_detected": "UNCLOS",
+    "instrument_hard_filter": false,
+    "authority_first_pass": 0,
+    "no_primary_authority_policy_applied": false,
+    "no_primary_authority_law_downgrades": 0,
+    "policy_authorship_coverage": 0.0,
+    "policy_assessments_total": 10,
+    "policy_assessments_grounded": 0
+  },
+  "trust_summary": {
+    "level": "Strong",
+    "authority_pct": 1.0,
+    "corroboration": {
+      "High": 11,
+      "Medium": 3,
+      "Low": 0
+    },
+    "freshness": {
+      "Fresh": 14,
+      "Aging": 0,
+      "Stale": 0
+    },
+    "coverage_pct": 0.929,
+    "tooltip": "Authority: 100% of assessments cite tier 1/2 sources \u00b7 Corroboration: 11H 3M 0L \u00b7 Freshness: 14F 0A 0S \u00b7 Evidence coverage: 93%"
+  },
+  "stakeholders": {
+    "allies": [
+      {
+        "country_a": "US",
+        "country_b": "Norway",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; US-Norway Supplementary Defense Cooperation Agreement (SDCA) signed 2021",
+        "citations": [
+          "C077c7bbef47"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Denmark",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; US defense cooperation with Denmark including Greenland",
+        "citations": [
+          "C3750a67cb19"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Canada",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; NORAD joint aerospace defense; Arctic cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Iceland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Keflavik base agreement; bilateral defense agreement",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Sweden",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies since 2024; Sweden joined NATO March 2024",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "Finland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies since 2023; Finland joined NATO April 2023",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Sweden",
+        "relationship_type": "PARTNER",
+        "basis_text": "Nordic cooperation; Nordic Council members; Barents cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Denmark",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Nordic cooperation; Arctic Council cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Finland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Nordic cooperation; Barents Euro-Arctic Council",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Iceland",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Nordic cooperation; Arctic Council cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "China",
+        "relationship_type": "PARTNER",
+        "basis_text": "Arctic cooperation; Northern Sea Route development; observer status Arctic Council",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Canada",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; Arctic Council cooperation; Arctic Five coastal states",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Denmark",
+        "relationship_type": "ALLY",
+        "basis_text": "NATO allies; resolved Hans Island dispute 2022 (Tartupaluk Agreement); Arctic Five coastal states; Nordic-Canadian Arctic cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Sweden",
+        "relationship_type": "PARTNER",
+        "basis_text": "NATO allies; Arctic Council cooperation; bilateral clean energy and critical minerals partnership",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Finland",
+        "relationship_type": "PARTNER",
+        "basis_text": "NATO allies; Arctic Council cooperation; bilateral Arctic research cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Canada",
+        "country_b": "Iceland",
+        "relationship_type": "PARTNER",
+        "basis_text": "NATO allies; Arctic Council cooperation; North Atlantic fisheries cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      }
+    ],
+    "opponents": [
+      {
+        "country_a": "US",
+        "country_b": "Russia",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing Arctic claims; sanctions following Ukraine invasion 2022; suspended Arctic Council cooperation",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Norway",
+        "country_b": "Russia",
+        "relationship_type": "DISPUTE",
+        "basis_text": "Svalbard Treaty interpretation dispute; competing Barents Sea claims; fisheries enforcement disagreements; Barents Sea delimitation treaty 2010 provides limited cooperation framework despite tensions",
+        "citations": [
+          "C36a839e825"
+        ]
+      },
+      {
+        "country_a": "US",
+        "country_b": "China",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing Arctic interests; US opposes China near-Arctic state claims",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Canada",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing continental shelf claims in Arctic Ocean; suspended Arctic Council cooperation post-2022; Northwest Passage sovereignty dispute (Canada: internal waters vs Russia: international strait precedent)",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Denmark",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Competing Lomonosov Ridge continental shelf claims; overlapping CLCS submissions; suspended Arctic Council cooperation post-2022",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Sweden",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Sweden joined NATO 2024 increasing tensions; Baltic Sea security competition; suspended Arctic Council cooperation post-2022",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Finland",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Finland joined NATO 2023; 1340km shared border; suspended Arctic Council cooperation post-2022; Russia terminated bilateral border cooperation agreements",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      },
+      {
+        "country_a": "Russia",
+        "country_b": "Iceland",
+        "relationship_type": "ADVERSARY",
+        "basis_text": "Suspended Arctic Council cooperation post-2022; Iceland hosts NATO air policing; Russia objected to Iceland hosting Allied military exercises",
+        "citations": [
+          "C03cb93ca06"
+        ]
+      }
+    ]
+  },
+  "citations": [
+    "C03cb93ca06",
+    "C040c67ae01",
+    "C077c7bbef47",
+    "C120dd3121c",
+    "C36a839e825",
+    "C3750a67cb19",
+    "Ca579680c21",
+    "Ccb5258c356",
+    "L6b77263958",
+    "Ld35265247b"
+  ],
+  "citation_details": [
+    {
+      "source_id": "C040c67ae01",
+      "title": "The bear beneath the ice: Russia\u2019s ambitions in the Arctic \u2013 European Council on Foreign Relations",
+      "url": "https://ecfr.eu/publication/the-bear-beneath-the-ice-russias-ambitions-in-the-arctic/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C120dd3121c",
+      "title": "Northern Sea Route. RIAC reader",
+      "url": "https://russiancouncil.ru/en/northernsearoute/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C36a839e825",
+      "title": "THE NORWEGIAN GOVERNMENT\u2019S",
+      "url": "https://www.regjeringen.no/globalassets/upload/ud/vedlegg/strategien.pdf",
+      "tier": "curated",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "Ca579680c21",
+      "title": "New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs",
+      "url": "https://www.belfercenter.org/publication/new-russian-law-northern-sea-route-navigation-gathering-arctic-storm-or-tempest-teapot",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ccb5258c356",
+      "title": "The Norwegian Government's Arctic Policy - regjeringen.no",
+      "url": "https://www.regjeringen.no/en/documents/arctic_policy/id2830120/",
+      "tier": "curated",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "L6b77263958",
+      "title": "2019-DOD-Arctic-Strategy",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/2019-DOD-ARCTIC-STRATEGY.pdf",
+      "tier": "local",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ld35265247b",
+      "title": "Troy Bouffard, Director \u2013 Center for Arctic Security and Resilience, University of Alaska Fairbanks.",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/6SP_AY2025_Bouffard.pdf",
+      "tier": "local",
+      "source_perspective": "unknown"
+    }
+  ],
+  "reasoning_trace": [
+    {
+      "stage": "Claim Audit",
+      "model": "gpt-5-nano",
+      "thoughts": [
+        "7/20 items reach PARTIAL or BETTER; 1 NOT_SUPPORTED; multiple claims are not fully supported by the excerpts and often rely on general discussions rather than direct, specific textual support."
+      ]
+    }
+  ],
+  "diagnostics": {
+    "total_ms": 144517,
+    "parse_ms": 4887,
+    "retrieval_ms": 22476,
+    "evaluation_ms": 39489,
+    "composition_ms": 71905,
+    "analysis_ms": 82548,
+    "countries": [
+      "Russia",
+      "Norway",
+      "US",
+      "Canada"
+    ],
+    "objectives_retrieved": 40,
+    "evidence_chunks": 29,
+    "assessments_total": 26,
+    "assessments_backfilled": 0,
+    "assessments_relevant": 14,
+    "violations_count": 0,
+    "conflicts_count": 0,
+    "gaps_count": 1,
+    "risk_level": "low",
+    "risk_score": 0.255,
+    "re_search": false,
+    "re_search_score": 0.478,
+    "re_search_signals": {
+      "insufficient_weighted": 0.214,
+      "authority_gap": 0.7,
+      "instrument_mismatch": 0.75,
+      "source_diversity": 0.45
+    },
+    "claim_audit": "7/20 items reach PARTIAL or BETTER; 1 NOT_SUPPORTED; multiple claims are not fully supported by the excerpts and often rely on general discussions rather than direct, specific textual support.",
+    "claim_audit_unsupported_bluf": true,
+    "claim_audit_corrected": true,
+    "evidence_gaps_added": 6,
+    "law_tag_violations": [],
+    "law_tag_downgrades": 0,
+    "snippet_provenance_checks": 0,
+    "snippet_provenance_failures": [],
+    "snippet_provenance_downgrades": 0,
+    "law_tier_checks": 0,
+    "law_tier_downgrades": 0,
+    "evidence_quality": {
+      "primary_authority_present": true,
+      "authority_mix": {
+        "tier1": 4,
+        "tier2": 3,
+        "tier3": 8
+      },
+      "unique_sources": 15,
+      "total_chunks": 29
+    },
+    "findings_corrected": 1,
+    "no_primary_authority_policy_applied": false,
+    "no_primary_authority_law_downgrades": 0,
+    "defensibility_scorecard_summary": "LAW 0/0 survived | Primary authority: yes | OP sources: yes | Policy coverage: 0% (0/10) | Gaps: 6 | BLUF corrected: yes",
+    "evidence_gaps_total": 3,
+    "evidence_gaps_by_source": {
+      "unsupported_findings": 1,
+      "bluf_rewrite": 1,
+      "source_provenance": 1
+    },
+    "evidence_gaps_by_type": {
+      "UNSUPPORTED_CLAIM": 1,
+      "BLUF_UNSUPPORTED": 1,
+      "NO_OFFICIAL_PRIMARY": 1
+    },
+    "evidence_gaps_summary": "3 total | bluf_rewrite:1, source_provenance:1, unsupported_findings:1",
+    "recency_score": 0.853,
+    "staleness_warnings_count": 2,
+    "numerical_issues": [
+      {
+        "number": "87",
+        "context": "es, assert freedom of navigation under UNCLOS Art.87/Art.58, document track/communications, and avoid",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "58",
+        "context": "ert freedom of navigation under UNCLOS Art.87/Art.58, document track/communications, and avoid involun",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "17",
+        "context": "licable Instruments / Regimes: UNCLOS Arts. 3, 8, 17-19, 37-44, 56, 87, 234; Russian Federal NSR navig",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "37",
+        "context": "Instruments / Regimes: UNCLOS Arts. 3, 8, 17-19, 37-44, 56, 87, 234; Russian Federal NSR navigation l",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "44",
+        "context": "struments / Regimes: UNCLOS Arts. 3, 8, 17-19, 37-44, 56, 87, 234; Russian Federal NSR navigation law",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "56",
+        "context": "ments / Regimes: UNCLOS Arts. 3, 8, 17-19, 37-44, 56, 87, 234; Russian Federal NSR navigation law (New",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "s / Regimes: UNCLOS Arts. 3, 8, 17-19, 37-44, 56, 87, 234; Russian Federal NSR navigation law (New Rus",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "regulation) or whether freedom of navigation (Art.87; EEZ/innocent passage/transit passage rules) gove",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "17",
+        "context": "of territorial sea), Art.8 (internal waters), Art.17-19 (innocent passage), Art.37-44 (transit passage",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "37",
+        "context": "ternal waters), Art.17-19 (innocent passage), Art.37-44 (transit passage for straits), Art.56 and Art.",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "44",
+        "context": "nal waters), Art.17-19 (innocent passage), Art.37-44 (transit passage for straits), Art.56 and Art.58 (",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "56",
+        "context": "ge), Art.37-44 (transit passage for straits), Art.56 and Art.58 (jurisdiction in the EEZ), Art.87 (free",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "58",
+        "context": "-44 (transit passage for straits), Art.56 and Art.58 (jurisdiction in the EEZ), Art.87 (freedom of the",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "Art.56 and Art.58 (jurisdiction in the EEZ), Art.87 (freedom of the high seas), Art.234 (ice-covered a",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "120",
+        "context": "rt.234 (ice-covered areas). [supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domes",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "312",
+        "context": "4 (ice-covered areas). [supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic l",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "352",
+        "context": "vered areas). [supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New R",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "652",
+        "context": "ed areas). [supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New Russ",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "47",
+        "context": "areas). [supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New Russia",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "579",
+        "context": "[supporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New Russian Law on",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "680",
+        "context": "upporting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New Russian Law on No",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "rting sources: C120dd3121c, Ld35265247b, Ca579680c21]\n- Russian domestic law: New Russian Law on North",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "579",
+        "context": "ker escort requirements) as described in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "680",
+        "context": "escort requirements) as described in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n-",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "ort requirements) as described in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bila",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": "ements) as described in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral deli",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "s) as described in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitat",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "579",
+        "context": "scribed in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitation: Nor",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "680",
+        "context": "ibed in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitation: Norway",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "in source Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitation: Norway\u2013Ru",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": "rce Ca579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitation: Norway\u2013Russia 201",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "a579680c21 and Ccb5258c356. [Ca579680c21, Ccb5258c356]\n- Bilateral delimitation: Norway\u2013Russia 2010 Tre",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": "undary/EEZ/continental shelf in Barents Sea). [Ccb5258c356, Ca139c5120c]\n- Customary norms: freedom of",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "y/EEZ/continental shelf in Barents Sea). [Ccb5258c356, Ca139c5120c]\n- Customary norms: freedom of navig",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "139",
+        "context": "ontinental shelf in Barents Sea). [Ccb5258c356, Ca139c5120c]\n- Customary norms: freedom of navigation o",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "512",
+        "context": "nental shelf in Barents Sea). [Ccb5258c356, Ca139c5120c]\n- Customary norms: freedom of navigation on th",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "56",
+        "context": "tal states in the EEZ consistent with UNCLOS Arts.56\u201358 (supported by C120dd3121c).\n\nLEGAL ANALYSIS: T",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "58",
+        "context": "states in the EEZ consistent with UNCLOS Arts.56\u201358 (supported by C120dd3121c).\n\nLEGAL ANALYSIS: The s",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "120",
+        "context": "consistent with UNCLOS Arts.56\u201358 (supported by C120dd3121c).\n\nLEGAL ANALYSIS: The stronger interpreta",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "312",
+        "context": "istent with UNCLOS Arts.56\u201358 (supported by C120dd3121c).\n\nLEGAL ANALYSIS: The stronger interpretation",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "ns protected by UNCLOS freedom of navigation (Art.87) and the EEZ regime (Arts.56\u201358). Russia\u2019s domest",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "56",
+        "context": "m of navigation (Art.87) and the EEZ regime (Arts.56\u201358). Russia\u2019s domestic NSR law can lawfully regul",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "58",
+        "context": "f navigation (Art.87) and the EEZ regime (Arts.56\u201358). Russia\u2019s domestic NSR law can lawfully regulate",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "on the high seas is contestable under UNCLOS (Art.87, Art.58) and has limited legal support in precede",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "58",
+        "context": "igh seas is contestable under UNCLOS (Art.87, Art.58) and has limited legal support in precedent. The",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "040",
+        "context": "Rh\u00f4ne transit prompted strong Russian reaction) [C040c67ae01, Ca579680c21]. Worst-case kinetic interdic",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "67",
+        "context": "e transit prompted strong Russian reaction) [C040c67ae01, Ca579680c21]. Worst-case kinetic interdictio",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "579",
+        "context": "prompted strong Russian reaction) [C040c67ae01, Ca579680c21]. Worst-case kinetic interdiction is possib",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "680",
+        "context": "mpted strong Russian reaction) [C040c67ae01, Ca579680c21]. Worst-case kinetic interdiction is possible",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "d strong Russian reaction) [C040c67ae01, Ca579680c21]. Worst-case kinetic interdiction is possible onl",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "040",
+        "context": "iously used Coast Guard/icebreaker intervention [C040c67ae01, Ccb5258c356]. [FACT] Russia publicly asse",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "67",
+        "context": "ly used Coast Guard/icebreaker intervention [C040c67ae01, Ccb5258c356]. [FACT] Russia publicly asserts",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": "st Guard/icebreaker intervention [C040c67ae01, Ccb5258c356]. [FACT] Russia publicly asserts NSR permit,",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "ard/icebreaker intervention [C040c67ae01, Ccb5258c356]. [FACT] Russia publicly asserts NSR permit, pilo",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": ", or offer mandatory escort in claimed zones. [Ccb5258c356, Ca579680c21] [INFERENCE] Applying UNCLOS Ar",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "offer mandatory escort in claimed zones. [Ccb5258c356, Ca579680c21] [INFERENCE] Applying UNCLOS Art.234",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "579",
+        "context": "andatory escort in claimed zones. [Ccb5258c356, Ca579680c21] [INFERENCE] Applying UNCLOS Art.234 is Rus",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "680",
+        "context": "atory escort in claimed zones. [Ccb5258c356, Ca579680c21] [INFERENCE] Applying UNCLOS Art.234 is Russia",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "y escort in claimed zones. [Ccb5258c356, Ca579680c21] [INFERENCE] Applying UNCLOS Art.234 is Russia's",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "352",
+        "context": "conditions and nondiscriminatory application. [Ld35265247b, C120dd3121c] [FACT] Norway and Russia have",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "652",
+        "context": "nditions and nondiscriminatory application. [Ld35265247b, C120dd3121c] [FACT] Norway and Russia have a",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "47",
+        "context": "tions and nondiscriminatory application. [Ld35265247b, C120dd3121c] [FACT] Norway and Russia have a de",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "120",
+        "context": "and nondiscriminatory application. [Ld35265247b, C120dd3121c] [FACT] Norway and Russia have a delimitat",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "312",
+        "context": "ondiscriminatory application. [Ld35265247b, C120dd3121c] [FACT] Norway and Russia have a delimitation t",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": "s should follow the delimitation coordinates. [Ccb5258c356, Ca139c5120c] [INFERENCE] The legal balance",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "uld follow the delimitation coordinates. [Ccb5258c356, Ca139c5120c] [INFERENCE] The legal balance favor",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "139",
+        "context": "low the delimitation coordinates. [Ccb5258c356, Ca139c5120c] [INFERENCE] The legal balance favors asser",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "512",
+        "context": "the delimitation coordinates. [Ccb5258c356, Ca139c5120c] [INFERENCE] The legal balance favors asserting",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "avors asserting freedom of navigation (UNCLOS Art.87; Arts.56-58) for routes located seaward of Russia",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "56",
+        "context": "erting freedom of navigation (UNCLOS Art.87; Arts.56-58) for routes located seaward of Russian baselin",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "58",
+        "context": "ing freedom of navigation (UNCLOS Art.87; Arts.56-58) for routes located seaward of Russian baselines;",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "120",
+        "context": "side areas Russia can show are internal waters. [C120dd3121c, Cfd87621d42] [GAP] Unresolved: whether sp",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "312",
+        "context": "areas Russia can show are internal waters. [C120dd3121c, Cfd87621d42] [GAP] Unresolved: whether specifi",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "876",
+        "context": "ia can show are internal waters. [C120dd3121c, Cfd87621d42] [GAP] Unresolved: whether specific planned",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "can show are internal waters. [C120dd3121c, Cfd87621d42] [GAP] Unresolved: whether specific planned ro",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "42",
+        "context": "show are internal waters. [C120dd3121c, Cfd87621d42] [GAP] Unresolved: whether specific planned route",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "87",
+        "context": "red (Art.8) or freedom of navigation applies (Art.87). [Ca579680c21, Ccb5258c356] [POLICY] NATO-aligne",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "579",
+        "context": ".8) or freedom of navigation applies (Art.87). [Ca579680c21, Ccb5258c356] [POLICY] NATO-aligned states",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "680",
+        "context": "or freedom of navigation applies (Art.87). [Ca579680c21, Ccb5258c356] [POLICY] NATO-aligned states hav",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "freedom of navigation applies (Art.87). [Ca579680c21, Ccb5258c356] [POLICY] NATO-aligned states have h",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "525",
+        "context": "of navigation applies (Art.87). [Ca579680c21, Ccb5258c356] [POLICY] NATO-aligned states have historica",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "356",
+        "context": "avigation applies (Art.87). [Ca579680c21, Ccb5258c356] [POLICY] NATO-aligned states have historically u",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "876",
+        "context": "legal positions while minimizing escalation. [Cfd87621d42]",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "21",
+        "context": "gal positions while minimizing escalation. [Cfd87621d42]",
+        "type": "UNVERIFIED_STATISTIC"
+      },
+      {
+        "number": "42",
+        "context": "positions while minimizing escalation. [Cfd87621d42]",
+        "type": "UNVERIFIED_STATISTIC"
+      }
+    ],
+    "temporal_issues": [],
+    "cost": {
+      "total_input_tokens": 76890,
+      "total_output_tokens": 15918,
+      "total_cost_usd": 0.033791,
+      "llm_calls": 15,
+      "breakdown": [
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 8834,
+          "output_tokens": 369,
+          "cost_usd": 0.001031
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 4372,
+          "output_tokens": 505,
+          "cost_usd": 0.000639
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 4392,
+          "output_tokens": 809,
+          "cost_usd": 0.000763
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 4372,
+          "output_tokens": 800,
+          "cost_usd": 0.000757
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5662,
+          "output_tokens": 1284,
+          "cost_usd": 0.003239
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5635,
+          "output_tokens": 1344,
+          "cost_usd": 0.003303
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5639,
+          "output_tokens": 1695,
+          "cost_usd": 0.003726
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5507,
+          "output_tokens": 485,
+          "cost_usd": 0.002234
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5396,
+          "output_tokens": 238,
+          "cost_usd": 0.001904
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5554,
+          "output_tokens": 952,
+          "cost_usd": 0.002809
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5558,
+          "output_tokens": 625,
+          "cost_usd": 0.002417
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5487,
+          "output_tokens": 556,
+          "cost_usd": 0.002313
+        },
+        {
+          "model": "gpt-5-mini",
+          "input_tokens": 5403,
+          "output_tokens": 5029,
+          "cost_usd": 0.007656
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 3821,
+          "output_tokens": 993,
+          "cost_usd": 0.000779
+        },
+        {
+          "model": "gpt-5-nano",
+          "input_tokens": 1258,
+          "output_tokens": 234,
+          "cost_usd": 0.000219
+        }
+      ]
+    }
+  },
+  "source_manifest": {
+    "total_sources": 15,
+    "total_chunks": 29,
+    "tier_mix": {
+      "curated": 15
+    },
+    "max_evidence_year": 2026,
+    "country_coverage": {
+      "Russia": {
+        "count": 4,
+        "tiers": {
+          "curated": 4
+        },
+        "max_year": 2026
+      },
+      "US": {
+        "count": 5,
+        "tiers": {
+          "curated": 5
+        },
+        "max_year": 2026
+      },
+      "Canada": {
+        "count": 1,
+        "tiers": {
+          "curated": 1
+        },
+        "max_year": 2026
+      },
+      "Norway": {
+        "count": 5,
+        "tiers": {
+          "curated": 5
+        },
+        "max_year": 2026
+      }
+    },
+    "sources": [
+      {
+        "source_id": "Cfd87621d42",
+        "title": "In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+        "tier": "curated",
+        "country": "Russia",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-27T08:18:26.219425+00:00"
+      },
+      {
+        "source_id": "C120dd3121c",
+        "title": "Northern Sea Route. RIAC reader",
+        "tier": "curated",
+        "country": "Russia",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-27T16:31:40.340474+00:00"
+      },
+      {
+        "source_id": "Ca579680c21",
+        "title": "New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs",
+        "tier": "curated",
+        "country": "US",
+        "perspective": "unknown",
+        "last_checked": "2026-02-25T00:44:32.337505+00:00"
+      },
+      {
+        "source_id": "L6b77263958",
+        "title": "2019-DOD-Arctic-Strategy",
+        "tier": "curated",
+        "country": "US",
+        "perspective": "unknown",
+        "last_checked": "2026-02-27T14:07:09.040777+00:00"
+      },
+      {
+        "source_id": "Ld35265247b",
+        "title": "Troy Bouffard, Director \u2013 Center for Arctic Security and Resilience, University of Alaska Fairbanks.",
+        "tier": "curated",
+        "country": "US",
+        "perspective": "unknown",
+        "last_checked": "2026-02-28T18:43:20.813583+00:00"
+      },
+      {
+        "source_id": "C16538015fb",
+        "title": "Russia's Arctic Military Posture in the Context of the War against Ukraine | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+        "tier": "curated",
+        "country": "Russia",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:44:55.690269+00:00"
+      },
+      {
+        "source_id": "C77ede94db0",
+        "title": "Law of the Sea: United Nations convention - Canada.ca",
+        "tier": "curated",
+        "country": "Canada",
+        "perspective": "official_primary",
+        "last_checked": "2026-02-25T00:44:39.335328+00:00"
+      },
+      {
+        "source_id": "C040c67ae01",
+        "title": "The bear beneath the ice: Russia\u2019s ambitions in the Arctic \u2013 European Council on Foreign Relations",
+        "tier": "curated",
+        "country": "Russia",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:43:55.930198+00:00"
+      },
+      {
+        "source_id": "L7be579615c",
+        "title": "2024 Department of Defense Arctic Strategy",
+        "tier": "curated",
+        "country": "US",
+        "perspective": "unknown",
+        "last_checked": "2026-02-27T14:07:10.718234+00:00"
+      },
+      {
+        "source_id": "C9263a333c7",
+        "title": "\u00a9 2024 Bj\u00f6rn Gunnarsson. This is an Open Access article distributed under the terms of the Creative Commons CC-BY",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:43:49.446756+00:00"
+      },
+      {
+        "source_id": "Ca139c5120c",
+        "title": "Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean | ASIL",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:44:32.275500+00:00"
+      },
+      {
+        "source_id": "Lf631606430",
+        "title": "The Agreement between the United States of America and the Union of Soviet Socialist Republics on the Maritime Boundary, with Annex, signed at Washington, June 1, 1990.",
+        "tier": "curated",
+        "country": "US",
+        "perspective": "unknown",
+        "last_checked": "2026-02-21T04:19:18.137394+00:00"
+      },
+      {
+        "source_id": "C02ad9da189",
+        "title": "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "analytical_secondary",
+        "last_checked": "2026-02-25T00:43:52.185216+00:00"
+      },
+      {
+        "source_id": "Lf1d58b08b3",
+        "title": "NORWEGIAN ARCTIC POLICY",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "unknown",
+        "last_checked": "2026-02-25T00:23:17.809743+00:00"
+      },
+      {
+        "source_id": "Ccb5258c356",
+        "title": "The Norwegian Government's Arctic Policy - regjeringen.no",
+        "tier": "curated",
+        "country": "Norway",
+        "perspective": "official_primary",
+        "last_checked": "2026-02-27T16:31:45.978812+00:00"
+      }
+    ]
+  },
+  "run_manifest": {
+    "run_id": "b549817724ad4a9f",
+    "timestamp": "2026-03-04T20:40:44",
+    "git_sha": "91f638d",
+    "models": {
+      "evaluator": "gpt-5-mini",
+      "composer": "gpt-5-mini"
+    },
+    "config": {
+      "scenario_timeout_s": 240.0,
+      "rerank_enabled": true,
+      "claim_audit_enabled": true,
+      "max_chunks": 20,
+      "max_obj_per_country": 15,
+      "min_confidence": 0.4,
+      "eval_concurrency": 3,
+      "eval_batch_size": 4,
+      "db_path": "/Users/gyanasai/Desktop/Capstone/data/curated.db",
+      "risk_profile": "balanced",
+      "use_web": false
+    },
+    "evidence": {
+      "source_ids": [
+        "C02ad9da189",
+        "C040c67ae01",
+        "C120dd3121c",
+        "C16538015fb",
+        "C77ede94db0",
+        "C9263a333c7",
+        "Ca139c5120c",
+        "Ca579680c21",
+        "Ccb5258c356",
+        "Cfd87621d42",
+        "L6b77263958",
+        "L7be579615c",
+        "Ld35265247b",
+        "Lf1d58b08b3",
+        "Lf631606430"
+      ],
+      "chunk_ids": [
+        "C02ad9da189:C15",
+        "C02ad9da189:C23",
+        "C02ad9da189:C28",
+        "C040c67ae01:C18",
+        "C040c67ae01:C19",
+        "C040c67ae01:C30",
+        "C120dd3121c:C1:S1",
+        "C16538015fb:C10",
+        "C77ede94db0:C3",
+        "C9263a333c7:P23:C1",
+        "Ca139c5120c:C1",
+        "Ca139c5120c:C6",
+        "Ca139c5120c:C8",
+        "Ca139c5120c:C9:S4",
+        "Ca579680c21:C2",
+        "Ca579680c21:C3",
+        "Ca579680c21:C4",
+        "Ccb5258c356:C17:S8",
+        "Cfd87621d42:C2",
+        "Cfd87621d42:C3",
+        "Cfd87621d42:C4",
+        "L6b77263958:C8:S6",
+        "L7be579615c:C12",
+        "Ld35265247b:C3",
+        "Ld35265247b:C4",
+        "Ld35265247b:C5",
+        "Ld35265247b:C8",
+        "Lf1d58b08b3:C37:S2",
+        "Lf631606430:P11:C1"
+      ],
+      "total_sources": 15,
+      "total_chunks": 29
+    },
+    "trust_summary": "Strong"
+  },
+  "evidence_sources": [
+    {
+      "source_id": "Cfd87621d42",
+      "title": "In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+      "url": "https://www.thearcticinstitute.org/fog-war-russia-raises-stakes-russian-arctic-straits/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C120dd3121c",
+      "title": "Northern Sea Route. RIAC reader",
+      "url": "https://russiancouncil.ru/en/northernsearoute/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ca579680c21",
+      "title": "New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs",
+      "url": "https://www.belfercenter.org/publication/new-russian-law-northern-sea-route-navigation-gathering-arctic-storm-or-tempest-teapot",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "L6b77263958",
+      "title": "2019-DOD-Arctic-Strategy",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/2019-DOD-ARCTIC-STRATEGY.pdf",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ld35265247b",
+      "title": "Troy Bouffard, Director \u2013 Center for Arctic Security and Resilience, University of Alaska Fairbanks.",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/6SP_AY2025_Bouffard.pdf",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C16538015fb",
+      "title": "Russia's Arctic Military Posture in the Context of the War against Ukraine | The Arctic Institute \u2013 Center for Circumpolar Security Studies",
+      "url": "https://www.thearcticinstitute.org/russias-arctic-military-posture-context-war-against-ukraine/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C77ede94db0",
+      "title": "Law of the Sea: United Nations convention - Canada.ca",
+      "url": "https://www.canada.ca/en/environment-climate-change/corporate/international-affairs/partnerships-organizations/law-sea-united-nations-convention.html",
+      "tier": "curated",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "C040c67ae01",
+      "title": "The bear beneath the ice: Russia\u2019s ambitions in the Arctic \u2013 European Council on Foreign Relations",
+      "url": "https://ecfr.eu/publication/the-bear-beneath-the-ice-russias-ambitions-in-the-arctic/",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "L7be579615c",
+      "title": "2024 Department of Defense Arctic Strategy",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/DOD-ARCTIC-STRATEGY.pdf",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C9263a333c7",
+      "title": "\u00a9 2024 Bj\u00f6rn Gunnarsson. This is an Open Access article distributed under the terms of the Creative Commons CC-BY",
+      "url": "https://arcticreview.no/index.php/arctic/article/download/6409/10091/67798",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ca139c5120c",
+      "title": "Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean | ASIL",
+      "url": "https://www.asil.org/insights/volume/14/issue/34/norway-and-russia-agree-maritime-boundary-barents-sea-and-arctic-ocean",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Lf631606430",
+      "title": "The Agreement between the United States of America and the Union of Soviet Socialist Republics on the Maritime Boundary, with Annex, signed at Washington, June 1, 1990.",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/local_docs/US_Russia_1990.pdf",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "title": "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone",
+      "url": "https://arcticreview.no/index.php/arctic/article/download/1084/2572",
+      "tier": "curated",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Lf1d58b08b3",
+      "title": "NORWEGIAN ARCTIC POLICY",
+      "url": "file:///Users/gyanasai/Desktop/Capstone/data/docx/Norway_Arctic_Policy_All_Links.docx",
+      "tier": "curated",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ccb5258c356",
+      "title": "The Norwegian Government's Arctic Policy - regjeringen.no",
+      "url": "https://www.regjeringen.no/en/documents/arctic_policy/id2830120/",
+      "tier": "curated",
+      "source_perspective": "official_primary"
+    }
+  ],
+  "evidence_chunks": [
+    {
+      "source_id": "Ccb5258c356",
+      "text": "[The Norwegian Government's Arctic Policy - regjeringen.no] In 2010, after extensive negotiations over a period of 40 years, Norway and Russia signed the Treaty on Maritime Delimitation and Cooperation in the Barents Sea and the Arctic Ocean. The Treaty entered into force in July 2011. In addition to establishing the delimitation line, the agreement contains provisions that ensure the continuation of the close Norwegian-Russian fisheries cooperation, as well as provisions concerning cooperation on the exploitation of any transboundary hydrocarbon deposits.",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "C77ede94db0",
+      "text": "[Law of the Sea: United Nations convention - Canada.ca] Establishes a regime for the development of the mineral resources of the deep seabed and sharing of the benefits, for areas located beyond coastal state jurisdiction. Sets out rules for the conduct of marine scientific research. Imposes duties on all states to ensure, through proper conservation and management measures, the long-term sustainability of fish resources. [...] Sets out rules for the conduct of marine scientific research. Imposes duties on all states to ensure, through proper conservation and management measures, the long-term sustainability of fish resources. Contains comprehensive rules for the protection and preservation of the marine environment and imposes duties on states to protect the oceans from all sources of pollution. [...] Contains comprehensive rules for the protection and preservation of the marine environment and imposes duties on states to protect the oceans from all sources of pollution. Expected results The Convention\u2019s success lies in balancing the rights of coastal states to manage waters over which they have sovereignty, sovereign rights or jurisdiction with the rights of other states in these waters, particularly those related to navigation. [...] Expected results The Convention\u2019s success lies in balancing the rights of coastal states to manage waters over which they have sovereignty, sovereign rights or jurisdiction with the rights of other states in these waters, particularly those related to navigation. It promotes the peaceful settlement of disputes relating to the oceans by establishing mechanisms and compulsory procedures for the settlement of disputes arising from the interpretation and application of the provisions of the Convention. [...] It promotes the peaceful settlement of disputes relating to the oceans by establishing mechanisms and compulsory procedures for the settlement of disputes arising from the interpretation and application of the provisions of the Convention. Canada\u2019s involvement Canada participates in the work of various bodies created under UNCLOS, including the International Seabed Authority (ISA), an organization created to administer the mineral resources of the Area (the seabed beyond national jurisdiction) for the benefit of humankind as a whole.",
+      "source_perspective": "official_primary"
+    },
+    {
+      "source_id": "Cfd87621d42",
+      "text": "[In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute \u2013 Center for Circumpolar Security Studies] The flexibility of international law is nourished but also controlled through the action-reaction paradigm and notions such as acquiescence . For instance, the United States actively uses diplomatic channels and the Freedom of Navigation (FON) Programme to influence other States to avoid or renounce maritime claims perceived as excessive. [...] For instance, the United States actively uses diplomatic channels and the Freedom of Navigation (FON) Programme to influence other States to avoid or renounce maritime claims perceived as excessive. Buixad\u00e9 Farr\u00e9 et al (2014) Map of the Russian and Norwegian Arctic coasts, showing the Northern Sea Route \u2013 NSR (solid line) and its extension to the Northeast Passage \u2013 NEP (dotted line). Russia has for decades claimed that the waters in most NSR straits have the status of internal waters. [...] Buixad\u00e9 Farr\u00e9 et al (2014) Map of the Russian and Norwegian Arctic coasts, showing the Northern Sea Route \u2013 NSR (solid line) and its extension to the Northeast Passage \u2013 NEP (dotted line). Russia has for decades claimed that the waters in most NSR straits have the status of internal waters. However, under international law of the sea, a right of innocent passage (Article 8(2) of the UNCLOS) or transit passage (Article 35(a) of the UNCLOS) can still apply in internal waters unless they are considered historic waters. [...] However, under international law of the sea, a right of innocent passage (Article 8(2) of the UNCLOS) or transit passage (Article 35(a) of the UNCLOS) can still apply in internal waters unless they are considered historic waters. For the 90 years of the operation of the NSR, Russia (or the USSR) never publicly articulated any consistent historic waters claim for the waters in the NSR straits . [...] For the 90 years of the operation of the NSR, Russia (or the USSR) never publicly articulated any consistent historic waters claim for the waters in the NSR straits . Instead, Russia managed to control the Arctic straits by resorting to ambiguity, not ruling out a claim of historic waters. However, not making an explicit claim allowed Russia to fend off the potential diplomatic protests from other States.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C040c67ae01",
+      "text": "[The bear beneath the ice: Russia\u2019s ambitions in the Arctic \u2013 European Council on Foreign Relations] 3, 2007. \u00a9 picture alliance / ASSOCIATED PRESS | TV Since then, Russia has submitted other claims, which increasingly overlap with those of Denmark (via Greenland) and potentially Canada . The 2022 revision of Russia\u2019s Maritime Doctrine \u2014drafted under Patrushev\u2014openly prioritises expanding the continental shelf \u201cbeyond the 200-mile limit\u201d, suggesting more disputes are likely. [...] The 2022 revision of Russia\u2019s Maritime Doctrine \u2014drafted under Patrushev\u2014openly prioritises expanding the continental shelf \u201cbeyond the 200-mile limit\u201d, suggesting more disputes are likely. And, as international experts point out, Moscow exploits Article 234 of UNCLOS, known as the \u201cice clause\u201d, to justify its restrictions on foreign vessels transiting the NSR. This clause gives coastal states the right to regulate navigation in ice-covered waters to prevent marine pollution. [...] And, as international experts point out, Moscow exploits Article 234 of UNCLOS, known as the \u201cice clause\u201d, to justify its restrictions on foreign vessels transiting the NSR. This clause gives coastal states the right to regulate navigation in ice-covered waters to prevent marine pollution. Russia has interpreted this broadly, using it to assert de facto sovereignty over the NSR. [...] This clause gives coastal states the right to regulate navigation in ice-covered waters to prevent marine pollution. Russia has interpreted this broadly, using it to assert de facto sovereignty over the NSR. However the clause only applies within a country\u2019s exclusive economic zone and only where ice persists for most of the year, criteria that are becoming less applicable due to climate change.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ca579680c21",
+      "text": "[New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs] Some Russian media praised the measure as a showcase of Russia\u2019s growing dominance in the Arctic and its ability to \u201c wipe the nose \u201d of its adversaries, while Western commentators pointed to it as more evidence of Russian arbitrariness and disregard for international law. A common mistake would be to extend the Act\u2019s spatial scope to the whole maritime area of the NSR. [...] A common mistake would be to extend the Act\u2019s spatial scope to the whole maritime area of the NSR. As previously mentioned, the new requirements apply exclusively to internal waters within the NSR, which constitute only a small portion of the NSR (see Figure 1). Under international law, states generally have the same sovereign jurisdiction over internal waters as they do over land territory. Thus, they can legitimately require prior permission for entry of immune ships. [...] Under international law, states generally have the same sovereign jurisdiction over internal waters as they do over land territory. Thus, they can legitimately require prior permission for entry of immune ships. Implications for Arctic Security Some commentators contend that the adoption of the Act gives the United States cause for conducting a Freedom of Navigation Operation (FONOP) in the NSR.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] 90 At the same time, the incident led to questions being asked about the division between civilian and military tasks in the Norwegian Coast Guard, as well as how best to manage such volatile incidents in the future. 91 After Elektron , the Norwegian Coast Guard attempted to develop new ways of settling fines at sea instead of having to bring fishing vessels all the way to Troms\u00f8; a journey that entails considerable costs to the owners of the vessels. [...] 91 After Elektron , the Norwegian Coast Guard attempted to develop new ways of settling fines at sea instead of having to bring fishing vessels all the way to Troms\u00f8; a journey that entails considerable costs to the owners of the vessels. 92 In 2010, Norway and Russia reached agreement on the maritime boundary dispute in the Barents Sea 93 . However, actors in Russia were claiming that the deal was too favourable to Norway. [...] 92 In 2010, Norway and Russia reached agreement on the maritime boundary dispute in the Barents Sea 93 . However, actors in Russia were claiming that the deal was too favourable to Norway. 94 There was also fear that Russian fishermen could potentially be excluded from waters they had access to in the Norwegian EEZ, if Norway at one point decided to halt cooperation on quotas. [...] However, actors in Russia were claiming that the deal was too favourable to Norway. 94 There was also fear that Russian fishermen could potentially be excluded from waters they had access to in the Norwegian EEZ, if Norway at one point decided to halt cooperation on quotas. Echoing these fears, as the maritime boundary was implemented in 2011, there was an increase in the number of arrests of Russian fishing vessels in the FPZ.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ca579680c21",
+      "text": "[New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs] As previously mentioned, the new requirements apply exclusively to internal waters within the NSR, which constitute only a small portion of the NSR (see Figure 1). Under international law, states generally have the same sovereign jurisdiction over internal waters as they do over land territory. Thus, they can legitimately require prior permission for entry of immune ships. [...] Thus, they can legitimately require prior permission for entry of immune ships. Implications for Arctic Security Some commentators contend that the adoption of the Act gives the United States cause for conducting a Freedom of Navigation Operation (FONOP) in the NSR. Freedom of Navigation is a program of the United States to demonstrate its non-acquiescence to maritime claims by other states that it considers excessive. [...] Freedom of Navigation is a program of the United States to demonstrate its non-acquiescence to maritime claims by other states that it considers excessive. The program runs on a triple track, including diplomatic protests, operational assertions by the U.S. Navy (i.e. FONOPs), and consultations with other states. The United States has already expressed disagreement with the Russian NSR claims through diplomatic channels on several occasions, most recently on May 29, 2015 .",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ca139c5120c",
+      "text": "[Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean | ASIL] [1] The 2010 Agreement, which will take effect when approved by the Norwegian Storting (parliament) and the Russian Duma (assembly), puts an end to nearly four decades of extensive on-again, off-again negotiations. It defines a single maritime boundary that divides the States Parties\u00e2 continental shelves and exclusive economic zones (\u00e2EEZ\u00e2) in the Barents Sea and the Arctic Ocean; obliges the States Parties to continue their cooperation in the sphere of fisheries; and contains provisions on the coordinated exploitation of transboundary hydrocarbon resources. [...] ies; and contains provisions on the coordinated exploitation of transboundary hydrocarbon resources. This Insight provides background of the dispute and analyzes the 2010 Agreement\u00e2s implications for the States Parties, the resolution of maritime claims in the Arctic, and, more generally, state practice on delimitation of the outer continental shelf. [...] This Insight provides background of the dispute and analyzes the 2010 Agreement\u00e2s implications for the States Parties, the resolution of maritime claims in the Arctic, and, more generally, state practice on delimitation of the outer continental shelf. The Treaty Area: Geographical Scope and Economic Importance The Barents Sea is the part of the Arctic Ocean to the north of the Norwegian and Russian mainland coasts. [...] The Treaty Area: Geographical Scope and Economic Importance The Barents Sea is the part of the Arctic Ocean to the north of the Norwegian and Russian mainland coasts. It has an average depth of only 230 meters, and it is fully enclosed by the 200-nautical-mile (nm) limits of the Norwegian Svalbard Archipelago to the northwest, the Russian Franz Josef Land and Novaya Zemlya to the north and the east, and the adjacent mainland coasts of Norway and Russia to the south. [...] emlya to the north and the east, and the adjacent mainland coasts of Norway and Russia to the south. Although the ecosystem of the Barents Sea is relatively simple, it is nevertheless highly productive and supports valuable commercial fisheries.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C120dd3121c",
+      "text": "[Northern Sea Route. RIAC reader] Northern Sea Route Law \u00b7 Transit \u00b7 Ecology \u00b7 Icebreakers \u00b7 Security Video: NArFU Transit (The Case of The Bering Strait) Conflicting Interests in Regulating Navigation in the Bering Strait Seven arguments Why Shipping Regulations along Northern Sea Route Must be Distinct Icebreaker assistance in Northern Sea Route waters for safe navigation of vessels under foreign flags: legal framework and established practices The Use of Icebreakers on the Northern Sea Route Legal Framework and Practice The UN Convention on the Law of the Sea and Developing the Northern Sea Route opportunities and threats for russia Idea : Timur Makhmutov Produced by: Maria Smekalova, Alexandr Teslya and Dmitriy Puminov.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Lf631606430",
+      "text": "[The Agreement between the United States of America and the Union of Soviet Socialist Republics on the Maritime Boundary, with Annex, signed at Washington, June 1, 1990.] 4 part of such rights or jurisdiction in the special area or areas on its side of the maritime boundary shall be so characterized in its relevant laws, regulations, and charts. [...] de of the maritime boundary shall be so characterized in its relevant laws, regulations, and charts. ARTICLE 4 The maritime boundary as defined in this Agreement shall not affect or prejudice in any manner either Party's position with respect to the rules of international law relating to the law of the sea, including those concerned with the exercise of sovereignty, sovereign rights or jurisdiction with respect to the waters or seabed and subsoil. [...] e of sovereignty, sovereign rights or jurisdiction with respect to the waters or seabed and subsoil. ARTICLE 5 For the purposes of this Agreement, \"coastal state jurisdiction\" refers to the sovereignty, sovereign rights, or any other form of jurisdiction with respect to the waters or seabed and subsoil that may be exercised by a coastal state in accordance with the international law of the sea. [...] ARTICLE 5 For the purposes of this Agreement, \"coastal state jurisdiction\" refers to the sovereignty, sovereign rights, or any other form of jurisdiction with respect to the waters or seabed and subsoil that may be exercised by a coastal state in accordance with the international law of the sea. ARTICLE 6 Any dispute concerning the interpretation or application of this Agreement shall be resolved by negotiation or other peaceful means agreed by the Parties.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ca139c5120c",
+      "text": "[Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean | ASIL] ice to drift into exploitation zones, and melting permafrost might destabilize roads and pipelines). Additionally, it remains to be seen whether the Norwegian government will succeed in balancing the interests of the fishing and oil industries on the Norwegian shelf in the Barents Sea. Conclusion The 2010 Agreement suggests that the region will not experience a \u00e2Race for the North Pole\u00e2 or an \u00e2Ice Cold War,\u00e2 as some media reports have forecast. [...] Conclusion The 2010 Agreement suggests that the region will not experience a \u00e2Race for the North Pole\u00e2 or an \u00e2Ice Cold War,\u00e2 as some media reports have forecast. Instead, the region will be characterized by cooperation between the five Arctic circumpolar States (\u00e2A5-States\u00e2): Canada, Denmark, Norway, Russia, and the United States. Therefore, it is very likely that the outstanding maritime boundary issues will be solved by bilateral agreements without recourse to dispute settlement bodies. [...] Therefore, it is very likely that the outstanding maritime boundary issues will be solved by bilateral agreements without recourse to dispute settlement bodies. Additionally, the 2010 Agreement shows that Norway and Russia abide by the established rules of maritime delimitation. Their commitment to international law of the sea, especially the Law of the Sea Convention, was already obvious when the A5-States adopted the Ilulissat Declaration in 2008. [...] Additionally, the 2010 Agreement shows that Norway and Russia abide by the established rules of maritime delimitation. Their commitment to international law of the sea, especially the Law of the Sea Convention, was already obvious when the A5-States adopted the Ilulissat Declaration in 2008. [11] Moreover, by resolving disputes between the A5-States and adopting a common policy, they reinforced their shared claim to leadership on Arctic affairs against emerging actors such as the European Union and China.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ld35265247b",
+      "text": "[ARTICLE 234 to regulate shipping through routes like the Northern Sea Route and Northwest] States often attempt to \u201cpush out\u201d their straight baselines to gain total control and avoid undesirable innocent passage issues; this practice falls under traditional UNCLOS and disp ute resolution processes. On the other hand, Moscow asserts authority to subject NSR transits, including in the EEZ, to domestic controls: advance notification and route approval, mandatory Russian pilotage and (fee - based) icebreaker escort, designated tra ffic lanes and reporting, carriage of Russian ice advisors, Arctic Yearbook 2025 Russian Ambitions to Control Freedom of Navigation and Arctic Access 3 and prior authorization for foreign state/warships with the option to deny passage. [...] Arctic Access 3 and prior authorization for foreign state/warships with the option to deny passage. This package of measures diverges from common state practice and precedent under UNCLOS, effectively treating broad areas of international waters as if they were subject to coastal -state permission on a pollution -risk rationale. The remainder of this article evaluates these specific measures and the legal theory, principally reliance on Article 234, invoked to justify them. [...] The remainder of this article evaluates these specific measures and the legal theory, principally reliance on Article 234, invoked to justify them. To date, the Kremlin has invoked UNCLOS Article 234, to justify a regulatory regime controlling access to NSR surface waters. Article 234 allows for expanded control of areas that are ice -covered for most of the year under the premise of safety and risk assessments regarding the dangers of navigating and operating in sea -ice-covered waters.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C040c67ae01",
+      "text": "[The bear beneath the ice: Russia\u2019s ambitions in the Arctic \u2013 European Council on Foreign Relations] For example, Rosatom mandated transiting ships use icebreakers, framing it as a safety measure (so ships do not get stuck in the ice), while the move established Russia\u2019s exclusive control over the corridor. In September 2019, the French naval vessel Rh\u00f4ne became the first ship of a NATO member state to transit the NSR without an icebreaker escort. This triggered a sharp reaction from Moscow and intensified its long-standing insecurities around foreign presence in Arctic waters. [...] In September 2019, the French naval vessel Rh\u00f4ne became the first ship of a NATO member state to transit the NSR without an icebreaker escort. This triggered a sharp reaction from Moscow and intensified its long-standing insecurities around foreign presence in Arctic waters. The Kremlin responded with new regulations , which have created a highly restrictive regime . [...] This triggered a sharp reaction from Moscow and intensified its long-standing insecurities around foreign presence in Arctic waters. The Kremlin responded with new regulations , which have created a highly restrictive regime . Experts have criticised this as contrary to international maritime law, and it has complicated the promotion of NSR as the global transit corridor. In 2022 Rosatom\u2019s powers were further expanded to tighten NSR regulation.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] We therefore must move from the systemic level to the immediate issues at hand between the two actors. According to rationalist logic, cooperation can be the product of discord. In other words, states cooperate when they disagree. Sometimes formalisation and institutions are needed to overcome the self-help tendencies of the international system. [...] According to rationalist logic, cooperation can be the product of discord. In other words, states cooperate when they disagree. Sometimes formalisation and institutions are needed to overcome the self-help tendencies of the international system. Along this line of argumentation, cooperation between Norway and Russia concerning shared fish stocks, oil spill response, search and rescue, and ship traffic management are formalised arrangements set up to manage potential areas of discord. [...] Along this line of argumentation, cooperation between Norway and Russia concerning shared fish stocks, oil spill response, search and rescue, and ship traffic management are formalised arrangements set up to manage potential areas of discord. Along the same line of argumentation, the Barents Sea maritime boundary agreement in 2010 was a result of interests between the two states converging sufficiently. [...] Along the same line of argumentation, the Barents Sea maritime boundary agreement in 2010 was a result of interests between the two states converging sufficiently. 109 In other words, the reason why Norway and Russia manage to keep crises from escalating further, is mutual interest in preserving aspects of their cooperation; cooperation that benefits both parties. This relates to multiple issue areas.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ca139c5120c",
+      "text": "[Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean | ASIL] [8] The 2010 Agreement entitles Russia to exercise such sovereign rights and jurisdiction derived from EEZ jurisdiction that Norway could otherwise exercise in an area east of the maritime delimitation line that lies within 200 nm of the Norwegian mainland and beyond 200 nm off the Russian coast. The 2010 Agreement will not affect the application of agreements on fisheries cooperation between the States Parties. [...] The 2010 Agreement will not affect the application of agreements on fisheries cooperation between the States Parties. However, once it enters into force, the 2010 Agreement would terminate the Grey Zone Agreement of 1978 as well as the 1980s moratorium on the exploration and exploitation of hydrocarbon resources. Additionally, there are provisions for the coordinated exploitation of transboundary hydrocarbon resources. [...] Additionally, there are provisions for the coordinated exploitation of transboundary hydrocarbon resources. Implications of the 2010 Agreement By reaching an agreement on the delimitation line with Russia in the Barents Sea, Norway clarified its last maritime boundary within 200 nm off its coast, thereby ensuring predictability and legal certainty. This is important, among other reasons, for enacting and enforcing environmental rules and fishery regulations. [...] This is important, among other reasons, for enacting and enforcing environmental rules and fishery regulations. The 2010 Agreement also defines the maritime boundary of the outer continental shelf in the Arctic Ocean.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "L6b77263958",
+      "text": "[EXECUTIVE SUMMARY] Status of Arctic Sea Routes : Russia and Canada claim the right to regulate Arctic waters in excess of the authority permitted under international law. Russia requires foreign vessels to obtain permission , embark Russian ice pilots , and serve under escort of Russian icebreakers before entering the Northern Sea Route (NSR) . Russia has also reportedly threatened to use force against vessels that fail to abide by Russian regulations.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ld35265247b",
+      "text": "[ARTICLE 234 to regulate shipping through routes like the Northern Sea Route and Northwest] statutes/directives, and commander authorities like self -defense. In this article\u2019s context, it\u2019s the framework the United States uses to design and conduct Freedom of Navigation operations and related assertions , (e.g., deciding whether to refuse coastal -state pilotage, fees, or pre -approval on the NSR ), so that actions both advance navigation rights and remain legally compliant. [...] -approval on the NSR ), so that actions both advance navigation rights and remain legally compliant. Specifically, the United States does not recognize portions of Moscow\u2019s claims where they conflict with freedom -of-navigation principles under UNCLOS (international law) and the U.S. Freedom of Navigation Program (operational law) (Cregge & O\u2019Conner, 2023 ; Grimes et. al., 2006) . Other user states have objected as well. [...] Freedom of Navigation Program (operational law) (Cregge & O\u2019Conner, 2023 ; Grimes et. al., 2006) . Other user states have objected as well. The EU and the UK have repeatedly signaled non - acceptance of Moscow\u2019s NSR rules where they exceed UNCLOS authorities, and China , prior to recent commercial alignment with Russia on Arctic shipping, explicitly resisted Soviet/Russian claims that conditioned transit on coastal -state permission.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C040c67ae01",
+      "text": "[The bear beneath the ice: Russia\u2019s ambitions in the Arctic \u2013 European Council on Foreign Relations] Unlike the economic areas of Arctic policy which make up the visible part of the iceberg, the NSR buoys at water level, with a tendency to sink towards more opaque securitisation. In 2018 Russian state-owned cooperation Rosatom was appointed as the NSR\u2019s sole operator , gaining control over infrastructure, the nuclear icebreaker fleet and all vessel traffic permits. [...] In 2018 Russian state-owned cooperation Rosatom was appointed as the NSR\u2019s sole operator , gaining control over infrastructure, the nuclear icebreaker fleet and all vessel traffic permits. For example, Rosatom mandated transiting ships use icebreakers, framing it as a safety measure (so ships do not get stuck in the ice), while the move established Russia\u2019s exclusive control over the corridor. [...] For example, Rosatom mandated transiting ships use icebreakers, framing it as a safety measure (so ships do not get stuck in the ice), while the move established Russia\u2019s exclusive control over the corridor. In September 2019, the French naval vessel Rh\u00f4ne became the first ship of a NATO member state to transit the NSR without an icebreaker escort.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ca139c5120c",
+      "text": "[Norway and Russia Agree on Maritime Boundary in the Barents Sea and the Arctic Ocean | ASIL] Finally, the 2010 Agreement might even pave the way for a future settlement of the ongoing dispute on the interpretation of the Svalbard Treaty. [14] In 1920, the States Parties to the Svalbard Treaty recognized Norway\u00e2s \u00e2full and absolute\u00e2 sovereignty over the Svalbard Archipelago.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Lf1d58b08b3",
+      "text": "[54. Regjeringen (2010). Treaty on Maritime Delimitation in the Barents Sea (Norway\u2013Russia, English Text)] EU Arctic Forum Foundation (2011). Delimitation Agreement: A New Era in the Barents Sea and the Arctic? http://eu-arctic-forum.org/allgemein/delimitation-agreement-a-new-era-in-the-barents-sea-and-the-arctic/ 57. Tandfonline (Polar Geography) (2011). Space and Timing: Why Was the Barents Sea Delimitation Dispute Resolved in 2010? https://www.tandfonline.com/doi/full/10.1080/1088937X.2011.597887 58. Tandfonline (Ocean Development & International Law) (2018).",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Cfd87621d42",
+      "text": "[In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute \u2013 Center for Circumpolar Security Studies] However, not making an explicit claim allowed Russia to fend off the potential diplomatic protests from other States. Russian international law authors seldom discuss the status of straits explicitly, except for presenting the issue as quite an uncomplicated case of complete sovereignty . Statements by academics, however, carry little weight in international law, and they do not fit in the action-reaction paradigm. [...] Statements by academics, however, carry little weight in international law, and they do not fit in the action-reaction paradigm. Contrary to the narrative of Russian academic writing, the issue of applicable navigational rights in the Russian Arctic straits is undetermined, contested, and of immense potential importance in the future. The United States considers some NSR straits as \u201cused for international navigation\u201d, implying the applicability of the regime of transit passage. [...] The United States considers some NSR straits as \u201cused for international navigation\u201d, implying the applicability of the regime of transit passage. The present author has argued elsewhere that Article 8 (2) of UNCLOS preserves the right of innocent passage in all NSR straits , with no need for previous acceptance, acknowledgment, or use. In the shadow of the war in Ukraine, Russia prioritizes the Arctic and shapes its policy and practice stepwise. [...] In the shadow of the war in Ukraine, Russia prioritizes the Arctic and shapes its policy and practice stepwise. After amending the system of the Russian baselines , the recently published Maritime Doctrine focuses on the naval activity of foreign states in the water area of the NSR. [...] After amending the system of the Russian baselines , the recently published Maritime Doctrine focuses on the naval activity of foreign states in the water area of the NSR. The 2022 Draft Law seeks to double down on the call to exercise control over foreign warships in the NSR and preserve the historically established international legal regime of internal waters in the Arctic straits of the NSR, whatever that means. It is vital to follow the developments in Russian Arctic legislation.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Cfd87621d42",
+      "text": "[In the Fog of War: Russia Raises Stakes on the Russian Arctic Straits | The Arctic Institute \u2013 Center for Circumpolar Security Studies] The drafts do not explicitly mention the historic title, but the substance of the proposed legislation paves the way for this topic to arise sooner or later. Regarding the action-reaction paradigm of international law , other States must prepare to react or risk acquiescence. This contribution introduces the following NCLOS Blog post by Jan Jakub Solski, \u201cNew Draft Law on the Russian Arctic Straits \u2013 Putin\u2019 Money Where the Mouth is?\u201d (September 14th, 2022). [...] This contribution introduces the following NCLOS Blog post by Jan Jakub Solski, \u201cNew Draft Law on the Russian Arctic Straits \u2013 Putin\u2019 Money Where the Mouth is?\u201d (September 14th, 2022). The post discusses in more detail the new Russian draft law addressing access of foreign warships to straits in the Northern Sea Route (NSR). [...] The post discusses in more detail the new Russian draft law addressing access of foreign warships to straits in the Northern Sea Route (NSR). It analyses the proposed legislation in the larger context of other documents recently adopted by the Russian Federation: the 2021 Decree on Arctic Baselines and the 2022 Maritime Doctrine of the Russian Federation . Jan Jakub Solski is a postdoc at the Norwegian Centre for the Law of the Sea, the UiT \u2013 the Arctic University of Norway.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C02ad9da189",
+      "text": "[Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone] 56 To avoid an outright challenge to the Norwegian claim, and to protect and manage what is the central nursery area for the Northeast Arctic cod stock, the Norwegian government established the FPZ in 1977. 57 So far the other Treaty signatories have accepted this, although Russia and Iceland in particular have been outspokenly critical of what they perceive of as discrimination toward their fishing vessels by the Norwegian Coast Guard. [...] 57 So far the other Treaty signatories have accepted this, although Russia and Iceland in particular have been outspokenly critical of what they perceive of as discrimination toward their fishing vessels by the Norwegian Coast Guard. 58 Norway also claims that the Svalbard Treaty does not apply to the continental shelf around the archipelago. Norway argues that Svalbard does not have a continental shelf in its own right (politically), and that the continental shelf is subject to Norwegian sovereign rights. [...] 58 Norway also claims that the Svalbard Treaty does not apply to the continental shelf around the archipelago. Norway argues that Svalbard does not have a continental shelf in its own right (politically), and that the continental shelf is subject to Norwegian sovereign rights. 59 Although other countries dispute this as well, the scope of the Treaty concerning both the maritime zone and the continental shelf has never been tried before an international court. [...] 59 Although other countries dispute this as well, the scope of the Treaty concerning both the maritime zone and the continental shelf has never been tried before an international court. In 2006, Norway submitted its extended continental shelf claims in accordance with UNCLOS, and the Commission on the Limits of the Continental Shelf gave its final recommendations in 2009.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "C9263a333c7",
+      "text": "[\u00a9 2024 Bj\u00f6rn Gunnarsson. This is an Open Access article distributed under the terms of the Creative Commons CC-BY] Bj\u00f6rn Gunnarsson116and the Arctic Shelf named as key priority areas vital for Russia\u2019s economy and national security. The Law of the Sea, which Russia ratified in 1997, does not allow Russia to exclude foreign vessels from transiting NSR waters outright, but Russia is likely to use different means to discourage future use by Western shipping companies. [...] The Law of the Sea, which Russia ratified in 1997, does not allow Russia to exclude foreign vessels from transiting NSR waters outright, but Russia is likely to use different means to discourage future use by Western shipping companies. UNCLOS Article 234 does provide Russia with the right to manage shipping activi- ties in its seasonally icy coastal seas and set specific navigational and reporting rules that ships must follow when sailing on the NSR. [...] UNCLOS Article 234 does provide Russia with the right to manage shipping activi- ties in its seasonally icy coastal seas and set specific navigational and reporting rules that ships must follow when sailing on the NSR. In light of the escalating confronta- tion between Russia and the West as a result of the Ukraine War, however, it is highly unlikely that Western commercial shipping companies will opt to use the NSR for international transit shipping between Europe and Asia any time soon. [...] In light of the escalating confronta- tion between Russia and the West as a result of the Ukraine War, however, it is highly unlikely that Western commercial shipping companies will opt to use the NSR for international transit shipping between Europe and Asia any time soon. Meanwhile, instead of the relatively short shipping routes from Ob Bay and the Kara Sea to the European market, new markets for Russian commodities will now, and for the fore- seeable future, require longer-distance shipping to East Asia (China), South Asia (India), Africa, and Latin America, with much greater transport times and costs compared to deliveries to European destinations.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ld35265247b",
+      "text": "[ARTICLE 234 to regulate shipping through routes like the Northern Sea Route and Northwest] Although Russia could likely enforce its position through military intervention, the Kremlin has an opportunity to ultimately establish their goal as customary law \u2013 a far more enduring and enforceable outcome than episodic military enforcement, which would require more aggressive deterrence. Details concerning Russia\u2019s soft -power (legal recourse among other options) vs. hard -power approach have been modestly researched and discussed (Pincus, 2020; Rumer et. al., 2021 ; Kjell\u00e9n, 2022 ). [...] Details concerning Russia\u2019s soft -power (legal recourse among other options) vs. hard -power approach have been modestly researched and discussed (Pincus, 2020; Rumer et. al., 2021 ; Kjell\u00e9n, 2022 ). Figure 1: Northern Sea Route (NSR) legal extent from Kara Gate to Bering Strait , per Law No. 132 -FZ (2012). [...] hard -power approach have been modestly researched and discussed (Pincus, 2020; Rumer et. al., 2021 ; Kjell\u00e9n, 2022 ). Figure 1: Northern Sea Route (NSR) legal extent from Kara Gate to Bering Strait , per Law No. 132 -FZ (2012). Straits enclosed by straight baselines , Kara Gate , Vilkitskii Strait , Dmitry Laptev Strait , and baseline systems around the New Siberian Islands and Severnaya Zemlya are depicted as internal waters under Russian law. Source: Base map from Wikipedia adapted by authors",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "C16538015fb",
+      "text": "[Russia's Arctic Military Posture in the Context of the War against Ukraine | The Arctic Institute \u2013 Center for Circumpolar Security Studies] UN Commission on the Limits of the Continental Shelf (CLCS) regarding Russia and the United States. As a knee-jerk reaction, Moscow also recently threatened to withdraw from the UN Convention on the Law of the Sea (UNCLOS). 19) The Barents Observer (2024), Russia is considering withdrawal from the UN Convention on the Law of the Sea in the Arctic , 19 March 2024, https://thebarentsobserver.com/en/2024/03/russia-considering-withdrawal-law-sea-treaty-arctic . [...] 19) The Barents Observer (2024), Russia is considering withdrawal from the UN Convention on the Law of the Sea in the Arctic , 19 March 2024, https://thebarentsobserver.com/en/2024/03/russia-considering-withdrawal-law-sea-treaty-arctic . Accessed on 2 September 2024 Freedom of navigation? The main risk of miscalculation with Russia, however, pertains to Moscow\u2019s contestable interpretation of the legal status of the Northern Sea Route (NSR). [...] Accessed on 2 September 2024 Freedom of navigation? The main risk of miscalculation with Russia, however, pertains to Moscow\u2019s contestable interpretation of the legal status of the Northern Sea Route (NSR). For years, the Kremlin has been projecting the NSR as a body of internal waters covered by Article 234 of the Law of the Sea (also known as the \u2018Ice Clause\u2019), therefore offering Russian authorities the possibility to enforce \u2018non-discriminatory laws and regulations\u2019 20) UNCLOS, Part XII, Article 234, https://www.un.org/depts/los/convention_agreements/texts/unclos/part12.htm over ice-covered areas. [...] , https://www.un.org/depts/los/convention_agreements/texts/unclos/part12.htm over ice-covered areas. The issue is twofold.",
+      "source_perspective": "analytical_secondary"
+    },
+    {
+      "source_id": "Ld35265247b",
+      "text": "[ARTICLE 234 to regulate shipping through routes like the Northern Sea Route and Northwest] The EU and the UK have repeatedly signaled non - acceptance of Moscow\u2019s NSR rules where they exceed UNCLOS authorities, and China , prior to recent commercial alignment with Russia on Arctic shipping, explicitly resisted Soviet/Russian claims that conditioned transit on coastal -state permission. While several of these actors have been quieter lately amid joint commercial interests, t heir earlier legal positions are part of the record and underscore that this is not a U.S.-only dispute. [...] While several of these actors have been quieter lately amid joint commercial interests, t heir earlier legal positions are part of the record and underscore that this is not a U.S.-only dispute. The issue has two dimensions. First, traditional sovereignty and delimitation disputes, most notably the use of straight baselines and other excessive maritime claims. [...] The issue has two dimensions. First, traditional sovereignty and delimitation disputes, most notably the use of straight baselines and other excessive maritime claims. Second, attempts to entrench an NSR regulatory regime (e.g., pre - approval, mandatory pil otage/escort, routing) by treating it as general state practice supported by opinio juris , in effect seeking to crystallize it into customary international law.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "Ca579680c21",
+      "text": "[New Russian Law on Northern Sea Route Navigation: Gathering Arctic Storm or Tempest in a Teapot? | The Belfer Center for Science and International Affairs] By drafting and adopting a new law on warships in the NSR, the Russian Government expressly confirmed one important fact that it had long avoided clarifying. According to the Explanatory Note 2 which accompanied the bill, the NSR Rules of Navigation are only relevant for commercial shipping and do not apply to foreign warships and other non-commercial government vessels (hereafter \u201cwarships\u201d). [...] According to the Explanatory Note 2 which accompanied the bill, the NSR Rules of Navigation are only relevant for commercial shipping and do not apply to foreign warships and other non-commercial government vessels (hereafter \u201cwarships\u201d). The Russian Government admitted that the NSR Rules of Navigation rely on Article 234 of the UN Law of the Sea Convention (UNCLOS), which grants coastal states certain mechanisms to regulate shipping in ice-covered marine areas within their EEZs for the purpose of environmental protection, whereas warships enjoy immunity from any environmental protection provisions of UNCLOS (UNCLOS Article 236). [...] warships enjoy immunity from any environmental protection provisions of UNCLOS (UNCLOS Article 236). Russia\u2019s concerns about increasing foreign military presence in the Arctic Ocean, reflected in the recently updated Maritime Doctrine, 3 also prompted the Government to elaborate detailed measures to control navigation of foreign warships in NSR \u2013 at least for those areas where it could legitimately do so. [...] navigation of foreign warships in NSR \u2013 at least for those areas where it could legitimately do so. Therefore, on December 5, 2022, Russia\u2019s president signed a legal act to address this issue (hereafter \u201cthe Act\u201d). [...] Therefore, on December 5, 2022, Russia\u2019s president signed a legal act to address this issue (hereafter \u201cthe Act\u201d). The Act, which technically represents amendments to the 1998 Federal Law \u201cOn the Internal Maritime Waters, Territorial Sea and Contiguous Zone of the Russian Federation,\u201d sets out requirements for foreign warships\u2019 access to the internal waters of the NSR for purposes other than entering a seaport or naval base.",
+      "source_perspective": "unknown"
+    },
+    {
+      "source_id": "L7be579615c",
+      "text": "[STRATEGIC ENVIRONMENT] Russia also has a clear avenue of approach to the U.S. homeland through the Arctic and could use its Arctic- based capabilities to threaten the ability of the United States to project power both to Europe and the Indo- Pacific region, constraining our ability to respond to crises. Furthe rmore, Russia\u2019s maritime infrastructure could allow it to enforce excessive and illegal maritime claims along the Northern Sea Route (NSR) between the Bering Strait and Kara Strait. [...] Furthe rmore, Russia\u2019s maritime infrastructure could allow it to enforce excessive and illegal maritime claims along the Northern Sea Route (NSR) between the Bering Strait and Kara Strait. Russia claims the right to regulate Arctic waters along the NSR in excess of the authority permitted under the United Nations Convention on the Law of the Sea (UNCLOS) , placing excessive requirements on foreign vessels transiting the route and threatening force against vessels out of compliance with Russian regulations .",
+      "source_perspective": "unknown"
+    }
+  ],
+  "mode": "interactive"
+}

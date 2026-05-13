@@ -1,39 +1,32 @@
-# Use official Python runtime as base image
 FROM python:3.11-slim
 
-# Set working directory in container
 WORKDIR /app
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Install system dependencies
+# System deps for faiss-cpu and pypdf
 RUN apt-get update && apt-get install -y \
     gcc \
     g++ \
-    postgresql-client \
-    libpq-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements first for better caching
 COPY requirements.txt .
-
-# Install Python dependencies
 RUN pip install --upgrade pip && \
     pip install -r requirements.txt
 
-# Copy application code
 COPY . .
 
-# Create necessary directories
-RUN mkdir -p /app/logs /app/data
+# Ensure data and log directories exist inside the container
+RUN mkdir -p /app/data /app/logs
 
-# Expose port (adjust as needed)
-EXPOSE 5000
+# Run as non-root user for security
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+USER appuser
 
-# Default command (can be overridden in docker-compose.yml)
-CMD ["python", "-m", "flask", "run", "--host=0.0.0.0"]
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

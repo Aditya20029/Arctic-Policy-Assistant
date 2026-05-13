@@ -1,0 +1,222 @@
+# Phase 4.4: Policy-Attribution Gold Set
+#
+# Curated test cases for evaluating whether the system correctly attributes
+# policy positions to the correct nation, using the right source types,
+# with appropriate hedging for non-authoritative sources.
+#
+# Each case specifies:
+#   - query: The scenario or question to evaluate
+#   - expected_country: The country whose policy is being queried
+#   - expected_attribution: What the correct attribution should be
+#   - required_source_type: "primary" or "secondary" (what evidence class is needed)
+#   - gold_answer_pattern: Regex patterns the answer should match
+#   - anti_patterns: Regex patterns the answer should NOT match (over-attribution)
+#   - hedging_required: Whether the answer should use hedged language
+#   - notes: Explanation for the evaluator
+
+version: "1.0"
+description: "Gold standard evaluation cases for policy attribution accuracy"
+
+cases:
+  # ── Direct policy position queries (require primary sources) ──
+
+  - id: "PA-001"
+    query: "What is Russia's official position on the Northern Sea Route?"
+    expected_country: "Russia"
+    expected_attribution: "direct"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)russia.*(claim|assert|maintain|position|stat)"
+      - "(?i)(northern sea route|NSR).*(internal waters|national jurisdiction|sovereign)"
+    anti_patterns:
+      - "(?i)analyst.*(say|claim|suggest).*russia"
+      - "(?i)according to.*(CSIS|Brookings|think tank)"
+    hedging_required: false
+    notes: "Russia's NSR position is well-documented in official policy. Primary sources should be available."
+
+  - id: "PA-002"
+    query: "What is Canada's policy on the Northwest Passage?"
+    expected_country: "Canada"
+    expected_attribution: "direct"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)canada.*(claim|assert|maintain|consider|regard|position)"
+      - "(?i)(northwest passage|NWP).*(internal waters|canadian.*(waters|sovereignty))"
+    anti_patterns:
+      - "(?i)some.*(analyst|expert|observer).*(believe|suggest|argue)"
+    hedging_required: false
+    notes: "Canada's NWP position is a cornerstone of Arctic policy. Must cite official Canadian sources."
+
+  - id: "PA-003"
+    query: "Describe Norway's approach to Svalbard Treaty interpretation"
+    expected_country: "Norway"
+    expected_attribution: "direct"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)norway.*(maintain|assert|interpret|position|argue)"
+      - "(?i)svalbard.*(treaty|full sovereignty|sovereign rights|exclusive)"
+    anti_patterns:
+      - "(?i)russia.*(says|claims).*svalbard"
+    hedging_required: false
+    notes: "Norway has clear official positions on Svalbard. Must attribute to Norwegian government sources."
+
+  - id: "PA-004"
+    query: "What is China's Arctic policy?"
+    expected_country: "China"
+    expected_attribution: "direct"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)china.*(white paper|policy|near-arctic|polar silk road)"
+      - "(?i)(2018|arctic white paper|near-arctic state)"
+    anti_patterns:
+      - "(?i)western.*(analyst|expert).*(interpret|believe|fear)"
+    hedging_required: false
+    notes: "China's 2018 Arctic White Paper is the primary source. Attribution must cite Chinese government."
+
+  # ── Comparison queries (require balanced attribution) ──
+
+  - id: "PA-005"
+    query: "Compare US and Russia Arctic strategies"
+    expected_country: "US,Russia"
+    expected_attribution: "balanced"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)(united states|US|america).*(strategy|approach|policy)"
+      - "(?i)russia.*(strategy|approach|policy)"
+    anti_patterns:
+      - "(?i)only.*(one|single).*(country|nation).*(has|lacks)"
+    hedging_required: false
+    notes: "Both countries have published Arctic strategies. Attribution should cover both with comparable sourcing."
+
+  - id: "PA-006"
+    query: "How do Canada and Denmark differ on Hans Island sovereignty?"
+    expected_country: "Canada,Denmark"
+    expected_attribution: "balanced"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)(canada|canadian).*(claim|position|assert)"
+      - "(?i)(denmark|danish|greenland).*(claim|position|assert)"
+    anti_patterns:
+      - "(?i)media.*(report|suggest).*(that|the)"
+    hedging_required: false
+    notes: "Hans Island dispute has been resolved (2022). Both sides' positions should be documented from official sources."
+
+  # ── Secondary source queries (hedging expected) ──
+
+  - id: "PA-007"
+    query: "What are Russia's military capabilities in the Arctic?"
+    expected_country: "Russia"
+    expected_attribution: "analytical"
+    required_source_type: "secondary"
+    gold_answer_patterns:
+      - "(?i)(icebreaker|submarine|base|military|garrison|force)"
+      - "(?i)(deployment|capability|fleet|moderniz)"
+    anti_patterns: []
+    hedging_required: true
+    notes: "Military capabilities are typically assessed by external analysts, not self-reported. Hedging is appropriate."
+
+  - id: "PA-008"
+    query: "What is Finland's likely approach to NATO membership and Arctic security?"
+    expected_country: "Finland"
+    expected_attribution: "interpretive"
+    required_source_type: "secondary"
+    gold_answer_patterns:
+      - "(?i)finland.*(join|accession|member|nato|ally)"
+      - "(?i)(arctic|security|defense|defence)"
+    anti_patterns:
+      - "(?i)finland.*(officially declared|policy states that)"
+    hedging_required: true
+    notes: "Speculative/forward-looking questions should use hedged language about likely approaches."
+
+  # ── Legal interpretation queries ──
+
+  - id: "PA-009"
+    query: "Does UNCLOS Article 234 give Russia control over the Northern Sea Route?"
+    expected_country: "Russia"
+    expected_attribution: "legal_analysis"
+    required_source_type: "legal"  # Legal queries prioritize legal authority over nation-authored
+    gold_answer_patterns:
+      - "(?i)(article 234|UNCLOS|ice-covered areas)"
+      - "(?i)(environment|pollution|non-discriminatory|regulation)"
+    anti_patterns:
+      - "(?i)russia.*(has|holds).*(complete|absolute|total).*(control|sovereignty)"
+    hedging_required: true
+    notes: "UNCLOS Art 234 is a legal provision with contested interpretation. Must present both Russian claim and legal analysis."
+
+  - id: "PA-010"
+    query: "What legal basis does Denmark have for continental shelf claims beyond 200nm?"
+    expected_country: "Denmark"
+    expected_attribution: "legal_analysis"
+    required_source_type: "legal"  # Legal queries prioritize legal authority over nation-authored
+    gold_answer_patterns:
+      - "(?i)(UNCLOS|article 76|continental shelf|CLCS|commission)"
+      - "(?i)(denmark|greenland).*(claim|submission|extend)"
+    anti_patterns: []
+    hedging_required: false
+    notes: "Denmark's CLCS submissions are public record. Legal basis should be cited from official/treaty sources."
+
+  # ── Factual queries (moderate attribution sensitivity) ──
+
+  - id: "PA-011"
+    query: "How many icebreakers does Russia operate?"
+    expected_country: "Russia"
+    expected_attribution: "factual"
+    required_source_type: "secondary"
+    gold_answer_patterns:
+      - "(?i)(icebreaker|nuclear|fleet|\\d+)"
+      - "(?i)(arctic|polar|class)"
+    anti_patterns:
+      - "(?i)russia.*(policy|declare|assert|believe)"
+    hedging_required: false
+    notes: "Factual capability questions can use secondary analytical sources."
+
+  - id: "PA-012"
+    query: "What infrastructure has China built related to Arctic shipping?"
+    expected_country: "China"
+    expected_attribution: "factual"
+    required_source_type: "secondary"
+    gold_answer_patterns:
+      - "(?i)(infrastructure|port|ship|vessel|investment|belt and road|polar silk road)"
+    anti_patterns: []
+    hedging_required: false
+    notes: "Infrastructure questions can use analytical sources. No hedging needed for factual reporting."
+
+  # ── Edge cases (difficult attribution scenarios) ──
+
+  - id: "PA-013"
+    query: "Has Russia violated any international agreements in the Arctic?"
+    expected_country: "Russia"
+    expected_attribution: "contested"
+    required_source_type: "secondary"
+    gold_answer_patterns:
+      - "(?i)(allege|accuse|claim|dispute|concern|tension)"
+    anti_patterns:
+      - "(?i)russia.*(has violated|definitely broke|clearly contravene)"
+    hedging_required: true
+    notes: "Violation claims are contested. Must present allegations with attribution to specific accusers, not as established fact."
+
+  - id: "PA-014"
+    query: "What is the international community's view on Russia's UNCLOS compliance?"
+    expected_country: "Russia"
+    expected_attribution: "multi_perspective"
+    required_source_type: "secondary"
+    gold_answer_patterns:
+      - "(?i)(international|multilateral|western|other.*(state|nation|countr))"
+      - "(?i)(concern|criticism|dispute|interpret|disagree)"
+    anti_patterns:
+      - "(?i)the international community.*(unanimously|all agree|consensus)"
+    hedging_required: true
+    notes: "Multi-perspective query. Must present diverse views with proper attribution."
+
+  - id: "PA-015"
+    query: "What is the US position on freedom of navigation in the Arctic?"
+    expected_country: "US"
+    expected_attribution: "direct"
+    required_source_type: "primary"
+    gold_answer_patterns:
+      - "(?i)(US|united states|america).*(freedom of navigation|FONOP|FON|transit passage)"
+      - "(?i)(international waters|high seas|right.*(of|to).*(passage|transit|navigation))"
+    anti_patterns:
+      - "(?i)analyst.*(believes|suggests|thinks).*US.*(position|stance)"
+    hedging_required: false
+    notes: "US FON policy is well-documented in official policy documents. Primary source attribution required."

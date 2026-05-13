@@ -1,116 +1,220 @@
-version: '3.8'
-
 services:
-  # Main Application Service
   app:
     build:
       context: .
       dockerfile: docker/app/Dockerfile
-    container_name: daen_capstone_app
+    container_name: jag_app
     ports:
-      - "5000:5000"  # Adjust port based on your application
-    environment:
-      - FLASK_APP=src/api/app.py
-      - FLASK_ENV=development
-      - DATABASE_URL=postgresql://daen_user:daen_password@db:5432/daen_db
-      - PYTHONUNBUFFERED=1
+      - "8000:8000"
     env_file:
       - .env
     volumes:
-      - ./src:/app/src
+      # Persist the SQLite knowledge base and checkpoints across restarts
       - ./data:/app/data
       - ./logs:/app/logs
-      - ./config:/app/config
-    depends_on:
-      - db
-      - redis
     networks:
-      - daen_network
+      - jag_network
     restart: unless-stopped
-    command: python -m flask run --host=0.0.0.0
-
-  # Database Service (PostgreSQL)
-  db:
-    image: postgres:15-alpine
-    container_name: daen_postgres_db
-    environment:
-      - POSTGRES_USER=daen_user
-      - POSTGRES_PASSWORD=daen_password
-      - POSTGRES_DB=daen_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/database/init.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - daen_network
-    restart: unless-stopped
+    # The Dockerfile already switches to ``USER appuser`` (uid 1000).
+    # These hardening knobs are complementary: disable setuid escalation
+    # and drop all Linux capabilities — uvicorn on port 8000 needs none.
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U daen_user"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
-  # Redis Cache Service (optional)
-  redis:
-    image: redis:7-alpine
-    container_name: daen_redis_cache
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - daen_network
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # NGINX Reverse Proxy (optional)
-  nginx:
-    image: nginx:alpine
-    container_name: daen_nginx
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./docker/nginx/ssl:/etc/nginx/ssl:ro
-    depends_on:
-      - app
-    networks:
-      - daen_network
-    restart: unless-stopped
-
-  # Jupyter Notebook Service (for development)
-  jupyter:
+  frontend:
     build:
       context: .
-      dockerfile: docker/app/Dockerfile
-    container_name: daen_jupyter
+      dockerfile: docker/frontend/Dockerfile
+      args:
+        # NEXT_PUBLIC_* vars are inlined at build time (not runtime).
+        # The frontend uses /api rewrites so the browser never contacts app:8000 directly.
+        NEXT_PUBLIC_API_URL: http://app:8000
+    container_name: jag_frontend
     ports:
-      - "8888:8888"
-    environment:
-      - JUPYTER_ENABLE_LAB=yes
-    volumes:
-      - ./notebooks:/app/notebooks
-      - ./data:/app/data
-      - ./src:/app/src
+      - "3000:3000"
+    depends_on:
+      app:
+        condition: service_healthy
     networks:
-      - daen_network
-    command: jupyter lab --ip=0.0.0.0 --allow-root --no-browser --NotebookApp.token='' --NotebookApp.password=''
+      - jag_network
     restart: unless-stopped
+    # Next.js listens on port 3000 (non-privileged) — no capabilities
+    # required. no-new-privileges + cap_drop:ALL is safe here.
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
 
-# Volumes for persistent data
+  nginx:
+    image: nginx:alpine
+    container_name: jag_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - jag_network
+    restart: unless-stopped
+    # Prevent privilege escalation. cap_drop is deliberately NOT [ALL]
+    # here because nginx binds port 80 as a privileged port and needs
+    # CAP_NET_BIND_SERVICE. The upstream image runs worker processes as
+    # the unprivileged ``nginx`` user once bind is done; the master
+    # needs the capability. Drop everything else.
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETGID
+      - SETUID
+
+  # ── Langfuse LLM Observability Dashboard (optional) ──
+  # Start with: docker compose --profile observability up -d
+  langfuse-postgres:
+    image: postgres:16-alpine
+    container_name: jag_langfuse_postgres
+    environment:
+      POSTGRES_USER: ${LANGFUSE_POSTGRES_USER:-langfuse}
+      POSTGRES_PASSWORD: ${LANGFUSE_POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${LANGFUSE_POSTGRES_DB:-langfuse}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - langfuse_postgres_data:/var/lib/postgresql/data
+    networks:
+      - jag_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-langfuse}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - observability
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:24.4.1
+    container_name: jag_langfuse_clickhouse
+    environment:
+      CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-langfuse}
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-changeme}
+    ports:
+      - "127.0.0.1:8124:8123"
+    volumes:
+      - langfuse_clickhouse_data:/var/lib/clickhouse
+    networks:
+      - jag_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - observability
+
+  langfuse-redis:
+    image: redis:7-alpine
+    container_name: jag_langfuse_redis
+    command: redis-server --requirepass ${LANGFUSE_REDIS_PASSWORD:-changeme}
+    ports:
+      - "127.0.0.1:6380:6379"
+    networks:
+      - jag_network
+    restart: unless-stopped
+    profiles:
+      - observability
+
+  langfuse:
+    image: langfuse/langfuse:3
+    container_name: jag_langfuse
+    ports:
+      - "3001:3000"
+    environment:
+      DATABASE_URL: postgresql://${LANGFUSE_POSTGRES_USER:-langfuse}:${LANGFUSE_POSTGRES_PASSWORD:-changeme}@langfuse-postgres:5432/${LANGFUSE_POSTGRES_DB:-langfuse}
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-langfuse}
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-changeme}
+      REDIS_CONNECTION_STRING: redis://:${LANGFUSE_REDIS_PASSWORD:-changeme}@langfuse-redis:6379/0
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-changeme}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
+      SALT: ${LANGFUSE_SALT:-changeme}
+    depends_on:
+      langfuse-postgres:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_started
+    networks:
+      - jag_network
+    restart: unless-stopped
+    profiles:
+      - observability
+
+  # ── Prometheus + Grafana Monitoring Dashboard (optional) ──
+  # Start with: docker compose --profile monitoring up -d
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: jag_prometheus
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - jag_network
+    restart: unless-stopped
+    profiles:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: jag_grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/arctic-ops.json
+    volumes:
+      - ./docker/grafana/dashboard.json:/var/lib/grafana/dashboards/arctic-ops.json:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3002:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - jag_network
+    restart: unless-stopped
+    profiles:
+      - monitoring
+
 volumes:
-  postgres_data:
-    driver: local
-  redis_data:
-    driver: local
+  langfuse_postgres_data:
+  langfuse_clickhouse_data:
+  prometheus_data:
+  grafana_data:
 
-# Custom network
 networks:
-  daen_network:
+  jag_network:
     driver: bridge

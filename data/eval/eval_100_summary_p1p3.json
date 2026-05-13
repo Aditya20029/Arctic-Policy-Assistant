@@ -1,0 +1,291 @@
+{
+  "total": 100,
+  "successes": 100,
+  "errors": 0,
+  "error_types": {},
+  "error_details": [],
+  "timing": {
+    "min_s": 76.26,
+    "max_s": 256.99,
+    "mean_s": 150.95,
+    "median_s": 143.53,
+    "p95_s": 245.67,
+    "total_minutes": 251.6
+  },
+  "report_structure_rates_pct": {
+    "has_bluf": 96.0,
+    "has_exec_summary": 100.0,
+    "has_authorities": 90.0,
+    "has_recommended": 90.0,
+    "has_key_findings": 99.0,
+    "has_decision_matrix": 94.0,
+    "has_legal_caveats": 100.0,
+    "has_evidence_gaps": 99.0
+  },
+  "authority_format": {
+    "total": 443,
+    "objects": 443,
+    "strings": 0,
+    "object_rate_pct": 100.0,
+    "avg_per_report": 4.4
+  },
+  "recommendation_format": {
+    "total": 305,
+    "objects": 305,
+    "strings": 0,
+    "object_rate_pct": 100.0,
+    "avg_per_report": 3.0
+  },
+  "bluf_length": {
+    "min": 73,
+    "max": 1588,
+    "mean": 1061.51,
+    "median": 1087
+  },
+  "exec_summary_length": {
+    "min": 80,
+    "max": 6147,
+    "mean": 4182.2,
+    "median": 4557
+  },
+  "retrieval": {
+    "evidence_chunks": {
+      "min": 6,
+      "max": 65,
+      "mean": 31.22,
+      "median": 30
+    },
+    "objectives_retrieved": {
+      "min": 40,
+      "max": 40,
+      "mean": 40.0,
+      "median": 40
+    },
+    "total_sources": {
+      "min": 3,
+      "max": 37,
+      "mean": 18.03,
+      "median": 18
+    },
+    "tier_mix_totals": {
+      "curated": 1803
+    }
+  },
+  "countries_parsed_freq": {
+    "US": 100,
+    "Norway": 81,
+    "Russia": 67
+  },
+  "countries_per_run": {
+    "min": 2,
+    "max": 3,
+    "mean": 2.48,
+    "median": 2
+  },
+  "assessments_per_run": {
+    "min": 6,
+    "max": 25,
+    "mean": 14.3,
+    "median": 15
+  },
+  "agency_coverage": {
+    "US": {
+      "runs": 100,
+      "avg_agencies": 4.0,
+      "avg_objectives": 8.0,
+      "top_agencies": {
+        "U.S. Department of Defense": 85,
+        "U.S. Department of State": 56,
+        "Coast Guard": 41,
+        "EPA": 41,
+        "U.S. National Security Council": 40,
+        "(unmapped)": 31,
+        "DHS": 23,
+        "NOAA": 22,
+        "Treasury": 20,
+        "DOE": 18,
+        "Arctic Executive Steering Committee": 14,
+        "DOI": 13,
+        "NASA": 1
+      }
+    },
+    "Norway": {
+      "runs": 72,
+      "avg_agencies": 2.7,
+      "avg_objectives": 4.0,
+      "top_agencies": {
+        "Ministry of Foreign Affairs": 49,
+        "Ministry of Trade and Fisheries": 29,
+        "Norwegian Coast Guard (Kystvakten)": 25,
+        "Ministry of Defence": 25,
+        "Ministry of Climate and Environment": 20,
+        "S\u00e1mediggi": 16,
+        "Norwegian Petroleum Directorate": 15,
+        "(unmapped)": 11,
+        "Governor of Svalbard": 4,
+        "Ministry of Justice": 3
+      }
+    },
+    "Russia": {
+      "runs": 63,
+      "avg_agencies": 2.4,
+      "avg_objectives": 5.4,
+      "top_agencies": {
+        "Ministry of Defence": 59,
+        "Ministry of Foreign Affairs": 32,
+        "(unmapped)": 28,
+        "Rosatom State Atomic Energy Corporation": 25,
+        "Ministry of Natural Resources": 6,
+        "Ministry of Transport": 1
+      }
+    }
+  },
+  "risk": {
+    "level_distribution": {
+      "high": 28,
+      "low": 40,
+      "medium": 29,
+      "critical": 3
+    },
+    "score_stats": {
+      "min": 0.04,
+      "max": 0.51,
+      "mean": 0.18,
+      "median": 0.14
+    },
+    "dimension_means": {}
+  },
+  "confidence": {
+    "attribution": {
+      "min": 0.3,
+      "max": 0.9,
+      "mean": 0.71,
+      "median": 0.68
+    },
+    "composite": {
+      "min": 0.42,
+      "max": 0.82,
+      "mean": 0.72,
+      "median": 0.74
+    },
+    "diversity": {
+      "min": 0.26,
+      "max": 0.7,
+      "mean": 0.64,
+      "median": 0.7
+    },
+    "legal_anchor": {
+      "min": 0.41,
+      "max": 0.93,
+      "mean": 0.9,
+      "median": 0.93
+    },
+    "retrieval": {
+      "min": 0.42,
+      "max": 0.8,
+      "mean": 0.75,
+      "median": 0.8
+    },
+    "temporal": {
+      "min": 0.2,
+      "max": 0.7,
+      "mean": 0.39,
+      "median": 0.37
+    }
+  },
+  "claim_groundings": {
+    "total": {
+      "min": 0,
+      "max": 16,
+      "mean": 13.47,
+      "median": 15
+    },
+    "supported": {
+      "min": 0,
+      "max": 15,
+      "mean": 5.68,
+      "median": 6
+    },
+    "partial": {
+      "min": 0,
+      "max": 10,
+      "mean": 2.08,
+      "median": 1
+    },
+    "grounded": {
+      "min": 0,
+      "max": 15,
+      "mean": 7.76,
+      "median": 9
+    },
+    "support_rate_pct": 42.2,
+    "grounded_rate_pct": 57.6
+  },
+  "fairness": {
+    "score_stats": {
+      "min": 0.8,
+      "max": 1.0,
+      "mean": 0.99,
+      "median": 1.0
+    },
+    "runs_with_imbalances": 6,
+    "imbalance_rate_pct": 6.0
+  },
+  "abstention": {
+    "total_decisions": 149,
+    "triggered": 18,
+    "hedged": 103,
+    "trigger_rate_pct": 12.1,
+    "hedge_rate_pct": 69.1
+  },
+  "trust_levels": {
+    "Strong": 60,
+    "Mixed": 40
+  },
+  "citations": {
+    "min": 5,
+    "max": 14,
+    "mean": 9.84,
+    "median": 10
+  },
+  "policy_graph": {
+    "nodes": {
+      "min": 2,
+      "max": 5,
+      "mean": 2.59,
+      "median": 3
+    },
+    "edges": {
+      "min": 2,
+      "max": 22,
+      "mean": 11.9,
+      "median": 12
+    }
+  },
+  "conflicts_per_run": {
+    "min": 0,
+    "max": 3,
+    "mean": 1.08,
+    "median": 1
+  },
+  "policy_gaps_per_run": {
+    "min": 1,
+    "max": 6,
+    "mean": 2.73,
+    "median": 3
+  },
+  "calibration": {
+    "ece": {
+      "min": 0.12,
+      "max": 0.56,
+      "mean": 0.34,
+      "median": 0.34
+    },
+    "brier_score": {
+      "min": 0.09,
+      "max": 0.38,
+      "mean": 0.23,
+      "median": 0.23
+    }
+  }
+}

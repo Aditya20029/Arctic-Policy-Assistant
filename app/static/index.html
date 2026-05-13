@@ -1,0 +1,2568 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arctic Legal Intelligence System — JAG Decision Support</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ── Dark Theme (default) ── */
+:root,[data-theme="dark"]{
+  --bg:#0a0e14;--surface:#121820;--surface2:#1a2230;--border:#243044;
+  --text:#e8edf5;--muted:#8899aa;--dim:#556677;
+  --accent:#4a8fe7;--accent-hover:#3a7fd7;--accent-glow:rgba(74,143,231,.15);
+  --green:#3aaa6f;--red:#d94444;--yellow:#d4a020;--cyan:#4a9ec8;
+  --purple:#7a6ac8;--orange:#d97844;--pink:#c84a8a;
+  --gradient-start:#4a8fe7;--gradient-end:#3aaa6f;
+  --font:'Inter',system-ui,-apple-system,sans-serif;--mono:'JetBrains Mono',monospace;
+  --radius:8px;--radius-sm:6px;
+  --shadow:0 4px 24px rgba(0,0,0,.4);--glow:0 0 20px rgba(74,143,231,.06);
+}
+
+/* ── Light Theme ── */
+[data-theme="light"]{
+  --bg:#f0f2f5;--surface:#ffffff;--surface2:#e8ecf0;--border:#c8d0d8;
+  --text:#1a2030;--muted:#5a6878;--dim:#8899aa;
+  --accent:#2a6abc;--accent-hover:#1a5aac;--accent-glow:rgba(42,106,188,.1);
+  --green:#2a8a5a;--red:#c83030;--yellow:#b89020;--cyan:#2a7a98;
+  --purple:#6a5ab8;--orange:#c86830;--pink:#b83a78;
+  --gradient-start:#2a6abc;--gradient-end:#2a8a5a;
+  --shadow:0 4px 24px rgba(0,0,0,.1);--glow:0 0 20px rgba(42,106,188,.05);
+}
+
+html,body{height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;flex-direction:column;transition:background .3s,color .3s}
+
+/* ── Topbar ── */
+.topbar{height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:12px;flex-shrink:0;transition:background .3s,border-color .3s}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-title{font-size:13px;font-weight:700;letter-spacing:1.5px;color:var(--accent);text-transform:uppercase}
+.topbar .badge{font-size:10px;padding:2px 8px;border-radius:99px;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;font-weight:600}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:16px}
+.topbar-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);transition:.3s}
+.status-dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
+
+/* ── Theme Toggle ── */
+.theme-wrap{display:flex;align-items:center;gap:6px}
+.theme-icon{font-size:16px;transition:color .3s,text-shadow .3s,opacity .3s;cursor:default}
+.theme-moon{color:var(--accent);text-shadow:0 0 8px var(--accent);opacity:1}
+.theme-sun{color:var(--dim);text-shadow:none;opacity:.4}
+[data-theme="light"] .theme-moon{color:var(--dim);text-shadow:none;opacity:.4}
+[data-theme="light"] .theme-sun{color:var(--yellow);text-shadow:0 0 10px var(--yellow);opacity:1}
+.theme-toggle{width:36px;height:20px;border-radius:99px;background:var(--border);border:none;cursor:pointer;position:relative;transition:background .3s}
+.theme-toggle::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:var(--accent);top:2px;left:2px;transition:transform .3s,background .3s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+[data-theme="light"] .theme-toggle::after{transform:translateX(16px)}
+
+/* ── Tab Bar ── */
+.tab-bar{display:flex;gap:2px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border);transition:background .3s,border-color .3s;flex-shrink:0}
+.tab-btn{padding:10px 20px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.3px;background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;transition:.2s;font-family:var(--font);text-transform:uppercase}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-badge{font-size:9px;padding:1px 6px;border-radius:99px;background:var(--accent);color:#fff;margin-left:6px;font-weight:700;vertical-align:middle}
+.tab-pane{display:none;flex:1;flex-direction:column;overflow:hidden}
+.tab-pane.active{display:flex}
+
+/* ── Scenario Input Area ── */
+.scenario-input-area{padding:24px;border-bottom:1px solid var(--border);background:var(--surface);transition:background .3s}
+.scenario-input-area textarea{width:100%;min-height:80px;max-height:180px;padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--font);font-size:13px;line-height:1.6;resize:vertical;outline:none;transition:border-color .2s,background .3s}
+.scenario-input-area textarea:focus{border-color:var(--accent)}
+.scenario-controls{display:flex;gap:12px;align-items:center;margin-top:12px}
+.scenario-btn{padding:10px 24px;border-radius:var(--radius-sm);border:none;background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;font-weight:600;font-size:13px;cursor:pointer;transition:.2s;font-family:var(--font)}
+.scenario-btn:hover{opacity:.9;transform:translateY(-1px)}
+.scenario-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.toggle-wrap{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.toggle-wrap input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+.scenario-prompts{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+.scenario-prompt-card{padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:.2s;font-size:12px;color:var(--muted);line-height:1.4}
+.scenario-prompt-card:hover{border-color:var(--accent);color:var(--text);background:var(--accent-glow)}
+
+/* ── Streaming Steps ── */
+.stream-area{flex:1;overflow-y:auto;padding:24px}
+.stream-container{max-width:720px;margin:0 auto}
+.stream-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.stream-timer{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent)}
+.stream-timer-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.stream-steps{display:flex;flex-direction:column;gap:0}
+.stream-step{display:flex;gap:14px;padding:12px 0;opacity:0;transform:translateY(10px);transition:opacity .4s ease,transform .4s ease}
+.stream-step.visible{opacity:1;transform:translateY(0)}
+.step-track{display:flex;flex-direction:column;align-items:center;width:32px;flex-shrink:0}
+.step-dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;transition:all .3s;background:var(--surface2)}
+.step-line{width:2px;flex:1;min-height:8px;background:var(--border);transition:background .3s}
+.stream-step.active .step-dot{border-color:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
+.stream-step.active .step-dot .spinner{display:block}
+.stream-step.completed .step-dot{background:var(--green);border-color:var(--green);box-shadow:0 0 8px rgba(58,170,111,.3)}
+.stream-step.completed .step-line{background:var(--green)}
+.step-content{flex:1;padding-bottom:4px}
+.step-label{font-size:14px;font-weight:600;color:var(--text)}
+.step-detail{font-size:12px;color:var(--dim);margin-top:2px}
+.step-time{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px}
+.stream-step.active .step-label{color:var(--accent)}
+.spinner{display:none;width:14px;height:14px;border:2px solid transparent;border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+.step-check{display:none;color:#fff;font-size:13px;font-weight:700}
+.stream-step.completed .spinner{display:none}
+.stream-step.completed .step-check{display:block}
+
+/* ── Stream Summary ── */
+.stream-summary{margin-top:24px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;animation:fadeIn .5s ease}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px}
+.summary-stat{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;text-align:center;transition:border-color .2s}
+.summary-stat:hover{border-color:var(--accent)}
+.summary-stat-value{font-size:20px;font-weight:700;font-family:var(--mono)}
+.summary-stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-top:4px}
+.summary-nav{margin-top:16px;display:flex;gap:8px}
+.summary-nav-btn{padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;transition:.2s;font-family:var(--font)}
+.summary-nav-btn:hover{background:var(--accent-glow);border-color:var(--accent)}
+
+/* ── Review Panel (Human-in-the-Loop) ── */
+.review-container{margin-top:20px;background:var(--surface2);border:1px solid var(--accent);border-radius:var(--radius);padding:24px;animation:fadeIn .4s ease;box-shadow:0 0 20px rgba(74,143,231,.08)}
+.review-header h3{font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px}
+.review-subtitle{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+.review-section{margin-bottom:16px}
+.review-label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:8px}
+.review-hint{font-weight:400;text-transform:none;letter-spacing:0;color:var(--dim);font-style:italic}
+.review-summary-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;color:var(--text);font-size:13px;font-family:var(--font);resize:vertical;line-height:1.5;transition:border-color .2s}
+.review-summary-input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-glow)}
+
+/* Country chips */
+.country-chips{display:flex;flex-wrap:wrap;gap:8px}
+.country-chip{padding:6px 14px;border-radius:99px;border:1px solid var(--border);background:var(--bg);color:var(--dim);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;font-family:var(--font)}
+.country-chip:hover{border-color:var(--accent);color:var(--text)}
+.country-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 8px var(--accent-glow)}
+
+/* Chat country filter bar */
+.chat-country-filter{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 16px;border-top:1px solid var(--border);background:var(--surface);flex-wrap:wrap}
+.chat-country-filter-label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.4px;white-space:nowrap;flex-shrink:0}
+.chat-country-chip{padding:3px 10px;border-radius:99px;border:1px solid var(--border);background:var(--bg);color:var(--dim);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;font-family:var(--font)}
+.chat-country-chip:hover{border-color:var(--accent);color:var(--text)}
+.chat-country-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 6px var(--accent-glow)}
+.country-pass-badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.4px}
+.country-pass-badge.pass1{background:rgba(46,204,113,.15);color:#2ecc71;border:1px solid rgba(46,204,113,.3)}
+.country-pass-badge.pass2{background:rgba(212,160,32,.15);color:var(--yellow);border:1px solid rgba(212,160,32,.3)}
+.country-pass-badge.no_filter{background:rgba(255,255,255,.06);color:var(--muted);border:1px solid var(--border)}
+
+/* Action cards */
+.review-actions{display:flex;flex-direction:column;gap:8px}
+.review-action{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;transition:border-color .2s}
+.review-action:hover{border-color:var(--accent)}
+.action-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.action-actor{font-size:13px;font-weight:700;color:var(--text)}
+.action-domain{font-size:10px;padding:2px 8px;border-radius:99px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;background:rgba(74,143,231,.12);color:var(--accent)}
+.action-domain.domain-military{background:rgba(217,68,68,.12);color:var(--red)}
+.action-domain.domain-diplomatic{background:rgba(74,143,231,.12);color:var(--accent)}
+.action-domain.domain-economic{background:rgba(212,160,32,.12);color:var(--orange)}
+.action-domain.domain-environmental{background:rgba(58,170,111,.12);color:var(--green)}
+.action-domain.domain-legal{background:rgba(122,106,200,.12);color:#7a6ac8}
+.action-domain.domain-scientific{background:rgba(74,158,200,.12);color:#4a9ec8}
+.action-domain.domain-infrastructure{background:rgba(107,114,128,.12);color:var(--muted)}
+.action-remove-btn{margin-left:auto;background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;padding:0 4px;line-height:1;transition:color .2s}
+.action-remove-btn:hover{color:var(--red)}
+.action-text{font-size:13px;color:var(--text);line-height:1.4}
+.action-location{font-size:11px;color:var(--dim);margin-top:4px}
+
+/* Review controls */
+.review-controls{display:flex;align-items:center;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.confirm-btn{padding:10px 24px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;font-family:var(--font)}
+.confirm-btn:hover{background:#2563eb;box-shadow:0 0 16px var(--accent-glow)}
+.confirm-btn:disabled{opacity:.5;cursor:not-allowed}
+.edit-btn{padding:10px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:.2s;font-family:var(--font)}
+.edit-btn:hover{border-color:var(--accent);color:var(--text)}
+.review-web-toggle{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:var(--muted);cursor:pointer}
+.review-web-toggle input{accent-color:var(--accent)}
+.eval-countries-badge{font-size:12px;padding:4px 12px;border-radius:99px;background:rgba(74,143,231,.12);color:var(--accent);font-weight:600}
+
+/* ── Visualizations Tab ── */
+.viz-area{flex:1;overflow-y:auto;padding:20px}
+.viz-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--dim);padding:60px}
+.viz-empty-icon{font-size:48px;opacity:.3}
+.viz-empty-text{font-size:14px}
+.viz-container{max-width:1400px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.viz-stats-row{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.viz-stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-align:center;transition:border-color .2s,box-shadow .2s,transform .2s}
+.viz-stat:hover{border-color:rgba(74,143,231,.3);box-shadow:var(--glow);transform:translateY(-2px)}
+.viz-stat-value{font-size:28px;font-weight:800;font-family:var(--mono);line-height:1.2}
+.viz-stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-top:6px;font-weight:600}
+.viz-stat-sub{font-size:10px;color:var(--dim);margin-top:2px}
+.viz-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+.viz-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.viz-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;transition:border-color .2s,box-shadow .2s}
+.viz-card:hover{border-color:rgba(74,143,231,.3);box-shadow:var(--glow)}
+.viz-card h3{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.viz-card h3 .icon{font-size:15px}
+.viz-card h3 .card-badge{font-size:10px;padding:2px 8px;border-radius:99px;font-weight:700;margin-left:auto}
+.viz-card-full{grid-column:1/-1}
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+.gauge-labels{display:flex;justify-content:space-between;width:220px;font-size:10px;color:var(--dim);font-weight:500}
+.donut-wrap{display:flex;align-items:center;gap:20px;justify-content:center}
+.donut-legend{display:flex;flex-direction:column;gap:8px}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:12px}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.legend-val{font-family:var(--mono);font-weight:600;margin-left:auto;min-width:28px;text-align:right}
+.legend-pct{font-family:var(--mono);font-size:10px;color:var(--dim);min-width:36px;text-align:right}
+.hbar-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px}
+.hbar-label{width:80px;text-align:right;color:var(--muted);flex-shrink:0;font-weight:600;font-size:12px}
+.hbar-track{flex:1;height:24px;background:var(--bg);border-radius:6px;overflow:hidden;display:flex;border:1px solid var(--border)}
+.hbar-seg{height:100%;transition:width .8s ease}
+.hbar-val{width:50px;font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right}
+.risk-dim{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:12px}
+.risk-dim-label{width:110px;color:var(--muted);text-align:right;flex-shrink:0;font-weight:500}
+.risk-dim-bar{flex:1;height:10px;background:var(--bg);border-radius:5px;overflow:hidden;border:1px solid var(--border)}
+.risk-dim-fill{height:100%;border-radius:5px;transition:width .8s ease}
+.risk-dim-val{width:44px;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:600}
+.timing-bar{display:flex;height:32px;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.timing-seg{display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#fff;min-width:32px;overflow:hidden;transition:width .5s ease}
+.timing-legend{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}
+.timing-legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.timing-legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+/* Confidence histogram */
+.hist-container{display:flex;align-items:flex-end;gap:4px;height:120px;padding:0 4px}
+.hist-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.hist-bar{width:100%;border-radius:4px 4px 0 0;transition:height .6s ease;min-height:2px;position:relative}
+.hist-bar-val{font-size:9px;font-family:var(--mono);color:var(--muted);font-weight:600}
+.hist-label{font-size:9px;color:var(--dim);font-weight:500;white-space:nowrap}
+.hist-bar-area{flex:1;display:flex;align-items:flex-end;width:100%}
+/* Tension heatmap */
+.heatmap-wrap{overflow-x:auto}
+.heatmap{border-collapse:separate;border-spacing:3px;width:100%}
+.heatmap th{font-size:10px;font-weight:600;color:var(--muted);padding:6px 8px;text-transform:uppercase;letter-spacing:.3px}
+.heatmap td{text-align:center;padding:0;height:40px;min-width:40px;border-radius:6px;font-size:10px;font-weight:700;transition:transform .2s;cursor:default;position:relative}
+.heatmap td:hover{transform:scale(1.08);z-index:1}
+.heatmap td .cell-val{position:relative;z-index:1}
+.heatmap .row-label{text-align:right;font-size:11px;font-weight:600;color:var(--muted);padding-right:8px;background:none;min-width:70px}
+/* Radar chart */
+.radar-wrap{display:flex;justify-content:center;align-items:center}
+
+/* ── Report Tab ── */
+.report-area{flex:1;overflow-y:auto;padding:24px}
+.report-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:12px;color:var(--dim);padding:60px}
+.report-empty-icon{font-size:48px;opacity:.3}
+.report-empty-text{font-size:14px}
+.report-container{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.report-banner{text-align:center;padding:12px;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--accent);border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.report-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;transition:border-color .2s;animation:fadeIn .3s ease}
+.report-card:hover{border-color:rgba(74,143,231,.2)}
+.report-card h3{font-size:12px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;color:var(--accent);text-transform:uppercase;letter-spacing:.8px}
+.report-text{font-size:13px;line-height:1.8;color:var(--text)}
+.finding-item{padding:8px 0;font-size:13px;line-height:1.6;color:var(--text);border-bottom:1px solid rgba(39,39,42,.3);display:flex;gap:10px}
+.finding-item:last-child{border-bottom:none}
+.finding-num{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent);min-width:24px;flex-shrink:0}
+.risk-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:99px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.risk-badge.low{background:rgba(58,170,111,.15);color:var(--green);border:1px solid rgba(58,170,111,.3)}
+.risk-badge.medium{background:rgba(212,160,32,.15);color:var(--yellow);border:1px solid rgba(212,160,32,.3)}
+.risk-badge.high{background:rgba(217,68,68,.15);color:var(--red);border:1px solid rgba(217,68,68,.3)}
+.risk-badge.critical{background:rgba(217,68,68,.25);color:#ff6b6b;border:1px solid rgba(217,68,68,.5)}
+.assess-table{width:100%;border-collapse:collapse;font-size:12px}
+.assess-table th{text-align:left;padding:8px;color:var(--muted);border-bottom:1px solid var(--border);font-weight:600;text-transform:uppercase;letter-spacing:.5px;font-size:10px}
+.assess-table td{padding:8px;border-bottom:1px solid rgba(39,39,42,.3);vertical-align:top}
+.verdict-tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.verdict-tag.SATISFIED{background:rgba(58,170,111,.15);color:var(--green)}
+.verdict-tag.CONFLICT{background:rgba(217,68,68,.15);color:var(--red)}
+.verdict-tag.NOT_RELEVANT{background:rgba(82,82,91,.3);color:var(--dim)}
+.verdict-tag.INSUFFICIENT_EVIDENCE{background:rgba(212,160,32,.15);color:var(--yellow)}
+.evidence-quote{font-style:italic;color:var(--muted);font-size:11px;margin-top:4px}
+.conflict-card{background:var(--bg);border:1px solid rgba(217,68,68,.2);border-left:3px solid var(--red);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px}
+.conflict-pair{font-size:13px;font-weight:600;color:var(--text)}
+.conflict-type{font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600;text-transform:uppercase;margin-left:8px}
+.conflict-type.direct_opposition{background:rgba(217,68,68,.15);color:var(--red)}
+.conflict-type.shared_friction{background:rgba(212,160,32,.15);color:var(--yellow)}
+.conflict-type.domain_clash{background:rgba(122,106,200,.15);color:var(--purple)}
+.conflict-sev{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600;margin-left:6px}
+.conflict-sev.high{background:rgba(217,68,68,.12);color:var(--red)}
+.conflict-sev.medium{background:rgba(212,160,32,.12);color:var(--yellow)}
+.conflict-sev.low{background:rgba(58,170,111,.12);color:var(--green)}
+.conflict-desc{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.gap-card{background:var(--bg);border:1px solid rgba(212,160,32,.2);border-left:3px solid var(--yellow);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;font-size:12px;color:var(--muted);line-height:1.5}
+.stake-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:600;margin:2px}
+.stake-chip.ally{background:rgba(58,170,111,.12);color:var(--green);border:1px solid rgba(58,170,111,.25)}
+.stake-chip.opponent{background:rgba(217,68,68,.12);color:var(--red);border:1px solid rgba(217,68,68,.25)}
+.conf-bar{display:inline-flex;align-items:center;gap:4px}
+.conf-bar-track{width:72px;height:7px;background:var(--bg);border-radius:4px;overflow:hidden;border:1px solid var(--border)}
+.conf-bar-fill{height:100%;border-radius:3px}
+.conf-val{font-size:10px;font-family:var(--mono);color:var(--muted)}
+.diag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.diag-item{background:var(--bg);border-radius:var(--radius-sm);padding:10px;border:1px solid var(--border)}
+.diag-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);margin-bottom:2px}
+.diag-value{font-size:14px;font-weight:600;font-family:var(--mono)}
+.diag-value.ok{color:var(--green)}
+.diag-value.fail{color:var(--red)}
+
+/* ── Chat Tab ── */
+.chat-col{flex:1;display:flex;flex-direction:column;min-width:0}
+.messages{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:16px}
+.msg{max-width:720px;width:100%;animation:fadeIn .3s ease}
+.msg.user{align-self:flex-end}
+.msg.bot{align-self:flex-start}
+.msg-bubble{padding:14px 18px;border-radius:var(--radius);font-size:14px;line-height:1.7;word-wrap:break-word}
+.msg.user .msg-bubble{background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.bot .msg-bubble{background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg-meta{font-size:11px;color:var(--dim);margin-top:4px;padding:0 4px;display:flex;gap:12px}
+.msg-status{font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.msg-status.ok{color:var(--green)}
+.msg-status.insufficient_evidence{color:var(--yellow)}
+.msg-status.needs_clarification{color:var(--cyan)}
+.msg-status.error{color:var(--red)}
+.citations{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.cite-tag{font-size:11px;padding:3px 10px;border-radius:99px;background:rgba(74,143,231,.12);color:var(--accent);border:1px solid rgba(74,143,231,.25);cursor:pointer;transition:.2s;font-family:var(--mono);text-decoration:none}
+.cite-tag:hover{background:rgba(74,143,231,.25)}
+.cite-tag.web{background:rgba(122,106,200,.12);color:var(--purple);border-color:rgba(122,106,200,.25)}
+.cite-tag.web:hover{background:rgba(122,106,200,.25)}
+.input-bar{padding:16px 24px;background:var(--surface);border-top:1px solid var(--border);display:flex;gap:12px;align-items:flex-end;transition:background .3s}
+.input-wrap{flex:1;display:flex;align-items:flex-end;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:4px;transition:border-color .2s}
+.input-wrap:focus-within{border-color:var(--accent)}
+.input-wrap textarea{flex:1;border:none;background:transparent;color:var(--text);font-family:var(--font);font-size:14px;padding:10px 14px;resize:none;outline:none;min-height:20px;max-height:120px;line-height:1.5}
+.input-wrap textarea::placeholder{color:var(--dim)}
+.send-btn{width:44px;height:44px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s;flex-shrink:0}
+.send-btn:hover{background:var(--accent-hover)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed}
+.send-btn svg{width:20px;height:20px}
+
+/* ── Detail Panel ── */
+.detail-col{width:380px;flex-shrink:0;border-left:1px solid var(--border);background:var(--surface);overflow-y:auto;display:none;transition:background .3s}
+.detail-col.open{display:block}
+.detail-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.detail-header h3{font-size:13px;font-weight:700;letter-spacing:.3px}
+.detail-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;transition:.2s}
+.detail-close:hover{background:var(--surface2);color:var(--text)}
+.detail-section{padding:16px 20px;border-bottom:1px solid var(--border)}
+.detail-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:10px;font-weight:600}
+.cite-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px}
+.cite-card-id{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:600}
+.cite-card-id.web{color:var(--purple)}
+.cite-card-title{font-size:13px;margin-top:4px;color:var(--text);line-height:1.4}
+.cite-card-url{font-size:11px;color:var(--muted);margin-top:4px;word-break:break-all}
+.cite-card-url a{color:var(--cyan);text-decoration:none}
+.cite-card-url a:hover{text-decoration:underline}
+.cite-card-tier{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;margin-top:6px;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.cite-card-tier.curated{background:rgba(58,170,111,.12);color:var(--green)}
+.cite-card-tier.web{background:rgba(122,106,200,.12);color:var(--purple)}
+.pipeline{display:flex;flex-direction:column;gap:8px}
+.pipe-step{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px}
+.pipe-step .icon{width:24px;text-align:center;font-size:14px}
+.pipe-step .label{flex:1;color:var(--muted)}
+.pipe-step .val{font-family:var(--mono);font-weight:600;font-size:11px}
+.pipe-step.active .label{color:var(--text)}
+
+/* ── Quick Prompts ── */
+.quick-prompts{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:16px;padding:40px}
+.quick-prompts h2{font-size:20px;font-weight:700;color:var(--text)}
+.quick-prompts p{font-size:13px;color:var(--muted);max-width:480px;text-align:center;line-height:1.6}
+.prompt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;width:100%;margin-top:8px}
+.prompt-card{padding:14px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:.2s;font-size:13px;color:var(--muted);line-height:1.5;text-align:left}
+.prompt-card:hover{border-color:var(--accent);color:var(--text);background:var(--accent-glow)}
+
+/* ── Loading ── */
+.loading{display:flex;align-items:center;gap:8px;padding:14px 18px}
+.loading-dots{display:flex;gap:4px}
+.loading-dots span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:bounce .6s infinite alternate}
+.loading-dots span:nth-child(2){animation-delay:.15s}
+.loading-dots span:nth-child(3){animation-delay:.3s}
+.loading-text{font-size:12px;color:var(--muted)}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+
+/* ── Retry Button ── */
+.retry-btn{margin-top:10px;padding:6px 16px;border-radius:var(--radius-sm);border:1px solid var(--red);background:transparent;color:var(--red);font-weight:600;font-size:12px;cursor:pointer;transition:.2s;font-family:var(--font)}
+.retry-btn:hover{background:rgba(217,68,68,.1);transform:translateY(-1px)}
+.error-request-id{margin-top:6px;font-size:11px;color:var(--dim);font-family:var(--mono)}
+.timeout-indicator{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--yellow);margin-top:6px}
+.timeout-indicator .spinner-small{width:12px;height:12px;border:2px solid var(--yellow);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+
+/* ── Reasoning Trace ── */
+.reasoning-toggle{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 14px;border-radius:var(--radius-sm);border:1px solid rgba(122,106,200,.25);background:rgba(122,106,200,.06);color:var(--purple);font-size:12px;font-weight:600;cursor:pointer;transition:.2s;font-family:var(--font)}
+.reasoning-toggle:hover{background:rgba(122,106,200,.12);border-color:rgba(122,106,200,.4)}
+.reasoning-toggle .toggle-arrow{transition:transform .2s;font-size:10px}
+.reasoning-toggle.open .toggle-arrow{transform:rotate(90deg)}
+.reasoning-panel{display:none;margin-top:8px;border:1px solid rgba(122,106,200,.2);border-radius:var(--radius-sm);background:rgba(122,106,200,.04);overflow:hidden;animation:fadeIn .3s ease}
+.reasoning-panel.open{display:block}
+.reasoning-stage{padding:12px 16px;border-bottom:1px solid rgba(122,106,200,.1)}
+.reasoning-stage:last-child{border-bottom:none}
+.reasoning-stage-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.reasoning-stage-icon{font-size:14px}
+.reasoning-stage-name{font-size:12px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.3px}
+.reasoning-stage-model{font-size:10px;color:var(--dim);font-family:var(--mono);margin-left:auto}
+.reasoning-thought{font-size:12px;line-height:1.7;color:var(--muted);padding:8px 12px;background:var(--bg);border-radius:var(--radius-sm);margin-top:4px;white-space:pre-wrap;word-break:break-word;border-left:3px solid rgba(122,106,200,.3)}
+.reasoning-empty{font-size:12px;color:var(--dim);font-style:italic;padding:8px 12px}
+
+/* ── Classification Banner ── */
+.classification-banner{height:24px;background:#3aaa6f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;flex-shrink:0;font-family:var(--font)}
+
+/* ── Copy Buttons ── */
+.copy-btn{border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:10px;padding:3px 8px;border-radius:var(--radius-sm);margin-left:auto;cursor:pointer;font-family:var(--font);font-weight:600;transition:all .2s}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent)}
+.copy-btn.copied{border-color:var(--green);color:var(--green)}
+.copy-full-btn{display:inline-block;margin-top:8px;padding:5px 14px;border-radius:var(--radius-sm);border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .2s;font-family:var(--font)}
+.copy-full-btn:hover{background:var(--accent-glow)}
+.copy-full-btn.copied{border-color:var(--green);color:var(--green)}
+
+/* ── Session History ── */
+.history-btn{background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-size:11px;font-weight:600;padding:6px 12px;border-radius:var(--radius-sm);cursor:pointer;transition:all .2s;font-family:var(--font);display:flex;align-items:center;gap:6px}
+.history-btn:hover{border-color:var(--accent);color:var(--text)}
+.history-count{font-size:9px;padding:1px 6px;border-radius:99px;background:var(--accent);color:#fff;font-weight:700}
+.history-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;opacity:0;pointer-events:none;transition:opacity .3s}
+.history-overlay.open{opacity:1;pointer-events:auto}
+.history-panel{position:fixed;right:0;top:0;bottom:0;width:360px;z-index:100;background:var(--surface);border-left:1px solid var(--border);transform:translateX(100%);transition:transform .3s ease;overflow-y:auto;display:flex;flex-direction:column}
+.history-panel.open{transform:translateX(0)}
+.history-panel-header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.history-panel-header h3{font-size:13px;font-weight:700;color:var(--text);letter-spacing:.5px;text-transform:uppercase;margin:0}
+.history-panel-close{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:0 4px;line-height:1}
+.history-panel-close:hover{color:var(--text)}
+.history-list{flex:1;padding:12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.history-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;cursor:pointer;transition:all .2s;position:relative}
+.history-card:hover{border-color:var(--accent);box-shadow:0 0 12px var(--accent-glow)}
+.history-card-date{font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:6px}
+.history-card-summary{font-size:12px;color:var(--text);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.history-card-meta{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.history-card-chip{font-size:9px;padding:2px 6px;border-radius:var(--radius-sm);background:var(--bg);color:var(--muted);font-weight:600;border:1px solid var(--border)}
+.history-card-delete{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--dim);font-size:14px;cursor:pointer;opacity:0;transition:opacity .2s;padding:2px 6px;line-height:1}
+.history-card:hover .history-card-delete{opacity:1}
+.history-card-delete:hover{color:var(--red)}
+.history-empty{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px;font-style:italic;padding:40px 20px;text-align:center}
+.history-clear-btn{margin:12px;padding:8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;color:var(--dim);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;cursor:pointer;transition:all .2s;font-family:var(--font);flex-shrink:0}
+.history-clear-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* ── Animations ── */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bounce{to{transform:translateY(-6px);opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+
+/* ── Responsive: Tablet ── */
+@media(max-width:768px){
+  .viz-grid{grid-template-columns:1fr!important}
+  .viz-grid-2{grid-template-columns:1fr!important}
+  .viz-stats-row{grid-template-columns:repeat(2,1fr)!important}
+  .summary-grid{grid-template-columns:1fr 1fr!important}
+  .diag-grid{grid-template-columns:1fr 1fr!important}
+  .prompt-grid{grid-template-columns:1fr!important}
+  .assess-table{font-size:11px}
+  .assess-table th:nth-child(5),.assess-table td:nth-child(5),
+  .assess-table th:nth-child(6),.assess-table td:nth-child(6){display:none}
+  .tab-bar{padding:0 12px;overflow-x:auto}
+}
+
+/* ── Responsive: Mobile ── */
+@media(max-width:480px){
+  .viz-stats-row{grid-template-columns:1fr!important}
+  .summary-grid{grid-template-columns:1fr!important}
+  .tab-bar{gap:0;padding:0 8px}
+  .tab-bar button{font-size:11px;padding:10px 8px}
+  .report-card{padding:12px}
+  .report-card h3{font-size:13px}
+  .assess-table th:nth-child(4),.assess-table td:nth-child(4){display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="classification-banner">CUI // CONTROLLED UNCLASSIFIED INFORMATION</div>
+
+<!-- ═══ TOPBAR ═══ -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <span class="topbar-title">ARCTIC LEGAL INTELLIGENCE SYSTEM</span>
+    <span class="badge">JAG</span>
+  </div>
+  <div class="topbar-right">
+    <button class="history-btn" onclick="toggleHistory()" title="Session History">&#128340; History <span class="history-count" id="historyCount" style="display:none">0</span></button>
+    <div class="topbar-status" role="status" aria-live="polite" aria-label="Server connection status">
+      <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+    <div class="theme-wrap">
+      <span class="theme-icon theme-moon" id="moonIcon">&#9790;</span>
+      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle Dark/Light Mode" aria-label="Toggle dark and light theme"></button>
+      <span class="theme-icon theme-sun" id="sunIcon">&#9728;</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB BAR ═══ -->
+<div class="tab-bar" role="tablist" aria-label="Main navigation tabs">
+  <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-scenario" onclick="switchTab('scenario')">Scenario Analysis</button>
+  <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-visualizations" onclick="switchTab('visualizations')">Situation Awareness <span class="tab-badge" id="vizBadge" style="display:none" aria-label="assessment count">0</span></button>
+  <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-report" onclick="switchTab('report')">Legal Brief <span class="tab-badge" id="reportBadge" style="display:none" aria-label="findings count">0</span></button>
+  <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-chat" onclick="switchTab('chat')">Legal Research</button>
+</div>
+
+<!-- ═══ MAIN CONTENT ═══ -->
+<div style="flex:1;display:flex;overflow:hidden">
+
+  <!-- ── SCENARIO ANALYSIS TAB ── -->
+  <div class="tab-pane active" id="tab-scenario" role="tabpanel" aria-labelledby="tab-scenario" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+    <div class="scenario-input-area">
+      <textarea id="scenarioInput" aria-label="Scenario description input" placeholder="Describe a legal or military scenario involving Arctic nations for JAG analysis..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runScenario();}"></textarea>
+      <div class="scenario-controls">
+        <button class="scenario-btn" id="scenarioBtn" onclick="runScenario()" aria-label="Analyze the scenario">Analyze Scenario</button>
+        <div class="toggle-wrap">
+          <input type="checkbox" id="scenarioWebToggle" checked>
+          <label for="scenarioWebToggle">Web Search</label>
+        </div>
+        <span id="scenarioStatus" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div class="scenario-prompts" id="scenarioPrompts">
+        <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">The US Navy conducts a Freedom of Navigation Operation (FONOP) through waters claimed by Russia as internal waters under Northern Sea Route regulations. Assess legal compliance and treaty obligations.</div>
+        <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">Norway detains a Russian fishing vessel in Svalbard's Fisheries Protection Zone. Russia invokes Svalbard Treaty equal rights. Analyze jurisdictional authority and treaty interpretation.</div>
+        <div class="scenario-prompt-card" onclick="useScenarioPrompt(this)">A NATO ally deploys military assets to the Arctic near Russian ADIZ. Assess Rules of Engagement implications, UNCLOS transit passage rights, and escalation risk under international law.</div>
+      </div>
+    </div>
+    <div class="stream-area" id="streamArea" role="region" aria-live="polite" aria-label="Scenario analysis results"></div>
+  </div>
+
+  <!-- ── VISUALIZATIONS TAB ── -->
+  <div class="tab-pane" id="tab-visualizations" role="tabpanel" aria-labelledby="tab-visualizations" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+    <div class="viz-area" id="vizArea">
+      <div class="viz-empty" id="vizEmpty">
+        <div class="viz-empty-icon">&#128202;</div>
+        <div class="viz-empty-text">Run a Scenario Analysis to see situation awareness data</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REPORT TAB ── -->
+  <div class="tab-pane" id="tab-report" role="tabpanel" aria-labelledby="tab-report" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+    <div class="report-area" id="reportArea">
+      <div class="report-empty" id="reportEmpty">
+        <div class="report-empty-icon">&#128196;</div>
+        <div class="report-empty-text">Run a Scenario Analysis to generate a legal brief</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CHAT TAB ── -->
+  <div class="tab-pane" id="tab-chat" role="tabpanel" aria-labelledby="tab-chat" style="flex:1;display:none;flex-direction:column;overflow:hidden">
+    <div class="chat-col">
+      <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Chat messages">
+        <div class="quick-prompts" id="quickPrompts">
+          <h2>Arctic Legal Research</h2>
+          <p>Query the legal intelligence database on Arctic law, treaty obligations, and military operations across 8 nations. All answers are grounded in authoritative legal sources with citation tracking.</p>
+          <div class="prompt-grid">
+            <div class="prompt-card" onclick="usePrompt(this)">What are the US legal authorities for conducting FONOPs in the Northern Sea Route under UNCLOS?</div>
+            <div class="prompt-card" onclick="usePrompt(this)">Under what legal framework does Norway exercise jurisdiction in the Svalbard Fisheries Protection Zone?</div>
+            <div class="prompt-card" onclick="usePrompt(this)">What treaty obligations constrain military operations in the Arctic under UNCLOS Article 234?</div>
+            <div class="prompt-card" onclick="usePrompt(this)">What is Denmark's legal position on Greenland's continental shelf claim under UNCLOS Article 76?</div>
+          </div>
+        </div>
+      </div>
+      <div class="input-bar" role="form" aria-label="Chat input">
+        <div class="input-wrap">
+          <textarea id="input" aria-label="Ask a legal question about Arctic international law" placeholder="Ask a legal question about Arctic treaties, international law, or military operations..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <div class="toggle-wrap">
+            <input type="checkbox" id="webToggle" checked>
+            <label for="webToggle">Web</label>
+          </div>
+        </div>
+        <button class="send-btn" id="sendBtn" onclick="send()" aria-label="Send message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+        <div class="chat-country-filter" title="Optionally scope retrieval to specific countries. Leave all unselected for global search.">
+          <span class="chat-country-filter-label">&#127758; Filter:</span>
+          <button class="chat-country-chip" data-country="US"     onclick="toggleChatChip(this)">US</button>
+          <button class="chat-country-chip" data-country="Russia"  onclick="toggleChatChip(this)">Russia</button>
+          <button class="chat-country-chip" data-country="Norway"  onclick="toggleChatChip(this)">Norway</button>
+          <button class="chat-country-chip" data-country="Canada"  onclick="toggleChatChip(this)">Canada</button>
+          <button class="chat-country-chip" data-country="Denmark" onclick="toggleChatChip(this)">Denmark</button>
+          <button class="chat-country-chip" data-country="China"   onclick="toggleChatChip(this)">China</button>
+        </div>
+      </div>
+    </div>
+    <div class="detail-col" id="detailPanel">
+      <div class="detail-header">
+        <h3>Response Details</h3>
+        <button class="detail-close" onclick="closeDetail()" aria-label="Close response details panel">&times;</button>
+      </div>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="history-overlay" id="historyOverlay" onclick="closeHistory()"></div>
+<div class="history-panel" id="historyPanel">
+  <div class="history-panel-header">
+    <h3>Session History</h3>
+    <button class="history-panel-close" onclick="closeHistory()">&times;</button>
+  </div>
+  <div class="history-list" id="historyList"></div>
+  <button class="history-clear-btn" id="historyClearBtn" onclick="clearHistory()" style="display:none">Clear All History</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  GLOBALS
+// ═══════════════════════════════════════════════════
+const API = '';
+let sending = false;
+let scenarioRunning = false;
+let _lastChatQuestion = '';
+window._scenarioData = null;
+
+// ═══════════════════════════════════════════════════
+//  THEME TOGGLE
+// ═══════════════════════════════════════════════════
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('alis-theme', next);
+}
+(function initTheme() {
+  const saved = localStorage.getItem('alis-theme');
+  if (saved) document.documentElement.setAttribute('data-theme', saved);
+})();
+
+// ═══════════════════════════════════════════════════
+//  TAB SWITCHING
+// ═══════════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+  document.querySelectorAll('.tab-pane').forEach(p => { p.classList.remove('active'); p.style.display = 'none'; });
+  const activeBtn = document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`);
+  activeBtn.classList.add('active');
+  activeBtn.setAttribute('aria-selected', 'true');
+  const pane = document.getElementById('tab-' + tab);
+  pane.classList.add('active');
+  pane.style.display = 'flex';
+  // Scroll to top of the pane content
+  const scrollable = pane.querySelector('.scenario-area, .viz-area, .report-area, .chat-area');
+  if (scrollable) scrollable.scrollTop = 0;
+  pane.scrollTop = 0;
+}
+
+// ═══════════════════════════════════════════════════
+//  HEALTH CHECK
+// ═══════════════════════════════════════════════════
+async function checkHealth() {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    dot.className = 'status-dot ok';
+    txt.textContent = typeof d.curated_chunks === 'number'
+      ? `${d.curated_chunks} legal authorities indexed`
+      : 'Connected';
+  } catch {
+    dot.className = 'status-dot err';
+    txt.textContent = 'Disconnected';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+
+// ═══════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s || '';
+  return d.innerHTML;
+}
+
+function cleanOutput(s) {
+  if (!s) return s;
+  // Escape HTML first to prevent XSS from LLM-generated content
+  s = escHtml(s);
+  // Remove garbage patterns: repeated # or * with optional brackets
+  s = s.replace(/(?:\s*[#*]{2,}\s*)+/g, ' ');
+  // Remove orphan bracket references like [1] [2] at end of garbage
+  s = s.replace(/\[\d+\]\s*/g, '');
+  // Remove strings of repeated punctuation
+  s = s.replace(/([^\w\s])\1{3,}/g, '$1');
+  // Collapse multiple spaces
+  s = s.replace(/\s{2,}/g, ' ');
+  return s.trim();
+}
+
+function verdictLabel(v) {
+  const map = {'SATISFIED':'COMPLIANT','CONFLICT':'VIOLATION','NOT_RELEVANT':'N/A','INSUFFICIENT_EVIDENCE':'INCONCLUSIVE'};
+  return map[v] || (v || '').replace(/_/g, ' ');
+}
+
+function riskColor(score) {
+  if (score >= 0.7) return 'var(--red)';
+  if (score >= 0.4) return 'var(--yellow)';
+  if (score >= 0.2) return 'var(--cyan)';
+  return 'var(--green)';
+}
+
+function riskHex(score) {
+  if (score >= 0.7) return '#d94444';
+  if (score >= 0.4) return '#d4a020';
+  if (score >= 0.2) return '#4a9ec8';
+  return '#3aaa6f';
+}
+
+// ═══════════════════════════════════════════════════
+//  COPY TO CLIPBOARD
+// ═══════════════════════════════════════════════════
+function copyToClipboard(text, btnEl) {
+  function onSuccess() {
+    if (!btnEl) return;
+    const orig = btnEl.textContent;
+    btnEl.textContent = 'Copied';
+    btnEl.classList.add('copied');
+    setTimeout(() => { btnEl.textContent = orig; btnEl.classList.remove('copied'); }, 2000);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onSuccess).catch(() => {
+      fallbackCopy(text); onSuccess();
+    });
+  } else {
+    fallbackCopy(text); onSuccess();
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+}
+
+function copySection(sectionKey, btnEl) {
+  const d = window._reportData;
+  if (!d) return;
+  let text = '';
+
+  if (sectionKey === 'bluf') {
+    text = d.bluf || '';
+  } else if (sectionKey === 'executive_summary') {
+    text = d.executive_summary || '';
+  } else if (sectionKey === 'authorities') {
+    (d.authorities_and_constraints || []).forEach(a => {
+      text += a.authority + ' [' + (a.status || '').toUpperCase() + ']\n  Applies because: ' + a.applies_because + '\n  Constraint: ' + a.constraint + '\n\n';
+    });
+  } else if (sectionKey === 'coas') {
+    (d.recommended_actions || []).forEach((c, i) => {
+      text += (i + 1) + '. [' + (c.risk_level || '').toUpperCase() + ' RISK] ' + c.action + '\n   Legal Basis: ' + c.legal_basis + '\n';
+      if (c.considerations) text += '   Considerations: ' + c.considerations + '\n';
+      text += '\n';
+    });
+  } else if (sectionKey === 'key_findings') {
+    (d.key_findings || []).forEach((f, i) => { text += (i + 1) + '. ' + f + '\n'; });
+  } else if (sectionKey === 'risk') {
+    const r = d.risk || {};
+    text = 'Risk: ' + (r.overall || 'N/A') + ' (' + ((r.overall_score || 0) * 100).toFixed(0) + '%)\n';
+    if (r.calibration_note) text += r.calibration_note + '\n';
+    (r.dimensions || []).forEach(dim => {
+      text += '  ' + dim.name + ': ' + (dim.score * 100).toFixed(0) + '%\n';
+    });
+  } else if (sectionKey === 'actions') {
+    text = 'Actor | Action | Domain | Location\n';
+    text += '--- | --- | --- | ---\n';
+    (d.parsed_actions || []).forEach(a => {
+      text += [a.actor, a.action, a.domain, a.location].join(' | ') + '\n';
+    });
+  } else if (sectionKey.startsWith('country:')) {
+    const countryName = sectionKey.substring(8);
+    const byCountry = {};
+    (d.assessments || []).forEach(a => { (byCountry[a.country] = byCountry[a.country] || []).push(a); });
+    const assessments = byCountry[countryName] || [];
+    text = 'LEGAL ASSESSMENT: ' + countryName + '\n';
+    text += 'Agency | Obligation | Assessment | Confidence | Reasoning | Evidence\n';
+    text += '--- | --- | --- | --- | --- | ---\n';
+    assessments.forEach(a => {
+      text += [a.agency, (a.objective_text || '').substring(0, 120), verdictLabel(a.verdict), ((a.confidence || 0) * 100).toFixed(0) + '%', a.reasoning || '', (a.evidence_quote || '').substring(0, 120)].join(' | ') + '\n';
+    });
+  } else if (sectionKey === 'conflicts') {
+    (d.structured_conflicts || []).forEach(c => {
+      text += c.country_a + ' vs ' + c.country_b + ' [' + c.tension_type + ' / ' + c.severity + ']: ' + c.description + '\n';
+    });
+  } else if (sectionKey === 'gaps') {
+    (d.policy_gaps || []).forEach(g => { text += '- ' + g.description + '\n'; });
+  } else if (sectionKey === 'violations') {
+    const viols = d.violations_by_country || {};
+    for (const [country, vList] of Object.entries(viols)) {
+      text += country + ':\n';
+      vList.forEach(v => { text += '  - ' + v.agency + ': ' + (v.objective_text || '').substring(0, 100) + '\n'; });
+    }
+  } else if (sectionKey === 'stakeholders') {
+    const allies = d.stakeholders?.allies || [];
+    const opponents = d.stakeholders?.opponents || [];
+    if (allies.length) { text += 'Allies:\n'; allies.forEach(a => { text += '  ' + a.country_a + ' <-> ' + a.country_b + ': ' + a.relationship_type + '\n'; }); }
+    if (opponents.length) { text += 'Opponents:\n'; opponents.forEach(a => { text += '  ' + a.country_a + ' <-> ' + a.country_b + ': ' + a.relationship_type + '\n'; }); }
+  }
+
+  copyToClipboard(text.trim(), btnEl);
+}
+
+function copyFullBrief(btnEl) {
+  const d = window._reportData;
+  if (!d) return;
+  let text = 'JAG DECISION SUPPORT BRIEF — ARCTIC LEGAL INTELLIGENCE SYSTEM\n';
+  text += new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) + '\n';
+  text += '='.repeat(60) + '\n\n';
+
+  if (d.bluf) { text += 'BOTTOM LINE UP FRONT\n' + '-'.repeat(40) + '\n' + d.bluf + '\n\n'; }
+  if (d.executive_summary) { text += 'EXECUTIVE SUMMARY\n' + '-'.repeat(40) + '\n' + d.executive_summary + '\n\n'; }
+  if (d.key_findings && d.key_findings.length) {
+    text += 'KEY LEGAL FINDINGS\n' + '-'.repeat(40) + '\n';
+    d.key_findings.forEach((f, i) => { text += (i + 1) + '. ' + f + '\n'; });
+    text += '\n';
+  }
+  if ((d.authorities_and_constraints || []).length) {
+    text += 'APPLICABLE AUTHORITIES & CONSTRAINTS\n' + '-'.repeat(40) + '\n';
+    d.authorities_and_constraints.forEach(a => { text += a.authority + ' [' + (a.status || '').toUpperCase() + ']\n  Applies because: ' + a.applies_because + '\n  Constraint: ' + a.constraint + '\n\n'; });
+  }
+  if ((d.recommended_actions || []).length) {
+    text += 'RECOMMENDED COURSES OF ACTION\n' + '-'.repeat(40) + '\n';
+    d.recommended_actions.forEach((c, i) => {
+      text += (i + 1) + '. [' + (c.risk_level || '').toUpperCase() + ' RISK] ' + c.action + '\n   Legal Basis: ' + c.legal_basis + '\n';
+      if (c.considerations) text += '   Considerations: ' + c.considerations + '\n';
+      text += '\n';
+    });
+  }
+  const r = d.risk || {};
+  if (r.overall) {
+    text += 'OPERATIONAL RISK ASSESSMENT\n' + '-'.repeat(40) + '\n';
+    text += 'Overall: ' + r.overall + ' (' + ((r.overall_score || 0) * 100).toFixed(0) + '%)\n';
+    (r.dimensions || []).forEach(dim => { text += '  ' + dim.name + ': ' + (dim.score * 100).toFixed(0) + '%\n'; });
+    text += '\n';
+  }
+  if (d.parsed_actions && d.parsed_actions.length) {
+    text += 'OPERATIONAL ACTIONS\n' + '-'.repeat(40) + '\n';
+    d.parsed_actions.forEach(a => { text += a.actor + ' | ' + a.action + ' | ' + a.domain + ' | ' + a.location + '\n'; });
+    text += '\n';
+  }
+  const byCountry = {};
+  (d.assessments || []).forEach(a => { (byCountry[a.country] = byCountry[a.country] || []).push(a); });
+  for (const [country, assessments] of Object.entries(byCountry)) {
+    text += 'LEGAL ASSESSMENT: ' + country + '\n' + '-'.repeat(40) + '\n';
+    assessments.forEach(a => {
+      text += a.agency + ' | ' + verdictLabel(a.verdict) + ' | ' + ((a.confidence || 0) * 100).toFixed(0) + '% | ' + (a.objective_text || '').substring(0, 120) + '\n';
+    });
+    text += '\n';
+  }
+  if ((d.structured_conflicts || []).length) {
+    text += 'INTER-STATE LEGAL TENSIONS\n' + '-'.repeat(40) + '\n';
+    d.structured_conflicts.forEach(c => { text += c.country_a + ' vs ' + c.country_b + ': ' + c.description + '\n'; });
+    text += '\n';
+  }
+  if ((d.policy_gaps || []).length) {
+    text += 'LEGAL COVERAGE GAPS\n' + '-'.repeat(40) + '\n';
+    d.policy_gaps.forEach(g => { text += '- ' + g.description + '\n'; });
+    text += '\n';
+  }
+  const viols = d.violations_by_country || {};
+  if (Object.values(viols).reduce((s, v) => s + v.length, 0) > 0) {
+    text += 'COMPLIANCE VIOLATIONS\n' + '-'.repeat(40) + '\n';
+    for (const [country, vList] of Object.entries(viols)) {
+      text += country + ':\n';
+      vList.forEach(v => { text += '  - ' + v.agency + ': ' + (v.objective_text || '').substring(0, 100) + '\n'; });
+    }
+    text += '\n';
+  }
+  const allies = d.stakeholders?.allies || [];
+  const opponents = d.stakeholders?.opponents || [];
+  if (allies.length || opponents.length) {
+    text += 'ALLIED AND ADVERSARY POSITIONS\n' + '-'.repeat(40) + '\n';
+    allies.forEach(a => { text += 'ALLY: ' + a.country_a + ' <-> ' + a.country_b + ': ' + a.relationship_type + '\n'; });
+    opponents.forEach(a => { text += 'ADVERSARY: ' + a.country_a + ' <-> ' + a.country_b + ': ' + a.relationship_type + '\n'; });
+    text += '\n';
+  }
+  const matrix = d.decision_matrix || [];
+  if (matrix.length) {
+    text += 'CONDITIONAL DECISION MATRIX\n' + '-'.repeat(40) + '\n';
+    text += 'Condition | Legal Regime | Action Required | Risk if Violated\n';
+    matrix.forEach(row => { text += row.condition + ' | ' + row.legal_regime + ' | ' + row.action_required + ' | ' + row.risk_if_violated + '\n'; });
+    text += '\n';
+  }
+  const caveats = d.legal_caveats || [];
+  if (caveats.length) {
+    text += 'LEGAL CAVEATS & UNRESOLVED THRESHOLDS\n' + '-'.repeat(40) + '\n';
+    caveats.forEach(c => { text += '- ' + c + '\n'; });
+    text += '\n';
+  }
+
+  text += '='.repeat(60) + '\nCLASSIFICATION: CUI // CONTROLLED UNCLASSIFIED INFORMATION\n';
+  copyToClipboard(text.trim(), btnEl);
+}
+
+// ═══════════════════════════════════════════════════
+//  SESSION HISTORY
+// ═══════════════════════════════════════════════════
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('alis-history') || '[]'); }
+  catch { return []; }
+}
+
+function setHistory(entries) {
+  try { localStorage.setItem('alis-history', JSON.stringify(entries)); }
+  catch (e) { console.warn('History save failed (quota?):', e); }
+}
+
+function saveToHistory(data) {
+  const entries = getHistory();
+  const diag = data.diagnostics || {};
+  const risk = data.risk || {};
+  const entry = {
+    id: 'h-' + Date.now(),
+    ts: Date.now(),
+    summary: (data.scenario_summary || data.executive_summary || '').substring(0, 200),
+    countries: diag.countries || [],
+    risk: risk.overall || 'N/A',
+    risk_score: risk.overall_score || 0,
+    findings: (data.key_findings || []).length,
+    violations: diag.violations_count || 0,
+    total_assessments: diag.assessments_total || 0,
+    data: data
+  };
+  entries.unshift(entry);
+  if (entries.length > 10) entries.length = 10;
+  setHistory(entries);
+  updateHistoryBadge();
+}
+
+function renderHistoryList() {
+  const entries = getHistory();
+  const list = document.getElementById('historyList');
+  const clearBtn = document.getElementById('historyClearBtn');
+  if (!entries.length) {
+    list.innerHTML = '<div class="history-empty">No analyses saved yet.<br/>Run a scenario to start building history.</div>';
+    clearBtn.style.display = 'none';
+    return;
+  }
+  clearBtn.style.display = 'block';
+  let html = '';
+  entries.forEach(e => {
+    const date = new Date(e.ts).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const riskCls = e.risk || 'N/A';
+    html += `<div class="history-card" onclick="loadFromHistory('${e.id}')">`;
+    html += `<button class="history-card-delete" onclick="event.stopPropagation();deleteHistoryEntry('${e.id}')" title="Remove">&times;</button>`;
+    html += `<div class="history-card-date">${escHtml(date)}</div>`;
+    html += `<div class="history-card-summary">${escHtml(e.summary || 'Untitled analysis')}</div>`;
+    html += `<div class="history-card-meta">`;
+    html += `<span class="risk-badge ${riskCls}" style="font-size:9px;padding:2px 6px">${riskCls} ${e.risk_score ? '(' + (e.risk_score * 100).toFixed(0) + '%)' : ''}</span>`;
+    (e.countries || []).forEach(c => { html += `<span class="history-card-chip">${escHtml(c)}</span>`; });
+    if (e.findings) html += `<span class="history-card-chip">${e.findings} findings</span>`;
+    if (e.violations) html += `<span class="history-card-chip" style="border-color:var(--red);color:var(--red)">${e.violations} violations</span>`;
+    html += `</div></div>`;
+  });
+  list.innerHTML = html;
+}
+
+function loadFromHistory(id) {
+  const entries = getHistory();
+  const entry = entries.find(e => e.id === id);
+  if (!entry || !entry.data) return;
+  const data = entry.data;
+  window._scenarioData = data;
+  window._reportData = data;
+
+  renderVisualizations(data);
+  renderReport(data);
+
+  const assessCount = (data.assessments || []).length;
+  const vizBadge = document.getElementById('vizBadge');
+  vizBadge.textContent = assessCount;
+  vizBadge.style.display = 'inline';
+  const reportBadge = document.getElementById('reportBadge');
+  reportBadge.textContent = (data.key_findings || []).length;
+  reportBadge.style.display = 'inline';
+
+  switchTab('report');
+  closeHistory();
+}
+
+function deleteHistoryEntry(id) {
+  let entries = getHistory();
+  entries = entries.filter(e => e.id !== id);
+  setHistory(entries);
+  renderHistoryList();
+  updateHistoryBadge();
+}
+
+function clearHistory() {
+  if (!confirm('Clear all session history? This cannot be undone.')) return;
+  setHistory([]);
+  renderHistoryList();
+  updateHistoryBadge();
+}
+
+function toggleHistory() {
+  const panel = document.getElementById('historyPanel');
+  const overlay = document.getElementById('historyOverlay');
+  const isOpen = panel.classList.contains('open');
+  if (isOpen) {
+    closeHistory();
+  } else {
+    renderHistoryList();
+    panel.classList.add('open');
+    overlay.classList.add('open');
+  }
+}
+
+function closeHistory() {
+  document.getElementById('historyPanel').classList.remove('open');
+  document.getElementById('historyOverlay').classList.remove('open');
+}
+
+function updateHistoryBadge() {
+  const entries = getHistory();
+  const badge = document.getElementById('historyCount');
+  if (entries.length > 0) {
+    badge.textContent = entries.length;
+    badge.style.display = 'inline';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function confBar(conf) {
+  const pct = Math.round((conf || 0) * 100);
+  const color = conf >= 0.8 ? 'var(--green)' : conf >= 0.5 ? 'var(--yellow)' : 'var(--red)';
+  return `<div class="conf-bar"><div class="conf-bar-track"><div class="conf-bar-fill" style="width:${pct}%;background:${color}"></div></div><span class="conf-val">${pct}%</span></div>`;
+}
+
+function diagItem(label, value, ok) {
+  const cls = ok === true ? 'ok' : ok === false ? 'fail' : '';
+  return `<div class="diag-item"><div class="diag-label">${label}</div><div class="diag-value ${cls}">${value}</div></div>`;
+}
+
+// ═══════════════════════════════════════════════════
+//  REASONING TRACE (Chain-of-Thought)
+// ═══════════════════════════════════════════════════
+let _reasoningCounter = 0;
+
+function renderReasoningTrace(reasoningTrace) {
+  if (!reasoningTrace || !reasoningTrace.length) return '';
+  const id = 'reasoning-' + (++_reasoningCounter);
+  const stageIcons = {
+    'Answer Generation': '&#129302;',
+    'Answer Generation (Escalated)': '&#128640;',
+    'Verification': '&#9989;',
+    'Scenario Parsing': '&#128269;',
+    'Evidence Reranking': '&#128200;',
+    'Evidence Summarization': '&#128203;',
+    'Objective Evaluation': '&#9878;',
+    'Report Composition': '&#128221;',
+  };
+
+  let stagesHtml = '';
+  for (const stage of reasoningTrace) {
+    const icon = stageIcons[stage.stage] || '&#129504;';
+    const thoughts = stage.thoughts || [];
+    let thoughtsHtml = '';
+    if (thoughts.length === 0) {
+      thoughtsHtml = '<div class="reasoning-empty">No reasoning captured (model may use minimal reasoning effort)</div>';
+    } else {
+      for (const t of thoughts) {
+        thoughtsHtml += `<div class="reasoning-thought">${escHtml(t)}</div>`;
+      }
+    }
+    stagesHtml += `<div class="reasoning-stage">
+      <div class="reasoning-stage-header">
+        <span class="reasoning-stage-icon">${icon}</span>
+        <span class="reasoning-stage-name">${escHtml(stage.stage)}</span>
+        <span class="reasoning-stage-model">${escHtml(stage.model || '')}</span>
+      </div>
+      ${thoughtsHtml}
+    </div>`;
+  }
+
+  return `<button class="reasoning-toggle" onclick="toggleReasoning('${id}')" aria-label="Toggle LLM reasoning trace">
+    <span class="toggle-arrow">&#9654;</span> &#129504; Chain of Thought (${reasoningTrace.length} ${reasoningTrace.length === 1 ? 'stage' : 'stages'})
+  </button>
+  <div class="reasoning-panel" id="${id}">
+    ${stagesHtml}
+  </div>`;
+}
+
+function toggleReasoning(id) {
+  const panel = document.getElementById(id);
+  const btn = panel.previousElementSibling;
+  panel.classList.toggle('open');
+  btn.classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════════════
+//  SCENARIO ANALYSIS — STREAMING UI
+// ═══════════════════════════════════════════════════
+const ANALYSIS_STEPS = [
+  { icon: '&#128269;', label: 'Parsing Scenario', detail: 'Identifying actors, actions, jurisdictions, and legal framework' },
+  { icon: '&#127758;', label: 'Identifying Parties', detail: 'Mapping involved nations and their legal positions' },
+  { icon: '&#128203;', label: 'Retrieving Legal Authorities', detail: 'Searching treaties, UNCLOS, and legal authority database' },
+  { icon: '&#127760;', label: 'Gathering Open Source Intelligence', detail: 'Cross-referencing current legal and geopolitical sources' },
+  { icon: '&#9878;', label: 'Legal Compliance Assessment', detail: 'Evaluating treaty obligations and jurisdictional claims' },
+  { icon: '&#127919;', label: 'Computing Risk Dimensions', detail: 'Analyzing escalation, legal exposure, and ROE risk' },
+  { icon: '&#128221;', label: 'Composing Legal Brief', detail: 'Generating JAG decision support brief' },
+];
+
+function useScenarioPrompt(el) {
+  document.getElementById('scenarioInput').value = el.textContent;
+  runScenario();
+}
+
+// ── Human-in-the-loop: 2-phase scenario flow ──
+// Phase 1: Parse → show editable review panel
+// Phase 2: User confirms → full evaluation
+
+let _pendingSession = null; // { session_id, countries, actions, scenario_summary, available_countries }
+
+async function runScenario() {
+  if (scenarioRunning) return;
+  const input = document.getElementById('scenarioInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  scenarioRunning = true;
+  document.getElementById('scenarioBtn').disabled = true;
+  document.getElementById('scenarioStatus').textContent = 'Parsing...';
+  const promptsEl = document.getElementById('scenarioPrompts');
+  if (promptsEl) promptsEl.style.display = 'none';
+
+  const area = document.getElementById('streamArea');
+  area.innerHTML = `<div class="stream-container">
+    <div class="stream-step visible active" id="parse-step">
+      <div class="step-track"><div class="step-dot"><div class="spinner"></div><span class="step-check">&#10003;</span></div></div>
+      <div class="step-content"><div class="step-label">&#128269; Parsing Scenario</div>
+        <div class="step-detail">Identifying actors, actions, and geopolitical context...</div>
+      </div>
+    </div>
+    <div id="reviewPanel"></div>
+  </div>`;
+
+  const hdrs = { 'Content-Type': 'application/json' };
+  const apiKey = sessionStorage.getItem('arctic_api_key') || '';
+  if (apiKey) hdrs['x-api-key'] = apiKey;
+
+  try {
+    const r = await fetch(`${API}/scenario/parse`, {
+      method: 'POST', headers: hdrs,
+      body: JSON.stringify({ scenario_text: text }),
+    });
+    const data = await r.json();
+
+    // Complete parse step
+    const parseStep = document.getElementById('parse-step');
+    parseStep.classList.remove('active');
+    parseStep.classList.add('completed');
+
+    if (!r.ok) {
+      const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      document.getElementById('reviewPanel').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
+        <h3 style="color:var(--red)">&#9888; Parse Failed</h3>
+        <p style="font-size:13px;color:var(--muted)">${escHtml(errMsg)}</p>
+        <button class="retry-btn" onclick="retryScenario()">&#8635; Retry</button>
+      </div>`;
+      document.getElementById('scenarioStatus').textContent = 'Parse failed';
+      return;
+    }
+
+    _pendingSession = data;
+    document.getElementById('scenarioStatus').textContent = `Parsed in ${(data.parse_ms/1000).toFixed(1)}s — review below`;
+    renderReviewPanel(data);
+
+  } catch (err) {
+    document.getElementById('reviewPanel').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
+      <h3 style="color:var(--red)">&#9888; Network Error</h3>
+      <p style="font-size:13px;color:var(--muted)">${escHtml(err.message)}</p>
+      <button class="retry-btn" onclick="retryScenario()">&#8635; Retry</button>
+    </div>`;
+    document.getElementById('scenarioStatus').textContent = 'Error';
+  } finally {
+    scenarioRunning = false;
+    document.getElementById('scenarioBtn').disabled = false;
+  }
+}
+
+function renderReviewPanel(data) {
+  const panel = document.getElementById('reviewPanel');
+  const { session_id, scenario_summary, actions, countries, available_countries } = data;
+
+  // Build country chips (toggleable)
+  let countryChipsHtml = '';
+  (available_countries || []).forEach(c => {
+    const active = countries.includes(c);
+    countryChipsHtml += `<button class="country-chip ${active ? 'active' : ''}" data-country="${escHtml(c)}" onclick="toggleCountryChip(this)">${escHtml(c)}</button>`;
+  });
+
+  // Build editable actions list
+  let actionsHtml = '';
+  actions.forEach((a, i) => {
+    actionsHtml += `<div class="review-action" data-idx="${i}">
+      <div class="action-header">
+        <span class="action-actor">${escHtml(a.actor)}</span>
+        <span class="action-domain domain-${a.domain || 'other'}">${escHtml(a.domain || 'other')}</span>
+        <button class="action-remove-btn" onclick="removeAction(${i})" title="Remove action">&times;</button>
+      </div>
+      <div class="action-text">${escHtml(a.action)}</div>
+      <div class="action-location">&#128205; ${escHtml(a.location || 'unspecified')}</div>
+    </div>`;
+  });
+
+  panel.innerHTML = `
+    <div class="review-container">
+      <div class="review-header">
+        <h3>&#128100; Review &amp; Confirm Analysis Parameters</h3>
+        <p class="review-subtitle">The system parsed your scenario for legal analysis. Review the interpretation below — confirm or modify countries and actions before the legal compliance assessment.</p>
+      </div>
+
+      <div class="review-section">
+        <label class="review-label">Scenario Summary</label>
+        <textarea id="reviewSummary" class="review-summary-input" rows="2">${escHtml(scenario_summary)}</textarea>
+      </div>
+
+      <div class="review-section">
+        <label class="review-label">Nations for Legal Assessment <span class="review-hint">(click to toggle)</span></label>
+        <div class="country-chips" id="countryChips">${countryChipsHtml}</div>
+      </div>
+
+      <div class="review-section">
+        <label class="review-label">Identified Actions</label>
+        <div class="review-actions" id="reviewActions">${actionsHtml}</div>
+      </div>
+
+      <div class="review-controls">
+        <button class="confirm-btn" id="confirmBtn" onclick="confirmScenario()">&#9654; Confirm &amp; Begin Legal Assessment</button>
+        <button class="edit-btn" onclick="retryScenario()">&#8634; Re-analyze</button>
+        <label class="review-web-toggle">
+          <input type="checkbox" id="reviewWebToggle" ${document.getElementById('scenarioWebToggle').checked ? 'checked' : ''}>
+          <span>Web Search</span>
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+function toggleCountryChip(btn) {
+  btn.classList.toggle('active');
+}
+
+function removeAction(idx) {
+  if (!_pendingSession) return;
+  _pendingSession.actions.splice(idx, 1);
+  renderReviewPanel(_pendingSession);
+}
+
+function getSelectedCountries() {
+  return Array.from(document.querySelectorAll('.country-chip.active')).map(b => b.dataset.country);
+}
+
+async function confirmScenario() {
+  if (!_pendingSession || scenarioRunning) return;
+
+  const selectedCountries = getSelectedCountries();
+  if (selectedCountries.length === 0) {
+    alert('Please select at least one country to evaluate.');
+    return;
+  }
+
+  scenarioRunning = true;
+  document.getElementById('confirmBtn').disabled = true;
+  document.getElementById('scenarioStatus').textContent = 'Evaluating...';
+
+  const editedSummary = document.getElementById('reviewSummary')?.value?.trim() || '';
+  const useWeb = document.getElementById('reviewWebToggle')?.checked ?? true;
+
+  // Replace review panel with evaluation progress UI
+  const area = document.getElementById('streamArea');
+  const EVAL_STEPS = [
+    { icon: '&#128203;', label: 'Retrieving Legal Authorities', detail: `Searching treaty and legal authority database for ${selectedCountries.length} countries` },
+    { icon: '&#127760;', label: 'Gathering Open Source Intelligence', detail: 'Cross-referencing current legal and geopolitical sources' },
+    { icon: '&#9878;', label: 'Legal Compliance Assessment', detail: `Evaluating obligations for: ${selectedCountries.join(', ')}` },
+    { icon: '&#127919;', label: 'Computing Risk Dimensions', detail: 'Analyzing escalation, legal exposure, and ROE risk' },
+    { icon: '&#128221;', label: 'Composing Legal Brief', detail: 'Generating JAG decision support brief' },
+  ];
+
+  let html = '<div class="stream-container">';
+  html += '<div class="stream-header"><div><div class="stream-timer-label">Evaluation Time</div><div class="stream-timer" id="elapsedTimer">0.0s</div></div>';
+  html += `<div class="eval-countries-badge">${selectedCountries.length} countries</div></div>`;
+  html += '<div class="stream-steps" id="streamSteps">';
+  EVAL_STEPS.forEach((s, i) => {
+    html += `<div class="stream-step" id="step-${i}">
+      <div class="step-track">
+        <div class="step-dot"><div class="spinner"></div><span class="step-check">&#10003;</span></div>
+        ${i < EVAL_STEPS.length - 1 ? '<div class="step-line"></div>' : ''}
+      </div>
+      <div class="step-content">
+        <div class="step-label">${s.label}</div>
+        <div class="step-detail">${s.detail}</div>
+        <div class="step-time" id="step-time-${i}"></div>
+      </div>
+    </div>`;
+  });
+  html += '</div><div id="streamSummary"></div></div>';
+  area.innerHTML = html;
+
+  const t0 = performance.now();
+  const timerEl = document.getElementById('elapsedTimer');
+  const timerInterval = setInterval(() => {
+    const elapsed = (performance.now() - t0) / 1000;
+    timerEl.textContent = elapsed.toFixed(1) + 's';
+    if (elapsed > 30 && !document.getElementById('scenarioSlowHint')) {
+      const hint = document.createElement('div');
+      hint.id = 'scenarioSlowHint';
+      hint.className = 'timeout-indicator';
+      hint.innerHTML = '<span class="spinner-small"></span> Taking longer than usual — complex multi-country scenarios may take up to 2 minutes';
+      document.getElementById('streamSummary').before(hint);
+    }
+  }, 100);
+
+  let currentStep = 0;
+  const stepTimestamps = [];
+
+  function showStep(i) {
+    const el = document.getElementById(`step-${i}`);
+    if (!el) return;
+    el.classList.add('visible', 'active');
+    stepTimestamps[i] = performance.now();
+  }
+  function completeStep(i) {
+    const el = document.getElementById(`step-${i}`);
+    if (!el) return;
+    el.classList.remove('active');
+    el.classList.add('completed');
+    const elapsed = ((performance.now() - (stepTimestamps[i] || t0)) / 1000).toFixed(1);
+    const timeEl = document.getElementById(`step-time-${i}`);
+    if (timeEl) timeEl.textContent = `${elapsed}s`;
+  }
+
+  showStep(0);
+  const stepInterval = setInterval(() => {
+    if (currentStep < EVAL_STEPS.length - 1) {
+      completeStep(currentStep);
+      currentStep++;
+      showStep(currentStep);
+    }
+  }, 2500);
+
+  const hdrs = { 'Content-Type': 'application/json' };
+  const apiKey = sessionStorage.getItem('arctic_api_key') || '';
+  if (apiKey) hdrs['x-api-key'] = apiKey;
+
+  try {
+    const r = await fetch(`${API}/scenario/confirm`, {
+      method: 'POST', headers: hdrs,
+      body: JSON.stringify({
+        session_id: _pendingSession.session_id,
+        countries: selectedCountries,
+        actions: _pendingSession.actions,
+        scenario_summary: editedSummary,
+        use_web: useWeb,
+        include_evidence: false,
+      }),
+    });
+    const data = await r.json();
+    const totalMs = Math.round(performance.now() - t0);
+
+    clearInterval(stepInterval);
+    clearInterval(timerInterval);
+    timerEl.textContent = (totalMs / 1000).toFixed(1) + 's';
+
+    // Complete all steps and stop spinners
+    for (let i = 0; i <= Math.min(currentStep, EVAL_STEPS.length - 1); i++) {
+      if (!document.getElementById(`step-${i}`)?.classList.contains('completed')) completeStep(i);
+    }
+    for (let i = currentStep + 1; i < EVAL_STEPS.length; i++) {
+      showStep(i);
+      await new Promise(r => setTimeout(r, 150));
+      completeStep(i);
+    }
+    
+    // Stop all spinners and update slow hint to "Task Complete"
+    document.querySelectorAll('.spinner').forEach(s => s.style.display = 'none');
+    document.querySelectorAll('.spinner-small').forEach(s => s.style.display = 'none');
+    const slowHint = document.getElementById('scenarioSlowHint');
+    if (slowHint) {
+      slowHint.innerHTML = '&#9989; Task Complete';
+      slowHint.style.color = 'var(--green, #22c55e)';
+    }
+
+    const scenarioReqId = r.headers.get('x-request-id') || '';
+    if (!r.ok) {
+      const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      const reqIdLine = scenarioReqId ? `<p class="error-request-id">Request ID: ${escHtml(scenarioReqId)}</p>` : '';
+      // Stop all spinners
+      document.querySelectorAll('.spinner').forEach(s => s.style.display = 'none');
+      document.querySelectorAll('.spinner-small').forEach(s => s.style.display = 'none');
+      
+      document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)">
+        <h3 style="color:var(--red);margin-bottom:8px">&#9888; Error ${r.status}</h3>
+        <p style="font-size:13px;color:var(--muted)">${escHtml(errMsg)}</p>${reqIdLine}
+        <button class="retry-btn" onclick="retryScenario()">&#8635; Retry Analysis</button>
+      </div>`;
+      document.getElementById('scenarioStatus').textContent = `Error (${(totalMs/1000).toFixed(1)}s)`;
+      return;
+    }
+
+    window._scenarioData = data;
+
+    const risk = data.risk || {};
+    const diag = data.diagnostics || {};
+    const assessCount = diag.assessments_total || 0;
+    const conflictCount = diag.conflicts_count || 0;
+    const violationCount = diag.violations_count || 0;
+    const evalCountries = diag.countries || [];
+
+    let summaryHtml = `<div class="stream-summary">
+      <h3 style="font-size:15px;font-weight:700;margin-bottom:4px">&#9989; Analysis Complete</h3>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Processed in ${(totalMs/1000).toFixed(1)}s across ${evalCountries.length} countries (interactive mode)${diag.re_search ? ' — <span style="color:var(--accent)">⟳ adaptive re-search used</span>' : ''}</p>
+      <div class="summary-grid">
+        <div class="summary-stat"><div class="summary-stat-value" style="color:${riskColor(risk.overall_score || 0)}">${((risk.overall_score || 0) * 100).toFixed(0)}%</div><div class="summary-stat-label">Risk Score</div></div>
+        <div class="summary-stat"><div class="summary-stat-value" style="color:var(--accent)">${assessCount}</div><div class="summary-stat-label">Assessments</div></div>
+        <div class="summary-stat"><div class="summary-stat-value" style="color:var(--red)">${conflictCount}</div><div class="summary-stat-label">Conflicts</div></div>
+        <div class="summary-stat"><div class="summary-stat-value" style="color:var(--orange)">${violationCount}</div><div class="summary-stat-label">Violations</div></div>
+      </div>
+      <div class="summary-nav">
+        <button class="summary-nav-btn" onclick="switchTab('visualizations')">&#128202; View Situation Awareness</button>
+        <button class="summary-nav-btn" onclick="switchTab('report')">&#128196; View Legal Brief</button>
+      </div>
+    </div>`;
+    document.getElementById('streamSummary').innerHTML = summaryHtml;
+    const totalSecs = totalMs / 1000;
+    const mins = Math.floor(totalSecs / 60);
+    const secs = (totalSecs % 60).toFixed(1);
+    document.getElementById('scenarioStatus').textContent = `Done - ${mins}m ${secs}s`;
+
+    const vizBadge = document.getElementById('vizBadge');
+    vizBadge.textContent = assessCount;
+    vizBadge.style.display = 'inline';
+    const reportBadge = document.getElementById('reportBadge');
+    reportBadge.textContent = (data.key_findings || []).length;
+    reportBadge.style.display = 'inline';
+
+    renderVisualizations(data);
+    renderReport(data);
+    saveToHistory(data);
+
+  } catch (err) {
+    clearInterval(stepInterval);
+    clearInterval(timerInterval);
+    const isTimeout = err.name === 'AbortError' || err.message.toLowerCase().includes('timeout');
+    const errLabel = isTimeout ? 'Request Timed Out' : 'Network Error';
+    document.getElementById('streamSummary').innerHTML = `<div class="stream-summary" style="border-color:var(--red)"><h3 style="color:var(--red)">&#9888; ${errLabel}</h3><p style="font-size:13px;color:var(--muted)">${escHtml(err.message)}</p><button class="retry-btn" onclick="retryScenario()">&#8635; Retry Analysis</button></div>`;
+    document.getElementById('scenarioStatus').textContent = 'Error';
+  } finally {
+    scenarioRunning = false;
+    document.getElementById('scenarioBtn').disabled = false;
+    _pendingSession = null;
+    // Ensure all spinners are stopped
+    document.querySelectorAll('.spinner').forEach(s => s.style.display = 'none');
+    document.querySelectorAll('.spinner-small').forEach(s => s.style.display = 'none');
+  }
+}
+
+// Retry last scenario
+function retryScenario() {
+  const input = document.getElementById('scenarioInput');
+  if (input.value.trim() && !scenarioRunning) {
+    _pendingSession = null;
+    runScenario();
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  VISUALIZATIONS TAB
+// ═══════════════════════════════════════════════════
+function renderVisualizations(data) {
+  const area = document.getElementById('vizArea');
+  const risk = data.risk || {};
+  const diag = data.diagnostics || {};
+  const assessments = data.assessments || [];
+  const sConflicts = data.structured_conflicts || [];
+  const gaps = data.policy_gaps || [];
+  const violations = data.violations_by_country || {};
+  const totalViolations = Object.values(violations).reduce((s, v) => s + v.length, 0);
+
+  // Count verdicts
+  const verdicts = { SATISFIED: 0, CONFLICT: 0, NOT_RELEVANT: 0, INSUFFICIENT_EVIDENCE: 0 };
+  assessments.forEach(a => { if (verdicts[a.verdict] !== undefined) verdicts[a.verdict]++; });
+  const totalAssess = assessments.length;
+
+  // Country stats
+  const byCountry = {};
+  assessments.forEach(a => {
+    if (!byCountry[a.country]) byCountry[a.country] = { sat: 0, con: 0, other: 0, total: 0 };
+    byCountry[a.country].total++;
+    if (a.verdict === 'SATISFIED') byCountry[a.country].sat++;
+    else if (a.verdict === 'CONFLICT') byCountry[a.country].con++;
+    else byCountry[a.country].other++;
+  });
+
+  // Confidence buckets for histogram
+  const confBuckets = [0,0,0,0,0,0,0,0,0,0]; // 0-10,10-20,...,90-100
+  assessments.forEach(a => {
+    const idx = Math.min(Math.floor((a.confidence || 0) * 10), 9);
+    confBuckets[idx]++;
+  });
+
+  let html = '<div class="viz-container">';
+
+  // ═══ ROW 0: Key Stats ═══
+  const riskScore = ((risk.overall_score || 0) * 100).toFixed(0);
+  const countries = diag.countries || [];
+  html += `<div class="viz-stats-row">
+    <div class="viz-stat" style="border-left:3px solid ${riskHex(risk.overall_score||0)}"><div class="viz-stat-value" style="color:${riskHex(risk.overall_score||0)}">${riskScore}%</div><div class="viz-stat-label">Risk Score</div><div class="viz-stat-sub">${(risk.overall||'n/a').toUpperCase()}</div></div>
+    <div class="viz-stat" style="border-left:3px solid var(--accent)"><div class="viz-stat-value" style="color:var(--accent)">${totalAssess}</div><div class="viz-stat-label">Assessments</div><div class="viz-stat-sub">${countries.length} countries</div></div>
+    <div class="viz-stat" style="border-left:3px solid var(--green)"><div class="viz-stat-value" style="color:var(--green)">${verdicts.SATISFIED}</div><div class="viz-stat-label">Compliant</div><div class="viz-stat-sub">${totalAssess ? ((verdicts.SATISFIED/totalAssess)*100).toFixed(0) : 0}% of total</div></div>
+    <div class="viz-stat" style="border-left:3px solid var(--red)"><div class="viz-stat-value" style="color:var(--red)">${verdicts.CONFLICT}</div><div class="viz-stat-label">Violations</div><div class="viz-stat-sub">${sConflicts.length} cross-country</div></div>
+    <div class="viz-stat" style="border-left:3px solid var(--orange)"><div class="viz-stat-value" style="color:var(--orange)">${totalViolations}</div><div class="viz-stat-label">Obj. Violations</div><div class="viz-stat-sub">${gaps.length} legal gaps</div></div>
+  </div>`;
+
+  // ═══ ROW 1: Risk Gauge + Verdict Donut + Confidence Histogram (3 cols) ═══
+  html += '<div class="viz-grid">';
+
+  // 1. Risk Gauge
+  html += `<div class="viz-card"><h3><span class="icon">&#127919;</span> Overall Risk Score <span class="card-badge" style="background:${riskHex(risk.overall_score||0)}20;color:${riskHex(risk.overall_score||0)}">${(risk.overall||'N/A').toUpperCase()}</span></h3><div class="gauge-wrap">${svgGauge(risk.overall_score || 0, risk.overall || 'low')}</div></div>`;
+
+  // 2. Verdict Donut
+  const donutData = [
+    { label: 'Compliant', value: verdicts.SATISFIED, color: '#3aaa6f' },
+    { label: 'Violation', value: verdicts.CONFLICT, color: '#d94444' },
+    { label: 'N/A', value: verdicts.NOT_RELEVANT, color: '#71717a' },
+    { label: 'Inconclusive', value: verdicts.INSUFFICIENT_EVIDENCE, color: '#d4a020' },
+  ];
+  html += `<div class="viz-card"><h3><span class="icon">&#128200;</span> Legal Compliance Distribution <span class="card-badge" style="background:var(--accent-glow);color:var(--accent)">${totalAssess} total</span></h3><div class="donut-wrap">${svgDonut(donutData, totalAssess)}<div class="donut-legend">`;
+  donutData.forEach(d => {
+    const pct = totalAssess ? ((d.value/totalAssess)*100).toFixed(0) : 0;
+    html += `<div class="legend-item"><span class="legend-dot" style="background:${d.color}"></span><span>${d.label}</span><span class="legend-pct">${pct}%</span><span class="legend-val">${d.value}</span></div>`;
+  });
+  html += '</div></div></div>';
+
+  // 3. Confidence Histogram
+  const maxBucket = Math.max(...confBuckets, 1);
+  const bucketLabels = ['0-10','10-20','20-30','30-40','40-50','50-60','60-70','70-80','80-90','90-100'];
+  const bucketColors = ['#d94444','#d94444','#d97844','#d97844','#d4a020','#d4a020','#3aaa6f','#3aaa6f','#4a8fe7','#4a8fe7'];
+  html += `<div class="viz-card"><h3><span class="icon">&#128202;</span> Confidence Distribution</h3>`;
+  html += '<div class="hist-container">';
+  confBuckets.forEach((count, i) => {
+    const h = maxBucket > 0 ? (count / maxBucket * 100) : 0;
+    html += `<div class="hist-bar-wrap"><div class="hist-bar-val">${count || ''}</div><div class="hist-bar-area"><div class="hist-bar" style="height:${Math.max(h,3)}%;background:${bucketColors[i]};opacity:${count>0?1:.25}"></div></div><div class="hist-label">${bucketLabels[i]}</div></div>`;
+  });
+  html += '</div></div>';
+  html += '</div>'; // end viz-grid 3col
+
+  // ═══ ROW 2: Country Bars (full width) ═══
+  const countryEntries = Object.entries(byCountry);
+  const maxCountryTotal = Math.max(...countryEntries.map(([,c]) => c.total), 1);
+  html += `<div class="viz-card"><h3><span class="icon">&#127963;</span> National Legal Posture Analysis <span class="card-badge" style="background:var(--accent-glow);color:var(--accent)">${countryEntries.length} countries</span></h3>`;
+  countryEntries.sort((a,b) => b[1].total - a[1].total).forEach(([country, stats]) => {
+    const satW = (stats.sat / maxCountryTotal * 100).toFixed(1);
+    const conW = (stats.con / maxCountryTotal * 100).toFixed(1);
+    const othW = (stats.other / maxCountryTotal * 100).toFixed(1);
+    html += `<div class="hbar-row"><span class="hbar-label">${escHtml(country)}</span><div class="hbar-track"><div class="hbar-seg" style="width:${satW}%;background:#3aaa6f"></div><div class="hbar-seg" style="width:${conW}%;background:#d94444"></div><div class="hbar-seg" style="width:${othW}%;background:#71717a"></div></div><span class="hbar-val">${stats.sat}/${stats.con}/${stats.other}</span></div>`;
+  });
+  html += `<div style="display:flex;gap:16px;margin-top:12px;font-size:11px;color:var(--muted)"><span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#3aaa6f"></span>Compliant</span><span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#d94444"></span>Violation</span><span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:3px;background:#71717a"></span>Other</span></div></div>`;
+
+  // ═══ ROW 3: Risk Radar + Tension Heatmap (2 cols) ═══
+  html += '<div class="viz-grid-2">';
+
+  // 4. Risk Dimensions Radar Chart
+  const dims = risk.dimensions || [];
+  if (dims.length) {
+    html += `<div class="viz-card"><h3><span class="icon">&#128737;</span> Risk Radar</h3><div class="radar-wrap">${svgRadar(dims)}</div></div>`;
+  } else {
+    html += `<div class="viz-card"><h3><span class="icon">&#128737;</span> Risk Dimensions</h3><div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No risk dimension data available</div></div>`;
+  }
+
+  // 5. Tension Heatmap
+  if (sConflicts.length && countryEntries.length > 1) {
+    const heatCountries = [...new Set(sConflicts.flatMap(c => [c.country_a, c.country_b]))];
+    const sevMap = {};
+    sConflicts.forEach(c => {
+      const key1 = `${c.country_a}|${c.country_b}`;
+      const key2 = `${c.country_b}|${c.country_a}`;
+      const val = c.severity === 'high' ? 3 : c.severity === 'medium' ? 2 : 1;
+      sevMap[key1] = Math.max(sevMap[key1]||0, val);
+      sevMap[key2] = Math.max(sevMap[key2]||0, val);
+    });
+    html += `<div class="viz-card"><h3><span class="icon">&#9876;&#65039;</span> Cross-Country Tension Matrix <span class="card-badge" style="background:rgba(217,68,68,.15);color:var(--red)">${sConflicts.length} tensions</span></h3>`;
+    html += '<div class="heatmap-wrap"><table class="heatmap"><tr><th></th>';
+    heatCountries.forEach(c => { html += `<th>${escHtml(c)}</th>`; });
+    html += '</tr>';
+    heatCountries.forEach(row => {
+      html += `<tr><td class="row-label">${escHtml(row)}</td>`;
+      heatCountries.forEach(col => {
+        if (row === col) {
+          html += '<td style="background:var(--surface2);border-radius:6px"><span class="cell-val" style="color:var(--dim)">—</span></td>';
+        } else {
+          const key = `${row}|${col}`;
+          const sev = sevMap[key] || 0;
+          const bg = sev === 3 ? 'rgba(217,68,68,.5)' : sev === 2 ? 'rgba(212,160,32,.4)' : sev === 1 ? 'rgba(74,143,231,.3)' : 'var(--surface2)';
+          const fg = sev === 3 ? '#fca5a5' : sev === 2 ? '#fde68a' : sev === 1 ? '#93c5fd' : 'var(--dim)';
+          const label = sev === 3 ? 'HIGH' : sev === 2 ? 'MED' : sev === 1 ? 'LOW' : '';
+          html += `<td style="background:${bg}"><span class="cell-val" style="color:${fg}">${label}</span></td>`;
+        }
+      });
+      html += '</tr>';
+    });
+    html += '</table></div>';
+    html += `<div style="display:flex;gap:14px;margin-top:10px;font-size:10px;color:var(--muted)"><span style="display:flex;align-items:center;gap:4px"><span style="width:14px;height:14px;border-radius:4px;background:rgba(217,68,68,.5)"></span>High</span><span style="display:flex;align-items:center;gap:4px"><span style="width:14px;height:14px;border-radius:4px;background:rgba(212,160,32,.4)"></span>Medium</span><span style="display:flex;align-items:center;gap:4px"><span style="width:14px;height:14px;border-radius:4px;background:rgba(74,143,231,.3)"></span>Low</span></div></div>`;
+  } else {
+    // Fallback: Risk Dimensions bars
+    html += `<div class="viz-card"><h3><span class="icon">&#9876;&#65039;</span> Tension Matrix</h3><div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No cross-country tensions detected</div></div>`;
+  }
+  html += '</div>'; // end viz-grid-2
+
+  // ═══ ROW 4: Risk Dimension Bars + Pipeline Timing (2 cols) ═══
+  html += '<div class="viz-grid-2">';
+
+  // 6a. Risk Dimensions (detailed bars)
+  if (dims.length) {
+    html += `<div class="viz-card"><h3><span class="icon">&#128200;</span> Risk Breakdown</h3>`;
+    dims.sort((a,b) => b.score - a.score).forEach(d => {
+      const pct = (d.score * 100).toFixed(0);
+      const capName = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+      html += `<div class="risk-dim"><span class="risk-dim-label">${escHtml(capName)}</span><div class="risk-dim-bar"><div class="risk-dim-fill" style="width:${pct}%;background:${riskHex(d.score)}"></div></div><span class="risk-dim-val">${pct}%</span></div>`;
+    });
+    html += '</div>';
+  } else {
+    html += `<div class="viz-card"><h3><span class="icon">&#128200;</span> Risk Breakdown</h3><div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No risk dimension data</div></div>`;
+  }
+
+  // 6b. Pipeline Timing
+  const stages = [
+    { label: 'Parse', ms: diag.parse_ms, color: '#4a8fe7' },
+    { label: 'Retrieve', ms: diag.retrieval_ms, color: '#4a9ec8' },
+    { label: 'Evaluate', ms: diag.evaluation_ms, color: '#7a6ac8' },
+    { label: 'Compose', ms: diag.composition_ms, color: '#3aaa6f' },
+    { label: 'Analysis', ms: diag.analysis_ms, color: '#d4a020' },
+  ].filter(s => s.ms > 0);
+  const totalStageMs = stages.reduce((s, st) => s + st.ms, 0) || 1;
+
+  html += `<div class="viz-card"><h3><span class="icon">&#9201;</span> Pipeline Timing <span class="card-badge" style="background:var(--accent-glow);color:var(--accent)">${diag.total_ms || '—'}ms</span></h3>`;
+  if (stages.length) {
+    html += '<div class="timing-bar">';
+    stages.forEach(s => {
+      html += `<div class="timing-seg" style="width:${Math.max((s.ms / totalStageMs) * 100, 6).toFixed(1)}%;background:${s.color}" title="${s.label}: ${s.ms}ms">${s.label} ${s.ms}ms</div>`;
+    });
+    html += '</div>';
+    html += '<div class="timing-legend">';
+    stages.forEach(s => {
+      const pct = ((s.ms / totalStageMs) * 100).toFixed(0);
+      html += `<div class="timing-legend-item"><span class="timing-legend-dot" style="background:${s.color}"></span>${s.label}: ${s.ms}ms (${pct}%)</div>`;
+    });
+    html += '</div>';
+  } else {
+    html += '<div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No timing data</div>';
+  }
+  html += '</div>';
+  html += '</div>'; // end viz-grid-2
+
+  // ═══ ROW 5: Agency Performance + Evidence Coverage + Stakeholder Map (3 cols) ═══
+  html += '<div class="viz-grid">';
+
+  // 7. Top Agencies by Assessment Count (vertical bar chart)
+  const agencyStats = {};
+  assessments.forEach(a => {
+    const ag = a.agency || 'Unknown';
+    if (!agencyStats[ag]) agencyStats[ag] = { sat: 0, con: 0, other: 0, total: 0 };
+    agencyStats[ag].total++;
+    if (a.verdict === 'SATISFIED') agencyStats[ag].sat++;
+    else if (a.verdict === 'CONFLICT') agencyStats[ag].con++;
+    else agencyStats[ag].other++;
+  });
+  const topAgencies = Object.entries(agencyStats).sort((a,b) => b[1].total - a[1].total).slice(0, 8);
+  const maxAgency = topAgencies.length ? Math.max(...topAgencies.map(([,s]) => s.total)) : 1;
+  html += `<div class="viz-card"><h3><span class="icon">&#127970;</span> Top Agencies <span class="card-badge" style="background:var(--accent-glow);color:var(--accent)">${Object.keys(agencyStats).length} total</span></h3>`;
+  if (topAgencies.length) {
+    html += '<div style="display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:8px">';
+    topAgencies.forEach(([name, s]) => {
+      const satH = (s.sat / maxAgency * 100).toFixed(0);
+      const conH = (s.con / maxAgency * 100).toFixed(0);
+      const othH = (s.other / maxAgency * 100).toFixed(0);
+      const shortName = name.length > 14 ? name.substring(0, 12) + '..' : name;
+      html += `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;height:100%">
+        <div style="font-family:var(--mono);font-size:9px;color:var(--muted);font-weight:600">${s.total}</div>
+        <div style="flex:1;width:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:1px">
+          ${s.other > 0 ? `<div style="height:${othH}%;background:#71717a;border-radius:3px 3px 0 0;min-height:2px"></div>` : ''}
+          ${s.con > 0 ? `<div style="height:${conH}%;background:#d94444;min-height:2px"></div>` : ''}
+          ${s.sat > 0 ? `<div style="height:${satH}%;background:#3aaa6f;border-radius:0 0 3px 3px;min-height:2px"></div>` : ''}
+        </div>
+        <div style="font-size:8px;color:var(--dim);text-align:center;line-height:1.1;max-width:100%;overflow:hidden;white-space:nowrap" title="${escHtml(name)}">${escHtml(shortName)}</div>
+      </div>`;
+    });
+    html += '</div>';
+    html += `<div style="display:flex;gap:12px;margin-top:10px;font-size:10px;color:var(--muted);justify-content:center"><span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:#3aaa6f"></span>Compliant</span><span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:#d94444"></span>Violation</span><span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:2px;background:#71717a"></span>Other</span></div>`;
+  } else {
+    html += '<div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No agency data</div>';
+  }
+  html += '</div>';
+
+  // 8. Evidence Coverage (ring + stats)
+  let withEvidence = 0, withoutEvidence = 0, highConf = 0, lowConf = 0;
+  assessments.forEach(a => {
+    if (a.evidence_quote && a.evidence_quote.length > 5) withEvidence++;
+    else withoutEvidence++;
+    if ((a.confidence || 0) >= 0.7) highConf++;
+    else lowConf++;
+  });
+  const evPct = totalAssess ? Math.round(withEvidence / totalAssess * 100) : 0;
+  const confPct = totalAssess ? Math.round(highConf / totalAssess * 100) : 0;
+  html += `<div class="viz-card"><h3><span class="icon">&#128270;</span> Source Reliability</h3>`;
+  html += `<div style="display:flex;gap:20px;align-items:center;justify-content:center">`;
+  // Evidence ring
+  html += `<div style="text-align:center">${svgRing(evPct, '#4a8fe7')}<div style="font-size:11px;color:var(--muted);margin-top:4px;font-weight:600">Evidence Coverage</div><div style="font-size:10px;color:var(--dim)">${withEvidence}/${totalAssess} have quotes</div></div>`;
+  // Confidence ring
+  html += `<div style="text-align:center">${svgRing(confPct, '#3aaa6f')}<div style="font-size:11px;color:var(--muted);margin-top:4px;font-weight:600">High Confidence</div><div style="font-size:10px;color:var(--dim)">${highConf}/${totalAssess} above 70%</div></div>`;
+  html += '</div></div>';
+
+  // 9. Stakeholder Relationships
+  const allies = data.stakeholders?.allies || [];
+  const opponents = data.stakeholders?.opponents || [];
+  const totalRels = allies.length + opponents.length;
+  html += `<div class="viz-card"><h3><span class="icon">&#129309;</span> Alliance / Opposition Map <span class="card-badge" style="background:${totalRels > 0 ? 'var(--accent-glow)' : 'var(--surface2)'};color:${totalRels > 0 ? 'var(--accent)' : 'var(--dim)'}">${totalRels} links</span></h3>`;
+  if (totalRels > 0) {
+    html += `${svgStakeholderGraph(allies, opponents)}`;
+    html += `<div style="display:flex;gap:14px;margin-top:8px;font-size:10px;color:var(--muted);justify-content:center"><span style="display:flex;align-items:center;gap:4px"><span style="width:16px;height:3px;background:#3aaa6f;border-radius:2px"></span>Alliance</span><span style="display:flex;align-items:center;gap:4px"><span style="width:16px;height:3px;background:#d94444;border-radius:2px"></span>Opposition</span></div>`;
+  } else {
+    html += '<div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No stakeholder relationships detected</div>';
+  }
+  html += '</div>';
+
+  html += '</div>'; // end viz-grid 3col row5
+
+  // ═══ ROW 6: Domain Distribution + Verdict-by-Country Heatmap (2 cols) ═══
+  html += '<div class="viz-grid-2">';
+
+  // 10. Action Domain Distribution (horizontal bars from parsed_actions)
+  const actions = data.parsed_actions || [];
+  const domainCounts = {};
+  actions.forEach(a => {
+    const d = (a.domain || 'Unknown').trim();
+    domainCounts[d] = (domainCounts[d] || 0) + 1;
+  });
+  const domainEntries = Object.entries(domainCounts).sort((a,b) => b[1] - a[1]);
+  const maxDomain = domainEntries.length ? Math.max(...domainEntries.map(([,v]) => v)) : 1;
+  const domainColors = ['#4a8fe7','#4a9ec8','#7a6ac8','#3aaa6f','#d4a020','#d97844','#c84a8a','#d94444'];
+  html += `<div class="viz-card"><h3><span class="icon">&#127760;</span> Operational Domain Distribution <span class="card-badge" style="background:var(--accent-glow);color:var(--accent)">${actions.length} actions</span></h3>`;
+  if (domainEntries.length) {
+    domainEntries.forEach(([domain, count], i) => {
+      const w = (count / maxDomain * 100).toFixed(0);
+      const c = domainColors[i % domainColors.length];
+      const capDomain = domain.charAt(0).toUpperCase() + domain.slice(1);
+      html += `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><span style="width:90px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(capDomain)}">${escHtml(capDomain)}</span><div style="flex:1;height:18px;background:var(--bg);border-radius:4px;overflow:hidden;border:1px solid var(--border)"><div style="height:100%;width:${w}%;background:${c};border-radius:4px;transition:width .6s ease"></div></div><span style="font-family:var(--mono);font-size:11px;color:var(--muted);width:28px;text-align:right;font-weight:600">${count}</span></div>`;
+    });
+  } else {
+    html += '<div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No parsed actions available</div>';
+  }
+  html += '</div>';
+
+  // 11. Verdict-by-Country Heatmap
+  const countryNames = Object.keys(byCountry);
+  const verdictTypes = ['SATISFIED','CONFLICT','NOT_RELEVANT','INSUFFICIENT_EVIDENCE'];
+  const verdictLabels = {'SATISFIED':'Compliant','CONFLICT':'Violation','NOT_RELEVANT':'N/A','INSUFFICIENT_EVIDENCE':'Inconclusive'};
+  const verdictColors = {'SATISFIED':'#3aaa6f','CONFLICT':'#d94444','NOT_RELEVANT':'#71717a','INSUFFICIENT_EVIDENCE':'#d4a020'};
+  html += `<div class="viz-card"><h3><span class="icon">&#128202;</span> Compliance-by-Country Matrix</h3>`;
+  if (countryNames.length) {
+    // Build count matrix
+    const matrix = {};
+    assessments.forEach(a => {
+      const key = `${a.country}|${a.verdict}`;
+      matrix[key] = (matrix[key] || 0) + 1;
+    });
+    const maxCell = Math.max(...Object.values(matrix), 1);
+    html += '<div class="heatmap-wrap"><table class="heatmap"><tr><th></th>';
+    verdictTypes.forEach(v => { html += `<th style="color:${verdictColors[v]}">${verdictLabels[v]}</th>`; });
+    html += '</tr>';
+    countryNames.forEach(country => {
+      html += `<tr><td class="row-label">${escHtml(country)}</td>`;
+      verdictTypes.forEach(v => {
+        const count = matrix[`${country}|${v}`] || 0;
+        const intensity = count > 0 ? Math.max(0.15, count / maxCell * 0.7) : 0;
+        const bg = count > 0 ? verdictColors[v].replace(')', `,${intensity})`.replace('rgb','rgba')).replace('#','') : 'transparent';
+        const bgStyle = count > 0 ? `background:${verdictColors[v]}; opacity:${(0.15 + intensity * 0.85).toFixed(2)}` : 'background:var(--surface2)';
+        html += `<td style="position:relative"><div style="position:absolute;inset:0;border-radius:6px;${count > 0 ? 'background:'+verdictColors[v]+';opacity:'+(0.1 + (count/maxCell)*0.5).toFixed(2) : 'background:var(--surface2)'}"></div><span class="cell-val" style="color:${count > 0 ? '#fff' : 'var(--dim)'}">${count || '—'}</span></td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</table></div>';
+  } else {
+    html += '<div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No country data</div>';
+  }
+  html += '</div>';
+  html += '</div>'; // end viz-grid-2 row6
+
+  // ═══ ROW 7: Citation Source Breakdown + Violation Treemap (2 cols) ═══
+  html += '<div class="viz-grid-2">';
+
+  // 12. Citation Source Breakdown (curated vs web, tier pie)
+  const citations = data.citation_details || [];
+  let curatedCount = 0, webCount = 0;
+  const tierCounts = {};
+  citations.forEach(c => {
+    if (c.source_id && c.source_id.startsWith('W')) webCount++;
+    else curatedCount++;
+    const tier = (c.tier || 'unknown').toLowerCase();
+    tierCounts[tier] = (tierCounts[tier] || 0) + 1;
+  });
+  html += `<div class="viz-card"><h3><span class="icon">&#128218;</span> Intelligence Source Breakdown <span class="card-badge" style="background:var(--accent-glow);color:var(--accent)">${citations.length} sources</span></h3>`;
+  if (citations.length) {
+    // Curated vs Web split bar
+    const curPct = (curatedCount / citations.length * 100).toFixed(0);
+    const webPct = (webCount / citations.length * 100).toFixed(0);
+    html += `<div style="margin-bottom:14px"><div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600">Curated vs Web Sources</div>`;
+    html += `<div style="display:flex;height:28px;border-radius:6px;overflow:hidden;border:1px solid var(--border)">`;
+    if (curatedCount > 0) html += `<div style="width:${curPct}%;background:#3aaa6f;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;min-width:30px">Curated ${curatedCount}</div>`;
+    if (webCount > 0) html += `<div style="width:${webPct}%;background:#7a6ac8;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;min-width:30px">Web ${webCount}</div>`;
+    html += '</div></div>';
+    // Tier breakdown
+    const tierEntries = Object.entries(tierCounts).sort((a,b) => b[1] - a[1]);
+    const tierColors = {'curated':'#3aaa6f','web':'#7a6ac8','official':'#4a8fe7','academic':'#4a9ec8','news':'#d4a020','unknown':'#71717a'};
+    html += `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;font-weight:600">By Tier</div>`;
+    tierEntries.forEach(([tier, count]) => {
+      const w = (count / citations.length * 100).toFixed(0);
+      const tc = tierColors[tier] || '#71717a';
+      html += `<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="width:60px;text-align:right;font-size:11px;color:var(--muted);font-weight:500;text-transform:capitalize;flex-shrink:0">${tier}</span><div style="flex:1;height:14px;background:var(--bg);border-radius:3px;overflow:hidden;border:1px solid var(--border)"><div style="height:100%;width:${w}%;background:${tc};border-radius:3px"></div></div><span style="font-family:var(--mono);font-size:10px;color:var(--muted);width:40px;text-align:right">${count} (${w}%)</span></div>`;
+    });
+  } else {
+    html += '<div style="color:var(--dim);font-size:13px;padding:20px;text-align:center">No citation data</div>';
+  }
+  html += '</div>';
+
+  // 13. Violations by Country (treemap-style blocks)
+  const violCountries = Object.entries(violations).filter(([,v]) => v.length > 0);
+  html += `<div class="viz-card"><h3><span class="icon">&#9888;&#65039;</span> Legal Violations by Country <span class="card-badge" style="background:rgba(217,68,68,.15);color:var(--red)">${totalViolations} total</span></h3>`;
+  if (violCountries.length) {
+    // Build treemap-like blocks proportional to violation count
+    html += '<div style="display:flex;flex-wrap:wrap;gap:4px;min-height:120px">';
+    const violColors = ['#d94444','#d97844','#d4a020','#c84a8a','#7a6ac8','#4a8fe7'];
+    violCountries.sort((a,b) => b[1].length - a[1].length).forEach(([country, viols], i) => {
+      const pct = Math.max((viols.length / totalViolations * 100), 15).toFixed(0);
+      const c = violColors[i % violColors.length];
+      // Each violation as a small block inside
+      html += `<div style="flex:${viols.length};min-width:80px;background:${c}15;border:1px solid ${c}40;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px">`;
+      html += `<div style="font-size:12px;font-weight:700;color:${c}">${escHtml(country)}</div>`;
+      html += `<div style="font-size:24px;font-weight:800;font-family:var(--mono);color:${c}">${viols.length}</div>`;
+      // Show agencies involved
+      const agencies = [...new Set(viols.map(v => v.agency))].slice(0, 3);
+      agencies.forEach(ag => {
+        html += `<div style="font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(ag)}">${escHtml(ag)}</div>`;
+      });
+      if (viols.length > agencies.length) {
+        html += `<div style="font-size:9px;color:var(--dim)">+${viols.length - agencies.length} more</div>`;
+      }
+      html += '</div>';
+    });
+    html += '</div>';
+  } else {
+    html += `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;gap:8px"><div style="font-size:32px">&#9989;</div><div style="font-size:13px;color:var(--green);font-weight:600">No Violations Detected</div><div style="font-size:11px;color:var(--dim)">All objectives are within compliance</div></div>`;
+  }
+  html += '</div>';
+  html += '</div>'; // end viz-grid-2 row7
+
+  html += '</div>'; // end viz-container
+  area.innerHTML = html;
+}
+
+// ─── SVG: Risk Gauge ───
+function svgGauge(score, level) {
+  const pct = Math.min(score * 100, 100);
+  const cx = 120, cy = 100, r = 80, thick = 16;
+  const semiPath = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
+  const halfCirc = Math.PI * r;
+
+  // 4 vivid color zones with glow
+  const zDefs = [
+    { p0: 0,  p1: 25,  fill: '#3aaa6f', glow: 'rgba(58,170,111,.25)',  label: 'Low' },
+    { p0: 25, p1: 50,  fill: '#d4a020', glow: 'rgba(212,160,32,.25)',  label: 'Medium' },
+    { p0: 50, p1: 75,  fill: '#d97844', glow: 'rgba(217,120,68,.25)', label: 'High' },
+    { p0: 75, p1: 100, fill: '#d94444', glow: 'rgba(217,68,68,.25)',  label: 'Critical' },
+  ];
+
+  // Outer glow ring (wider, translucent)
+  let glow = '';
+  zDefs.forEach(z => {
+    const d = halfCirc * (z.p1 - z.p0) / 100;
+    const off = halfCirc * z.p0 / 100;
+    glow += `<path d="${semiPath}" fill="none" stroke="${z.glow}" stroke-width="${thick + 14}" stroke-linecap="butt" stroke-dasharray="${d} ${halfCirc}" stroke-dashoffset="-${off}"/>`;
+  });
+
+  // Solid color band
+  let band = '';
+  zDefs.forEach(z => {
+    const d = halfCirc * (z.p1 - z.p0) / 100;
+    const off = halfCirc * z.p0 / 100;
+    band += `<path d="${semiPath}" fill="none" stroke="${z.fill}" stroke-width="${thick}" stroke-linecap="butt" stroke-dasharray="${d - 2} ${halfCirc - d + 2}" stroke-dashoffset="-${off}"/>`;
+  });
+
+  // Zone labels around outside
+  let labels = '';
+  zDefs.forEach(z => {
+    const midPct = (z.p0 + z.p1) / 2;
+    const a = Math.PI * (1 - midPct / 100);
+    const lx = cx + (r + 26) * Math.cos(a);
+    const ly = cy - (r + 26) * Math.sin(a);
+    const anchor = midPct < 30 ? 'end' : midPct > 70 ? 'start' : 'middle';
+    labels += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="${anchor}" font-size="8" font-weight="600" fill="${z.fill}" opacity="0.7">${z.label}</text>`;
+  });
+
+  // Tick marks at zone boundaries
+  let ticks = '';
+  [0, 25, 50, 75, 100].forEach(p => {
+    const a = Math.PI * (1 - p / 100);
+    const ox = cx + (r + 10) * Math.cos(a), oy = cy - (r + 10) * Math.sin(a);
+    const ix = cx + (r - 2) * Math.cos(a), iy = cy - (r - 2) * Math.sin(a);
+    ticks += `<line x1="${ox.toFixed(1)}" y1="${oy.toFixed(1)}" x2="${ix.toFixed(1)}" y2="${iy.toFixed(1)}" stroke="rgba(255,255,255,.25)" stroke-width="2" stroke-linecap="round"/>`;
+  });
+
+  // Determine active color based on where pct falls
+  const activeColor = pct <= 25 ? '#3aaa6f' : pct <= 50 ? '#d4a020' : pct <= 75 ? '#d97844' : '#d94444';
+
+  // Needle
+  const needleAngle = Math.PI * (1 - pct / 100);
+  const needleLen = r - 14;
+  const nx = cx + needleLen * Math.cos(needleAngle);
+  const ny = cy - needleLen * Math.sin(needleAngle);
+  // Needle triangle (wider base for visibility)
+  const baseL = 6;
+  const perpAngle = needleAngle + Math.PI / 2;
+  const bx1 = cx + baseL * Math.cos(perpAngle), by1 = cy - baseL * Math.sin(perpAngle);
+  const bx2 = cx - baseL * Math.cos(perpAngle), by2 = cy + baseL * Math.sin(perpAngle);
+
+  // Bottom legend with colored text
+  const legendY = cy + 60;
+  const legendItems = [
+    { x: cx - 72, label: 'Low',      color: '#3aaa6f' },
+    { x: cx - 24, label: 'Medium',   color: '#d4a020' },
+    { x: cx + 24, label: 'High',     color: '#d97844' },
+    { x: cx + 72, label: 'Critical', color: '#d94444' },
+  ];
+  let legend = '';
+  legendItems.forEach(l => {
+    legend += `<text x="${l.x}" y="${legendY}" text-anchor="middle" font-size="9" font-weight="700" fill="${l.color}" letter-spacing="0.5">${l.label}</text>`;
+  });
+
+  return `<svg viewBox="0 0 240 170" width="280">
+    <defs>
+      <filter id="needleShadow" x="-50%" y="-50%" width="200%" height="200%">
+        <feDropShadow dx="0" dy="1" stdDeviation="3" flood-color="${activeColor}" flood-opacity="0.5"/>
+      </filter>
+      <filter id="glowFilter" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="4" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    ${glow}
+    ${band}
+    ${ticks}
+    ${labels}
+    <polygon points="${nx.toFixed(1)},${ny.toFixed(1)} ${bx1.toFixed(1)},${by1.toFixed(1)} ${bx2.toFixed(1)},${by2.toFixed(1)}" fill="${activeColor}" filter="url(#needleShadow)"/>
+    <circle cx="${cx}" cy="${cy}" r="10" fill="${activeColor}" filter="url(#glowFilter)"/>
+    <circle cx="${cx}" cy="${cy}" r="6" fill="var(--surface)"/>
+    <circle cx="${cx}" cy="${cy}" r="3" fill="${activeColor}"/>
+    <text x="${cx}" y="${cy + 36}" text-anchor="middle" font-size="28" font-weight="800" fill="${activeColor}" font-family="var(--mono)">${pct.toFixed(0)}%</text>
+    <text x="${cx}" y="${cy + 50}" text-anchor="middle" font-size="10" font-weight="700" fill="${activeColor}" letter-spacing="2" opacity="0.8">${level.toUpperCase()}</text>
+    ${legend}
+  </svg>`;
+}
+
+// ─── SVG: Donut Chart ───
+function svgDonut(data, total) {
+  if (total === 0) return '<div style="color:var(--dim);font-size:13px">No data</div>';
+  const r = 60, ir = 38, cx = 75, cy = 75;
+  let cumAngle = -Math.PI / 2;
+  let paths = '';
+  const nonZero = data.filter(d => d.value > 0);
+  data.forEach(d => {
+    if (d.value === 0) return;
+    const angle = (d.value / total) * 2 * Math.PI;
+    const gap = nonZero.length > 1 ? 0.03 : 0;
+    const a1 = cumAngle + gap;
+    const a2 = cumAngle + angle - gap;
+    cumAngle += angle;
+    if (nonZero.length === 1) {
+      paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="${r-ir}"/>`;
+    } else {
+      const ox1 = cx + r * Math.cos(a1), oy1 = cy + r * Math.sin(a1);
+      const ox2 = cx + r * Math.cos(a2), oy2 = cy + r * Math.sin(a2);
+      const ix1 = cx + ir * Math.cos(a2), iy1 = cy + ir * Math.sin(a2);
+      const ix2 = cx + ir * Math.cos(a1), iy2 = cy + ir * Math.sin(a1);
+      const lg = angle - 2*gap > Math.PI ? 1 : 0;
+      paths += `<path d="M ${ox1.toFixed(2)} ${oy1.toFixed(2)} A ${r} ${r} 0 ${lg} 1 ${ox2.toFixed(2)} ${oy2.toFixed(2)} L ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${ir} ${ir} 0 ${lg} 0 ${ix2.toFixed(2)} ${iy2.toFixed(2)} Z" fill="${d.color}"/>`;
+    }
+  });
+  return `<svg viewBox="0 0 150 150" width="150">${paths}<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="18" font-weight="800" fill="var(--text)" font-family="var(--mono)">${total}</text></svg>`;
+}
+
+// ─── SVG: Radar / Spider Chart ───
+function svgRadar(dimensions) {
+  const n = dimensions.length;
+  if (n < 3) return '';
+  const cx = 170, cy = 170, maxR = 100;
+  const levels = 4;
+  let svg = `<svg viewBox="0 0 340 340" width="320">`;
+  // Grid circles and axes
+  for (let lev = 1; lev <= levels; lev++) {
+    const lr = (maxR / levels) * lev;
+    let polyPoints = [];
+    for (let i = 0; i < n; i++) {
+      const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+      polyPoints.push(`${(cx + lr * Math.cos(angle)).toFixed(1)},${(cy + lr * Math.sin(angle)).toFixed(1)}`);
+    }
+    svg += `<polygon points="${polyPoints.join(' ')}" fill="none" stroke="var(--border)" stroke-width="1"/>`;
+  }
+  // Axis lines
+  for (let i = 0; i < n; i++) {
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+    const ex = cx + maxR * Math.cos(angle);
+    const ey = cy + maxR * Math.sin(angle);
+    svg += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="var(--border)" stroke-width="1"/>`;
+  }
+  // Data polygon
+  let dataPoints = [];
+  dimensions.forEach((d, i) => {
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+    const dr = maxR * Math.min(d.score, 1);
+    dataPoints.push(`${(cx + dr * Math.cos(angle)).toFixed(1)},${(cy + dr * Math.sin(angle)).toFixed(1)}`);
+  });
+  svg += `<polygon points="${dataPoints.join(' ')}" fill="rgba(74,143,231,.15)" stroke="#4a8fe7" stroke-width="2"/>`;
+  // Data dots + labels
+  dimensions.forEach((d, i) => {
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+    const dr = maxR * Math.min(d.score, 1);
+    const dx = cx + dr * Math.cos(angle);
+    const dy = cy + dr * Math.sin(angle);
+    const color = riskHex(d.score);
+    svg += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4" fill="${color}" stroke="var(--surface)" stroke-width="2"/>`;
+    const lx = cx + (maxR + 18) * Math.cos(angle);
+    const ly = cy + (maxR + 18) * Math.sin(angle);
+    const anchor = Math.abs(Math.cos(angle)) < 0.3 ? 'middle' : Math.cos(angle) > 0 ? 'start' : 'end';
+    const capLabel = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+    svg += `<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="600" fill="var(--muted)">${escHtml(capLabel)}</text>`;
+    svg += `<text x="${lx.toFixed(1)}" y="${(ly+15).toFixed(1)}" text-anchor="${anchor}" font-size="10" font-weight="700" fill="${color}" font-family="var(--mono)">${(d.score*100).toFixed(0)}%</text>`;
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+// ─── SVG: Progress Ring ───
+function svgRing(pct, color) {
+  const r = 40, cx = 50, cy = 50, thick = 8;
+  const circ = 2 * Math.PI * r;
+  const dash = circ * pct / 100;
+  const gap = circ - dash;
+  return `<svg viewBox="0 0 100 100" width="100">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border)" stroke-width="${thick}"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="${thick}" stroke-dasharray="${dash.toFixed(1)} ${gap.toFixed(1)}" stroke-dashoffset="${(circ * 0.25).toFixed(1)}" stroke-linecap="round" style="transition:stroke-dasharray .8s ease"/>
+    <text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="18" font-weight="800" fill="${color}" font-family="var(--mono)">${pct}%</text>
+  </svg>`;
+}
+
+// ─── SVG: Stakeholder Relationship Graph ───
+function svgStakeholderGraph(allies, opponents) {
+  // Collect unique countries
+  const countrySet = new Set();
+  allies.forEach(a => { countrySet.add(a.country_a); countrySet.add(a.country_b); });
+  opponents.forEach(a => { countrySet.add(a.country_a); countrySet.add(a.country_b); });
+  const countries = [...countrySet];
+  if (countries.length === 0) return '';
+  const n = countries.length;
+  const cx = 140, cy = 100, r = 70;
+  let svg = `<svg viewBox="0 0 280 200" width="100%" style="max-width:320px;margin:0 auto;display:block">`;
+  // Position countries in a circle
+  const pos = {};
+  countries.forEach((c, i) => {
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2;
+    pos[c] = { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  });
+  // Draw edges
+  allies.forEach(a => {
+    const p1 = pos[a.country_a], p2 = pos[a.country_b];
+    if (p1 && p2) svg += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#3aaa6f" stroke-width="2" stroke-opacity="0.6"/>`;
+  });
+  opponents.forEach(a => {
+    const p1 = pos[a.country_a], p2 = pos[a.country_b];
+    if (p1 && p2) svg += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="#d94444" stroke-width="2" stroke-opacity="0.6" stroke-dasharray="6 3"/>`;
+  });
+  // Draw nodes
+  countries.forEach(c => {
+    const p = pos[c];
+    const isAlly = allies.some(a => a.country_a === c || a.country_b === c);
+    const isOpp = opponents.some(a => a.country_a === c || a.country_b === c);
+    const nodeColor = isOpp && !isAlly ? '#d94444' : isAlly ? '#3aaa6f' : 'var(--accent)';
+    svg += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="18" fill="${nodeColor}20" stroke="${nodeColor}" stroke-width="2"/>`;
+    svg += `<text x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="var(--text)">${escHtml(c)}</text>`;
+  });
+  svg += '</svg>';
+  return svg;
+}
+
+// ═══════════════════════════════════════════════════
+//  REPORT TAB
+// ═══════════════════════════════════════════════════
+function renderReport(data) {
+  window._reportData = data;
+  const area = document.getElementById('reportArea');
+  // Build citation title lookup for tooltips
+  const _citeTitle = {};
+  (data.citation_details || []).forEach(c => { _citeTitle[c.source_id] = c.title || ''; });
+  // Helper to convert inline [Cxxxxxx] refs to styled cite-tags with tooltips
+  function linkCites(html) {
+    return html.replace(/\[([A-Za-z0-9_:-]+(?:\s*,\s*[A-Za-z0-9_:-]+)*)\]/g, (m, ids) => {
+      const parts = ids.split(/\s*,\s*/);
+      if (parts.every(id => _citeTitle[id] !== undefined)) {
+        return parts.map(id => {
+          const title = _citeTitle[id];
+          return `<span class="cite-tag" style="font-size:10px;cursor:help" title="${escHtml(title || id)}">${escHtml(id)}</span>`;
+        }).join(' ');
+      }
+      return m;
+    });
+  }
+  const reportDate = new Date().toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });
+  let html = '<div class="report-container">';
+  html += `<div class="report-banner">JAG DECISION SUPPORT BRIEF &mdash; ARCTIC LEGAL INTELLIGENCE SYSTEM<br/><span style="font-size:10px;font-weight:500;color:var(--muted);letter-spacing:.5px">${reportDate} &bull; ${(data.diagnostics?.countries || []).length} Nations Assessed &bull; ${(data.assessments || []).length} Obligations Evaluated</span><br/><button class="copy-full-btn" onclick="copyFullBrief(this)">COPY FULL BRIEF</button></div>`;
+
+  // BLUF — Bottom Line Up Front (commander reads only this)
+  if (data.bluf) {
+    html += `<div class="report-card" style="border-left:3px solid var(--red);background:rgba(239,68,68,.04)"><h3 style="display:flex;align-items:center">BOTTOM LINE UP FRONT<button class="copy-btn" onclick="event.stopPropagation();copySection('bluf',this)">Copy</button></h3><div style="font-size:13px;font-weight:600;line-height:1.7;color:var(--text);letter-spacing:.2px">${linkCites(escHtml(data.bluf))}</div></div>`;
+  }
+
+  // Executive Summary — format SITUATION / APPLICABLE LAW / LEGAL ANALYSIS / RISK ASSESSMENT as separate paragraphs
+  if (data.executive_summary) {
+    let sumText = escHtml(data.executive_summary);
+    // Insert paragraph breaks before section headers if present
+    sumText = sumText.replace(/(SITUATION:|APPLICABLE LAW:|LEGAL ANALYSIS:|RISK ASSESSMENT:)/g, '</p><p style="margin-top:12px"><strong style="color:var(--accent);font-size:11px;letter-spacing:1px">$1</strong><br/>');
+    // Remove leading </p> if summary starts with a section header
+    if (sumText.startsWith('</p>')) sumText = sumText.substring(4);
+    // Wrap in paragraph if not already
+    if (!sumText.startsWith('<p')) sumText = '<p>' + sumText;
+    if (!sumText.endsWith('</p>')) sumText += '</p>';
+    html += `<div class="report-card" style="border-left:3px solid var(--accent)"><h3 style="display:flex;align-items:center">EXECUTIVE SUMMARY<button class="copy-btn" onclick="event.stopPropagation();copySection('executive_summary',this)">Copy</button></h3><div class="report-text">${linkCites(sumText)}</div></div>`;
+  }
+
+  // Key Findings
+  if (data.key_findings && data.key_findings.length) {
+    html += `<div class="report-card"><h3 style="display:flex;align-items:center">KEY LEGAL FINDINGS<button class="copy-btn" onclick="event.stopPropagation();copySection('key_findings',this)">Copy</button></h3>`;
+    data.key_findings.forEach((f, i) => {
+      html += `<div class="finding-item"><span class="finding-num">${i + 1}.</span><span>${linkCites(escHtml(f))}</span></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Authorities & Constraints
+  const authorities = data.authorities_and_constraints || [];
+  if (authorities.length) {
+    html += `<div class="report-card" style="border-left:3px solid var(--blue)"><h3 style="display:flex;align-items:center">APPLICABLE AUTHORITIES &amp; CONSTRAINTS<button class="copy-btn" onclick="event.stopPropagation();copySection('authorities',this)">Copy</button></h3>`;
+    authorities.forEach(a => {
+      const statusColors = { established: 'var(--green)', contested: 'var(--yellow)', emerging: 'var(--cyan)' };
+      const sColor = statusColors[a.status] || 'var(--muted)';
+      const statusLabel = (a.status || 'unknown').toUpperCase();
+      html += `<div style="padding:12px 0;border-bottom:1px solid rgba(39,39,42,.2)"><div style="display:flex;align-items:center;gap:10px"><span style="font-size:13px;font-weight:700;color:var(--blue);letter-spacing:.3px">${escHtml(a.authority)}</span><span style="font-size:9px;padding:2px 7px;border-radius:8px;font-weight:700;letter-spacing:.5px;color:${sColor};border:1px solid ${sColor};opacity:.85">${statusLabel}</span></div><div style="font-size:12px;color:var(--text);line-height:1.7;margin-top:6px"><strong style="color:var(--muted);font-size:10px;letter-spacing:.5px">APPLIES BECAUSE:</strong> ${linkCites(escHtml(a.applies_because))}</div><div style="font-size:12px;color:var(--orange);line-height:1.7;margin-top:6px"><strong style="color:var(--muted);font-size:10px;letter-spacing:.5px">OPERATIONAL CONSTRAINT:</strong> ${linkCites(escHtml(a.constraint))}</div></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Recommended Actions (COAs)
+  const coas = data.recommended_actions || [];
+  if (coas.length) {
+    const riskColors = { low: 'var(--green)', medium: 'var(--yellow)', high: 'var(--red)' };
+    html += `<div class="report-card" style="border-left:3px solid var(--green)"><h3 style="display:flex;align-items:center">RECOMMENDED COURSES OF ACTION<button class="copy-btn" onclick="event.stopPropagation();copySection('coas',this)">Copy</button></h3>`;
+    coas.forEach((c, i) => {
+      const rColor = riskColors[c.risk_level] || 'var(--muted)';
+      html += `<div style="padding:12px 0;border-bottom:1px solid rgba(39,39,42,.2);display:flex;gap:12px;align-items:flex-start"><div style="flex-shrink:0;width:32px;height:32px;border-radius:50%;background:${rColor};color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">${i + 1}</div><div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--text);line-height:1.6">${linkCites(escHtml(c.action))}</div><div style="font-size:11px;color:var(--muted);margin-top:6px"><strong>Legal Basis:</strong> ${linkCites(escHtml(c.legal_basis))}</div>${c.considerations ? `<div style="font-size:11px;color:var(--dim);margin-top:6px;padding:6px 10px;background:rgba(255,255,255,.03);border-radius:4px;border-left:2px solid ${rColor};line-height:1.6"><strong style="color:var(--muted);font-size:10px;letter-spacing:.3px">CONSIDERATIONS:</strong> ${linkCites(escHtml(c.considerations))}</div>` : ''}<div style="margin-top:6px"><span style="display:inline-block;font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700;letter-spacing:.5px;color:#fff;background:${rColor}">${(c.risk_level || '').toUpperCase()} RISK</span></div></div></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Legal Caveats
+  const caveats = data.legal_caveats || [];
+  if (caveats.length) {
+    html += `<div class="report-card" style="border-left:3px solid var(--yellow)"><h3 style="display:flex;align-items:center">LEGAL CAVEATS &amp; UNRESOLVED THRESHOLDS</h3>`;
+    caveats.forEach(c => {
+      html += `<div style="padding:6px 0 6px 12px;font-size:12px;border-left:2px solid var(--yellow);margin:4px 0;color:var(--text);line-height:1.6">${escHtml(c)}</div>`;
+    });
+    html += '</div>';
+  }
+
+  // Risk Assessment
+  const risk = data.risk || {};
+  if (risk.overall) {
+    html += `<div class="report-card"><h3 style="display:flex;align-items:center">OPERATIONAL RISK ASSESSMENT <span class="risk-badge ${risk.overall}">${risk.overall} (${((risk.overall_score || 0) * 100).toFixed(0)}%)</span><button class="copy-btn" onclick="event.stopPropagation();copySection('risk',this)">Copy</button></h3>`;
+    if (risk.calibration_note) {
+      html += `<p style="font-size:12px;color:var(--dim);margin-bottom:10px">${escHtml(risk.calibration_note)}</p>`;
+    }
+    (risk.dimensions || []).forEach(d => {
+      const capName = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+      html += `<div class="risk-dim"><span class="risk-dim-label">${escHtml(capName)}</span><div class="risk-dim-bar"><div class="risk-dim-fill" style="width:${(d.score * 100).toFixed(0)}%;background:${riskHex(d.score)}"></div></div><span class="risk-dim-val">${(d.score * 100).toFixed(0)}%</span></div>`;
+    });
+    const diag = data.diagnostics || {};
+    html += `<p style="font-size:10px;color:var(--dim);margin-top:10px;letter-spacing:.3px">METHODOLOGY: Composite score derived from ${diag.assessments_relevant || '—'}/${diag.assessments_total || '—'} relevant assessments, ${diag.violations_count || 0} violations, ${diag.conflicts_count || 0} inter-state tensions, weighted by confidence. ${(risk.dimensions || []).length} dimensions evaluated. Evidence base: ${diag.evidence_chunks || '—'} chunks from ${(diag.countries || []).length} nations.</p>`;
+    html += '</div>';
+  }
+
+  // If/Then Decision Matrix
+  const matrix = data.decision_matrix || [];
+  if (matrix.length) {
+    html += `<div class="report-card" style="border-left:3px solid var(--accent)"><h3 style="display:flex;align-items:center">CONDITIONAL DECISION MATRIX</h3>`;
+    html += `<table class="assess-table"><tr><th>If (Condition)</th><th>Legal Regime</th><th>Action Required</th><th>Risk if Violated</th></tr>`;
+    matrix.forEach(row => {
+      html += `<tr><td style="font-weight:600">${escHtml(row.condition)}</td><td>${escHtml(row.legal_regime)}</td><td>${escHtml(row.action_required)}</td><td style="color:var(--red)">${escHtml(row.risk_if_violated)}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  // Parsed Actions
+  if (data.parsed_actions && data.parsed_actions.length) {
+    html += `<div class="report-card"><h3 style="display:flex;align-items:center">OPERATIONAL ACTIONS<button class="copy-btn" onclick="event.stopPropagation();copySection('actions',this)">Copy</button></h3><table class="assess-table"><tr><th>Actor</th><th>Action</th><th>Domain</th><th>Location</th></tr>`;
+    data.parsed_actions.forEach(a => {
+      const capAction = a.action ? a.action.charAt(0).toUpperCase() + a.action.slice(1) : '';
+      const capDomain = a.domain ? a.domain.charAt(0).toUpperCase() + a.domain.slice(1) : '';
+      html += `<tr><td><strong>${escHtml(a.actor)}</strong></td><td>${escHtml(capAction)}</td><td>${escHtml(capDomain)}</td><td>${escHtml(a.location)}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  // Country Assessments
+  const byCountry = {};
+  (data.assessments || []).forEach(a => {
+    (byCountry[a.country] = byCountry[a.country] || []).push(a);
+  });
+  for (const [country, assessments] of Object.entries(byCountry)) {
+    const satisfied = assessments.filter(a => a.verdict === 'SATISFIED').length;
+    const conflicts = assessments.filter(a => a.verdict === 'CONFLICT').length;
+    html += `<div class="report-card"><h3 style="display:flex;align-items:center">LEGAL ASSESSMENT: ${escHtml(country)} <span style="font-size:11px;color:var(--muted);font-weight:400;margin-left:8px">${satisfied} compliant, ${conflicts} violations, ${assessments.length} total</span><button class="copy-btn" onclick="event.stopPropagation();copySection('country:${escHtml(country)}',this)">Copy</button></h3>`;
+    html += `<table class="assess-table"><tr><th>Agency</th><th>Legal Obligation</th><th>Assessment</th><th>Confidence</th><th>Legal Reasoning</th><th>Supporting Evidence</th></tr>`;
+    assessments.forEach(a => {
+      let reasoningHtml = '';
+      if (a.reasoning) {
+        let rText = a.reasoning;
+        let basisBadge = '';
+        if (rText.startsWith('[LAW]')) { basisBadge = '<span style="display:inline-block;font-size:9px;padding:1px 5px;border-radius:3px;background:rgba(74,143,231,.15);color:var(--blue);font-weight:700;margin-right:4px">LAW</span>'; rText = rText.substring(5).trim(); }
+        else if (rText.startsWith('[POLICY]')) { basisBadge = '<span style="display:inline-block;font-size:9px;padding:1px 5px;border-radius:3px;background:rgba(212,160,32,.15);color:var(--yellow);font-weight:700;margin-right:4px">POLICY</span>'; rText = rText.substring(8).trim(); }
+        reasoningHtml = `<div style="font-size:11px;color:var(--text);line-height:1.5;max-width:280px">${basisBadge}${escHtml(rText)}</div>`;
+      } else {
+        reasoningHtml = '<span style="color:var(--dim)">—</span>';
+      }
+      const reasoningCell = reasoningHtml;
+      const cleanQuote = a.evidence_quote ? cleanOutput(a.evidence_quote).substring(0, 200) : '';
+      html += `<tr><td><strong>${escHtml(a.agency)}</strong></td><td style="max-width:300px">${escHtml((a.objective_text || '').substring(0, 180))}${(a.objective_text || '').length > 180 ? '...' : ''}</td><td><span class="verdict-tag ${escHtml(a.verdict)}">${escHtml(verdictLabel(a.verdict))}</span></td><td>${confBar(a.confidence)}</td><td>${reasoningCell}</td><td>${cleanQuote ? `<div class="evidence-quote">"${escHtml(cleanQuote)}"</div>` : '<span style="color:var(--dim)">—</span>'}${a.citations && a.citations.length ? `<div style="margin-top:4px">${a.citations.map(c => `<span class="cite-tag" style="font-size:10px" title="${escHtml(_citeTitle[c] || c)}">${escHtml(c)}</span>`).join(' ')}</div>` : ''}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  // Cross-Country Tensions
+  const sConflicts = data.structured_conflicts || [];
+  if (sConflicts.length) {
+    html += `<div class="report-card" style="border-left:3px solid var(--red)"><h3 style="display:flex;align-items:center">INTER-STATE LEGAL TENSIONS (${sConflicts.length})<button class="copy-btn" onclick="event.stopPropagation();copySection('conflicts',this)">Copy</button></h3>`;
+    sConflicts.forEach(c => {
+      html += `<div class="conflict-card"><div><span class="conflict-pair">${escHtml(c.country_a)} vs ${escHtml(c.country_b)}</span><span class="conflict-type ${c.tension_type}">${c.tension_type.replace(/_/g, ' ')}</span><span class="conflict-sev ${c.severity}">${c.severity}</span></div><div class="conflict-desc">${escHtml(c.description)}</div></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Legal Coverage Gaps
+  const gaps = data.policy_gaps || [];
+  if (gaps.length) {
+    html += `<div class="report-card" style="border-left:3px solid var(--yellow)"><h3 style="display:flex;align-items:center">LEGAL COVERAGE GAPS (${gaps.length})<button class="copy-btn" onclick="event.stopPropagation();copySection('gaps',this)">Copy</button></h3>`;
+    gaps.forEach(g => {
+      html += `<div class="gap-card">${escHtml(g.description)}</div>`;
+    });
+    html += '</div>';
+  }
+
+  // Violations
+  const violations = data.violations_by_country || {};
+  const totalViolations = Object.values(violations).reduce((s, v) => s + v.length, 0);
+  if (totalViolations > 0) {
+    html += `<div class="report-card" style="border-left:3px solid var(--orange)"><h3 style="display:flex;align-items:center">COMPLIANCE VIOLATIONS (${totalViolations})<button class="copy-btn" onclick="event.stopPropagation();copySection('violations',this)">Copy</button></h3>`;
+    for (const [country, viols] of Object.entries(violations)) {
+      html += `<div style="margin-bottom:10px"><strong style="color:var(--red)">${escHtml(country)}</strong>`;
+      viols.forEach(v => {
+        const vCleanQuote = v.evidence_quote ? cleanOutput(v.evidence_quote).substring(0, 200) : '';
+        html += `<div style="padding:6px 0 6px 12px;font-size:12px;border-left:2px solid var(--red);margin:6px 0"><strong>${escHtml(v.agency)}</strong>: ${escHtml((v.objective_text || '').substring(0, 100))}...${vCleanQuote ? `<div class="evidence-quote">"${escHtml(vCleanQuote)}"</div>` : ''}</div>`;
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+
+  // Stakeholders
+  const allies = data.stakeholders?.allies || [];
+  const opponents = data.stakeholders?.opponents || [];
+  if (allies.length || opponents.length) {
+    html += `<div class="report-card"><h3 style="display:flex;align-items:center">ALLIED AND ADVERSARY POSITIONS<button class="copy-btn" onclick="event.stopPropagation();copySection('stakeholders',this)">Copy</button></h3><div>`;
+    allies.forEach(a => { html += `<span class="stake-chip ally">${escHtml(a.country_a)} &#8596; ${escHtml(a.country_b)}: ${escHtml(a.relationship_type)}</span>`; });
+    opponents.forEach(a => { html += `<span class="stake-chip opponent">${escHtml(a.country_a)} &#8596; ${escHtml(a.country_b)}: ${escHtml(a.relationship_type)}</span>`; });
+    html += '</div></div>';
+  }
+
+  // Sources — split by authority provenance, not storage origin
+  if (data.citation_details && data.citation_details.length) {
+    const isAuthoritativeCitation = (c) => {
+      const perspective = String(c.source_perspective || '').toLowerCase();
+      if (perspective === 'official_primary' || perspective === 'official_adjacent') return true;
+      const authorityTier = Number(c.authority_tier);
+      return Number.isFinite(authorityTier) && authorityTier > 0 && authorityTier <= 2;
+    };
+    const authoritativeSources = data.citation_details.filter(isAuthoritativeCitation);
+    const webSources = data.citation_details.filter(c => !isAuthoritativeCitation(c));
+    const srcItem = (c) => `<div style="padding:8px 0;font-size:11px;border-bottom:1px solid rgba(39,39,42,.3);display:flex;gap:10px;align-items:baseline"><span style="font-family:var(--mono);color:var(--accent);font-weight:600;flex-shrink:0;font-size:10px">${escHtml(c.source_id)}</span><div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--text);font-weight:500;line-height:1.3">${escHtml(c.title || 'Untitled')}</div><a href="${escHtml(c.url || '')}" target="_blank" rel="noopener" style="color:var(--cyan);text-decoration:none;word-break:break-all;font-size:10px;opacity:.7">${escHtml(c.url || '')}</a></div></div>`;
+
+    html += `<div class="report-card"><h3>AUTHORITATIVE SOURCES (${authoritativeSources.length})</h3>`;
+    if (authoritativeSources.length) {
+      html += '<div style="max-height:220px;overflow-y:auto">';
+      authoritativeSources.forEach(c => { html += srcItem(c); });
+      html += '</div>';
+    } else {
+      html += '<div style="color:var(--dim);font-size:12px;padding:10px 0">No curated sources used</div>';
+    }
+    html += '</div>';
+
+    html += `<div class="report-card"><h3>OPEN SOURCE INTELLIGENCE (${webSources.length})</h3>`;
+    if (webSources.length) {
+      html += '<div style="max-height:220px;overflow-y:auto">';
+      webSources.forEach(c => { html += srcItem(c); });
+      html += '</div>';
+    } else {
+      html += '<div style="color:var(--dim);font-size:12px;padding:10px 0">No web sources used</div>';
+    }
+    html += '</div>';
+  }
+
+  // Chain of Thought / Reasoning Trace
+  if (data.reasoning_trace && data.reasoning_trace.length) {
+    html += `<div class="report-card"><h3>ANALYSIS CHAIN OF THOUGHT</h3>`;
+    html += renderReasoningTrace(data.reasoning_trace);
+    html += '</div>';
+  }
+
+  // Diagnostics
+  const diag = data.diagnostics || {};
+  html += `<div class="report-card"><h3>DIAGNOSTICS</h3><div class="diag-grid">`;
+  html += diagItem('Countries', (diag.countries || []).join(', '));
+  html += diagItem('Objectives', diag.objectives_retrieved ?? '—');
+  html += diagItem('Evidence Chunks', diag.evidence_chunks ?? '—');
+  html += diagItem('Assessments', `${diag.assessments_relevant ?? '—'}/${diag.assessments_total ?? '—'}`);
+  html += diagItem('Violations', diag.violations_count ?? 0);
+  html += diagItem('Conflicts', diag.conflicts_count ?? 0);
+  html += diagItem('Risk', `${diag.risk_level ?? '—'} (${((diag.risk_score ?? 0) * 100).toFixed(0)}%)`);
+  html += diagItem('Total Time', (diag.total_ms ?? '—') + 'ms');
+  html += '</div></div>';
+
+  html += '</div>';
+  area.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════
+//  CHAT TAB
+// ═══════════════════════════════════════════════════
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+}
+
+function usePrompt(el) {
+  document.getElementById('input').value = el.textContent;
+  send();
+}
+
+function addMsg(role, html, meta) {
+  const qp = document.getElementById('quickPrompts');
+  if (qp) qp.remove();
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  let metaHtml = '';
+  if (meta) {
+    const statusCls = meta.status || '';
+    metaHtml = `<div class="msg-meta"><span class="msg-status ${statusCls}">${meta.status || ''}</span>${meta.latency ? `<span>${meta.latency}ms</span>` : ''}${meta.model ? `<span>${meta.model}</span>` : ''}</div>`;
+  }
+  div.innerHTML = `<div class="msg-bubble">${html}</div>${metaHtml}`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function addLoading() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  div.id = 'loadingMsg';
+  div.setAttribute('role', 'status');
+  div.setAttribute('aria-label', 'Generating answer');
+  div.innerHTML = `<div class="loading"><div class="loading-dots"><span></span><span></span><span></span></div><span class="loading-text">Searching legal authorities & generating analysis...</span></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  // Show timeout warning after 15 seconds
+  window._loadingTimeout = setTimeout(() => {
+    const loadEl = document.getElementById('loadingMsg');
+    if (loadEl) {
+      const hint = document.createElement('div');
+      hint.className = 'timeout-indicator';
+      hint.innerHTML = '<span class="spinner-small"></span> Taking longer than usual — complex queries may take up to 30s';
+      loadEl.querySelector('.loading').appendChild(hint);
+    }
+  }, 15000);
+}
+
+function removeLoading() {
+  if (window._loadingTimeout) { clearTimeout(window._loadingTimeout); window._loadingTimeout = null; }
+  const el = document.getElementById('loadingMsg');
+  if (el) el.remove();
+}
+
+function renderCitations(citations, details) {
+  if (!citations || !citations.length) return '';
+  const map = {};
+  (details || []).forEach(d => map[d.source_id] = d);
+  return `<div class="citations">${citations.map(c => {
+    const d = map[c] || {};
+    const cls = c.startsWith('W') ? 'web' : '';
+    const tip = escHtml(d.title || c);
+    const safeId = escHtml(c);
+    if (d.url && /^https?:\/\//.test(d.url)) {
+      return `<a class="cite-tag ${cls}" title="${tip}" href="${escHtml(d.url)}" target="_blank" rel="noopener">${safeId}</a>`;
+    }
+    return `<span class="cite-tag ${cls}" title="${tip}">${safeId}</span>`;
+  }).join('')}</div>`;
+}
+
+async function send() {
+  if (sending) return;
+  const input = document.getElementById('input');
+  const q = input.value.trim();
+  if (!q) return;
+
+  sending = true;
+  _lastChatQuestion = q;
+  document.getElementById('sendBtn').disabled = true;
+  input.value = '';
+  autoResize(input);
+  addMsg('user', escHtml(q));
+  addLoading();
+
+  const useWeb = document.getElementById('webToggle').checked;
+  const chatCountryFilter = Array.from(document.querySelectorAll('.chat-country-chip.active')).map(b => b.dataset.country);
+  const t0 = performance.now();
+
+  try {
+    const hdrs = { 'Content-Type': 'application/json' };
+    const apiKey = sessionStorage.getItem('arctic_api_key') || '';
+    if (apiKey) hdrs['x-api-key'] = apiKey;
+    const payload = { question: q, use_web: useWeb };
+    if (chatCountryFilter.length) payload.country_filter = chatCountryFilter;
+    const r = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: hdrs,
+      body: JSON.stringify(payload),
+    });
+    const data = await r.json();
+    const latency = Math.round(performance.now() - t0);
+    removeLoading();
+
+    const requestId = r.headers.get('x-request-id') || '';
+    if (!r.ok) {
+      const errMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+      const reqIdHtml = requestId ? `<div class="error-request-id">Request ID: ${escHtml(requestId)}</div>` : '';
+      const retryHtml = `<button class="retry-btn" onclick="retryLastChat()">&#8635; Retry</button>`;
+      addMsg('bot', `<span style="color:var(--red)">Error ${r.status}:</span> ${escHtml(errMsg)}${reqIdHtml}${retryHtml}`, { status: 'error', latency });
+      window._lastResponse = data;
+      return;
+    }
+
+    const answer = escHtml(data.answer || '');
+    const citeHtml = renderCitations(data.citations, data.citation_details);
+    const warningHtml = data.verified === false
+      ? `<div style="margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(212,160,32,.1);border:1px solid rgba(212,160,32,.25);font-size:12px;color:var(--yellow)"><strong>&#9888; Unverified</strong> — Verifier flagged some claims as interpretive. Treat with caution.</div>`
+      : '';
+    const reasoningHtml = renderReasoningTrace(data.reasoning_trace);
+    addMsg('bot', answer + citeHtml + warningHtml + reasoningHtml, { status: data.status, latency });
+    window._lastResponse = data;
+    renderDetailPanel(data);
+
+  } catch (err) {
+    removeLoading();
+    const isTimeout = err.name === 'AbortError' || err.message.toLowerCase().includes('timeout');
+    const errLabel = isTimeout ? 'Request timed out' : 'Network error';
+    const retryHtml = `<button class="retry-btn" onclick="retryLastChat()">&#8635; Retry</button>`;
+    addMsg('bot', `<span style="color:var(--red)">${errLabel}:</span> ${escHtml(err.message)}${retryHtml}`, { status: 'error' });
+  } finally {
+    sending = false;
+    document.getElementById('sendBtn').disabled = false;
+    input.focus();
+  }
+}
+
+// Retry last chat question
+function retryLastChat() {
+  if (_lastChatQuestion && !sending) {
+    document.getElementById('input').value = _lastChatQuestion;
+    send();
+  }
+}
+
+function renderDetailPanel(data) {
+  const panel = document.getElementById('detailPanel');
+  const content = document.getElementById('detailContent');
+  panel.classList.add('open');
+
+  const diag = data.diagnostics || {};
+  const verifier = diag.verifier || {};
+  const citations = data.citation_details || [];
+  let html = '';
+
+  html += `<div class="detail-section"><h4>Pipeline</h4><div class="pipeline">`;
+  html += pipeStep('&#128269;', 'Curated Retrieval', `${diag.curated_hits ?? '—'} hits`, true);
+  html += pipeStep('&#127760;', 'Web Search', diag.web_extracted != null ? `${diag.web_extracted} sources` : (diag.web_error ? 'Error' : diag.curated ? 'Skipped' : 'Off'), diag.web_extracted > 0);
+  html += pipeStep('&#129302;', 'Answer Generation', data.status || '—', data.status === 'ok');
+  html += pipeStep('&#9989;', 'Verifier', verifier.ok ? 'Passed' : 'Failed', verifier.ok);
+  html += '</div></div>';
+
+  if (citations.length) {
+    html += `<div class="detail-section"><h4>Sources (${citations.length})</h4>`;
+    citations.forEach(c => {
+      const tierCls = c.tier === 'curated' ? 'curated' : 'web';
+      html += `<div class="cite-card"><div class="cite-card-id ${tierCls}">${c.source_id}</div><div class="cite-card-title">${escHtml(c.title)}</div><div class="cite-card-url"><a href="${escHtml(c.url || '')}" target="_blank" rel="noopener">${escHtml(c.url || '')}</a></div><span class="cite-card-tier ${tierCls}">${c.tier}</span></div>`;
+    });
+    html += '</div>';
+  }
+
+  // Chain of Thought
+  if (data.reasoning_trace && data.reasoning_trace.length) {
+    html += `<div class="detail-section"><h4>&#129504; Chain of Thought</h4>`;
+    html += renderReasoningTrace(data.reasoning_trace);
+    html += '</div>';
+  }
+
+  html += `<div class="detail-section"><h4>Diagnostics</h4><div class="diag-grid">`;
+  html += diagItem('Curated Hits', diag.curated_hits ?? '—');
+  html += diagItem('Web Sources', diag.web_extracted ?? '—');
+  html += diagItem('Verifier', verifier.ok ? '&#10003; Pass' : '&#10007; Fail', verifier.ok);
+  if (diag.country_filter_pass && diag.country_filter_pass !== 'no_filter') {
+    const passLabel = diag.country_filter_pass === 'pass1' ? 'Strict (Pass 1)' : 'Fallback (Pass 2)';
+    const passClass = diag.country_filter_pass;
+    html += diagItem('Country Filter', `<span class="country-pass-badge ${passClass}">${passLabel}</span>`);
+  }
+  if (verifier.issues && verifier.issues.length) {
+    html += `</div><div style="margin-top:10px;font-size:12px;color:var(--yellow)"><strong>Verifier Issues:</strong><ul style="margin-top:4px;padding-left:16px">${verifier.issues.map(i => `<li>${escHtml(i)}</li>`).join('')}</ul></div>`;
+  } else {
+    html += '</div>';
+  }
+  html += '</div>';
+  content.innerHTML = html;
+}
+
+function toggleChatChip(btn) {
+  btn.classList.toggle('active');
+}
+
+function pipeStep(icon, label, val, active) {
+  return `<div class="pipe-step ${active ? 'active' : ''}"><span class="icon">${icon}</span><span class="label">${label}</span><span class="val">${val}</span></div>`;
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+}
+
+// Init history badge on page load
+updateHistoryBadge();
+</script>
+</body>
+</html>

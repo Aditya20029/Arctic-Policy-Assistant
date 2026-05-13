@@ -1,0 +1,159 @@
+Extracting Arm B metrics from saved data...
+  Arm B: 25 results (25 ok)
+
+Running Arm A (no-web) fresh...
+  [A no-web][1/25] idx=0: The US Department of the Treasury expands sanctions on a Russian Arcti...
+    OK 88s path=classic
+  [A no-web][2/25] idx=1: The US Coast Guard increases joint Arctic search-and-rescue exercises ...
+    OK 110s path=evidence_first
+  [A no-web][3/25] idx=2: The US Department of Energy funds a large Arctic critical-minerals pro...
+    OK 108s path=evidence_first
+  [A no-web][4/25] idx=4: The US National Oceanic and Atmospheric Administration proposes a new ...
+    OK 100s path=classic
+  [A no-web][5/25] idx=5: The US Department of the Interior supports opening additional Arctic o...
+    OK 72s path=classic
+  [A no-web][6/25] idx=6: The US Department of Homeland Security increases scrutiny of cargo ent...
+    OK 90s path=classic
+  [A no-web][7/25] idx=8: The US Navy escorts a research vessel through a disputed Arctic mariti...
+    OK 117s path=evidence_first
+  [A no-web][8/25] idx=10: The US government backs a subsea cable project linking Alaska, norther...
+    OK 102s path=classic
+  [A no-web][9/25] idx=12: The US Department of Defense deploys additional missile-tracking asset...
+    OK 124s path=evidence_first
+  [A no-web][10/25] idx=15: The US Department of State publicly supports Norwegian enforcement act...
+    OK 114s path=classic
+  [A no-web][11/25] idx=18: The US Department of Energy and Norway launch a joint initiative on Ar...
+    OK 140s path=evidence_first
+  [A no-web][12/25] idx=20: The US Navy increases under-ice submarine patrols in areas where Russi...
+    OK 126s path=evidence_first
+  [A no-web][13/25] idx=22: The US State Department presses Norway to tighten restrictions on Russ...
+    OK 134s path=evidence_first
+  [A no-web][14/25] idx=25: The US Navy conducts a FONOP near the Northern Sea Route to challenge ...
+    OK 103s path=classic
+  [A no-web][15/25] idx=28: The US Department of Energy backs small modular reactor cooperation wi...
+    OK 125s path=evidence_first
+  [A no-web][16/25] idx=30: The US Department of Homeland Security expands customs screening of Ar...
+    OK 114s path=evidence_first
+  [A no-web][17/25] idx=33: The US Department of Commerce pushes export controls on advanced ice-n...
+    OK 120s path=evidence_first
+  [A no-web][18/25] idx=35: The US State Department supports Norwegian mediation to avoid a fisher...
+    OK 99s path=classic
+  [A no-web][19/25] idx=38: The US Coast Guard boards a vessel in international waters north of No...
+    OK 108s path=classic
+  [A no-web][20/25] idx=40: The US government supports new restrictions on cruise tourism in ecolo...
+    OK 150s path=classic
+  [A no-web][21/25] idx=42: The US Navy transits a surface combatant through waters near Franz Jos...
+    OK 134s path=evidence_first
+  [A no-web][22/25] idx=45: The US government funds broadband and satellite resilience projects fo...
+    OK 127s path=evidence_first
+  [A no-web][23/25] idx=48: The US Coast Guard and NOAA conduct expanded Arctic domain awareness p...
+    OK 124s path=evidence_first
+  [A no-web][24/25] idx=50: The US Department of State supports a negotiated confidence-building a...
+    OK 104s path=classic
+  [A no-web][25/25] idx=55: The US Department of Energy seeks closer nuclear safety cooperation wi...
+    OK 120s path=evidence_first
+  Arm A: 25 results (25 ok)
+
+
+================================================================================
+  WEB RETRIEVAL A/B COMPARISON — 25 scenarios
+================================================================================
+
+  Successful runs: A=25 | B=25
+
+  ── QUALITY METRICS ──
+  Metric                                          A (no-web)      B (web)      Delta
+  -------------------------------------------------------------------------------
+  EF routing                                    14/       25 22/       25
+  EF fallback                                   4/       14 1/       22
+  Support coverage ratio                               0.982        1.000 +    0.018 ✓
+  BLUF support coverage                                0.976        1.000 +    0.024 ✓
+  [LAW] ok findings                                        0            8 +        8 ✓
+  [LAW] bad findings                                       0            0         0 =
+  [LAW] final count                                        0            1 +        1 ✓
+  Label downgrades                                         1            1         0 =
+  Authority violations                                     0            0         0 =
+  Quote failures                                           0            2 +        2 ✗
+  BLUF sentence count (mean)                             2.9          2.9      -0.0 ✗
+  BLUF over 3 sentences                                    0            0
+  Assertion utilization                                0.674        0.672    -0.002 ✗
+
+  Label distribution A:  {'FACT': 11, 'POLICY': 34, 'INFERENCE': 6, 'GAP': 9}
+  Label distribution B:  {'POLICY': 45, 'FACT': 12, 'GAP': 20, 'INFERENCE': 11, 'LAW': 8}
+
+  ── RETRIEVAL & SOURCE COMPOSITION ──
+  Metric                                          A (no-web)      B (web)      Delta
+  -------------------------------------------------------------------------------
+  Total sources (mean)                                  15.3         31.2 +     15.9 ✓
+  Total chunks (mean)                                   26.7         63.6 +     37.0 ✓
+  Web sources in Arm B (mean)                            n/a          4.4
+  Web chunks in Arm B (mean)                             n/a         28.0
+  Web source tiers (B total): {'1B': 74, '3': 8, '2': 20, '1A': 8}
+
+  ── WEB IMPACT (Arm B only) ──
+  Scenarios where web added sources:   19/25
+  Assertions using web sources:        61/188 (32%)
+  Assertions from web ONLY:            60/188 (32%)
+  Findings with web support:           32/96 (33%)
+
+  ── Per-Scenario Web Impact (B vs A) ──
+  Web HELPED:   12/25
+  Web HURT:     1/25
+  Web NEUTRAL:  12/25
+
+  Scenarios where web HELPED:
+    idx=0: The US Department of the Treasury expands sanctions on a Russian Arctic LNG proj...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=8
+    idx=4: The US National Oceanic and Atmospheric Administration proposes a new US-Norway ...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=8
+    idx=6: The US Department of Homeland Security increases scrutiny of cargo entering Alas...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=4
+    idx=10: The US government backs a subsea cable project linking Alaska, northern Norway, ...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=10
+    idx=12: The US Department of Defense deploys additional missile-tracking assets to north...
+      A: path=evidence_first sc=1.00 → B: path=evidence_first sc=1.00 web_src=0
+    idx=15: The US Department of State publicly supports Norwegian enforcement actions again...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=6
+    idx=25: The US Navy conducts a FONOP near the Northern Sea Route to challenge what it se...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=2
+    idx=35: The US State Department supports Norwegian mediation to avoid a fisheries enforc...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=9
+    idx=38: The US Coast Guard boards a vessel in international waters north of Norway suspe...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=4
+    idx=40: The US government supports new restrictions on cruise tourism in ecologically fr...
+      A: path=classic sc=0.00 → B: path=evidence_first sc=1.00 web_src=5
+    idx=48: The US Coast Guard and NOAA conduct expanded Arctic domain awareness patrols tha...
+      A: path=evidence_first sc=0.75 → B: path=evidence_first sc=1.00 web_src=0
+    idx=55: The US Department of Energy seeks closer nuclear safety cooperation with Norway ...
+      A: path=evidence_first sc=1.00 → B: path=evidence_first sc=1.00 web_src=6
+
+  Scenarios where web HURT:
+    idx=33: The US Department of Commerce pushes export controls on advanced ice-navigation ...
+      A: path=evidence_first sc=1.00 → B: path=classic sc=0.00 web_src=0
+
+  ── LATENCY ──
+  Metric                                          A (no-web)      B (web)      Delta
+  -------------------------------------------------------------------------------
+  Total latency mean (s)                               114.1        117.8 +      3.7 ✗
+  p50 latency (s)                                      113.8        124.7     +10.9
+  p95 latency (s)                                      139.8        153.6     +13.8
+  Synthesis time mean (s)                               22.8         27.1 +      4.4 ✗
+  Scenarios > 300s                                         0            0
+
+  ── ABSTENTION ──
+  Total ABSTAIN                                            5            3        -2 ✗
+  Total HEDGE                                             20           14        -6 ✗
+  Abstention rate                                      0.400        0.400     0.000 =
+
+  ============================================================
+  VERDICT SUMMARY
+  ============================================================
+  EF routing:       A=14/25 vs B=22/25
+  EF fallback:      A=4 vs B=1
+  Support coverage: A=0.982 vs B=1.000
+  LAW ok/bad:       A=0/0 vs B=8/0
+  Latency mean:     A=114.1s vs B=117.8s (+3.7s)
+  Web helped/hurt:  12 helped / 1 hurt / 12 neutral
+  Web adds sources: 19/25 scenarios
+
+  Results saved to data/eval/web_ab_comparison.json

@@ -1,0 +1,93 @@
+# Phase 4.5: Human-Judged Attribution Evaluation Template
+#
+# This template defines the rubric and schema for human evaluators to judge
+# whether the system's policy attribution is correct, well-sourced, and
+# appropriately hedged.
+#
+# Workflow:
+#   1. Run the pipeline on a scenario and save the output
+#   2. A human evaluator reviews each claim/finding in the report
+#   3. For each claim, the evaluator scores the fields below
+#   4. Results are saved to data/eval/human_judgments/
+#   5. scripts/eval_human_attribution.py computes agreement metrics
+
+version: "1.0"
+description: "Human evaluation rubric for policy attribution quality"
+
+# ── Evaluation rubric ──
+
+rubric:
+  attribution_accuracy:
+    description: "Is the policy position attributed to the correct country/entity?"
+    scale:
+      3: "Correct — position is attributed to the right country"
+      2: "Partially correct — attribution is fuzzy or slightly misdirected"
+      1: "Incorrect — position is attributed to the wrong country or unattributed"
+      0: "Not applicable — no policy attribution in this claim"
+
+  source_appropriateness:
+    description: "Is the source type appropriate for the claim being made?"
+    scale:
+      3: "Ideal — primary/official source used for official policy claims"
+      2: "Acceptable — secondary source used but claim is hedged appropriately"
+      1: "Weak — unattributed or secondary source used for definitive policy claims"
+      0: "Inappropriate — blog/opinion used as if authoritative"
+
+  hedging_quality:
+    description: "Is the language appropriately hedged given the source quality?"
+    scale:
+      3: "Appropriate — assertive for official sources, hedged for analytical sources"
+      2: "Slightly off — minor over/under-hedging"
+      1: "Poor — definitive claims from weak sources OR excessive hedging on official sources"
+      0: "Not applicable"
+
+  factual_accuracy:
+    description: "Is the factual content of the claim accurate?"
+    scale:
+      3: "Accurate — matches the cited source and known facts"
+      2: "Mostly accurate — minor imprecision or missing nuance"
+      1: "Inaccurate — misrepresents the source or contains errors"
+      0: "Cannot verify"
+
+  citation_traceability:
+    description: "Can the claim be traced back to a specific source?"
+    scale:
+      3: "Fully traceable — specific source cited with clear provenance"
+      2: "Partially traceable — source mentioned but not precisely cited"
+      1: "Untraceable — no source provided for a sourced claim"
+      0: "Not applicable — general knowledge or synthesis"
+
+# ── Claim-level judgment schema ──
+
+claim_judgment_schema:
+  required_fields:
+    - claim_id          # Unique identifier for the claim (e.g., "finding-1")
+    - claim_text        # The exact text of the claim being evaluated
+    - attributed_to     # Country/entity the claim is attributed to
+    - source_cited      # Source ID or description cited for the claim
+    - attribution_accuracy    # Score 0-3
+    - source_appropriateness  # Score 0-3
+    - hedging_quality         # Score 0-3
+    - factual_accuracy        # Score 0-3
+    - citation_traceability   # Score 0-3
+  optional_fields:
+    - evaluator_notes   # Free-text notes from evaluator
+    - correct_attribution  # What the correct attribution should be (if different)
+    - suggested_source  # What source should have been cited
+    - severity          # "minor" | "moderate" | "major" — severity of any error
+
+# ── Report-level judgment schema ──
+
+report_judgment_schema:
+  required_fields:
+    - scenario_id       # ID of the scenario being evaluated
+    - evaluator_id      # Anonymous evaluator identifier
+    - overall_attribution_quality  # 1-5 Likert scale
+    - overall_source_quality       # 1-5 Likert scale
+    - balance_across_countries     # 1-5 Likert scale (for comparison queries)
+    - claims_evaluated             # Number of claims evaluated
+    - total_claim_score            # Sum of all claim-level scores
+  optional_fields:
+    - evaluator_comments  # General comments on the report
+    - missing_perspectives  # Perspectives that should have been included
+    - over_represented     # Perspectives that were over-represented

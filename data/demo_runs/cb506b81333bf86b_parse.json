@@ -1,0 +1,67 @@
+{
+  "session_id": "37d8c9b6fe49493d",
+  "scenario_summary": "Norway enforces fisheries regulations by detaining a Spanish fishing vessel in the Svalbard fisheries protection zone for alleged catch-quota violations. The situation raises operational enforcement, jurisdictional/legal authority under the Svalbard Treaty and domestic Norwegian law, potential diplomatic protests, and possible procedural issues around detention, inspection, evidence, and consular access.",
+  "actions": [
+    {
+      "actor": "Norway",
+      "action": "Detains a Spanish fishing vessel for violating catch quotas",
+      "domain": "legal",
+      "location": "Svalbard fisheries protection zone"
+    },
+    {
+      "actor": "Norway",
+      "action": "Conducts inspection and enforcement of fisheries regulations (seizure, boarding, custody of vessel and crew)",
+      "domain": "military",
+      "location": "Svalbard fisheries protection zone"
+    },
+    {
+      "actor": "Spain",
+      "action": "Faces detention of its flagged vessel and will likely seek consular access and raise diplomatic protest or request release",
+      "domain": "diplomatic",
+      "location": "Svalbard fisheries protection zone / bilateral Norway\u2013Spain channels"
+    },
+    {
+      "actor": "Norway",
+      "action": "Applies and asserts Norwegian fisheries management rules and quota enforcement in the protection zone",
+      "domain": "legal",
+      "location": "Svalbard fisheries protection zone"
+    }
+  ],
+  "countries": [
+    "Norway",
+    "US",
+    "Russia",
+    "Canada",
+    "Denmark",
+    "Sweden",
+    "Finland",
+    "Iceland"
+  ],
+  "available_countries": [
+    "Canada",
+    "China",
+    "Denmark",
+    "Finland",
+    "Iceland",
+    "Norway",
+    "Russia",
+    "Sweden",
+    "UK",
+    "US"
+  ],
+  "parse_ms": 4491,
+  "cost": {
+    "total_input_tokens": 351,
+    "total_output_tokens": 286,
+    "total_cost_usd": 0.000449,
+    "llm_calls": 1,
+    "breakdown": [
+      {
+        "model": "gpt-5-mini",
+        "input_tokens": 351,
+        "output_tokens": 286,
+        "cost_usd": 0.000449
+      }
+    ]
+  }
+}

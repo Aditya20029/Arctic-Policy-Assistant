@@ -1,0 +1,531 @@
+[
+  {
+    "id": "Q1-FONOP",
+    "status": "needs_clarification",
+    "diagnostics": {
+      "total_ms": 144993,
+      "parse_ms": 5076,
+      "retrieval_ms": 22437,
+      "evaluation_ms": 60847,
+      "composition_ms": 53295,
+      "analysis_ms": 76709,
+      "countries": [
+        "US",
+        "Russia",
+        "Norway",
+        "Canada",
+        "Denmark",
+        "Sweden",
+        "Finland",
+        "Iceland"
+      ],
+      "objectives_retrieved": 40,
+      "evidence_chunks": 40,
+      "assessments_total": 19,
+      "assessments_relevant": 9,
+      "eval_timeouts": 0,
+      "violations_count": 3,
+      "conflicts_count": 2,
+      "gaps_count": 3,
+      "risk_level": "high",
+      "risk_score": 0.596,
+      "re_search": false,
+      "re_search_score": 0.193,
+      "re_search_signals": {
+        "insufficient_weighted": 0.333,
+        "authority_gap": 0.0,
+        "instrument_mismatch": 0.0,
+        "source_diversity": 0.4
+      },
+      "claim_audit": "4/8 claims fully NOT_SUPPORTED or PARTIAL with limited alignment; no claim is fully SUPPORTED by the excerpts.",
+      "claim_audit_unsupported_bluf": true,
+      "claim_audit_corrected": true,
+      "evidence_gaps_added": 5,
+      "law_tag_violations": [],
+      "law_tag_downgrades": 0,
+      "snippet_provenance_checks": 0,
+      "snippet_provenance_failures": [],
+      "snippet_provenance_downgrades": 0,
+      "law_tier_checks": 0,
+      "law_tier_downgrades": 0,
+      "evidence_quality": {
+        "primary_authority_present": true,
+        "authority_mix": {
+          "tier1": 6,
+          "tier2": 3,
+          "tier3": 9
+        },
+        "unique_sources": 18,
+        "total_chunks": 40
+      },
+      "findings_corrected": 0,
+      "no_primary_authority_policy_applied": false,
+      "no_primary_authority_law_downgrades": 0,
+      "defensibility_scorecard_summary": "LAW 0/0 survived | Primary authority: yes | Gaps: 5 | BLUF corrected: yes | Cites dropped: 0 | Tier3 caps: 0",
+      "evidence_gaps_total": 1,
+      "evidence_gaps_by_source": {
+        "bluf_rewrite": 1
+      },
+      "evidence_gaps_by_type": {
+        "BLUF_UNSUPPORTED": 1
+      },
+      "evidence_gaps_summary": "1 total | bluf_rewrite:1",
+      "sufficiency_score": 1.0,
+      "sufficiency_signals": {
+        "anchor_coverage": 1.0,
+        "source_diversity": 1.0,
+        "country_coverage": 1.0,
+        "anchors_checked": [
+          "freedom of navigation",
+          "fonop",
+          "jurisdiction"
+        ],
+        "unique_sources": 12
+      },
+      "min_confidence_threshold": 0.4,
+      "dapse_mode": false,
+      "persona": "commander",
+      "primary_finder_candidates": 0,
+      "primary_finder_p0": 0,
+      "invalid_cites_dropped": 0,
+      "bullets_dropped_no_cite": 0,
+      "coas_downgraded": 0,
+      "decision_rows_dropped": 0,
+      "tier3_confidence_caps_applied": 0,
+      "tier3_verdict_downgrades": 0,
+      "objective_batches_created": 5,
+      "eval_token_budget": 5950,
+      "batches_by_country": {
+        "Russia": 1,
+        "US": 1,
+        "Norway": 1,
+        "Sweden": 0,
+        "International": 0,
+        "Finland": 0,
+        "Canada": 0,
+        "Denmark": 1
+      },
+      "batch_sizes": [
+        4,
+        4,
+        4,
+        6,
+        1
+      ],
+      "avg_objectives_per_batch": 3.8,
+      "batch_token_estimates": {
+        "min": 3664,
+        "median": 3877,
+        "max": 3991
+      },
+      "micro_countries_merged": [
+        "Sweden",
+        "International",
+        "Finland",
+        "Canada"
+      ],
+      "merged_micro_batches_created": 1,
+      "batches_saved_by_merge": 3,
+      "objective_gate": {
+        "objectives_before": 40,
+        "objectives_after": 19,
+        "threshold_base": 0.01,
+        "threshold_effective": 0.01,
+        "obj_cap": 4,
+        "contested_regime_relaxation": null,
+        "top_rrf_scores": {
+          "Russia": [
+            0.0252,
+            0.0156,
+            0.0152,
+            0.0149,
+            0.0145
+          ],
+          "Sweden": [
+            0.0164
+          ],
+          "US": [
+            0.0164,
+            0.0161,
+            0.0159,
+            0.0156,
+            0.0154
+          ],
+          "Norway": [
+            0.0161,
+            0.0159,
+            0.0154,
+            0.0147,
+            0.0147
+          ],
+          "International": [
+            0.0152,
+            0.0127
+          ],
+          "Finland": [
+            0.0149
+          ],
+          "Canada": [
+            0.0145,
+            0.0125
+          ],
+          "Denmark": [
+            0.0128
+          ]
+        },
+        "rrf_nonzero_count": {
+          "Russia": 13,
+          "Sweden": 1,
+          "US": 8,
+          "Norway": 12,
+          "International": 2,
+          "Finland": 1,
+          "Canada": 2,
+          "Denmark": 1
+        },
+        "objectives_per_country_after_gate": {
+          "Russia": 4,
+          "Sweden": 1,
+          "US": 4,
+          "Norway": 4,
+          "International": 2,
+          "Finland": 1,
+          "Canada": 2,
+          "Denmark": 1
+        }
+      },
+      "eval_concurrency_start": 4,
+      "eval_concurrency_end": 4,
+      "eval_429_count": 0,
+      "eval_rollback_activated": false,
+      "cost": {
+        "total_input_tokens": 65398,
+        "total_output_tokens": 15834,
+        "total_cost_usd": 0.030917,
+        "llm_calls": 16,
+        "breakdown": [
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 8264,
+            "output_tokens": 725,
+            "cost_usd": 0.001116
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4371,
+            "output_tokens": 520,
+            "cost_usd": 0.000645
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4310,
+            "output_tokens": 641,
+            "cost_usd": 0.000687
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4377,
+            "output_tokens": 632,
+            "cost_usd": 0.000691
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4443,
+            "output_tokens": 716,
+            "cost_usd": 0.000731
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4370,
+            "output_tokens": 715,
+            "cost_usd": 0.000723
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4404,
+            "output_tokens": 751,
+            "cost_usd": 0.000741
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4404,
+            "output_tokens": 912,
+            "cost_usd": 0.000805
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3630,
+            "output_tokens": 1326,
+            "cost_usd": 0.003574
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3758,
+            "output_tokens": 1776,
+            "cost_usd": 0.004345
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3581,
+            "output_tokens": 1176,
+            "cost_usd": 0.003314
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3571,
+            "output_tokens": 386,
+            "cost_usd": 0.002046
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3733,
+            "output_tokens": 1805,
+            "cost_usd": 0.004381
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 4385,
+            "output_tokens": 2903,
+            "cost_usd": 0.006399
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 3137,
+            "output_tokens": 500,
+            "cost_usd": 0.000514
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 660,
+            "output_tokens": 350,
+            "cost_usd": 0.000206
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "Q6-ICEBREAKER",
+    "status": "ok",
+    "diagnostics": {
+      "total_ms": 122504,
+      "parse_ms": 2389,
+      "retrieval_ms": 16446,
+      "evaluation_ms": 47379,
+      "composition_ms": 57283,
+      "analysis_ms": 69221,
+      "countries": [
+        "US",
+        "Russia"
+      ],
+      "objectives_retrieved": 40,
+      "evidence_chunks": 31,
+      "assessments_total": 12,
+      "assessments_relevant": 5,
+      "eval_timeouts": 0,
+      "violations_count": 1,
+      "conflicts_count": 1,
+      "gaps_count": 1,
+      "risk_level": "low",
+      "risk_score": 0.22,
+      "re_search": false,
+      "re_search_score": 0.075,
+      "re_search_signals": {
+        "insufficient_weighted": 0.0,
+        "authority_gap": 0.0,
+        "instrument_mismatch": 0.0,
+        "source_diversity": 0.5
+      },
+      "claim_audit": "0/1 claims supported due to missing/unclear claim text.",
+      "claim_audit_unsupported_bluf": false,
+      "claim_audit_corrected": false,
+      "evidence_gaps_added": 1,
+      "law_tag_violations": [],
+      "law_tag_downgrades": 0,
+      "snippet_provenance_checks": 0,
+      "snippet_provenance_failures": [],
+      "snippet_provenance_downgrades": 0,
+      "law_tier_checks": 0,
+      "law_tier_downgrades": 0,
+      "evidence_quality": {
+        "primary_authority_present": true,
+        "authority_mix": {
+          "tier1": 3,
+          "tier2": 6,
+          "tier3": 6
+        },
+        "unique_sources": 15,
+        "total_chunks": 31
+      },
+      "findings_corrected": 1,
+      "no_primary_authority_policy_applied": false,
+      "no_primary_authority_law_downgrades": 0,
+      "defensibility_scorecard_summary": "LAW 0/0 survived | Primary authority: yes | Gaps: 1 | BLUF corrected: no | Cites dropped: 0 | Tier3 caps: 0",
+      "evidence_gaps_total": 1,
+      "evidence_gaps_by_source": {
+        "unsupported_findings": 1
+      },
+      "evidence_gaps_by_type": {
+        "UNSUPPORTED_CLAIM": 1
+      },
+      "evidence_gaps_summary": "1 total | unsupported_findings:1",
+      "sufficiency_score": 1.0,
+      "sufficiency_signals": {
+        "anchor_coverage": 1.0,
+        "source_diversity": 1.0,
+        "country_coverage": 1.0,
+        "anchors_checked": [
+          "freedom of navigation",
+          "northern sea route",
+          "jurisdiction"
+        ],
+        "unique_sources": 10
+      },
+      "min_confidence_threshold": 0.4,
+      "dapse_mode": false,
+      "persona": "commander",
+      "primary_finder_candidates": 0,
+      "primary_finder_p0": 0,
+      "invalid_cites_dropped": 0,
+      "bullets_dropped_no_cite": 0,
+      "coas_downgraded": 0,
+      "decision_rows_dropped": 0,
+      "tier3_confidence_caps_applied": 0,
+      "tier3_verdict_downgrades": 0,
+      "objective_batches_created": 3,
+      "eval_token_budget": 5950,
+      "batches_by_country": {
+        "US": 1,
+        "Russia": 1,
+        "International": 1
+      },
+      "batch_sizes": [
+        4,
+        4,
+        4
+      ],
+      "avg_objectives_per_batch": 4.0,
+      "batch_token_estimates": {
+        "min": 3463,
+        "median": 3509,
+        "max": 3577
+      },
+      "micro_countries_merged": [],
+      "merged_micro_batches_created": 0,
+      "batches_saved_by_merge": 0,
+      "objective_gate": {
+        "objectives_before": 40,
+        "objectives_after": 12,
+        "threshold_base": 0.01,
+        "threshold_effective": 0.01,
+        "obj_cap": 4,
+        "contested_regime_relaxation": null,
+        "top_rrf_scores": {
+          "US": [
+            0.0252,
+            0.0213,
+            0.0164,
+            0.0152,
+            0.0147
+          ],
+          "Russia": [
+            0.0241,
+            0.0208,
+            0.0177,
+            0.0161,
+            0.0159
+          ],
+          "International": [
+            0.0161,
+            0.0156,
+            0.0149,
+            0.0141,
+            0.0139
+          ]
+        },
+        "rrf_nonzero_count": {
+          "US": 11,
+          "Russia": 23,
+          "International": 6
+        },
+        "objectives_per_country_after_gate": {
+          "US": 4,
+          "Russia": 4,
+          "International": 4
+        }
+      },
+      "eval_concurrency_start": 4,
+      "eval_concurrency_end": 4,
+      "eval_429_count": 0,
+      "eval_rollback_activated": false,
+      "cost": {
+        "total_input_tokens": 36949,
+        "total_output_tokens": 10515,
+        "total_cost_usd": 0.022284,
+        "llm_calls": 10,
+        "breakdown": [
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 6409,
+            "output_tokens": 555,
+            "cost_usd": 0.000863
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4234,
+            "output_tokens": 409,
+            "cost_usd": 0.000587
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4214,
+            "output_tokens": 596,
+            "cost_usd": 0.00066
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 4239,
+            "output_tokens": 655,
+            "cost_usd": 0.000686
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3310,
+            "output_tokens": 895,
+            "cost_usd": 0.002756
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3226,
+            "output_tokens": 1511,
+            "cost_usd": 0.003708
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 3462,
+            "output_tokens": 1674,
+            "cost_usd": 0.004063
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 884,
+            "output_tokens": 637,
+            "cost_usd": 0.001373
+          },
+          {
+            "model": "gpt-5-mini",
+            "input_tokens": 4193,
+            "output_tokens": 3500,
+            "cost_usd": 0.007277
+          },
+          {
+            "model": "gpt-5-nano",
+            "input_tokens": 2778,
+            "output_tokens": 83,
+            "cost_usd": 0.000311
+          }
+        ]
+      }
+    }
+  }
+]
