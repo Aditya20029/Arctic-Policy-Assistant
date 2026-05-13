@@ -43,8 +43,12 @@ def lint_report_grounding(
         text = kf if isinstance(kf, str) else kf.get("text", "")
         if "[LAW]" in text or "[law]" in text.lower()[:10]:
             law_findings_total += 1
-            # Extract citation references from the finding text
-            cited_ids = re.findall(r"\[([CLW]\w+(?::\w+)?)\]", text)
+            # Extract citation references, including grouped forms like
+            # [C123..., L456...].
+            cited_ids = re.findall(
+                r"\b([CLW][0-9a-fA-F]{6,}(?::[0-9A-Za-z_:-]+)?)\b",
+                text,
+            )
             has_tier1 = any(
                 source_tiers.get(cid.split(":")[0], 3) <= 1 for cid in cited_ids
             )

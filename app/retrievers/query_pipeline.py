@@ -475,7 +475,7 @@ _QU_TIMEOUT = 8.0  # seconds — classification + constraints only (no HyDE/sub-
 
 
 def _query_understanding(query: str) -> dict | None:
-    """Use gpt-5-nano to classify query type and extract constraints.
+    """Use the configured verifier-class model to classify query type and extract constraints.
 
     Returns dict with keys: hypothetical_document, sub_queries, query_type,
     type_confidence, constraints.  HyDE and sub-queries are always generated
@@ -506,7 +506,7 @@ def _query_understanding(query: str) -> dict | None:
             input=[
                 {"role": "user", "content": prompt},
             ],
-            reasoning={"effort": "minimal"},
+            reasoning={"effort": "low"},
             max_output_tokens=400,
             text={
                 "format": {

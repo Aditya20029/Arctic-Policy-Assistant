@@ -300,7 +300,7 @@ async def summarize_evidence_for_country(
     scenario_summary: str,
     country: str,
     evidence_chunks: list[dict],
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-mini",
 ) -> tuple[list[dict], list[str]]:
     """
     Summarize evidence chunks into a focused brief for a specific country.
@@ -346,7 +346,7 @@ async def summarize_evidence_for_country(
                     {"role": "system", "content": SUMMARIZE_PROMPT},
                     {"role": "user", "content": user_text},
                 ],
-                reasoning={"effort": "minimal"},
+                reasoning={"effort": "low"},
                 max_output_tokens=2500,
                 text={
                     "format": {

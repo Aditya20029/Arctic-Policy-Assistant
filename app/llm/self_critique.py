@@ -38,7 +38,7 @@ async def critique_and_hedge(
     openai_key: str,
     report: dict,
     pack,
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-mini",
 ) -> dict:
     """Run self-critique on BLUF + findings and apply hedging.
 

@@ -20,6 +20,7 @@ class ExportRequest(BaseModel):
     executive_summary: str = ""
     key_findings: list[str] = Field(default_factory=list)
     authorities_and_constraints: list[dict] = Field(default_factory=list)
+    contested_positions: list[dict] = Field(default_factory=list)
     recommended_actions: list[dict] = Field(default_factory=list)
     decision_matrix: list[dict] = Field(default_factory=list)
     legal_caveats: list[str] = Field(default_factory=list)
@@ -121,6 +122,69 @@ def _build_legal_memo_docx(req: ExportRequest) -> io.BytesIO:
                 doc.add_paragraph(
                     f"Constraint: {constraint}"
                 ).paragraph_format.left_indent = Inches(0.3)
+
+    # ── Contested Legal Positions ──
+    if req.contested_positions:
+        _add_section_heading(doc, "CONTESTED LEGAL POSITIONS")
+        for i, cp in enumerate(req.contested_positions, 1):
+            issue = cp.get("issue", "")
+            if issue:
+                p = doc.add_paragraph()
+                run = p.add_run(f"Issue {i}: {issue}")
+                run.bold = True
+                run.font.size = Pt(11)
+
+            for ap in cp.get("actor_positions", []) or []:
+                actor = ap.get("actor", "")
+                p = doc.add_paragraph()
+                p.paragraph_format.left_indent = Inches(0.3)
+                run = p.add_run(actor)
+                run.bold = True
+                run.font.size = Pt(10)
+
+                position = ap.get("position", "")
+                if position:
+                    p = doc.add_paragraph(f"Position: {position}")
+                    p.paragraph_format.left_indent = Inches(0.5)
+
+                legal_basis = ap.get("legal_basis", []) or []
+                if legal_basis:
+                    p = doc.add_paragraph(
+                        f"Legal Basis: {', '.join(str(lb) for lb in legal_basis)}"
+                    )
+                    p.paragraph_format.left_indent = Inches(0.5)
+
+                weakness = ap.get("weakness", "")
+                if weakness:
+                    p = doc.add_paragraph(f"Weakness: {weakness}")
+                    p.paragraph_format.left_indent = Inches(0.5)
+
+                ev_ids = ap.get("evidence_ids", []) or []
+                if ev_ids:
+                    p = doc.add_paragraph(
+                        f"Evidence IDs: {', '.join(str(e) for e in ev_ids)}"
+                    )
+                    p.paragraph_format.left_indent = Inches(0.5)
+
+            triggers = cp.get("decision_triggers", []) or []
+            if triggers:
+                p = doc.add_paragraph()
+                p.paragraph_format.left_indent = Inches(0.3)
+                run = p.add_run("Decision-Changing Facts:")
+                run.bold = True
+                run.font.size = Pt(10)
+                for t in triggers:
+                    pp = doc.add_paragraph(f"• {t}")
+                    pp.paragraph_format.left_indent = Inches(0.5)
+
+            op_effect = cp.get("operational_effect", "")
+            if op_effect:
+                p = doc.add_paragraph()
+                p.paragraph_format.left_indent = Inches(0.3)
+                run = p.add_run("Operational Effect: ")
+                run.bold = True
+                run.font.size = Pt(10)
+                p.add_run(op_effect).font.size = Pt(10)
 
     # ── Recommended Actions ──
     if req.recommended_actions:

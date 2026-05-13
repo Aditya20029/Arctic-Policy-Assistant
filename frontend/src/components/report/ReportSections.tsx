@@ -125,7 +125,7 @@ export function ViolationsSection({ data, runId, annotationKey, onAnnotationCrea
   if (total === 0) return null;
 
   return (
-    <ReportCard title={`CONTESTED LEGAL POSITIONS (${total})`} idx={12} accentBorder="var(--orange)" copyKey="violations" data={data} citeTitleMap={{}}>
+    <ReportCard title={`COUNTRY POLICY CONFLICTS (${total})`} idx={12} accentBorder="var(--orange)" copyKey="violations" data={data} citeTitleMap={{}}>
       {Object.entries(violations).map(([country, viols]) => (
         <div key={country} className="mb-3">
           <p className="mb-1 text-xs font-bold text-[var(--red)]">{country}</p>

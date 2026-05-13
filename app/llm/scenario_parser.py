@@ -459,7 +459,7 @@ async def parse_scenario(openai_key: str, model: str, scenario_text: str) -> dic
                 {"role": "system", "content": PARSER_PROMPT},
                 {"role": "user", "content": clean_text},
             ],
-            reasoning={"effort": "minimal"},
+            reasoning={"effort": "low"},
             max_output_tokens=800,
             text={
                 "format": {

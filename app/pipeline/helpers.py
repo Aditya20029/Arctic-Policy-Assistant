@@ -18,7 +18,7 @@ from app.config import (
 )
 from app.evidence import EvidencePack
 from app.retrievers.source_quality import boost_evidence_by_source_quality
-from app.text_utils import sanitize_chunk
+from app.text_utils import safe_truncate, sanitize_chunk
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +254,76 @@ _OFFTOPIC_SCENARIO_CLUSTERS = (
         3,
     ),
 )
+_OBJECTIVE_LABEL_MAX_CHARS = 180
+_OBJECTIVE_URL_RE = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+_OBJECTIVE_PARENS_NOISE_RE = re.compile(
+    r"\([^)]{0,140}\b(?:excerpt|retrieved|accessed|doi|http|pdf|overview|source)[^)]{0,140}\)",
+    re.IGNORECASE,
+)
+_OBJECTIVE_SECTION_MARKER_RE = re.compile(
+    r"\b(?:abstract|executive summary|summary|introduction)\b[:.]?",
+    re.IGNORECASE,
+)
+_OBJECTIVE_TITLE_NOISE_RE = re.compile(
+    r"\b(?:research fellow|phd|candidate|university|journal|abstract|working paper|"
+    r"article|chapter|isbn|issn|copyright|all rights reserved)\b",
+    re.IGNORECASE,
+)
+_OBJECTIVE_POLICY_CUE_RE = re.compile(
+    r"\b(?:shall|must|requires?|prohibit|allow|authorize|regulat|enforce|jurisdiction|"
+    r"sovereign|sovereignty|rights?|treaty|agreement|law|policy|strategy|zone|"
+    r"fisheries|navigation|inspection|detention|quota|consular|diplomatic)\b",
+    re.IGNORECASE,
+)
+
+
+def _clean_objective_label(
+    text: str,
+    scenario_profile: dict | None = None,
+    *,
+    max_chars: int = _OBJECTIVE_LABEL_MAX_CHARS,
+) -> str:
+    """Return a compact, readable label for a retrieved objective excerpt."""
+    clean = sanitize_chunk(text)
+    if not clean:
+        return ""
+
+    clean = _OBJECTIVE_URL_RE.sub(" ", clean)
+    clean = _OBJECTIVE_PARENS_NOISE_RE.sub(" ", clean)
+    clean = _OBJECTIVE_SECTION_MARKER_RE.sub(". ", clean)
+    clean = re.sub(r"\[[0-9A-Za-z,.\s-]{1,20}\]", " ", clean)
+    clean = re.sub(r"\b\d{1,3}\s+", " ", clean)
+    clean = re.sub(r"\s+", " ", clean).strip(" -–—:;")
+
+    sentences = [
+        s.strip(" -–—:;")
+        for s in re.split(r"(?<=[.!?])\s+|;\s+", clean)
+        if s.strip(" -–—:;")
+    ]
+    if not sentences:
+        return safe_truncate(clean, max_chars)
+
+    best = sentences[0]
+    best_score = -10_000.0
+    for idx, sentence in enumerate(sentences[:8]):
+        if len(sentence) < 24:
+            continue
+        score = 0.0
+        if scenario_profile:
+            score += _score_text_against_scenario(sentence, scenario_profile)
+        if _OBJECTIVE_POLICY_CUE_RE.search(sentence):
+            score += 5
+        if 60 <= len(sentence) <= 220:
+            score += 2
+        if _OBJECTIVE_TITLE_NOISE_RE.search(sentence):
+            score -= 6
+        if idx == 0:
+            score += 0.5
+        if score > best_score:
+            best = sentence
+            best_score = score
+
+    return safe_truncate(re.sub(r"\s+", " ", best).strip(), max_chars)
 
 
 def infer_legal_instrument_hint(text: str) -> str | None:
@@ -883,12 +953,15 @@ def prepare_objectives_by_country(
 
     by_country: dict[str, list[dict]] = defaultdict(list)
     for obj in objectives:
+        objective_label = _clean_objective_label(obj.objective_text, scenario_profile)
         by_country[obj.country].append(
             {
                 "objective_id": obj.objective_id,
                 "country": obj.country,
                 "agency": obj.agency,
                 "objective_text": obj.objective_text,
+                "objective_label": objective_label or obj.objective_text,
+                "objective_text_raw": obj.objective_text,
                 "source_id": obj.source_id,
             }
         )
@@ -992,6 +1065,11 @@ def prepare_objectives_by_country(
                     "country": _ac,
                     "agency": f"({_domain})",
                     "objective_text": _obj_text,
+                    "objective_label": _clean_objective_label(
+                        _obj_text, scenario_profile
+                    )
+                    or _obj_text,
+                    "objective_text_raw": _obj_text,
                     "source_id": "",
                     "_synthetic": True,
                 }
@@ -1020,7 +1098,7 @@ def prepare_objectives_by_country(
                 enumerate(objs),
                 key=lambda pair: (
                     -_score_text_against_scenario(
-                        f"{pair[1].get('agency', '')} {pair[1].get('objective_text', '')}",
+                        f"{pair[1].get('agency', '')} {pair[1].get('objective_label', '')} {pair[1].get('objective_text', '')}",
                         scenario_profile,
                     ),
                     pair[0],
@@ -1310,9 +1388,11 @@ def collect_cited_sources(
 
     If _prefetched_rows is provided, uses those instead of hitting the DB.
     """
-    # Regex to extract inline [source_id] patterns from narrative text.
-    # Matches patterns like [C36a839e825], [La4b9...], [W1f...].
-    _inline_cite_re = re.compile(r"\[([CLW][a-f0-9][A-Za-z0-9_]*)\]")
+    # Extract source IDs from both single and grouped citations:
+    # [C36a839e825], [C36a839e825, Ld35265247b], and "Sources: C36a839e825".
+    _source_id_re = re.compile(
+        r"\b([CLW][0-9a-fA-F]{6,}(?::[0-9A-Za-z_:-]+)?)\b"
+    )
 
     raw_cited: set[str] = set()
     for a in relevant_assessments:
@@ -1331,7 +1411,7 @@ def collect_cited_sources(
     # law-finding enrichment.  Without this extraction, law_pack sources
     # cited only in these fields would be absent from citation_details.
     def _extract_inline(text: str) -> None:
-        for m in _inline_cite_re.finditer(text):
+        for m in _source_id_re.finditer(text or ""):
             raw_cited.add(m.group(1))
 
     for finding in report.get("key_findings", []):
@@ -1394,7 +1474,11 @@ def collect_cited_sources(
     # correspond to any real source or chunk.  Including them would cause
     # the grounding check to flag them as "fabricated citations."
     all_cited: set[str] = set()
-    known_source_ids = {s.source_id for s in pack.sources}
+    prefetched_by_id = {
+        r.get("source_id"): r for r in (_prefetched_rows or []) if r.get("source_id")
+    }
+    known_source_ids = {s.source_id for s in pack.sources} | set(prefetched_by_id)
+    unknown_ids: set[str] = set()
     _dropped_ids: list[str] = []
     for cid in raw_cited:
         if not cid:
@@ -1404,8 +1488,19 @@ def collect_cited_sources(
         elif cid in chunk_to_source:
             all_cited.add(chunk_to_source[cid])
         else:
-            # Unknown ID — likely hallucinated by the LLM.  Drop it.
-            _dropped_ids.append(cid)
+            unknown_ids.add(cid)
+
+    if unknown_ids:
+        db_rows = _sync_fetch_source_rows(
+            sorted(unknown_ids),
+            "source_id, title, canonical_url, tier, authority_tier, doc_type, source_perspective",
+        )
+        for row in db_rows:
+            sid = row.get("source_id")
+            if sid:
+                prefetched_by_id[sid] = row
+                all_cited.add(sid)
+        _dropped_ids = sorted(unknown_ids - set(prefetched_by_id))
     if _dropped_ids:
         import logging
 
@@ -1417,7 +1512,7 @@ def collect_cited_sources(
 
     # Render from prefetched rows or empty
     citation_details = []
-    if _prefetched_rows is not None:
+    if _prefetched_rows is not None or prefetched_by_id:
         cited_set = all_cited
         citation_details = [
             {
@@ -1429,7 +1524,7 @@ def collect_cited_sources(
                 "authority_tier": r.get("authority_tier"),
                 "doc_type": r.get("doc_type"),
             }
-            for r in _prefetched_rows
+            for r in prefetched_by_id.values()
             if r["source_id"] in cited_set
         ]
 

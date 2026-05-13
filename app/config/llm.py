@@ -5,26 +5,34 @@ import os
 from app.config.core import _safe_int, _safe_float
 
 # Chat models
-ANSWER_MODEL = os.getenv("ANSWER_MODEL", "gpt-5-mini")
-VERIFY_MODEL = os.getenv("VERIFY_MODEL", "gpt-5-nano")
-ESCALATE_MODEL = os.getenv("ESCALATE_MODEL", "gpt-5.1-chat-latest")
+ANSWER_MODEL = os.getenv("ANSWER_MODEL", "gpt-5.4-mini")
+VERIFY_MODEL = os.getenv("VERIFY_MODEL", "gpt-5.4-mini")
+ESCALATE_MODEL = os.getenv("ESCALATE_MODEL", "gpt-5.4")
 
 # Scenario pipeline models
-PARSER_MODEL = os.getenv("PARSER_MODEL", "gpt-5-nano")
-EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5-nano")
-COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5-mini")
-SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-5-mini")
+PARSER_MODEL = os.getenv("PARSER_MODEL", "gpt-5.4-nano")
+EVALUATOR_MODEL = os.getenv("EVALUATOR_MODEL", "gpt-5.4-mini")
+COMPOSER_MODEL = os.getenv("COMPOSER_MODEL", "gpt-5.4-mini")
+SYNTHESIS_MODEL = os.getenv("SYNTHESIS_MODEL", "gpt-5.4-mini")
 
 # Model fallback chains — if primary model is unavailable, try fallbacks in order.
 # Prevents system-wide outage when a model is deprecated or rate-limited.
-MODEL_FALLBACKS: dict[str, list[str]] = {
-    ANSWER_MODEL: [ESCALATE_MODEL],
-    VERIFY_MODEL: [ANSWER_MODEL, ESCALATE_MODEL],
-    PARSER_MODEL: [ANSWER_MODEL],
-    EVALUATOR_MODEL: [ANSWER_MODEL],
-    COMPOSER_MODEL: [ESCALATE_MODEL],
-    SYNTHESIS_MODEL: [ESCALATE_MODEL],
-}
+MODEL_FALLBACKS: dict[str, list[str]] = {}
+
+
+def _add_model_fallbacks(primary: str, *candidates: str) -> None:
+    chain = MODEL_FALLBACKS.setdefault(primary, [])
+    for candidate in candidates:
+        if candidate != primary and candidate not in chain:
+            chain.append(candidate)
+
+
+_add_model_fallbacks(ANSWER_MODEL, ESCALATE_MODEL)
+_add_model_fallbacks(VERIFY_MODEL, ANSWER_MODEL, ESCALATE_MODEL)
+_add_model_fallbacks(PARSER_MODEL, ANSWER_MODEL)
+_add_model_fallbacks(EVALUATOR_MODEL, ANSWER_MODEL, ESCALATE_MODEL)
+_add_model_fallbacks(COMPOSER_MODEL, ESCALATE_MODEL)
+_add_model_fallbacks(SYNTHESIS_MODEL, ESCALATE_MODEL)
 
 # Token budgets
 MAX_ANSWER_OUTPUT_TOKENS = _safe_int("MAX_ANSWER_OUTPUT_TOKENS", "1200")
@@ -34,8 +42,8 @@ INPUT_TOKEN_BUDGET = _safe_int("INPUT_TOKEN_BUDGET", "100000")
 # Reasoning effort
 ANSWER_REASONING_EFFORT = os.getenv("ANSWER_REASONING_EFFORT", "medium")
 VERIFY_REASONING_EFFORT = os.getenv("VERIFY_REASONING_EFFORT", "medium")
-EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "high")
-COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "high")
+EVALUATOR_REASONING_EFFORT = os.getenv("EVALUATOR_REASONING_EFFORT", "medium")
+COMPOSER_REASONING_EFFORT = os.getenv("COMPOSER_REASONING_EFFORT", "medium")
 
 # Timeouts
 ANSWER_TIMEOUT_S = _safe_float("ANSWER_TIMEOUT_S", "30.0")

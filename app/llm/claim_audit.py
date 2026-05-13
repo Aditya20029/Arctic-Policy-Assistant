@@ -39,7 +39,7 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 # Use the canonical abbreviation-aware splitter for accurate sentence counting
 from app.llm.report_gates import split_bluf_sentences as _split_bluf
-_SOURCE_ID_RE = re.compile(r"\b[CW][A-Za-z0-9_]+\b")
+_SOURCE_ID_RE = re.compile(r"\b[CLW][0-9a-fA-F]{6,}(?::[0-9A-Za-z_:-]+)?\b")
 
 
 def _extract_claims(report: dict) -> list[str]:
@@ -388,7 +388,7 @@ def _build_audit_evidence(report: dict, pack) -> list[dict]:
 
     # Also extract citation IDs directly from key_findings text
     # so we capture chunks cited inline like [L5a7a5b78bd]
-    _cite_re = re.compile(r"\[([A-Za-z][0-9a-f]{10,})\]")
+    _cite_re = re.compile(r"\b([CLW][0-9a-fA-F]{6,}(?::[0-9A-Za-z_:-]+)?)\b")
     _inline_cited_ids: set[str] = set()
     for f in report.get("key_findings", []):
         if isinstance(f, str):
@@ -578,7 +578,7 @@ async def ground_claims(
     openai_key: str,
     report: dict,
     pack,
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-mini",
 ) -> list[ClaimGrounding]:
     """Ground each claim in the report to specific evidence spans.
 
@@ -814,7 +814,7 @@ async def audit_claims(
     openai_key: str,
     report: dict,
     pack,
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-mini",
 ) -> dict:
     """Audit claims in the report against evidence.
 
@@ -1093,7 +1093,7 @@ async def rewrite_bluf_supported_only(
     openai_key: str,
     report: dict,
     audit_result: dict,
-    model: str = "gpt-5-mini",
+    model: str = "gpt-5.4-mini",
 ) -> dict:
     """Rewrite the BLUF to contain only supported/partial claims.
 
@@ -1345,7 +1345,6 @@ def correct_unsupported_findings(
     corrected = 0
     moved_gaps = []
     structured_gaps: list[EvidenceGap] = []
-    existing_caveats = report.get("legal_caveats", []) or []
 
     for fidx in sorted(unsupported_finding_indices, reverse=True):
         finding = findings[fidx]
@@ -1608,7 +1607,7 @@ async def audit_and_ground_claims(
     openai_key: str,
     report: dict,
     pack,  # EvidencePack
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-mini",
 ) -> dict:
     """Combined audit + grounding for classic (non-evidence-first) path.
 

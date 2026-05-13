@@ -15,7 +15,7 @@ import logging
 import os
 import subprocess
 
-REQUEST_SIG_VERSION = 1
+REQUEST_SIG_VERSION = 2
 
 
 def _detect_app_version() -> str:
@@ -66,12 +66,39 @@ def canonicalize_countries(countries: list[str]) -> list[str]:
     return sorted(c.strip().lower() for c in countries)
 
 
+def canonicalize_actions(actions: list[dict] | None) -> list[dict]:
+    """Normalize parsed/confirmed action dictionaries for request signatures."""
+    if not actions:
+        return []
+
+    def _clean(value):
+        if isinstance(value, str):
+            return normalize_text(value)
+        if isinstance(value, list):
+            return [_clean(v) for v in value]
+        if isinstance(value, dict):
+            return {str(k): _clean(v) for k, v in sorted(value.items())}
+        return value
+
+    return [_clean(a) for a in actions if isinstance(a, dict)]
+
+
+def corpus_version_for_path(db_path: str) -> int:
+    """Return a filesystem-backed corpus version for cache invalidation."""
+    try:
+        return os.stat(db_path).st_mtime_ns if db_path and os.path.exists(db_path) else 0
+    except OSError:
+        return 0
+
+
 def make_request_signature_dict(
     scenario_text: str,
     countries: list[str],
     use_web: bool,
     risk_profile: str,
     corpus_version: int,
+    scenario_summary: str | None = None,
+    actions: list[dict] | None = None,
     rerank_provider: str = "openai",
     demo_mode: bool = False,
     rerank_enabled: bool = True,
@@ -92,6 +119,8 @@ def make_request_signature_dict(
         "sig_v": REQUEST_SIG_VERSION,
         "app_v": APP_VERSION,
         "text": normalize_text(scenario_text),
+        "summary": normalize_text(scenario_summary or ""),
+        "actions": canonicalize_actions(actions),
         "countries": canonicalize_countries(countries),
         "web": use_web,
         "risk": risk_profile,

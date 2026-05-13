@@ -359,6 +359,18 @@ class TestJobManagerRecovery:
         con.close()
 
     @pytest.mark.asyncio
+    async def test_recover_stale_pending_jobs(self, ops_db):
+        _insert_job("stale_pending", "hash_stale_pending")
+
+        mgr = JobManager()
+        count = await mgr.recover_stale_jobs()
+        assert count == 1
+
+        row = _fetch_job("stale_pending")
+        assert row["status"] == "failed"
+        assert "pending" in row["error"]
+
+    @pytest.mark.asyncio
     async def test_recover_preserves_checkpoints(self, ops_db):
         """Recovery should preserve stage_results_json for audit/resume."""
         _insert_job("stale_ckpt", "hash_stale_ckpt")

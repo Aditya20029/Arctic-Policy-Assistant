@@ -361,7 +361,7 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         f"▶ SCENARIO CONFIRM  run={run_id}  countries={countries}  actions={len(actions)}  web={_use_web}"
     )
 
-    from app.cache_keys import make_cache_key
+    from app.cache_keys import corpus_version_for_path, make_cache_key
 
     pipeline_kwargs = dict(
         scenario_text=scenario_text,
@@ -384,7 +384,9 @@ async def scenario_confirm(req: ScenarioConfirmRequest):
         countries=countries,
         use_web=_use_web,
         risk_profile=req.risk_profile,
-        corpus_version=0,
+        corpus_version=corpus_version_for_path(CURATED_DB_PATH),
+        scenario_summary=scenario_summary,
+        actions=actions,
         include_evidence=req.include_evidence,
     )
     job_id, deduped = await _job_manager.submit(
@@ -424,7 +426,7 @@ async def scenario_analyze(req: ScenarioRequest):
 
     logger.info(f"▶ SCENARIO  text={scenario_text[:80]}...")
 
-    # ── Stage 1: Parse scenario (gpt-5-nano) ──
+    # ── Stage 1: Parse scenario ──
     t_parse = time.time()
     try:
         parsed = await asyncio.wait_for(
@@ -562,7 +564,7 @@ async def scenario_analyze(req: ScenarioRequest):
     parse_ms = round((time.time() - t_parse) * 1000)
 
     from app.scenario_pipeline import run_scenario_pipeline
-    from app.cache_keys import make_cache_key
+    from app.cache_keys import corpus_version_for_path, make_cache_key
 
     pipeline_kwargs = dict(
         scenario_text=scenario_text,
@@ -585,7 +587,9 @@ async def scenario_analyze(req: ScenarioRequest):
         countries=countries,
         use_web=_use_web,
         risk_profile="balanced",
-        corpus_version=0,
+        corpus_version=corpus_version_for_path(CURATED_DB_PATH),
+        scenario_summary=scenario_summary,
+        actions=actions,
         include_evidence=req.include_evidence,
     )
     job_id, deduped = await _job_manager.submit(

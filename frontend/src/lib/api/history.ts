@@ -18,12 +18,16 @@ export interface HistoryListEntry {
 }
 
 export async function fetchHistory(limit = 50, offset = 0): Promise<HistoryListEntry[]> {
-  const r = await fetch(`${API_BASE}/history?limit=${limit}&offset=${offset}`, {
-    headers: getHeaders(),
-  });
-  const { data, jsonOk } = await safeJson(r);
-  if (!r.ok || !jsonOk) throw new Error(data?.detail ?? `HTTP ${r.status}`);
-  return data.entries || [];
+  try {
+    const r = await fetch(`${API_BASE}/history?limit=${limit}&offset=${offset}`, {
+      headers: getHeaders(),
+    });
+    const { data, jsonOk } = await safeJson(r);
+    if (!r.ok || !jsonOk) return [];
+    return data.entries || [];
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchHistoryDetail(runId: string): Promise<ScenarioResult> {
@@ -36,19 +40,25 @@ export async function fetchHistoryDetail(runId: string): Promise<ScenarioResult>
 }
 
 export async function deleteHistoryEntry(runId: string): Promise<boolean> {
-  const r = await fetch(`${API_BASE}/history/${encodeURIComponent(runId)}`, {
-    method: "DELETE",
-    headers: getHeaders(),
-  });
-  if (!r.ok) throw new Error(`Failed to delete history entry: HTTP ${r.status}`);
-  return true;
+  try {
+    const r = await fetch(`${API_BASE}/history/${encodeURIComponent(runId)}`, {
+      method: "DELETE",
+      headers: getHeaders(),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function clearServerHistory(): Promise<boolean> {
-  const r = await fetch(`${API_BASE}/history`, {
-    method: "DELETE",
-    headers: getHeaders(),
-  });
-  if (!r.ok) throw new Error(`Failed to clear history: HTTP ${r.status}`);
-  return true;
+  try {
+    const r = await fetch(`${API_BASE}/history`, {
+      method: "DELETE",
+      headers: getHeaders(),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }

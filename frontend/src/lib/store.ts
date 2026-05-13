@@ -293,7 +293,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         scenarioData: data,
         vizBadge: (data.assessments || []).length,
         reportBadge: (data.key_findings || []).length,
-        activeTab: "visualizations",
+        activeTab: "report",
         historyOpen: false,
         scenarioRunning: false,
         history,

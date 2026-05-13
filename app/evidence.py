@@ -742,7 +742,7 @@ def detect_tier_overlap(pack: EvidencePack) -> Dict[str, Any]:
     }
 
 
-# ── LLM-based conflict sniffing schema (gpt-5-nano) ──
+# ── LLM-based conflict sniffing schema ──
 CONFLICT_SNIFF_SCHEMA = {
     "type": "object",
     "properties": {

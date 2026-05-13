@@ -1510,7 +1510,7 @@ def check_findings_quality(report: dict) -> dict:
 
         # Check 2: Complete sentence (ends with . ! ? or ])
         stripped = f.strip()
-        if stripped and not stripped[-1] in ".!?]":
+        if stripped and stripped[-1] not in ".!?]":
             f_issues.append("no_ending_punctuation")
             f_score -= 1
 

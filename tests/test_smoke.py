@@ -4800,6 +4800,49 @@ def test_collect_cited_sources_drops_hallucinated_ids():
     assert len(cited) == 1
 
 
+def test_collect_cited_sources_handles_grouped_and_bare_inline_ids():
+    """Grouped prose citations should populate citation details."""
+    from dataclasses import dataclass
+
+    @dataclass
+    class FakePack:
+        chunks: list
+        sources: list
+        diagnostics: dict = None
+
+        def __post_init__(self):
+            if self.diagnostics is None:
+                self.diagnostics = {}
+
+    from app.pipeline.helpers import collect_cited_sources
+
+    pack = FakePack(chunks=[], sources=[])
+    report = {
+        "key_findings": [
+            "Freedom of navigation applies outside internal waters. [C120dd3121c, Cfd87621d42]"
+        ],
+        "recommended_actions": [
+            {
+                "action": "Proceed with legal review.",
+                "legal_basis": "Sources: Ld35265247b.",
+                "risk_level": "low",
+            }
+        ],
+    }
+    rows = [
+        {"source_id": "C120dd3121c", "title": "UNCLOS source"},
+        {"source_id": "Cfd87621d42", "title": "FON source"},
+        {"source_id": "Ld35265247b", "title": "Law source"},
+    ]
+
+    cited, details = collect_cited_sources(
+        [], report, {"allies": [], "opponents": []}, [], pack, _prefetched_rows=rows
+    )
+
+    assert cited == {"C120dd3121c", "Cfd87621d42", "Ld35265247b"}
+    assert {d["source_id"] for d in details} == cited
+
+
 def test_scrub_internal_tokens_removes_ea_ids():
     """_scrub_internal_tokens should strip ea_* assertion IDs."""
     from app.llm.report_composer import _scrub_internal_tokens

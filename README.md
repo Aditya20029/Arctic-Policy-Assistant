@@ -301,7 +301,13 @@ INFO:     Application startup complete.
 
 ### Open the Dashboard
 
-Open your web browser and go to: **http://127.0.0.1:8000**
+Start the Next.js frontend in a second terminal, then open **http://127.0.0.1:3000**:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
 You should see the Arctic Policy Intelligence dashboard with a chat interface and scenario analysis panel.
 
@@ -496,7 +502,7 @@ You can also interact with the application programmatically (e.g., from scripts 
 
 | Endpoint | Method | What It Does |
 |---|---|---|
-| `/` | GET | Opens the web dashboard |
+| `/` | GET | Backend landing route (redirects to `/docs` in development; JSON status in production) |
 | `/health` | GET | Shows system status, model config, database counts |
 | `/chat` | POST | Ask a policy question |
 | `/scenario/parse` | POST | Parse a scenario (step 1 of interactive mode) |
@@ -1032,7 +1038,7 @@ docker compose logs -f app
 docker compose down
 ```
 
-The app dashboard will be available at **http://localhost:80** (via nginx) or **http://localhost:8000** (direct). Langfuse monitoring is handled via Langfuse Cloud (see Step 6) — no additional Docker services needed.
+The app dashboard will be available at **http://localhost:80** via nginx. Direct backend access remains available at **http://localhost:8000** for API calls and health checks. Langfuse monitoring is handled via Langfuse Cloud (see Step 6) — no additional Docker services needed.
 
 ---
 
@@ -1065,7 +1071,7 @@ Your data, Langfuse Cloud traces, and configuration are all preserved between re
 | What | Command / URL |
 |---|---|
 | **Start the app** | `uvicorn app.main:app --reload --port 8000` |
-| **Open dashboard** | http://127.0.0.1:8000 |
+| **Open dashboard** | http://127.0.0.1:3000 after `cd frontend && npm run dev` |
 | **Health check** | http://127.0.0.1:8000/health |
 | **Data status** | http://127.0.0.1:8000/admin/data-status |
 | **API docs** (dev only) | http://127.0.0.1:8000/docs |

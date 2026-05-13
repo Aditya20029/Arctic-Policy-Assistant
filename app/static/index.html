@@ -645,7 +645,9 @@ async function checkHealth() {
     const r = await fetch(`${API}/health`);
     const d = await r.json();
     dot.className = 'status-dot ok';
-    txt.textContent = `${d.curated_chunks ?? 0} legal authorities indexed`;
+    txt.textContent = typeof d.curated_chunks === 'number'
+      ? `${d.curated_chunks} legal authorities indexed`
+      : 'Connected';
   } catch {
     dot.className = 'status-dot err';
     txt.textContent = 'Disconnected';
@@ -2098,10 +2100,13 @@ function renderReport(data) {
   (data.citation_details || []).forEach(c => { _citeTitle[c.source_id] = c.title || ''; });
   // Helper to convert inline [Cxxxxxx] refs to styled cite-tags with tooltips
   function linkCites(html) {
-    return html.replace(/\[([A-Za-z0-9_]+)\]/g, (m, id) => {
-      const title = _citeTitle[id];
-      if (title !== undefined) {
-        return `<span class="cite-tag" style="font-size:10px;cursor:help" title="${escHtml(title || id)}">${escHtml(id)}</span>`;
+    return html.replace(/\[([A-Za-z0-9_:-]+(?:\s*,\s*[A-Za-z0-9_:-]+)*)\]/g, (m, ids) => {
+      const parts = ids.split(/\s*,\s*/);
+      if (parts.every(id => _citeTitle[id] !== undefined)) {
+        return parts.map(id => {
+          const title = _citeTitle[id];
+          return `<span class="cite-tag" style="font-size:10px;cursor:help" title="${escHtml(title || id)}">${escHtml(id)}</span>`;
+        }).join(' ');
       }
       return m;
     });

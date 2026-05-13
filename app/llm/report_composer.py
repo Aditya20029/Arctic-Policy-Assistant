@@ -1,6 +1,6 @@
 """
 Compose a final scenario analysis report from assessments, relationships, and evidence.
-Uses gpt-5-mini for better narrative quality.
+Uses the configured mini-class model for better narrative quality.
 
 Map → Reduce approach:
 - Map step: per-objective assessments (done by objective_evaluator)
@@ -760,12 +760,6 @@ def _build_query_type_section(
     """
     qt = (query_type or "").lower().strip()
     intent_val = (intent or "").upper().strip()
-
-    # Determine evidence strength for sentence 3 decision
-    has_primary = (evidence_quality or {}).get("primary_authority_present", False)
-    mix = (evidence_quality or {}).get("authority_mix", {})
-    tier1a_count = mix.get("tier1a", 0)
-    strong_evidence = has_primary and tier1a_count >= 2
 
     parts = ["QUERY TYPE ADAPTATION:"]
 
@@ -2209,6 +2203,40 @@ async def compose_report(
         except Exception as e:
             _rc_logger.info("compose_report: strategic overlay failed (%s), continuing", e)
 
+    # ── Contested legal positions overlay (modular, opt-in) ──
+    # For scenarios involving contested maritime law, sovereignty claims,
+    # baselines, EEZ/high-seas, Art. 234, FONOPs, or domestic-vs-international
+    # tension, surface a structured per-actor view of the contested
+    # interpretations. Skipped silently when the trigger heuristic is cold —
+    # routine factual or settled-law scenarios are unaffected.
+    try:
+        from app.llm.contested_positions import (
+            needs_contested_overlay,
+            generate_contested_positions,
+        )
+
+        if needs_contested_overlay(scenario_summary, actions, parsed):
+            _cp = await generate_contested_positions(
+                openai_key,
+                model,
+                scenario_summary,
+                actions,
+                parsed,
+                valid_source_ids=valid_source_ids,
+                reasoning_effort="low",
+            )
+            if _cp:
+                parsed["contested_positions"] = _cp
+                _rc_logger.info(
+                    "compose_report: contested_positions overlay added (%d issues)",
+                    len(_cp),
+                )
+    except Exception as _cp_exc:
+        _rc_logger.info(
+            "compose_report: contested_positions overlay failed (%s), continuing",
+            _cp_exc,
+        )
+
     return _postprocess_report(parsed, valid_source_ids, use_evidence_first)
 
 
@@ -2649,6 +2677,15 @@ def _postprocess_report(
     valid_set = set(valid_source_ids)
     for impact in parsed.get("cross_country_impacts", []):
         impact["citations"] = [c for c in impact.get("citations", []) if c in valid_set]
+
+    # ── Scrub contested_positions overlay (defensive: run even if the
+    # overlay already sanitized; idempotent and cheap). ──
+    if isinstance(parsed.get("contested_positions"), list):
+        from app.llm.contested_positions import sanitize_contested_positions
+
+        parsed["contested_positions"] = sanitize_contested_positions(
+            parsed["contested_positions"], list(valid_set)
+        )
 
     # Gate-injected diagnostic [GAP] findings were removed at the source (report_gates.py).
     # No consolidation needed — gates now route diagnostics to structured_gaps only.

@@ -2,6 +2,9 @@
 Track OpenAI API costs per request.
 
 Pricing (as of 2025-2026):
+- gpt-5.4-nano: $0.20/M input, $1.25/M output (reranking, parsing)
+- gpt-5.4-mini: $0.75/M input, $4.50/M output (answer gen, verification, evaluation, composition)
+- gpt-5.4: $2.50/M input, $15.00/M output (escalation fallback)
 - gpt-5-nano: $0.10/M input, $0.40/M output (reranking, verification, parsing)
 - gpt-5-mini: $0.30/M input, $1.20/M output (answer gen, evaluation, composition)
 - gpt-5.1-chat-latest: $2.00/M input, $8.00/M output (escalation fallback)
@@ -156,6 +159,10 @@ _unknown_models_warned: set[str] = set()
 # Pricing per million tokens (input, output)
 _PRICING = {
     # Active models for this project
+    "gpt-5.4-nano": (0.20, 1.25),
+    "gpt-5.4-mini": (0.75, 4.50),
+    "gpt-5.4": (2.50, 15.00),
+    # Legacy / previous project defaults
     "gpt-5-nano": (0.10, 0.40),
     "gpt-5-mini": (0.30, 1.20),
     "gpt-5.1-chat-latest": (2.00, 8.00),

@@ -129,6 +129,7 @@ def create_annotation(
         author,
     )
     return {
+        "id": annotation_id,
         "annotation_id": annotation_id,
         "target_type": target_type,
         "target_id": target_id,
@@ -170,6 +171,7 @@ def list_annotations(
         rows = con.execute(query, params).fetchall()
         return [
             {
+                "id": r["annotation_id"],
                 "annotation_id": r["annotation_id"],
                 "target_type": r["target_type"],
                 "target_id": r["target_id"],
@@ -201,6 +203,7 @@ def get_annotation(annotation_id: str) -> dict | None:
         if not row:
             return None
         return {
+            "id": row["annotation_id"],
             "annotation_id": row["annotation_id"],
             "target_type": row["target_type"],
             "target_id": row["target_id"],

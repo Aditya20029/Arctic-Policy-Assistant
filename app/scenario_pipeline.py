@@ -23,6 +23,7 @@ from app.config import (
     CURATED_DB_PATH,
     EVALUATOR_MODEL,
     COMPOSER_MODEL,
+    ANSWER_MODEL,
     COMPOSER_REASONING_EFFORT,
     SCENARIO_TIMEOUT_S,
     EVAL_TIMEOUT_S,
@@ -63,7 +64,7 @@ from app.llm.claim_audit import (
 )
 from app.llm.client import get_openai_client, extract_response_text, llm_call_with_retry
 from app.llm.cost_tracker import reset_tracker
-from app.analysis.risk_scoring import compute_risk, apply_thresholds
+from app.analysis.risk_scoring import compute_risk, apply_thresholds, calibrate_risk_result
 from app.analysis.confidence_labels import (
     enrich_assessments_with_labels,
     compute_trust_summary,
@@ -977,6 +978,49 @@ async def _augment_pack_with_primary_legal_sources(
 # ── Main Pipeline ──
 
 
+_CONDITIONAL_ACTION_RE = re.compile(
+    r"^\s*(?:if|when|unless)\b|\b(?:trigger|only if|contingency|if mission requires|"
+    r"if coordinates|if evidence|if legal advice)\b",
+    re.IGNORECASE,
+)
+_ESCALATORY_ACTION_RE = re.compile(
+    r"\b(?:planned fon passage|rules for escalation|roe|interdict|interdiction|"
+    r"enforce denial|deny authorization|coast guard monitoring|fines|suspend logistic support|"
+    r"military|armed|seizure)\b",
+    re.IGNORECASE,
+)
+
+
+def _align_recommendation_posture(report: dict, risk_result: dict) -> dict:
+    """Separate high-risk conditional/escalatory COAs from the recommended posture."""
+    decision = str(risk_result.get("decision") or "").upper()
+    overall = str(risk_result.get("overall") or "").lower()
+    if decision not in {"GO", "CONDITIONAL GO", "CAUTION"} or overall not in {
+        "low",
+        "medium",
+    }:
+        return {"moved_to_contingency": 0}
+
+    moved = 0
+    for rec in report.get("recommended_actions", []) or []:
+        if not isinstance(rec, dict):
+            continue
+        if str(rec.get("risk_level") or "").lower() != "high":
+            continue
+        text = " ".join(
+            str(rec.get(k) or "")
+            for k in ("action", "trigger", "considerations", "escalation_risk")
+        )
+        if _CONDITIONAL_ACTION_RE.search(text) or _ESCALATORY_ACTION_RE.search(text):
+            rec["confidence_flag"] = "contingency_posture"
+            rec["risk_note"] = (
+                "Separated from recommended posture because this is a conditional "
+                "or escalatory course of action relative to the current risk assessment."
+            )
+            moved += 1
+    return {"moved_to_contingency": moved}
+
+
 async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
     """Apply LLM-based risk correction to keyword-scored risk results.
 
@@ -1007,7 +1051,7 @@ async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
 
         resp = await llm_call_with_retry(
             lambda: client.responses.create(
-                model="gpt-5-mini",
+                model=ANSWER_MODEL,
                 input=[
                     {"role": "system", "content": prompt},
                     {"role": "user", "content": user_text},
@@ -1018,7 +1062,7 @@ async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
             ),
             timeout=10.0,
         )
-        record_usage(resp, "gpt-5-mini", stage="risk_correction")
+        record_usage(resp, ANSWER_MODEL, stage="risk_correction")
         raw = extract_response_text(resp)
         llm_scores = json.loads(raw).get("scores", {})
 
@@ -1039,6 +1083,7 @@ async def _apply_llm_risk_correction(risk_result: dict, report: dict) -> dict:
         if _corrected > 0:
             total = sum(d["score"] for d in risk_result["dimensions"])
             risk_result["overall_score"] = round(total / len(risk_result["dimensions"]), 3)
+            calibrate_risk_result(risk_result)
             logger.info("risk_llm_correction: corrected %d/%d dimensions", _corrected, len(dims))
 
     except Exception as e:
@@ -1370,7 +1415,7 @@ async def _run_scenario_pipeline_impl(
                                         },
                                         {"role": "user", "content": user_msg},
                                     ],
-                                    reasoning={"effort": "minimal"},
+                                    reasoning={"effort": "low"},
                                     max_output_tokens=400,
                                     text={
                                         "format": {
@@ -1545,7 +1590,10 @@ async def _run_scenario_pipeline_impl(
     )
 
     valid_source_ids, combined_evidence, by_country = prepare_objectives_by_country(
-        objectives, pack
+        objectives,
+        pack,
+        scenario_summary=scenario_summary,
+        actions=actions,
     )
 
     # Default timing — overridden below if the stage actually runs
@@ -2777,7 +2825,7 @@ async def _run_scenario_pipeline_impl(
     )
     if _audit_timeout >= _CLAIM_AUDIT_MIN_BUDGET_S:
         # ── Combined audit + grounding (single LLM call) ──
-        # Use ANSWER_MODEL (gpt-5-mini) for claim audit — gpt-5-nano truncates
+        # Use ANSWER_MODEL for claim audit; nano-class models can truncate
         # large structured JSON outputs because reasoning tokens consume the budget
         from app.config import ANSWER_MODEL as _claim_audit_model
 
@@ -3445,6 +3493,24 @@ async def _run_scenario_pipeline_impl(
                     if isinstance(_v, str):
                         _item[_k] = _CITATION_NOISE_RE.sub("", _v).strip()
 
+    _risk_response = await _apply_llm_risk_correction(
+        apply_thresholds(
+            risk,
+            preset=risk_profile,
+            assessments=relevant_assessments,
+            source_tiers=_source_tiers,
+            actions=actions,
+        ),
+        report,
+    )
+    _posture_alignment = _align_recommendation_posture(report, _risk_response)
+    if _posture_alignment.get("moved_to_contingency"):
+        pack.diagnostics["recommendation_posture_alignment"] = _posture_alignment
+        logger.info(
+            "  ├ Recommendation posture alignment: moved %d high-risk conditional COA(s) to contingency",
+            _posture_alignment["moved_to_contingency"],
+        )
+
     response = {
         "status": _final_status,
         "scenario_summary": scenario_summary,
@@ -3454,20 +3520,12 @@ async def _run_scenario_pipeline_impl(
         "cross_country_impacts": report.get("cross_country_impacts", []),
         "structured_conflicts": [c.to_dict() for c in structured_conflicts],
         "policy_gaps": [g.to_dict() for g in policy_gaps],
-        "risk": await _apply_llm_risk_correction(
-            apply_thresholds(
-                risk,
-                preset=risk_profile,
-                assessments=relevant_assessments,
-                source_tiers=_source_tiers,
-                actions=actions,
-            ),
-            report,
-        ),
+        "risk": _risk_response,
         "bluf": report.get("bluf", ""),
         "bluf_sentences": report.get("bluf_sentences", []),
         "executive_summary": report.get("executive_summary", ""),
         "authorities_and_constraints": report.get("authorities_and_constraints", []),
+        "contested_positions": report.get("contested_positions", []),
         "recommended_actions": [
             r
             for r in report.get("recommended_actions", [])
@@ -3541,8 +3599,10 @@ async def _run_scenario_pipeline_impl(
                 1 for a in relevant_assessments if a.get("verdict") == "CONFLICT"
             ),
             "gaps_count": len(policy_gaps),
-            "risk_level": risk.overall.value,
-            "risk_score": round(risk.overall_score, 3),
+            "risk_level": _risk_response.get("overall", risk.overall.value),
+            "risk_score": round(
+                float(_risk_response.get("overall_score", risk.overall_score)), 3
+            ),
             "re_search": re_search_performed,
             "re_search_score": re_search_score,
             "re_search_signals": re_search_signals,

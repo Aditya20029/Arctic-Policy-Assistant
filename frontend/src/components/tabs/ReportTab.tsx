@@ -7,7 +7,7 @@ import { useAppStore } from "@/lib/store";
 import { downloadDocx } from "@/lib/api";
 import type { ScenarioResult } from "@/lib/api";
 import ReportCard, { cardVariant, CopyFullBriefButton } from "@/components/report/ReportCard";
-import { stripEaIds, FormattedSummary, CiteLinked } from "@/components/report/CitationUtils";
+import { stripEaIds, FormattedSummary, CiteLinked, CiteBadge } from "@/components/report/CitationUtils";
 import { SourcesSection } from "@/components/report/ReportSections";
 import { DownloadReceiptButton, PrintReportButton, FeedbackButton } from "@/components/report/ReportActions";
 
@@ -132,6 +132,85 @@ export default function ReportTab() {
       {data.executive_summary && (
         <ReportCard title="ANALYSIS" idx={1} copyKey="executive_summary" data={data} citeTitleMap={citeTitleMap}>
           <FormattedSummary text={data.executive_summary} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} />
+        </ReportCard>
+      )}
+
+      {/* 2.5 CONTESTED LEGAL POSITIONS — surfaces only when the scenario
+          involves genuinely contested interpretations (Art. 234, baselines,
+          EEZ vs high-seas, FONOPs, domestic-vs-international tension, etc.). */}
+      {(data.contested_positions || []).length > 0 && (
+        <ReportCard title="CONTESTED LEGAL POSITIONS" idx={1.5} accentBorder="var(--orange, #F59E0B)" citeTitleMap={citeTitleMap}>
+          <div className="space-y-5">
+            {(data.contested_positions || []).map((cp, i) => (
+              <div key={i} className="rounded-lg border border-amber-500/20 bg-amber-500/[0.03] p-4">
+                <div className="mb-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400/80 mb-1">Contested Issue {i + 1}</p>
+                  <p className="text-[13px] font-semibold leading-snug text-[var(--text)]">{stripEaIds(cp.issue)}</p>
+                </div>
+
+                {(cp.actor_positions || []).length > 0 && (
+                  <div className="space-y-3">
+                    {cp.actor_positions.map((ap, j) => (
+                      <div key={j} className="border-l-2 border-amber-500/40 py-1.5 pl-3">
+                        <p className="text-[12px] font-bold text-[var(--text)]">{ap.actor}</p>
+                        <p className="mt-1 text-[12px] leading-[1.7] text-[var(--text)]">
+                          <CiteLinked text={stripEaIds(ap.position)} citeTitleMap={citeTitleMap} citeUrlMap={citeUrlMap} citeNumberMap={citeNumberMap} />
+                        </p>
+                        {(ap.legal_basis || []).length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {ap.legal_basis.map((lb, k) => (
+                              <span key={k} className="rounded bg-[var(--surface2)] px-2 py-0.5 text-[10px] font-medium text-[var(--text)]">{lb}</span>
+                            ))}
+                          </div>
+                        )}
+                        {ap.weakness && (
+                          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--dim)] italic">
+                            <span className="not-italic font-semibold text-amber-400/80">Weakness: </span>
+                            {stripEaIds(ap.weakness)}
+                          </p>
+                        )}
+                        {(ap.evidence_ids || []).length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            <span className="text-[9px] font-semibold uppercase tracking-wider text-[var(--dim)]">Sources:</span>
+                            {ap.evidence_ids.map((sid, k) => (
+                              <CiteBadge
+                                key={`${sid}-${k}`}
+                                sourceId={sid}
+                                title={citeTitleMap[sid]}
+                                url={citeUrlMap[sid]}
+                                displayNumber={citeNumberMap[sid]}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(cp.decision_triggers || []).length > 0 && (
+                  <div className="mt-3 border-t border-amber-500/15 pt-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400/70 mb-1.5">Decision-Changing Facts</p>
+                    <ul className="space-y-1">
+                      {cp.decision_triggers.map((t, k) => (
+                        <li key={k} className="flex items-start gap-2 text-[12px] leading-relaxed text-[var(--text)]">
+                          <span className="text-amber-400/60 mt-0.5">•</span>
+                          <span>{stripEaIds(t)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {cp.operational_effect && (
+                  <div className="mt-3 border-t border-amber-500/15 pt-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400/70 mb-1">Operational Effect</p>
+                    <p className="text-[12px] leading-[1.7] text-[var(--text)]">{stripEaIds(cp.operational_effect)}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </ReportCard>
       )}
 

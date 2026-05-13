@@ -75,6 +75,7 @@ from app.main_shared import (
     _request_id_var,
     _rate_counters,
     _rate_lock,
+    _job_manager,
 )
 from app.routers import (
     feedback,
@@ -205,6 +206,13 @@ async def lifespan(app):
     else:
         logger.debug("ops.db schema ensured at %s", OPS_DB_PATH)
 
+    try:
+        recovered_jobs = await _job_manager.recover_stale_jobs()
+        if recovered_jobs:
+            logger.warning("Recovered %d stale scenario job(s) on startup", recovered_jobs)
+    except (sqlite3.Error, RuntimeError, OSError) as e:
+        logger.warning("Stale job recovery failed (non-fatal): %s", e)
+
     # ── Prometheus build info ──
     init_build_info(version="1.0.0")
 
@@ -325,7 +333,7 @@ if not _cors_origin_list:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origin_list,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "x-api-key"],
 )
 
@@ -765,7 +773,7 @@ async def _chat_inner(req: ChatRequest, t_start: float):
                                     },
                                     {"role": "user", "content": user_msg},
                                 ],
-                                reasoning={"effort": "minimal"},
+                                reasoning={"effort": "low"},
                                 max_output_tokens=400,
                                 text={
                                     "format": {

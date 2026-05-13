@@ -11,7 +11,7 @@ import threading
 import time
 from collections import OrderedDict
 
-from app.cache_keys import make_cache_key
+from app.cache_keys import corpus_version_for_path, make_cache_key
 
 log = logging.getLogger(__name__)
 
@@ -36,13 +36,8 @@ def _get_corpus_version() -> int:
     """Best-effort corpus version for cache key (0 if unavailable)."""
     try:
         from app.config import CURATED_DB_PATH
-        import os
 
-        return (
-            int(os.path.getmtime(CURATED_DB_PATH))
-            if os.path.exists(CURATED_DB_PATH)
-            else 0
-        )
+        return corpus_version_for_path(CURATED_DB_PATH)
     except Exception:
         return 0
 

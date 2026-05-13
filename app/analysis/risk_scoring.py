@@ -155,11 +155,107 @@ def _overall_decision(
     amber_count = sum(1 for b in bands if b == RiskBand.AMBER)
     if red_count >= 2 or overall_score >= t2:
         return "NO-GO"
-    if red_count >= 1 or amber_count >= 2 or overall_score >= (t2 + (t2 - 0.1)) / 2:
+    if red_count >= 1 or amber_count >= 1 or overall_score >= (t2 + (t2 - 0.1)) / 2:
         return "CAUTION"
     if has_evidence_gaps:
         return "CONDITIONAL GO"
     return "GO"
+
+
+def _level_for_score_and_bands(
+    overall_score: float,
+    bands: list[RiskBand],
+    t1: float,
+    t2: float,
+) -> RiskLevel:
+    """Translate visible score/bands into the public low/medium/high label."""
+    red_count = sum(1 for b in bands if b == RiskBand.RED)
+    amber_count = sum(1 for b in bands if b == RiskBand.AMBER)
+    if overall_score >= 0.65 and red_count >= 2:
+        return RiskLevel.CRITICAL
+    if red_count >= 2 or overall_score >= t2:
+        return RiskLevel.HIGH
+    if red_count >= 1 or amber_count >= 1 or overall_score >= t1:
+        return RiskLevel.MEDIUM
+    return RiskLevel.LOW
+
+
+def calibrate_risk_result(risk_result: dict) -> dict:
+    """Keep risk label, bands, decision, and top drivers mutually consistent.
+
+    The scoring pipeline can dampen weakly evidenced dimensions and the optional
+    LLM correction can further adjust dimension scores. This pass makes the
+    user-facing label follow the displayed score/bands while preserving raw
+    signal fields for auditability.
+    """
+    dims = risk_result.get("dimensions") or []
+    preset = risk_result.get("risk_preset") or {}
+    default_t1 = float(preset.get("t1", RISK_PRESETS["balanced"]["t1"]))
+    default_t2 = float(preset.get("t2", RISK_PRESETS["balanced"]["t2"]))
+
+    bands: list[RiskBand] = []
+    raw_bands: list[RiskBand] = []
+    for dim in dims:
+        thresholds = dim.get("thresholds") or {}
+        t1 = float(thresholds.get("t1", default_t1))
+        t2 = float(thresholds.get("t2", default_t2))
+        score = float(dim.get("score", 0.0) or 0.0)
+        raw_score = float(dim.get("raw_score", score) or 0.0)
+        band = _band_for_score(score, t1, t2)
+        raw_band = _band_for_score(raw_score, t1, t2)
+        dim["band"] = band.value
+        bands.append(band)
+        raw_bands.append(raw_band)
+
+    score = float(risk_result.get("overall_score", 0.0) or 0.0)
+    raw_score = float(risk_result.get("raw_overall_score", score) or 0.0)
+    prior_overall = str(risk_result.get("overall") or "")
+    prior_decision = str(risk_result.get("decision") or "")
+    level = _level_for_score_and_bands(score, bands, default_t1, default_t2)
+    raw_level = _level_for_score_and_bands(raw_score, raw_bands, default_t1, default_t2)
+
+    risk_result["overall"] = level.value
+    if "raw_overall_score" in risk_result:
+        risk_result["raw_overall_level"] = raw_level.value
+
+    has_evidence_gaps = prior_decision == "CONDITIONAL GO"
+    risk_result["decision"] = _overall_decision(
+        bands, score, default_t2, has_evidence_gaps=has_evidence_gaps
+    )
+
+    if dims:
+        sorted_dims = sorted(dims, key=lambda d: d.get("score", 0.0), reverse=True)
+        risk_result["top_drivers"] = [
+            {
+                "name": d["name"],
+                "score": d["score"],
+                "band": d.get("band", "green"),
+            }
+            for d in sorted_dims[:2]
+        ]
+
+    if "raw_overall_score" in risk_result and raw_level != level:
+        note = (
+            f"Displayed label follows the evidence-adjusted score and dimension bands; "
+            f"raw signal was {raw_level.value} ({raw_score:.3f})."
+        )
+        existing = (risk_result.get("calibration_note") or "").strip()
+        if note not in existing:
+            risk_result["calibration_note"] = (
+                f"{existing} {note}".strip() if existing else note
+            )
+    elif prior_overall and prior_overall in {r.value for r in RiskLevel} and prior_overall != level.value:
+        note = (
+            f"Risk label recalibrated from {prior_overall} to {level.value} "
+            "to match the corrected score and dimension bands."
+        )
+        existing = (risk_result.get("calibration_note") or "").strip()
+        if note not in existing:
+            risk_result["calibration_note"] = (
+                f"{existing} {note}".strip() if existing else note
+            )
+
+    return risk_result
 
 
 def apply_thresholds(
@@ -276,14 +372,13 @@ def apply_thresholds(
         base["overall_score"] = round(min(1.0, dampened_overall), 3)
         base["raw_overall_score"] = risk.overall_score
 
-        # ── Honest risk presentation ──
-        # The OVERALL LABEL comes from the RAW score — this is what the evidence
-        # actually says about the scenario's risk. Dampening is shown separately
-        # as evidence confidence so decision-makers see both signals.
-        # Old approach: label from dampened score → "green 0.28" when raw is 0.56 = misleading.
-        # New approach: label from raw score → "amber 0.56" with confidence qualifier.
-        base["overall"] = _band_for_score(
-            risk.overall_score, default_t1, default_t2
+        # Preserve the raw signal for auditability, but keep the public label
+        # aligned with the evidence-adjusted score and displayed dimensions.
+        base["raw_overall_level"] = _level_for_score_and_bands(
+            risk.overall_score, raw_bands, default_t1, default_t2
+        ).value
+        base["overall"] = _level_for_score_and_bands(
+            base["overall_score"], bands, default_t1, default_t2
         ).value
 
         # Evidence confidence: how much of the raw score is backed by strong evidence
@@ -344,12 +439,11 @@ def apply_thresholds(
         )
         _has_gaps = _has_gaps or (insuf_count >= 3)
 
-    # Decision uses RAW score — don't let dampening mask genuine risk signals.
-    # Use raw_bands (from raw dimension scores) so bands and overall_score
-    # are consistent — both reflect raw evidence signal, not dampened.
-    overall_for_decision = risk.overall_score
+    # Decision follows the same evidence-adjusted bands/score shown to users.
+    # Raw signal remains visible through raw_overall_score/raw_overall_level.
+    overall_for_decision = base.get("overall_score", risk.overall_score)
     decision = _overall_decision(
-        raw_bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps
+        bands, overall_for_decision, default_t2, has_evidence_gaps=_has_gaps
     )
     base["decision"] = decision
     base["risk_preset"] = {
@@ -457,7 +551,7 @@ def apply_thresholds(
         },
     }
 
-    return base
+    return calibrate_risk_result(base)
 
 
 @dataclass

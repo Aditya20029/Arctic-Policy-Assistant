@@ -5,7 +5,7 @@ After hybrid retrieval returns k candidates, this module scores each (query, chu
 pair for relevance, then reorders by score.
 
 Providers:
-  - "openai" (default): LLM-based cross-encoder using gpt-5-nano
+  - "openai" (default): LLM-based cross-encoder using gpt-5.4-nano
   - "cohere": Cohere Rerank API (purpose-built, faster, cheaper)
 
 Fallback chain: Cohere → LLM → preserve original order (no hard failure).
@@ -614,7 +614,7 @@ async def rerank_chunks(
     openai_key: str,
     query: str,
     pack: EvidencePack,
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-nano",
     min_chunks_to_rerank: int = 4,
     top_k: int | None = None,
     score_threshold: float = 0.25,
@@ -708,7 +708,7 @@ async def rerank_chunks(
                         },
                         {"role": "user", "content": user_text},
                     ],
-                    reasoning={"effort": "minimal"},
+                    reasoning={"effort": "low"},
                     max_output_tokens=800,
                     text={
                         "format": {

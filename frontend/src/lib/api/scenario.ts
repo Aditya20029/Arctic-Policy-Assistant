@@ -146,6 +146,21 @@ export interface Authority {
   status: "established" | "contested" | "emerging";
 }
 
+export interface ContestedActorPosition {
+  actor: string;
+  position: string;
+  legal_basis: string[];
+  weakness: string;
+  evidence_ids: string[];
+}
+
+export interface ContestedPosition {
+  issue: string;
+  actor_positions: ContestedActorPosition[];
+  decision_triggers: string[];
+  operational_effect: string;
+}
+
 export interface RecommendedAction {
   action: string;
   trigger?: string;
@@ -426,6 +441,7 @@ export interface ScenarioResult {
   bluf?: string;
   executive_summary?: string;
   authorities_and_constraints?: Authority[];
+  contested_positions?: ContestedPosition[];
   recommended_actions?: RecommendedAction[];
   key_findings?: string[];
   decision_matrix?: DecisionRow[];

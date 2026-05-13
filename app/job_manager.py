@@ -1056,7 +1056,7 @@ class JobManager:
     # ── Recovery ──
 
     async def recover_stale_jobs(self) -> int:
-        """Mark all RUNNING jobs as FAILED on startup (crash recovery).
+        """Mark all startup-orphaned active jobs as FAILED (crash recovery).
 
         Preserves stage_results_json (checkpoint data) so that failed jobs
         can be inspected or retried with context about which stages completed.
@@ -1071,7 +1071,8 @@ class JobManager:
             con = _get_ops_con()
             now = time.time()
             running = con.execute(
-                "SELECT job_id, current_stage, stage_results_json FROM jobs WHERE status = 'running'"
+                "SELECT job_id, status, current_stage, stage_results_json "
+                "FROM jobs WHERE status IN ('pending', 'running')"
             ).fetchall()
 
             if not running:
@@ -1079,7 +1080,8 @@ class JobManager:
 
             for r in running:
                 jid = r["job_id"]
-                stage = r["current_stage"] or "unknown"
+                status = r["status"]
+                stage = r["current_stage"] or ("pending" if status == "pending" else "unknown")
                 checkpoint_count = 0
                 if r["stage_results_json"]:
                     try:
@@ -1091,7 +1093,12 @@ class JobManager:
                 con.execute(
                     "UPDATE jobs SET status='failed', error=?, completed_at=?, updated_at=? "
                     "WHERE job_id=?",
-                    (f"Server restarted while running stage '{stage}'", now, now, jid),
+                    (
+                        f"Server restarted while job was {status} at stage '{stage}'",
+                        now,
+                        now,
+                        jid,
+                    ),
                 )
                 con.execute(
                     "INSERT INTO job_events (job_id, event, detail, created_at) VALUES (?, ?, ?, ?)",

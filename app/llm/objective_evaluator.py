@@ -233,8 +233,13 @@ def _build_eval_input(
 
     parts.append("OBJECTIVES TO EVALUATE:")
     for obj in objectives:
+        label = obj.get("objective_label") or obj.get("objective_text", "")
+        raw_text = obj.get("objective_text_raw") or obj.get("objective_text", "")
+        context = ""
+        if raw_text and raw_text != label:
+            context = f" | Source context: {_sanitize_prompt_field(raw_text, 280)}"
         parts.append(
-            f"  [{obj['objective_id']}] ({_sanitize_prompt_field(obj['country'], 100)}/{_sanitize_prompt_field(obj['agency'], 200)}): {_sanitize_prompt_field(obj['objective_text'], 500)}"
+            f"  [{obj['objective_id']}] ({_sanitize_prompt_field(obj['country'], 100)}/{_sanitize_prompt_field(obj['agency'], 200)}): {_sanitize_prompt_field(label, 220)}{context}"
         )
     parts.append("")
 
@@ -338,7 +343,10 @@ async def evaluate_objectives(
                     "objective_id": obj["objective_id"],
                     "country": obj["country"],
                     "agency": obj["agency"],
-                    "objective_text": obj["objective_text"],
+                    "objective_text": obj.get("objective_label")
+                    or obj.get("objective_text", ""),
+                    "objective_text_raw": obj.get("objective_text_raw")
+                    or obj.get("objective_text", ""),
                     "verdict": "INSUFFICIENT_EVIDENCE",
                     "confidence": 0.0,
                     "evidence_quote": "",
@@ -543,7 +551,10 @@ async def evaluate_objectives(
                 "objective_id": a.get("objective_id", ""),
                 "country": obj.get("country", ""),
                 "agency": obj.get("agency", ""),
-                "objective_text": obj.get("objective_text", ""),
+                "objective_text": obj.get("objective_label")
+                or obj.get("objective_text", ""),
+                "objective_text_raw": obj.get("objective_text_raw")
+                or obj.get("objective_text", ""),
                 "verdict": verdict,
                 "confidence": confidence,
                 "evidence_quote": eq,
@@ -630,7 +641,10 @@ async def evaluate_objectives(
                     "objective_id": obj_id,
                     "country": obj.get("country", ""),
                     "agency": obj.get("agency", ""),
-                    "objective_text": obj.get("objective_text", ""),
+                    "objective_text": obj.get("objective_label")
+                    or obj.get("objective_text", ""),
+                    "objective_text_raw": obj.get("objective_text_raw")
+                    or obj.get("objective_text", ""),
                     "verdict": "INSUFFICIENT_EVIDENCE",
                     "confidence": 0.0,
                     "evidence_quote": "",

@@ -180,6 +180,49 @@ def test_prepare_objectives_by_country_prefers_scenario_local_objectives():
     assert by_country["Norway"][0]["objective_id"] == "obj_fisheries"
 
 
+def test_prepare_objectives_by_country_adds_clean_objective_labels():
+    objectives = [
+        Objective(
+            objective_id="obj_article",
+            country="Norway",
+            agency="Norwegian Coast Guard",
+            objective_text=(
+                "Managing Conflict at Sea: The Case of Norway and Russia in the Svalbard Zone "
+                "Andreas Osthagen * Research Fellow, Fridtjof Nansen Institute, Oslo, Norway; "
+                "PhD-candidate, University of British Columbia. Abstract In 1977, Norway "
+                "established a maritime Fisheries Protection Zone (FPZ) around Svalbard, yet "
+                "avoided claiming an outright Exclusive Economic Zone (EEZ)."
+            ),
+            source_id="S1",
+            chunk_id="S1:C1",
+            location="Svalbard",
+        )
+    ]
+
+    _, _, by_country = prepare_objectives_by_country(
+        objectives,
+        _pack(),
+        scenario_summary=(
+            "Norway detains a Spanish fishing vessel in the Svalbard fisheries protection zone."
+        ),
+        actions=[
+            {
+                "actor": "Norway",
+                "action": "detains and boards",
+                "target": "Spanish fishing vessel",
+                "location": "Svalbard fisheries protection zone",
+            }
+        ],
+    )
+
+    objective = next(o for o in by_country["Norway"] if o["objective_id"] == "obj_article")
+    assert "objective_label" in objective
+    assert "Research Fellow" not in objective["objective_label"]
+    assert "PhD" not in objective["objective_label"]
+    assert "Fisheries Protection Zone" in objective["objective_label"]
+    assert objective["objective_text_raw"] == objectives[0].objective_text
+
+
 def test_query_intent_detects_country_in_action_target():
     result = classify_query_intent(
         "Norway detains a foreign fishing vessel near Svalbard.",

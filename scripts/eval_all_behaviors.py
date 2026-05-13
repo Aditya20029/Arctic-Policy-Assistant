@@ -927,7 +927,7 @@ async def test_conflict_sniff():
                     {"role": "system", "content": CONFLICT_SNIFF_PROMPT},
                     {"role": "user", "content": user_msg},
                 ],
-                reasoning={"effort": "minimal"},
+                reasoning={"effort": "low"},
                 max_output_tokens=400,
                 text={
                     "format": {
@@ -983,7 +983,7 @@ async def test_conflict_sniff():
                     {"role": "system", "content": CONFLICT_SNIFF_PROMPT},
                     {"role": "user", "content": user_msg},
                 ],
-                reasoning={"effort": "minimal"},
+                reasoning={"effort": "low"},
                 max_output_tokens=400,
                 text={
                     "format": {

@@ -15,6 +15,7 @@ from app.analysis.risk_scoring import (
     RiskLevel,
     RiskDimension,
     apply_thresholds,
+    calibrate_risk_result,
     compute_dimension_evidence_profiles,
     _EVIDENCE_DAMPENERS,
     _match_assessment_to_dimensions,
@@ -293,6 +294,35 @@ class TestEvidenceDampening:
             risk, "balanced", assessments=[], source_tiers=TIER_MAP
         )
         assert result["overall_score"] <= risk.overall_score + 0.001
+
+    def test_label_follows_evidence_adjusted_visible_bands(self):
+        risk = _make_risk_profile({"sovereignty": 0.30, "treaty": 0.25, "maritime": 0.30})
+        result = apply_thresholds(
+            risk, "balanced", assessments=[], source_tiers=TIER_MAP
+        )
+        assert result["overall"] == "low"
+        assert result["decision"] in ("GO", "CONDITIONAL GO")
+        assert {d["band"] for d in result["dimensions"]} == {"green"}
+
+    def test_llm_corrected_risk_recalibrates_label_and_decision(self):
+        risk_result = {
+            "overall": "high",
+            "overall_score": 0.23,
+            "raw_overall_score": 0.66,
+            "decision": "NO-GO",
+            "risk_preset": {"t1": 0.35, "t2": 0.55},
+            "dimensions": [
+                {"name": "sovereignty", "score": 0.37, "raw_score": 0.70, "thresholds": {"t1": 0.35, "t2": 0.55}},
+                {"name": "maritime", "score": 0.31, "raw_score": 0.60, "thresholds": {"t1": 0.35, "t2": 0.55}},
+                {"name": "military", "score": 0.10, "raw_score": 0.40, "thresholds": {"t1": 0.35, "t2": 0.55}},
+            ],
+        }
+
+        result = calibrate_risk_result(risk_result)
+
+        assert result["overall"] == "medium"
+        assert result["decision"] == "CAUTION"
+        assert result["raw_overall_level"] == "critical"
 
     def test_evidence_profile_in_output(self):
         risk = _make_risk_profile()

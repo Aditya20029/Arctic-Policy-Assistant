@@ -565,7 +565,7 @@ async def synthesize_evidence_bundle(
     deadline = (t0 + time_budget_s) if time_budget_s is not None else None
     client = get_openai_client(api_key)
     model = SYNTHESIS_MODEL
-    # Use the lighter model (gpt-5-nano) for clustering — it's a classification
+    # Use the configured synthesis model for clustering — it's a classification
     # task, not analytical. This cuts clustering latency from 25-40s to 5-15s.
     cluster_model = VERIFY_MODEL
 
@@ -650,7 +650,7 @@ async def synthesize_evidence_bundle(
     cluster_timeout_s = 45.0
     remaining_s = _remaining_budget_s(deadline)
     if remaining_s is not None:
-        # Clustering uses gpt-5-nano (fast) — give it 35% of budget, cap at 40s.
+        # Clustering is fast relative to assertion extraction — give it 35% of budget, cap at 40s.
         # Nano typically completes in 5-15s, but allow headroom for cold starts.
         cluster_timeout_s = min(40.0, max(10.0, remaining_s * 0.35))
 

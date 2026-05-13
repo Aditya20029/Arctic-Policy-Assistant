@@ -124,7 +124,7 @@ async def run_chat_provenance(
     answer_text: str,
     citations: list[str],
     pack: EvidencePack,
-    model: str = "gpt-5-nano",
+    model: str = "gpt-5.4-mini",
 ) -> dict[str, Any]:
     """Run claim grounding + deterministic validators on a /chat answer.
 
